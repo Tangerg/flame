@@ -96,8 +96,8 @@ func TestAcceptedQuestionReceiptCrashHelper(t *testing.T) {
 	}
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, acceptedQuestionModel()), home)
 	defer host.Close()
-	options := acceptedCommandOptions()
-	options.RequestMeta.ClientCapabilities.InterruptTypes = []protocol.InterruptType{protocol.InterruptQuestion}
+	options := runCommandOptions(host.Endpoint(), acceptedCommandKey, protocol.InterruptQuestion)
+
 	options.RequestMeta.ClientCapabilities.Features = map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}}
 	ctx := delivery.WithRequestMeta(t.Context(), options.RequestMeta)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})

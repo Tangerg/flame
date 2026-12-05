@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 )
 
@@ -68,7 +67,7 @@ func newGatedServer(t *testing.T) *httptest.Server {
 func newGatedServerWithOrigins(t *testing.T, origins []string) *httptest.Server {
 	t.Helper()
 	srv, err := runtimehttp.NewServer(runtimehttp.Config{
-		Endpoint:      newTestEndpoint(t, &fakeRuntime{}, delivery.EndpointConfig{}),
+		Endpoint:      newTestEndpoint(t),
 		PluginControl: netHTTP.NotFoundHandler(),
 		Addr:          ":0",
 		ServerInfo:    protocol.ServerInfo{Name: "flame-test", Version: "0.0.0", InstanceID: testRuntimeInstanceID},
@@ -169,7 +168,7 @@ func TestWildcardCORSDoesNotAuthorizeAmbientCredentials(t *testing.T) {
 }
 
 func TestNewServerRefusesAnUngatedNonLoopbackListener(t *testing.T) {
-	endpoint := newTestEndpoint(t, &fakeRuntime{}, delivery.EndpointConfig{})
+	endpoint := newTestEndpoint(t)
 	info := protocol.ServerInfo{Name: "flame-test", Version: "0.0.0", InstanceID: testRuntimeInstanceID}
 	for _, addr := range []string{":17171", "0.0.0.0:17171", "192.168.1.10:17171", "localhost:17171", "[::]:17171"} {
 		if _, err := runtimehttp.NewServer(runtimehttp.Config{Endpoint: endpoint, PluginControl: netHTTP.NotFoundHandler(), Addr: addr, ServerInfo: info, Authentication: runtimehttp.LoopbackOnlyAuthentication()}); err == nil {

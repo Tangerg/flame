@@ -87,7 +87,7 @@ func TestWebApplicationKeepsProtocolAuthenticationAndAssetConfinement(t *testing
 			t.Error(err)
 		}
 	})
-	endpoint, err := delivery.NewEndpoint(struct{}{}, delivery.EndpointConfig{Lifetime: t.Context(), IdempotencyStore: stores.Idempotency, IdempotencyNamespace: stores.IdempotencyNamespace.String(), ValidateStorage: stores.ValidateDirectory})
+	endpoint, err := delivery.NewEndpoint(struct{}{}, delivery.EndpointConfig{Lifetime: t.Context(), IdempotencyStore: stores.Idempotency, ValidateStorage: stores.ValidateDirectory})
 	if err != nil {
 		t.Fatal(err)
 	}

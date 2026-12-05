@@ -242,7 +242,7 @@ func TestEmbeddingRoleReadObservesCommittedSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	committed, release := make(chan struct{}), make(chan struct{})
-	commandID := operation.Identity(operation.Bind(t.Context(), testsupport.IdempotencyNamespace, clearEmbeddingRoleKey))
+	commandID := operation.Identity(operation.Bind(t.Context(), stores.Idempotency.Namespace().String(), clearEmbeddingRoleKey))
 	if err := startTestRuntimeWithReplayStore(t, host, api, stores, pausedReceiptCommit{stores.Idempotency, commandID, committed, release}); err != nil {
 		t.Fatal(err)
 	}

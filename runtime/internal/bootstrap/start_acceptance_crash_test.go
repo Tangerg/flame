@@ -61,14 +61,13 @@ func TestStartAcceptanceCrashHelper(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		options := acceptedCommandOptions()
-		options.IdempotencyKey = startCrashKey
+		options := runCommandOptions(endpoint, startCrashKey, protocol.InterruptApproval)
 		result := endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{
 			SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "retain the original opening"}},
 		}, options)
 		t.Fatalf("start commit crash was not reached: %v", result.Failure)
 	}
-	ack, err := endpoint.Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](t.Context(), delivery.RunsGetAcceptance, protocol.GetRunAcceptanceRequest{Namespace: testsupport.IdempotencyNamespace, Key: startCrashKey, Operation: protocol.RunCommandStart}, protocol.CallMetadata{})
+	ack, err := endpoint.Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](t.Context(), delivery.RunsGetAcceptance, protocol.GetRunAcceptanceRequest{Namespace: stores.Idempotency.Namespace().String(), Key: startCrashKey, Operation: protocol.RunCommandStart}, protocol.CallMetadata{})
 	if err != nil {
 		t.Fatal(err)
 	}

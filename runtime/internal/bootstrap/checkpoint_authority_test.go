@@ -72,12 +72,7 @@ func TestLiveResumeRequiresItsEntireCheckpoint(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	discovery, err := r.api.Discover(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	options := acceptedCommandOptions()
-	options.IdempotencyNamespace = discovery.Capabilities.Limits.Idempotency.Namespace
+	options := runCommandOptions(r.endpoint, acceptedCommandKey, protocol.InterruptApproval)
 	request := acceptedResumeRequest(started.RunID, item)
 	refused := r.endpoint.Invoke(ctx, delivery.RunsResume, request, options)
 	if refused.Failure == nil {

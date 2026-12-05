@@ -63,8 +63,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 	case <-time.After(lifecycleWaitBudget(t)):
 		t.Fatal("timed out waiting for the child model")
 	}
-	options := acceptedCommandOptions()
-	options.IdempotencyKey = "pending-root-steer"
+	options := runCommandOptions(host.Endpoint(), "pending-root-steer", protocol.InterruptApproval)
 	steered := host.Endpoint().Invoke(ctx, delivery.RunsSteer, protocol.SteerRunRequest{
 		RunID: started.RunID, ExpectedSegmentID: started.SegmentID,
 		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: steer}},

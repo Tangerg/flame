@@ -101,7 +101,7 @@ func TestActiveChildCancelReceiptCrashHelper(t *testing.T) {
 	defer close(proceed)
 	gate := cancellationReservationGate{stores.Idempotency, competingCancelKey, reserved, proceed}
 	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
-		Lifetime: t.Context(), IdempotencyNamespace: stores.IdempotencyNamespace.String(),
+		Lifetime:         t.Context(),
 		IdempotencyStore: activeChildCancelCrashStore{ReplayStore: gate, path: path},
 		ValidateStorage:  stores.ValidateDirectory,
 	})
@@ -232,7 +232,7 @@ func TestActiveChildCancellationKeepsReceiptWithItsSpawningItem(t *testing.T) {
 		BEGIN SELECT RAISE(ABORT, 'active child cancellation receipt refused'); END`)
 	refusal := &cancellationReceiptRefusalStore{ReplayStore: stores.Idempotency, refused: make(chan struct{})}
 	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
-		Lifetime: t.Context(), IdempotencyNamespace: stores.IdempotencyNamespace.String(),
+		Lifetime:         t.Context(),
 		IdempotencyStore: refusal, ValidateStorage: stores.ValidateDirectory,
 	})
 	if err != nil {

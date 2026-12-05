@@ -67,7 +67,7 @@ func TestRollbackAcknowledgementCrashHelper(t *testing.T) {
 	case rollbackReceiptCommit:
 		if restoreType == protocol.RestoreHistory {
 			endpoint, err = delivery.NewEndpoint(api, delivery.EndpointConfig{
-				Lifetime: t.Context(), IdempotencyNamespace: stores.IdempotencyNamespace.String(),
+				Lifetime:         t.Context(),
 				IdempotencyStore: atomicReceiptCommitCrashStore{ReplayStore: stores.Idempotency},
 				ValidateStorage:  stores.ValidateDirectory,
 			})

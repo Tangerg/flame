@@ -9,7 +9,6 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
@@ -25,7 +24,6 @@ type Bundle struct {
 	validateDirectory func() error
 
 	DataDirectory          string
-	IdempotencyNamespace   operation.ReplayNamespace
 	Transactor             Transactor
 	ReadSnapshot           Transactor
 	CommitPluginReferences PluginReferenceTransactor
@@ -94,7 +92,7 @@ func Open(ctx context.Context, config Config) (*Bundle, error) {
 		return nil, err
 	}
 	db := installations.db
-	idempotencyNamespace, err := idempotencyNamespace(ctx, db)
+	receipts, err := openIdempotencyStore(ctx, db)
 	if err != nil {
 		return nil, errors.Join(err, store.Close())
 	}
@@ -102,13 +100,11 @@ func Open(ctx context.Context, config Config) (*Bundle, error) {
 	if err != nil {
 		return nil, errors.Join(err, store.Close())
 	}
-	receipts := newIdempotencyStore(db)
 	bundle := &Bundle{
 		Frame: store, Admission: admission, PluginUses: uses,
-		validateDirectory:    config.ValidateDirectory,
-		db:                   db,
-		DataDirectory:        config.DataDirectory,
-		IdempotencyNamespace: idempotencyNamespace,
+		validateDirectory: config.ValidateDirectory,
+		db:                db,
+		DataDirectory:     config.DataDirectory,
 		Transactor: func(ctx context.Context, fn func(context.Context) error) error {
 			if err := config.ValidateDirectory(); err != nil {
 				return err

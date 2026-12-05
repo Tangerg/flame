@@ -31,13 +31,8 @@ func TestQuestionContractRejectsTheSameFieldAndPersistsExplicitSkips(t *testing.
 			t.Error(err)
 		}
 	})
-	options := acceptedCommandOptions()
-	options.RequestMeta.ClientCapabilities.InterruptTypes = []protocol.InterruptType{protocol.InterruptQuestion}
-	discovery, err := api.Discover(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	options.IdempotencyNamespace = discovery.Capabilities.Limits.Idempotency.Namespace
+	options := runCommandOptions(host.Endpoint(), acceptedCommandKey, protocol.InterruptQuestion)
+
 	ctx := delivery.WithRequestMeta(t.Context(), options.RequestMeta)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
 	if err != nil {

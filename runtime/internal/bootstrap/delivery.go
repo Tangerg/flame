@@ -12,7 +12,6 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
-	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
@@ -27,7 +26,6 @@ type runtimeApplication struct {
 	retirer          *sessions.ResourceRetirer
 	admissions       *ownership.Gate
 	workers          runtimeWorkers
-	idempotencyStore operation.ReplayStore
 	modelInvocations *persistence.ModelInvocationStore
 	callbacks        *pluginmcp.Callbacks
 	modelCallbacks   []pluginmcp.Callback
@@ -61,32 +59,25 @@ func (h *runtimeApplication) recoverStartup(ctx context.Context) error {
 
 func (h *runtimeApplication) newDeliveryHandler(
 	info protocol.ServerInfo,
-	idempotencyNamespace string,
 ) (*delivery.Handler, error) {
 	cfg := h.delivery
 	cfg.ServerInfo = info
-	cfg.IdempotencyLimits = protocol.IdempotencyLimits{
-		RetentionSeconds: int(operation.ReplayRetention.Seconds()),
-		Namespace:        idempotencyNamespace,
-	}
 	return delivery.NewHandler(cfg)
 }
 
 func (h *runtimeApplication) newDeliveryEndpoint(
 	lifetime context.Context,
 	info protocol.ServerInfo,
-	idempotencyNamespace string,
 	validateDirectory func() error,
 ) (*delivery.Endpoint, error) {
-	handler, err := h.newDeliveryHandler(info, idempotencyNamespace)
+	handler, err := h.newDeliveryHandler(info)
 	if err != nil {
 		return nil, err
 	}
 	endpoint, err := delivery.NewEndpoint(handler, delivery.EndpointConfig{
-		IdempotencyStore:     h.idempotencyStore,
-		IdempotencyNamespace: idempotencyNamespace,
-		Lifetime:             lifetime,
-		ValidateStorage:      validateDirectory,
+		IdempotencyStore: h.delivery.IdempotencyStore,
+		Lifetime:         lifetime,
+		ValidateStorage:  validateDirectory,
 	})
 	if err != nil {
 		return nil, err

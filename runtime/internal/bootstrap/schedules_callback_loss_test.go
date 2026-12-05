@@ -91,7 +91,7 @@ func poMCPOpenWithCallbackRPC(t *testing.T, cfg assemblyConfig, decorate func(ht
 	}
 	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
 		Lifetime: host.lifetime.context, IdempotencyStore: cfg.stores.Idempotency,
-		IdempotencyNamespace: cfg.stores.IdempotencyNamespace.String(), ValidateStorage: cfg.stores.ValidateDirectory,
+		ValidateStorage: cfg.stores.ValidateDirectory,
 	})
 	if err != nil {
 		t.Fatal(err)

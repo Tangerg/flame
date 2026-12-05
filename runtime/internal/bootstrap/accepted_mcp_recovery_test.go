@@ -145,7 +145,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	defer cancel()
 	started := make(chan error, 1)
 	go func() {
-		started <- host.start(startup, info, testsupport.IdempotencyNamespace, stores.ValidateDirectory)
+		started <- host.start(startup, info, stores.ValidateDirectory)
 	}()
 	select {
 	case err := <-started:
@@ -168,7 +168,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 	}
 	client, arriving := connectRunObserver(t, host, info)
 	target := protocol.SubscribeRunRequest{RunID: id, SegmentID: original.SegmentID.String(), Snapshot: &protocol.ItemReadWindow{}}
-	options := protocol.RunSubscriptionOptions{RequestMeta: acceptedCommandOptions().RequestMeta}
+	options := protocol.RunSubscriptionOptions{RequestMeta: interruptClientMeta(protocol.InterruptApproval)}
 	steer := protocol.SteerRunRequest{
 		RunID: id, ExpectedSegmentID: target.SegmentID,
 		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Inspect the finished effect."}},
@@ -269,7 +269,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 		}
 	}
 	request := acceptedResumeRequest(id, accepted[0].Pending.Bindings[0].InterruptItemID.String())
-	replay := endpoint.Invoke(ctx, delivery.RunsResume, request, acceptedCommandOptions())
+	replay := endpoint.Invoke(ctx, delivery.RunsResume, request, runCommandOptions(endpoint, acceptedCommandKey, protocol.InterruptApproval))
 	if replay.Failure != nil {
 		t.Fatalf("replay the original acceptance: %v", replay.Failure)
 	}

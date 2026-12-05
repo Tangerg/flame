@@ -88,7 +88,7 @@ func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
 	if err := db.QueryRowContext(t.Context(), "SELECT namespace, run_id FROM runtime_target CROSS JOIN manual_firings").Scan(&namespace, &runID); err != nil {
 		t.Fatal(err)
 	}
-	if namespace != cfg.stores.IdempotencyNamespace.String() || runID != accepted.RunId {
+	if namespace != cfg.stores.Idempotency.Namespace().String() || runID != accepted.RunId {
 		t.Fatalf("capture disagrees with its accepted Run: namespace=%q run=%q receipt=%+v", namespace, runID, accepted)
 	}
 }

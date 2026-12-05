@@ -30,7 +30,7 @@ func TestUnboundInstalledCommandRetiresBeforeLateDelivery(t *testing.T) {
 		Title: "Delayed command", Instructions: "Report the original command.", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	})
 	options := protocol.CallMetadata{IdempotencyKey: "delayed-schedule-create"}
-	lookup := protocol.PluginCommandRequest{Namespace: cfg.stores.IdempotencyNamespace.String(), Key: options.IdempotencyKey}
+	lookup := protocol.PluginCommandRequest{Namespace: cfg.stores.Idempotency.Namespace().String(), Key: options.IdempotencyKey}
 	r.must(delivery.PluginsRetireCommand, lookup, "")
 
 	r = reopenPluginRuntime(t, r, &cfg)
@@ -123,7 +123,7 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	if _, err := db.ExecContext(t.Context(), `DROP TRIGGER refuse_dispatch`); err != nil {
 		t.Fatal(err)
 	}
-	id := operation.Identity(operation.Bind(t.Context(), cfg.stores.IdempotencyNamespace.String(), options.IdempotencyKey))
+	id := operation.Identity(operation.Bind(t.Context(), cfg.stores.Idempotency.Namespace().String(), options.IdempotencyKey))
 	command, found, err := cfg.stores.PluginCommands.Get(t.Context(), id)
 	if err != nil || !found || command.Snapshot().Phase != plugin.CommandPrepared {
 		t.Fatalf("prepared route=%v, %t, %v", command, found, err)
@@ -140,7 +140,7 @@ func TestPreparedInstalledCommandRetiresAfterRestartWithoutBackendDispatch(t *te
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
 	assertUnresolvedInstallationIsHeld(t, r, installed)
-	lookup := protocol.PluginCommandRequest{Namespace: cfg.stores.IdempotencyNamespace.String(), Key: options.IdempotencyKey}
+	lookup := protocol.PluginCommandRequest{Namespace: cfg.stores.Idempotency.Namespace().String(), Key: options.IdempotencyKey}
 	wrongStore := lookup
 	wrongStore.Namespace = "idp_00000000000000000000000000000000"
 	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsRetireCommand, wrongStore, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrIdempotencyStoreMismatch) {

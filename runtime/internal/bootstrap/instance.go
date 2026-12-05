@@ -73,7 +73,6 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 	if err != nil {
 		return nil, config.Settings{}, err
 	}
-	idempotencyNamespace := stores.IdempotencyNamespace.String()
 	storesOwned := true
 	defer func() {
 		if storesOwned {
@@ -110,7 +109,7 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 			err = errors.Join(err, host.Shutdown(context.WithoutCancel(ctx)))
 		}
 	}()
-	if err := host.start(ctx, cfg.serverInfo(), idempotencyNamespace, stores.ValidateDirectory); err != nil {
+	if err := host.start(ctx, cfg.serverInfo(), stores.ValidateDirectory); err != nil {
 		return nil, config.Settings{}, err
 	}
 	host.stores = stores
@@ -119,11 +118,11 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 	return host, settings, nil
 }
 
-func (h *Instance) start(ctx context.Context, serverInfo protocol.ServerInfo, idempotencyNamespace string, validateDirectory func() error) error {
+func (h *Instance) start(ctx context.Context, serverInfo protocol.ServerInfo, validateDirectory func() error) error {
 	if err := h.application.recoverStartup(ctx); err != nil {
 		return err
 	}
-	endpoint, err := h.application.newDeliveryEndpoint(h.lifetime.context, serverInfo, idempotencyNamespace, validateDirectory)
+	endpoint, err := h.application.newDeliveryEndpoint(h.lifetime.context, serverInfo, validateDirectory)
 	if err != nil {
 		return err
 	}

@@ -92,15 +92,10 @@ func startTestRuntime(t *testing.T, host *Instance, api *delivery.Handler, store
 
 func startTestRuntimeWithReplayStore(t *testing.T, host *Instance, api *delivery.Handler, stores *persistence.Bundle, replayStore operation.ReplayStore) error {
 	t.Helper()
-	info, err := api.Discover(t.Context())
-	if err != nil {
-		t.Fatalf("discover Runtime: %v; close: %v", err, host.Close())
-	}
 	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
-		IdempotencyStore:     replayStore,
-		IdempotencyNamespace: info.Capabilities.Limits.Idempotency.Namespace,
-		Lifetime:             host.lifetime.context,
-		ValidateStorage:      stores.ValidateDirectory,
+		IdempotencyStore: replayStore,
+		Lifetime:         host.lifetime.context,
+		ValidateStorage:  stores.ValidateDirectory,
 	})
 	if err != nil {
 		t.Fatalf("construct Runtime endpoint: %v; close: %v", err, host.Close())
@@ -139,7 +134,7 @@ func protocolHandler(host *Instance, cwd string) (*delivery.Handler, error) {
 	return host.application.newDeliveryHandler(protocol.ServerInfo{
 		Name: "conformance-test", Version: "0.0.0-test", InstanceID: testsupport.RuntimeInstanceID,
 		DefaultWorkspace: protocol.WorkspaceRef{Path: cwd}, Home: cwd,
-	}, testsupport.IdempotencyNamespace)
+	})
 }
 
 func waitForSignal(t *testing.T, signal <-chan struct{}, phase string) {

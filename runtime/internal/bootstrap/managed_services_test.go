@@ -213,7 +213,7 @@ func TestMemoryCommittedReplyLossReplaysFromItsSingleOwner(t *testing.T) {
 	if _, err := os.Stat(evidence); err != nil {
 		t.Fatalf("backend did not commit before response loss: %v", err)
 	}
-	commandID := operation.Identity(operation.Bind(t.Context(), cfg.stores.IdempotencyNamespace.String(), "lost"))
+	commandID := operation.Identity(operation.Bind(t.Context(), cfg.stores.Idempotency.Namespace().String(), "lost"))
 	original, found, err := cfg.stores.PluginCommands.Get(t.Context(), commandID)
 	if err != nil || !found {
 		t.Fatalf("original command binding missing: %t, %v", found, err)

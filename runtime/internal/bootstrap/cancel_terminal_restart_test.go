@@ -59,9 +59,8 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 				t.Fatal("model did not begin")
 			}
 			endpoint := host.Endpoint()
-			options := acceptedCommandOptions()
-			options.IdempotencyKey = "cancel-original"
-			options.RequestMeta.ClientCapabilities.InterruptTypes = []protocol.InterruptType{protocol.InterruptQuestion}
+			options := runCommandOptions(endpoint, "cancel-original", protocol.InterruptQuestion)
+
 			type result struct {
 				response *protocol.CancelRunResponse
 				err      error

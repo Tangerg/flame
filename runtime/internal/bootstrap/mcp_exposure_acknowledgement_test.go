@@ -24,7 +24,7 @@ func TestMCPToolExposureAndItsReceiptCommitTogether(t *testing.T) {
 		t.Fatal(err)
 	}
 	committed, release := make(chan struct{}), make(chan struct{})
-	commandID := operation.Identity(operation.Bind(t.Context(), cfg.stores.IdempotencyNamespace.String(), disableKey))
+	commandID := operation.Identity(operation.Bind(t.Context(), cfg.stores.Idempotency.Namespace().String(), disableKey))
 	if err := startTestRuntimeWithReplayStore(t, instance, api, cfg.stores, pausedReceiptCommit{cfg.stores.Idempotency, commandID, committed, release}); err != nil {
 		t.Fatal(err)
 	}

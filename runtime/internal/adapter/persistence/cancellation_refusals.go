@@ -55,7 +55,7 @@ func (i *idempotencyStore) refuseLateCancellation(ctx context.Context, runID ide
 	return "", nil
 }
 
-func (i *idempotencyStore) settleRunCancellationRefusals(ctx context.Context, value rundomain.Run, winningCancellationKey string) error {
+func (r *RunStore) settleCancellationRefusals(ctx context.Context, value rundomain.Run, winningCancellationKey string) error {
 	denial := runs.TerminalCancellationRefusal(value)
 	if denial == nil {
 		return nil
@@ -64,7 +64,7 @@ func (i *idempotencyStore) settleRunCancellationRefusals(ctx context.Context, va
 	if _, unconfirmed := errors.AsType[*runs.CancellationSettlementError](denial); unconfirmed {
 		refusal = cancellationUnconfirmed
 	}
-	_, err := i.db.connection(ctx).ExecContext(ctx, `UPDATE idempotency_records
+	_, err := r.db.connection(ctx).ExecContext(ctx, `UPDATE idempotency_records
 		SET kind = ?, payload = ?, expires_at = ?, material_run_id = NULL
 		WHERE kind = ? AND material_run_id = ? AND length(payload) = 0 AND key <> ?`,
 		idempotencyCancellationRefusal, []byte(refusal), time.Now().Add(operation.ReplayRetention).Unix(),

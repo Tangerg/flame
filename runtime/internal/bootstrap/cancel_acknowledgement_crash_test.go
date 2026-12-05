@@ -78,7 +78,7 @@ func TestParkedCancellationAcknowledgementCrashHelper(t *testing.T) {
 	endpoint := host.Endpoint()
 	if crashStore != nil {
 		endpoint, err = delivery.NewEndpoint(api, delivery.EndpointConfig{
-			Lifetime: t.Context(), IdempotencyNamespace: stores.IdempotencyNamespace.String(),
+			Lifetime:         t.Context(),
 			IdempotencyStore: crashStore, ValidateStorage: stores.ValidateDirectory,
 		})
 		if err != nil {

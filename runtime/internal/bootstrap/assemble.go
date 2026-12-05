@@ -164,6 +164,7 @@ func buildAssemblyCore(
 			pluginControl: policy.framework.control,
 			pluginsReady:  policy.framework.ready,
 			delivery: delivery.HandlerConfig{
+				IdempotencyStore:       cfg.stores.Idempotency,
 				Sessions:               sessionCoordinator,
 				SessionShells:          execution.tools.tools.Shells,
 				MCP:                    mcpCoordinator,
@@ -211,7 +212,6 @@ func buildAssemblyCore(
 					pluginCoordinator.RunReleaseTracking(ctx, policy.packages.Remote(cfg.releaseCatalog), releaseCheckEvery)
 				},
 			},
-			idempotencyStore:           cfg.stores.Idempotency,
 			modelInvocations:           cfg.stores.ModelInvocations,
 			callbacks:                  execution.models.callbacks,
 			modelCallbacks:             execution.tools.modelCallbacks,

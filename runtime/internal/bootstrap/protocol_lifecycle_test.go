@@ -253,10 +253,9 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 	}
 
 	commandEndpoint := p.host.Endpoint()
-	options := acceptedCommandOptions()
-	options.IdempotencyKey = "protocol-lifecycle-steer"
-	options.RequestMeta.ClientCapabilities.InterruptTypes = []protocol.InterruptType{protocol.InterruptQuestion}
-	query := protocol.GetRunAcceptanceRequest{Namespace: testsupport.IdempotencyNamespace, Key: options.IdempotencyKey, Operation: protocol.RunCommandSteer}
+	options := runCommandOptions(commandEndpoint, "protocol-lifecycle-steer", protocol.InterruptQuestion)
+
+	query := protocol.GetRunAcceptanceRequest{Namespace: commandEndpoint.StoreNamespace(), Key: options.IdempotencyKey, Operation: protocol.RunCommandSteer}
 	steered := commandEndpoint.Invoke(steerContext, delivery.RunsSteer, protocol.SteerRunRequest{
 		RunID: started.RunID, ExpectedSegmentID: started.SegmentID,
 		Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: protocolLifecycleSteeringText}},

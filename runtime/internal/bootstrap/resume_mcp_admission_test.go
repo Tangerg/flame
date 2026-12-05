@@ -53,12 +53,7 @@ func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 	upstream.cold.Store(true)
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitForSignal(t, upstream.connecting, "the original MCP source to reach the held connection")
-	discovery, err := r.api.Discover(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	options := acceptedCommandOptions()
-	options.IdempotencyNamespace = discovery.Capabilities.Limits.Idempotency.Namespace
+	options := runCommandOptions(r.endpoint, acceptedCommandKey, protocol.InterruptApproval)
 	where := protocol.GetRunAcceptanceRequest{
 		Namespace: options.IdempotencyNamespace, Key: options.IdempotencyKey, Operation: protocol.RunCommandResume,
 	}

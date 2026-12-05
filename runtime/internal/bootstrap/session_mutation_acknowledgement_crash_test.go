@@ -62,7 +62,7 @@ func TestSessionMutationAcknowledgementCrashHelper(t *testing.T) {
 			BEFORE UPDATE OF payload ON idempotency_records BEGIN SELECT test_crash_session_mutation_ack(); END`)
 	case sessionAckCommitted:
 		endpoint, err = delivery.NewEndpoint(api, delivery.EndpointConfig{
-			Lifetime: t.Context(), IdempotencyNamespace: stores.IdempotencyNamespace.String(),
+			Lifetime:         t.Context(),
 			IdempotencyStore: atomicReceiptCommitCrashStore{ReplayStore: stores.Idempotency},
 			ValidateStorage:  stores.ValidateDirectory,
 		})

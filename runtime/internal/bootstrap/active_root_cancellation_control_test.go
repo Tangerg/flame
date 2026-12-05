@@ -144,7 +144,7 @@ func TestLiveRootCancellationJoinsAnInFlightPark(t *testing.T) {
 	installParkCommitGate(t, home)
 	competing := cancellationReservationGate{stores.Idempotency, competingCancelKey, competingReserved, continueCompeting}
 	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
-		Lifetime: t.Context(), IdempotencyNamespace: stores.IdempotencyNamespace.String(),
+		Lifetime:         t.Context(),
 		IdempotencyStore: cancellationReservationGate{competing, activeRootCancelKey, reserved, continueCancellation},
 		ValidateStorage:  stores.ValidateDirectory,
 	})
@@ -220,7 +220,7 @@ func TestLiveRootCancellationReturnsTheParkedWinnersRefusal(t *testing.T) {
 	waitForSignal(t, model.firstCallStarted, "the first model call")
 
 	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
-		Lifetime: t.Context(), IdempotencyNamespace: stores.IdempotencyNamespace.String(),
+		Lifetime:         t.Context(),
 		IdempotencyStore: cancellationReservationGate{stores.Idempotency, activeRootCancelKey, reserved, continueCancellation},
 		ValidateStorage:  stores.ValidateDirectory,
 	})

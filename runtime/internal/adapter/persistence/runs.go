@@ -443,7 +443,7 @@ func (r *RunStore) finish(ctx context.Context, op string, value rundomain.Run, m
 		if n == 0 {
 			return fmt.Errorf("sqlite: %s run %q: Run changed after the application prepared its terminal state", op, value.ID())
 		}
-		if err := newIdempotencyStore(r.db).settleRunCancellationRefusals(ctx, value, winningCancellationKey); err != nil {
+		if err := r.settleCancellationRefusals(ctx, value, winningCancellationKey); err != nil {
 			return err
 		}
 		if value.Lineage().IsChild() {

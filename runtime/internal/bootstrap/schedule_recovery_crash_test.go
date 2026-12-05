@@ -254,8 +254,7 @@ func startOriginalScheduleCreate(t *testing.T, host *Instance, api *delivery.Han
 	if err != nil {
 		t.Fatal(err)
 	}
-	options := acceptedCommandOptions()
-	options.IdempotencyKey = scheduleCrashKey
+	options := runCommandOptions(endpoint, scheduleCrashKey, protocol.InterruptApproval)
 	started := endpoint.Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "Create the recurring original progress inspection."}}}, options)
 	if started.Failure != nil {
 		t.Fatal(started.Failure)
@@ -272,8 +271,7 @@ func startOriginalScheduleCreate(t *testing.T, host *Instance, api *delivery.Han
 			t.Fatalf("approval: %+v,%v", pending, err)
 		}
 		request := protocol.ResumeRunRequest{RunID: runID, Responses: []protocol.InterruptResponse{{ItemID: pending.Data[0].Interrupts[0].ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove, EditedArgs: map[string]any{"title": "edited title", "instructions": "inspect the original progress", "cron": "0 0 1 1 *"}}}}}
-		options := acceptedCommandOptions()
-		options.IdempotencyKey = "edited-resume"
+		options := runCommandOptions(endpoint, "edited-resume", protocol.InterruptApproval)
 		resumed := endpoint.Invoke(t.Context(), delivery.RunsResume, request, options)
 		if resumed.Failure != nil {
 			t.Fatal(resumed.Failure)

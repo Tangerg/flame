@@ -76,8 +76,7 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 	host, api := buildProtocolRuntime(t, protocolRuntimeConfig(t, stores, model), home)
 	defer host.Close()
 	endpoint := host.Endpoint()
-	options := acceptedCommandOptions()
-	options.IdempotencyKey = steerCrashKey
+	options := runCommandOptions(endpoint, steerCrashKey, protocol.InterruptApproval)
 	input := []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "retain this original steer"}}
 	if phase == steerCommitCrash {
 		session, err := api.CreateSession(t.Context(), protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: home}})
@@ -97,7 +96,7 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 		result := endpoint.Invoke(t.Context(), delivery.RunsSteer, protocol.SteerRunRequest{RunID: started.RunID, ExpectedSegmentID: started.SegmentID, Input: input}, options)
 		t.Fatalf("steer crash cut not reached: %v", result.Failure)
 	}
-	receipt, err := endpoint.Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](t.Context(), delivery.RunsGetAcceptance, protocol.GetRunAcceptanceRequest{Namespace: testsupport.IdempotencyNamespace, Key: steerCrashKey, Operation: protocol.RunCommandSteer}, protocol.CallMetadata{})
+	receipt, err := endpoint.Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](t.Context(), delivery.RunsGetAcceptance, protocol.GetRunAcceptanceRequest{Namespace: endpoint.StoreNamespace(), Key: steerCrashKey, Operation: protocol.RunCommandSteer}, protocol.CallMetadata{})
 	if err != nil || receipt.Type != protocol.RunAcceptanceAccepted || len(receipt.Input) != 1 || receipt.Input[0].Text != input[0].Text {
 		t.Fatalf("cold receipt=%+v,%v", receipt, err)
 	}

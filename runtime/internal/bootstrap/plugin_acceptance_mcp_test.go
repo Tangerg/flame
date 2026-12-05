@@ -68,7 +68,7 @@ func pluginProtocolHandler(host *Instance, cfg assemblyConfig) (*delivery.Handle
 	return host.application.newDeliveryHandler(protocol.ServerInfo{
 		Name: "plugin-acceptance-test", Version: "0.0.0-test", InstanceID: testsupport.RuntimeInstanceID,
 		DefaultWorkspace: protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}, Home: cfg.userHome,
-	}, cfg.stores.IdempotencyNamespace.String())
+	})
 }
 
 func (r *poMCPRuntime) close() {

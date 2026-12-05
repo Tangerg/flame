@@ -91,7 +91,7 @@ func TestActiveRootCancelReceiptCrashHelper(t *testing.T) {
 	defer close(proceed)
 	gate := cancellationReservationGate{stores.Idempotency, competingCancelKey, reserved, proceed}
 	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
-		Lifetime: t.Context(), IdempotencyNamespace: stores.IdempotencyNamespace.String(),
+		Lifetime:         t.Context(),
 		IdempotencyStore: activeRootCancelCrashStore{ReplayStore: gate, path: path},
 		ValidateStorage:  stores.ValidateDirectory,
 	})
@@ -211,7 +211,7 @@ func testActiveRootCancellationReceiptRefusal(t *testing.T, waitForTimeout bool)
 		BEGIN SELECT RAISE(ABORT, 'active cancellation receipt refused'); END`)
 	refusal := &cancellationReceiptRefusalStore{ReplayStore: stores.Idempotency, refused: make(chan struct{})}
 	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
-		Lifetime: t.Context(), IdempotencyNamespace: stores.IdempotencyNamespace.String(),
+		Lifetime:         t.Context(),
 		IdempotencyStore: refusal, ValidateStorage: stores.ValidateDirectory,
 	})
 	if err != nil {

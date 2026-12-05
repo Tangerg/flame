@@ -24,23 +24,24 @@ const (
 	idempotencyCancellationRefusal = "cancellation_refusal"
 )
 
-type idempotencyStore struct{ db *database }
-
-func newIdempotencyStore(db *database) *idempotencyStore {
-	return &idempotencyStore{db: db}
+type idempotencyStore struct {
+	db        *database
+	namespace operation.ReplayNamespace
 }
 
-func idempotencyNamespace(ctx context.Context, db *database) (operation.ReplayNamespace, error) {
-	return scopedValue(ctx, db.read, func(ctx context.Context) (operation.ReplayNamespace, error) {
+func (i *idempotencyStore) Namespace() operation.ReplayNamespace { return i.namespace }
+
+func openIdempotencyStore(ctx context.Context, db *database) (*idempotencyStore, error) {
+	return scopedValue(ctx, db.read, func(ctx context.Context) (*idempotencyStore, error) {
 		var namespace string
 		if err := db.connection(ctx).QueryRowContext(ctx, `SELECT idempotency_namespace FROM runtime_identity WHERE id = 1`).Scan(&namespace); err != nil {
-			return operation.ReplayNamespace{}, fmt.Errorf("sqlite: read idempotency namespace: %w", err)
+			return nil, fmt.Errorf("sqlite: read idempotency namespace: %w", err)
 		}
 		parsed, err := operation.ParseReplayNamespace(namespace)
 		if err != nil {
-			return operation.ReplayNamespace{}, fmt.Errorf("sqlite: invalid idempotency namespace: %w", err)
+			return nil, fmt.Errorf("sqlite: invalid idempotency namespace: %w", err)
 		}
-		return parsed, nil
+		return &idempotencyStore{db: db, namespace: parsed}, nil
 	})
 }
 

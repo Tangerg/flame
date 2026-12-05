@@ -102,7 +102,7 @@ func TestWaitingChildCancellationReceiptCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
-		Lifetime: t.Context(), IdempotencyNamespace: stores.IdempotencyNamespace.String(),
+		Lifetime: t.Context(),
 		IdempotencyStore: waitingChildReceiptCrashStore{
 			ReplayStore: stores.Idempotency, path: path,
 			awaitSurvivor: func() protocol.Interrupt {

@@ -54,6 +54,7 @@ func (a ReplayAdmission) check(ctx context.Context) error {
 }
 
 type ReplayStore interface {
+	Namespace() ReplayNamespace
 	Lookup(context.Context, string, string) (ReplayRecord, bool, error)
 	Transact(context.Context, func(context.Context) error) error
 	// An existing claim never authorizes the business write to run again.

@@ -38,6 +38,5 @@ func Must[T any](value T, err error) T {
 const (
 	BuildID                       = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
 	RuntimeInstanceID             = "runtime_11111111-1111-1111-1111-111111111111"
-	IdempotencyNamespace          = "idp_11111111111111111111111111111111"
 	AlternateIdempotencyNamespace = "idp_22222222222222222222222222222222"
 )

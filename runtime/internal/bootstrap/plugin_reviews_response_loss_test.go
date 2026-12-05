@@ -100,7 +100,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	if err := os.Remove(evidence); err != nil {
 		t.Fatal(err)
 	}
-	commandID := operation.Identity(operation.Bind(t.Context(), cfg.stores.IdempotencyNamespace.String(), options.IdempotencyKey))
+	commandID := operation.Identity(operation.Bind(t.Context(), cfg.stores.Idempotency.Namespace().String(), options.IdempotencyKey))
 	original, found, err := cfg.stores.PluginCommands.Get(t.Context(), commandID)
 	if err != nil || !found || original.Snapshot().Phase != plugin.CommandDispatched || original.Snapshot().Invocation.Origin != extension.Human {
 		t.Fatalf("human command lost its pending owner: %+v, %t, %v", original, found, err)
@@ -119,7 +119,7 @@ func TestReviewCommandWithoutRunRecoversItsOriginalOwnerAcrossReplacementAndRest
 	if err != nil || !found || !reflect.DeepEqual(restored.Snapshot(), original.Snapshot()) {
 		t.Fatalf("restart changed the original pending binding: %+v, %t, %v", restored, found, err)
 	}
-	lookup := protocol.PluginCommandRequest{Namespace: cfg.stores.IdempotencyNamespace.String(), Key: options.IdempotencyKey}
+	lookup := protocol.PluginCommandRequest{Namespace: cfg.stores.Idempotency.Namespace().String(), Key: options.IdempotencyKey}
 	if result := r.endpoint.Invoke(t.Context(), delivery.PluginsRetireCommand, lookup, protocol.CallMetadata{}); !errors.Is(result.Failure, protocol.ErrInternalError) {
 		t.Fatalf("dispatched command became eligible for retirement: %+v", result)
 	}

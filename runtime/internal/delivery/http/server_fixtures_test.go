@@ -5,11 +5,9 @@ import (
 	"context"
 	netHTTP "net/http"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runevent"
-	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -19,7 +17,7 @@ import (
 const testRuntimeInstanceID = testsupport.RuntimeInstanceID
 
 type fakeRuntime struct {
-	canceledRuns []string
+	namespace string
 }
 
 func (f *fakeRuntime) Discover(context.Context) (*protocol.DiscoverResponse, error) {
@@ -29,32 +27,18 @@ func (f *fakeRuntime) Discover(context.Context) (*protocol.DiscoverResponse, err
 			Name: "flame-test", Version: "0.0.0", InstanceID: testRuntimeInstanceID,
 			DefaultWorkspace: protocol.WorkspaceRef{Path: "/workspace"}, Home: "/home",
 		},
-		Capabilities: validTestCapabilities(),
+		Capabilities: validTestCapabilities(f.namespace),
 	}, nil
 }
 
-func (f *fakeRuntime) CancelRun(_ context.Context, in protocol.CancelRunRequest) (*protocol.CancelRunResponse, error) {
-	f.canceledRuns = append(f.canceledRuns, in.RunID)
-	outcome := protocol.RunOutcome{Type: runoutcome.Canceled}
-	finishedAt := time.Date(2026, 7, 30, 1, 0, 0, 0, time.UTC)
-	return &protocol.CancelRunResponse{
-		Type: protocol.CancelRunRoot,
-		Run: protocol.RunRef{RunSummary: protocol.RunSummary{
-			ID: in.RunID, SessionID: "ses_test", Provider: "mock", Model: "balanced",
-			Status: protocol.RunStatusFinished, Outcome: &outcome,
-			CreatedAt: finishedAt.Add(-time.Second), FinishedAt: finishedAt,
-		}},
-	}, nil
-}
-
-func validTestCapabilities() protocol.ServerCapabilities {
+func validTestCapabilities(namespace string) protocol.ServerCapabilities {
 	return protocol.ServerCapabilities{
 		RunEvents:        []runevent.Kind{},
 		RuntimeTopics:    []protocol.RuntimeTopic{},
 		StreamingMethods: []string{},
 		Features:         map[string]protocol.FeatureCapability{},
 		Limits: protocol.RuntimeLimits{
-			Idempotency: protocol.IdempotencyLimits{RetentionSeconds: 1, Namespace: testsupport.IdempotencyNamespace},
+			Idempotency: protocol.IdempotencyLimits{RetentionSeconds: 1, Namespace: namespace},
 			RunReplay: protocol.RunReplayLimits{
 				Scope: protocol.ReplayScopeRuntimeInstanceRootSegment, MaxEvents: 1, MaxBytes: 1,
 			},
@@ -64,24 +48,20 @@ func validTestCapabilities() protocol.ServerCapabilities {
 	}
 }
 
-func newTestEndpoint(t *testing.T, target any, config delivery.EndpointConfig) *delivery.Endpoint {
+func newTestEndpoint(t *testing.T) *delivery.Endpoint {
 	t.Helper()
-	config.Lifetime = t.Context()
-	if config.IdempotencyStore == nil {
-		stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: t.TempDir(), ValidateDirectory: persistencefixture.UnleasedDirectory})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if err := stores.Close(); err != nil {
-				t.Error(err)
-			}
-		})
-		config.IdempotencyStore = stores.Idempotency
-		config.IdempotencyNamespace = stores.IdempotencyNamespace.String()
-		config.ValidateStorage = stores.ValidateDirectory
+	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: t.TempDir(), ValidateDirectory: persistencefixture.UnleasedDirectory})
+	if err != nil {
+		t.Fatal(err)
 	}
-	endpoint, err := delivery.NewEndpoint(target, config)
+	t.Cleanup(func() {
+		if err := stores.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	endpoint, err := delivery.NewEndpoint(&fakeRuntime{namespace: stores.Idempotency.Namespace().String()}, delivery.EndpointConfig{
+		Lifetime: t.Context(), IdempotencyStore: stores.Idempotency, ValidateStorage: stores.ValidateDirectory,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -48,8 +48,8 @@ type HandlerConfig struct {
 
 	FileChanges func(func(workspaceapp.FileChangeNotice))
 
-	ServerInfo        protocol.ServerInfo
-	IdempotencyLimits protocol.IdempotencyLimits
+	ServerInfo       protocol.ServerInfo
+	IdempotencyStore operation.ReplayStore
 
 	Invalidations func(func(invalidation.Notice))
 
@@ -141,6 +141,7 @@ func (c HandlerConfig) validate() error {
 		value any
 	}{
 		{name: "Sessions", value: c.Sessions},
+		{name: "IdempotencyStore", value: c.IdempotencyStore},
 		{name: "SessionShells", value: c.SessionShells},
 		{name: "MCP", value: c.MCP},
 		{name: "Plugins", value: c.Plugins},
@@ -214,58 +215,57 @@ func deriveContractFacts(cfg HandlerConfig) (contractFacts, error) {
 		value any
 	}{
 		{label: "Runs returned invalid replay retention", value: facts.replay},
-		{label: "IdempotencyLimits is invalid", value: cfg.IdempotencyLimits},
 		{label: "MCP returned invalid authorization attempt retention", value: facts.mcpAuthorizationAttempts},
 	} {
 		if err := protocol.ValidateWireTree(wireShape.value); err != nil {
 			return contractFacts{}, fmt.Errorf("delivery: %s: %w", wireShape.label, err)
 		}
 	}
-	if _, err := operation.ParseReplayNamespace(cfg.IdempotencyLimits.Namespace); err != nil {
-		return contractFacts{}, fmt.Errorf("delivery: IdempotencyLimits namespace: %w", err)
-	}
 	return facts, nil
 }
 
 func newHandler(cfg HandlerConfig, facts contractFacts) *Handler {
 	return &Handler{
-		sessions:                 cfg.Sessions,
-		sessionShells:            cfg.SessionShells,
-		mcp:                      cfg.MCP,
-		plugins:                  cfg.Plugins,
-		pluginSelections:         cfg.PluginSelections,
-		pluginCompositions:       cfg.PluginCompositions,
-		pluginCalls:              cfg.PluginCalls,
-		pluginBrowser:            cfg.PluginBrowser,
-		approvals:                cfg.Approvals,
-		models:                   cfg.Models,
-		modelEndpoints:           cfg.ModelEndpoints,
-		tools:                    cfg.Tools,
-		runs:                     cfg.Runs,
-		runOpenings:              cfg.RunOpenings,
-		runCancellations:         cfg.RunCancellations,
-		runStreams:               cfg.RunStreams,
-		queries:                  cfg.Queries,
-		projects:                 cfg.Projects,
-		projectBackground:        cfg.ProjectBackground,
-		usage:                    cfg.Usage,
-		feedback:                 cfg.Feedback,
-		trajectoryExports:        cfg.TrajectoryExports,
-		serverInfo:               cfg.ServerInfo,
-		runtimeEvents:            newRuntimeEventHub(),
-		goals:                    cfg.Goals,
-		workspaceFiles:           cfg.WorkspaceFiles,
-		workspaceVCS:             cfg.WorkspaceVCS,
-		workspaceDiscovery:       cfg.WorkspaceDiscovery,
-		taskWorktrees:            cfg.TaskWorktrees,
-		worktreeForks:            cfg.WorktreeForks,
-		workspaceSkills:          cfg.WorkspaceSkills,
-		hooks:                    cfg.Hooks,
-		workspaceWatch:           cfg.WorkspaceWatch,
-		workspaceAuthoredWatch:   cfg.WorkspaceAuthoredWatch,
-		features:                 facts.features,
-		replay:                   facts.replay,
-		idempotency:              cfg.IdempotencyLimits,
+		sessions:               cfg.Sessions,
+		sessionShells:          cfg.SessionShells,
+		mcp:                    cfg.MCP,
+		plugins:                cfg.Plugins,
+		pluginSelections:       cfg.PluginSelections,
+		pluginCompositions:     cfg.PluginCompositions,
+		pluginCalls:            cfg.PluginCalls,
+		pluginBrowser:          cfg.PluginBrowser,
+		approvals:              cfg.Approvals,
+		models:                 cfg.Models,
+		modelEndpoints:         cfg.ModelEndpoints,
+		tools:                  cfg.Tools,
+		runs:                   cfg.Runs,
+		runOpenings:            cfg.RunOpenings,
+		runCancellations:       cfg.RunCancellations,
+		runStreams:             cfg.RunStreams,
+		queries:                cfg.Queries,
+		projects:               cfg.Projects,
+		projectBackground:      cfg.ProjectBackground,
+		usage:                  cfg.Usage,
+		feedback:               cfg.Feedback,
+		trajectoryExports:      cfg.TrajectoryExports,
+		serverInfo:             cfg.ServerInfo,
+		runtimeEvents:          newRuntimeEventHub(),
+		goals:                  cfg.Goals,
+		workspaceFiles:         cfg.WorkspaceFiles,
+		workspaceVCS:           cfg.WorkspaceVCS,
+		workspaceDiscovery:     cfg.WorkspaceDiscovery,
+		taskWorktrees:          cfg.TaskWorktrees,
+		worktreeForks:          cfg.WorktreeForks,
+		workspaceSkills:        cfg.WorkspaceSkills,
+		hooks:                  cfg.Hooks,
+		workspaceWatch:         cfg.WorkspaceWatch,
+		workspaceAuthoredWatch: cfg.WorkspaceAuthoredWatch,
+		features:               facts.features,
+		replay:                 facts.replay,
+		idempotency: protocol.IdempotencyLimits{
+			RetentionSeconds: int(operation.ReplayRetention.Seconds()),
+			Namespace:        cfg.IdempotencyStore.Namespace().String(),
+		},
 		mcpAuthorizationAttempts: facts.mcpAuthorizationAttempts,
 	}
 }

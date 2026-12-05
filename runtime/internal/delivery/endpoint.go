@@ -23,10 +23,9 @@ type Endpoint struct {
 }
 
 type EndpointConfig struct {
-	ValidateStorage      func() error
-	IdempotencyStore     operation.ReplayStore
-	IdempotencyNamespace string
-	Lifetime             context.Context
+	ValidateStorage  func() error
+	IdempotencyStore operation.ReplayStore
+	Lifetime         context.Context
 }
 
 func NewEndpoint(target any, config EndpointConfig) (*Endpoint, error) {
@@ -37,15 +36,11 @@ func NewEndpoint(target any, config EndpointConfig) (*Endpoint, error) {
 	if err != nil {
 		return nil, fmt.Errorf("delivery endpoint: %w", err)
 	}
-	namespace, err := operation.ParseReplayNamespace(config.IdempotencyNamespace)
-	if err != nil {
-		return nil, fmt.Errorf("delivery endpoint: idempotency namespace: %w", err)
-	}
 	return &Endpoint{
 		validateStorage:      config.ValidateStorage,
 		target:               target,
 		idempotency:          replay,
-		idempotencyNamespace: namespace,
+		idempotencyNamespace: config.IdempotencyStore.Namespace(),
 		invocations:          newInvocationGroup(config.Lifetime),
 	}, nil
 }

@@ -96,8 +96,7 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 	endpoint := host.Endpoint()
-	startOptions := acceptedCommandOptions()
-	startOptions.IdempotencyKey = "start-crash-fixture"
+	startOptions := runCommandOptions(endpoint, "start-crash-fixture", protocol.InterruptApproval)
 	startResult := endpoint.Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "write after approval"}}}, startOptions)
 	if startResult.Failure != nil {
 		t.Fatal(startResult.Failure)
@@ -139,7 +138,7 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 	if predicate != "" {
 		installAcceptedTreeCrashTrigger(t, home, predicate)
 	}
-	result := endpoint.Invoke(ctx, delivery.RunsResume, acceptedResumeRequest(started.RunID, pending.Data[0].Interrupts[0].ItemID), acceptedCommandOptions())
+	result := endpoint.Invoke(ctx, delivery.RunsResume, acceptedResumeRequest(started.RunID, pending.Data[0].Interrupts[0].ItemID), runCommandOptions(endpoint, acceptedCommandKey, protocol.InterruptApproval))
 	if predicate != "" && result.Failure == nil {
 		for _, err := range result.Events {
 			if err != nil {
@@ -186,9 +185,12 @@ func (phase acceptedCrashPoint) treePredicate() string {
 
 const acceptedCommandKey = "resume-crash"
 
-func acceptedCommandOptions() protocol.CallMetadata {
-	return protocol.CallMetadata{IdempotencyKey: acceptedCommandKey, IdempotencyNamespace: testsupport.IdempotencyNamespace,
-		RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version), ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{protocol.InterruptApproval}}}}
+func runCommandOptions(endpoint *delivery.Endpoint, key string, interrupt protocol.InterruptType) protocol.CallMetadata {
+	return protocol.CallMetadata{IdempotencyKey: key, IdempotencyNamespace: endpoint.StoreNamespace(), RequestMeta: interruptClientMeta(interrupt)}
+}
+
+func interruptClientMeta(interrupt protocol.InterruptType) protocol.RequestMeta {
+	return protocol.RequestMeta{ProtocolVersion: new(protocol.Version), ClientCapabilities: &protocol.ClientCapabilities{InterruptTypes: []protocol.InterruptType{interrupt}}}
 }
 
 func acceptedResumeRequest(runID, itemID string) protocol.ResumeRunRequest {
@@ -197,7 +199,7 @@ func acceptedResumeRequest(runID, itemID string) protocol.ResumeRunRequest {
 }
 
 func acceptedCrashContext(t *testing.T) context.Context {
-	return delivery.WithRequestMeta(t.Context(), acceptedCommandOptions().RequestMeta)
+	return delivery.WithRequestMeta(t.Context(), interruptClientMeta(protocol.InterruptApproval))
 }
 
 func TestAcceptedContinuationSurvivesAbruptRestart(t *testing.T) {
@@ -273,13 +275,13 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 	})
 	waitForProtocolRunTerminal(t, acceptedCrashContext(t), api, accepted.RootRunID().String())
 	endpoint := host.Endpoint()
-	lookup := protocol.GetRunAcceptanceRequest{Namespace: testsupport.IdempotencyNamespace, Key: acceptedCommandKey, Operation: protocol.RunCommandResume}
+	lookup := protocol.GetRunAcceptanceRequest{Namespace: endpoint.StoreNamespace(), Key: acceptedCommandKey, Operation: protocol.RunCommandResume}
 	ack, err := endpoint.Call[protocol.GetRunAcceptanceRequest, *protocol.RunAcceptance](t.Context(), delivery.RunsGetAcceptance, lookup, protocol.CallMetadata{})
 	if err != nil || ack.Type != protocol.RunAcceptanceAccepted || ack.SegmentID != acceptance.SegmentID.String() || ack.UserItemID != accepted.InputItemID.String() {
 		t.Fatalf("acceptance lookup after terminal=%+v,%v", ack, err)
 	}
 	request := acceptedResumeRequest(accepted.RootRunID().String(), accepted.Pending.Bindings[0].InterruptItemID.String())
-	redelivered := endpoint.Invoke(t.Context(), delivery.RunsResume, request, acceptedCommandOptions())
+	redelivered := endpoint.Invoke(t.Context(), delivery.RunsResume, request, runCommandOptions(endpoint, acceptedCommandKey, protocol.InterruptApproval))
 	if redelivered.Failure != nil {
 		t.Fatalf("terminal Resume redelivery=%v", redelivered.Failure)
 	}
@@ -292,7 +294,7 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 	}
 	changed := request
 	changed.Input = []protocol.ContentBlock{{Type: protocol.ContentBlockText, Text: "different input"}}
-	if failure := endpoint.Invoke(t.Context(), delivery.RunsResume, changed, acceptedCommandOptions()).Failure; !errors.Is(failure, protocol.ErrIdempotencyConflict) {
+	if failure := endpoint.Invoke(t.Context(), delivery.RunsResume, changed, runCommandOptions(endpoint, acceptedCommandKey, protocol.InterruptApproval)).Failure; !errors.Is(failure, protocol.ErrIdempotencyConflict) {
 		t.Fatalf("changed Resume accepted=%v", failure)
 	}
 	value, err := api.GetRun(t.Context(), protocol.GetRunRequest{RunID: accepted.RootRunID().String()})
