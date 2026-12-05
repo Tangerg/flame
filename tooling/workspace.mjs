@@ -10,7 +10,7 @@ import {
 } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { stageDevelopmentNode } from "./node-companion.mjs";
 import { root, run } from "./repository.mjs";
 import {
@@ -342,8 +342,18 @@ async function stageWeb() {
       cp(join(root, "apps/web/dist"), candidate, { recursive: true }),
   });
 }
-async function testRuntime(directory, args, env) {
-  const bootstrap = join(directory, "internal/bootstrap");
+
+// The first package prepares every companion needed by the other suites in its module.
+const preparedTestPackages = new Map([
+  [join(root, "runtime"), ["internal/bootstrap", ".", "cmd/flame-runtime"]],
+  [
+    join(root, "apps/cli"),
+    [".", "internal/adapter/runtimebinding", "internal/delivery/terminal"],
+  ],
+]);
+
+async function testWithDistribution(directory, suites, args, env) {
+  const selected = suites.map((path) => join(directory, path));
   const packages = run(
     "go",
     ["list", "-mod=readonly", "-f", "{{.Dir}}", "./..."],
@@ -354,31 +364,38 @@ async function testRuntime(directory, args, env) {
     .toString()
     .trim()
     .split(/\r?\n/)
-    .filter((path) => path !== bootstrap);
-  run("go", [...args, ...packages], directory, env);
+    .filter((path) => !selected.includes(path));
+  if (packages.length) run("go", [...args, ...packages], directory, env);
 
-  const suite = await mkdtemp(join(tmpdir(), "flame-bootstrap-"));
+  const distribution = await mkdtemp(join(tmpdir(), "flame-distribution-"));
   try {
-    const binary = join(
-      suite,
-      "bootstrap.test" + (process.platform === "win32" ? ".exe" : ""),
-    );
-    run("go", [...args, "-c", "-o", binary, "."], bootstrap, env);
-    const prepared = { ...env, FLAME_TEST_DISTRIBUTION: suite };
-    const test = (flags, capture = false) =>
-      run(binary, flags, bootstrap, prepared, capture);
-    test(["-flame.prepare"]);
-    const names = test(["-test.list=^(Test|Fuzz|Example)"], true)
-      .toString()
-      .trim();
-    if (!names) throw new Error(`no tests found in ${bootstrap}`);
-    // Each case gets Go's usual timeout and early-exit check.
-    for (const name of names.split(/\r?\n/)) {
-      console.log(name);
-      test([`-test.run=^${name}$`, "-test.timeout=10m", "-test.paniconexit0"]);
+    const prepared = { ...env, FLAME_TEST_DISTRIBUTION: distribution };
+    for (const pkg of selected) {
+      const binary = join(
+        distribution,
+        basename(pkg) + ".test" + (process.platform === "win32" ? ".exe" : ""),
+      );
+      run("go", [...args, "-c", "-o", binary, "."], pkg, env);
+      const test = (flags, capture = false) =>
+        run(binary, flags, pkg, prepared, capture);
+      if (pkg === selected[0]) test(["-flame.prepare"]);
+      const names = test(["-test.list=^(Test|Fuzz|Example)"], true)
+        .toString()
+        .trim();
+      if (!names) throw new Error(`no tests found in ${pkg}`);
+      console.log(`Testing ${pkg}`);
+      // Each case gets Go's usual timeout and early-exit check.
+      for (const name of names.split(/\r?\n/)) {
+        console.log(name);
+        test([
+          `-test.run=^${name}$`,
+          "-test.timeout=10m",
+          "-test.paniconexit0",
+        ]);
+      }
     }
   } finally {
-    await rm(suite, { recursive: true, force: true });
+    await rm(distribution, { recursive: true, force: true });
   }
 }
 
@@ -414,8 +431,9 @@ async function goMembers(native) {
       const args = [operation, "-mod=readonly", ...linkerArgs];
       if (operation === "test") {
         args.push("-p=1");
-        if (directory === join(root, "runtime")) {
-          await testRuntime(directory, args, memberEnv);
+        const suites = preparedTestPackages.get(directory);
+        if (suites) {
+          await testWithDistribution(directory, suites, args, memberEnv);
           continue;
         }
       }
