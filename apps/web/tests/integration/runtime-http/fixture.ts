@@ -38,6 +38,23 @@ const managedPackageTools = [
 type ManagedPackage = (typeof managedPackageTools)[number][0];
 
 const runtimeFixtureStartupMilliseconds = 60_000;
+const runtimeFixtureShutdownMilliseconds = 10_000;
+
+function observeProcess(child: ReturnType<typeof spawn>) {
+  const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", (code, signal) => resolve({ code, signal }));
+  });
+  return { child, exited };
+}
+
+function signalProcess(owner: ReturnType<typeof observeProcess>, signal: NodeJS.Signals) {
+  const { child } = owner;
+  if (child.exitCode === null && child.signalCode === null && (signal === "SIGKILL" || !child.killed)) {
+    if (!child.kill(signal)) throw new Error(`failed to send ${signal} to process ${child.pid}`);
+  }
+  return owner.exited;
+}
 
 const runtimeListen = "127.0.0.1:0";
 const listenerAnnouncement = "[flame] http listening on ";
@@ -99,13 +116,8 @@ export function useRuntimeFixture(
   const distribution = packages ? join(suiteRoot, "distribution") : environmentRoot;
   let mcpFixturePath = "";
   let providerBaseUrl = "";
-  let runtime: ReturnType<typeof spawn> | undefined;
-  let processRunner:
-    | {
-        child: ReturnType<typeof spawn>;
-        exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
-      }
-    | undefined;
+  let runtime: ReturnType<typeof observeProcess> | undefined;
+  let processRunner: ReturnType<typeof observeProcess> | undefined;
   let runnerOutput = "";
   let provider: FakeProvider | undefined;
   let providerGate: ProviderGate | undefined;
@@ -201,13 +213,8 @@ export function useRuntimeFixture(
     child.stderr.on("data", (chunk: Buffer) => {
       runnerOutput += chunk.toString();
     });
-    const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
-      (resolve, reject) => {
-        child.once("error", reject);
-        child.once("close", (code, signal) => resolve({ code, signal }));
-      },
-    );
-    processRunner = { child, exited };
+    processRunner = observeProcess(child);
+    const { exited } = processRunner;
     const stopped = exited.then(({ code, signal }) => {
       throw new Error(
         `runner exited before fixture shutdown (${code}, ${signal}): ${runnerOutput}`,
@@ -246,8 +253,7 @@ export function useRuntimeFixture(
     if (!owner) return;
     if (owner.child.exitCode !== null || owner.child.signalCode !== null)
       throw new Error(`runner exited before fixture shutdown: ${runnerOutput}`);
-    if (!owner.child.kill("SIGTERM")) throw new Error("failed to signal the original runner");
-    const result = await within(owner.exited, "original runner shutdown");
+    const result = await signalProcess(owner, "SIGTERM");
     if (result.code !== 0 || result.signal !== null)
       throw new Error(
         `original runner shutdown failed (${result.code}, ${result.signal}): ${runnerOutput}`,
@@ -276,7 +282,8 @@ export function useRuntimeFixture(
       env: { ...runtimeEnvironment(), PATH: executableSearchPath },
       stdio: ["ignore", "pipe", "pipe"],
     });
-    runtime = child;
+    const owner = observeProcess(child);
+    runtime = owner;
     const listener = Promise.withResolvers<string>();
     child.stdout.on("data", (chunk: Buffer) => {
       processOutput += chunk.toString();
@@ -286,11 +293,8 @@ export function useRuntimeFixture(
       if (line.startsWith(listenerAnnouncement))
         listener.resolve(line.slice(listenerAnnouncement.length));
     });
-    const stopped = new Promise<never>((_, reject) => {
-      child.once("error", reject);
-      child.once("close", (code, signal) => {
-        reject(new Error(`Runtime exited before readiness (${code}, ${signal}): ${processOutput}`));
-      });
+    const stopped = owner.exited.then(({ code, signal }) => {
+      throw new Error(`Runtime exited before readiness (${code}, ${signal}): ${processOutput}`);
     });
     const address = await within(
       Promise.race([listener.promise, stopped]),
@@ -323,35 +327,14 @@ export function useRuntimeFixture(
   };
 
   const stopRuntimeProcess = async () => {
-    const child = runtime;
-    if (!child) return;
-    if (child.exitCode === null && child.signalCode === null) {
-      const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
-      if (!child.kill("SIGTERM")) throw new Error("failed to signal Runtime shutdown");
-      try {
-        await within(exited, "Runtime graceful shutdown");
-      } catch (error) {
-        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-        try {
-          await within(exited, "Runtime forced shutdown");
-        } catch (forcedError) {
-          throw new AggregateError([error, forcedError], "Runtime shutdown failed");
-        }
-        throw error;
-      }
-    }
-    if (child.exitCode !== 0 || child.signalCode !== null)
-      throw new Error(
-        `Runtime shutdown failed (${child.exitCode}, ${child.signalCode}): ${processOutput}`,
-      );
+    if (!runtime) return;
+    const { code, signal } = await signalProcess(runtime, "SIGTERM");
+    if (code !== 0 || signal !== null)
+      throw new Error(`Runtime shutdown failed (${code}, ${signal}): ${processOutput}`);
   };
 
   const killRuntimeProcess = async () => {
-    const child = runtime;
-    if (!child || child.exitCode !== null) return;
-    const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
-    if (!child.kill("SIGKILL")) throw new Error("failed to send SIGKILL to Runtime");
-    await within(exited, "Runtime SIGKILL exit");
+    if (runtime) await within(signalProcess(runtime, "SIGKILL"), "Runtime SIGKILL exit");
   };
 
   const postRPCDocument = (
@@ -463,18 +446,27 @@ export function useRuntimeFixture(
   }, runtimeFixtureStartupMilliseconds);
 
   afterAll(async () => {
-    const failures: unknown[] = [];
-    for (const close of [closeClient, stopRuntimeProcess, stopRunnerProcess, () => provider?.close()]) {
-      try {
-        await close();
-      } catch (cause) {
-        failures.push(cause);
+    // The suite owns both processes until its cleanup deadline, including an in-flight restart.
+    const deadline = setTimeout(() => {
+      runtime?.child.kill("SIGKILL");
+      processRunner?.child.kill("SIGKILL");
+    }, runtimeFixtureShutdownMilliseconds);
+    try {
+      const failures: unknown[] = [];
+      for (const close of [closeClient, stopRuntimeProcess, stopRunnerProcess, () => provider?.close()]) {
+        try {
+          await close();
+        } catch (cause) {
+          failures.push(cause);
+        }
       }
+      if (failures.length === 1) throw failures[0];
+      if (failures.length > 1) throw new AggregateError(failures, "runtime HTTP fixture shutdown failed");
+      await removeFixtureDirectory(suiteRoot);
+    } finally {
+      clearTimeout(deadline);
     }
-    if (failures.length === 1) throw failures[0];
-    if (failures.length > 1) throw new AggregateError(failures, "runtime HTTP fixture shutdown failed");
-    await removeFixtureDirectory(suiteRoot);
-  }, 10_000);
+  }, runtimeFixtureShutdownMilliseconds);
 
   return {
     suiteRoot,

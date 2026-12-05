@@ -82,8 +82,18 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	if err := runtime.Close(); !errors.Is(err, context.DeadlineExceeded) {
+	ownerDone := make(chan error, 1)
+	go func() { ownerDone <- runtime.Close() }()
+	// Keep the original runner unavailable past the former implicit Close deadline.
+	observation, stopObservation := context.WithTimeout(ctx, 11*time.Second)
+	defer stopObservation()
+	if err := runtime.Shutdown(observation); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("shutdown observer while original runner was unreachable: %v", err)
+	}
+	select {
+	case err := <-ownerDone:
+		t.Fatalf("Runtime.Close returned before the original runner released its process: %v", err)
+	default:
 	}
 	pending, err := cfg.stores.Frame.Attempt(ctx, instances[0].ID)
 	if err != nil || pending.State() != framehost.AttemptApproved {
@@ -102,6 +112,14 @@ func TestPluginShutdownReleasesOriginalBackendAfterRunnerReturns(t *testing.T) {
 	records, err := cfg.stores.Frame.Attempts(ctx)
 	if err != nil || len(records) != 1 || records[0].Attempt.ID != pending.Attempt.ID || records[0].State() != framehost.AttemptReleased || !records[0].ExitProven() {
 		t.Fatalf("expected the original backend and its exact exit proof: %+v, %v", records, err)
+	}
+	select {
+	case err := <-ownerDone:
+		if !errors.Is(err, frame.ErrProcessUnavailable) || errors.Is(err, frame.ErrUnconfirmedRelease) {
+			t.Fatalf("owner close after the process was released: %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
 	}
 	if err := runtime.Shutdown(ctx); !errors.Is(err, frame.ErrProcessUnavailable) || errors.Is(err, frame.ErrUnconfirmedRelease) {
 		t.Fatalf("settled shutdown must preserve its original runner diagnostic: %v", err)

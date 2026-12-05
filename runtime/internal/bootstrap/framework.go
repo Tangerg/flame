@@ -84,7 +84,7 @@ func buildPluginPackages(cfg assemblyConfig, lifetime *runtimeLifetime) (*plugin
 	if err != nil {
 		return nil, err
 	}
-	lifetime.toolResources = append(lifetime.toolResources, terminalStep(content.Close))
+	lifetime.resources = append(lifetime.resources, content.Close)
 	return pluginpackage.New(content, filepath.Join(pluginsDirectory, "data"), cfg.stores.PluginReleases, cfg.deployment, delivery.Contract().HasUnaryQuery)
 }
 
@@ -114,7 +114,7 @@ func startFrameworkHost(ctx context.Context, stores *persistence.Bundle, lifetim
 		return nil, err
 	}
 	framework := &frameworkComposition{host: host, owner: owner}
-	lifetime.toolResources = append(lifetime.toolResources, terminalStep(framework.close))
+	lifetime.resources = append(lifetime.resources, framework.close)
 	return framework, nil
 }
 

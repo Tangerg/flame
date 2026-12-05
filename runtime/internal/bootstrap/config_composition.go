@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"io"
 	"path/filepath"
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
@@ -27,7 +28,7 @@ func composeConfig(cfg config.Settings, stores *persistence.Bundle, buildID stri
 		stores:                     stores,
 		deployment:                 deployment,
 		distribution:               preset,
-		resources:                  []terminalResource{stores},
+		resources:                  []io.Closer{stores},
 		buildID:                    buildID,
 		skillsUserDir:              filepath.Join(stores.DataDirectory, "skills"),
 		sandboxShell:               cfg.SandboxShell,

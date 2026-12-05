@@ -37,7 +37,6 @@ type toolEnvironment struct {
 	pluginCalls           *pluginservices.CommandCalls
 	callComposition       *pluginservices.CallComposition
 	modelCallbacks        []pluginmcp.Callback
-	closers               []*teardownStep
 	admission             framehost.Admission
 	validatePluginSources func(context.Context, []plugin.Activation, []plugin.Dependency) error
 	restoreUserTools      func(context.Context, []mcp.UserToolBinding) (map[tool.Ref]toolcontract.Tool, error)
@@ -49,7 +48,7 @@ type toolEnvironmentDependencies struct {
 	publish        invalidation.Publish
 	packageSkills  promptsource.PackageSkills
 	registry       *plugins.Registry
-	lifetime       context.Context
+	lifetime       *runtimeLifetime
 	config         assemblyConfig
 	approvalPolicy *approvals.RuntimePolicy
 	goalReader     *goals.Reader
@@ -64,13 +63,13 @@ func (environment *toolEnvironment) composeModels(ctx context.Context, deps tool
 	providerAdapters := cfg.modelProviders
 	if providerAdapters == nil {
 		installed, err := pluginservices.NewModelProviders(pluginservices.ModelProvidersConfig{
-			Lifetime: deps.lifetime, Framework: deps.framework.host, Admission: environment.admission, Installations: cfg.stores.Installations,
+			Lifetime: deps.lifetime.context, Framework: deps.framework.host, Admission: environment.admission, Installations: cfg.stores.Installations,
 			Selections: cfg.stores.ProviderSelections, Connections: environment.mcp, Callbacks: deps.callbacks,
 		})
 		if err != nil {
 			return err
 		}
-		environment.closers = append(environment.closers, terminalStep(func(ctx context.Context) error { return installed.Close(context.WithoutCancel(ctx)) }))
+		deps.lifetime.resources = append(deps.lifetime.resources, installed.Close)
 		providerAdapters = installed
 	}
 	modelServices, err := buildModelEnvironment(ctx, cfg, deps.callbacks, providerAdapters)
@@ -137,7 +136,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err != nil {
 		return toolEnvironment{}, fmt.Errorf("runtime: load initial MCP definitions: %w", err)
 	}
-	mcpPool, err := mcp.Open(ctx, deps.lifetime, servers, cfg.stores.MCPAuthorization(), deps.registry, deps.callbacks, deps.publish, deps.framework.installed)
+	mcpPool, err := mcp.Open(ctx, deps.lifetime.context, servers, cfg.stores.MCPAuthorization(), deps.registry, deps.callbacks, deps.publish, deps.framework.installed)
 	if err != nil {
 		return toolEnvironment{}, fmt.Errorf("runtime: open MCP connections: %w", err)
 	}
@@ -186,7 +185,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 		}
 	}
 	buildConfig := toolset.BuildConfig{
-		Lifetime:      deps.lifetime,
+		Lifetime:      deps.lifetime.context,
 		UserHome:      cfg.userHome,
 		SkillsUserDir: cfg.skillsUserDir, SkillSources: skillSources,
 		CodeIntelligence: commandCalls,
@@ -220,10 +219,10 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err != nil {
 		return environment, fmt.Errorf("runtime: build tools: %w", err)
 	}
+	deps.lifetime.onClose(builtToolset.Shells.KillAll)
 	if err := mcpPool.SetToolSink(builtToolset.Resolver.SetMCPTools, prepareTool); err != nil {
 		return environment, err
 	}
 	environment.tools = builtToolset
-	environment.closers = append(environment.closers, terminalClosers(builtToolset.Closers)...)
 	return environment, nil
 }

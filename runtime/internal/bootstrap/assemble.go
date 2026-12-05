@@ -38,7 +38,7 @@ func assemble(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLifetime
 		return nil, err
 	}
 	callbacks := pluginmcp.NewCallbacks()
-	lifetime.toolResources = append(lifetime.toolResources, terminalStep(func(context.Context) error { return callbacks.Close() }))
+	lifetime.onClose(callbacks.Close)
 	policy, err := buildPolicyComposition(ctx, cfg, lifetime, callbacks)
 	if err != nil {
 		return nil, err

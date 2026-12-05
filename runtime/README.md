@@ -1493,9 +1493,9 @@ Unix directory leases consume their opened descriptor. Acquisition failure or
 contention closes it immediately; an acquired lease owns both unlock and close,
 retains their combined diagnostic, and never retries a retired descriptor.
 
-An embedded process owner can call `Runtime.Shutdown(ctx)` to wait for Runtime
-resource release. Canceling that context ends the caller's wait. Runtime keeps
-ownership of the same cleanup operation until it finishes.
+`Runtime.Close()` joins the original resource release, including the process runner.
+An embedded caller can bound its own wait with `Runtime.Shutdown(ctx)`. Canceling
+that context leaves the release running. Other callers can join the same operation.
 If startup fails, `Open` completes its rollback before returning the error.
 
 ## Attach without owning the Runtime

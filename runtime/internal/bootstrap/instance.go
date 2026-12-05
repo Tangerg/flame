@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"path/filepath"
 	"runtime/debug"
@@ -35,26 +36,42 @@ type Instance struct {
 	stores      *persistence.Bundle
 }
 
-func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ config.Settings, err error) {
-	cfg, err = cfg.normalized()
+func OpenInstance(ctx context.Context, cfg InstanceConfig) (*Instance, config.Settings, error) {
+	cfg, err := cfg.normalized()
 	if err != nil {
 		return nil, config.Settings{}, err
 	}
-	deployment, executable, err := localruntime.CurrentDistribution()
+	assembly, settings, err := prepareInstance(ctx, cfg)
 	if err != nil {
 		return nil, config.Settings{}, err
+	}
+	lifetime := newRuntimeLifetime(context.Background(), assembly.resources)
+	host, err := assemble(ctx, assembly, lifetime, buildToolEnvironment)
+	if err != nil {
+		return nil, config.Settings{}, err
+	}
+	if err := host.start(ctx, cfg.serverInfo(), assembly.stores.ValidateDirectory); err != nil {
+		return nil, config.Settings{}, errors.Join(err, host.Close())
+	}
+	host.stores = assembly.stores
+	return host, settings, nil
+}
+
+func prepareInstance(ctx context.Context, cfg InstanceConfig) (_ assemblyConfig, _ config.Settings, err error) {
+	deployment, executable, err := localruntime.CurrentDistribution()
+	if err != nil {
+		return assemblyConfig{}, config.Settings{}, err
 	}
 	preset, err := readDistributionPreset(deployment.PluginDirectory())
 	if err != nil {
-		return nil, config.Settings{}, err
+		return assemblyConfig{}, config.Settings{}, err
 	}
 	directory, err := openDataDirectory(ctx, cfg.DataDirectory)
 	if err != nil {
-		return nil, config.Settings{}, err
+		return assemblyConfig{}, config.Settings{}, err
 	}
-	directoryOwned := true
 	defer func() {
-		if directoryOwned {
+		if err != nil {
 			err = errors.Join(err, directory.Close())
 		}
 	}()
@@ -62,64 +79,44 @@ func OpenInstance(ctx context.Context, cfg InstanceConfig) (_ *Instance, _ confi
 
 	buildID, err := buildIDFromFile(executable)
 	if err != nil {
-		return nil, config.Settings{}, err
+		return assemblyConfig{}, config.Settings{}, err
 	}
 	settings, err := config.Load(cfg.ConfigDirectories)
 	if err != nil {
-		return nil, config.Settings{}, err
+		return assemblyConfig{}, config.Settings{}, err
 	}
 	stores, err := persistence.Open(ctx, persistence.Config{DataDirectory: cfg.DataDirectory, ValidateDirectory: directory.validate})
 	if err != nil {
-		return nil, config.Settings{}, err
+		return assemblyConfig{}, config.Settings{}, err
 	}
-	storesOwned := true
 	defer func() {
-		if storesOwned {
+		if err != nil {
 			err = errors.Join(err, stores.Close())
 		}
 	}()
 
-	assemblyConfig, err := composeConfig(settings, stores, buildID, deployment, preset)
+	assembly, err := composeConfig(settings, stores, buildID, deployment, preset)
 	if err != nil {
-		return nil, config.Settings{}, err
+		return assemblyConfig{}, config.Settings{}, err
 	}
 	if err := seedConfiguredProvider(ctx, stores.Providers, settings); err != nil {
-		return nil, config.Settings{}, err
+		return assemblyConfig{}, config.Settings{}, err
 	}
 	if err := seedUtilityRole(ctx, stores.UtilityRole, settings); err != nil {
-		return nil, config.Settings{}, err
+		return assemblyConfig{}, config.Settings{}, err
 	}
 	processRunner, err := managed.NewDaemon(deployment.RunnerExecutable(), filepath.Join(cfg.DataDirectory, "runner"), runnerStartTimeout)
 	if err != nil {
-		return nil, config.Settings{}, err
+		return assemblyConfig{}, config.Settings{}, err
 	}
-	assemblyConfig.processRunner = processRunner
-	assemblyConfig.closeProcessRunner = processRunner.Close
-	assemblyConfig.initializeDistribution = true
+	assembly.processRunner = processRunner
+	assembly.closeProcessRunner = processRunner.Close
+	assembly.initializeDistribution = true
 	// Persistence and its Frame resources can finish only while this directory is leased.
-	assemblyConfig.resources = append([]terminalResource{directory}, assemblyConfig.resources...)
-	assemblyConfig.userHome = cfg.UserHome
-	assemblyConfig.defaultWorkspacePath = cfg.DefaultWorkspacePath
-	ownedLifetime := newRuntimeLifetime(context.Background(), assemblyConfig.resources)
-	directoryOwned = false
-	storesOwned = false
-	host, err := assemble(ctx, assemblyConfig, ownedLifetime, buildToolEnvironment)
-	if err != nil {
-		return nil, config.Settings{}, err
-	}
-	hostOwned := true
-	defer func() {
-		if hostOwned {
-			err = errors.Join(err, host.Shutdown(context.WithoutCancel(ctx)))
-		}
-	}()
-	if err := host.start(ctx, cfg.serverInfo(), stores.ValidateDirectory); err != nil {
-		return nil, config.Settings{}, err
-	}
-	host.stores = stores
-
-	hostOwned = false
-	return host, settings, nil
+	assembly.resources = append([]io.Closer{directory}, assembly.resources...)
+	assembly.userHome = cfg.UserHome
+	assembly.defaultWorkspacePath = cfg.DefaultWorkspacePath
+	return assembly, settings, nil
 }
 
 func (h *Instance) start(ctx context.Context, serverInfo protocol.ServerInfo, validateDirectory func() error) error {

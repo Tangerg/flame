@@ -165,9 +165,7 @@ func buildWorkspaceIsolation(cfg assemblyConfig, lifetime *runtimeLifetime) (wor
 	if err != nil {
 		return nil, fmt.Errorf("runtime: build isolated workspace manager: %w", err)
 	}
-	lifetime.toolResources = append(lifetime.toolResources, terminalStep(func(context.Context) error {
-		return isolator.Close()
-	}))
+	lifetime.onClose(isolator.Close)
 	return isolator, nil
 }
 
@@ -190,7 +188,7 @@ func buildExecutionComposition(
 	}
 	toolRuntime, err := buildTools(ctx, toolEnvironmentDependencies{
 		framework: policy.framework, registry: policy.registry, packageSkills: policy.packageSkills,
-		lifetime:       lifetime.context,
+		lifetime:       lifetime,
 		config:         cfg,
 		approvalPolicy: policy.approvals,
 		callbacks:      callbacks,
@@ -199,7 +197,6 @@ func buildExecutionComposition(
 		goalStore:      policy.goals,
 		workspace:      workspaceServices,
 	})
-	lifetime.toolResources = append(lifetime.toolResources, toolRuntime.closers...)
 	if err != nil {
 		return executionComposition{}, err
 	}

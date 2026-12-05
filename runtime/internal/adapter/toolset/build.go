@@ -54,7 +54,6 @@ type goalReader interface {
 type Built struct {
 	Resolver *Resolver
 	Shells   *exec.Shells
-	Closers  []func() error
 }
 
 func Build(config BuildConfig) (_ Built, err error) {
@@ -144,8 +143,5 @@ func Build(config BuildConfig) (_ Built, err error) {
 	return Built{
 		Resolver: resolver,
 		Shells:   shells,
-		Closers: []func() error{
-			shells.KillAll,
-		},
 	}, nil
 }

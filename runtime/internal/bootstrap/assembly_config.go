@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"path/filepath"
 	"time"
 
@@ -51,7 +52,7 @@ type assemblyConfig struct {
 
 	maintenance executionadapter.RunMaintenance
 
-	resources []terminalResource
+	resources []io.Closer
 
 	sandboxShell         bool
 	sandboxReadOnlyPaths []string

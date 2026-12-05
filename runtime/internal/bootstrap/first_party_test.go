@@ -26,7 +26,7 @@ func TestFirstPartyPreflightsCatalogAndQuarantinesOptionalReleaseDiagnostics(t *
 	})
 	lifetime := newRuntimeLifetime(context.Background(), nil)
 	t.Cleanup(func() {
-		if err := lifetime.close(); err != nil {
+		if err := lifetime.awaitShutdown(context.Background()); err != nil {
 			t.Error(err)
 		}
 	})

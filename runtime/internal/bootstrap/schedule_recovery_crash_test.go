@@ -127,7 +127,7 @@ func disableOriginalScheduleBinding(t *testing.T, cfg assemblyConfig) {
 	t.Helper()
 	lifetime := newRuntimeLifetime(t.Context(), cfg.resources)
 	defer func() {
-		if err := lifetime.close(); err != nil {
+		if err := lifetime.awaitShutdown(context.Background()); err != nil {
 			t.Error(err)
 		}
 	}()

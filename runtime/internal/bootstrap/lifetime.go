@@ -3,6 +3,10 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
+	"runtime/debug"
+	"slices"
 	"sync"
 	"time"
 
@@ -25,19 +29,17 @@ type runtimeLifetime struct {
 	runSegments     shutdownComponent
 	executor        shutdownComponent
 	runEffectTasks  taskOwner
-	toolResources   []*teardownStep
-	hostResources   []*teardownStep
-	resourceGraph   *shutdownSequence
+	resources       []func(context.Context) error
 	frameworkCauses *frame.CloseCauses
 }
 
-func newRuntimeLifetime(parent context.Context, resources []terminalResource) *runtimeLifetime {
+func newRuntimeLifetime(parent context.Context, resources []io.Closer) *runtimeLifetime {
 	ctx, stop := context.WithCancel(parent)
-	return &runtimeLifetime{
-		context:       ctx,
-		stopRuntime:   stop,
-		hostResources: terminalResources(resources),
+	l := &runtimeLifetime{context: ctx, stopRuntime: stop}
+	for _, resource := range resources {
+		l.onClose(resource.Close)
 	}
+	return l
 }
 
 type shutdownAttempt struct {
@@ -66,23 +68,14 @@ type taskOwner interface {
 	Wait(ctx context.Context) error
 }
 
-const (
-	runEffectDrainTimeout = 5 * time.Second
-	runtimeCloseWait      = 10 * time.Second
-)
+const runEffectDrainTimeout = 5 * time.Second
 
 func (i *Instance) Close() error {
-	return i.lifetime.close()
+	return i.Shutdown(context.Background())
 }
 
 func (i *Instance) Shutdown(ctx context.Context) error {
 	return i.lifetime.awaitShutdown(ctx)
-}
-
-func (l *runtimeLifetime) close() error {
-	ctx, cancel := context.WithTimeout(context.Background(), runtimeCloseWait)
-	defer cancel()
-	return l.awaitShutdown(ctx)
 }
 
 func (l *runtimeLifetime) awaitShutdown(ctx context.Context) (err error) {
@@ -136,8 +129,12 @@ func (l *runtimeLifetime) runShutdown(attempt *shutdownAttempt, first bool) {
 		l.finishShutdown(attempt, false, err)
 		return
 	}
-	settled, resourceErr := l.teardownGraph().shutdown(ownerCtx)
-	l.finishShutdown(attempt, settled, resourceErr)
+	var releaseErrors []error
+	for _, release := range slices.Backward(l.resources) {
+		releaseErrors = append(releaseErrors, closeResource(ownerCtx, release))
+	}
+	l.resources = nil
+	l.finishShutdown(attempt, true, errors.Join(releaseErrors...))
 }
 
 func (l *runtimeLifetime) joinWork(ownerCtx context.Context, components []shutdownComponent) error {
@@ -176,16 +173,17 @@ func (l *runtimeLifetime) drainRunEffects(ownerCtx context.Context) error {
 	return l.runEffectTasks.Wait(ownerCtx)
 }
 
-func (l *runtimeLifetime) teardownGraph() *shutdownSequence {
-	l.closeMu.Lock()
-	defer l.closeMu.Unlock()
-	if l.resourceGraph == nil {
-		steps := make([]*teardownStep, 0, len(l.hostResources)+len(l.toolResources))
-		steps = append(steps, l.hostResources...)
-		steps = append(steps, l.toolResources...)
-		l.resourceGraph = newShutdownSequence(steps)
-	}
-	return l.resourceGraph
+func (l *runtimeLifetime) onClose(release func() error) {
+	l.resources = append(l.resources, func(context.Context) error { return release() })
+}
+
+func closeResource(ctx context.Context, release func(context.Context) error) (err error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			err = fmt.Errorf("teardown: step panicked: %v\n%s", recovered, debug.Stack())
+		}
+	}()
+	return release(ctx)
 }
 
 func (l *runtimeLifetime) finishShutdown(attempt *shutdownAttempt, settled bool, err error) {
@@ -193,9 +191,5 @@ func (l *runtimeLifetime) finishShutdown(attempt *shutdownAttempt, settled bool,
 	defer l.closeMu.Unlock()
 	attempt.err = err
 	attempt.settled = settled
-	if settled {
-		l.toolResources = nil
-		l.hostResources = nil
-	}
 	close(attempt.done)
 }
