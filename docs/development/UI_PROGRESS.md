@@ -8,6 +8,25 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Delegated runs keep their own evidence (2026-12-06)
+
+Dark UI audit F12 reproduced with four real DeepSeek children of one
+root. All four independently recorded the same task summary. The list
+repeated it even after one child completed, two were canceled through
+their actual controls, and the fourth ran out of the tree's model-call
+budget. The overview now shows the shared summary once per status
+section. A distinct child name stays first; children sharing a summary
+lead with a distinct recorded tool path or question from that child's
+own transcript. Shared or absent evidence falls back to the stable
+ordinal. Status, failure reason and actual Run identity stay separate.
+
+Chromium showed alpha.md, the two distinct questions, and
+review-geometry.ts against the four actual settlements. Enter opened
+the failed Run's own ID, and returning focused the same row. Signed
+Wails verified that same file, error, and focus return in the installed
+desktop workbench. Web typecheck, bootstrap projections, production
+bundle and Web feature boundaries passed.
+
 ## Review changes opens a wide reading pane (2026-12-06)
 
 Dark UI audit F22 reproduced with an actual DeepSeek edit in a scratch

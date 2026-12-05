@@ -1,5 +1,7 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
+import { type ToolDetail } from "@/features/agent/public/messagePresentation";
+import { ToolText } from "@/ui/agent/index";
 import { type AgentRunView } from "@/features/agent/public/sessionView";
 import { Icon } from "@/ui/index";
 
@@ -70,6 +72,7 @@ export function DelegatedRunLink({
   siblingCount,
   taskLabel,
   taskLabelInParent = false,
+  subject,
   onOpen,
   size = "md",
 }: {
@@ -78,6 +81,7 @@ export function DelegatedRunLink({
   siblingCount: number;
   taskLabel?: string;
   taskLabelInParent?: boolean;
+  subject?: ToolDetail;
   onOpen?: () => void;
   size?: "sm" | "md";
 }) {
@@ -104,7 +108,7 @@ export function DelegatedRunLink({
         <span {...stylex.props(styles.detail)}>
           <RecordSummary
             size={size}
-            title={<span title={title}>{title}</span>}
+            title={subject ? <ToolText value={subject} /> : <span title={title}>{title}</span>}
             status={
               <span {...stylex.props(vocab.line, vocab.hold, toneInk[model.ink])}>
                 <StatusDot tone={model.dotTone} />
@@ -112,7 +116,7 @@ export function DelegatedRunLink({
               </span>
             }
           />
-          {taskLabelInParent && taskLabel && <span className="sr-only">{taskLabel}</span>}
+          {taskLabelInParent && taskLabel && !subject && <span className="sr-only">{taskLabel}</span>}
           {model.detail && (
             <span {...stylex.props(vocab.muted, vocab.truncate, typeStep.uiXs)}>
               {model.detail}
@@ -134,7 +138,7 @@ export function DelegatedRunLink({
       </ButtonPrimitive>
       {model.cancelable && (
         <span {...stylex.props(styles.cancel, vocab.firstLine, firstLine)}>
-          <SubagentStopButton run={run} runLabel={model.label} />
+          <SubagentStopButton run={run} runLabel={subject?.value ?? model.label} />
         </span>
       )}
     </div>

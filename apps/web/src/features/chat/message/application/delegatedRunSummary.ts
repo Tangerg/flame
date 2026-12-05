@@ -10,7 +10,7 @@ import {
 } from "@/features/agent/public/runPresentation";
 export interface DelegatedRunSummary {
   label: string;
-  // The delegation names the run; sibling counts only tell runs of one delegation apart.
+  // Ordinals distinguish siblings when they share a task label.
   title: string;
   identity: string;
   sibling: string | null;

@@ -366,12 +366,12 @@ export function SubagentsPanel() {
   );
 }
 
-// Siblings of one delegation read under its task once, as they do in the transcript.
+// Retain the task grouping when a Run moves between active and finished.
 function delegations(entries: readonly SubagentEntry[]): SubagentEntry[][] {
   const runs: SubagentEntry[][] = [];
   for (const entry of entries) {
     const last = runs.at(-1);
-    if (last?.[0]?.delegationId === entry.delegationId) last.push(entry);
+    if (last?.[0]?.groupId === entry.groupId) last.push(entry);
     else runs.push([entry]);
   }
   return runs;
@@ -382,7 +382,7 @@ function SubagentGroup({ title, entries }: { title: string; entries: SubagentEnt
 
   if (entries.length === 0) return null;
   const link = (
-    { narrative, ordinal, siblingCount, taskLabel }: SubagentEntry,
+    { narrative, ordinal, siblingCount, taskLabel, subject }: SubagentEntry,
     taskLabelInParent = false,
   ) => (
     <DelegatedRunLink
@@ -390,6 +390,7 @@ function SubagentGroup({ title, entries }: { title: string; entries: SubagentEnt
       run={narrative.run}
       taskLabel={taskLabel}
       taskLabelInParent={taskLabelInParent}
+      subject={subject}
       ordinal={ordinal}
       siblingCount={siblingCount}
       onOpen={() => openWorkspaceSubagentRun(workspaceAccess, narrative.run.id)}
