@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { mkdir, writeFile, copyFile, cp, link, readFile } from "node:fs/promises";
 import { createConnection } from "node:net";
+import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { afterAll, beforeAll, beforeEach, expect, inject } from "vitest";
@@ -16,6 +17,7 @@ import {
   HTTP_HEADERS,
   PROTOCOL_VERSION,
   RPC_HTTP,
+  type MCPServerID,
   type MCPTool,
   type PluginInstallation,
   type ServerCapabilities,
@@ -109,19 +111,38 @@ export function useRuntimeFixture(
   };
 
   const awaitMCPTools = async (
-    server: Parameters<FlameClient["mcp"]["listTools"]>[0],
+    server: MCPServerID,
     ready: (tools: MCPTool[]) => boolean,
     readyBefore = Date.now() + processStartupMilliseconds,
   ) => {
-    if (!client) throw new Error("runtime client was not initialized");
-    while (!ready((await client.mcp.listTools(server)).data)) {
-      if (Date.now() >= readyBefore) {
-        const statuses = (await client.mcp.list()).data.map(({ id, status }) => ({ id, status }));
-        throw new Error(
-          `MCP source did not become ready: ${JSON.stringify(server)}; servers=${JSON.stringify(statuses)}; ${processOutput}`,
-        );
+    const runtime = client;
+    if (!runtime) throw new Error("runtime client was not initialized");
+    const controller = new AbortController();
+    const deadline = AbortSignal.timeout(Math.max(0, readyBefore - Date.now()));
+    const signal = AbortSignal.any([controller.signal, deadline]);
+    let tools: MCPTool[] = [];
+    const read = async () => {
+      tools = (await runtime.mcp.listTools(server, signal)).data;
+      return ready(tools);
+    };
+    try {
+      const subscription = await runtime.runtimeEvents.subscribe({ topics: ["mcp.changed"] }, signal);
+      if (await read()) return;
+      for await (const event of subscription.events) {
+        if (
+          event.type === "mcp.changed" && event.servers?.length &&
+          !event.servers.some((changed) => isDeepStrictEqual(changed, server))
+        ) continue;
+        if (await read()) return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      throw new Error("MCP tool subscription ended before discovery completed");
+    } catch (cause) {
+      throw new Error(
+        `MCP discovery for ${JSON.stringify(server)} ended with tools ${JSON.stringify(tools.map(({ name }) => name))}. ${processOutput}`,
+        { cause },
+      );
+    } finally {
+      controller.abort();
     }
   };
 
