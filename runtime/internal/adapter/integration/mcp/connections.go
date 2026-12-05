@@ -30,6 +30,8 @@ type server struct {
 	oauth oauthAuthorization
 
 	attempt *attempt
+	// Every successor must join the same retirement, including after supersession.
+	retiring *sessionCloseAttempt
 }
 
 func (s *server) name() mcpserver.ID { return s.id }

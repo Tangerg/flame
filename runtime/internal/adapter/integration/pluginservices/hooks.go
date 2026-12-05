@@ -2,7 +2,6 @@ package pluginservices
 
 import (
 	"context"
-	"errors"
 
 	hookmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/hookprovider/mcp"
 
@@ -30,9 +29,6 @@ func (c *CommandCalls) AcquireHooks(ctx context.Context) (adapterhooks.Use, erro
 	}
 	activation, err := c.pool.AwaitInstallationActivation(ctx, binding.ServerID)
 	if err != nil {
-		if errors.Is(err, mcp.ErrUnavailable) {
-			err = errors.Join(plugin.ErrUnavailable, err)
-		}
 		return nil, err
 	}
 	activation, err = plugins.OriginalActivation([]plugin.Activation{activation}, binding.InstallationID, binding.Digest, binding.ServerName)

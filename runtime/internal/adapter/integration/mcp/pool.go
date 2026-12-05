@@ -233,11 +233,11 @@ func (p *Pool) AwaitInstallationActivation(ctx context.Context, id mcpserver.ID)
 }
 
 func (p *Pool) awaitSession(ctx context.Context, descriptor mcpserver.Server) (*sdk.ClientSession, error) {
-	if descriptor.OnDemand {
+	if _, installed := descriptor.ID().Origin().Installation(); installed {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		attempt, err := p.inner.beginConnect(p.inner.lifetime, descriptor, p.connectionLaunch, keepMatchingConnection)
+		attempt, err := p.inner.beginConnect(p.inner.lifetime, descriptor, p.connectionLaunch, connectForUse)
 		if err != nil {
 			return nil, err
 		}

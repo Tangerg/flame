@@ -131,8 +131,10 @@ existing owners without loading a graphical component.
 Use `onDemandServers` in the Flame declaration to name servers that serve
 explicit capability calls. An enabled on-demand server remains disconnected
 until the first such call or an explicit reconnect. Concurrent callers reuse
-the same connection attempt. Runtime retains the connection until withdrawal
-or shutdown. Background and after-Run contributions require eager servers.
+the same connection attempt. After a connected installed backend exits, the next
+explicit capability call waits for its original instance to retire and opens a
+fresh connection for the selected installation. Accepted commands retain their
+original binding and receipt. Background and after-Run contributions require eager servers.
 On-demand servers do not join MCP Tool discovery. The default distribution
 uses this mode for Feedback, Session investigation, Lifecycle hooks, Model router,
 Goals, Plans and Guardrails.

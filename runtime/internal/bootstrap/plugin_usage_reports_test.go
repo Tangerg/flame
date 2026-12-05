@@ -63,6 +63,13 @@ func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *t
 		if first.Failure == nil {
 			t.Fatalf("lost %s response became a known success", request.Route.Method)
 		}
+		waitCallContributorState(t, r, installed.ID, protocol.MCPServerFailed)
+		list := request
+		list.Route.Method, list.Input = testsupport.UsageReportsListV2Method, `{}`
+		current := r.must(delivery.PluginsCall, list, "").(*protocol.CallPluginResponse)
+		if current.Failure != nil {
+			t.Fatalf("independent query after backend exit: %+v", current.Failure)
+		}
 		r = reopenPluginRuntime(t, r, &cfg)
 		waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 		recovered := r.endpoint.Invoke(t.Context(), delivery.PluginsCall, request, options)

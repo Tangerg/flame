@@ -21,6 +21,7 @@ type connectionPolicy uint8
 const (
 	replaceConnection connectionPolicy = iota
 	keepMatchingConnection
+	connectForUse
 )
 
 type connectionPlan struct {
@@ -51,11 +52,22 @@ func (c *connections) beginConnect(ctx context.Context, target mcpserver.Server,
 		id: target.ID(), accepts: target.SameConnection,
 		launch: (*connections).configure, superseded: errSourceWithdrawn,
 	}
-	var retainFor *mcpserver.Server
-	if policy == keepMatchingConnection {
-		retainFor = &target
-	}
-	return c.begin(ctx, plan, resolve, retainFor)
+	return c.begin(ctx, plan, resolve, func(current *server) bool {
+		if policy == replaceConnection {
+			return false
+		}
+		if policy == connectForUse {
+			// A fresh call may replace a proven session exit. Installation reconciliation
+			// still owns the initial eager connection and configuration refusals.
+			if current != nil && current.attempt == nil && errors.Is(current.cause, errSessionEnded) && current.config.SameConnection(target) {
+				return false
+			}
+			if !target.OnDemand {
+				return true
+			}
+		}
+		return current != nil && current.matchesConnection(target)
+	})
 }
 
 func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.ID, recipient framevalue.Digest, resolve func(context.Context, mcpserver.ID) (*launchPermit, error)) (*attempt, error) {
@@ -74,7 +86,7 @@ func (c *connections) beginAuthorize(ctx context.Context, name mcpserver.ID, rec
 	}, resolve, nil)
 }
 
-func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve func(context.Context, mcpserver.ID) (*launchPermit, error), retainFor *mcpserver.Server) (*attempt, error) {
+func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve func(context.Context, mcpserver.ID) (*launchPermit, error), keep func(*server) bool) (*attempt, error) {
 	name := plan.id
 	if ctx == nil || resolve == nil {
 		return nil, errors.New("mcp: attempt context and configuration source are required")
@@ -91,11 +103,12 @@ func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve fu
 		return nil, err
 	}
 	target := c.find(name)
+	if keep != nil && keep(target) {
+		return nil, nil
+	}
 	if target == nil {
 		target = &server{id: name}
 		c.servers = append(c.servers, target)
-	} else if retainFor != nil && target.matchesConnection(*retainFor) {
-		return nil, nil
 	}
 	if target.attempt != nil {
 		target.attempt.cancel()
@@ -113,7 +126,10 @@ func (c *connections) begin(ctx context.Context, plan connectionPlan, resolve fu
 	}
 	target.attempt = attempt
 	if !plan.retainSession || target.session == nil || !plan.accepts(target.config) {
-		attempt.withdrawn = c.retireSessionLocked(target.session)
+		if target.session != nil {
+			target.retiring = c.retireSessionLocked(target.session)
+		}
+		attempt.withdrawn = target.retiring
 		target.clearConnection()
 		c.publishToolsLocked(name)
 	}
@@ -179,6 +195,9 @@ func (a *attempt) connect() (err error) {
 		}
 		closeErr = a.withdrawn.err
 		c.mu.Lock()
+		if a.target.retiring == a.withdrawn {
+			a.target.retiring = nil
+		}
 		delete(c.retirements, a.withdrawn)
 		c.mu.Unlock()
 	}
