@@ -41,7 +41,10 @@ export function ModeSection({ approval }: { approval: ApprovalModeResult | undef
     modeAction.run(() => agentAccess.setApprovalMode(next).finally(() => setPending(null)));
   };
   return (
-    <PanelSection title={<span id={labelId}>{t("approvals.mode")}</span>}>
+    <PanelSection
+      title={<span id={labelId}>{t("approvals.mode")}</span>}
+      description={t("approvals.mode.scope")}
+    >
       {approval === undefined ? (
         <SkeletonList
           count={Object.keys(APPROVAL_MODE_LABEL_KEY).length}

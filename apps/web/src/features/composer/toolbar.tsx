@@ -2,7 +2,7 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { useComposer } from "@/features/composer/public/composer";
 import { useAgent } from "@/features/agent/public/agent";
 import { iconGlyph } from "@/ui/icons/index";
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { DropdownMenu } from "@/ui/index";
 import { HiddenFileInput } from "@/ui/index";
@@ -10,7 +10,7 @@ import { Icon } from "@/ui/index";
 import { Kbd } from "@/ui/index";
 import { IconButton, vocab } from "@flame/ui";
 import { type IconName } from "@/ui/icons/index";
-import { space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { toolbarStyles } from "@/features/composer/toolbarStyles";
 // The trigger character ends its item, where menus show a key, so the composer needs no hint.
 const addMenu = stylex.create({
@@ -44,6 +44,36 @@ import {
 import { focusComposer } from "@/features/composer/public/focus";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
 import { ReasoningEffortPill } from "@/features/composer/ui/ReasoningEffortPill";
+
+const styles = stylex.create({
+  modelOptions: {
+    display: "flex",
+    minWidth: 0,
+    alignItems: "center",
+    gap: space.s0_5,
+    paddingInlineEnd: space.s1,
+  },
+  scope: {
+    marginTop: space.s1,
+    maxWidth: "36ch",
+    fontWeight: weight.regular,
+  },
+});
+
+function ModelOptions() {
+  const t = useT();
+  return (
+    <div
+      role="group"
+      aria-label={t("composer.modelOptions")}
+      {...stylex.props(styles.modelOptions)}
+    >
+      <ModelPicker />
+      <ReasoningEffortPill />
+    </div>
+  );
+}
+
 function ContextMenuButton() {
   const composerAccess = useComposer();
 
@@ -161,6 +191,8 @@ function ApprovalModePill() {
   const agentAccess = useAgent();
 
   const t = useT();
+  const titleId = useId();
+  const scopeId = useId();
   const { data: approval, isError } = useApprovalMode();
   if (isError || approval === undefined) return null;
   const { mode, modes } = approval;
@@ -179,18 +211,26 @@ function ApprovalModePill() {
         render={
           <AgentComposerChip
             type="button"
-            actionLabel={t("composer.switchApprovalMode")}
+            actionLabel={t("composer.changeApprovalDefault")}
             variant={full ? "wash" : "ghost"}
             tone={full ? "warning" : undefined}
             leading={<Icon name={MODE_ICON[mode]} size="composer" full />}
-            label={t(APPROVAL_MODE_LABEL_KEY[mode])}
+            label={t("composer.approvalDefault", { mode: t(APPROVAL_MODE_LABEL_KEY[mode]) })}
             labelVisibility={full ? "always" : "wide"}
           />
         }
       />
-      <DropdownMenu.Content align="start" sideOffset={6}>
-        <div aria-hidden {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
-          {t("approvals.mode.aria")}
+      <DropdownMenu.Content
+        align="start"
+        sideOffset={6}
+        aria-labelledby={titleId}
+        aria-describedby={scopeId}
+      >
+        <div {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
+          <span id={titleId}>{t("approvals.mode")}</span>
+          <span id={scopeId} {...stylex.props(toolbarStyles.optionDetail, styles.scope)}>
+            {t("approvals.mode.scope")}
+          </span>
         </div>
         <DropdownMenu.RadioGroup
           value={mode}
@@ -248,14 +288,9 @@ export const composerToolbar = definePlugin({
       component: ApprovalModePill,
     });
     contributeLayout(ctx.contributions, "composer.toolbar.start", {
-      id: "model",
+      id: "model-options",
       order: 1,
-      component: ModelPicker,
-    });
-    contributeLayout(ctx.contributions, "composer.toolbar.start", {
-      id: "reasoning-effort",
-      order: 2,
-      component: ReasoningEffortPill,
+      component: ModelOptions,
     });
   },
 });

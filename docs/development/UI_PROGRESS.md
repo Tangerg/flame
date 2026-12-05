@@ -196,6 +196,25 @@ column reached the width cap. The typed draft kept the same edge and
 focus ring. Signed Wails showed the real reply and Chinese input on the
 same axis. Web typecheck, bootstrap and production bundle checks passed.
 
+## Composer names the Runtime approval default (2026-12-05)
+
+Dark UI audit F01 reproduced in a real DeepSeek session: the Balanced
+chip looked like a peer of the model and reasoning settings. The
+composer now groups those two controls, labels the separate chip
+**Default approvals**, and states its scope before the menu choices.
+Settings uses the same scope explanation. The Runtime still owns the
+default; the change is not a Run option or a session override. The
+tool authorizer reads the current policy for each new request, so
+later tools in an already active run can see the new default.
+
+Selecting Safe in one saved session immediately updated another
+session in a separate production browser client, and a newly
+connected client read the same value. The menu fit at 390 × 844 px
+with Interface size 18 and Escape restored the trigger there and in
+signed Wails. Web typecheck, all eight catalogs, bootstrap and bundle
+checks, the Runtime policy round trip and its stale-acknowledgement
+regression passed.
+
 ## Island splitters show a short, oriented grip (2026-12-05)
 
 Dark UI audit N11 and N12 reproduced in the real workbench. The compact

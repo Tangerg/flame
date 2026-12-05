@@ -134,7 +134,9 @@ export const en = {
 
   "composer.switchModel": "Switch model",
   "composer.switchReasoningEffort": "Switch reasoning effort",
-  "composer.switchApprovalMode": "Switch approval mode",
+  "composer.modelOptions": "Model and reasoning",
+  "composer.approvalDefault": "Default approvals · {{mode}}",
+  "composer.changeApprovalDefault": "Change the Runtime approval default",
   "composer.model.unavailable": "Unavailable in the current catalog",
   "composer.model.recent": "Recent",
   "composer.model.search.placeholder": "Search models…",
@@ -343,8 +345,9 @@ export const en = {
   "context.usage.statusFull": "{{percent}}% used",
   "context.usage.statusLeft": "{{percent}}% used ({{remaining}}% left)",
   "context.usage.tooltip": "{{used}} / {{window}} tokens used",
-  "approvals.mode": "Mode",
-  "approvals.mode.aria": "Approval mode",
+  "approvals.mode": "Default approval mode",
+  "approvals.mode.scope":
+    "Applies to new tool requests across this Runtime’s sessions, even in runs already in progress.",
   "approvals.mode.safe": "Safe",
   "approvals.mode.balanced": "Balanced",
   "approvals.mode.auto": "Auto",
