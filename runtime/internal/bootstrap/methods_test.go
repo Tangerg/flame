@@ -3,7 +3,9 @@ package bootstrap
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"iter"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -128,8 +130,14 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(t.Context(), 35*time.Second)
 		defer cancel()
-		ticker := time.NewTicker(50 * time.Millisecond)
-		defer ticker.Stop()
+		_, changes, err := r.api.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{
+			Topics: []protocol.RuntimeTopic{protocol.TopicPluginDataChanged, protocol.TopicInterruptsChanged},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		next, stop := iter.Pull2(changes)
+		defer stop()
 		for {
 			current := read()
 			if current.State == "blocked" {
@@ -138,10 +146,8 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 			if until(current) {
 				return current
 			}
-			select {
-			case <-ticker.C:
-			case <-ctx.Done():
-				t.Fatalf("method did not progress from %+v", current)
+			if _, err, ok := next(); err != nil || !ok {
+				t.Fatalf("method observation ended at %+v: %v", current, errors.Join(err, context.Cause(ctx)))
 			}
 		}
 	}
@@ -150,21 +156,31 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 		Features:       map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
 	}}
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
-	var pendingID string
-	hasQuestion := func(current methodTestExecution) bool {
-		if current.Review == nil || len(current.Checks) != 2 || current.Checks[0].Status != "passed" {
-			return false
-		}
-		pending, err := r.api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: current.Review.ID})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(pending.Data) == 1 && len(pending.Data[0].Interrupts) == 1 {
-			pendingID = pending.Data[0].Interrupts[0].ItemID
-		}
-		return pendingID != ""
+	waitForQuestion := func() (methodTestExecution, string) {
+		t.Helper()
+		var itemID string
+		execution := wait(func(current methodTestExecution) bool {
+			if current.Review == nil || len(current.Checks) != 2 || current.Checks[0].Status != "passed" ||
+				current.Checks[1].Status != string(protocol.RunStatusWaiting) {
+				return false
+			}
+			pending, err := r.api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: current.Review.ID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
+				return false
+			}
+			question := pending.Data[0].Interrupts[0]
+			if question.RunID != current.Checks[1].RunID || question.Type != protocol.InterruptQuestion {
+				t.Fatalf("unexpected interrupt for the waiting reviewer: %+v", question)
+			}
+			itemID = question.ItemID
+			return true
+		})
+		return execution, itemID
 	}
-	paused := wait(hasQuestion)
+	paused, pendingID := waitForQuestion()
 	if paused.Version.ID != version || !strings.Contains(paused.Patch, "+updated") || paused.Checks[0].Result != "PASS: observed the original change" {
 		t.Fatalf("review inputs or retained evidence changed: %+v", paused)
 	}
@@ -248,8 +264,7 @@ func TestMethodsRetainVersionAndOriginalSiblingAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	decode(invoke("start", "rerun-method-after-original-approval", args), &started)
-	pendingID = ""
-	next := wait(hasQuestion)
+	next, pendingID := waitForQuestion()
 	readCut.child.Store(new(next.Checks[1].RunID))
 	waiting, stopWaiting := context.WithTimeout(ctx, lifecycleWaitBudget(t))
 	defer stopWaiting()
