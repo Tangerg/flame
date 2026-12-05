@@ -61,7 +61,7 @@ func (b *sessionBrowser) loadMoreSessions() {
 }
 
 func (b *sessionBrowser) refreshOpenCatalog() {
-	if b.dialog.Open() {
+	if b.dialog.Open() || b.tasks.operations.Active(sessionCatalogOperation) {
 		b.loadSessionCatalog(refreshSessionCatalog)
 	}
 }
@@ -84,18 +84,17 @@ func (b *sessionBrowser) loadSessionCatalog(intent sessionCatalogIntent) {
 		return
 	}
 	var base sessionCatalog
-	depth := 1
+	pages := 1
 	switch intent {
 	case openSessionCatalog:
 		b.pane.Reset()
 	case extendSessionCatalog:
-		if replacingRefresh {
-			depth = len(b.pane.catalog.cursors) + 1
-		} else {
+		pages = len(b.pane.catalog.cursors) + 1
+		if !replacingRefresh {
 			base = b.pane.catalog
 		}
 	case refreshSessionCatalog:
-		depth = len(b.pane.catalog.cursors)
+		pages = len(b.pane.catalog.cursors)
 	}
 	if intent != refreshSessionCatalog {
 		b.notify("loading sessions")
@@ -104,33 +103,40 @@ func (b *sessionBrowser) loadSessionCatalog(intent sessionCatalogIntent) {
 	if replacingRefresh {
 		slot = slot.superseding()
 	}
+	b.startCatalogRead(slot, intent, base, pages)
+}
+
+func (b *sessionBrowser) startCatalogRead(slot operationSlot, intent sessionCatalogIntent, base sessionCatalog, pages int) {
 	b.catalogRefreshPending = false
 	b.catalogIntent = intent
 	b.tasks.application(slot,
 		func(ctx context.Context) (sessionCatalog, error) {
-			return b.readSessionCatalog(ctx, base, depth)
+			return b.readSessionCatalog(ctx, base, pages)
 		},
 		func(catalog sessionCatalog, err error) {
+			// An edit can move a Session from an unread page into one already
+			// read. Only the fresh prefix can establish that a selection disappeared.
+			if b.catalogRefreshPending {
+				b.startCatalogRead(sessionCatalogOperation, intent, sessionCatalog{}, pages)
+				return
+			}
 			if err != nil {
 				b.notify("could not load sessions: " + err.Error())
-			} else {
-				b.pane.SetCatalog(catalog)
-				if intent == openSessionCatalog {
-					b.dialog.Show()
-				}
-				if intent != refreshSessionCatalog {
-					b.status.note("choose a session")
-				}
+				return
 			}
-			if b.catalogRefreshPending {
-				b.refreshOpenCatalog()
+			b.pane.SetCatalog(catalog)
+			if intent == openSessionCatalog {
+				b.dialog.Show()
+			}
+			if intent != refreshSessionCatalog {
+				b.status.note("choose a session")
 			}
 		},
 	)
 }
 
-func (b *sessionBrowser) readSessionCatalog(ctx context.Context, catalog sessionCatalog, depth int) (sessionCatalog, error) {
-	for range depth {
+func (b *sessionBrowser) readSessionCatalog(ctx context.Context, catalog sessionCatalog, pages int) (sessionCatalog, error) {
+	for len(catalog.cursors) < pages {
 		page, err := b.runtime.ListSessions(ctx, conversation.SessionQuery{
 			Cursor: catalog.nextCursor,
 		})

@@ -40,8 +40,9 @@ func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 	const incoming = "Navigation candidate C"
 	captured := make(chan context.Context, 1)
 	release := make(chan struct{})
+	favorited := make(chan string, 1)
 	backend := &heldSessionCatalog{
-		Connection: connection, title: incoming, captured: captured, release: release,
+		Connection: connection, title: incoming, captured: captured, release: release, favorited: favorited,
 	}
 	host := openSessionNavigationTerminal(t, backend, source)
 	if !host.Send(input.Key{Code: input.Character, Rune: 'r', Mods: input.Ctrl}) {
@@ -65,13 +66,19 @@ func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 	awaitSessionRead(t, ctx, captured, "updated Session catalog")
 	host.Shows(t, search)
 	host.Shows(t, older.ID)
-	close(release)
-	host.Shows(t, incoming)
-	host.Shows(t, search)
-	host.Shows(t, older.ID)
 	if !host.Send(input.Key{Code: input.Character, Rune: 'f', Mods: input.Alt}) {
 		t.Fatal("terminal refused to favorite the selected Session")
 	}
+	select {
+	case id := <-favorited:
+		if id != older.ID {
+			t.Fatalf("favorited %s, want %s", id, older.ID)
+		}
+	case <-ctx.Done():
+		t.Fatal("the favorite did not commit during the catalog read")
+	}
+	close(release)
+	host.Shows(t, incoming)
 	host.Shows(t, "Favorites · "+older.Title)
 	host.Shows(t, search)
 	host.Shows(t, older.ID)
@@ -83,9 +90,18 @@ func TestSessionCatalogRefreshKeepsItsSearchAndSelectedSession(t *testing.T) {
 
 type heldSessionCatalog struct {
 	*runtimebinding.Connection
-	title    string
-	captured chan<- context.Context
-	release  <-chan struct{}
+	title     string
+	captured  chan<- context.Context
+	release   <-chan struct{}
+	favorited chan<- string
+}
+
+func (r *heldSessionCatalog) UpdateSession(ctx context.Context, update conversation.UpdateSession) (conversation.Session, error) {
+	session, err := r.Connection.UpdateSession(ctx, update)
+	if err == nil && session.Favorite {
+		r.favorited <- session.ID
+	}
+	return session, err
 }
 
 func (r *heldSessionCatalog) ListSessions(ctx context.Context, query conversation.SessionQuery) (conversation.SessionPage, error) {

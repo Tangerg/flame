@@ -164,7 +164,9 @@ deleted Session's remaining local state.
 
 The Sessions center filters its accepted catalog locally. Background reads
 refresh the loaded page range while keeping the search and selected Session.
-An explicit request for another page extends that range.
+An explicit request for another page extends that range. A catalog change
+observed during a read invalidates the whole requested range. The center keeps
+the current selection visible until it can publish the refreshed pages together.
 
 Configured product actions replace Oolong's default bindings for those actions.
 Input routing and help read the resulting maps; configured sequence order
