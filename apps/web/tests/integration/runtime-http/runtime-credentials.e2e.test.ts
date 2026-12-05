@@ -114,6 +114,27 @@ it("dispatches both commands after the desktop host supplies its local credentia
     credential = localToken;
     await connection.access.status.refresh();
     expect(connection.access.status.snapshot()).toMatchObject({ phase: "ready", failure: null });
+    const runtimeEndpoint = connection.access.endpoint;
+    expect(runtimeEndpoint.usesDefaultRuntimeConnection()).toBe(true);
+    expect(runtimeEndpoint.applyRuntimeEndpoint(endpoint, "rejected-local-credential")).toEqual({
+      kind: "applied",
+      endpoint,
+      changed: true,
+    });
+    expect(runtimeEndpoint.usesDefaultRuntimeConnection()).toBe(false);
+    await connection.access.status.refresh();
+    expect(connection.access.status.snapshot()).toMatchObject({
+      phase: "unavailable",
+      failure: { reason: "unauthenticated" },
+    });
+    expect(runtimeEndpoint.resetRuntimeEndpoint()).toEqual({
+      kind: "applied",
+      endpoint,
+      changed: true,
+    });
+    expect(runtimeEndpoint.usesDefaultRuntimeConnection()).toBe(true);
+    await connection.access.status.refresh();
+    expect(connection.access.status.snapshot()).toMatchObject({ phase: "ready", failure: null });
     const supported = connection.access.capabilities.hasCapability;
     expect(supported("sessionExport")).toBe(true);
     expect(supported("goals")).toBe(true);
@@ -147,11 +168,16 @@ it("dispatches both commands after the desktop host supplies its local credentia
       objective,
       status: "active",
     });
-    await within(gate.arrived.promise, "the model request with distribution and Project instructions");
+    await within(
+      gate.arrived.promise,
+      "the model request with distribution and Project instructions",
+    );
     const system = JSON.stringify(gate.request?.messages?.find(({ role }) => role === "system"));
     expect(system).toContain(distributionInstructions);
     expect(system).toContain(projectInstructions);
-    expect(system.indexOf(distributionInstructions)).toBeLessThan(system.indexOf(projectInstructions));
+    expect(system.indexOf(distributionInstructions)).toBeLessThan(
+      system.indexOf(projectInstructions),
+    );
     expect(system).not.toContain("general-purpose AI coding agent");
   } finally {
     importOwner.abort();

@@ -57,6 +57,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
   let configuration: RuntimeEndpointConfiguration = {
     read: () => ({ endpoint: VISUAL_RUNTIME_ENDPOINT }),
     defaultTarget: () => ({ endpoint: VISUAL_RUNTIME_ENDPOINT }),
+    usesHostCredential: () => true,
     replace() {
       throw new Error("Visual Runtime endpoint is not bound");
     },
@@ -76,6 +77,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
     endpoint: createRuntimeEndpoint({
       read: () => configuration.read(),
       defaultTarget: () => configuration.defaultTarget(),
+      usesHostCredential: () => configuration.usesHostCredential(),
       reset: () => {
         const changed = configuration.reset();
         if (changed) for (const listener of replacements) listener();

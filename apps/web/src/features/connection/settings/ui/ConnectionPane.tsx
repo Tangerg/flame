@@ -167,6 +167,7 @@ export function ConnectionPane() {
     currentRuntimeEndpoint,
     resetRuntimeEndpoint,
     defaultRuntimeEndpoint,
+    usesDefaultRuntimeConnection,
     hasRuntimeAccessToken,
     trustedRuntime,
     trustRuntime,
@@ -216,18 +217,17 @@ export function ConnectionPane() {
 
   const trimmed = url.trim();
   const dirty = trimmed !== initial.trim() || tokenDraft !== null;
-  const isDefault = trimmed === defaultEndpoint;
+  const canReset = dirty || !usesDefaultRuntimeConnection();
 
-  const apply = (): boolean => {
+  const apply = () => {
     const result = applyRuntimeEndpoint(url, tokenDraft ?? undefined);
     if (result.kind === "rejected") {
       setError(result.reason);
-      return false;
+      return;
     }
     setUrl(result.endpoint);
     setError(null);
     setTokenDraft(null);
-    return true;
   };
 
   const reset = () => {
@@ -263,113 +263,121 @@ export function ConnectionPane() {
   return (
     <PanelSection title={t("settings.connection.title")}>
       <div {...stylex.props(cp.form)}>
-        <FormField label={t("settings.connection.url")}>
-          <TextField
-            font="mono"
-            id="runtime-base-url"
-            type="text"
-            invalid={error !== null && error !== "invalid_token"}
-            aria-label={t("settings.connection.url")}
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            aria-describedby={
-              error && error !== "invalid_token" ? "runtime-connection-error" : undefined
-            }
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" || isImeKey(e.nativeEvent)) return;
-              e.preventDefault();
-              if (apply()) e.currentTarget.blur();
-            }}
-            placeholder={defaultEndpoint}
-          />
-        </FormField>
-        <FormField label={t("settings.connection.token")}>
-          <TextField
-            ref={tokenField}
-            id="runtime-local-token"
-            type="password"
-            autoComplete="off"
-            aria-label={t("settings.connection.token")}
-            invalid={error === "invalid_token" || tokenRejected}
-            aria-describedby={[
-              "runtime-token-state",
-              "runtime-token-hint",
-              tokenProblem ? "runtime-connection-status" : null,
-              error === "invalid_token" ? "runtime-connection-error" : null,
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            value={tokenDraft ?? ""}
-            onChange={(event) => {
-              setTokenDraft(event.target.value);
-            }}
-            // The masked field cannot show a stored token; its placeholder says one exists.
-            placeholder={
-              tokenDraft === null && tokenStored ? t("settings.connection.tokenReplace") : undefined
-            }
-            spellCheck={false}
-          />
-        </FormField>
-        <div {...stylex.props(cp.notes)}>
-          {/* Stays mounted so a pending change is announced; empty, it takes no space. */}
-          <p
-            id="runtime-token-state"
-            aria-live="polite"
-            {...stylex.props(vocab.muted, typeStep.uiSm, cp.pending)}
-          >
-            {tokenDraft !== null && t("settings.connection.tokenPending")}
-          </p>
-          <p id="runtime-token-hint" {...stylex.props(vocab.muted, typeStep.uiSm)}>
-            {t("settings.connection.tokenHint")}
-          </p>
-        </div>
-        <FormActions
-          label={t("settings.connection.apply")}
-          auxiliaryAction={
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="md"
-                disabled={isDefault}
-                focusableWhenDisabled
-                onClick={reset}
-                styles={vocab.hold}
-              >
-                {t("settings.connection.reset")}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={!tokenDraft && !hasRuntimeAccessToken()}
-                focusableWhenDisabled
-                onClick={() => {
-                  setTokenDraft("");
-                }}
-                styles={vocab.hold}
-              >
-                {t("settings.connection.clearToken")}
-              </Button>
-              {tokenDraft !== null && (
-                <Button type="button" variant="ghost" onClick={discardToken} styles={vocab.hold}>
-                  {t("settings.connection.discardToken")}
-                </Button>
-              )}
-            </>
-          }
+        <form
+          method="post"
+          {...stylex.props(cp.form)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && isImeKey(event.nativeEvent)) event.preventDefault();
+          }}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (dirty) apply();
+          }}
         >
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            disabled={!dirty}
-            focusableWhenDisabled
-            onClick={() => void apply()}
-            styles={vocab.hold}
+          <FormField label={t("settings.connection.url")}>
+            <TextField
+              font="mono"
+              id="runtime-base-url"
+              type="text"
+              invalid={error !== null && error !== "invalid_token"}
+              aria-label={t("settings.connection.url")}
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              aria-describedby={
+                error && error !== "invalid_token" ? "runtime-connection-error" : undefined
+              }
+              placeholder={defaultEndpoint}
+            />
+          </FormField>
+          <FormField label={t("settings.connection.token")}>
+            <TextField
+              ref={tokenField}
+              id="runtime-local-token"
+              type="password"
+              autoComplete="off"
+              aria-label={t("settings.connection.token")}
+              invalid={error === "invalid_token" || tokenRejected}
+              aria-describedby={[
+                "runtime-token-state",
+                "runtime-token-hint",
+                tokenProblem ? "runtime-connection-status" : null,
+                error === "invalid_token" ? "runtime-connection-error" : null,
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              value={tokenDraft ?? ""}
+              onChange={(event) => {
+                setTokenDraft(event.target.value);
+              }}
+              // The masked field cannot show a stored token; its placeholder says one exists.
+              placeholder={
+                tokenDraft === null && tokenStored
+                  ? t("settings.connection.tokenReplace")
+                  : undefined
+              }
+              spellCheck={false}
+            />
+          </FormField>
+          <div {...stylex.props(cp.notes)}>
+            {/* Stays mounted so a pending change is announced; empty, it takes no space. */}
+            <p
+              id="runtime-token-state"
+              aria-live="polite"
+              {...stylex.props(vocab.muted, typeStep.uiSm, cp.pending)}
+            >
+              {tokenDraft !== null && t("settings.connection.tokenPending")}
+            </p>
+            <p id="runtime-token-hint" {...stylex.props(vocab.muted, typeStep.uiSm)}>
+              {t("settings.connection.tokenHint")}
+            </p>
+          </div>
+          <FormActions
+            label={t("settings.connection.apply")}
+            auxiliaryAction={
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="md"
+                  disabled={!canReset}
+                  focusableWhenDisabled
+                  onClick={reset}
+                  styles={vocab.hold}
+                >
+                  {t("settings.connection.reset")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={!tokenDraft && !hasRuntimeAccessToken()}
+                  focusableWhenDisabled
+                  onClick={() => {
+                    setTokenDraft("");
+                  }}
+                  styles={vocab.hold}
+                >
+                  {t("settings.connection.clearToken")}
+                </Button>
+                {tokenDraft !== null && (
+                  <Button type="button" variant="ghost" onClick={discardToken} styles={vocab.hold}>
+                    {t("settings.connection.discardToken")}
+                  </Button>
+                )}
+              </>
+            }
           >
-            {t("settings.connection.apply")}
-          </Button>
-        </FormActions>
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              disabled={!dirty}
+              focusableWhenDisabled
+              styles={vocab.hold}
+            >
+              {t("settings.connection.apply")}
+            </Button>
+          </FormActions>
+        </form>
         <FormField label={t("settings.connection.remoteName")}>
           <TextField
             value={name}

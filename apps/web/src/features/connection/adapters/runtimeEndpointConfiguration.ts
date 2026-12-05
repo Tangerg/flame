@@ -65,7 +65,6 @@ export function bindRuntimeEndpointConfiguration(
     });
   }
   const configuration: RuntimeEndpointConfiguration & {
-    usesHostCredential(): boolean;
     profile(): TrustedRuntime | undefined;
     register(profile: TrustedRuntime, target: RuntimeEndpointTarget): boolean;
     forget(): void;
@@ -108,7 +107,7 @@ export function bindRuntimeEndpointConfiguration(
     },
     reset() {
       const { endpoint } = defaultTarget();
-      if (target.kind === "host" && target.endpoint === endpoint) return false;
+      if (configuration.usesHostCredential()) return false;
       select({ kind: "host", endpoint });
       return true;
     },

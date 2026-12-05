@@ -21,6 +21,7 @@ export function openWebSession(
     endpoint: createRuntimeEndpoint({
       read: target,
       defaultTarget: target,
+      usesHostCredential: () => true,
       replace: () => false,
       reset: () => false,
     }),

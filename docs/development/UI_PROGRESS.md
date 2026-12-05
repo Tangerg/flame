@@ -335,6 +335,23 @@ showed the same alignment at size 18 with the Chinese locale. Web
 typecheck, bootstrap, production bundle and module boundary checks
 passed. Compact category navigation (F20) is a separate issue.
 
+## Connection applies from either field and can restore its default (2026-12-06)
+
+In a real Runtime connection, Return in the access-token field left the
+change pending. A rejected token also disabled Reset to default when the
+URL already matched the default. URL and token now submit through the
+same form. Reset is available for an edited form or an explicitly
+configured connection, using the credential source held by the
+connection owner.
+
+Chromium applied the token with Return, showed the actual refusal, and
+restored the browser default. It retained a rejected URL and focus, then
+applied the corrected URL. Signed Wails in Chinese applied an incorrect
+token with Return and restored the live host credential with Reset.
+The Runtime credential integration tests passed both cases, including
+the rejected override and recovery at an unchanged address. Web
+typecheck, source boundaries and the signed Desktop package passed.
+
 ## Runtime authentication is not an outage (2026-12-05)
 
 A fresh Browser or Wails client to a running Runtime showed the same startup

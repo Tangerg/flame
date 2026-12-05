@@ -19,6 +19,7 @@ export interface RuntimeEndpointConfiguration {
   defaultTarget(): RuntimeEndpointTarget;
   replace(target: RuntimeEndpointTarget): boolean;
   reset(): boolean;
+  usesHostCredential(): boolean;
 }
 
 interface TrustedRuntimeConfiguration {
@@ -173,6 +174,7 @@ export function createRuntimeEndpoint(
     currentRuntimeEndpoint: () => configuration.read().endpoint,
     hasRuntimeAccessToken: () => Boolean(configuration.read().localToken),
     defaultRuntimeEndpoint: () => configuration.defaultTarget().endpoint,
+    usesDefaultRuntimeConnection: () => configuration.usesHostCredential(),
     trustedRuntime: () => trusted?.read(),
     trustRuntime,
     forgetTrustedRuntime,

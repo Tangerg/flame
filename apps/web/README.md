@@ -310,8 +310,10 @@ before the first Session snapshot. Conversation content starts from a defined
 snapshot, including a known empty list. Request activity can change while that
 snapshot is still absent, so it cannot remount the recovery action or create an
 empty conversation. Explicit workspace views remain reachable during that wait.
-The existing connection status owns the notice and automatic retry; its action
-opens the Connection settings pane. Closing Settings returns to the retained
+The existing connection status owns the notice and automatic retry. Its action
+opens the Connection settings pane. Return in either field applies the URL
+and access token together. Reset to default restores the host's current
+credential source even when the address already matches. Closing Settings returns to the retained
 recovery action when it held focus on entry and remains available. The
 conversation region provides the fallback. Once Session data arrives, the
 existing Composer presents connection feedback and retains its draft and focus

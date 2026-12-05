@@ -29,6 +29,7 @@ export function createRuntimeConnection(
     {
       read: () => configuration?.read() ?? bootstrap().runtime,
       defaultTarget: () => configuration?.defaultTarget() ?? bootstrap().runtime,
+      usesHostCredential: () => configuration?.usesHostCredential() ?? true,
       replace: (target) => {
         assertOpen();
         if (!configuration) throw new Error("Runtime endpoint is not ready");
