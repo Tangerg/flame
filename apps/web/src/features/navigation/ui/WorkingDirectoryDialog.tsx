@@ -59,7 +59,11 @@ export function WorkingDirectoryDialog() {
     )
       return;
     directoryAccess.update(selection, { busy: true, error: null });
-    const session = await create({ cwd: current.path, projectId: current.projectId });
+    const session = await create({
+      cwd: current.path,
+      projectId: current.projectId,
+      beforeSelect: composerAccess.captureUnassignedDraftAdoption(),
+    });
     if (session) {
       if (directoryAccess.update(selection, null)) focusComposer(composerAccess);
     } else directoryAccess.update(selection, { busy: false, error: t("session.error.create") });

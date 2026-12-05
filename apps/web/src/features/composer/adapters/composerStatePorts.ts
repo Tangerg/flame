@@ -143,6 +143,13 @@ export function createComposer(
     getRecoveryDrafts: owner.getRecoveryDrafts,
     useInputDeliveryPending: () =>
       useComposerStore((state) => state.pendingInputDeliveries.has(state.composer.activeSessionId)),
+    captureUnassignedDraftAdoption: () => {
+      const source = inputScope;
+      return (sessionId) => {
+        if (!disposed && inputScope === source)
+          useComposerStore.getState().adoptUnassignedDraft(sessionId);
+      };
+    },
     captureSubmission: () => {
       const submission = useComposerStore.getState().captureSubmission();
       return {

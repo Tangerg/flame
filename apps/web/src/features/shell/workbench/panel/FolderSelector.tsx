@@ -2,16 +2,23 @@ import * as stylex from "@stylexjs/stylex";
 import { type ReactNode } from "react";
 import { basename } from "@/lib/path";
 import { Trans, useT } from "@/lib/i18n/index";
-import { useWorkIndex } from "@/features/navigation/public/workIndex";
+import {
+  resolvedWorkspaceCwd,
+  useActiveSessionId,
+  useActiveSessionWorkspace,
+} from "@/features/agent/public/session";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
-import { type WorkGroup } from "@/features/navigation/public/workIndex";
+import {
+  useWorkspaceFolders,
+  type WorkspaceFolderSummary,
+} from "@/features/workspace/public/queries";
 import { DropdownMenu } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { Button, vocab } from "@flame/ui";
 import { AgentComposerTopTraySurface } from "@/ui/agent/index";
 import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 interface FolderMenuContentProps {
-  groups: readonly WorkGroup[] | undefined;
+  folders: readonly WorkspaceFolderSummary[] | undefined;
   activeCwd: string | undefined;
   loading: boolean;
   canCreate: boolean;
@@ -49,7 +56,7 @@ const pl = stylex.create({
 });
 
 function FolderMenuContent({
-  groups,
+  folders,
   activeCwd,
   loading,
   canCreate,
@@ -59,7 +66,7 @@ function FolderMenuContent({
 }: FolderMenuContentProps) {
   const t = useT();
   const nameCounts = new Map<string, number>();
-  for (const { folder } of groups ?? [])
+  for (const folder of folders ?? [])
     nameCounts.set(folder.name, (nameCounts.get(folder.name) ?? 0) + 1);
   return (
     <DropdownMenu.Content
@@ -68,13 +75,13 @@ function FolderMenuContent({
       sideOffset={8}
       className={stylex.props(pl.menu).className}
     >
-      {loading && !groups ? (
+      {loading && !folders ? (
         <DropdownMenu.Item disabled layout="glyph">
           <Icon name="folder" size="sm" className={stylex.props(vocab.faint).className} />
           <span>{t("common.loading")}</span>
         </DropdownMenu.Item>
       ) : (
-        groups?.map(({ folder }) => (
+        folders?.map((folder) => (
           <DropdownMenu.Item
             key={folder.id}
             disabled={folder.cwdMissing || !canCreate}
@@ -102,7 +109,7 @@ function FolderMenuContent({
           </DropdownMenu.Item>
         ))
       )}
-      {((loading && !groups) || Boolean(groups?.length)) && <DropdownMenu.Separator />}
+      {((loading && !folders) || Boolean(folders?.length)) && <DropdownMenu.Separator />}
       <DropdownMenu.Item disabled={!canCreate} onClick={onAdd} layout="glyph">
         <Icon name="plus" size="sm" className={stylex.props(vocab.muted).className} />
         <span>{t("composer.folder.add")}</span>
@@ -113,9 +120,27 @@ function FolderMenuContent({
 
 export function ComposerFolderTray() {
   const t = useT();
-  const workIndex = useWorkIndex();
+  const activeSessionId = useActiveSessionId();
+  const folders = useWorkspaceFolders();
   const actions = useWorkIndexActions();
-  if (workIndex.activeSessionId) return null;
+  if (activeSessionId) return null;
+
+  const opensDirectory = folders.isSuccess && folders.data.length === 0;
+  const trigger = (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      press="none"
+      disabled={!actions.canCreateSessionInFolder}
+      aria-haspopup={opensDirectory ? "dialog" : undefined}
+      onClick={opensDirectory ? actions.chooseSessionFolder : undefined}
+      className={stylex.props(vocab.min).className}
+    >
+      <Icon name="folder" size="sm" className={stylex.props(vocab.hold).className} />
+      <span {...stylex.props(pl.chooseLabel, vocab.truncate)}>{t("composer.folder.choose")}</span>
+    </Button>
+  );
 
   return (
     <AgentComposerTopTraySurface
@@ -123,35 +148,22 @@ export function ComposerFolderTray() {
       className={stylex.props(pl.traySurface).className}
     >
       <div data-slot="folder-selector-tray" {...stylex.props(pl.tray)}>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger
-            disabled={!actions.canCreateSessionInFolder}
-            render={
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                press="none"
-                aria-label={t("composer.folder.choose")}
-                className={stylex.props(vocab.min).className}
-              >
-                <Icon name="folder" size="sm" className={stylex.props(vocab.hold).className} />
-                <span {...stylex.props(pl.chooseLabel, vocab.truncate)}>
-                  {t("composer.folder.choose")}
-                </span>
-              </Button>
-            }
-          />
-          <FolderMenuContent
-            groups={workIndex.groups}
-            activeCwd={workIndex.activeCwd}
-            loading={workIndex.isLoading}
-            canCreate={actions.canCreateSessionInFolder}
-            onSelect={actions.startSessionInFolder}
-            onAdd={actions.chooseSessionFolder}
-            align="start"
-          />
-        </DropdownMenu.Root>
+        {opensDirectory ? (
+          trigger
+        ) : (
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger disabled={!actions.canCreateSessionInFolder} render={trigger} />
+            <FolderMenuContent
+              folders={folders.data}
+              activeCwd={undefined}
+              loading={folders.isPending}
+              canCreate={actions.canCreateSessionInFolder}
+              onSelect={actions.startSessionInFolder}
+              onAdd={actions.chooseSessionFolder}
+              align="start"
+            />
+          </DropdownMenu.Root>
+        )}
       </div>
     </AgentComposerTopTraySurface>
   );
@@ -177,17 +189,17 @@ function FolderNameTrigger({ folderName, children }: { folderName: string; child
 
 export function EmptyChatHeading() {
   const t = useT();
-  const workIndex = useWorkIndex();
   const actions = useWorkIndexActions();
-  const activeCwd = workIndex.activeCwd;
+  const activeSessionId = useActiveSessionId();
+  const activeCwd = resolvedWorkspaceCwd(useActiveSessionWorkspace());
+  const folders = useWorkspaceFolders();
 
-  if (!workIndex.activeSessionId || !activeCwd) {
+  if (!activeSessionId || !activeCwd) {
     return <>{t("welcome.title")}</>;
   }
 
   const folderName =
-    workIndex.groups?.find(({ folder }) => folder.id === activeCwd)?.folder.name ??
-    basename(activeCwd);
+    folders.data?.find((folder) => folder.id === activeCwd)?.name ?? basename(activeCwd);
 
   return (
     <DropdownMenu.Root>
@@ -197,9 +209,9 @@ export function EmptyChatHeading() {
         components={{ folderSelect: <FolderNameTrigger folderName={folderName} /> }}
       />
       <FolderMenuContent
-        groups={workIndex.groups}
+        folders={folders.data}
         activeCwd={activeCwd}
-        loading={workIndex.isLoading}
+        loading={folders.isPending}
         canCreate={actions.canCreateSessionInFolder}
         onSelect={actions.startSessionInFolder}
         onAdd={actions.chooseSessionFolder}

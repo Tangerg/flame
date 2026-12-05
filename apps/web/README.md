@@ -317,6 +317,13 @@ conversation region provides the fallback. Once Session data arrives, the
 existing Composer presents connection feedback and retains its draft and focus
 through later connection status changes.
 
+A draft written before any Session is selected moves to the first Session the
+person creates from that Composer scope, only after the Runtime confirms the
+new Session. A canceled or refused directory selection leaves it in place,
+and navigating to an existing Session does not take it. The Composer moves the
+draft and its attachment reads together and saves both changed Session records
+in one transaction.
+
 Image selections belong to their Session draft as pending, ready or failed
 attachments from the moment they are chosen. Send remains unavailable until all
 retained images are ready. Failed selections stay visible for removal and

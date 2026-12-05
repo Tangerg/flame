@@ -329,6 +329,34 @@ same states held with reduced motion and at Interface size 18 after a resize
 to 600 px. Signed Wails showed the long conversation's intact first bubble and
 unmasked end. The UI package check, Web typecheck, bundle and boundaries passed.
 
+## The first folder opens directly and keeps the draft (2026-12-05)
+
+Dark UI audit F09 reproduced on a newly initialized Runtime: **Choose folder**
+opened a menu containing just **Add folder…**. With a confirmed empty folder
+list, the button now opens the existing directory dialog directly. Loading is
+not treated as empty. The menu with known folders reads the Runtime's folder
+list, not the sidebar groups that omit folders assigned entirely to Projects.
+
+A successful creation previously left the unassigned draft behind. Once the
+Runtime confirms a new Session, the Composer moves that draft and its current
+attachments to the confirmed Session before navigation. It does not move a
+draft on normal navigation, cancellation, or refusal. The move uses the
+existing draft store transaction and does not send the draft.
+
+At 600 px, Chromium verified Escape back to **Choose folder**, an actual
+invalid-directory refusal, successful creation without losing the draft, and
+Back, Forward and reload with no duplicate unassigned draft. A known folder was
+also selected from the menu with a 24-line pasted text block; the full block
+and original message persisted across reload. Signed Wails opened the actual
+macOS folder panel, returned the exact draft and focus on Cancel, then used the
+same draft to send a real code question after choosing the test directory.
+
+For F10, the welcome headings now ask what the person wants to do instead of
+what they want to build, in all eight locales. A real DeepSeek document check
+and a separate native code explanation both began in the new Composer.
+Existing starters are unchanged; context-aware suggestions are not covered by
+this pass. Web typecheck, locale, bootstrap, module and bundle checks passed.
+
 ## Island splitters show a short, oriented grip (2026-12-05)
 
 Dark UI audit N11 and N12 reproduced in the real workbench. The compact

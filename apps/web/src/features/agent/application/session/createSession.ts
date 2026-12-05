@@ -8,6 +8,7 @@ import { type AgentCommandOwner } from "@/features/agent/application/agentComman
 export interface CreateSessionOptions {
   cwd: string;
   projectId?: string;
+  beforeSelect?(sessionId: string): void;
 }
 
 function observeSessionCreation(
@@ -15,12 +16,14 @@ function observeSessionCreation(
   owner: AgentCommandOwner,
   key: string,
   observe: () => Promise<AgentSessionCreation>,
+  beforeSelect?: CreateSessionOptions["beforeSelect"],
 ): Promise<string | null> {
   return owner
     .runSessionCreate(key, async () => {
       const outcome = await owner.settle(observe());
       owner.assertCurrent();
       if (outcome.type === "confirmed") {
+        beforeSelect?.(outcome.sessionId);
         agentAccess.state.selectSession(outcome.sessionId);
         invalidateAgentSessions([outcome.sessionId]);
         return outcome.sessionId;
@@ -36,7 +39,7 @@ function observeSessionCreation(
           run: () => {
             if (!owner.isCurrent()) return;
             const recovery = tupleKey("recovery", outcome.idempotencyKey);
-            void observeSessionCreation(agentAccess, owner, recovery, outcome.retry);
+            void observeSessionCreation(agentAccess, owner, recovery, outcome.retry, beforeSelect);
           },
         },
       });
@@ -50,13 +53,17 @@ function observeSessionCreation(
 
 export function createSessionInWorkspace(
   agentAccess: AgentDependencies,
-  opts: CreateSessionOptions,
+  { beforeSelect, ...opts }: CreateSessionOptions,
 ): Promise<string | null> {
   if (opts.cwd.trim() === "") return Promise.resolve(null);
   const owner = agentAccess.commands.current();
   const key = tupleKey("create", opts.cwd, opts.projectId ?? "");
-  return observeSessionCreation(agentAccess, owner, key, () =>
-    agentAccess.runtime.createSession(opts),
+  return observeSessionCreation(
+    agentAccess,
+    owner,
+    key,
+    () => agentAccess.runtime.createSession(opts),
+    beforeSelect,
   );
 }
 
@@ -76,7 +83,10 @@ export async function createSession(agentAccess: AgentDependencies): Promise<str
     const active = await owner.settle(agentAccess.runtime.loadSessionSummary(sessionId));
     owner.assertCurrent();
     if (!active) return null;
-    return createSessionInWorkspace(agentAccess, { cwd: active.workspace.path, projectId: active.projectId });
+    return createSessionInWorkspace(agentAccess, {
+      cwd: active.workspace.path,
+      projectId: active.projectId,
+    });
   } catch (error) {
     if (owner.isCurrent()) reportSessionError(agentAccess.notifications, "create", error);
     return null;

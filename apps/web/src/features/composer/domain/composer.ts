@@ -112,6 +112,20 @@ export class Composer {
     return new Composer(drafts, this.rings, sessionId, NOT_RECALLING);
   }
 
+  adoptUnassignedDraft(sessionId: string): Composer {
+    if (
+      !sessionId ||
+      this.activeSessionId !== SCRATCH_SESSION_ID ||
+      this.draft.isEmpty ||
+      this.drafts.has(sessionId)
+    )
+      return this;
+    const drafts = new Map(this.drafts);
+    drafts.set(sessionId, this.draft);
+    drafts.delete(SCRATCH_SESSION_ID);
+    return new Composer(drafts, this.rings, this.activeSessionId, NOT_RECALLING);
+  }
+
   recoverDraft(
     sessionId: string,
     input: InputBlock[],

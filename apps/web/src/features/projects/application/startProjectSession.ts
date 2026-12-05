@@ -33,7 +33,11 @@ export function useStartProjectSession(): (projectId: string) => void {
         directory.open(projectId);
         return;
       }
-      void create({ cwd: latest.workspace.path, projectId }).then((sessionId) => {
+      void create({
+        cwd: latest.workspace.path,
+        projectId,
+        beforeSelect: composer.captureUnassignedDraftAdoption(),
+      }).then((sessionId) => {
         if (sessionId) focusComposer(composer);
       });
     },

@@ -60,6 +60,7 @@ export interface ComposerStatePort {
   getRecoveryDrafts(): string;
   useInputDeliveryPending(): boolean;
   captureSubmission(): ComposerSubmission;
+  captureUnassignedDraftAdoption(): (sessionId: string) => void;
   captureDraftRecovery(sessionId: string): ComposerDraftRecovery;
   replaceDraft(input: InputBlock[], requestConfirmation: RequestDraftReplacementConfirmation): void;
   beginDraftRecovery(

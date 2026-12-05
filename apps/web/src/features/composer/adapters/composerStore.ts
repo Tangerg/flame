@@ -49,6 +49,7 @@ interface ComposerActions {
   addPaste(text: string): void;
   editTextAttachment(id: string, text: string): boolean;
   moveTextToEditor(id: string, text: string): void;
+  adoptUnassignedDraft(sessionId: string): void;
   loadSession(sessionId: string): void;
   discardSession(sessionId: string): void;
   historyPrev(): boolean;
@@ -221,7 +222,7 @@ export function createComposerStore() {
   const useComposerStore = create<ComposerState & ComposerActions>()((_set, get) => {
     const publish = (
       change: Partial<ComposerState> | ((state: ComposerState) => Partial<ComposerState>),
-      authoring: DraftAuthoring | null = {
+      authoring: DraftAuthoring | DraftAuthoring[] | null = {
         sessionId: current.state.composer.activeSessionId,
         text: "compared",
       },
@@ -232,11 +233,11 @@ export function createComposerStore() {
         ...beforeState,
         ...(typeof change === "function" ? change(beforeState) : change),
       };
-      if (authoring !== null) {
-        const { sessionId } = authoring;
+      const authoredDrafts = !authoring ? [] : Array.isArray(authoring) ? authoring : [authoring];
+      for (const { sessionId, text } of authoredDrafts) {
         const before = beforeState.composer.activate(sessionId).draft;
         const after = next.composer.activate(sessionId).draft;
-        const textChanged = authoring.text === "replaced" || !before.hasSameDurableContent(after);
+        const textChanged = text === "replaced" || !before.hasSameDurableContent(after);
         const authored = textChanged || before !== after;
         if (authored) {
           owner.authored = true;
@@ -395,6 +396,19 @@ export function createComposerStore() {
         return get().composer.draft.attachment(id)?.kind === "text";
       },
       moveTextToEditor: (id, text) => edit((draft) => draft.moveTextToEditor(id, text)),
+      adoptUnassignedDraft: (sessionId) => {
+        const { composer } = current.state;
+        const next = composer.adoptUnassignedDraft(sessionId);
+        if (next === composer) return;
+        const previous = composer.activeSessionId;
+        // FileReaders belong to the moved draft, including reads still queued.
+        for (const read of activeRead ? [activeRead, ...reads] : reads)
+          if (read.target === current && read.sessionId === previous) read.sessionId = sessionId;
+        publish({ composer: next }, [
+          { sessionId: previous, text: "compared" },
+          { sessionId, text: "compared" },
+        ]);
+      },
       loadSession: (sessionId) =>
         publish((s) => ({ composer: s.composer.activate(sessionId) }), null),
       discardSession: (sessionId) => {

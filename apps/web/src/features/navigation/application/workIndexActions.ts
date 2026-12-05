@@ -86,9 +86,11 @@ export function useWorkIndexActions(): WorkIndexActions {
       },
       startSessionInFolder: (cwd) => {
         if (!runtimeCommandsAvailable(runtimeAccess)) return;
-        void create({ cwd }).then((sessionId) => {
-          if (sessionId) focusComposer(composerAccess);
-        });
+        void create({ cwd, beforeSelect: composerAccess.captureUnassignedDraftAdoption() }).then(
+          (sessionId) => {
+            if (sessionId) focusComposer(composerAccess);
+          },
+        );
       },
       selectSession: agentAccess.selectAgentSession,
       forkSession: (id) => {
