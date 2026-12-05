@@ -76,6 +76,9 @@ panels. Its controlled value belongs to the consumer; arrow focus activates the
 corresponding panel. Hidden panels keep drafts mounted and use `ContentVisibility`
 to retire descendant popups. `Segmented` supplies single-choice radio semantics,
 including invalid and description associations for consumer-owned validation.
+Its moving backplate uses the selected-control fill and an actual control edge;
+the chosen value remains distinguishable while a neighbor is hovered. The
+keyboard focus outline is independent of that selected backplate.
 
 `Tooltip` and `RichTooltip` accept the primitive's `disabled` state. Consumers
 that reveal a label only while it is truncated keep the same trigger mounted

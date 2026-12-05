@@ -130,6 +130,23 @@ around the real current session, and Return then Escape preserved the
 menu's entry point. Web typecheck, production bundle checks and module
 boundaries passed.
 
+## Segments distinguish selection from hover (2026-12-05)
+
+Dark UI audit N08 reproduced in production Appearance Settings. Hovering
+Classic while Islands was selected made both labels use the same full ink;
+the selected backplate's fill was only 1.07:1 against the track. The shared
+segment backplate now uses the selected-control wash and a neutral control
+edge instead of a generic elevated card and shadow. Hover and keyboard focus
+retain their own treatments; the radio geometry and motion owner are unchanged.
+
+Chromium measured the selected edge against both adjoining colors at
+4.15:1 or better in dark mode and 3.47:1 or better in light mode. Label
+contrast remained above 13:1 in those combinations. Arrow navigation moved
+the selected backplate without losing the focus ring, and forced colors kept
+the selected edge. Signed Wails changed the real layout preference in both
+directions with the focused radio following the selection. The packed UI
+and icon consumer check and the production Web bundle passed.
+
 ## Islands or Classic as an Appearance choice (2026-12-03)
 
 At the user's request the island shell and the previous seam shell are both kept,

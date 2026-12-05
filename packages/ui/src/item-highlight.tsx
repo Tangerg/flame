@@ -13,7 +13,7 @@ import {
   reducedSelectionTransition,
   selectionTransition,
 } from "./selection-motion";
-import { radius, surface } from "./tokens.stylex";
+import { edge, radius, surface } from "./tokens.stylex";
 
 interface HoverTrack {
   layoutId: string;
@@ -78,8 +78,10 @@ const highlight = stylex.create({
   },
   segment: {
     borderRadius: radius.segment,
-    backgroundColor: surface.elevated,
-    boxShadow: "var(--shadow-surface-card)",
+    backgroundColor: surface.selected,
+    borderWidth: edge.control,
+    borderStyle: "solid",
+    borderColor: surface.controlEdge,
   },
 });
 
