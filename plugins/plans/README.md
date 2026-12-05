@@ -6,7 +6,9 @@ Session's Plan.
 
 An enabled release contributes Plan progress above the composer. The view
 observes Runtime's Plan for the captured Session and reads the current revision
-when it opens or the Plan changes. Disabling the package withdraws its progress
+when it opens or the Plan changes. The trigger shows the current step (or the
+next pending one) and its position on one line, with the full description and
+other steps in the existing reader. Disabling the package withdraws its progress
 view. Plan history remains accessible from Runtime and the conversation.
 
 Install and enable `flame.plans`, then select its `plan-workflow` contribution

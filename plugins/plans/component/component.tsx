@@ -79,19 +79,54 @@ export function PlanProgress({ context, locale }: PluginComponentProps) {
     current < 0
       ? complete
       : t("progress", { current: current + 1, total: steps.length });
+  const description = steps[current]?.description.trim();
 
   return (
     <div
-      style={{ display: "flex", justifyContent: "center" }}
+      style={{
+        display: "flex",
+        justifyContent: "center",
+        minInlineSize: 0,
+        maxInlineSize: "100%",
+      }}
       data-slot="active-plan-surface"
     >
       <Popover.Root>
         <Popover.Trigger
+          aria-label={description ? `${description} — ${status}` : undefined}
           render={
-            <Button variant="ghost" size="sm" data-slot="active-plan-pill" />
+            <Button variant="ghost" size="sm" style={{ minInlineSize: 0 }} />
           }
         >
-          {status}
+          {description ? (
+            <>
+              <span
+                style={{
+                  minInlineSize: 0,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {description}
+              </span>
+              <span
+                aria-hidden="true"
+                style={{
+                  flexShrink: 0,
+                  whiteSpace: "nowrap",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                ·{" "}
+                <bdi>
+                  {current + 1}/{steps.length}
+                </bdi>
+              </span>
+            </>
+          ) : (
+            status
+          )}
         </Popover.Trigger>
         <Popover.Content side="top" aria-label={t("title")}>
           <ScrollRegion

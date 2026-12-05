@@ -375,6 +375,24 @@ the default Cancel focus and the returned menu on the same paused Goal. The
 Runtime Goal command settlement test, Web typecheck, eight locales, bootstrap,
 bundle and module boundaries passed.
 
+## Plan progress names the step before it is opened (2026-12-05)
+
+Dark UI audit F13 reproduced with a three-step Plan authored by a real
+DeepSeek run: the standing pill only showed **Step 2 / 3**. It now uses the
+description from the same current or pending step already marked in the
+reader. The pill keeps one line, truncates only the description, and leaves
+the position visible. The count-only fallback and completed summary remain;
+the full text remains in the accessible name and existing reader.
+
+A freshly built Runtime loaded the regenerated Plan component. Production
+Chromium verified the same 30.3 px row at 1440, 1280, 1120 and 390 px with
+Interface size 18; the long description truncated without moving the count
+outside the composer. A second client answered the pending question and the
+real model committed a new current step. The open reader kept focus and
+Escape returned to the updated trigger. Signed Wails also showed the full
+step and kept the reader focused across a real Plan revision. Plugin resource
+and module checks and the Runtime distribution build passed.
+
 ## Island splitters show a short, oriented grip (2026-12-05)
 
 Dark UI audit N11 and N12 reproduced in the real workbench. The compact
