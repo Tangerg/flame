@@ -331,6 +331,7 @@ export const en = {
   "providers.setup.title": "No model provider connected",
   "providers.setup.action": "Configure a provider",
   "settings.title": "Settings",
+  "settings.backToList": "Back to settings list",
   "settings.searchPlaceholder": "Search settings…",
   "settings.group.general": "General",
   "settings.group.models": "Models",

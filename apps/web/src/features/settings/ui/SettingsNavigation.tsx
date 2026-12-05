@@ -1,0 +1,388 @@
+import * as stylex from "@stylexjs/stylex";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { clsx } from "clsx";
+import {
+  color,
+  font,
+  leading,
+  motion,
+  radius,
+  space,
+  surface,
+  type,
+  weight,
+} from "@flame/ui/tokens.stylex";
+import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
+import {
+  BackButton,
+  ButtonPrimitive,
+  ContentVisibility,
+  Icon,
+  ItemHighlight,
+  HoverTrack,
+  isConcealed,
+  useContentVisible,
+  useHoverTrackItem,
+  vocab,
+} from "@flame/ui";
+import { iconGlyph } from "@/ui/icons/index";
+import { SectionLabel } from "@/ui/atoms/section-label";
+interface SettingsItem {
+  id: string;
+  label: string;
+  content: ReactNode;
+}
+
+interface SettingsGroup {
+  id: string;
+  label: ReactNode;
+  items: SettingsItem[];
+}
+
+const styles = stylex.create({
+  container: { width: "100%", height: "100%", minWidth: 0 },
+  frame: {
+    display: "grid",
+    height: "100%",
+    width: "100%",
+    gridTemplateColumns: "256px minmax(0, 1fr)",
+    gridTemplateRows: "minmax(0, 1fr)",
+    overflow: "hidden",
+    backgroundColor: surface.canvas,
+  },
+  compact: {
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gridTemplateRows: "auto minmax(0, 1fr)",
+  },
+  compactBody: { gridColumn: 1, gridRow: 2 },
+  compactHeader: {
+    gridColumn: 1,
+    gridRow: 1,
+    minWidth: 0,
+    display: "flex",
+    alignItems: "center",
+    gap: space.s2,
+    minHeight: "max(44px, var(--control-target-min))",
+    paddingInline: "var(--density-navigation-gutter)",
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: surface.lineSoft,
+    color: color.fg,
+    fontWeight: weight.medium,
+  },
+  compactTitle: { overflowWrap: "anywhere", minWidth: 0 },
+  rail: {
+    display: "flex",
+    minHeight: 0,
+    minWidth: 0,
+    flexDirection: "column",
+    backgroundColor: surface.surface,
+    backgroundImage: { default: null, ":is([data-paper-texture] *)": surface.texture },
+  },
+  railInset: { paddingInline: "var(--density-navigation-gutter)" },
+  header: { paddingBlock: space.s4 },
+  list: {
+    display: "flex",
+    minHeight: 0,
+    flex: 1,
+    flexDirection: "column",
+    gap: "1px",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    paddingBottom: space.s6,
+  },
+  group: { display: "flex", flexDirection: "column", gap: "1px" },
+  tab: {
+    display: "grid",
+    height: "var(--density-row-height)",
+    alignItems: "center",
+    columnGap: "var(--density-row-gap)",
+    borderRadius: radius.row,
+    borderWidth: 0,
+    position: "relative",
+    isolation: "isolate",
+    backgroundColor: {
+      default: "transparent",
+      ":hover": "transparent",
+      ":is([data-active])": surface.navCurrent,
+      ":is([data-active]):hover": surface.navCurrent,
+    },
+    paddingInline: space.s2,
+    textAlign: "start",
+    fontFamily: font.sans,
+    fontWeight: weight.regular,
+    lineHeight: leading.tight,
+    color: color.fg,
+    transitionProperty: "background-color",
+    transitionDuration: motion.color,
+    transitionTimingFunction: motion.easeState,
+  },
+  compactEntry: {
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    height: "auto",
+    minHeight: "max(40px, var(--density-row-height))",
+    paddingBlock: space.s1,
+    width: "100%",
+    overflowWrap: "anywhere",
+  },
+  next: { color: color.fgFaint },
+  highlight: { borderRadius: radius.row },
+  page: {
+    gridColumn: 2,
+    gridRow: 1,
+    minHeight: 0,
+    minWidth: 0,
+    // Clip scrolling content before the reserved inset focus perimeter.
+    borderWidth: "2px",
+    borderStyle: "solid",
+    borderColor: "transparent",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    scrollPaddingBlock: space.s4,
+    backgroundColor: surface.canvas,
+    backgroundImage: { default: null, ":is([data-paper-texture] *)": surface.texture },
+  },
+  inactive: { visibility: "hidden" },
+  heading: { paddingInline: space.s2, paddingBottom: space.s1, paddingTop: space.s4 },
+});
+
+function RailItem({ item, onOpen }: { item: SettingsItem; onOpen?: (id: string) => void }) {
+  const track = useHoverTrackItem();
+  const highlight = track?.hovered && (
+    <ItemHighlight layoutId={track.layoutId} styles={styles.highlight} />
+  );
+  return onOpen ? (
+    <ButtonPrimitive
+      data-settings-entry={item.id}
+      onClick={() => onOpen(item.id)}
+      onPointerEnter={track?.onPointerEnter}
+      {...stylex.props(styles.tab, styles.compactEntry, type.uiMd)}
+    >
+      {highlight}
+      <span>{item.label}</span>
+      <Icon glyph={iconGlyph("chevron-right")} size="xs" {...stylex.props(styles.next)} />
+    </ButtonPrimitive>
+  ) : (
+    <TabsPrimitive.Tab
+      value={item.id}
+      onPointerEnter={track?.onPointerEnter}
+      {...stylex.props(styles.tab, type.uiMd)}
+    >
+      {highlight}
+      <span {...stylex.props(vocab.truncate)}>{item.label}</span>
+    </TabsPrimitive.Tab>
+  );
+}
+
+function RetainedPanel({
+  item,
+  active,
+  compact,
+}: {
+  item: SettingsItem;
+  active: boolean;
+  compact: boolean;
+}) {
+  const [visited, setVisited] = useState(active);
+  if (active && !visited) setVisited(true);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const lastField = useRef<HTMLElement | null>(null);
+  const settingsVisible = useContentVisible();
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!settingsVisible || !compact || !active || !panel) return;
+    if (panel.contains(panel.ownerDocument.activeElement)) return;
+    const field = lastField.current;
+    if (field && panel.contains(field) && !isConcealed(field)) {
+      field.focus({ preventScroll: true });
+      if (panel.ownerDocument.activeElement === field) return;
+    }
+    panel.focus({ preventScroll: true });
+  }, [active, compact, settingsVisible]);
+
+  return (
+    <TabsPrimitive.Panel
+      ref={panelRef}
+      value={item.id}
+      aria-label={item.label}
+      {...(compact && { role: "region", "aria-labelledby": undefined })}
+      keepMounted={visited}
+      hidden={false}
+      aria-hidden={!active || undefined}
+      onFocusCapture={(event) => {
+        if (event.target !== event.currentTarget && event.currentTarget.contains(event.target))
+          lastField.current = event.target;
+      }}
+      {...stylex.props(styles.page, compact && styles.compactBody, !active && styles.inactive)}
+    >
+      <ContentVisibility visible={active}>{item.content}</ContentVisibility>
+    </TabsPrimitive.Panel>
+  );
+}
+
+export function SettingsNavigation({
+  ariaLabel,
+  groups,
+  selectedId,
+  onOpen,
+  returnLabel,
+  onReturn,
+  railHeader,
+  railFilter,
+  railEmpty,
+}: {
+  ariaLabel: string;
+  groups: SettingsGroup[];
+  selectedId?: string;
+  onOpen: (value: string) => void;
+  returnLabel: string;
+  onReturn: () => void;
+  railHeader: ReactNode;
+  railFilter: (item: SettingsItem) => boolean;
+  railEmpty: ReactNode;
+}) {
+  const items = groups.flatMap((group) => group.items);
+  const railGroups = groups
+    .map((group) => ({ ...group, items: group.items.filter(railFilter) }))
+    .filter((group) => group.items.length > 0);
+  const frame = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  const activeId = selectedId ?? (compact ? undefined : items[0]?.id);
+  const detail = compact && selectedId !== undefined;
+  const compactFrom = useRef<string | undefined>(undefined);
+  const settingsVisible = useContentVisible();
+  useLayoutEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const measure = () => setCompact(element.clientWidth <= 640);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    const last = compactFrom.current;
+    compactFrom.current = detail ? selectedId : undefined;
+    if (!settingsVisible || !compact || detail || !last) return;
+    const rail = railRef.current;
+    const entry = rail?.querySelector<HTMLElement>(
+      `[data-settings-entry="${CSS.escape(last)}"]`,
+    );
+    (entry ?? rail?.querySelector("input"))?.focus();
+  }, [compact, detail, selectedId, settingsVisible]);
+
+  const reveal = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (compact || !list) return;
+    const revealSelected = () => {
+      const tab = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      if (!tab || list.clientHeight === 0 || tab.offsetHeight === 0) return;
+      const listBox = list.getBoundingClientRect();
+      const target = tab.getBoundingClientRect();
+      const top = listBox.top + list.clientTop;
+      const bottom = top + list.clientHeight;
+      if (target.top < top) {
+        list.scrollTop -= top - target.top;
+      } else if (target.bottom > bottom) {
+        list.scrollTop += Math.min(target.bottom - bottom, target.top - top);
+      }
+    };
+    reveal.current = revealSelected;
+    const observer = new ResizeObserver(revealSelected);
+    observer.observe(list);
+    // A taller category group can move the selected tab without resizing the rail.
+    let observedGroups = new Set<HTMLElement>();
+    const observeGroups = () => {
+      const groups = new Set(
+        [...list.querySelectorAll('[role="tab"]')].flatMap((tab) =>
+          tab.parentElement ? [tab.parentElement] : [],
+        ),
+      );
+      for (const group of observedGroups) {
+        if (!groups.has(group)) observer.unobserve(group);
+      }
+      for (const group of groups) {
+        if (!observedGroups.has(group)) observer.observe(group);
+      }
+      observedGroups = groups;
+      revealSelected();
+    };
+    observeGroups();
+    const children = new MutationObserver(observeGroups);
+    children.observe(list, { childList: true, subtree: true });
+    return () => {
+      reveal.current = null;
+      children.disconnect();
+      observer.disconnect();
+    };
+  }, [compact]);
+  useLayoutEffect(() => {
+    reveal.current?.();
+  }, [activeId]);
+
+  const rail = stylex.props(styles.rail, compact && styles.compactBody, detail && styles.inactive);
+  const railItems = (
+    <HoverTrack>
+      {railGroups.length === 0 && railEmpty}
+      {railGroups.map((group) => (
+        <div key={group.id} {...stylex.props(styles.group)}>
+          <SectionLabel {...stylex.props(styles.heading)}>{group.label}</SectionLabel>
+          {group.items.map((item) => (
+            <RailItem key={item.id} item={item} onOpen={compact ? onOpen : undefined} />
+          ))}
+        </div>
+      ))}
+    </HoverTrack>
+  );
+  return (
+    <div ref={frame} {...stylex.props(styles.container)}>
+      <TabsPrimitive.Root
+        orientation="vertical"
+        value={activeId ?? null}
+        onValueChange={(next) => {
+          if (typeof next === "string") onOpen(next);
+        }}
+        {...stylex.props(styles.frame, compact && styles.compact)}
+      >
+        {detail && (
+          <div {...stylex.props(styles.compactHeader, type.uiMd)}>
+            <BackButton aria-label={returnLabel} onClick={onReturn} />
+            <span {...stylex.props(styles.compactTitle)}>
+              {items.find((item) => item.id === selectedId)?.label}
+            </span>
+          </div>
+        )}
+        <div
+          ref={railRef}
+          data-split-side={compact ? undefined : "end"}
+          inert={detail || undefined}
+          {...rail}
+          className={clsx(rail.className, !compact && "pane-split")}
+        >
+          <div {...stylex.props(styles.railInset, styles.header)}>{railHeader}</div>
+          {compact ? (
+            <nav {...stylex.props(styles.list, styles.railInset)} aria-label={ariaLabel}>
+              {railItems}
+            </nav>
+          ) : (
+            <TabsPrimitive.List
+              ref={listRef}
+              {...stylex.props(styles.list, styles.railInset)}
+              aria-label={ariaLabel}
+              activateOnFocus
+            >
+              {railItems}
+            </TabsPrimitive.List>
+          )}
+        </div>
+        {items.map((item) => (
+          <RetainedPanel key={item.id} item={item} active={item.id === activeId} compact={compact} />
+        ))}
+      </TabsPrimitive.Root>
+    </div>
+  );
+}

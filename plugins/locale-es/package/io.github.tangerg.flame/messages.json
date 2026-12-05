@@ -314,6 +314,7 @@
   "providers.setup.title": "No hay ningún proveedor de modelos conectado",
   "providers.setup.action": "Configurar proveedor",
   "settings.title": "Ajustes",
+  "settings.backToList": "Volver a la lista de ajustes",
   "settings.searchPlaceholder": "Buscar ajustes…",
   "settings.pane.appearance": "Apariencia",
   "settings.pane.plugins": "Plugins",

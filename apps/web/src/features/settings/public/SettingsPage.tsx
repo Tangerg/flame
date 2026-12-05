@@ -4,7 +4,7 @@ import { type ReactNode, type Ref } from "react";
 import { Suspense, useRef, useState } from "react";
 import { SkeletonList } from "@/ui/index";
 import { TextButton } from "@/ui/index";
-import { VerticalTabs } from "@/ui/index";
+import { SettingsNavigation } from "@/features/settings/ui/SettingsNavigation";
 import { HeadingLevel, isImeKey, Panel, PanelHeader, SearchField } from "@flame/ui";
 import { useT, type MessageKey, labelText } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
@@ -85,17 +85,16 @@ export function SettingsPage() {
       term.includes(normalizedQuery),
     );
   const firstMatch = allItems.find(matches)?.id;
-  const activeId =
-    targetPane && allItems.some((p) => p.id === targetPane) ? targetPane : allItems[0]?.id;
+  const selectedId = allItems.find((p) => p.id === targetPane)?.id;
 
   return (
-    <VerticalTabs
+    <SettingsNavigation
       ariaLabel={t("settings.title")}
       groups={grouped}
-      value={activeId}
-      onValueChange={(pane) => {
-        if (pane) openWorkspaceSettingsPane(workspaceAccess, pane);
-      }}
+      selectedId={selectedId}
+      onOpen={(pane) => openWorkspaceSettingsPane(workspaceAccess, pane)}
+      returnLabel={t("settings.backToList")}
+      onReturn={() => workspaceAccess.navigation.setSettingsPane(null)}
       railFilter={matches}
       railEmpty={
         <div role="status" {...stylex.props(sp.empty, typeStep.uiSm)}>

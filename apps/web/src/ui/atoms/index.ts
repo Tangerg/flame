@@ -32,6 +32,5 @@ export { chevron } from "@/ui/atoms/chevron";
 export { StepMark } from "@/ui/atoms/step-row";
 export { Surface } from "@/ui/atoms/surface";
 
-export { VerticalTabs } from "@/ui/atoms/vertical-tabs";
 export { Well } from "@/ui/atoms/well";
 export { InputDialog } from "@/ui/atoms/input-dialog";

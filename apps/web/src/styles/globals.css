@@ -627,7 +627,12 @@ body:has([data-slot="notification-toast"])
 /* The edge is drawn over the island's content so no descendant fill or ancestor clip hides it. */
 :root[data-layout="islands"]
   :is(
-    .agent-content-card:not(:has(.agent-dock-row[data-presentation="dock"][data-dock="open"])),
+    .agent-content-card:not(
+      :has(
+        .agent-dock-row[data-presentation="dock"][data-dock="open"],
+        > .agent-settings-layer:not([inert])
+      )
+    ),
     .agent-dock-row[data-presentation="dock"][data-dock="open"]
       :is(.agent-conversation-pane, .agent-context-dock),
     .agent-settings-layer

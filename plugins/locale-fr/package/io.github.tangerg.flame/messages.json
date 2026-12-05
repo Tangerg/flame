@@ -314,6 +314,7 @@
   "providers.setup.title": "Aucun fournisseur de modèle connecté",
   "providers.setup.action": "Configurer un fournisseur",
   "settings.title": "Paramètres",
+  "settings.backToList": "Revenir à la liste des paramètres",
   "settings.searchPlaceholder": "Rechercher un paramètre…",
   "settings.pane.appearance": "Apparence",
   "settings.pane.plugins": "Plugins",

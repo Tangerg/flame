@@ -119,7 +119,7 @@ export interface WorkspaceNavigationPort {
   closeView(id: string): void;
   activeViewId(): string | null;
   dock(): WorkspaceDockSnapshot;
-  setSettingsPane(pane: string): void;
+  setSettingsPane(pane: string | null): void;
   focusFile(path: string): void;
   openFile(
     path: string,

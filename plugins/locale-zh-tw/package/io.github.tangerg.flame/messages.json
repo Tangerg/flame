@@ -306,6 +306,7 @@
   "providers.setup.title": "尚未接入模型供應商",
   "providers.setup.action": "前往設定供應商",
   "settings.title": "設定",
+  "settings.backToList": "返回設定列表",
   "settings.searchPlaceholder": "搜尋設定…",
   "settings.pane.appearance": "外觀",
   "settings.pane.plugins": "外掛",

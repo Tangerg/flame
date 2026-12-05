@@ -8,6 +8,28 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Compact Settings gives one page the window (2026-12-05)
+
+Dark UI audit F20 reproduced with interface size 18: at 390 × 844 the
+first Appearance section started at y=397 because categories and fields
+shared the window. Compact Settings now uses a category list or one
+named pane with an explicit return button. The existing Settings route
+owns the selected pane, and the two-column desktop layout keeps its
+vertical tabs. Visited panels stay mounted behind the active view, so
+returning from the list can recover an in-progress field and its scroll
+position. The covered conversation no longer draws an island edge over
+the Settings surface.
+
+The production browser on the isolated Runtime measured the first
+section at y=126. Changing the interface size, returning to the
+category list, and reopening focused the same field at the same scroll
+position; browser Back and Forward and widening back into tabs kept the
+expected category and focus. Signed Wails verified keyboard tab
+navigation in Chinese at its normal desktop width. The compact path was
+verified in Chromium because the native window has a 1120 px minimum.
+Web typecheck, all eight locale catalogs, bootstrap projections,
+production bundle and module boundary checks passed.
+
 ## Appearance values share a nearby leading edge (2026-12-05)
 
 Dark UI audit F19 reproduced in the production settings: at 1440 px the

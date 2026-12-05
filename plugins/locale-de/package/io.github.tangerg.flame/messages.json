@@ -307,6 +307,7 @@
   "providers.setup.title": "Kein Modellanbieter verbunden",
   "providers.setup.action": "Anbieter konfigurieren",
   "settings.title": "Einstellungen",
+  "settings.backToList": "Zurück zur Einstellungsliste",
   "settings.searchPlaceholder": "Einstellungen suchen…",
   "settings.pane.appearance": "Darstellung",
   "settings.pane.plugins": "Plugins",

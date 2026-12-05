@@ -300,6 +300,7 @@
   "providers.setup.title": "モデルプロバイダーが接続されていません",
   "providers.setup.action": "プロバイダーを設定",
   "settings.title": "設定",
+  "settings.backToList": "設定一覧に戻る",
   "settings.searchPlaceholder": "設定を検索…",
   "settings.pane.appearance": "外観",
   "settings.pane.plugins": "プラグイン",

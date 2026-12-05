@@ -300,6 +300,7 @@
   "providers.setup.title": "연결된 모델 제공자가 없습니다",
   "providers.setup.action": "제공자 구성",
   "settings.title": "설정",
+  "settings.backToList": "설정 목록으로 돌아가기",
   "settings.searchPlaceholder": "설정 검색…",
   "settings.pane.appearance": "외관",
   "settings.pane.plugins": "플러그인",
