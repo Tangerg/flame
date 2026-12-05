@@ -178,10 +178,12 @@ function RetainedPanel({
   item,
   active,
   compact,
+  tabbed,
 }: {
   item: SettingsItem;
   active: boolean;
   compact: boolean;
+  tabbed: boolean;
 }) {
   const [visited, setVisited] = useState(active);
   if (active && !visited) setVisited(true);
@@ -205,7 +207,7 @@ function RetainedPanel({
       ref={panelRef}
       value={item.id}
       aria-label={item.label}
-      {...(compact && { role: "region", "aria-labelledby": undefined })}
+      {...(!tabbed && { role: "region", "aria-labelledby": undefined })}
       keepMounted={visited}
       hidden={false}
       aria-hidden={!active || undefined}
@@ -228,8 +230,7 @@ export function SettingsNavigation({
   returnLabel,
   onReturn,
   railHeader,
-  railFilter,
-  railEmpty,
+  results,
 }: {
   ariaLabel: string;
   groups: SettingsGroup[];
@@ -238,19 +239,16 @@ export function SettingsNavigation({
   returnLabel: string;
   onReturn: () => void;
   railHeader: ReactNode;
-  railFilter: (item: SettingsItem) => boolean;
-  railEmpty: ReactNode;
+  results?: ReactNode;
 }) {
   const items = groups.flatMap((group) => group.items);
-  const railGroups = groups
-    .map((group) => ({ ...group, items: group.items.filter(railFilter) }))
-    .filter((group) => group.items.length > 0);
   const frame = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
   const activeId = selectedId ?? (compact ? undefined : items[0]?.id);
   const detail = compact && selectedId !== undefined;
+  const tabbed = !compact && results === undefined;
   const compactFrom = useRef<string | undefined>(undefined);
   const settingsVisible = useContentVisible();
   useLayoutEffect(() => {
@@ -277,7 +275,7 @@ export function SettingsNavigation({
   const reveal = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const list = listRef.current;
-    if (compact || !list) return;
+    if (!tabbed || !list) return;
     const revealSelected = () => {
       const tab = list.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
       if (!tab || list.clientHeight === 0 || tab.offsetHeight === 0) return;
@@ -319,16 +317,15 @@ export function SettingsNavigation({
       children.disconnect();
       observer.disconnect();
     };
-  }, [compact]);
+  }, [tabbed]);
   useLayoutEffect(() => {
     reveal.current?.();
   }, [activeId]);
 
   const rail = stylex.props(styles.rail, compact && styles.compactBody, detail && styles.inactive);
-  const railItems = (
+  const railItems = results ?? (
     <HoverTrack>
-      {railGroups.length === 0 && railEmpty}
-      {railGroups.map((group) => (
+      {groups.map((group) => (
         <div key={group.id} {...stylex.props(styles.group)}>
           <SectionLabel {...stylex.props(styles.heading)}>{group.label}</SectionLabel>
           {group.items.map((item) => (
@@ -364,7 +361,7 @@ export function SettingsNavigation({
           className={clsx(rail.className, !compact && "pane-split")}
         >
           <div {...stylex.props(styles.railInset, styles.header)}>{railHeader}</div>
-          {compact ? (
+          {!tabbed ? (
             <nav {...stylex.props(styles.list, styles.railInset)} aria-label={ariaLabel}>
               {railItems}
             </nav>
@@ -380,7 +377,13 @@ export function SettingsNavigation({
           )}
         </div>
         {items.map((item) => (
-          <RetainedPanel key={item.id} item={item} active={item.id === activeId} compact={compact} />
+          <RetainedPanel
+            key={item.id}
+            item={item}
+            active={item.id === activeId}
+            compact={compact}
+            tabbed={tabbed}
+          />
         ))}
       </TabsPrimitive.Root>
     </div>

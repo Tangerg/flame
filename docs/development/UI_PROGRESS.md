@@ -8,6 +8,25 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Settings search can focus a registered control (2026-12-05)
+
+Dark UI audit F18 reproduced in Chinese: an exact search for the visible
+Require an isolated release checkbox returned no results; Font smoothing
+opened Appearance but left focus in search. Panes can now index a control
+using the same locale key that names the actual field. Results show the
+pane and field together, and an exact field match comes before category
+matches. Enter or the result button opens the pane and gives focus to a
+registered field once it mounts. Pane-only keywords still return their
+category; this is not an index of every plugin's internal UI.
+
+Chromium verified both exact names, field focus without changing its
+value, the unmatched query and its Clear search action, and a clicked
+field result at 390 px. Signed Wails with freshly packaged locale
+resources showed keyboard focus on the unchecked isolation control and
+announced the actual Font smoothing switch after Enter. The shared UI
+consumer build, Web typecheck, bootstrap, production bundle, Runtime
+package build and module boundary checks passed.
+
 ## Model search recovers according to what failed (2026-12-05)
 
 Dark UI audit F21 reproduced against the configured DeepSeek model list:

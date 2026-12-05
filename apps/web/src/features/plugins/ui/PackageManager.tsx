@@ -35,6 +35,7 @@ import {
   TextEditorDialog,
 } from "@flame/ui";
 import { layout, rowInset, space } from "@flame/ui/tokens.stylex";
+import { REQUIRE_ISOLATION_FIELD, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import { failureText } from "@/lib/rpcErrors";
 import {
@@ -150,6 +151,7 @@ function CatalogRefreshFailure({
 
 export function PackageManager() {
   const packages = useInstalledPlugins();
+  const isolationField = useSettingsField(REQUIRE_ISOLATION_FIELD);
   const t = useT();
   const catalog = usePackages();
   const catalogTitle = useRef<HTMLSpanElement>(null);
@@ -212,7 +214,8 @@ export function PackageManager() {
           </Button>
         </div>
         <Checkbox
-          label={t("packages.requireIsolation")}
+          label={isolationField.label}
+          ref={isolationField.ref}
           checked={isolated}
           disabled={busy || !operations}
           onCheckedChange={(isolated) => {

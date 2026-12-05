@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import type { AriaAttributes, ReactNode } from "react";
+import type { AriaAttributes, ReactNode, Ref } from "react";
 import { clsx as cn } from "clsx";
 import { color, motion, space, type } from "./tokens.stylex";
 import { CHOICE_SURFACE } from "./control-surface";
@@ -38,6 +38,7 @@ type CheckboxProps = {
   disabled?: boolean;
   invalid?: boolean;
   className?: string;
+  ref?: Ref<HTMLElement>;
 } & Pick<AriaAttributes, "aria-describedby"> &
   (
     | { label: ReactNode; ariaLabel?: never }
@@ -53,6 +54,7 @@ export function Checkbox({
   invalid,
   "aria-describedby": describedBy,
   className,
+  ref,
 }: CheckboxProps) {
   const row = stylex.props(
     styles.row,
@@ -63,6 +65,7 @@ export function Checkbox({
   return (
     <label {...row} className={cn(row.className, className)}>
       <CheckboxPrimitive.Root
+        ref={ref}
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}

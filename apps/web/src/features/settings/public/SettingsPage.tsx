@@ -5,7 +5,9 @@ import { Suspense, useRef, useState } from "react";
 import { SkeletonList } from "@/ui/index";
 import { TextButton } from "@/ui/index";
 import { SettingsNavigation } from "@/features/settings/ui/SettingsNavigation";
-import { HeadingLevel, isImeKey, Panel, PanelHeader, SearchField } from "@flame/ui";
+import { Button, HeadingLevel, isImeKey, Panel, PanelHeader, SearchField } from "@flame/ui";
+import { SettingsFieldFocus } from "@/features/settings/public/fieldFocus";
+import { Icon } from "@/ui/index";
 import { useT, type MessageKey, labelText } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import {
@@ -18,6 +20,25 @@ const sp = stylex.create({
   body: { display: "flex", flexDirection: "column", gap: layout.sectionGap, minWidth: 0 },
   // The search glyph shares the category labels' leading edge.
   searchField: { paddingInline: space.s2 },
+  result: {
+    width: "100%",
+    minWidth: 0,
+    justifyContent: "start",
+    whiteSpace: "normal",
+    minHeight: "var(--density-row-height)",
+    height: "auto",
+    textAlign: "start",
+    overflowWrap: "anywhere",
+  },
+  trail: {
+    display: "flex",
+    alignItems: "baseline",
+    columnGap: space.s1,
+    rowGap: space.s0_5,
+    flexWrap: "wrap",
+    minWidth: 0,
+  },
+  category: { color: color.fgMuted },
   empty: {
     display: "flex",
     flexDirection: "column",
@@ -40,6 +61,9 @@ const GROUPS: { id: string; labelKey: MessageKey }[] = [
 
 const FALLBACK_GROUP = "advanced";
 
+type FieldResult = { key: MessageKey; label: string };
+type SettingResult = { paneId: string; paneLabel: string; field?: FieldResult };
+
 export function SettingsPage() {
   const workspaceAccess = useWorkspace();
 
@@ -47,6 +71,7 @@ export function SettingsPage() {
   const panes = useSettingsPanes();
   const targetPane = useWorkspaceSettingsPaneTarget();
   const [query, setQuery] = useState("");
+  const [requested, setRequested] = useState<SettingResult | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const normalizedQuery = query.trim().toLocaleLowerCase();
 
@@ -59,6 +84,7 @@ export function SettingsPage() {
       .map((p) => ({
         id: p.id,
         label: labelText(p.label, t),
+        fields: (p.searchFields ?? []).map((key) => ({ key, label: t(key) })),
         terms: [
           labelText(p.label, t),
           ...(p.description ? [t(p.description)] : []),
@@ -79,49 +105,109 @@ export function SettingsPage() {
       })),
   })).filter((g) => g.items.length > 0);
   const allItems = grouped.flatMap((group) => group.items);
-  const matches = (item: { id: string }) =>
-    !normalizedQuery ||
-    (allItems.find((candidate) => candidate.id === item.id)?.terms ?? []).some((term) =>
-      term.includes(normalizedQuery),
-    );
-  const firstMatch = allItems.find(matches)?.id;
+  const results = normalizedQuery
+    ? allItems.flatMap<SettingResult>((item) => {
+        const pane = { paneId: item.id, paneLabel: item.label };
+        const fields = item.fields.filter(({ label }) =>
+          label.toLocaleLowerCase().includes(normalizedQuery),
+        );
+        if (fields.length) return fields.map((field) => ({ ...pane, field }));
+        return item.terms.some((term) => term.includes(normalizedQuery)) ? [pane] : [];
+      })
+    : [];
+  const exactField = results.find(
+    ({ field }) => field?.label.toLocaleLowerCase() === normalizedQuery,
+  );
+  const displayed = exactField
+    ? [exactField, ...results.filter((result) => result !== exactField)]
+    : results;
   const selectedId = allItems.find((p) => p.id === targetPane)?.id;
+  const field = requested?.paneId === selectedId ? requested?.field : undefined;
+  const resetSearch = (next: string) => {
+    setRequested(null);
+    setQuery(next);
+  };
+  const open = (result: SettingResult) => {
+    setRequested(result.field ? result : null);
+    openWorkspaceSettingsPane(workspaceAccess, result.paneId);
+  };
 
   return (
-    <SettingsNavigation
-      ariaLabel={t("settings.title")}
-      groups={grouped}
-      selectedId={selectedId}
-      onOpen={(pane) => openWorkspaceSettingsPane(workspaceAccess, pane)}
-      returnLabel={t("settings.backToList")}
-      onReturn={() => workspaceAccess.navigation.setSettingsPane(null)}
-      railFilter={matches}
-      railEmpty={
-        <div role="status" {...stylex.props(sp.empty, typeStep.uiSm)}>
-          <span>{t("settings.search.empty", { query: query.trim() })}</span>
-          <TextButton
-            tone="accent"
-            onClick={() => {
-              setQuery("");
-              searchRef.current?.focus();
+    <SettingsFieldFocus.Provider
+      value={
+        field
+          ? {
+              key: field.key,
+              acknowledge: () => setRequested((current) => (current === requested ? null : current)),
+            }
+          : null
+      }
+    >
+      <SettingsNavigation
+        ariaLabel={t("settings.title")}
+        groups={grouped}
+        selectedId={selectedId}
+        onOpen={(pane) => {
+          setRequested(null);
+          openWorkspaceSettingsPane(workspaceAccess, pane);
+        }}
+        returnLabel={t("settings.backToList")}
+        onReturn={() => {
+          setRequested(null);
+          workspaceAccess.navigation.setSettingsPane(null);
+        }}
+        results={
+          !normalizedQuery
+            ? undefined
+            : displayed.length
+              ? displayed.map((result) => (
+                  <Button
+                    key={result.field?.key ?? result.paneId}
+                    size="sm"
+                    variant="ghost"
+                    styles={sp.result}
+                    data-settings-entry={result.paneId}
+                    onClick={() => open(result)}
+                  >
+                    {result.field ? (
+                      <span {...stylex.props(sp.trail)}>
+                        <span {...stylex.props(sp.category)}>{result.paneLabel}</span>
+                        <Icon name="chevron-right" size="xs" />
+                        <span>{result.field.label}</span>
+                      </span>
+                    ) : (
+                      result.paneLabel
+                    )}
+                  </Button>
+                ))
+              : (
+                  <div role="status" {...stylex.props(sp.empty, typeStep.uiSm)}>
+                    <span>{t("settings.search.empty", { query: query.trim() })}</span>
+                    <TextButton
+                      tone="accent"
+                      onClick={() => {
+                        resetSearch("");
+                        searchRef.current?.focus();
+                      }}
+                    >
+                      {t("common.clearSearch")}
+                    </TextButton>
+                  </div>
+                )
+        }
+        railHeader={
+          <SettingsRailHeader
+            ref={searchRef}
+            query={query}
+            onQueryChange={resetSearch}
+            onSubmit={() => {
+              if (displayed[0]) open(displayed[0]);
             }}
-          >
-            {t("common.clearSearch")}
-          </TextButton>
-        </div>
-      }
-      railHeader={
-        <SettingsRailHeader
-          ref={searchRef}
-          query={query}
-          onQueryChange={setQuery}
-          onSubmit={() => {
-            if (firstMatch) openWorkspaceSettingsPane(workspaceAccess, firstMatch);
-          }}
-          searchPlaceholder={t("settings.searchPlaceholder")}
-        />
-      }
-    />
+            searchPlaceholder={t("settings.searchPlaceholder")}
+          />
+        }
+      />
+    </SettingsFieldFocus.Provider>
   );
 }
 

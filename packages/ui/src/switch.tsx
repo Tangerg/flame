@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import type { Ref } from "react";
 import { clsx as cn } from "clsx";
 import { color, corner, motion, space, surface } from "./tokens.stylex";
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
@@ -43,6 +44,7 @@ interface SwitchProps {
   disabled?: boolean;
   ariaLabel: string;
   className?: string;
+  ref?: Ref<HTMLElement>;
 }
 
 export function Switch({
@@ -51,6 +53,7 @@ export function Switch({
   disabled,
   ariaLabel,
   className,
+  ref,
 }: SwitchProps) {
   const track = stylex.props(
     styles.track,
@@ -59,6 +62,7 @@ export function Switch({
   );
   return (
     <SwitchPrimitive.Root
+      ref={ref}
       checked={checked}
       onCheckedChange={onCheckedChange}
       disabled={disabled}

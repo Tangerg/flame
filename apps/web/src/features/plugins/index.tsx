@@ -6,6 +6,7 @@ import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
 import { RealmReloadNotice } from "@/features/plugins/ui/RealmReloadNotice";
 import { registerSettingsPane } from "@/features/settings/public/registerSettingsPane";
+import { REQUIRE_ISOLATION_FIELD } from "@/features/settings/public/fieldFocus";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 const PluginsPane = lazy(() =>
   import(/* @flame-lazy:settings */ "@/features/plugins/ui/PluginsPane").then(
@@ -41,6 +42,7 @@ export const pluginManagementPane = definePlugin({
         "packages.providers.title",
         "plugins.loadedTitle",
       ],
+      searchFields: [REQUIRE_ISOLATION_FIELD],
       group: "integrations",
       order: 99,
       component: PluginsPane,

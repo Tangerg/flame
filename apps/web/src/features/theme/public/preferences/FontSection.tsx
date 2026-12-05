@@ -10,6 +10,7 @@ import { useT } from "@/lib/i18n/index";
 import { systemFonts } from "@/features/theme/application/preferences/systemFonts";
 import { fontStack } from "@/features/theme/kit/fontStack";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
+import { FONT_SMOOTHING_FIELD, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { SettingRow } from "@/ui/settings/SettingRow";
 import { face } from "@flame/ui/tokens.stylex";
 const fsx = stylex.create({
@@ -82,6 +83,7 @@ export function FontSection() {
   const fontSize = useAppearance((s) => s.fontSize);
   const codeFontSize = useAppearance((s) => s.codeFontSize);
   const fontSmoothing = useAppearance((s) => s.fontSmoothing);
+  const smoothingField = useSettingsField(FONT_SMOOTHING_FIELD);
   const { setUiFont, setCodeFont, setFontSize, setCodeFontSize, setFontSmoothing } =
     useAppearanceEdit();
 
@@ -130,11 +132,12 @@ export function FontSection() {
           label={t("settings.font.codeSize")}
         />
       </SettingRow>
-      <SettingRow label={t("settings.font.smoothing")}>
+      <SettingRow label={smoothingField.label}>
         <Switch
           checked={fontSmoothing}
           onCheckedChange={setFontSmoothing}
-          ariaLabel={t("settings.font.smoothing")}
+          ariaLabel={smoothingField.label}
+          ref={smoothingField.ref}
         />
       </SettingRow>
     </>

@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import { definePlugin } from "@/extensions/definePlugin";
 import { registerSettingsPane } from "@/features/settings/public/registerSettingsPane";
+import { FONT_SMOOTHING_FIELD } from "@/features/settings/public/fieldFocus";
 import { APPEARANCE_PANE } from "@/features/settings/public/paneIDs";
 const AppearancePane = lazy(() =>
   import(/* @flame-lazy:settings */ "@/features/settings/ui/AppearancePane").then(
@@ -32,11 +33,11 @@ export default definePlugin({
         "settings.font.code",
         "settings.font.size",
         "settings.font.codeSize",
-        "settings.font.smoothing",
         "settings.language.label",
         "settings.motion",
         "settings.radius",
       ],
+      searchFields: [FONT_SMOOTHING_FIELD],
       group: "general",
       order: 0,
       component: AppearancePane,

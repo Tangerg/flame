@@ -14,6 +14,7 @@ export interface SettingsPaneSpec {
   order?: number;
   group?: string;
   keywords?: readonly Label[];
+  searchFields?: readonly MessageKey[];
   component: ComponentType;
 }
 
