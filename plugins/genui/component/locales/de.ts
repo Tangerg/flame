@@ -25,4 +25,9 @@ export const de: Record<string, string> = {
   "slider.exact": "Genauer Wert: {{label}}",
   "slider.invalid.range": "Gib eine Zahl von {{min}} bis {{max}} ein.",
   "slider.invalid.step": "Gib einen Wert in der Schrittweite des Schiebereglers ein.",
+  "evidence.open": "Originalquelle ansehen",
+  "evidence.loading": "Angegebene Quelle wird gelesen…",
+  "evidence.unavailable": "Diese genaue Quelle ist nicht verfügbar. Es wurde keine andere Version geöffnet.",
+  "evidence.line": "Revision {{revision}} · Seite {{page}} · Zeile {{start}}",
+  "evidence.range": "Revision {{revision}} · Seite {{page}} · Zeilen {{start}}–{{end}}",
 };

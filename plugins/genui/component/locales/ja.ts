@@ -25,4 +25,9 @@ export const ja: Record<string, string> = {
   "slider.exact": "正確な値：{{label}}",
   "slider.invalid.range": "{{min}} から {{max}} までの数値を入力してください。",
   "slider.invalid.step": "スライダーの刻みに合う数値を入力してください。",
+  "evidence.open": "原文を表示",
+  "evidence.loading": "指定された出典を読み込んでいます…",
+  "evidence.unavailable": "指定された出典を読み込めません。別の版は開いていません。",
+  "evidence.line": "リビジョン {{revision}} · {{page}} ページ {{start}} 行",
+  "evidence.range": "リビジョン {{revision}} · {{page}} ページ {{start}}–{{end}} 行",
 };

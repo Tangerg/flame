@@ -25,4 +25,9 @@ export const en: Record<string, string> = {
   "slider.exact": "Exact value: {{label}}",
   "slider.invalid.range": "Enter a number from {{min}} to {{max}}.",
   "slider.invalid.step": "Enter a value on one of the slider’s increments.",
+  "evidence.open": "View original source",
+  "evidence.loading": "Reading the specified source…",
+  "evidence.unavailable": "That exact source is unavailable. No other version was opened.",
+  "evidence.line": "Revision {{revision}} · page {{page}} · line {{start}}",
+  "evidence.range": "Revision {{revision}} · page {{page}} · lines {{start}}–{{end}}",
 };

@@ -25,4 +25,9 @@ export const es: Record<string, string> = {
   "slider.exact": "Valor exacto: {{label}}",
   "slider.invalid.range": "Introduce un número de {{min}} a {{max}}.",
   "slider.invalid.step": "Introduce un valor que coincida con los incrementos del control.",
+  "evidence.open": "Ver fuente original",
+  "evidence.loading": "Leyendo la fuente indicada…",
+  "evidence.unavailable": "Esa fuente exacta no está disponible. No se abrió otra versión.",
+  "evidence.line": "Revisión {{revision}} · página {{page}} · línea {{start}}",
+  "evidence.range": "Revisión {{revision}} · página {{page}} · líneas {{start}}–{{end}}",
 };

@@ -25,4 +25,9 @@ export const zh: Record<string, string> = {
   "slider.exact": "精确数值：{{label}}",
   "slider.invalid.range": "请输入 {{min}} 到 {{max}} 之间的数值。",
   "slider.invalid.step": "请输入与滑杆步长匹配的数值。",
+  "evidence.open": "查看原文",
+  "evidence.loading": "正在读取指定来源…",
+  "evidence.unavailable": "无法读取这一确切来源，未打开其他版本。",
+  "evidence.line": "修订版本 {{revision}} · 第 {{page}} 页第 {{start}} 行",
+  "evidence.range": "修订版本 {{revision}} · 第 {{page}} 页第 {{start}}–{{end}} 行",
 };

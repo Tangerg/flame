@@ -8,6 +8,25 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Generated evidence can read its exact retained source (2026-12-06)
+
+Dark UI audit F30 reproduced with a real DeepSeek tool result: an excerpt
+and source-looking label did not provide a source reader. Evidence can now
+name a captured Knowledgebase read and exact material, revision, page and
+line range. Expanding it reads through the original admitted Runtime
+route, checks the returned identity and shows the retained source text in
+place. Text-only evidence has no action. A failed exact read does not
+substitute a newer edition.
+
+An isolated Knowledgebase imported revisions 1 and 2 using a real local
+ONNX embedding model; DeepSeek generated the presentation using the
+configured account. Chromium and signed Wails opened revision 1,
+page 2, line 4 and saw ORIGINAL-COST=420.00, not revision 2's value.
+Revision 99 stayed unavailable, unlinked evidence stayed text, and
+closing the reader kept the edited 12,345 and the trigger focus.
+Web typecheck, feature boundaries, first-party resource and module
+checks, and Runtime packaging passed.
+
 ## Generated sliders accept exact numbers without a second draft (2026-12-06)
 
 Dark UI audit F29 reproduced with an actual DeepSeek-generated and

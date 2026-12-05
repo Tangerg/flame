@@ -24,4 +24,9 @@ export const zhTW: Record<string, string> = {
   "slider.exact": "精確數值：{{label}}",
   "slider.invalid.range": "請輸入 {{min}} 到 {{max}} 之間的數值。",
   "slider.invalid.step": "請輸入符合滑桿間距的數值。",
+  "evidence.open": "查看原文",
+  "evidence.loading": "正在讀取指定來源…",
+  "evidence.unavailable": "無法讀取此確切來源，未開啟其他版本。",
+  "evidence.line": "修訂版本 {{revision}} · 第 {{page}} 頁第 {{start}} 行",
+  "evidence.range": "修訂版本 {{revision}} · 第 {{page}} 頁第 {{start}}–{{end}} 行",
 };

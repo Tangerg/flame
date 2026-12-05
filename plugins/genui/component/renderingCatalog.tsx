@@ -40,6 +40,7 @@ import {
 import { createCatalog, trustedComponentApis } from "../contracts/catalog";
 import { type InteractionController } from "./interactionController";
 import { BarChart, DataTable, dataRecords } from "./dataViews";
+import { EvidenceSource, evidencePosition } from "./evidence";
 
 export const CatalogDisplay = createContext<{
   controller: InteractionController;
@@ -501,20 +502,28 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
       />
     ));
   },
-  evidence: ({ props, buildChild }) => (
-    <RecordGroup>
-      {props.title !== undefined ? (
-        <RecordHeading
-          title={text(props.title)}
-          description={props.location === undefined ? undefined : text(props.location)}
-        />
-      ) : props.location !== undefined ? (
-        <Metadata>{text(props.location)}</Metadata>
-      ) : null}
-      {props.excerpt !== undefined && (
-        <RecordBody as="blockquote">{text(props.excerpt)}</RecordBody>
-      )}
-      {props.child && buildChild(props.child)}
-    </RecordGroup>
-  ),
+  evidence: ({ props, buildChild }) => {
+    const { controller, t } = useDisplay();
+    const source = props.source;
+    const read = source ? controller.evidenceReader(source) : undefined;
+    const location = read && source
+      ? evidencePosition(source, t)
+      : props.location === undefined ? undefined : text(props.location);
+    return (
+      <RecordGroup>
+        {props.title !== undefined ? (
+          <RecordHeading title={text(props.title)} description={location} />
+        ) : location !== undefined ? (
+          <Metadata>{location}</Metadata>
+        ) : null}
+        {props.excerpt !== undefined && (
+          <RecordBody as="blockquote">{text(props.excerpt)}</RecordBody>
+        )}
+        {read && source && (
+          <EvidenceSource key={JSON.stringify(source)} read={read} t={t} />
+        )}
+        {props.child && buildChild(props.child)}
+      </RecordGroup>
+    );
+  },
 });

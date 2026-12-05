@@ -25,4 +25,9 @@ export const fr: Record<string, string> = {
   "slider.exact": "Valeur exacte : {{label}}",
   "slider.invalid.range": "Saisissez un nombre entre {{min}} et {{max}}.",
   "slider.invalid.step": "Saisissez une valeur qui respecte le pas du curseur.",
+  "evidence.open": "Consulter la source originale",
+  "evidence.loading": "Lecture de la source indiquée…",
+  "evidence.unavailable": "Cette source exacte est indisponible. Aucune autre version n’a été ouverte.",
+  "evidence.line": "Révision {{revision}} · page {{page}} · ligne {{start}}",
+  "evidence.range": "Révision {{revision}} · page {{page}} · lignes {{start}}–{{end}}",
 };

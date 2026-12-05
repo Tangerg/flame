@@ -90,11 +90,16 @@ end. Empty quantities use the table's missing-value label. When there is room,
 a leading row header stays visible during horizontal scrolling. In narrower
 readers the whole row pans to give long values the full viewport.
 
-Use `Evidence` for a title, exact revision and location, and a source excerpt from
-a material or claim query. Its optional child is a trusted component, such as a
-button invoking a captured Knowledgebase read. In the component Lab, open
-`/lab/a2ui.html?scenario=analysis` to inspect the portable table, chart, source
-card, and numeric draft.
+Use `Evidence` for a title, exact revision and location, and an excerpt from
+a material or claim query. Optional `source` names a captured
+`flame.knowledgebase/read.v2` query plus its exact `documentId`, optional
+`project`, `revision`, `page`, `firstLine`, and `lastLine`. View original
+source reads that range on demand, checks the returned identity, and keeps
+the draft mounted while the original text is expanded. Missing revisions
+never fall back to the latest. Text-only evidence has no source action.
+The optional trusted child remains available for other explicit actions.
+The component Lab also shows the portable table, chart, source card, and
+numeric draft at `/lab/a2ui.html?scenario=analysis`.
 
 ## Lifetime and scrolling
 

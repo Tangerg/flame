@@ -25,4 +25,9 @@ export const ko: Record<string, string> = {
   "slider.exact": "정확한 값: {{label}}",
   "slider.invalid.range": "{{min}}에서 {{max}} 사이의 숫자를 입력하세요.",
   "slider.invalid.step": "슬라이더의 간격에 맞는 값을 입력하세요.",
+  "evidence.open": "원문 보기",
+  "evidence.loading": "지정된 출처를 읽는 중…",
+  "evidence.unavailable": "정확히 지정된 출처를 읽을 수 없습니다. 다른 버전을 열지 않았습니다.",
+  "evidence.line": "리비전 {{revision}} · {{page}}페이지 {{start}}행",
+  "evidence.range": "리비전 {{revision}} · {{page}}페이지 {{start}}–{{end}}행",
 };

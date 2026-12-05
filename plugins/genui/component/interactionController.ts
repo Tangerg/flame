@@ -4,6 +4,7 @@ import type {
 } from "@flame/component-sdk";
 import {
   OperationFailure,
+  pluginContract,
   pluginMethod,
   type PluginCommand,
 } from "@flame/runtime-client";
@@ -11,6 +12,8 @@ import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 import type { PluginCallRoute } from "@flame/runtime-client/wire";
 import type { ActionPayload } from "@a2ui/web_core";
 import { BUILTIN_ACTIONS, Presentation, limits } from "../contracts/document";
+import type { EvidenceLocation } from "../contracts/catalog";
+import { readExactSource, type ReadEvidenceSource } from "./evidence";
 
 export interface InteractionState {
   beginOperation(id: string, signal: AbortSignal): OperationObservation;
@@ -174,6 +177,39 @@ export class InteractionController {
         if (command.matchesIntent(intent)) return [{ id, command }];
       return [];
     });
+  }
+
+  evidenceReader(location: EvidenceLocation): ReadEvidenceSource | undefined {
+    const operation = this.#presentation
+      .operations()
+      .find(({ request }) => request.id === location.operation);
+    const route = operation?.binding;
+    if (
+      !route ||
+      route.method !== "flame.knowledgebase/read.v2" ||
+      route.contribution !== "knowledgebase-operations" ||
+      pluginContract(route.contract).reference !== "flame.knowledgebase.v1"
+    )
+      return undefined;
+    const method = pluginMethod(route);
+    if (method.kind !== "query" || method.delivery !== "plugins.call") return undefined;
+    const { documentId: id, project, revision, page, firstLine, lastLine } = location;
+    const input = stringifyJSON({
+      id,
+      ...(project === undefined ? {} : { project }),
+      revision,
+      range: { page, firstLine, lastLine },
+    });
+    return async (signal) => {
+      const reply = await this.#context.track((componentSignal) =>
+        this.#context.runtime.plugins.call(
+          { route, input },
+          { signal: AbortSignal.any([signal, componentSignal]) },
+        ),
+      );
+      if (reply.failure) throw new OperationFailure(reply.failure.code, reply.failure.message);
+      return readExactSource(reply.output, location);
+    };
   }
 
   async execute(action: ActionPayload): Promise<void> {
