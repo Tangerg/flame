@@ -472,8 +472,8 @@ network access and child processes.
 The Office adapter prepares that profile and captures its invocation and output
 paths together. The rendering owner retains confinement, resource limits and
 cleanup of the invocation directory.
-macOS workbook conversion also explicitly requests LibreOfficeKit recalculation.
-An ordinary conversion with the engine's default profile can retain stale caches.
+Workbook recalculation uses the same profile on macOS and Linux, including for
+files saved in manual calculation mode with stale formula caches.
 The macOS PDF export limits embedded images to 300 DPI; page preview dimensions
 remain independently bounded.
 Each page is rasterized separately with bounded pixel dimensions; outputs must be

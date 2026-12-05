@@ -132,8 +132,6 @@ export class Office {
           "300",
           "--format",
           format,
-          "--recalculate",
-          format === "xlsx" ? "true" : "false",
         ],
       };
     return {

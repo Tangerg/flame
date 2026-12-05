@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import PptxGenJS from "pptxgenjs";
 import { expect, it } from "vitest";
 import { Engine } from "./engine";
-import { OfficePackage } from "./formats/archive";
+import { MAIN_PARTS, OfficePackage } from "./formats/archive";
 import { cellRange } from "./formats/workbook-cells";
 import {
   catalog,
@@ -137,7 +137,7 @@ native.each(["docx", "xlsx", "pptx"] as const)(
 );
 
 native(
-  "recalculates the catalog workbook with real LibreOffice and observes calculated values",
+  "recalculates a stale catalog workbook in manual calculation mode",
   async () => {
     const data = await mkdtemp(
       join(await realpath(tmpdir()), "flame-deliverables-native-"),
@@ -148,7 +148,33 @@ native(
         (entry) => entry.format === "xlsx",
       )?.exampleJSON;
       if (!example) throw new Error("catalog workbook example missing");
-      const input = await createFile("xlsx", example);
+      const workbook = OfficePackage.open(
+        "xlsx",
+        await createFile("xlsx", example),
+      );
+      const sheet = "xl/worksheets/sheet1.xml";
+      const formula = workbook
+        .xml(sheet)
+        .nodes.find((node) => node.local === "f");
+      const settings = workbook
+        .xml(MAIN_PARTS.xlsx)
+        .nodes.find((node) => node.local === "calcPr");
+      if (!formula || !settings)
+        throw new Error("catalog calculation fixture is incomplete");
+      workbook.patch(sheet, [
+        { start: formula.end, end: formula.end, value: "<v>-713</v>" },
+      ]);
+      workbook.patch(MAIN_PARTS.xlsx, [
+        {
+          start: settings.start,
+          end: settings.end,
+          value: '<calcPr calcMode="manual" fullCalcOnLoad="0"/>',
+        },
+      ]);
+      const input = workbook.save();
+      expect(Buffer.from(exportCSV(input, sheet)).toString("utf8")).toContain(
+        '"Total","-713"',
+      );
       const result = await engine.recalculate(
         input,
         new AbortController().signal,
@@ -157,10 +183,8 @@ native(
       expect(inspection.facts.missingFormulaCaches).toBe(0);
       expect(inspection.facts.formulaErrors).toBe(0);
       expect(
-        Buffer.from(
-          exportCSV(result.bytes, "xl/worksheets/sheet1.xml"),
-        ).toString("utf8"),
-      ).toContain("212");
+        Buffer.from(exportCSV(result.bytes, sheet)).toString("utf8"),
+      ).toContain('"Total","212"');
     } finally {
       await engine.close();
       await rm(data, { recursive: true, force: true });
