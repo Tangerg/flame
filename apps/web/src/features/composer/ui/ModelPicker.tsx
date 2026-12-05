@@ -14,7 +14,6 @@ import { type SelectableModel } from "@/features/providers/public/queries";
 import { useModelCatalog } from "@/features/providers/public/queries";
 import { useRecentModelsStore, type RecentModel } from "@/features/composer/adapters/recentModels";
 import { AgentComposerChip } from "@/ui/agent/index";
-import { useSetComposerModelPreference } from "@/features/composer/public/modelPreference";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
 import { useComposer } from "@/features/composer/public/composer";
 type Selection = NonNullable<ReturnType<typeof useSelectedModelSelection>>;
@@ -125,12 +124,12 @@ export function ModelPicker() {
   const models = catalog?.models;
   const readFailed = isError || Boolean(catalog?.failures.length);
   const emptyCatalog = models?.length === 0 && !readFailed;
-  const setModel = useSetComposerModelPreference();
   const selection = useSelectedModelSelection();
   const selected = selection?.model;
   const recent = useRecentModelsStore((state) => state.recent);
   const remember = useRecentModelsStore((state) => state.remember);
   const composer = useComposer();
+  const setModel = composer.useSetModelPreference();
   const leading = composer.useAttachments("beforeEditor");
   const trailing = composer.useAttachments("afterEditor");
   const carriesImages = [...leading, ...trailing].some((part) => part.kind === "image");
@@ -219,7 +218,6 @@ export function ModelPicker() {
         remember({ provider: model.provider, id: model.id });
         const reasoningEffort = model.reasoningLevelOrDefault(selection?.reasoningEffort);
         setModel({
-          kind: "explicit",
           provider: model.provider,
           model: model.id,
           ...(reasoningEffort ? { reasoningEffort } : {}),

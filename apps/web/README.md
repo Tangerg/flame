@@ -329,6 +329,11 @@ and navigating to an existing Session does not take it. The Composer moves the
 draft and its attachment reads together and saves both changed Session records
 in one transaction.
 
+A model or reasoning effort chosen in the Composer belongs to that Session's
+in-memory preference. Chat and Goal submissions read the preference for their
+target Session. Creating a Session also takes an unassigned model choice from
+the same Composer scope, including when the draft text is empty.
+
 Image selections belong to their Session draft as pending, ready or failed
 attachments from the moment they are chosen. Send remains unavailable until all
 retained images are ready. Failed selections stay visible for removal and

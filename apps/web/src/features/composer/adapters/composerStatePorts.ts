@@ -249,10 +249,9 @@ export function createComposer(
       if (recalled) presentDraft();
       return recalled;
     },
-    getModelPreference: () => {
-      return useComposerStore.getState().modelPreference;
-    },
-    useModelPreference: () => useComposerStore((state) => state.modelPreference),
+    getModelPreference: (sessionId) => useComposerStore.getState().modelPreferences.get(sessionId),
+    useModelPreference: (sessionId) =>
+      useComposerStore((state) => state.modelPreferences.get(sessionId)),
     useSetModelPreference: () => useComposerStore((state) => state.setModel),
   };
   function dispose() {

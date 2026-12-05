@@ -6,12 +6,6 @@ interface ComposerModelOption {
   reasoningLevelOrDefault(level?: string | null): string | undefined;
 }
 
-export interface ComposerSessionModelSelection {
-  provider: string;
-  model: string;
-  reasoningEffort?: string;
-}
-
 interface ResolvedComposerModelSelection<T extends ComposerModelOption> {
   provider: string;
   modelId: string;
@@ -21,10 +15,10 @@ interface ResolvedComposerModelSelection<T extends ComposerModelOption> {
 
 export function resolveComposerModelSelection<T extends ComposerModelOption>(
   models: readonly T[],
-  preference: ComposerModelPreference,
-  activeSessionSelection: ComposerSessionModelSelection | null | undefined,
+  preference: ComposerModelPreference | undefined,
+  activeSessionSelection: ComposerModelPreference | null | undefined,
 ): ResolvedComposerModelSelection<T> | undefined {
-  if (preference.kind === "explicit") {
+  if (preference) {
     const preferred = models.find(
       (candidate) =>
         candidate.provider === preference.provider && candidate.id === preference.model,
@@ -62,17 +56,4 @@ export function resolveComposerModelSelection<T extends ComposerModelOption>(
         reasoningEffort: runtimeDefault.reasoningLevelOrDefault(),
       }
     : undefined;
-}
-
-export function resolveComposerRunOptions(preference: ComposerModelPreference): {
-  provider?: string;
-  model?: string;
-  reasoningEffort?: string;
-} {
-  if (preference.kind !== "explicit") return {};
-  return {
-    provider: preference.provider,
-    model: preference.model,
-    ...(preference.reasoningEffort ? { reasoningEffort: preference.reasoningEffort } : {}),
-  };
 }

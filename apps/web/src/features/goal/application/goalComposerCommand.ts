@@ -13,7 +13,7 @@ interface GoalComposerCommandDependencies {
   getActiveSessionId(): string | null;
   readGoal(sessionId: string): GoalMaterial | undefined;
   canStart(existing: GoalMaterial): boolean;
-  runOptions(): AgentRunStartOptions;
+  runOptions(sessionId: string): AgentRunStartOptions;
   captureStart(): (input: StartGoalRequest) => Promise<void>;
   prepareObjective(): void;
   reportUnavailable(): void;
@@ -66,7 +66,12 @@ function submitGoalCommand(
 
   let input: StartGoalRequest;
   try {
-    input = captureStartGoalRequest(sessionId, objective, dependencies.runOptions(), existing);
+    input = captureStartGoalRequest(
+      sessionId,
+      objective,
+      dependencies.runOptions(sessionId),
+      existing,
+    );
   } catch (error) {
     if (!dependencies.retired(error)) dependencies.reportStartError(error);
     return;

@@ -5,9 +5,11 @@ import {
   type ComposerReference,
   type LeadingSlashCommandEdit,
 } from "@/features/composer/domain/draft";
-export type ComposerModelPreference =
-  | { kind: "session" }
-  | { kind: "explicit"; provider: string; model: string; reasoningEffort?: string };
+export interface ComposerModelPreference {
+  provider: string;
+  model: string;
+  reasoningEffort?: string;
+}
 
 export interface ComposerSubmission {
   readonly draft: ComposerDraft;
@@ -83,7 +85,7 @@ export interface ComposerStatePort {
   useMoveTextToEditor(): (id: string, text: string) => void;
   recallPreviousHistory(): boolean;
   recallNextHistory(): boolean;
-  getModelPreference(): ComposerModelPreference;
-  useModelPreference(): ComposerModelPreference;
+  getModelPreference(sessionId: string): ComposerModelPreference | undefined;
+  useModelPreference(sessionId: string): ComposerModelPreference | undefined;
   useSetModelPreference(): (preference: ComposerModelPreference) => void;
 }

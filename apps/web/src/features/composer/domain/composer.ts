@@ -113,12 +113,7 @@ export class Composer {
   }
 
   adoptUnassignedDraft(sessionId: string): Composer {
-    if (
-      !sessionId ||
-      this.activeSessionId !== SCRATCH_SESSION_ID ||
-      this.draft.isEmpty ||
-      this.drafts.has(sessionId)
-    )
+    if (!sessionId || this.activeSessionId !== SCRATCH_SESSION_ID || this.drafts.has(sessionId))
       return this;
     const drafts = new Map(this.drafts);
     drafts.set(sessionId, this.draft);

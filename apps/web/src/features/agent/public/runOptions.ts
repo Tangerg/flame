@@ -9,7 +9,7 @@ export interface AgentRunStartOptions {
 interface AgentRunOptionsProviderSpec {
   id: string;
   priority?: number;
-  resolve: () => AgentRunStartOptions;
+  resolve: (sessionId: string) => AgentRunStartOptions;
 }
 
 export const AGENT_RUN_OPTIONS = defineExtensionPoint<AgentRunOptionsProviderSpec>({
@@ -26,6 +26,6 @@ function pickAgentRunOptionsProvider(): AgentRunOptionsProviderSpec | undefined 
   );
 }
 
-export function resolveAgentRunStartOptions(): AgentRunStartOptions {
-  return pickAgentRunOptionsProvider()?.resolve() ?? {};
+export function resolveAgentRunStartOptions(sessionId: string): AgentRunStartOptions {
+  return pickAgentRunOptionsProvider()?.resolve(sessionId) ?? {};
 }

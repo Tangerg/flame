@@ -5,7 +5,7 @@ import { DropdownMenu } from "@/ui/index";
 import { vocab } from "@flame/ui";
 import { AgentComposerChip } from "@/ui/agent/index";
 import { corner, space, type as typeStep } from "@flame/ui/tokens.stylex";
-import { useSetComposerModelPreference } from "@/features/composer/public/modelPreference";
+import { useComposer } from "@/features/composer/public/composer";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
 import { toolbarStyles } from "@/features/composer/toolbarStyles";
 const styles = stylex.create({
@@ -50,7 +50,7 @@ function EffortMeter({
 export function ReasoningEffortPill() {
   const t = useT();
   const selection = useSelectedModelSelection();
-  const setModel = useSetComposerModelPreference();
+  const setModel = useComposer().useSetModelPreference();
   if (!selection?.model) return null;
   const { model } = selection;
   const levels = model.reasoningLevels;
@@ -82,7 +82,6 @@ export function ReasoningEffortPill() {
             const effort = levels.find((effort) => effort === next);
             if (effort !== undefined) {
               setModel({
-                kind: "explicit",
                 provider: model.provider,
                 model: model.id,
                 reasoningEffort: effort,

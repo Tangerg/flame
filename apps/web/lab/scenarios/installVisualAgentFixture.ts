@@ -476,7 +476,6 @@ function seedComposer(
   const model = VISUAL_MODELS[0]!;
   const reasoningEffort = model.capabilities?.reasoningDefaultLevel;
   composer.setModel({
-    kind: "explicit",
     provider: model.provider,
     model: model.id,
     ...(reasoningEffort ? { reasoningEffort } : {}),

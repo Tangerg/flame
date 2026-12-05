@@ -18,7 +18,7 @@ export function useSubmitChatInput(): SubmitChatInput {
 
   return useCallback(
     (sessionId: string, input: InputBlock[]) =>
-      submitAgentInput(agentAccess, sessionId, input, resolveAgentRunStartOptions()),
+      submitAgentInput(agentAccess, sessionId, input, resolveAgentRunStartOptions(sessionId)),
     [agentAccess],
   );
 }

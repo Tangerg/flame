@@ -19,7 +19,7 @@ const SAVED: ComposerPersistenceState = { status: "saved" };
 
 interface ComposerState {
   composer: Composer;
-  modelPreference: ComposerModelPreference;
+  modelPreferences: ReadonlyMap<string, ComposerModelPreference>;
   persistenceState: ComposerPersistenceState;
   pendingInputDeliveries: ReadonlySet<string>;
 }
@@ -91,7 +91,7 @@ export function createComposerStore() {
     runtimeStore,
     state: {
       composer: Composer.empty(),
-      modelPreference: { kind: "session" },
+      modelPreferences: new Map(),
       persistenceState: runtimeStore === null ? { status: "loading" } : SAVED,
       pendingInputDeliveries: new Set(),
     },
@@ -292,7 +292,13 @@ export function createComposerStore() {
         edit((draft) => draft.withContent(content));
         return true;
       },
-      setModel: (modelPreference) => publish({ modelPreference }, null),
+      setModel: (preference) => {
+        const { composer, modelPreferences } = current.state;
+        publish(
+          { modelPreferences: new Map(modelPreferences).set(composer.activeSessionId, preference) },
+          null,
+        );
+      },
       clear: () => {
         cancelReads(current, current.state.composer.activeSessionId);
         publish((state) => ({ composer: state.composer.clear() }), {
@@ -396,14 +402,20 @@ export function createComposerStore() {
       },
       moveTextToEditor: (id, text) => edit((draft) => draft.moveTextToEditor(id, text)),
       adoptUnassignedDraft: (sessionId) => {
-        const { composer } = current.state;
+        const { composer, modelPreferences } = current.state;
         const next = composer.adoptUnassignedDraft(sessionId);
         if (next === composer) return;
         const previous = composer.activeSessionId;
         // FileReaders belong to the moved draft, including reads still queued.
         for (const read of activeRead ? [activeRead, ...reads] : reads)
           if (read.target === current && read.sessionId === previous) read.sessionId = sessionId;
-        publish({ composer: next }, [
+        const preferences = new Map(modelPreferences);
+        const preference = preferences.get(previous);
+        if (preference) {
+          preferences.delete(previous);
+          preferences.set(sessionId, preference);
+        }
+        publish({ composer: next, modelPreferences: preferences }, [
           { sessionId: previous, text: "compared" },
           { sessionId, text: "compared" },
         ]);
@@ -412,10 +424,16 @@ export function createComposerStore() {
         publish((s) => ({ composer: s.composer.activate(sessionId) }), null),
       discardSession: (sessionId) => {
         cancelReads(current, sessionId);
-        publish((s) => ({ composer: s.composer.discardSession(sessionId) }), {
-          sessionId,
-          text: "replaced",
-        });
+        const { composer, modelPreferences } = current.state;
+        const preferences = new Map(modelPreferences);
+        preferences.delete(sessionId);
+        publish(
+          { composer: composer.discardSession(sessionId), modelPreferences: preferences },
+          {
+            sessionId,
+            text: "replaced",
+          },
+        );
       },
       historyPrev: () => {
         const recalled = get().composer.recallOlder();
