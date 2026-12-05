@@ -122,8 +122,8 @@ export function createComposer(
       };
     },
     useText: () => useComposerStore((state) => state.composer.draft.value),
-    startFileReference: () => {
-      useComposerStore.getState().startFileReference();
+    startFileReference: (prefix) => {
+      useComposerStore.getState().startFileReference(prefix);
       presentDraft();
       return useComposerStore.getState().composer.draft.value;
     },

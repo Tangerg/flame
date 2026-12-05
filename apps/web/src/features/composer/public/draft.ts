@@ -9,8 +9,8 @@ export function useComposerText(): string {
   return composerAccess.useText();
 }
 
-export function startComposerFileReference(composerAccess: ComposerAccess): string {
-  return composerAccess.startFileReference();
+export function startComposerFileReference(composerAccess: ComposerAccess, prefix?: string): string {
+  return composerAccess.startFileReference(prefix);
 }
 
 export function startComposerSlashCommand(

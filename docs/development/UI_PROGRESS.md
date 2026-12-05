@@ -646,10 +646,19 @@ macOS folder panel, returned the exact draft and focus on Cancel, then used the
 same draft to send a real code question after choosing the test directory.
 
 For F10, the welcome headings now ask what the person wants to do instead of
-what they want to build, in all eight locales. A real DeepSeek document check
-and a separate native code explanation both began in the new Composer.
-Existing starters are unchanged; context-aware suggestions are not covered by
-this pass. Web typecheck, locale, bootstrap, module and bundle checks passed.
+what they want to build, in all eight locales. The existing Goal and code
+starters remain. The confirmed folder's bounded root listing adds one file
+starter: **Compare table entries** for CSV or TSV, or **Verify a source**
+for Markdown or text. It opens the existing file suggestions in the blank
+Composer without sending a message. An empty or code-only folder has no
+material starter, and the action never replaces an existing draft.
+
+Chromium confirmed all four folder cases and sent a real source check and
+code explanation through the actual Composer. DeepSeek returned the source's
+28-item receiving record and the code's return value. Signed Wails in Chinese
+selected `quotes.csv` by keyboard and DeepSeek identified the lower price from
+the test file. The Web typecheck, Composer draft tests, locale catalogs,
+bootstrap, feature boundaries, and Runtime packaging passed.
 
 ## Goals leave room for the objective and the reversible action (2026-12-05)
 

@@ -36,7 +36,7 @@ export interface DraftCapture {
 interface ComposerActions {
   checkpoint(content: DraftContent): void;
   addReference(reference: ComposerReference): void;
-  startFileReference(): void;
+  startFileReference(prefix?: string): void;
   startSlashCommand(command?: string): void;
   editLeadingSlashCommand(command: string, edit: LeadingSlashCommandEdit): boolean;
   setModel(preference: ComposerModelPreference): void;
@@ -282,8 +282,7 @@ export function createComposerStore() {
       checkpoint: (content) => edit((draft) => draft.withContent(content)),
       addReference: (reference) =>
         edit((draft) => draft.addReference({ ...reference, id: newAttachmentId() })),
-      startFileReference: () =>
-        edit((draft) => draft.withContent(draft.content.startFileReference())),
+      startFileReference: (prefix) => edit((draft) => draft.startFileReference(prefix)),
       startSlashCommand: (command) =>
         edit((draft) => draft.withContent(draft.content.startSlashCommand(command))),
       editLeadingSlashCommand: (command, action) => {

@@ -51,7 +51,7 @@ export interface ComposerStatePort {
   registerEditor(editor: ComposerEditor): () => void;
   checkpoint(content: DraftContent): void;
   useText(): string;
-  startFileReference(): string;
+  startFileReference(prefix?: string): string;
   startSlashCommand(command?: string): string;
   editLeadingSlashCommand(command: string, edit: LeadingSlashCommandEdit): boolean;
   useDraftLoading(): boolean;

@@ -5,12 +5,14 @@ import { labelText, useT } from "@/lib/i18n/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
 import { useComposer } from "@/features/composer/public/composer";
-import { startComposerSlashCommand } from "@/features/composer/public/draft";
+import { startComposerFileReference, startComposerSlashCommand } from "@/features/composer/public/draft";
 import { useSlashCommandStarters } from "@/features/composer/public/extensionPoints";
 import { focusComposer } from "@/features/composer/public/focus";
 import { useCanSendToAgent } from "@/features/agent/public/input";
+import { resolvedWorkspaceCwd, useActiveSessionWorkspace } from "@/features/agent/public/session";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { needsProviderSetup, useProviders } from "@/features/providers/public/queries";
+import { useWorkspaceListFiles } from "@/features/workspace/public/queries";
 
 const MAX_STARTERS = 2;
 
@@ -36,8 +38,16 @@ function ComposerStarters() {
   const canSend = useCanSendToAgent();
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const { data: providers } = useProviders();
-  if (!canSend || !runtimeAvailable || needsProviderSetup(providers)) return null;
-  if (starters.length === 0) return null;
+  const available = canSend && runtimeAvailable && !needsProviderSetup(providers);
+  const cwd = resolvedWorkspaceCwd(useActiveSessionWorkspace());
+  const listing = useWorkspaceListFiles(available && cwd ? { cwd, limit: 32 } : undefined);
+  const files = listing.isSuccess ? listing.data.data.filter(({ type }) => type === "file") : [];
+  const material = files.some(({ name }) => /\.(csv|tsv)$/i.test(name))
+    ? "compare"
+    : files.some(({ name }) => /\.(md|txt)$/i.test(name))
+      ? "verify"
+      : undefined;
+  if (!available || (!material && starters.length === 0)) return null;
 
   return (
     <div
@@ -46,6 +56,18 @@ function ComposerStarters() {
       inert={!blank}
       {...stylex.props(styles.list, !blank && styles.withheld)}
     >
+      {material && (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            startComposerFileReference(composerAccess, t(`composer.starters.${material}.prompt`));
+            focusComposer(composerAccess);
+          }}
+        >
+          {t(`composer.starters.${material}`)}
+        </Button>
+      )}
       {starters.slice(0, MAX_STARTERS).map(({ command, description }) => (
         <Button
           key={command}

@@ -150,6 +150,12 @@ export class ComposerDraft {
       : new ComposerDraft(content, this.beforeEditor, this.afterEditor);
   }
 
+  startFileReference(prefix?: string): ComposerDraft {
+    if (prefix === undefined) return this.withContent(this.content.startFileReference());
+    if (this.hasInput) return this;
+    return this.withContent(DraftContent.fromText(`${prefix} @`));
+  }
+
   prependRecoveredInput(original: ComposerDraft, newId: () => string): ComposerDraft {
     if (this.isEmpty) return original;
     if (original.isEmpty) return this;
