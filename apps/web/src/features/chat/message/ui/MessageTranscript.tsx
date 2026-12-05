@@ -102,6 +102,7 @@ export function MessageTranscript({
       header={header}
       footer={footer}
       renderAll={renderAll}
+      trackScrollEdges
       initialEndLayoutReady={initialEndLayoutReady}
       onFollowChange={onFollowChange}
       renderItem={(row, index) => (

@@ -306,12 +306,28 @@ row rather than shrinking the model trigger past a usable width.
 
 In production Chromium at 390 × 844 px, the idle and running controls
 fit on two rows instead of three. Stop stayed at x = 336–364 and
-y = 792–820 with both an empty and a populated draft. The scheduled
+y = 792–820 with both an empty and a populated draft. The submitted
 supplement received an actual Runtime acceptance. After Stop, normal
 Send returned at the same edge. Signed Wails showed the active input
 hint and Stop during another real DeepSeek run, and restored the idle
 hint when it finished. Typecheck, eight locales, bootstrap, production
 bundle, boundaries and both Runtime steering regressions passed.
+
+## Transcript edges fade only where more content can be read (2026-12-05)
+
+Dark UI audit F14 reproduced in a short, actual DeepSeek schedule conversation.
+At the top, its 523 px viewport had no scroll range but a permanent 24 px
+mask dimmed the first bubble. The transcript now uses the visible reading
+viewport's scroll position and size to mark the edges with undisplayed
+content. A fitting viewport has no mask. The reading inset and Legend's
+focus, following and anchoring behavior stay unchanged.
+
+In production Chromium, the short conversation had no mask in either theme.
+A longer, actual DeepSeek conversation faded only its bottom edge at the
+start, both while reading its middle, and only its top edge at the end. The
+same states held with reduced motion and at Interface size 18 after a resize
+to 600 px. Signed Wails showed the long conversation's intact first bubble and
+unmasked end. The UI package check, Web typecheck, bundle and boundaries passed.
 
 ## Island splitters show a short, oriented grip (2026-12-05)
 

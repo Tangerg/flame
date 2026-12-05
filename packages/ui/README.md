@@ -757,6 +757,9 @@ Zero uses the physical edge tolerance for automatic end following.
 The `fitContent` option lets a bounded viewport take the height of its content
 up to the host's limit. Its name and Tab stop appear when the visible viewport
 has vertical overflow. A containing disclosure can name the fitting content.
+With `trackScrollEdges`, the visible viewport exposes `data-scroll-before`
+and `data-scroll-after` only when content extends past the respective edge.
+These styling cues do not change navigation, following or keyboard focus.
 
 When the viewport holds focus and both selection endpoints remain in a separate
 editing host, plain Up and Down scroll the same viewport by the native WebKit

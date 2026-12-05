@@ -131,27 +131,49 @@ function useInitialEndPlacement({
 }
 
 // A fit-content list is a scroll stop only once its content overflows.
-function useOverflowing(
-  measuring: boolean,
+function useViewportGeometry(
   list: ReadingListHandle | null,
+  measureOverflow: boolean,
+  trackScrollEdges: boolean,
 ): boolean {
   const [overflowing, setOverflowing] = useState(false);
   useLayoutEffect(() => {
-    if (!measuring || !list) return;
+    if (!list || (!measureOverflow && !trackScrollEdges)) return;
     const viewport = list.getScrollableNode();
     if (!viewport) return;
     const native = list.getNativeScrollRef();
     const content =
       "getContentNode" in native ? native.getContentNode?.() : null;
+    const publishEdges = () => {
+      const remaining = viewport.scrollHeight - viewport.clientHeight;
+      const top = viewport.scrollTop;
+      // Fractional offsets and rubber-band overscroll aren't hidden content.
+      viewport.toggleAttribute("data-scroll-before", remaining > 1 && top > 1);
+      viewport.toggleAttribute(
+        "data-scroll-after",
+        remaining - Math.max(0, top) > 1,
+      );
+    };
     const measure = () => {
-      setOverflowing(viewport.scrollHeight > viewport.clientHeight);
+      if (measureOverflow)
+        setOverflowing(viewport.scrollHeight > viewport.clientHeight);
+      if (trackScrollEdges) publishEdges();
     };
     const observer = new ResizeObserver(measure);
     observer.observe(viewport);
     if (content) observer.observe(content);
     measure();
-    return () => observer.disconnect();
-  }, [measuring, list]);
+    if (trackScrollEdges)
+      viewport.addEventListener("scroll", publishEdges, { passive: true });
+    return () => {
+      observer.disconnect();
+      if (trackScrollEdges) {
+        viewport.removeEventListener("scroll", publishEdges);
+        viewport.removeAttribute("data-scroll-before");
+        viewport.removeAttribute("data-scroll-after");
+      }
+    };
+  }, [list, measureOverflow, trackScrollEdges]);
   return overflowing;
 }
 
@@ -314,6 +336,7 @@ export function ReadingList<T>({
   style,
   renderAll = false,
   fitContent = false,
+  trackScrollEdges = false,
   maintainScrollAtEndThreshold,
   initialEndLayoutReady,
   onFollowChange,
@@ -330,6 +353,7 @@ export function ReadingList<T>({
   style?: CSSProperties;
   renderAll?: boolean;
   fitContent?: boolean;
+  trackScrollEdges?: boolean;
   maintainScrollAtEndThreshold?: number;
   initialEndLayoutReady?: boolean;
   onFollowChange?(list: ReadingListHandle, atEnd: boolean): void;
@@ -353,7 +377,11 @@ export function ReadingList<T>({
   });
   const waitingForInitialEnd = initialEnd.waiting;
   const releaseInitialEnd = initialEnd.release;
-  const overflowing = useOverflowing(fitContent && visible, list);
+  const overflowing = useViewportGeometry(
+    list,
+    fitContent && visible,
+    trackScrollEdges && visible,
+  );
   const hasScrollStop = !fitContent || overflowing;
   const renderedAll = useRef(renderAll);
   const [selected, setSelected] = useState<string[]>([]);

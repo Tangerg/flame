@@ -973,21 +973,27 @@ body:has([data-slot="notification-toast"])
 
 .transcript-edges {
   --transcript-fade: 24px;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    #000 var(--transcript-fade),
-    #000 calc(100% - var(--transcript-fade)),
-    transparent
-  );
+  --transcript-fade-start: 0px;
+  --transcript-fade-end: 0px;
+  scroll-padding-block: var(--transcript-fade);
+}
+
+.transcript-edges[data-scroll-before] {
+  --transcript-fade-start: var(--transcript-fade);
+}
+
+.transcript-edges[data-scroll-after] {
+  --transcript-fade-end: var(--transcript-fade);
+}
+
+.transcript-edges:is([data-scroll-before], [data-scroll-after]) {
   mask-image: linear-gradient(
     to bottom,
     transparent,
-    #000 var(--transcript-fade),
-    #000 calc(100% - var(--transcript-fade)),
+    #000 var(--transcript-fade-start),
+    #000 calc(100% - var(--transcript-fade-end)),
     transparent
   );
-  scroll-padding-block: var(--transcript-fade);
 }
 
 .agent-composer-glass {
