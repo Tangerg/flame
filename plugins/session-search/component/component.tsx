@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   failureText,
   type PluginComponentProps,
@@ -39,9 +39,30 @@ const styles = {
     lineHeight: leading.snug,
   },
   stamp: { flexShrink: 0, color: color.fgFaint, fontSize: fontSize.uiSm },
+  notice: {
+    padding: space.s2,
+    color: color.fgMuted,
+  },
+  noticeRow: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space.s1_5,
+  },
+  noticeText: { margin: 0, minInlineSize: 0, flex: "1 1 13rem" },
+  failureDetails: {
+    marginBlock: space.s1,
+    fontFamily: font.mono,
+    fontSize: fontSize.uiXs,
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+  },
 } satisfies Record<string, CSSProperties>;
 
-type Catalog = { sessions: readonly Session[] } | { error: unknown };
+interface Catalog {
+  snapshot?: { sessions: readonly Session[]; readAt: number };
+  failure?: { detail?: string; retrying?: boolean };
+}
 
 export function SessionSearch({ context, locale }: PluginComponentProps) {
   const {
@@ -55,15 +76,27 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
   const [open, setOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [openFailure, setOpenFailure] = useContextState<string>(context);
+  const queryRef = useRef<HTMLInputElement>(null);
+  const [openFailure, setOpenFailure] = useContextState<{ detail?: string }>(
+    context,
+  );
   const [catalog, setCatalog] = useContextState<Catalog>(context);
-  const sessions =
-    catalog && "sessions" in catalog ? catalog.sessions : undefined;
-  const problem =
-    openFailure ??
-    (catalog && "error" in catalog
-      ? failureText(catalog.error, t("failed"))
-      : undefined);
+  const snapshot = catalog?.snapshot;
+  const problem = openFailure
+    ? { message: t("unavailable"), detail: openFailure.detail }
+    : catalog?.failure
+      ? {
+          message: snapshot
+            ? t("stale", {
+                at: new Intl.DateTimeFormat(locale, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                }).format(snapshot.readAt),
+              })
+            : t("failed"),
+          detail: catalog.failure.detail,
+        }
+      : undefined;
 
   useEffect(
     () =>
@@ -82,6 +115,11 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
     const stop = new AbortController();
     const watching = AbortSignal.any([signal, stop.signal]);
     let previousRead: AbortController | undefined;
+    const fail = (reason?: unknown) =>
+      setCatalog((current) => ({
+        snapshot: current?.snapshot,
+        failure: { detail: failureText(reason, "") || undefined },
+      }));
     const refresh = () => {
       previousRead?.abort();
       const read = new AbortController();
@@ -91,12 +129,18 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
         runtime.sessions.list(undefined, reading).autoPagingToArray(),
       ).then(
         (values) => {
-          if (!reading.aborted) setCatalog({ sessions: values });
+          if (!reading.aborted)
+            setCatalog({ snapshot: { sessions: values, readAt: Date.now() } });
         },
         (failure: unknown) => {
-          if (!reading.aborted) setCatalog({ error: failure });
+          if (!reading.aborted) fail(failure);
         },
       );
+    };
+    const observationEnded = (reason?: unknown) => {
+      if (watching.aborted) return;
+      previousRead?.abort();
+      fail(reason);
     };
     void track(() =>
       watchRuntimeTopics(
@@ -105,11 +149,44 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
         watching,
         refresh,
       ),
-    ).catch((failure: unknown) => {
-      if (!watching.aborted) setCatalog({ error: failure });
-    });
+    ).then(() => observationEnded(), observationEnded);
     return () => stop.abort();
   }, [open, attempt, runtime, setCatalog, signal, track]);
+
+  const problemView = problem ? (
+    <div style={styles.notice}>
+      <div style={styles.noticeRow}>
+        <p role={snapshot ? "status" : "alert"} style={styles.noticeText}>
+          {problem.message}
+        </p>
+        <Button
+          size="sm"
+          pending={catalog?.failure?.retrying}
+          onClick={() => {
+            queryRef.current?.focus();
+            setOpenFailure(undefined);
+            setCatalog((current) =>
+              current?.failure
+                ? {
+                    ...current,
+                    failure: { ...current.failure, retrying: true },
+                  }
+                : current,
+            );
+            setAttempt((current) => current + 1);
+          }}
+        >
+          {t("retry")}
+        </Button>
+      </div>
+      {problem.detail && (
+        <details>
+          <summary>{t("details")}</summary>
+          <p style={styles.failureDetails}>{problem.detail}</p>
+        </details>
+      )}
+    </div>
+  ) : null;
 
   return (
     <SearchOverlay
@@ -118,65 +195,74 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
       captureFocusReturn={captureFocusReturn}
       label={t("label")}
       placeholder={t("placeholder")}
-      empty={<EmptyState icon={Message} size="compact" title={t("empty")} />}
+      queryRef={queryRef}
+      empty={
+        <EmptyState
+          icon={Message}
+          size="compact"
+          title={t(catalog?.failure ? "emptyStale" : "empty")}
+        />
+      }
+      notice={snapshot ? problemView : undefined}
       feedback={
-        problem !== undefined ? (
-          <div role="alert">
-            <p>{problem}</p>
-            <Button
-              onClick={() => {
-                setOpenFailure(undefined);
-                setCatalog(undefined);
-                setAttempt((current) => current + 1);
-              }}
-            >
-              {t("retry")}
-            </Button>
-          </div>
-        ) : sessions ? undefined : (
-          <p role="status">{t("loading")}</p>
-        )
+        snapshot
+          ? undefined
+          : (problemView ?? <p role="status">{t("loading")}</p>)
       }
       options={(query) => {
         const needle = query.trim().toLowerCase();
-        const matches = (sessions ?? [])
-          .filter((session) => session.title.toLowerCase().includes(needle))
-          .map((session) => ({
-            id: session.id,
-            title: session.title.trim() ? session.title : t("untitled"),
-            path: session.workspace.ref.path,
-            time: session.updatedAt || session.createdAt,
-          }))
-          .sort((first, next) => next.time.localeCompare(first.time))
+        const pathNeedle = needle.replaceAll("\\", "/");
+        const matches = (snapshot?.sessions ?? [])
+          .flatMap((session) => {
+            const title = session.title.trim() ? session.title : t("untitled");
+            const path = session.workspace.ref.path;
+            const titleMatch = title.toLowerCase().includes(needle);
+            if (
+              !titleMatch &&
+              !path.replaceAll("\\", "/").toLowerCase().includes(pathNeedle)
+            )
+              return [];
+            return [
+              {
+                id: session.id,
+                title,
+                path,
+                time: session.updatedAt || session.createdAt,
+                pathOnly: !titleMatch,
+              },
+            ];
+          })
+          .sort(
+            (first, next) =>
+              Number(first.pathOnly) - Number(next.pathOnly) ||
+              next.time.localeCompare(first.time),
+          )
           .slice(0, 20);
-        return matches.map(({ id, title, path, time }) => ({
+        return matches.map(({ id, title, path, time, pathOnly }) => ({
           key: id,
           onSelect: () => {
             if (!openSession) return;
-            const unavailable = (failure: string) => {
+            const unavailable = (failure?: unknown) => {
               if (signal.aborted) return;
-              setOpenFailure(failure);
+              setOpenFailure({ detail: failureText(failure, "") || undefined });
               setOpen(true);
             };
-            void openSession(id).then(
-              (outcome) => {
-                if (outcome === "missing") unavailable(t("unavailable"));
-              },
-              (failure: unknown) =>
-                unavailable(failureText(failure, t("unavailable"))),
-            );
+            void openSession(id).then((outcome) => {
+              if (outcome === "missing") unavailable();
+            }, unavailable);
           },
           children: (
             <>
               <span style={styles.label}>
                 {title}
                 {path &&
-                  matches.some(
-                    (other) =>
-                      other.title === title &&
-                      other.path &&
-                      other.path !== path,
-                  ) && (
+                  (pathOnly ||
+                    matches.some(
+                      (other) =>
+                        other.title === title &&
+                        other.path &&
+                        other.path !== path,
+                    )) && (
                     <span dir="ltr" style={styles.path}>
                       {path}
                     </span>

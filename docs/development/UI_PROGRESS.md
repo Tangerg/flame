@@ -410,6 +410,31 @@ fresh, signed Wails build showed the localized **等你处理** under the waitin
 session title. Web typecheck, eight locales, bootstrap, production bundle and
 boundaries passed.
 
+## Session search keeps confirmed results and finds workspace paths (2026-12-05)
+
+Dark UI audit F16 and F17 reproduced on the real Runtime. A refused first
+list read showed raw protocol text, and searching the known workspace name
+missed a Session with a different title. Search now gives the initial
+failure a plain label and Retry, puts diagnostics in **Technical details**,
+and marks a failed refresh with the time of the last complete read. The
+query and previously confirmed rows stay usable. Retrying returns focus to
+the query. Title matches lead workspace path matches, which show their paths;
+the default list still shows paths for otherwise identical titles.
+
+Production Chromium exercised a real HTTP 401 on the initial read and two
+failed refresh reads after accepted Runtime events. The existing rows remained
+selectable, Retry kept the same query, and recovery showed newly accepted
+Sessions. Two same-named Projects and Sessions under different **blueprints**
+paths were distinguishable; opening the expected Session while its catalog
+was stale led to a real DeepSeek reply. Signed Wails confirmed folder-path
+selection and Escape returning to the original unsent draft.
+
+Ending the shared Runtime stream itself retired the installed search
+contribution and closed its overlay. Retention here is for refresh and
+observation failures in the same admitted scope, not across host retirement.
+The UI package, Web types, module boundaries, packaged plugin resources and
+Runtime distribution passed their checks.
+
 ## Island splitters show a short, oriented grip (2026-12-05)
 
 Dark UI audit N11 and N12 reproduced in the real workbench. The compact

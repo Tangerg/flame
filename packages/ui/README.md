@@ -678,6 +678,8 @@ Document lightboxes own their close control and reserve its space alongside thei
 callers supply the localized close label. Top-aligned overlays derive their
 available height from the same inset that positions them, preserving the compact
 bottom gutter. Search overlays keep the query row fixed while their results scroll.
+A notice can precede usable results, while feedback replaces an unavailable
+result set. A recovery action can use the query input ref to return focus.
 
 ## Shared visual ownership
 

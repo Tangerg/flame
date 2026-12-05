@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactElement, type ReactNode } from "react";
+import { type ReactElement, type ReactNode, type Ref } from "react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isConcealed } from "./focus";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
@@ -56,6 +56,8 @@ interface SearchOverlayProps {
   options: (query: string) => readonly SearchOption[];
   empty: ReactNode;
   feedback?: ReactElement | null;
+  notice?: ReactNode;
+  queryRef?: Ref<HTMLInputElement>;
 }
 
 interface Opening {
@@ -90,6 +92,8 @@ export function SearchOverlay({
   options,
   empty,
   feedback,
+  notice,
+  queryRef,
 }: SearchOverlayProps) {
   const [wasOpen, setWasOpen] = useState(open);
   const [opening, setOpening] = useState(() =>
@@ -181,6 +185,8 @@ export function SearchOverlay({
             options={options}
             empty={empty}
             feedback={feedback}
+            notice={notice}
+            queryRef={queryRef}
             onChoose={(option) => {
               if (!open || !opening || pending.current) return;
               const run = option.onSelect;
@@ -225,6 +231,8 @@ function SearchOverlayContent({
   options,
   empty,
   feedback,
+  notice,
+  queryRef,
   onChoose,
 }: SearchOverlayContentProps) {
   const [query, setQuery] = useState("");
@@ -247,6 +255,7 @@ function SearchOverlayContent({
         <div {...stylex.props(styles.queryRow)}>
           <Icon glyph={Search} size="md" />
           <Autocomplete.Input
+            ref={queryRef}
             render={<TextField variant="bare" />}
             data-chrome-focus=""
             autoFocus={open}
@@ -262,6 +271,7 @@ function SearchOverlayContent({
           />
         </div>
         <div ref={viewportRef} {...stylex.props(styles.list)}>
+          {notice}
           <Autocomplete.List aria-label={label} hidden={feedback != null}>
             {(option: SearchOption, index: number) => (
               <Autocomplete.Item
