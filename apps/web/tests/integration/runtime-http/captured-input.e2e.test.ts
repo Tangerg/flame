@@ -22,7 +22,7 @@ import {
   collectRunEvents,
   observeRuntimeEvent,
   originalOpeningEvents,
-  watchRuntimeTopic,
+  watchRuntimeEvents,
   within,
 } from "./observation";
 import { openWebComposer, openWebSession } from "./webSessionFixture";
@@ -158,7 +158,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
           composer.access.checkpoint(DraftContent.fromText(revised));
           expected[1] = { type: "text", text: revised };
         }
-        const { events } = await watchRuntimeTopic(fixture.client, "runs.changed");
+        const { events } = await watchRuntimeEvents(fixture.client, { topics: ["runs.changed"] });
         submitComposer({
           submission: composer.access.captureSubmission(),
           sendInput: (id, parts) => submitAgentInput(web.agent.dependencies, id, parts),

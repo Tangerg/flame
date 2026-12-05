@@ -42,8 +42,9 @@ const memorySubmissions = [
 }[];
 
 describe("SDK mutation journal Runtime ownership", () => {
-  const original = useRuntimeFixture("journal-original");
-  const replacement = useRuntimeFixture("journal-replacement");
+  const packages = ["memory"];
+  const original = useRuntimeFixture("journal-original", { packages });
+  const replacement = useRuntimeFixture("journal-replacement", { packages });
 
   it.each(memorySubmissions)(
     "scopes $name to the store that admitted it",

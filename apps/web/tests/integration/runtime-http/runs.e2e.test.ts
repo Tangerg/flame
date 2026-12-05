@@ -21,8 +21,9 @@ import { createProviderGate } from "./fakeProvider";
 import {
   collectRunEvents,
   collectSessionRuntimeEvents,
-  nextRuntimeEvent,
+  nextSingleSessionChange,
   originalOpeningEvents,
+  watchRuntimeEvents,
   within,
 } from "./observation";
 import { useRuntimeFixture } from "./fixture";
@@ -50,44 +51,6 @@ function patchSSEEnvelope(frame: string, fields: Record<string, JSONValue>): str
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
   const fixture = useRuntimeFixture("runs");
-
-  it("refuses a subscription cursor before admitting a Run command", async () => {
-    const source = await fixture.client.sessions.create();
-    const target = await fixture.client.sessions.create();
-    try {
-      const opening = await fixture.client.runs.start({
-        sessionId: asSessionId(source.id),
-        input: [{ type: "text", text: "E2E_RUN produce an event cursor." }],
-      });
-      const events = await collectRunEvents(originalOpeningEvents(opening));
-      const cursor = events.at(-1)?.eventId;
-      if (!cursor) throw new Error("the source Run did not publish an event cursor");
-
-      const response = await fixture.postRPC(
-        "runs.start",
-        {
-          sessionId: target.id,
-          input: [{ type: "text", text: "E2E_RUN a cursor cannot admit this request." }],
-        },
-        {
-          Accept: `${RPC_HTTP.documentMediaType}, ${RPC_HTTP.streamMediaType}`,
-          [HTTP_HEADERS.idempotencyKey]: "opening-with-subscription-cursor",
-          [HTTP_HEADERS.lastEventId]: cursor,
-        },
-      );
-      const body = await response.text();
-      expect(response.headers.get(HTTP_HEADERS.contentType)).toContain(RPC_HTTP.documentMediaType);
-      expect(parseJSON(body)).toMatchObject({
-        error: { data: { problem: { type: "invalid_params" } } },
-      });
-      await expect(
-        fixture.client.runs.list({ sessionId: asSessionId(target.id) }),
-      ).resolves.toMatchObject({ data: [] });
-    } finally {
-      await fixture.client.sessions.delete(asSessionId(target.id));
-      await fixture.client.sessions.delete(asSessionId(source.id));
-    }
-  });
 
   it("returns the original acceptance without opening another observation", async () => {
     const session = await fixture.client.sessions.create();
@@ -245,7 +208,32 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     });
   }, 30_000);
 
-  it("retains the last committed SSE cursor while delivering Run previews", async () => {
+  async function expectStartToRejectCursor(cursor: string) {
+    const sessionId = asSessionId((await fixture.client.sessions.create()).id);
+    try {
+      const response = await fixture.postRPC(
+        "runs.start",
+        {
+          sessionId,
+          input: [{ type: "text", text: "E2E_RUN a cursor cannot admit this request." }],
+        },
+        {
+          Accept: `${RPC_HTTP.documentMediaType}, ${RPC_HTTP.streamMediaType}`,
+          [HTTP_HEADERS.idempotencyKey]: "opening-with-subscription-cursor",
+          [HTTP_HEADERS.lastEventId]: cursor,
+        },
+      );
+      expect(response.headers.get(HTTP_HEADERS.contentType)).toContain(RPC_HTTP.documentMediaType);
+      expect(parseJSON(await response.text())).toMatchObject({
+        error: { data: { problem: { type: "invalid_params" } } },
+      });
+      await expect(fixture.client.runs.list({ sessionId })).resolves.toMatchObject({ data: [] });
+    } finally {
+      await fixture.client.sessions.delete(sessionId);
+    }
+  }
+
+  it("retains the committed SSE cursor across previews and refuses it on a new Run", async () => {
     const session = await fixture.client.sessions.create();
     const transport = createHttpTransport({
       baseUrl: fixture.baseUrl,
@@ -283,6 +271,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
         }
       }
       expect(previews).toBeGreaterThan(0);
+      if (!committed) throw new Error("the source Run did not publish an event cursor");
+      await within(
+        expectStartToRejectCursor(committed),
+        "a Run command to refuse the replay cursor",
+      );
     } finally {
       await transport.close();
       await fixture.client.sessions.delete(asSessionId(session.id));
@@ -888,25 +881,19 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     expect(sourceRuns[0]?.metrics.steps).toBe(1);
     expect(sourceItems).toHaveLength(2);
 
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["sessions.changed", "runs.changed"] },
-      streamController.signal,
-    );
-    const runtimeEvents = subscription.events[Symbol.asyncIterator]();
+    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
+      topics: ["sessions.changed", "runs.changed"],
+    });
 
     const fork = await fixture.client.sessions.fork({
       sessionId: asSessionId(source.id),
       fromRunId: asRunId(started.result.runId),
       title: "HTTP visible fork",
     });
-    await expect(nextRuntimeEvent(runtimeEvents, "sessions.changed")).resolves.toMatchObject({
-      type: "sessions.changed",
-      sessionIds: [fork.id],
-    });
-    await expect(nextRuntimeEvent(runtimeEvents, "runs.changed")).resolves.toMatchObject({
-      type: "runs.changed",
-      sessionIds: [fork.id],
+    await nextSingleSessionChange(runtimeEvents, "sessions.changed", fork.id);
+    await expect(
+      nextSingleSessionChange(runtimeEvents, "runs.changed", fork.id),
+    ).resolves.toMatchObject({
       runIds: [expect.not.stringMatching(started.result.runId)],
     });
     const forkRuns = await fixture.client.runs
@@ -930,9 +917,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       }),
     ]);
     expect(forkItems.every((item) => item.runId === forkRuns[0]?.id)).toBe(true);
-
-    streamController.abort();
-    await runtimeEvents.return?.();
   }, 30_000);
 
   it("round-trips exports, rollback state and aggregate invalidations", async () => {
@@ -980,12 +964,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       "goals.changed",
       "plan.changed",
     ] as const;
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: [...aggregateTopics] },
-      streamController.signal,
-    );
-    const runtimeEvents = subscription.events[Symbol.asyncIterator]();
+    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
+      topics: [...aggregateTopics],
+    });
 
     const rolledBack = await fixture.client.sessions.rollback({
       sessionId: asSessionId(source.id),
@@ -1046,9 +1027,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       type: "segment.finished",
       run: { status: "finished", outcome: { type: "completed" } },
     });
-
-    streamController.abort();
-    await runtimeEvents.return?.();
   }, 30_000);
 
   it("aggregates durable usage and records a provider-owned assessment", async () => {

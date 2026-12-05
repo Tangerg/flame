@@ -31,6 +31,7 @@ import {
   nextRuntimeEvent,
   nextUserMCPChange,
   readMCPDirectoryTarget,
+  watchRuntimeEvents,
   within,
 } from "./observation";
 import { managedSkillName, useRuntimeFixture } from "./fixture";
@@ -75,12 +76,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
     };
     const originalUtility = await fixture.client.models.getUtilityRole();
     const originalEmbedding = await fixture.client.models.getEmbeddingRole();
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["models.changed"] },
-      streamController.signal,
-    );
-    const events = subscription.events[Symbol.asyncIterator]();
+    const { events } = await watchRuntimeEvents(fixture.client, { topics: ["models.changed"] });
 
     try {
       const provider = await callAfterCommitLoss("providers.update", (faultClient) =>
@@ -137,8 +133,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
         apiKey: { type: "clear" },
         baseUrl: { type: "clear" },
       });
-      streamController.abort();
-      await events.return?.();
     }
   }, 30_000);
 
@@ -177,12 +171,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
     await mkdir(workspaceRoot);
     const workspace = fixture.client.workspace({ path: workspaceRoot });
     const binding = await captureMemoryBinding(fixture.client);
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["plugins.dataChanged"] },
-      streamController.signal,
-    );
-    const events = subscription.events[Symbol.asyncIterator]();
+    const { events } = await watchRuntimeEvents(fixture.client, {
+      topics: ["plugins.dataChanged"],
+    });
     let memoryRecord: Awaited<ReturnType<typeof addInstalledMemory>> | undefined;
     const mutationStorage = new MemoryMutationStorage();
     const options = { capabilities: () => fixture.negotiated, requestMeta, mutationStorage };
@@ -292,8 +283,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
           memoryRecord.id,
           memoryRecord.revision,
         ).catch(() => undefined);
-      streamController.abort();
-      await events.return?.();
     }
   }, 30_000);
 
@@ -469,12 +458,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
     };
     const server = "http-e2e-replay-cutpoint";
     const serverId = { origin: { type: "user" as const }, name: server };
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["mcp.changed", "skills.changed"] },
-      streamController.signal,
-    );
-    const events = subscription.events[Symbol.asyncIterator]();
+    const { events } = await watchRuntimeEvents(fixture.client, {
+      topics: ["mcp.changed", "skills.changed"],
+    });
 
     try {
       await expect(
@@ -558,8 +544,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: configuration commits after lo
       if (managed?.lifecycle === "archived") {
         await fixture.client.skills.restore(managedSkillName).catch(() => undefined);
       }
-      streamController.abort();
-      await events.return?.();
     }
   }, 30_000);
 });

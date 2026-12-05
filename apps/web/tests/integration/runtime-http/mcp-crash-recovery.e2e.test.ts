@@ -8,7 +8,7 @@ import {
   collectRunEvents,
   originalOpeningEvents,
   waitForUserMCPConnection,
-  watchRuntimeTopic,
+  watchRuntimeEvents,
   within,
 } from "./observation";
 
@@ -20,7 +20,7 @@ describe("Runtime HTTP MCP crash recovery", () => {
     const serverId = { origin: { type: "user" as const }, name: server };
     const markerName = "sigkill-tool-call-arrived";
     const toolCallMarker = join(fixture.root, markerName);
-    const connection = await watchRuntimeTopic(fixture.client, "mcp.changed");
+    const connection = await watchRuntimeEvents(fixture.client, { topics: ["mcp.changed"] });
     await fixture.client.mcp.create({
       connection: {
         type: "stdio",

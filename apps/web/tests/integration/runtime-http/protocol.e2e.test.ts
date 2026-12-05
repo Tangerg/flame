@@ -32,8 +32,8 @@ import { createProviderGate } from "./fakeProvider";
 import {
   collectRunEvents,
   collectSessionRuntimeEvents,
-  nextRuntimeEvent,
-  watchRuntimeTopic,
+  nextSingleSessionChange,
+  watchRuntimeEvents,
   within,
 } from "./observation";
 import { faultStreamOpening, faultUnaryResponse } from "./transportFaults";
@@ -41,7 +41,7 @@ import { useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
-  const fixture = useRuntimeFixture("protocol");
+  const fixture = useRuntimeFixture("protocol", { packages: ["providers", "schedules"] });
 
   it("keeps incoming notifications and ambiguous envelopes out of command delivery", async () => {
     const sessionIds = async () =>
@@ -248,7 +248,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       sessionsAfterStoreMismatch.data.some((session) => session.title === staleStoreTitle),
     ).toBe(false);
 
-    const { events } = await watchRuntimeTopic(fixture.client, "sessions.changed");
+    const { events } = await watchRuntimeEvents(fixture.client, { topics: ["sessions.changed"] });
 
     const created = await fixture.client.sessions.create({
       workspace: { path: fixture.root },
@@ -576,34 +576,53 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     });
 
     const session = await fixture.client.sessions.create({ title: "Key admission" });
+    const transport = createHttpTransport({
+      baseUrl: fixture.baseUrl,
+      localToken: fixture.localToken,
+    });
+    const gate = createProviderGate("E2E_RUN use the available key.");
+    fixture.providerGate = gate;
     try {
-      const opened = await fixture.postRPC(
-        "runs.start",
+      await transport.send(
         {
-          sessionId: session.id,
-          input: [{ type: "text", text: "E2E_RUN use the available key." }],
+          jsonrpc: JSONRPC_VERSION,
+          id: "key-admission",
+          method: "runs.start",
+          params: {
+            sessionId: session.id,
+            input: [{ type: "text", text: gate.marker }],
+          },
         },
-        {
-          Accept: `${RPC_HTTP.documentMediaType}, ${RPC_HTTP.streamMediaType}`,
-          [HTTP_HEADERS.idempotencyKey]: portableKey,
-        },
+        undefined,
+        { idempotencyKey: portableKey },
       );
-      expect(opened.headers.get(HTTP_HEADERS.contentType)).toContain(RPC_HTTP.streamMediaType);
-      const acknowledgement = /^data: (.+)$/m.exec(await opened.text())?.[1];
-      if (!acknowledgement) throw new Error("the admitted Start omitted its acknowledgement");
-      const {
-        result: { runId, segmentId },
-      } = JSON.parse(acknowledgement) as {
-        result: { runId: string; segmentId: string };
-      };
-      await expect((await lookup(portableKey)).json()).resolves.toMatchObject({
-        result: { type: "accepted", sessionId: session.id, runId, segmentId },
+      const opening = await transport.recv()[Symbol.asyncIterator]().next();
+      const receipt = await fixture.client.runs.getAcceptance({
+        namespace,
+        key: portableKey,
+        operation: "start",
+      });
+      if (receipt.type !== "accepted")
+        throw new Error("the admitted Start has no recorded acceptance");
+      expect(receipt.sessionId).toBe(session.id);
+      expect(opening).toMatchObject({
+        done: false,
+        value: {
+          type: "message",
+          metadata: { eventStream: expect.anything() },
+          message: {
+            id: "key-admission",
+            result: { runId: receipt.runId, segmentId: receipt.segmentId },
+          },
+        },
       });
       await expect((await lookup(portableKey, "resume")).json()).resolves.toMatchObject({
         error: { data: { problem: { type: "idempotency_conflict" } } },
       });
     } finally {
-      await fixture.client.sessions.delete(asSessionId(session.id));
+      gate.release.resolve();
+      fixture.providerGate = undefined;
+      await transport.close();
     }
   });
 
@@ -662,12 +681,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       clientInfo: { name: "runtime-http-cutpoint-e2e", version: "1" },
       clientCapabilities: { features: {}, interruptTypes: ["approval", "question"] },
     });
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["sessions.changed"] },
-      streamController.signal,
-    );
-    const events = subscription.events[Symbol.asyncIterator]();
+    const { events } = await watchRuntimeEvents(fixture.client, { topics: ["sessions.changed"] });
     const createdIds: string[] = [];
 
     try {
@@ -693,10 +707,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
           await expect(fixture.client.sessions.get(asSessionId(created.id))).resolves.toEqual(
             created,
           );
-          await expect(nextRuntimeEvent(events, "sessions.changed")).resolves.toMatchObject({
-            type: "sessions.changed",
-            sessionIds: [created.id],
-          });
+          await nextSingleSessionChange(events, "sessions.changed", created.id);
         } finally {
           await faultClient.close();
         }
@@ -726,17 +737,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
       } finally {
         await faultClient.close();
       }
-      await expect(nextRuntimeEvent(events, "sessions.changed")).resolves.toMatchObject({
-        type: "sessions.changed",
-        sessionIds: [deletedId],
-      });
+      await nextSingleSessionChange(events, "sessions.changed", deletedId);
       await expect(fixture.client.sessions.get(asSessionId(deletedId))).rejects.toSatisfy(
         (error: unknown) => error instanceof RpcError && error.data.type === "session_not_found",
       );
     } finally {
       for (const id of createdIds) await fixture.client.sessions.delete(asSessionId(id));
-      streamController.abort();
-      await events.return?.();
     }
   }, 30_000);
 

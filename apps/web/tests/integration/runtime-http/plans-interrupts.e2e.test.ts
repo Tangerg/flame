@@ -11,7 +11,13 @@ import { setApprovalMode } from "@/features/agent/application/approvalPolicy";
 import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
 import { createAgentSharedMaterial } from "@/features/agent/application/session/sharedMaterial";
 import { queryClient } from "@/lib/queryClient";
-import { collectRunEvents, nextRuntimeEvent, originalOpeningEvents, within } from "./observation";
+import {
+  collectRunEvents,
+  nextSingleSessionChange,
+  originalOpeningEvents,
+  watchRuntimeEvents,
+  within,
+} from "./observation";
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
@@ -38,12 +44,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       workspace: { path: fixture.root },
       title: "HTTP plan lifecycle",
     });
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["plan.changed"] },
-      streamController.signal,
-    );
-    const runtimeEvents = subscription.events[Symbol.asyncIterator]();
+    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
+      topics: ["plan.changed"],
+    });
 
     const started = await fixture.client.runs.start({
       sessionId: asSessionId(session.id),
@@ -57,11 +60,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       ),
     ).toBe(true);
 
-    const changed = await nextRuntimeEvent(runtimeEvents, "plan.changed");
-    expect(changed).toMatchObject({
-      type: "plan.changed",
-      sessionIds: [session.id],
-    });
+    await nextSingleSessionChange(runtimeEvents, "plan.changed", session.id);
     await expect(fixture.client.plan.get(asSessionId(session.id))).resolves.toMatchObject({
       sessionId: session.id,
       state: {
@@ -72,9 +71,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
         ],
       },
     });
-
-    streamController.abort();
-    await runtimeEvents.return?.();
   }, 30_000);
 
   it("preserves a rejected Plan call as a durable failure without advancing the Plan", async () => {
@@ -213,12 +209,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       workspace: { path: fixture.root },
       title: "HTTP approval lifecycle",
     });
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["interrupts.changed"] },
-      streamController.signal,
-    );
-    const runtimeEvents = subscription.events[Symbol.asyncIterator]();
+    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
+      topics: ["interrupts.changed"],
+    });
 
     const started = await fixture.client.runs.start({
       sessionId: asSessionId(session.id),
@@ -231,10 +224,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       run: { status: "waiting" },
       interrupts: expect.arrayContaining([expect.anything()]),
     });
-    await expect(nextRuntimeEvent(runtimeEvents, "interrupts.changed")).resolves.toMatchObject({
-      type: "interrupts.changed",
+    await expect(
+      nextSingleSessionChange(runtimeEvents, "interrupts.changed", session.id),
+    ).resolves.toMatchObject({
       runIds: [runId],
-      sessionIds: [session.id],
     });
 
     const pending = await fixture.client.interrupts.list({ rootRunId: runId });
@@ -270,10 +263,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       type: "segment.finished",
       run: { status: "finished", outcome: { type: "completed" } },
     });
-    await expect(nextRuntimeEvent(runtimeEvents, "interrupts.changed")).resolves.toMatchObject({
-      type: "interrupts.changed",
+    await expect(
+      nextSingleSessionChange(runtimeEvents, "interrupts.changed", session.id),
+    ).resolves.toMatchObject({
       runIds: [runId],
-      sessionIds: [session.id],
     });
     await expect(fixture.client.interrupts.list({ rootRunId: runId })).resolves.toMatchObject({
       data: [],
@@ -295,9 +288,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
     await expect(fixture.client.approval.listRules(asSessionId(session.id))).resolves.toEqual({
       rules: [],
     });
-
-    streamController.abort();
-    await runtimeEvents.return?.();
   }, 30_000);
 
   it("keeps one Tool Item when edited approval resumes beside a same-name sibling after SIGKILL", async () => {

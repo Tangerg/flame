@@ -40,10 +40,10 @@ import {
 } from "./fakeProvider";
 import {
   collectRunEvents,
-  nextRuntimeEvent,
+  nextSingleSessionChange,
   originalOpeningEvents,
   watchGoal,
-  watchRuntimeTopic,
+  watchRuntimeEvents,
   within,
 } from "./observation";
 import { useRuntimeFixture } from "./fixture";
@@ -647,19 +647,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       title: durable.title,
     });
 
-    const controller = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["sessions.changed"] },
-      controller.signal,
-    );
-    const events = subscription.events[Symbol.asyncIterator]();
+    const { events } = await watchRuntimeEvents(fixture.client, { topics: ["sessions.changed"] });
     const created = await fixture.client.sessions.create({ title: "HTTP restart event" });
-    await expect(nextRuntimeEvent(events, "sessions.changed")).resolves.toMatchObject({
-      type: "sessions.changed",
-      sessionIds: [created.id],
-    });
-    controller.abort();
-    await events.return?.();
+    await nextSingleSessionChange(events, "sessions.changed", created.id);
   }, 30_000);
 
   it("keeps the durable compaction winner when the following provider call fails", async () => {
@@ -991,21 +981,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
           }),
         ]),
       });
-      const controller = new AbortController();
-      const subscription = await fixture.client.runtimeEvents.subscribe(
-        { topics: ["sessions.changed"] },
-        controller.signal,
-      );
-      const events = subscription.events[Symbol.asyncIterator]();
+      const { events } = await watchRuntimeEvents(fixture.client, { topics: ["sessions.changed"] });
       const created = await fixture.client.sessions.create({
         title: "HTTP SIGKILL recovered event",
       });
-      await expect(nextRuntimeEvent(events, "sessions.changed")).resolves.toMatchObject({
-        type: "sessions.changed",
-        sessionIds: [created.id],
-      });
-      controller.abort();
-      await events.return?.();
+      await nextSingleSessionChange(events, "sessions.changed", created.id);
     } finally {
       gate.release.resolve();
       fixture.providerGate = undefined;

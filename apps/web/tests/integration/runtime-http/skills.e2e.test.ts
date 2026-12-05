@@ -6,7 +6,7 @@ import {
   collectRunEvents,
   nextRuntimeEvent,
   originalOpeningEvents,
-  watchRuntimeTopic,
+  watchRuntimeEvents,
 } from "./observation";
 import { managedSkillName, useRuntimeFixture } from "./fixture";
 
@@ -26,15 +26,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
       (skill) => !(skill.scope === "user" && skill.name === managedSkillName),
     );
 
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      {
-        topics: ["skills.changed", "files.changed"],
-        watches: [{ watchId: "skills-authored", workspace: { path: fixture.root } }],
-      },
-      streamController.signal,
-    );
-    const runtimeEvents = subscription.events[Symbol.asyncIterator]();
+    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
+      topics: ["skills.changed", "files.changed"],
+      watches: [{ watchId: "skills-authored", workspace: { path: fixture.root } }],
+    });
 
     await fixture.client.skills.archive(managedSkillName);
     await expect(nextRuntimeEvent(runtimeEvents, "skills.changed")).resolves.toMatchObject({
@@ -89,9 +84,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
         expect.objectContaining({ name: userSkillName, lifecycle: "active" }),
       ]),
     });
-
-    streamController.abort();
-    await runtimeEvents.return?.();
   }, 30_000);
 
   it("refreshes the personal library when an editor changes an archived skill", async () => {
@@ -99,7 +91,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
     const path = join(fixture.runtimeStore, "skills", "_archive", managedSkillName, "SKILL.md");
     const original = await readFile(path, "utf8");
     try {
-      const { events } = await watchRuntimeTopic(fixture.client, "skills.changed");
+      const { events } = await watchRuntimeEvents(fixture.client, { topics: ["skills.changed"] });
       const description = "Update the archived workflow from an external editor.";
       await writeFile(
         path,
@@ -149,12 +141,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
     const workspaceRoot = join(fixture.root, "workspace-skill-proposals");
     await mkdir(workspaceRoot);
     const workspace = fixture.client.workspace({ path: workspaceRoot });
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["skills.changed"] },
-      streamController.signal,
-    );
-    const runtimeEvents = subscription.events[Symbol.asyncIterator]();
+    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
+      topics: ["skills.changed"],
+    });
 
     const projectSession = await fixture.client.sessions.create({
       workspace: { path: workspaceRoot },
@@ -253,8 +242,5 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
         (skill) => skill.name === userProposal.name,
       ),
     ).toBe(false);
-
-    streamController.abort();
-    await runtimeEvents.return?.();
   }, 30_000);
 });

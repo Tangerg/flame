@@ -14,7 +14,7 @@ import {
   readMCPDirectoryTarget,
   originalOpeningEvents,
   waitForUserMCPConnection,
-  watchRuntimeTopic,
+  watchRuntimeEvents,
   within,
 } from "./observation";
 import { useRuntimeFixture } from "./fixture";
@@ -106,12 +106,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
   }, 30_000);
 
   it("reconciles disabled MCP configuration through mcp.changed", async () => {
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["mcp.changed"] },
-      streamController.signal,
-    );
-    const runtimeEvents = subscription.events[Symbol.asyncIterator]();
+    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
+      topics: ["mcp.changed"],
+    });
     const server = "http-e2e-disabled";
     const serverId = { origin: { type: "user" as const }, name: server };
 
@@ -155,9 +152,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
     expect(
       (await fixture.client.mcp.list()).data.filter((entry) => entry.id.origin.type === "user"),
     ).toEqual([]);
-
-    streamController.abort();
-    await runtimeEvents.return?.();
   }, 30_000);
 
   it("handshakes imported MCP servers and reads authorization from the owner", async () => {
@@ -249,7 +243,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         connection: { type: "streamableHttp", url: `http://127.0.0.1:${address.port}/mcp` },
         handshakeSeconds: 0,
       });
-      const changes = await watchRuntimeTopic(fixture.client, "mcp.changed");
+      const changes = await watchRuntimeEvents(fixture.client, { topics: ["mcp.changed"] });
       const start = fixture.client.mcp.authorizationAttempts.create(serverId);
       const reference = await start;
       expect(reference).toEqual({ attemptId: expect.any(String) });
@@ -445,7 +439,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
 
     await expect(fixture.client.mcp.test(candidate)).resolves.toEqual({ outcome: "reachable" });
 
-    const connection = await watchRuntimeTopic(fixture.client, "mcp.changed");
+    const connection = await watchRuntimeEvents(fixture.client, { topics: ["mcp.changed"] });
     await expect(fixture.client.mcp.create(candidate)).resolves.toBeUndefined();
 
     await expect(
@@ -541,7 +535,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
         error instanceof RpcError && error.data.type === "mcp_authorization_attempt_not_found",
     );
 
-    const reconnection = await watchRuntimeTopic(fixture.client, "mcp.changed");
+    const reconnection = await watchRuntimeEvents(fixture.client, { topics: ["mcp.changed"] });
     await fixture.client.mcp.reconnect(serverId);
     await waitForUserMCPConnection(fixture.client, reconnection.events, server);
     await reconnection.close();
@@ -549,7 +543,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       data: [expect.objectContaining({ server: serverId, name: "ping" })],
     });
 
-    const deletion = await watchRuntimeTopic(fixture.client, "mcp.changed");
+    const deletion = await watchRuntimeEvents(fixture.client, { topics: ["mcp.changed"] });
     await fixture.client.mcp.delete(await readMCPDirectoryTarget(fixture.client, server));
     await expect(nextUserMCPChange(deletion.events, server)).resolves.toMatchObject({
       servers: expect.arrayContaining([serverId]),

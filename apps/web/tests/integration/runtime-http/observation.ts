@@ -1,4 +1,4 @@
-import { onTestFinished } from "vitest";
+import { expect, onTestFinished } from "vitest";
 import { type FlameClient, type SessionId } from "@flame/runtime-client";
 import {
   type GoalStatus,
@@ -6,7 +6,7 @@ import {
   type MCPServerID,
   type RunEvent,
   type RuntimeEvent,
-  type RuntimeTopic,
+  type RuntimeSubscribeRequest,
 } from "@flame/runtime-client/wire";
 
 const runtimeNotReadyStatus = 503;
@@ -96,38 +96,40 @@ export function nextRuntimeEvent(
   return observeRuntimeEvent(iterator, type, (event) => (event.type === type ? event : undefined));
 }
 
+function affectsSession(event: RuntimeEvent, sessionId: string) {
+  return "sessionIds" in event && event.sessionIds?.includes(sessionId);
+}
+
+export function nextSingleSessionChange(
+  iterator: AsyncIterator<RuntimeEvent>,
+  type: RuntimeEvent["type"],
+  sessionId: string,
+) {
+  return observeRuntimeEvent(iterator, `${type} for ${sessionId}`, (event) => {
+    if (event.type !== type || !affectsSession(event, sessionId)) return;
+    expect(event).toMatchObject({ sessionIds: [sessionId] });
+    return event;
+  });
+}
+
 export async function collectSessionRuntimeEvents(
   iterator: AsyncIterator<RuntimeEvent>,
   types: readonly RuntimeEvent["type"][],
   sessionId: string,
 ): Promise<RuntimeEvent[]> {
-  const pending = new Set<RuntimeEvent["type"]>(types);
+  const pending = new Set(types);
   const collected: RuntimeEvent[] = [];
-  const deadline = testDeadline(`aggregate reconciliation: ${types.join(", ")}`);
-  try {
-    while (pending.size > 0) {
-      const result = await Promise.race([iterator.next(), deadline.promise]);
-      if (result.done)
-        throw new Error("runtime event stream ended before aggregate reconciliation");
-      const event = result.value;
-      if (
-        pending.has(event.type) &&
-        "sessionIds" in event &&
-        event.sessionIds?.includes(sessionId)
-      ) {
-        pending.delete(event.type);
-        collected.push(event);
-      }
-    }
-    return collected;
-  } finally {
-    deadline.release();
-  }
+  if (pending.size === 0) return collected;
+  return observeRuntimeEvent(iterator, `changes for ${sessionId}: ${types.join(", ")}`, (event) => {
+    if (!affectsSession(event, sessionId) || !pending.delete(event.type)) return;
+    collected.push(event);
+    if (pending.size === 0) return collected;
+  });
 }
 
-export async function watchRuntimeTopic(client: FlameClient, topic: RuntimeTopic) {
+export async function watchRuntimeEvents(client: FlameClient, request: RuntimeSubscribeRequest) {
   const controller = new AbortController();
-  const subscription = await client.runtimeEvents.subscribe({ topics: [topic] }, controller.signal);
+  const subscription = await client.runtimeEvents.subscribe(request, controller.signal);
   const events = subscription.events[Symbol.asyncIterator]();
   const close = async () => {
     controller.abort();
@@ -138,11 +140,11 @@ export async function watchRuntimeTopic(client: FlameClient, topic: RuntimeTopic
 }
 
 export async function watchGoal(client: FlameClient, sessionId: SessionId) {
-  const { events } = await watchRuntimeTopic(client, "goals.changed");
+  const { events } = await watchRuntimeEvents(client, { topics: ["goals.changed"] });
   return (status?: GoalStatus | null) => {
     const detail = `Goal ${sessionId} change (${status === null ? "cleared" : (status ?? "any status")})`;
     return observeRuntimeEvent(events, detail, async (event) => {
-      if (event.type !== "goals.changed" || !event.sessionIds?.includes(sessionId)) return;
+      if (event.type !== "goals.changed" || !affectsSession(event, sessionId)) return;
       const goal = await client.goals.get(sessionId);
       if (status === undefined || (goal?.status ?? null) === status) return goal;
     });

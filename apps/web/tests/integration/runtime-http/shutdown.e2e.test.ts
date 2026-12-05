@@ -5,18 +5,15 @@ import { RpcConnectionError } from "@flame/runtime-client";
 import { HTTP_ENDPOINTS, HTTP_HEADERS, RPC_HTTP } from "@flame/runtime-client/wire";
 import { describe, expect, it } from "vitest";
 import { useRuntimeFixture } from "./fixture";
-import { within } from "./observation";
+import { watchRuntimeEvents, within } from "./observation";
 
 describe("Runtime process shutdown over HTTP", () => {
   const fixture = useRuntimeFixture("http-drain");
 
   it("drains subscriptions and incomplete HTTP requests", async () => {
-    const controller = new AbortController();
-    const opened = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["taskWorktrees.changed"] },
-      controller.signal,
-    );
-    const events = opened.events[Symbol.asyncIterator]();
+    const { events } = await watchRuntimeEvents(fixture.client, {
+      topics: ["taskWorktrees.changed"],
+    });
     const url = new URL(fixture.baseUrl);
     const socket = createConnection({ host: url.hostname, port: Number(url.port) });
     const closed = once(socket, "close");
@@ -49,8 +46,6 @@ describe("Runtime process shutdown over HTTP", () => {
     } finally {
       socket.destroy();
       upload.destroy();
-      controller.abort();
-      await events.return?.();
     }
   }, 30_000);
 });

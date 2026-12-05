@@ -11,7 +11,13 @@ import {
 } from "@flame/runtime-client";
 import { PROTOCOL_VERSION, type RequestMeta } from "@flame/runtime-client/wire";
 import { type ProviderGate, createProviderGate } from "./fakeProvider";
-import { collectRunEvents, nextRuntimeEvent, originalOpeningEvents, within } from "./observation";
+import {
+  collectRunEvents,
+  nextSingleSessionChange,
+  originalOpeningEvents,
+  watchRuntimeEvents,
+  within,
+} from "./observation";
 import { useRuntimeFixture } from "./fixture";
 import { faultStreamOpening, faultUnaryResponse } from "./transportFaults";
 
@@ -65,12 +71,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
       title: "HTTP Goal replay cutpoints",
     });
     const sessionId = asSessionId(session.id);
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["goals.changed"] },
-      streamController.signal,
-    );
-    const events = subscription.events[Symbol.asyncIterator]();
+    const { events } = await watchRuntimeEvents(fixture.client, { topics: ["goals.changed"] });
     const firstGate = createProviderGate("E2E_GOAL_REPLAY_CUTPOINT");
     let resumedGate: ProviderGate | undefined;
     fixture.providerGate = firstGate;
@@ -84,10 +85,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
       );
       expect(started).toMatchObject({ status: "active", used: { runs: 0 } });
       await within(firstGate.arrived.promise, "the replayed Goal's first model request");
-      await expect(nextRuntimeEvent(events, "goals.changed")).resolves.toMatchObject({
-        type: "goals.changed",
-        sessionIds: [session.id],
-      });
+      await nextSingleSessionChange(events, "goals.changed", session.id);
       await expect(fixture.client.goals.get(sessionId)).resolves.toMatchObject({
         status: "active",
         used: { runs: 0 },
@@ -105,10 +103,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
       );
       firstGate.release.resolve();
       fixture.providerGate = undefined;
-      await expect(nextRuntimeEvent(events, "goals.changed")).resolves.toMatchObject({
-        type: "goals.changed",
-        sessionIds: [session.id],
-      });
+      await nextSingleSessionChange(events, "goals.changed", session.id);
       await expect(fixture.client.goals.get(sessionId)).resolves.toMatchObject({
         status: "paused",
         reason: { code: "stoppedByUser" },
@@ -129,10 +124,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
         callAfterCommitLoss("goals.resume", (faultClient) => faultClient.goals.resume(started)),
       ).resolves.toMatchObject({ status: "active", used: { runs: 1 } });
       await within(resumedGate.arrived.promise, "the replayed Goal's resumed model request");
-      await expect(nextRuntimeEvent(events, "goals.changed")).resolves.toMatchObject({
-        type: "goals.changed",
-        sessionIds: [session.id],
-      });
+      await nextSingleSessionChange(events, "goals.changed", session.id);
       await expect(fixture.client.goals.get(sessionId)).resolves.toMatchObject({
         status: "active",
         used: { runs: 1 },
@@ -152,8 +144,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
       firstGate.release.resolve();
       resumedGate?.release.resolve();
       fixture.providerGate = undefined;
-      streamController.abort();
-      await events.return?.();
     }
   }, 30_000);
 
@@ -182,12 +172,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
 
     const gate = createProviderGate("E2E_HITL");
     fixture.providerGate = gate;
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["interrupts.changed"] },
-      streamController.signal,
-    );
-    const runtimeEvents = subscription.events[Symbol.asyncIterator]();
+    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
+      topics: ["interrupts.changed"],
+    });
     const fault = faultStreamOpening("runs.resume");
     const faultClient = createFlameClient(
       createHttpTransport({ baseUrl: fixture.baseUrl, fetch: fault.fetch }),
@@ -228,10 +215,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
         type: "segment.finished",
         run: { status: "finished", outcome: { type: "completed" } },
       });
-      await expect(nextRuntimeEvent(runtimeEvents, "interrupts.changed")).resolves.toMatchObject({
-        type: "interrupts.changed",
+      await expect(
+        nextSingleSessionChange(runtimeEvents, "interrupts.changed", session.id),
+      ).resolves.toMatchObject({
         runIds: [runId],
-        sessionIds: [session.id],
       });
       await expect(fixture.client.interrupts.list({ rootRunId: runId })).resolves.toMatchObject({
         data: [],
@@ -260,8 +247,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: run commands after lost respon
       gate.release.resolve();
       fixture.providerGate = undefined;
       await faultClient.close();
-      streamController.abort();
-      await runtimeEvents.return?.();
     }
   }, 30_000);
 });

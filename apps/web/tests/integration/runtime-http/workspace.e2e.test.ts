@@ -30,7 +30,7 @@ import {
   collectRunEvents,
   nextRuntimeEvent,
   originalOpeningEvents,
-  watchRuntimeTopic,
+  watchRuntimeEvents,
   within,
 } from "./observation";
 import { useRuntimeFixture } from "./fixture";
@@ -240,7 +240,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         { capabilities: () => fixture.negotiated, mutationStorage: storage },
       );
     const catalog = () => fixture.client.workspaces.tasks.list();
-    const { events } = await watchRuntimeTopic(fixture.client, "taskWorktrees.changed");
+    const { events } = await watchRuntimeEvents(fixture.client, {
+      topics: ["taskWorktrees.changed"],
+    });
     const disconnected = openClient();
     const first = worktreePanel(disconnected);
     const connected = openClient();
@@ -416,12 +418,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       workspace: { path: workspaceRoot },
       title: "HTTP agent file write",
     });
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["files.changed"] },
-      streamController.signal,
-    );
-    const runtimeEvents = subscription.events[Symbol.asyncIterator]();
+    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
+      topics: ["files.changed"],
+    });
 
     const started = await fixture.client.runs.start({
       sessionId: asSessionId(session.id),
@@ -448,9 +447,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       );
       throw new Error(`agent write did not persist: ${JSON.stringify(toolEvents)}`);
     }
-
-    streamController.abort();
-    await runtimeEvents.return?.();
   }, 30_000);
 
   it("keeps file-change signals scoped and reconciles them through cold reads", async () => {
@@ -470,16 +466,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       cwd: repositoryRoot,
     });
 
-    const streamController = new AbortController();
     const watchId = "workspace-file-events";
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      {
-        topics: ["files.changed"],
-        watches: [{ watchId, workspace: { path: workspaceRoot } }],
-      },
-      streamController.signal,
-    );
-    const events = subscription.events[Symbol.asyncIterator]();
+    const { events } = await watchRuntimeEvents(fixture.client, {
+      topics: ["files.changed"],
+      watches: [{ watchId, workspace: { path: workspaceRoot } }],
+    });
 
     await writeFile(join(workspaceRoot, "tracked.txt"), "after\n");
     await execFileAsync("git", ["add", "packages/desktop/tracked.txt"], { cwd: repositoryRoot });
@@ -534,9 +525,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         budget: { files: 5_000, rows: 1, bytes: 64 * 1024 * 1024 },
       },
     });
-
-    streamController.abort();
-    await events.return?.();
   }, 30_000);
 
   it("reports an unresolved Git comparison base and reads again once it exists", async () => {
@@ -585,12 +573,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await mkdir(workspaceRoot);
     const workspace = fixture.client.workspace({ path: workspaceRoot });
     const binding = await captureMemoryBinding(fixture.client);
-    const streamController = new AbortController();
-    const subscription = await fixture.client.runtimeEvents.subscribe(
-      { topics: ["plugins.dataChanged", "sessions.changed"] },
-      streamController.signal,
-    );
-    const runtimeEvents = subscription.events[Symbol.asyncIterator]();
+    const { events: runtimeEvents } = await watchRuntimeEvents(fixture.client, {
+      topics: ["plugins.dataChanged", "sessions.changed"],
+    });
     const project = await addInstalledMemory(fixture.client, binding, {
       scope: "project",
       cwd: workspaceRoot,
@@ -705,8 +690,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         await readInstalledMemory(fixture.client, binding, "user", "").then((data) => ({ data }))
       ).data.some((item) => item.id === user.id),
     ).toBe(false);
-    streamController.abort();
-    await runtimeEvents.return?.();
   }, 30_000);
 
   it("settles an out-of-range file read on the first Runtime rejection", async () => {
@@ -845,15 +828,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         active: false,
       }),
     ]);
-    const hookController = new AbortController();
-    const hookSubscription = await fixture.client.runtimeEvents.subscribe(
-      {
-        topics: ["files.changed", "hooks.changed"],
-        watches: [{ watchId: "hook-files", workspace: { path: workspaceRoot } }],
-      },
-      hookController.signal,
-    );
-    const hookEvents = hookSubscription.events[Symbol.asyncIterator]();
+    const { events: hookEvents } = await watchRuntimeEvents(fixture.client, {
+      topics: ["files.changed", "hooks.changed"],
+      watches: [{ watchId: "hook-files", workspace: { path: workspaceRoot } }],
+    });
     await fixture.client.hooks.setTrust(resolved.repositoryRoot, true);
     await expect(nextRuntimeEvent(hookEvents, "hooks.changed")).resolves.toMatchObject({
       type: "hooks.changed",
@@ -907,7 +885,5 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         ]),
       });
     }
-    hookController.abort();
-    await hookEvents.return?.();
   }, 30_000);
 });

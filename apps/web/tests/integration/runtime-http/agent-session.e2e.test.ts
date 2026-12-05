@@ -19,7 +19,7 @@ import {
   collectRunEvents,
   observeRuntimeEvent,
   originalOpeningEvents,
-  watchRuntimeTopic,
+  watchRuntimeEvents,
   within,
 } from "./observation";
 import { openWebSession } from "./webSessionFixture";
@@ -234,7 +234,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         within(entry.synchronize("after-live"), "original Session material"),
       ).resolves.toBe(true);
       const text = "Keep the input submitted before retiring its observer.";
-      const { events } = await watchRuntimeTopic(fixture.client, "runs.changed");
+      const { events } = await watchRuntimeEvents(fixture.client, { topics: ["runs.changed"] });
       const opening = entry.send(agentTextInput(text));
       if (!opening) throw new Error("Session refused the submitted input");
       await within(dispatched.promise, "the original request before transmission");
