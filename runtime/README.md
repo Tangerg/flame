@@ -1753,6 +1753,12 @@ Unicode characters in both the transcript owner and its schema projection.
 
 ## Background shell lifetime
 
+The Shell registry owns the process and its log from launch through release.
+It exposes a Session handle when a command moves to the background or when a
+foreground result still has output to inspect. A foreground caller collects
+its first page before the handle becomes available to other callers. A command
+that could not start returns its launch error without a retained handle.
+
 Background commands keep their original Session, handle and output across client
 disconnects while the serving Runtime stays alive. The original shell owner
 keeps one temporary log. Each read supplies its byte offset and returns at most

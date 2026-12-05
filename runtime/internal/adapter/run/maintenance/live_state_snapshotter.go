@@ -5,10 +5,10 @@ import (
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
-	"github.com/Tangerg/flame/runtime/internal/infra/process/exec"
+	"github.com/Tangerg/flame/runtime/internal/infra/shell"
 )
 
-func NewLiveStateSnapshotter(shells *exec.Shells) LiveStateSnapshotter {
+func NewLiveStateSnapshotter(shells *shell.Registry) LiveStateSnapshotter {
 	if shells == nil {
 		return nil
 	}

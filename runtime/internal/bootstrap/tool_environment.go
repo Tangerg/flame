@@ -219,7 +219,7 @@ func buildToolEnvironment(ctx context.Context, deps toolEnvironmentDependencies)
 	if err != nil {
 		return environment, fmt.Errorf("runtime: build tools: %w", err)
 	}
-	deps.lifetime.onClose(builtToolset.Shells.KillAll)
+	deps.lifetime.onClose(builtToolset.Shells.Close)
 	if err := mcpPool.SetToolSink(builtToolset.Resolver.SetMCPTools, prepareTool); err != nil {
 		return environment, err
 	}

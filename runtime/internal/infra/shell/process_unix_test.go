@@ -1,6 +1,6 @@
 //go:build unix
 
-package exec
+package shell
 
 import (
 	"errors"
@@ -18,9 +18,9 @@ func TestShellKillReclaimsDescendants(t *testing.T) {
 	pidFile := t.TempDir() + "/descendant.pid"
 	t.Setenv(shellDescendantPIDEnv, pidFile)
 	shells := unconfinedShells(t)
-	t.Cleanup(func() { _ = shells.KillAll() })
+	t.Cleanup(func() { _ = shells.Close() })
 
-	id, err := shells.Launch(
+	sh, err := shells.Launch(
 		t.Context(),
 		"",
 		"",
@@ -34,6 +34,10 @@ wait`,
 	if err != nil {
 		t.Fatalf("launch shell: %v", err)
 	}
+	id, err := shells.Retain(sh)
+	if err != nil {
+		t.Fatal(err)
+	}
 	pid := waitForShellDescendantPID(t, pidFile)
 	t.Cleanup(func() {
 		if err := syscall.Kill(pid, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
@@ -41,10 +45,10 @@ wait`,
 		}
 	})
 
-	if running, err := shells.Kill("", id); err != nil || !running {
-		t.Fatalf("Kill = (running=%v, err=%v), want stopped running shell", running, err)
+	if requested, err := shells.Stop("", id); err != nil || !requested {
+		t.Fatalf("Stop = (requested=%v, err=%v), want stopped running shell", requested, err)
 	}
-	waitDone(t, shells, id)
+	waitDone(t, sh)
 	if waitForShellProcessExit(pid, 2*time.Second) {
 		return
 	}

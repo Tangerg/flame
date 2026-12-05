@@ -6,17 +6,17 @@ import (
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
-	"github.com/Tangerg/flame/runtime/internal/infra/process/exec"
+	"github.com/Tangerg/flame/runtime/internal/infra/shell"
 )
 
 type TransientSessionState struct {
 	tools  *toolset.Resolver
-	shells *exec.Shells
+	shells *shell.Registry
 }
 
 func NewTransientSessionState(
 	tools *toolset.Resolver,
-	shells *exec.Shells,
+	shells *shell.Registry,
 ) (*TransientSessionState, error) {
 	if tools == nil {
 		return nil, errors.New("execution: tool resolver is required")

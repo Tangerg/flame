@@ -13,7 +13,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
-	"github.com/Tangerg/flame/runtime/internal/infra/process/exec"
+	"github.com/Tangerg/flame/runtime/internal/infra/shell"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -53,7 +53,7 @@ type goalReader interface {
 
 type Built struct {
 	Resolver *Resolver
-	Shells   *exec.Shells
+	Shells   *shell.Registry
 }
 
 func Build(config BuildConfig) (_ Built, err error) {
@@ -69,14 +69,14 @@ func Build(config BuildConfig) (_ Built, err error) {
 	tracker := newReadTracker()
 
 	confiner, confErr := sandbox.NewConfiner(config.UserHome, config.SandboxReadOnlyPaths)
-	shells, err := exec.NewShells(config.ShellProgram, confiner, confErr, config.SandboxShell)
+	shells, err := shell.NewRegistry(config.ShellProgram, confiner, confErr, config.SandboxShell)
 	if err != nil {
 		return Built{}, fmt.Errorf("toolset: build shells: %w", err)
 	}
 	cleanupOnError := true
 	defer func() {
 		if cleanupOnError {
-			err = errors.Join(err, shells.KillAll())
+			err = errors.Join(err, shells.Close())
 		}
 	}()
 	var shellTools []toolcontract.Tool

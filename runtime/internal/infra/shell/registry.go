@@ -1,0 +1,485 @@
+package shell
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"maps"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/Tangerg/flame/packages/go-sdk/filesystem"
+	"github.com/Tangerg/flame/packages/go-sdk/procgroup"
+	"github.com/Tangerg/flame/packages/go-sdk/sandbox"
+	"github.com/Tangerg/flame/runtime/internal/domain/session"
+)
+
+const (
+	maxOutputPageBytes     = 256 << 10
+	maxShellOutputBytes    = 8 << 20
+	maxRetainedOutputBytes = 64 << 20
+	maxRetainedShells      = 256
+	processWaitDelay       = time.Second
+)
+
+type Registry struct {
+	lifecycle     sync.Mutex
+	mu            sync.Mutex
+	epoch         string
+	nextID        uint64
+	shells        map[string]*Shell
+	closed        bool
+	closeOnce     sync.Once
+	closeErr      error
+	retainedBytes atomic.Int64
+	program       string
+	confiner      *sandbox.Confiner
+	unconfinable  error
+	alwaysJail    bool
+}
+
+var (
+	errShellsClosed           = errors.New("shell: registry closed")
+	errShellIdentityExhausted = errors.New("shell: identity sequence exhausted")
+	errShellCapacity          = errors.New("shell: capacity reached; release completed output or stop owned shells")
+	errShellUnavailable       = errors.New("shell: no provider is selected")
+)
+
+func NewRegistry(program string, confiner *sandbox.Confiner, unconfinable error, alwaysJail bool) (*Registry, error) {
+	if program != "" {
+		if !filepath.IsAbs(program) {
+			return nil, errors.New("shell: provider must be an absolute executable path")
+		}
+		if _, err := exec.LookPath(program); err != nil {
+			return nil, fmt.Errorf("shell: locate provider: %w", err)
+		}
+	}
+	if (confiner == nil) == (unconfinable == nil) {
+		return nil, errors.New("shell: a confiner or the reason it is unavailable is required")
+	}
+	if program != "" && alwaysJail && confiner == nil {
+		return nil, fmt.Errorf("shell: confine every command: %w", unconfinable)
+	}
+	return &Registry{
+		epoch:        rand.Text(),
+		shells:       make(map[string]*Shell),
+		program:      program,
+		confiner:     confiner,
+		unconfinable: unconfinable,
+		alwaysJail:   alwaysJail,
+	}, nil
+}
+
+func (s *Registry) command(cwd, command string, isolated bool) (name string, args, env []string, err error) {
+	if s.program == "" {
+		return "", nil, nil, errShellUnavailable
+	}
+	if !s.alwaysJail && !isolated {
+		return s.program, []string{"-c", command}, nil, nil
+	}
+	if s.confiner == nil {
+		return "", nil, nil, fmt.Errorf("shell: confine isolated command: %w", s.unconfinable)
+	}
+	confined, err := s.confiner.Confine(cwd, s.program, []string{"-c", command})
+	if err != nil {
+		return "", nil, nil, err
+	}
+	return confined.Name, confined.Args, confined.Env, nil
+}
+
+type Shell struct {
+	id        string
+	retained  bool // guarded by the registry; only retained handles are externally addressable
+	cancel    context.CancelFunc
+	process   *shellProcessOwner
+	started   time.Time
+	sessionID string
+	cwd       string
+	command   string
+	done      chan struct{}
+
+	mu          sync.Mutex
+	log         *os.File
+	logPath     string
+	logBytes    int64
+	spoolBytes  *atomic.Int64
+	logReleased bool
+	outputErr   error
+	exit        session.ShellExit
+	cleanup     error
+}
+
+const noExitStatus = -1
+
+func (s *Registry) admitShellLocked(ctx context.Context, sh *Shell) error {
+	if s.closed {
+		return errShellsClosed
+	}
+	if cause := context.Cause(ctx); cause != nil {
+		return cause
+	}
+	if s.nextID == math.MaxUint64 {
+		return errShellIdentityExhausted
+	}
+	if len(s.shells) >= maxRetainedShells {
+		return errShellCapacity
+	}
+	log, logPath, err := openShellLog()
+	if err != nil {
+		return fmt.Errorf("shell: open output spool: %w", err)
+	}
+	sh.log, sh.logPath, sh.spoolBytes = log, logPath, &s.retainedBytes
+	s.nextID++
+	sh.id = "bg_" + s.epoch + "_" + strconv.FormatUint(s.nextID, 10)
+	return nil
+}
+
+// A leader that exited while a descendant held a copied pipe keeps its real
+// status; process-group cleanup owns the descendant.
+func exitStatus(cmd *exec.Cmd, err error) (string, int) {
+	if errors.Is(err, exec.ErrWaitDelay) && cmd.ProcessState != nil {
+		code := cmd.ProcessState.ExitCode()
+		return "exit " + strconv.Itoa(code), code
+	}
+	if err == nil {
+		return "exit 0", 0
+	}
+	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
+		return "exit " + strconv.Itoa(exitErr.ExitCode()), exitErr.ExitCode()
+	}
+	return err.Error(), noExitStatus
+}
+
+func (s *Registry) Launch(ctx context.Context, sessionID, cwd, command string, timeout time.Duration, isolated bool) (*Shell, error) {
+	if cause := context.Cause(ctx); cause != nil {
+		return nil, cause
+	}
+	if timeout < 0 {
+		return nil, errors.New("shell: negative execution timeout")
+	}
+	treeIdentity := ""
+	if cwd != "" {
+		resolved, resolveErr := filesystem.ResolvePath("", cwd)
+		if resolveErr != nil {
+			return nil, fmt.Errorf("shell: resolve working tree %q: %w", cwd, resolveErr)
+		}
+		treeIdentity = resolved
+	}
+	name, args, env, err := s.command(cwd, command, isolated)
+	if err != nil {
+		return nil, err
+	}
+	s.lifecycle.Lock()
+	defer s.lifecycle.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sh := &Shell{sessionID: sessionID, cwd: treeIdentity, command: command, done: make(chan struct{})}
+	if err := s.admitShellLocked(ctx, sh); err != nil {
+		return nil, err
+	}
+	base := context.WithoutCancel(ctx)
+	var (
+		runCtx context.Context
+		cancel context.CancelFunc
+	)
+	if timeout > 0 {
+		runCtx, cancel = context.WithTimeout(base, timeout)
+	} else {
+		runCtx, cancel = context.WithCancel(base)
+	}
+	cmd := exec.CommandContext(runCtx, name, args...)
+	cmd.Dir = cwd
+	cmd.Env = env
+	// On kill/timeout, force-close the pipes shortly after so the Wait goroutine
+	// (and thus Done) returns promptly even when a child the shell spawned still
+	// holds them — otherwise Wait blocks until that child exits.
+	cmd.WaitDelay = processWaitDelay
+	process := newShellProcessOwner(cmd)
+	sh.cancel, sh.process, sh.started = cancel, process, time.Now()
+	cmd.Stdout = sh
+	cmd.Stderr = sh
+
+	if err := cmd.Start(); err != nil {
+		cancel()
+		return nil, errors.Join(fmt.Errorf("shell: start command: %w", err), sh.releaseLog())
+	}
+	s.shells[sh.id] = sh
+	go func() {
+		err := cmd.Wait()
+		killed := runCtx.Err() != nil
+		cancel()
+		cleanupErr := process.stop()
+		info, code := exitStatus(cmd, err)
+		sh.finish(info, code, killed, cleanupErr)
+	}()
+	return sh, nil
+}
+
+func (s *Registry) Retain(sh *Shell) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.shells[sh.id] != sh {
+		return "", session.ErrShellNotFound
+	}
+	sh.retained = true
+	return sh.id, nil
+}
+
+// Collect observes the foreground result before the registry can expose its log
+// to another caller. Only output still needed after this read gets a handle.
+func (s *Registry) Collect(sh *Shell) (session.ShellOutput, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.shells[sh.id] != sh {
+		return session.ShellOutput{}, session.ErrShellNotFound
+	}
+	output, err := sh.read(0)
+	if output.Exit != nil && !output.HasMore && sh.cleanup == nil {
+		releaseErr := sh.releaseLog()
+		if releaseErr == nil {
+			delete(s.shells, sh.id)
+			output.ShellID = ""
+			return output, err
+		}
+		err = errors.Join(err, releaseErr)
+	}
+	sh.retained = true
+	return output, err
+}
+
+func (s *Registry) Retained(sessionID, id string) (*Shell, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.retainedLocked(sessionID, id)
+}
+
+func (s *Registry) retainedLocked(sessionID, id string) (*Shell, error) {
+	sh := s.shells[id]
+	if sh == nil || !sh.retained || sh.sessionID != sessionID {
+		return nil, fmt.Errorf("%w: %q", session.ErrShellNotFound, id)
+	}
+	return sh, nil
+}
+
+func (s *Registry) RetainedForSession(sessionID string) []session.Shell {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []session.Shell
+	for id, sh := range s.shells {
+		if sh.retained && sh.sessionID == sessionID {
+			out = append(out, session.Shell{ID: id, Command: sh.command, Directory: sh.cwd, StartedAt: sh.started.UTC(), Exit: sh.observedExit()})
+		}
+	}
+	slices.SortFunc(out, func(a, b session.Shell) int { return strings.Compare(a.ID, b.ID) })
+	return out
+}
+
+func (s *Registry) Stop(sessionID, id string) (bool, error) {
+	sh, err := s.Retained(sessionID, id)
+	if err != nil {
+		return false, err
+	}
+	return sh.RequestStop()
+}
+
+func (s *Registry) Read(sessionID, id string, offset int64) (session.ShellOutput, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sh, err := s.retainedLocked(sessionID, id)
+	if err != nil {
+		return session.ShellOutput{}, err
+	}
+	return sh.read(offset)
+}
+
+func (s *Registry) Release(sessionID, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sh, err := s.retainedLocked(sessionID, id)
+	if err != nil {
+		return err
+	}
+	if err := sh.release(); err != nil {
+		return err
+	}
+	delete(s.shells, id)
+	return nil
+}
+
+func (s *Registry) StopSession(sessionID string) error {
+	return s.stopMatching("for Session "+strconv.Quote(sessionID), func(sh *Shell) (bool, error) {
+		return sh.sessionID == sessionID, nil
+	})
+}
+
+// A destructive working-tree restore must not race a detached process that can
+// rewrite the restored files.
+func (s *Registry) StopWorkspace(root string) error {
+	if root == "" {
+		return errors.New("shell: workspace root is required")
+	}
+	physicalRoot, err := filesystem.ResolvePath("", root)
+	if err != nil {
+		return fmt.Errorf("shell: resolve workspace root %q: %w", root, err)
+	}
+	return s.stopMatching("for workspace "+strconv.Quote(root), func(sh *Shell) (bool, error) {
+		if sh.cwd == "" {
+			return false, nil
+		}
+		inside, err := filesystem.PathsOverlap(physicalRoot, sh.cwd)
+		if err != nil {
+			return false, fmt.Errorf("shell: compare workspace of %q: %w", sh.id, err)
+		}
+		return inside, nil
+	})
+}
+
+func (s *Registry) stopMatching(action string, matches func(*Shell) (bool, error)) error {
+	s.lifecycle.Lock()
+	defer s.lifecycle.Unlock()
+	s.mu.Lock()
+	selected := make(map[string]*Shell)
+	var errs []error
+	for id, sh := range s.shells {
+		match, err := matches(sh)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if match {
+			selected[id] = sh
+		}
+	}
+	s.mu.Unlock()
+	stopped, stopErr := stopDetachedShells(selected, action)
+	errs = append(errs, stopErr)
+	s.mu.Lock()
+	for _, id := range stopped {
+		delete(s.shells, id)
+	}
+	s.mu.Unlock()
+	return errors.Join(errs...)
+}
+
+func (s *Registry) Close() error {
+	s.closeOnce.Do(func() {
+		s.lifecycle.Lock()
+		defer s.lifecycle.Unlock()
+		s.mu.Lock()
+		s.closed = true
+		shells := maps.Clone(s.shells)
+		s.mu.Unlock()
+		stopped, err := stopDetachedShells(shells, "during shutdown")
+		s.mu.Lock()
+		for _, id := range stopped {
+			delete(s.shells, id)
+		}
+		s.closeErr = err
+		s.mu.Unlock()
+	})
+	return s.closeErr
+}
+
+func stopDetachedShells(shells map[string]*Shell, action string) ([]string, error) {
+	ids := slices.Sorted(maps.Keys(shells))
+	var errs []error
+	stopped := make([]string, 0, len(ids))
+	for _, id := range ids {
+		sh := shells[id]
+		if _, err := sh.RequestStop(); err != nil {
+			errs = append(errs, fmt.Errorf("shell: stop %s: %w", action, err))
+			continue
+		}
+		stopped = append(stopped, id)
+	}
+	released := make([]string, 0, len(stopped))
+	for _, id := range stopped {
+		sh := shells[id]
+		<-sh.done
+		if err := sh.release(); err != nil {
+			errs = append(errs, fmt.Errorf("shell: release %q %s: %w", id, action, err))
+			continue
+		}
+		released = append(released, id)
+	}
+	return released, errors.Join(errs...)
+}
+
+type shellProcessOwner struct {
+	command *exec.Cmd
+	once    sync.Once
+	err     error
+}
+
+func newShellProcessOwner(command *exec.Cmd) *shellProcessOwner {
+	procgroup.Prepare(command)
+	owner := &shellProcessOwner{command: command}
+	command.Cancel = owner.stop
+	return owner
+}
+
+func (s *shellProcessOwner) stop() error {
+	s.once.Do(func() {
+		s.err = procgroup.Stop(s.command)
+		if errors.Is(s.err, os.ErrProcessDone) {
+			s.err = nil
+		}
+	})
+	return s.err
+}
+
+func (s *Shell) finish(info string, code int, killed bool, cleanup error) {
+	s.mu.Lock()
+	s.exit = session.ShellExit{Info: info, Code: code, Killed: killed, Duration: time.Since(s.started)}
+	s.cleanup = cleanup
+	s.mu.Unlock()
+	close(s.done)
+}
+
+func (s *Shell) Done() <-chan struct{} { return s.done }
+
+func (s *Shell) RequestStop() (bool, error) {
+	if s.finished() {
+		return false, nil
+	}
+	s.cancel()
+	if err := s.process.stop(); err != nil {
+		return true, fmt.Errorf("shell: stop %q: %w", s.id, err)
+	}
+	return true, nil
+}
+
+func (s *Shell) finished() bool {
+	select {
+	case <-s.done:
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *Shell) observedExit() *session.ShellExit {
+	if !s.finished() {
+		return nil
+	}
+	return new(s.exit)
+}
+
+func (s *Shell) release() error {
+	if !s.finished() {
+		return session.ErrShellRunning
+	}
+	if s.cleanup != nil {
+		return s.cleanup
+	}
+	return s.releaseLog()
+}

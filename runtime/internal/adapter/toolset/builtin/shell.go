@@ -9,13 +9,12 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/duration"
-	"github.com/Tangerg/flame/packages/go-sdk/identity"
 
 	builtincontract "github.com/Tangerg/flame/packages/go-sdk/builtin"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
-	"github.com/Tangerg/flame/runtime/internal/infra/process/exec"
+	"github.com/Tangerg/flame/runtime/internal/infra/shell"
 	frame "github.com/Tangerg/frame/sdk/go"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/content"
@@ -66,10 +65,10 @@ func (s shellIDArgs) validate() error {
 }
 
 type commandTools struct {
-	shells *exec.Shells
+	shells *shell.Registry
 }
 
-func BuildShell(shells *exec.Shells) ([]toolcontract.Tool, error) {
+func BuildShell(shells *shell.Registry) ([]toolcontract.Tool, error) {
 	if shells == nil {
 		return nil, fmt.Errorf("%s: shells is nil", builtincontract.Shell)
 	}
@@ -105,7 +104,7 @@ func BuildShell(shells *exec.Shells) ([]toolcontract.Tool, error) {
 			Name:        string(builtincontract.StopShell),
 			Description: "Stop one background shell by the shell_id returned from shell.",
 		},
-		t.kill,
+		t.stop,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("%s: build stop_shell tool: %w", builtincontract.Shell, err)
@@ -128,16 +127,12 @@ func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments
 	if !attached {
 		return "", fmt.Errorf("%s: no attached Run workspace", builtincontract.Shell)
 	}
-	id, err := c.shells.Launch(ctx, executionctx.SessionID(ctx).String(), cwd, a.Command, a.TimeoutMillis.Duration(), executionctx.Isolated(ctx))
+	sh, err := c.shells.Launch(ctx, executionctx.SessionID(ctx).String(), cwd, a.Command, a.TimeoutMillis.Duration(), executionctx.Isolated(ctx))
 	if err != nil {
-		return "", err
-	}
-	sh, ok := c.shells.Get(executionctx.SessionID(ctx).String(), id)
-	if !ok {
-		return "", fmt.Errorf("%s: background shell %s vanished", builtincontract.Shell, id)
+		return "", pluginsdk.DefiniteToolFailure(err)
 	}
 	if a.RunInBackground {
-		return backgroundedJSON(id)
+		return c.background(sh)
 	}
 	after := builtincontract.ShellAutoBackgroundSeconds
 	if a.AutoBackgroundAfterSeconds != nil {
@@ -147,49 +142,32 @@ func (c *commandTools) run(ctx context.Context, a builtincontract.ShellArguments
 	defer timer.Stop()
 	select {
 	case <-sh.Done():
-		return c.completed(executionctx.SessionID(ctx), id, nil)
+		return c.collect(sh, nil)
 	case <-timer.C:
-		return backgroundedJSON(id)
+		return c.background(sh)
 	case <-ctx.Done():
-		return c.cancelForeground(ctx, id, sh)
+		return c.cancelForeground(ctx, sh)
 	}
 }
 
-func (c *commandTools) completed(sessionID identity.SessionID, id string, cause error) (string, error) {
-	output, readErr := c.shells.Read(sessionID.String(), id, 0)
-	if output.Exit == nil {
-		return "", errors.Join(cause, readErr, fmt.Errorf("%s: completion has no finished output", builtincontract.Shell))
-	}
-	if !output.HasMore {
-		if err := c.shells.Release(sessionID.String(), id); err != nil {
-			readErr = errors.Join(readErr, err)
-		} else {
-			output.ShellID = ""
-		}
+func (c *commandTools) collect(sh *shell.Shell, cause error) (string, error) {
+	output, readErr := c.shells.Collect(sh)
+	if errors.Is(readErr, session.ErrShellNotFound) {
+		return "", errors.Join(cause, readErr)
 	}
 	result, resultErr := shellOutputJSON(output)
 	return shellResult(result, errors.Join(cause, readErr, resultErr))
 }
 
-func (c *commandTools) cancelForeground(ctx context.Context, id string, sh *exec.Shell) (string, error) {
-	// The command may have finished in the same instant the Run was canceled;
-	// select picks a ready case at random, so check Done() before discarding a
-	// completed result the user can still use.
-	select {
-	case <-sh.Done():
-		return c.completed(executionctx.SessionID(ctx), id, nil)
-	default:
-		// Join cleanup before consuming the final output; a cleanup failure must
-		// leave its resource in the owner ledger for teardown.
-		if _, err := c.shells.Kill(executionctx.SessionID(ctx).String(), id); err != nil && !errors.Is(err, session.ErrShellNotFound) {
-			output, readErr := c.shells.Read(executionctx.SessionID(ctx).String(), id, 0)
-			result, resultErr := shellOutputJSON(output)
-			return shellResult(result, errors.Join(frame.ContextError(ctx),
-				fmt.Errorf("%s: stop canceled foreground command %q: %w", builtincontract.Shell, id, err), readErr, resultErr))
-		}
-		<-sh.Done()
-		return c.completed(executionctx.SessionID(ctx), id, frame.ContextError(ctx))
+func (c *commandTools) cancelForeground(ctx context.Context, sh *shell.Shell) (string, error) {
+	requested, err := sh.RequestStop()
+	if !requested {
+		return c.collect(sh, nil)
 	}
+	if err == nil {
+		<-sh.Done()
+	}
+	return c.collect(sh, errors.Join(frame.ContextError(ctx), err))
 }
 
 func (c *commandTools) output(ctx context.Context, a shellOutputArgs) (string, error) {
@@ -199,9 +177,9 @@ func (c *commandTools) output(ctx context.Context, a shellOutputArgs) (string, e
 	sessionID := executionctx.SessionID(ctx).String()
 	var waitErr error
 	if a.Wait {
-		sh, ok := c.shells.Get(sessionID, a.ShellID)
-		if !ok {
-			return "", pluginsdk.DefiniteToolFailure(session.ErrShellNotFound)
+		sh, err := c.shells.Retained(sessionID, a.ShellID)
+		if err != nil {
+			return "", pluginsdk.DefiniteToolFailure(err)
 		}
 		waitErr = waitForShell(ctx, sh, a.TimeoutMillis.Duration())
 	}
@@ -254,17 +232,17 @@ func shellResult(result string, cause error) (string, error) {
 	return "", callErr
 }
 
-func (c *commandTools) kill(ctx context.Context, a shellIDArgs) (string, error) {
+func (c *commandTools) stop(ctx context.Context, a shellIDArgs) (string, error) {
 	if err := a.validate(); err != nil {
 		return "", pluginsdk.DefiniteToolFailure(err)
 	}
-	running, err := c.shells.Kill(executionctx.SessionID(ctx).String(), a.ShellID)
+	requested, err := c.shells.Stop(executionctx.SessionID(ctx).String(), a.ShellID)
 	switch {
 	case errors.Is(err, session.ErrShellNotFound):
 		return "", pluginsdk.DefiniteToolFailure(err)
 	case err != nil:
-		return "", fmt.Errorf("%s: kill background shell %q: %w", builtincontract.Shell, a.ShellID, err)
-	case running:
+		return "", err
+	case requested:
 		return fmt.Sprintf("Stop requested for background shell %s. Read the retained output to confirm exit.", a.ShellID), nil
 	default:
 		return fmt.Sprintf("Background shell %s had already exited.", a.ShellID), nil
@@ -284,7 +262,11 @@ func (c *commandTools) release(ctx context.Context, a shellIDArgs) (string, erro
 	return fmt.Sprintf("Released finished shell %s.", a.ShellID), nil
 }
 
-func backgroundedJSON(id string) (string, error) {
+func (c *commandTools) background(sh *shell.Shell) (string, error) {
+	id, err := c.shells.Retain(sh)
+	if err != nil {
+		return "", err
+	}
 	b, err := json.Marshal(struct {
 		ShellID string          `json:"shell_id"`
 		Stdout  content.Content `json:"stdout"`
@@ -297,7 +279,7 @@ func backgroundedJSON(id string) (string, error) {
 	return string(b), nil
 }
 
-func waitForShell(ctx context.Context, sh *exec.Shell, timeout time.Duration) error {
+func waitForShell(ctx context.Context, sh *shell.Shell, timeout time.Duration) error {
 	var deadline <-chan time.Time
 	if timeout > 0 {
 		deadline = time.After(timeout)

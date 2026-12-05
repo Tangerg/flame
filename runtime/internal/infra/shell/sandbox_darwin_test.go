@@ -1,6 +1,6 @@
 //go:build darwin
 
-package exec
+package shell
 
 import (
 	"os"
@@ -18,23 +18,19 @@ func TestLaunchSandboxConfinesWrites(t *testing.T) {
 	outside := filepath.Join(t.TempDir(), "outside.txt")
 
 	confiner, err := sandbox.NewConfiner(t.TempDir(), nil)
-	shells, err := NewShells("/bin/zsh", confiner, err, true)
+	shells, err := NewRegistry("/bin/zsh", confiner, err, true)
 	if err != nil {
 		t.Fatalf("new shells: %v", err)
 	}
-	t.Cleanup(func() { _ = shells.KillAll() })
+	t.Cleanup(func() { _ = shells.Close() })
 
 	run := func(command string) session.ShellOutput {
-		id, launchErr := shells.Launch(t.Context(), "s1", workspace, command, 10*time.Second, false)
+		sh, launchErr := shells.Launch(t.Context(), "s1", workspace, command, 10*time.Second, false)
 		if launchErr != nil {
 			t.Fatalf("launch: %v", launchErr)
 		}
-		sh, ok := shells.Get("s1", id)
-		if !ok {
-			t.Fatal("launched shell vanished")
-		}
-		<-sh.Done()
-		output, readErr := shells.Read("s1", id, 0)
+		waitDone(t, sh)
+		output, readErr := shells.Collect(sh)
 		if readErr != nil || output.Exit == nil {
 			t.Fatalf("read finished shell: %+v (%v)", output, readErr)
 		}

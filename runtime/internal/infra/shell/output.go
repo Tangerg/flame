@@ -1,4 +1,4 @@
-package exec
+package shell
 
 import (
 	"errors"
@@ -52,10 +52,10 @@ func (s *Shell) Write(p []byte) (int, error) {
 		err = io.ErrShortWrite
 	}
 	if allowed < int64(len(p)) && err == nil {
-		err = errors.New("exec: shell output spool capacity reached; command stopped with retained output")
+		err = errors.New("shell: output spool capacity reached; command stopped with retained output")
 	}
 	if err != nil {
-		s.outputErr = fmt.Errorf("exec: record shell output: %w", err)
+		s.outputErr = fmt.Errorf("shell: record output: %w", err)
 		s.cancel()
 	}
 	return n, s.outputErr
@@ -70,7 +70,7 @@ func (s *Shell) read(offset int64) (session.ShellOutput, error) {
 	if s.log == nil || s.logReleased {
 		return session.ShellOutput{}, session.ErrShellNotFound
 	}
-	output := session.ShellOutput{Dropped: s.outputErr != nil, Offset: offset, Exit: s.observedExit()}
+	output := session.ShellOutput{ShellID: s.id, Dropped: s.outputErr != nil, Offset: offset, Exit: s.observedExit()}
 	data := make([]byte, min(maxOutputPageBytes, s.logBytes-offset))
 	var readErr error
 	if len(data) > 0 {

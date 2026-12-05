@@ -20,7 +20,7 @@ const (
 type sessionShells interface {
 	RetainedForSession(string) []session.Shell
 	Read(sessionID, shellID string, offset int64) (session.ShellOutput, error)
-	Kill(sessionID, shellID string) (bool, error)
+	Stop(sessionID, shellID string) (bool, error)
 	Release(sessionID, shellID string) error
 }
 
@@ -92,7 +92,7 @@ func (s *Handler) StopSessionShell(ctx context.Context, in protocol.SessionShell
 	if err != nil {
 		return err
 	}
-	_, err = s.sessionShells.Kill(sessionID.String(), in.ShellID)
+	_, err = s.sessionShells.Stop(sessionID.String(), in.ShellID)
 	return wireShellError(err)
 }
 
