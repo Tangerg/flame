@@ -7,7 +7,7 @@ const styles = stylex.create({
   row: {
     display: "grid",
     gridTemplateColumns: {
-      default: "minmax(0, 1fr) auto",
+      default: "var(--setting-row-columns, minmax(0, 1fr) auto)",
       "@container (max-width: 35rem)": "minmax(0, 1fr)",
     },
     columnGap: layout.sectionGap,
@@ -25,7 +25,10 @@ const styles = stylex.create({
   control: {
     minWidth: 0,
     maxWidth: "100%",
-    justifySelf: { default: "end", "@container (max-width: 35rem)": "stretch" },
+    justifySelf: {
+      default: "var(--setting-row-control-align, end)",
+      "@container (max-width: 35rem)": "stretch",
+    },
   },
 });
 

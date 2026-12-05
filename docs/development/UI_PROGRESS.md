@@ -8,6 +8,23 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Appearance values share a nearby leading edge (2026-12-05)
+
+Dark UI audit F19 reproduced in the production settings: at 1440 px the
+theme and interface font values started 628 px from their labels; the
+interface size started 756 px away. Appearance now gives its rows one
+bounded label column and a leading-aligned control column. Labels can
+wrap, and the existing container breakpoint still stacks fields below
+their labels. Other settings panes retain their previous alignment.
+
+Chromium measured a shared 280 px gap at 1440 px, including in Chinese
+at interface size 18. At 490 px the controls stacked without horizontal
+overflow; changing the interface size and dismissing its list with
+Escape kept keyboard focus. Signed Wails against the isolated Runtime
+showed the same alignment at size 18 with the Chinese locale. Web
+typecheck, bootstrap, production bundle and module boundary checks
+passed. Compact category navigation (F20) is a separate issue.
+
 ## Runtime authentication is not an outage (2026-12-05)
 
 A fresh Browser or Wails client to a running Runtime showed the same startup
