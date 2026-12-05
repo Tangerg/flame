@@ -22,4 +22,7 @@ export const ja: Record<string, string> = {
   "data.empty": "表示するデータがありません",
   "data.missing": "値なし",
   "slider.label": "パラメーター値",
+  "slider.exact": "正確な値：{{label}}",
+  "slider.invalid.range": "{{min}} から {{max}} までの数値を入力してください。",
+  "slider.invalid.step": "スライダーの刻みに合う数値を入力してください。",
 };

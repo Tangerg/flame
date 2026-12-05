@@ -22,4 +22,7 @@ export const fr: Record<string, string> = {
   "data.empty": "Aucune donnée à afficher",
   "data.missing": "Aucune valeur",
   "slider.label": "Valeur du paramètre",
+  "slider.exact": "Valeur exacte : {{label}}",
+  "slider.invalid.range": "Saisissez un nombre entre {{min}} et {{max}}.",
+  "slider.invalid.step": "Saisissez une valeur qui respecte le pas du curseur.",
 };

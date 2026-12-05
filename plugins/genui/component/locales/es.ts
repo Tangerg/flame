@@ -22,4 +22,7 @@ export const es: Record<string, string> = {
   "data.empty": "No hay datos para mostrar",
   "data.missing": "Sin valor",
   "slider.label": "Valor del parámetro",
+  "slider.exact": "Valor exacto: {{label}}",
+  "slider.invalid.range": "Introduce un número de {{min}} a {{max}}.",
+  "slider.invalid.step": "Introduce un valor que coincida con los incrementos del control.",
 };

@@ -21,4 +21,7 @@ export const zhTW: Record<string, string> = {
   "data.empty": "暫無資料",
   "data.missing": "無值",
   "slider.label": "參數值",
+  "slider.exact": "精確數值：{{label}}",
+  "slider.invalid.range": "請輸入 {{min}} 到 {{max}} 之間的數值。",
+  "slider.invalid.step": "請輸入符合滑桿間距的數值。",
 };

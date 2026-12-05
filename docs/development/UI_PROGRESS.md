@@ -8,6 +8,25 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Generated sliders accept exact numbers without a second draft (2026-12-06)
+
+Dark UI audit F29 reproduced with an actual DeepSeek-generated and
+Runtime-admitted A2UI card, not the Lab. The slider had 20,001 possible
+values but its adjacent number could not be edited. The track and
+number field now share the same native bounds and step and write the
+same A2UI draft. Invalid typing stays outside that draft, prevents
+activation against a stale number, and can be canceled with Escape.
+Bound collection readers observe their original data signal rather than
+a shallow binding snapshot that could miss nested edits.
+
+At 1280 and 390 px Chromium verified both endpoints, a rejected
+20,001, pointer entry and keyboard typing of 12,501. The slider and
+chart showed the same number. The actual Runtime recorded one followup
+with costBasisPoints=12501 and DeepSeek returned EXACT-COST-12501.
+Signed Wails exposed the Chinese exact input and the matching chart and
+slider values. Web typecheck, first-party resource and module checks,
+and Runtime packaging passed.
+
 ## The panel catalog distinguishes purposes and keeps open panels first (2026-12-06)
 
 Dark UI audit F28 was checked against installed packages. The real

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { A2uiSurface, type ReactCatalogComponent } from "@a2ui/react";
 import {
   STRICT_VALIDATION,
@@ -164,16 +164,31 @@ function CapturedDocument({
     };
   }, [entry, controller]);
   return (
-    <CatalogDisplay value={{ controller, t }}>
-      <DocumentBody>
-        <RecordGroup aria-label={entry.presentation.snapshot().title}>
-          <RecordTitle>{entry.presentation.snapshot().title}</RecordTitle>
-          <InteractionFeedback controller={controller} t={t} />
-          {entry.surfaces.map((surface) => (
-            <A2uiSurface key={surface.id} surface={surface} />
-          ))}
-        </RecordGroup>
-      </DocumentBody>
+    <DocumentBody>
+      <RecordGroup aria-label={entry.presentation.snapshot().title}>
+        <RecordTitle>{entry.presentation.snapshot().title}</RecordTitle>
+        <InteractionFeedback controller={controller} t={t} />
+        {entry.surfaces.map((surface) => (
+          <DisplaySurface key={surface.id} surface={surface} controller={controller} t={t} />
+        ))}
+      </RecordGroup>
+    </DocumentBody>
+  );
+}
+
+function DisplaySurface({
+  surface,
+  controller,
+  t,
+}: {
+  surface: SurfaceModel<ReactCatalogComponent>;
+  controller: InteractionController;
+  t: Translate;
+}) {
+  const [exactInputs] = useState(() => new Set<HTMLInputElement>());
+  return (
+    <CatalogDisplay value={{ controller, t, exactInputs }}>
+      <A2uiSurface surface={surface} />
     </CatalogDisplay>
   );
 }

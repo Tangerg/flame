@@ -22,4 +22,7 @@ export const en: Record<string, string> = {
   "data.empty": "No data to display",
   "data.missing": "No value",
   "slider.label": "Parameter value",
+  "slider.exact": "Exact value: {{label}}",
+  "slider.invalid.range": "Enter a number from {{min}} to {{max}}.",
+  "slider.invalid.step": "Enter a value on one of the slider’s increments.",
 };

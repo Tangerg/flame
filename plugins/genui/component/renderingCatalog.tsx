@@ -3,21 +3,31 @@ import ReactMarkdown from "react-markdown";
 import {
   Fragment,
   createContext,
+  useCallback,
   useContext,
   useId,
+  useMemo,
   useState,
   useSyncExternalStore,
 } from "react";
 import {
   createComponentImplementation,
+  useSignalValue,
   type ReactCatalogComponent,
 } from "@a2ui/react";
-import { type ComponentApi, type ResolvedChildRef } from "@a2ui/web_core";
+import {
+  type ComponentApi,
+  type ComponentContext as A2uiContext,
+  type ResolvedChildRef,
+} from "@a2ui/web_core";
+import { DataBindingSchema } from "@a2ui/web_core/v1_0";
 import { type Translate } from "@flame/component-sdk";
 import {
   Button,
   Checkbox,
   FormField,
+  FormGroup,
+  isImeKey,
   Metadata,
   ModalDialog,
   RecordBody,
@@ -33,6 +43,7 @@ import { BarChart, DataTable, dataRecords } from "./dataViews";
 
 export const CatalogDisplay = createContext<{
   controller: InteractionController;
+  exactInputs: Set<HTMLInputElement>;
   t: Translate;
 } | null>(null);
 function useDisplay() {
@@ -127,6 +138,34 @@ function createReactCatalog<Components extends Record<string, ComponentApi>>(
   return createCatalog(implementations);
 }
 
+type RenderRows = (rows: ReturnType<typeof dataRecords>) => React.ReactNode;
+
+function DirectRows({
+  data,
+  path,
+  render,
+}: {
+  data: A2uiContext["dataContext"];
+  path: string;
+  render: RenderRows;
+}) {
+  // A nested draft write may mutate a record shared by two binding snapshots.
+  // The data signal still publishes the collection change even when those snapshots compare equal.
+  const signal = useMemo(() => data.resolveSignal({ "@path": path }), [data, path]);
+  return render(dataRecords(useSignalValue(signal)));
+}
+
+function displayRows(context: A2uiContext, resolved: unknown, render: RenderRows) {
+  const binding = DataBindingSchema.safeParse(context.componentModel.properties.rows);
+  if (binding.success) {
+    const path = binding.data["@path"] ?? binding.data.path;
+    if (path !== undefined) {
+      return <DirectRows data={context.dataContext} path={path} render={render} />;
+    }
+  }
+  return render(dataRecords(resolved));
+}
+
 export const displayCatalog = createReactCatalog(trustedComponentApis, {
   text: ({ props }) => (
     <span
@@ -219,7 +258,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
     />
   ),
   button: ({ props, buildChild }) => {
-    const { controller } = useDisplay();
+    const { controller, exactInputs } = useDisplay();
     return (
       <Button
         variant={
@@ -232,6 +271,16 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
         disabled={controller.blocked || props.isValid === false}
         style={{ flexGrow: props.weight }}
         onClick={() => {
+          for (const input of exactInputs) {
+            if (
+              !input.validity.valid &&
+              input.getClientRects().length &&
+              !input.closest("[inert], [aria-hidden=true]")
+            ) {
+              input.reportValidity();
+              return;
+            }
+          }
           void props.action();
         }}
       >
@@ -326,45 +375,107 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
     );
   },
   slider: ({ props }) => {
-    const { t } = useDisplay();
+    const { exactInputs, t } = useDisplay();
     const id = useId();
     const min = props.min ?? 0;
     const value = props.value ?? min;
+    const step = props.steps ? (props.max - min) / props.steps : "any";
     const label = props.label === undefined ? t("slider.label") : text(props.label);
+    const [edit, setEdit] = useState<{ text: string; error?: "range" | "step" }>();
+    const register = useCallback(
+      (input: HTMLInputElement | null) => {
+        if (!input) return;
+        exactInputs.add(input);
+        return () => {
+          exactInputs.delete(input);
+        };
+      },
+      [exactInputs],
+    );
+    const apply = (input: HTMLInputElement) => {
+      if (!input.validity.valid || !Number.isFinite(input.valueAsNumber)) return false;
+      props.setValue(input.valueAsNumber);
+      setEdit(undefined);
+      return true;
+    };
+    const issue = (input: HTMLInputElement) =>
+      input.validity.stepMismatch ? "step" : "range";
+    const revealError = (input: HTMLInputElement) => {
+      if (!input.validity.valid) setEdit({ text: input.value, error: issue(input) });
+    };
+    const invalid = props.isValid === false;
+    const errors = props.validationErrors ?? [];
+    const describedBy = [
+      errors.length ? id : undefined,
+      edit?.error ? `${id}-exact` : undefined,
+    ].filter(Boolean).join(" ") || undefined;
     return (
       <div style={{ ...fieldLayout, maxWidth: "24rem" }}>
-        <FormField label={label}>
-          <span
+        <FormGroup label={label}>
+          <div
             style={{
               display: "grid",
-              gridTemplateColumns: "minmax(0, 1fr) max-content",
+              gridTemplateColumns: "minmax(0, 1fr) minmax(0, min(40%, 8em))",
               gap: token.space.s2,
               alignItems: "center",
             }}
           >
             <input
               type="range"
+              aria-label={label}
               min={min}
               max={props.max}
-              step={props.steps ? (props.max - min) / props.steps : "any"}
+              step={step}
               value={value}
-              aria-invalid={props.isValid === false}
-              aria-describedby={props.validationErrors?.length ? id : undefined}
+              aria-invalid={invalid || undefined}
+              aria-describedby={errors.length ? id : undefined}
               style={{ width: "100%", margin: 0, accentColor: token.color.accent }}
-              onChange={(event) => props.setValue(event.currentTarget.valueAsNumber)}
+              onChange={(event) => apply(event.currentTarget)}
             />
-            <span aria-hidden="true" style={{ fontVariantNumeric: "tabular-nums" }}>
-              {value}
-            </span>
-          </span>
-        </FormField>
-        <FieldErrors id={id} errors={props.validationErrors} />
+            <TextField
+              ref={register}
+              type="number"
+              size="sm"
+              aria-label={t("slider.exact", { label })}
+              aria-describedby={describedBy}
+              invalid={invalid || edit?.error !== undefined}
+              min={min}
+              max={props.max}
+              step={step}
+              required
+              value={edit?.text ?? value}
+              style={{ width: "100%", textAlign: "end" }}
+              onChange={(event) => {
+                const input = event.currentTarget;
+                if (apply(input)) return;
+                const text = input.value;
+                const error = issue(input);
+                setEdit((previous) => ({ text, error: previous?.error && error }));
+              }}
+              onBlur={(event) => revealError(event.currentTarget)}
+              onInvalid={(event) => revealError(event.currentTarget)}
+              onKeyDown={(event) => {
+                if (!edit || event.key !== "Escape" || isImeKey(event.nativeEvent)) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setEdit(undefined);
+              }}
+            />
+          </div>
+        </FormGroup>
+        <FieldErrors id={id} errors={errors} />
+        {edit?.error && (
+          <FieldErrors
+            id={`${id}-exact`}
+            errors={[t(`slider.invalid.${edit.error}`, { min, max: props.max })]}
+          />
+        )}
       </div>
     );
   },
-  dataTable: ({ props }) => {
+  dataTable: ({ props, context }) => {
     const { t } = useDisplay();
-    return (
+    return displayRows(context, props.rows, (rows) => (
       <DataTable
         label={text(props.label)}
         columns={props.columns.map(({ field, label, kind }) => ({
@@ -372,23 +483,23 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
           label: text(label),
           kind,
         }))}
-        rows={dataRecords(props.rows)}
+        rows={rows}
         empty={t("data.empty")}
         missing={t("data.missing")}
       />
-    );
+    ));
   },
-  barChart: ({ props }) => {
+  barChart: ({ props, context }) => {
     const { t } = useDisplay();
-    return (
+    return displayRows(context, props.rows, (rows) => (
       <BarChart
         label={text(props.label)}
         categoryField={props.categoryField}
         valueField={props.valueField}
-        rows={dataRecords(props.rows)}
+        rows={rows}
         empty={t("data.empty")}
       />
-    );
+    ));
   },
   evidence: ({ props, buildChild }) => (
     <RecordGroup>

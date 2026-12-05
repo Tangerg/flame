@@ -22,4 +22,7 @@ export const ko: Record<string, string> = {
   "data.empty": "표시할 데이터가 없습니다",
   "data.missing": "값 없음",
   "slider.label": "매개변수 값",
+  "slider.exact": "정확한 값: {{label}}",
+  "slider.invalid.range": "{{min}}에서 {{max}} 사이의 숫자를 입력하세요.",
+  "slider.invalid.step": "슬라이더의 간격에 맞는 값을 입력하세요.",
 };

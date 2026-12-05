@@ -22,4 +22,7 @@ export const de: Record<string, string> = {
   "data.empty": "Keine Daten zur Anzeige",
   "data.missing": "Kein Wert",
   "slider.label": "Parameterwert",
+  "slider.exact": "Genauer Wert: {{label}}",
+  "slider.invalid.range": "Gib eine Zahl von {{min}} bis {{max}} ein.",
+  "slider.invalid.step": "Gib einen Wert in der Schrittweite des Schiebereglers ein.",
 };

@@ -22,4 +22,7 @@ export const zh: Record<string, string> = {
   "data.empty": "暂无数据",
   "data.missing": "无值",
   "slider.label": "参数值",
+  "slider.exact": "精确数值：{{label}}",
+  "slider.invalid.range": "请输入 {{min}} 到 {{max}} 之间的数值。",
+  "slider.invalid.step": "请输入与滑杆步长匹配的数值。",
 };

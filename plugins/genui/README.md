@@ -38,6 +38,12 @@ strings. A field's current native value and validation state are projected from
 the A2UI model. Remote presentation messages cannot overwrite an edited draft.
 Closing a trusted Dialog returns to its opener and keeps the surface's draft
 values available when the same dialog is reopened.
+A Slider offers both its native track and an exact number field. Both use the
+same bounds, steps and numeric draft binding; invalid typed text stays local
+and blocks actions on the visible surface until corrected or canceled. Bound
+chart and table rows observe the data model's collection signal so a nested
+draft edit stays visible even when a renderer binding retains the same row
+objects.
 
 ## Captured actions
 
