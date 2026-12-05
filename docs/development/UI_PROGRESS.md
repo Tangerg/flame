@@ -8,6 +8,23 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Narrow toolbars keep the session title readable (2026-12-06)
+
+The browser positions the sidebar control at the reading gutter. The
+conversation toolbar uses its pane width to place the workspace breadcrumb
+and review actions. A narrow pane gives the session title up to two lines
+and places worktree actions below it.
+
+At 390 px, Mesurer measured 258 px for a title that previously had 29 px.
+The complete title also fit across two lines at 320 px. A clean worktree
+used one toolbar row. Keyboard review opened the real changes and restored
+focus and the Composer draft. Opening and closing the full-width workspace
+also preserved the draft. The configured DeepSeek Runtime showed the full
+running label and posted the reply. Signed Wails kept its native controls
+aligned with the toolbar and opened real changes from a narrow split, with
+focus returning to Review. The 94 Web contract tests, typecheck, source
+boundaries, presentation projections and signed desktop build passed.
+
 ## A sent reply comes into view (2026-12-06)
 
 In a real DeepSeek conversation, Enter from the top of the history

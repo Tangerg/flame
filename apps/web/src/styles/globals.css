@@ -278,6 +278,7 @@ html.theme-dark {
   --color-media-scrim: rgb(0 0 0 / 0.55);
   --color-media-preview: rgb(0 0 0 / 0.9);
   --color-on-media: #ffffff;
+  --window-sidebar-start: max(var(--reading-gutter), var(--window-controls-gutter));
   --window-sidebar-control-span: calc(var(--control-height-sm) + var(--spacing) * 2.5);
   --dock-control-span: calc(var(--control-height-sm) + var(--spacing) * 2.5);
   --dock-tab-inset: calc(var(--spacing) * 2);
@@ -366,7 +367,7 @@ body:has([data-slot="notification-toast"])
 .agent-window-sidebar-control {
   position: absolute;
   inset-block-start: 0;
-  inset-inline-start: var(--window-controls-gutter);
+  inset-inline-start: var(--window-sidebar-start);
   z-index: var(--layer-chrome-control);
   display: flex;
   height: calc(var(--window-controls-centre) * 2);
@@ -741,9 +742,37 @@ body:has([data-slot="notification-toast"])
 .agent-shell:is([data-sidebar="collapsed"], [data-sidebar="compact"])
   .agent-surface-header[data-window-corner] {
   padding-inline-start: calc(
-    var(--window-controls-gutter) + var(--window-sidebar-control-span) - var(--island-inset, 0px)
+    var(--window-sidebar-start) + var(--window-sidebar-control-span) - var(--island-inset, 0px)
   );
 }
+
+.agent-conversation-header > [data-slot="chat.header.meta"] {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: inherit;
+}
+
+.agent-conversation-header > [data-slot="chat.header.meta"]:empty {
+  display: none;
+}
+
+@container conversation (max-width: 480px) {
+  .agent-conversation-header {
+    height: auto;
+    min-height: var(--surface-header-height);
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    row-gap: var(--spacing);
+    padding-block: var(--spacing);
+  }
+
+  .agent-conversation-header > [data-slot="chat.header.meta"] {
+    flex-wrap: wrap;
+  }
+}
+
 .agent-dock-row {
   position: relative;
 }

@@ -20,14 +20,14 @@ const si = stylex.create({
     gap: { default: space.s2, "@container conversation (max-width: 640px)": 0 },
   },
   cwd: {
-    display: { default: "none", "@media (min-width: 1024px)": "inline" },
+    display: { default: "none", "@container conversation (min-width: 740px)": "inline" },
     minWidth: 0,
     maxWidth: "160px",
     flexShrink: 1,
     color: color.fgFaint,
   },
   sep: {
-    display: { default: "none", "@media (min-width: 1024px)": "inline" },
+    display: { default: "none", "@container conversation (min-width: 740px)": "inline" },
     flexShrink: 0,
     color: color.fgFaint,
   },
@@ -45,6 +45,13 @@ const si = stylex.create({
     margin: 0,
     minWidth: 0,
     maxWidth: "420px",
+    display: "-webkit-box",
+    WebkitBoxOrient: "vertical",
+    WebkitLineClamp: { default: 1, "@container conversation (max-width: 480px)": 2 },
+    overflow: "hidden",
+    overflowWrap: "anywhere",
+    textOverflow: "ellipsis",
+    whiteSpace: { default: "nowrap", "@container conversation (max-width: 480px)": "normal" },
     fontWeight: weight.medium,
     color: color.fg,
   },
@@ -198,7 +205,7 @@ function SessionHeading({ title }: { title: string }) {
   const clipped = useClampedText(heading, title);
   return (
     <Tooltip label={title} disabled={!clipped} side="bottom">
-      <h1 ref={heading} className={stylex.props(si.title, vocab.truncate, typeStep.uiMd).className}>
+      <h1 ref={heading} className={stylex.props(si.title, typeStep.uiMd).className}>
         {title}
       </h1>
     </Tooltip>

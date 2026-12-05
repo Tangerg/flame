@@ -344,8 +344,8 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   header widens its leading inset to clear the macOS traffic lights.
 - **One visible collapse control.** Expanded, the toggle lives in the drawer's
   46px header after the traffic-light gutter; collapsed, ownership moves to the
-  content header. Keyboard focus follows that handoff instead of falling onto the
-  document.
+  content header. The browser uses the reading gutter for the toggle. The header
+  and toggle share the same inset, and keyboard focus follows the toggle.
 - The resize rail is a focusable vertical separator: pointer movement writes only
   `--sidebar-width`, pointer release commits once, and Arrow/Home/End provide the
   same bounded resize path for keyboard users.
@@ -360,6 +360,10 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 
 ### Chat measure
 
+- The conversation toolbar shows the workspace breadcrumb when its own pane is
+  at least 740px wide. At 480px or less, the session title can use two lines and
+  worktree actions move to a separate row. The row takes space when an action
+  is available.
 - Message stream + composer both cap at **`--content-max`**, centered between the
   rails, with a `--reading-gutter` inset.
 - Paragraphs, lists and quotations cap their reading measure at `65ch` within

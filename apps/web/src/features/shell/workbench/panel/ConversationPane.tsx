@@ -27,7 +27,7 @@ function ConversationContent({ ready, sessionId }: { ready: boolean; sessionId: 
   const session = useActiveSession();
   return (
     <>
-      <AgentSurfaceHeader corner="window">
+      <AgentSurfaceHeader corner="window" className="agent-conversation-header">
         {ready && (
           <>
             <SessionIdentity
@@ -36,7 +36,7 @@ function ConversationContent({ ready, sessionId }: { ready: boolean; sessionId: 
               workspacePath={session?.workspace.path}
               detail={<RunStatusPill />}
             />
-            <Slot name="chat.header.meta" />
+            <Slot name="chat.header.meta" wrapper />
           </>
         )}
       </AgentSurfaceHeader>

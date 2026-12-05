@@ -25,7 +25,7 @@ export function createBrowserHost(): ClientHost {
       downloadBlob(filename, new Blob([new Uint8Array(bytes)], { type: mime }));
       return "requested";
     },
-    windowChrome: async () => null,
+    windowChrome: async () => ({ controlsCentreY: 0, controlsInlineEnd: 0 }),
     async revealWindow() {
       window.focus();
     },
