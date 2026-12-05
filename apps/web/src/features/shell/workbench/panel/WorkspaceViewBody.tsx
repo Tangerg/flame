@@ -29,6 +29,7 @@ interface Props {
   loading?: boolean;
   title: string;
   presentation: "dock" | "main";
+  insetFocusEdge?: boolean;
   ref?: Ref<HTMLDivElement>;
 }
 
@@ -39,13 +40,15 @@ const styles = stylex.create({
     flexDirection: "column",
     minWidth: 0,
     minHeight: 0,
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    userSelect: "text",
+  },
+  insetFocusEdge: {
     // Clip scrolling content before the reserved inset focus perimeter.
     borderWidth: edge.focusInset,
     borderStyle: "solid",
     borderColor: "transparent",
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-    userSelect: "text",
   },
   dockConnection: {
     margin: 0,
@@ -88,6 +91,7 @@ export function WorkspaceViewBody({
   loading,
   title,
   presentation,
+  insetFocusEdge = true,
   ref,
 }: Props) {
   const t = useT();
@@ -118,7 +122,7 @@ export function WorkspaceViewBody({
       tabIndex={presentation === "dock" ? 0 : (scroll.tabIndex ?? -1)}
       data-focus-inset=""
       data-slot="workspace-view-body"
-      {...stylex.props(styles.viewport)}
+      {...stylex.props(styles.viewport, insetFocusEdge && styles.insetFocusEdge)}
     >
       <PluginBoundary plugin={`workspace:${viewId}`} label={title}>
         <Suspense fallback={waiting}>

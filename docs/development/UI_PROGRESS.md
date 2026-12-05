@@ -8,6 +8,22 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Settings joins its window divider (2026-12-06)
+
+The reported light-mode screenshot showed four device pixels between
+the window divider and the start of the Settings navigation rail.
+Mesurer measured a two-CSS-pixel inset around the rail in the running
+Workbench. The Settings body now fills its window frame. Its navigation
+rail and internal seam meet the header divider, and the category and
+content scroll regions keep their own focus treatment.
+
+Chromium measured zero separation in both themes at 1280 px and at the
+compact header at 390 px. The search text kept its original inset from
+the rail, its focus outline remained visible, and Back reached the
+compact list. Signed Wails in Chinese light mode painted the rail on
+the device pixel immediately below the divider. Web typecheck, source
+boundaries and the signed Desktop package passed.
+
 ## Enter sends the Composer draft (2026-12-06)
 
 In the live Workbench, Enter inserted a line break and issued zero Run

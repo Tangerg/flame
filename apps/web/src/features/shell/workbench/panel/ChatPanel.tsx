@@ -432,6 +432,7 @@ export function ChatPanel({ ref }: Props) {
                   component={viewsById.get(WORKSPACE_SETTINGS_VIEW)?.component}
                   title={t("settings.title")}
                   presentation="main"
+                  insetFocusEdge={false}
                 />
               </PanelHost>
             </AgentContextDock>
