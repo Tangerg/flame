@@ -735,6 +735,8 @@
   "tool.done.read": "读取",
   "tool.doing.applyPatch": "正在应用补丁",
   "tool.done.applyPatch": "应用补丁",
+  "tool.done.changedPath": "已更改",
+  "tool.done.changedFiles_other": "已更改 {{count}} 个文件",
   "tool.doing.grep": "正在搜索",
   "tool.done.grep": "搜索",
   "tool.doing.glob": "正在查找文件",

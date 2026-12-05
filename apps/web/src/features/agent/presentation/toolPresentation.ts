@@ -27,7 +27,21 @@ const TOOL_DETAIL_KEYS: ReadonlyArray<{ key: string; kind: ToolDetail["kind"] }>
   { key: "url", kind: "machine" },
 ];
 
+function appliedPatchChanges(tool: ToolCall) {
+  return tool.status === "ok" && builtinToolName(tool) === "apply_patch" ? tool.changes : undefined;
+}
+
 export function toolIntent(t: Translate, tool: ToolCall): ToolIntent {
+  const changes = appliedPatchChanges(tool);
+  const count = changes?.length ?? 0;
+  if (count > 1)
+    return { label: { kind: "prose", value: t("tool.done.changedFiles", { count }) } };
+  const file = changes?.[0];
+  if (file)
+    return {
+      label: { kind: "prose", value: t("tool.done.changedPath") },
+      detail: { kind: "path", value: file.path },
+    };
   const labelKey = toolVerbId(tool.name);
   const tense = tool.status === "running" ? "doing" : tool.status === "ok" ? "done" : "action";
   // A tool outside the built-in vocabulary names itself; the host has no verb
@@ -49,7 +63,7 @@ export function toolIntent(t: Translate, tool: ToolCall): ToolIntent {
 
 export function toolMetaItems(t: Translate, tool: ToolCall): ToolMetaItem[] {
   const items: ToolMetaItem[] = [];
-  if (tool.files != null) {
+  if (tool.files != null && (appliedPatchChanges(tool)?.length ?? 0) <= 1) {
     items.push({ id: "files", label: t("tool.meta.files", { count: tool.files }), tone: "muted" });
   }
   if (tool.hits != null) {

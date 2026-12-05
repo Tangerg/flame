@@ -735,6 +735,8 @@
   "tool.done.read": "読み取り",
   "tool.doing.applyPatch": "パッチを適用中",
   "tool.done.applyPatch": "パッチを適用",
+  "tool.done.changedPath": "変更",
+  "tool.done.changedFiles_other": "{{count}} 個のファイルを変更",
   "tool.doing.grep": "検索中",
   "tool.done.grep": "検索",
   "tool.doing.glob": "ファイルを検索中",

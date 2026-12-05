@@ -735,6 +735,8 @@
   "tool.done.read": "讀取",
   "tool.doing.applyPatch": "正在套用修補",
   "tool.done.applyPatch": "套用修補",
+  "tool.done.changedPath": "已變更",
+  "tool.done.changedFiles_other": "已變更 {{count}} 個檔案",
   "tool.doing.grep": "正在搜尋",
   "tool.done.grep": "搜尋",
   "tool.doing.glob": "正在尋找檔案",

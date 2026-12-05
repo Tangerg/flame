@@ -735,6 +735,8 @@
   "tool.done.read": "읽음",
   "tool.doing.applyPatch": "패치 적용 중",
   "tool.done.applyPatch": "패치 적용",
+  "tool.done.changedPath": "변경함",
+  "tool.done.changedFiles_other": "파일 {{count}}개 변경",
   "tool.doing.grep": "검색 중",
   "tool.done.grep": "검색함",
   "tool.doing.glob": "파일 찾는 중",

@@ -8,6 +8,26 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Successful patch rows lead with what changed (2026-12-05)
+
+Dark UI audit F11 was rechecked with real DeepSeek work in a scratch Git
+repository. The single-file rows already named alpha.md and echo.md
+after the generic action, and the three-file row put its count in the
+trailing metadata. A successful built-in patch now leads with its
+confirmed path or a single “Changed 3 files” title. Both use the
+validated change receipt; no filenames are inferred from patch text.
+When there is no accepted change receipt, the tool action and its
+failure or denial status remain unchanged.
+
+Chromium recovered three successful patches, a preflight denial, and a
+real hunk mismatch from the Runtime transcript. The mismatch still
+named its attempted file in the collapsed error line. Expanding the
+three-file result by keyboard kept focus and listed beta.md, gamma.md
+and delta.md; signed Wails observed the same list and the single-file
+label. The working tree changed only the five accepted files. Web
+typecheck, all eight locale catalogs, bootstrap, production bundle and
+Web feature boundaries passed.
+
 ## Settings search can focus a registered control (2026-12-05)
 
 Dark UI audit F18 reproduced in Chinese: an exact search for the visible
