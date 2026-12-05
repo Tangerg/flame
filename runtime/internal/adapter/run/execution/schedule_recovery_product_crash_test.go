@@ -523,8 +523,8 @@ type createToolItem struct {
 func createToolItems(items []transcript.Item) []createToolItem {
 	var created []createToolItem
 	for _, item := range items {
-		if invocation, ok := testsupport.ToolInvocationOf(item); ok && invocation.Name == "schedules_create_schedule" {
-			created = append(created, createToolItem{item: item, invocation: invocation})
+		if call, ok := item.ToolCall(); ok && call.Invocation.Name == "schedules_create_schedule" {
+			created = append(created, createToolItem{item: item, invocation: call.Invocation})
 		}
 	}
 	return created

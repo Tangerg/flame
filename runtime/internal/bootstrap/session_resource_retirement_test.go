@@ -183,7 +183,7 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 		Snapshots: stores.SessionStores, MaterialSnapshots: stores.SessionStores, Writes: writes,
 		Plan:           sessions.PlanServices{Boundaries: stores.bundle.Plan, Replacements: mustPlanCoordinator(sessions.PlanDependencies{Store: stores.bundle.Plan, Now: time.Now})},
 		TransientState: retirementTransient{}, ExecutionReleaser: retirementTransient{},
-		Paths: workspacePaths, Projects: stores.bundle.Projects, Models: acceptedModelSelections{}, DefaultModelSelection: testsupport.DefaultModelSelection(),
+		Paths: workspacePaths, Projects: stores.bundle.Projects, Models: acceptedModelSelections{}, DefaultModelSelection: testsupport.MustModelSelection("anthropic", "claude"),
 		Checkpoints: resources, Sandbox: resources, Goals: goals.NewSessionMutations(),
 		Mutations: db.WorkspaceMutations, Retirer: retirer, Admissions: gate,
 		NewID: newSessionID, NewRunID: newRunID, NewItemID: newItemID,
@@ -195,6 +195,27 @@ func openRetirementFixture(t *testing.T, root, cut string) *retirementFixture {
 	return &retirementFixture{db: db, stores: stores, coordinator: coordinator, gate: gate, retirer: retirer, resources: resources, workspace: filepath.Join(root, "project"), root: root}
 }
 
+func (f *retirementFixture) insertSessionWithRun(t *testing.T, sessionID, title, runID string) session.Session {
+	t.Helper()
+	at := time.Now().UTC()
+	owner := testsupport.Must(session.New(session.Draft{
+		ID: testsupport.MustSessionID(sessionID), Title: title, Workspace: testsupport.Must(session.NewWorkspace(f.workspace)),
+		Selection: f.coordinator.DefaultModelSelection(), CreatedAt: at,
+	}))
+	if err := f.stores.bundle.Sessions.Insert(t.Context(), owner); err != nil {
+		t.Fatal(err)
+	}
+	finished := testsupport.Must(run.Restore(run.Snapshot{
+		ID: testsupport.MustRunID(runID), SessionID: owner.ID(), ModelSelection: owner.Selection(),
+		Lifecycle: run.Termination{Ending: run.Completed{}, FinishedAt: at, MessageMark: run.MessageMarkAt(0)},
+		CreatedAt: at, UpdatedAt: at,
+	}))
+	if err := f.stores.bundle.Runs.Restore(t.Context(), finished); err != nil {
+		t.Fatal(err)
+	}
+	return owner
+}
+
 func (f *retirementFixture) seed(t *testing.T) sessions.PortableSnapshot {
 	t.Helper()
 	if err := os.MkdirAll(f.workspace, 0o700); err != nil {
@@ -203,11 +224,7 @@ func (f *retirementFixture) seed(t *testing.T) sessions.PortableSnapshot {
 	if out, err := exec.Command("git", "-C", f.workspace, "init", "-q").CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v: %s", err, out)
 	}
-	original := bootstrapSession("ses_retirement", "original", f.workspace)
-	insertBootstrapSession(t, f.stores.bundle.Sessions, original)
-	if err := f.stores.bundle.Runs.Restore(t.Context(), restoredRun(original.ID().String(), "run_boundary", time.Now().UTC())); err != nil {
-		t.Fatal(err)
-	}
+	original := f.insertSessionWithRun(t, "ses_retirement", "original", "run_boundary")
 	if err := f.stores.history.Seed(t.Context(), original.ID(), []chat.Message{chat.NewUserMessage(chat.NewTextPart("original history"))}); err != nil {
 		t.Fatal(err)
 	}
@@ -280,10 +297,7 @@ func TestSessionWriteRefusalPreservesRealFileCheckpoints(t *testing.T) {
 				}
 				_, err = f.restoreSession(t.Context(), portable)
 			case "conflicting run":
-				insertBootstrapSession(t, f.stores.bundle.Sessions, bootstrapSession("ses_other", "other", f.workspace))
-				if err := f.stores.bundle.Runs.Restore(t.Context(), restoredRun("ses_other", "run_conflict", time.Now().UTC())); err != nil {
-					t.Fatal(err)
-				}
+				f.insertSessionWithRun(t, "ses_other", "other", "run_conflict")
 				portable.Runs[0].ID = testsupport.MustRunID("run_conflict")
 				_, err = f.restoreSession(t.Context(), portable)
 				if !errors.Is(err, run.ErrIdentityConflict) {
@@ -350,7 +364,10 @@ func TestCommittedResourceCleanupFailureFencesReplacement(t *testing.T) {
 					admission.Release()
 					t.Fatalf("Run admission did not retain the cleanup failure: %t, %v", ok, err)
 				}
-				if err := f.stores.bundle.Runs.Admit(t.Context(), testsupport.RunDraft(run.Draft{SessionID: testsupport.MustSessionID("ses_retirement"), RunID: testsupport.MustRunID("run_new"), SegmentID: testsupport.MustSegmentID("seg_new"), CreatedAt: time.Now().UTC()})); !errors.Is(err, run.ErrSessionBusy) {
+				if err := f.stores.bundle.Runs.Admit(t.Context(), run.Draft{
+					SessionID: testsupport.MustSessionID("ses_retirement"), RunID: testsupport.MustRunID("run_new"), SegmentID: testsupport.MustSegmentID("seg_new"),
+					ModelSelection: f.coordinator.DefaultModelSelection(), CreatedAt: time.Now().UTC(),
+				}); !errors.Is(err, run.ErrSessionBusy) {
 					t.Fatalf("durable admission crossed pending cleanup: %v", err)
 				}
 				if _, err := f.restoreSession(t.Context(), portable); !errors.Is(err, run.ErrSessionBusy) {

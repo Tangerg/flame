@@ -72,18 +72,19 @@ func TestRuntimeRejectedToolSurvivesFollowingCallsAndHistoryReads(t *testing.T) 
 			}
 			found := false
 			for _, item := range items {
-				invocation, ok := testsupport.ToolInvocationOf(item)
-				if !ok || invocation.Name != test.tool {
+				call, ok := item.ToolCall()
+				if !ok || call.Invocation.Name != test.tool {
 					continue
 				}
+				input := call.Invocation.Input
 				if test.planMode {
 					arguments, err := tool.ParseArguments(test.arguments)
 					if err != nil {
 						t.Fatal(err)
 					}
-					_, rejected := invocation.Input.Rejected()
-					found = !rejected && invocation.Input.Arguments().Equal(arguments)
-				} else if rejected, _ := invocation.Input.Rejected(); rejected == test.arguments {
+					_, rejected := input.Rejected()
+					found = !rejected && input.Arguments().Equal(arguments)
+				} else if rejected, _ := input.Rejected(); rejected == test.arguments {
 					found = true
 				}
 			}

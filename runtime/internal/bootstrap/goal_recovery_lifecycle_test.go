@@ -130,10 +130,11 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if insertErr := cfg.stores.Sessions.Insert(ctx, testsupport.MustRestoreSession(session.Snapshot{
-		ID: testsupport.MustSessionID(sessionID), Workspace: testsupport.MustWorkspace(t.TempDir()),
-		Selection: selection, CreatedAt: createdAt, UpdatedAt: createdAt,
-	})); insertErr != nil {
+	owner := testsupport.Must(session.New(session.Draft{
+		ID: testsupport.MustSessionID(sessionID), Workspace: testsupport.Must(session.NewWorkspace(t.TempDir())),
+		Selection: selection, CreatedAt: createdAt,
+	}))
+	if insertErr := cfg.stores.Sessions.Insert(ctx, owner); insertErr != nil {
 		t.Fatalf("insert Session: %v", insertErr)
 	}
 
@@ -255,10 +256,11 @@ func TestActiveGoalWithNoRunInFlightPausesAsRestarted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if insertErr := cfg.stores.Sessions.Insert(ctx, testsupport.MustRestoreSession(session.Snapshot{
-		ID: testsupport.MustSessionID(sessionID), Workspace: testsupport.MustWorkspace(t.TempDir()),
-		Selection: selection, CreatedAt: createdAt, UpdatedAt: createdAt,
-	})); insertErr != nil {
+	owner := testsupport.Must(session.New(session.Draft{
+		ID: testsupport.MustSessionID(sessionID), Workspace: testsupport.Must(session.NewWorkspace(t.TempDir())),
+		Selection: selection, CreatedAt: createdAt,
+	}))
+	if insertErr := cfg.stores.Sessions.Insert(ctx, owner); insertErr != nil {
 		t.Fatalf("insert Session: %v", insertErr)
 	}
 	producer := poMCPOpen(t, cfg)

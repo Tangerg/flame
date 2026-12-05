@@ -26,16 +26,17 @@ func TestRecoveryKeepsEachConversationWithItsRunTree(t *testing.T) {
 		{testsupport.MustSessionID("ses_recovery_second"), testsupport.MustRunID("run_recovery_second"), "call-second"},
 	}
 	for _, tree := range trees {
-		if err := cfg.stores.Sessions.Insert(ctx, testsupport.MustRestoreSession(session.Snapshot{
-			ID: tree.sessionID, Workspace: testsupport.MustWorkspace(cfg.defaultWorkspacePath),
-			CreatedAt: openedAt, UpdatedAt: openedAt,
-		})); err != nil {
+		owner := testsupport.Must(session.New(session.Draft{
+			ID: tree.sessionID, Workspace: testsupport.Must(session.NewWorkspace(cfg.defaultWorkspacePath)),
+			Selection: cfg.defaultSelection, CreatedAt: openedAt,
+		}))
+		if err := cfg.stores.Sessions.Insert(ctx, owner); err != nil {
 			t.Fatal(err)
 		}
 		if err := cfg.stores.Runs.Admit(ctx, run.Draft{
 			RunID: tree.rootID, SessionID: tree.sessionID,
 			SegmentID:      testsupport.MustSegmentID("seg_" + tree.callID),
-			ModelSelection: cfg.defaultSelection, CreatedAt: openedAt,
+			ModelSelection: owner.Selection(), CreatedAt: openedAt,
 		}); err != nil {
 			t.Fatal(err)
 		}

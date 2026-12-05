@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
+	flamemodel "github.com/Tangerg/flame/packages/go-sdk/model"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
@@ -64,31 +65,32 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	at := time.Now().UTC().Add(-time.Hour).Truncate(time.Millisecond)
 	finishedAt := at.Add(time.Minute)
-	root := testsupport.MustRestoreRun(run.Snapshot{
+	selection := testsupport.Must(flamemodel.NewWithReasoningEffort(ses.Provider, ses.Model, ses.ReasoningEffort))
+	spawnID := testsupport.MustItemID("item_export_spawn")
+	root := testsupport.Must(run.Restore(run.Snapshot{
 		ID: testsupport.MustRunID("run_export_root"), SessionID: testsupport.MustSessionID(ses.ID),
 		Lifecycle:    run.Termination{Ending: run.Completed{}, FinishedAt: finishedAt},
-		Capabilities: run.Capabilities{ChildRuns: true}, CreatedAt: at, UpdatedAt: finishedAt,
-	})
-	child := testsupport.MustRestoreRun(run.Snapshot{
+		Capabilities: run.Capabilities{ChildRuns: true}, ModelSelection: selection, CreatedAt: at, UpdatedAt: finishedAt,
+	}))
+	child := testsupport.Must(run.Restore(run.Snapshot{
 		ID: testsupport.MustRunID("run_export_child"), SessionID: testsupport.MustSessionID(ses.ID),
 		Lifecycle: run.Termination{Ending: run.Canceled{}, FinishedAt: finishedAt},
 		CreatedAt: at, UpdatedAt: finishedAt,
-		Lineage: testsupport.ChildLineage(testsupport.MustItemID("item_export_spawn"), root.ID(), root.ID()),
-	})
+		ModelSelection: root.ModelSelection(), Lineage: testsupport.Must(run.NewLineage(spawnID, root.ID(), root.ID())),
+	}))
 	for _, value := range []run.Run{root, child} {
 		if err := db.Runs.Restore(t.Context(), value); err != nil {
 			t.Fatal(err)
 		}
 	}
+	childItemID := transcript.ItemIdentity{ItemID: testsupport.MustItemID("item_export_child"), SessionID: child.SessionID(), RunID: child.ID(), OccurredAt: at}
 	for _, value := range []transcript.Item{
-		testsupport.MustRestoreItem(testsupport.ItemInput{
-			ID: testsupport.MustItemID("item_export_spawn"), SessionID: testsupport.MustSessionID(ses.ID), RunID: root.ID(), Kind: transcript.ToolCall,
-			Status: transcript.ItemIncomplete, Tool: &transcript.ToolInvocation{Name: "delegate_task"}, OccurredAt: at,
-		}),
-		testsupport.MustRestoreItem(testsupport.ItemInput{
-			ID: testsupport.MustItemID("item_export_child"), SessionID: testsupport.MustSessionID(ses.ID), RunID: child.ID(), Kind: transcript.AgentMessage,
-			Content: []transcript.ContentBlock{{Kind: transcript.TextContent, Text: "child evidence"}}, OccurredAt: at,
-		}),
+		testsupport.Must(transcript.RestoreItem(transcript.ItemSnapshot{
+			Identity: transcript.ItemIdentity{ItemID: spawnID, SessionID: root.SessionID(), RunID: root.ID(), OccurredAt: at},
+			Status:   transcript.ItemIncomplete,
+			Body:     transcript.ToolCallBody{Invocation: transcript.ToolInvocation{Name: "delegate_task"}, FinishedAt: at, ExecutionDuration: new(time.Duration)},
+		})),
+		testsupport.Must(transcript.NewAgentMessage(childItemID, transcript.MessageFinalAnswer, []transcript.ContentBlock{{Kind: transcript.TextContent, Text: "child evidence"}})),
 	} {
 		if err := db.Transcript.AppendItem(t.Context(), value); err != nil {
 			t.Fatal(err)
@@ -169,6 +171,11 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 		len(trajectory.ToolAttempts) != 2 || len(trajectory.Messages) != 1 || len(trajectory.Annotations) != 4 {
 		t.Fatalf("incomplete exported evidence: runs=%d items=%d models=%d tools=%d messages=%d feedback=%d",
 			len(trajectory.Runs), len(trajectory.Items), len(trajectory.ModelInvocations), len(trajectory.ToolAttempts), len(trajectory.Messages), len(trajectory.Annotations))
+	}
+	for _, captured := range trajectory.Runs {
+		if captured.Provider != ses.Provider || captured.Model != ses.Model || captured.ReasoningEffort != ses.ReasoningEffort {
+			t.Fatalf("exported Run %s changed its captured model: %s/%s (%s)", captured.ID, captured.Provider, captured.Model, captured.ReasoningEffort)
+		}
 	}
 	if trajectory.ModelInvocations[0].CallID != "model:export:000" || trajectory.ToolAttempts[0].CallID != "tool:export:1" {
 		t.Fatal("export changed persisted execution identities")

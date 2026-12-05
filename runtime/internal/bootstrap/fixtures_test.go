@@ -9,9 +9,7 @@ import (
 	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 )
 
@@ -82,23 +80,4 @@ func newWriteSetStores(t *testing.T, db *persistence.Bundle) sessionStores {
 		t.Fatal(err)
 	}
 	return sessionStores{SessionStores: stores, bundle: db, history: history}
-}
-
-func bootstrapSession(id, title, cwd string) session.Session {
-	return testsupport.MustRestoreSession(session.Snapshot{ID: testsupport.MustSessionID(id), Title: title, Workspace: testsupport.MustWorkspace(cwd)})
-}
-
-func insertBootstrapSession(t *testing.T, store *persistence.SessionStore, value session.Session) {
-	t.Helper()
-	if err := store.Insert(t.Context(), value); err != nil {
-		t.Fatalf("insert Session %q: %v", value.ID(), err)
-	}
-}
-
-func restoredRun(sessionID, runID string, at time.Time) run.Run {
-	return testsupport.MustRestoreRun(run.Snapshot{
-		SessionID: testsupport.MustSessionID(sessionID), ID: testsupport.MustRunID(runID),
-		Lifecycle: run.Termination{Ending: run.Completed{}, FinishedAt: at, MessageMark: run.MessageMarkAt(0)},
-		CreatedAt: at, UpdatedAt: at,
-	})
 }

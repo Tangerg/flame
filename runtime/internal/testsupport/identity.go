@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
+	"github.com/Tangerg/flame/runtime/internal/domain/automation/goalref"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/google/uuid"
 )
@@ -18,10 +19,16 @@ func InstallationID(t testing.TB) identity.InstallationID {
 }
 
 func ServerName(raw string) mcpserver.ServerName {
-	return must(mcpserver.ParseServerName(raw))
+	return Must(mcpserver.ParseServerName(raw))
 }
 
-func must[T any](value T, err error) T {
+func MustSessionID(text string) identity.SessionID      { return Must(identity.ParseSession(text)) }
+func MustRunID(text string) identity.RunID              { return Must(identity.ParseRun(text)) }
+func MustSegmentID(text string) identity.SegmentID      { return Must(identity.ParseSegment(text)) }
+func MustItemID(text string) identity.ItemID            { return Must(identity.ParseItem(text)) }
+func MustIncarnation(text string) goalref.IncarnationID { return Must(goalref.ParseIncarnation(text)) }
+
+func Must[T any](value T, err error) T {
 	if err != nil {
 		panic(err)
 	}

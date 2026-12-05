@@ -58,35 +58,34 @@ func TestAssemblyRecoversParkedRunWithIncompatibleDeployment(t *testing.T) {
 	)
 	createdAt := time.Date(2026, 7, 16, 1, 0, 0, 0, time.UTC)
 	parkedAt := createdAt.Add(time.Second)
-	question := &transcript.Question{Fields: []transcript.QuestionField{{Prompt: "Continue?", Kind: questioncontract.Text}}}
-	value := testsupport.MustRestoreSession(session.Snapshot{
-		ID: testsupport.MustSessionID(sessionID), Workspace: testsupport.MustWorkspace(t.TempDir()), CreatedAt: createdAt, UpdatedAt: createdAt,
-	})
-	if err := cfg.stores.Sessions.Insert(ctx, value); err != nil {
+	owner := testsupport.Must(session.New(session.Draft{
+		ID: testsupport.MustSessionID(sessionID), Workspace: testsupport.Must(session.NewWorkspace(t.TempDir())),
+		Selection: cfg.defaultSelection, CreatedAt: createdAt,
+	}))
+	if err := cfg.stores.Sessions.Insert(ctx, owner); err != nil {
 		t.Fatalf("insert Session: %v", err)
 	}
-	profile := run.Capabilities{
-		InterruptTypes: []run.InterruptType{run.InterruptQuestion},
+	draft := run.Draft{
+		RunID: testsupport.MustRunID(runID), SessionID: owner.ID(), SegmentID: testsupport.MustSegmentID("seg_open"),
+		Capabilities:   run.Capabilities{InterruptTypes: []run.InterruptType{run.InterruptQuestion}},
+		ModelSelection: owner.Selection(), CreatedAt: createdAt,
 	}
-	if err := cfg.stores.Runs.Admit(ctx, run.Draft{
-		RunID: testsupport.MustRunID(runID), SessionID: testsupport.MustSessionID(sessionID), SegmentID: testsupport.MustSegmentID("seg_open"),
-		Capabilities: profile, ModelSelection: testsupport.DefaultModelSelection(), CreatedAt: createdAt,
-	}); err != nil {
+	if err := cfg.stores.Runs.Admit(ctx, draft); err != nil {
 		t.Fatalf("admit: %v", err)
 	}
-	if err := cfg.stores.Runs.Suspend(ctx, testsupport.MustRestoreRun(run.Snapshot{
-		SessionID: testsupport.MustSessionID(sessionID), ID: testsupport.MustRunID(runID),
-		Lifecycle: run.Parked{}, Capabilities: profile, CreatedAt: createdAt, UpdatedAt: createdAt,
-	}),
-		testsupport.MustSegmentID("seg_open"), runs.CommitID{},
-	); err != nil {
+	active, found, err := cfg.stores.Runs.Run(ctx, draft.RunID)
+	if err != nil || !found {
+		t.Fatalf("read admitted Run: found=%t, err=%v", found, err)
+	}
+	parked := testsupport.Must(active.Suspend(parkedAt))
+	if err := cfg.stores.Runs.Suspend(ctx, parked, active.ActiveSegmentID(), runs.CommitID{}); err != nil {
 		t.Fatalf("suspend: %v", err)
 	}
-	if err := cfg.stores.Transcript.AppendItem(ctx, testsupport.MustRestoreItem(testsupport.ItemInput{
-		ID: testsupport.MustItemID("item_park"), RunID: testsupport.MustRunID(runID), SessionID: testsupport.MustSessionID(sessionID),
-		Kind:     transcript.QuestionItem,
-		Question: question, OccurredAt: parkedAt,
-	})); err != nil {
+	question := testsupport.Must(transcript.NewQuestion(
+		transcript.ItemIdentity{ItemID: testsupport.MustItemID("item_park"), RunID: active.ID(), SessionID: owner.ID(), OccurredAt: parkedAt},
+		transcript.Question{Fields: []transcript.QuestionField{{Prompt: "Continue?", Kind: questioncontract.Text}}},
+	))
+	if err := cfg.stores.Transcript.AppendItem(ctx, question); err != nil {
 		t.Fatalf("put transcript item: %v", err)
 	}
 	if err := cfg.stores.Interrupts.Open(ctx, bootstrapPending(

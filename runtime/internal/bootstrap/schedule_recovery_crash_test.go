@@ -180,7 +180,7 @@ func scheduleResolutionCommitted(ctx context.Context, stores *persistence.Bundle
 		return false, err
 	}
 	for _, item := range items {
-		if invocation, ok := testsupport.ToolInvocationOf(item); ok && invocation.Name == "schedules_create_schedule" && item.Status() == transcript.ItemCompleted {
+		if call, ok := item.ToolCall(); ok && call.Invocation.Name == "schedules_create_schedule" && item.Status() == transcript.ItemCompleted {
 			return true, nil
 		}
 	}

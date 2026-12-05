@@ -37,11 +37,11 @@ func TestRunOpeningConflictReportsTheActiveRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cfg.stores.Transcript.AppendItem(ctx, testsupport.MustRestoreItem(testsupport.ItemInput{
-		ID: itemID, SessionID: sessionID, RunID: rootID, OccurredAt: openedAt,
-		Kind: transcript.ToolCall, Status: transcript.ItemRunning,
-		Tool: &transcript.ToolInvocation{Source: source, Name: string(builtin.DelegateTask)},
-	})); err != nil {
+	spawnItem := testsupport.Must(transcript.NewToolCall(
+		transcript.ItemIdentity{ItemID: itemID, SessionID: sessionID, RunID: rootID, OccurredAt: openedAt},
+		transcript.ToolInvocation{Source: source, Name: string(builtin.DelegateTask)}, "",
+	))
+	if err := cfg.stores.Transcript.AppendItem(ctx, spawnItem); err != nil {
 		t.Fatal(err)
 	}
 	if err := cfg.stores.Runs.Admit(ctx, run.Draft{
