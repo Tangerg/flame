@@ -177,15 +177,15 @@ func (b *Binding) StreamWithMetadata(ctx context.Context, callbacks *Callbacks, 
 		fail := func(err error) {
 			yield(StreamValue[jsontext.Value, jsontext.Value]{}, errors.Join(ErrStreamUnconfirmed, err, frame.ContextError(ctx)))
 		}
-		if err := errors.Join(b.validateStream(callbacks, input), metadataErr); err != nil {
+		params, err := b.streamParams(ctx, callbacks, id, input, sdk.ParamsBase{Meta: sdk.Meta(frozen.Clone())})
+		if err := errors.Join(err, metadataErr); err != nil {
 			fail(err)
 			return
 		}
 		call, cancel := context.WithCancel(ctx)
 		defer cancel()
 		chunks := make(chan pendingChunk)
-		metadata := sdk.ParamsBase{Meta: sdk.Meta(frozen.Clone())}
-		release, err := b.openStreamCallback(call, callbacks, limits, chunks, &metadata)
+		release, err := b.openStreamCallback(call, callbacks, limits, chunks, &params.ParamsBase)
 		if err != nil {
 			fail(err)
 			return
@@ -194,7 +194,7 @@ func (b *Binding) StreamWithMetadata(ctx context.Context, callbacks *Callbacks, 
 		done := make(chan struct{})
 		var completion streamCompletion
 		go func() {
-			value, err := b.invokeMode(call, id, input, metadata)
+			value, err := b.sendInvocation(call, params)
 			completion = streamCompletion{value: value, err: err}
 			close(done)
 		}()
@@ -227,11 +227,11 @@ func (b *Binding) StreamWithMetadata(ctx context.Context, callbacks *Callbacks, 
 	}
 }
 
-func (b *Binding) validateStream(callbacks *Callbacks, input framevalue.JSON) error {
+func (b *Binding) streamParams(ctx context.Context, callbacks *Callbacks, id CommandID, input framevalue.JSON, metadata sdk.ParamsBase) (*invokeParams, error) {
 	if b == nil || b.method == nil || callbacks == nil || !b.method.Streaming() {
-		return errors.New("plugin: streaming binding and callback owner are required")
+		return nil, errors.New("plugin: streaming binding and callback owner are required")
 	}
-	return b.method.ValidateInput(input)
+	return b.invocationParams(ctx, id, input, metadata)
 }
 
 func (b *Binding) openStreamCallback(call context.Context, callbacks *Callbacks, limits CallbackLimits, chunks chan pendingChunk, metadata *sdk.ParamsBase) (func(), error) {

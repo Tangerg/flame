@@ -61,14 +61,14 @@ func (b *Binding) invoke(ctx context.Context, id CommandID, input framevalue.JSO
 	if b != nil && b.method.Streaming() {
 		return nil, errors.New("plugin: streaming method requires streaming delivery")
 	}
-	return b.invokeMode(ctx, id, input, meta)
-}
-
-func (b *Binding) invokeMode(ctx context.Context, id CommandID, input framevalue.JSON, meta sdk.ParamsBase) (jsontext.Value, error) {
 	params, err := b.invocationParams(ctx, id, input, meta)
 	if err != nil {
 		return nil, err
 	}
+	return b.sendInvocation(ctx, params)
+}
+
+func (b *Binding) sendInvocation(ctx context.Context, params *invokeParams) (jsontext.Value, error) {
 	result, err := sdk.CallCustomMethod[*invokeParams, *methodResult[jsontext.Value]](ctx, b.session, InvokeMethod, params)
 	if err != nil {
 		return nil, err
@@ -92,17 +92,12 @@ func (b *Binding) invocationParams(ctx context.Context, id CommandID, input fram
 	if b == nil {
 		return nil, errors.New("plugin: operation binding is required")
 	}
-	if b.method.Kind() == frame.Command {
-		if err := id.Validate(); err != nil {
-			return nil, err
-		}
-	} else if id != "" {
-		return nil, errQueryCommandIdentity
+	params, err := newInvokeParams(b.method, id, input)
+	if err != nil {
+		return nil, err
 	}
-	if err := b.method.ValidateInput(input); err != nil {
-		return nil, fmt.Errorf("plugin: %s input: %w", b.method.Name(), err)
-	}
-	return &invokeParams{ParamsBase: meta, Protocol: plugincontract.Protocol, Method: b.method.Name(), Contract: b.method.Identity().Digest(), Export: b.export, Capability: b.capability, Input: input.Bytes(), CommandID: id}, nil
+	params.ParamsBase, params.Export, params.Capability = meta, b.export, b.capability
+	return params, nil
 }
 
 func (b *Binding) Invoke(ctx context.Context, id CommandID, input framevalue.JSON) (framevalue.JSON, error) {

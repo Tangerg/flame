@@ -224,7 +224,7 @@ func StreamHost[P, C, R any](ctx context.Context, ref CallbackRef, method *Strea
 			fail(errors.New("plugin: streaming method is required"))
 			return
 		}
-		if err := errors.Join(validateStreamRef(ref, method.contract, id), admissionErr); err != nil {
+		if err := errors.Join(validateStreamRef(ref), admissionErr); err != nil {
 			fail(err)
 			return
 		}
@@ -260,8 +260,8 @@ func StreamHost[P, C, R any](ctx context.Context, ref CallbackRef, method *Strea
 	}
 }
 
-func validateStreamRef(ref CallbackRef, contract *frame.Method, id CommandID) error {
-	if err := validateHostCall(ref, contract, id); err != nil {
+func validateStreamRef(ref CallbackRef) error {
+	if err := ref.Validate(); err != nil {
 		return err
 	}
 	if ref.MaxResponseBytes > int64(int(^uint(0)>>1))-int64(len(sseDataPrefix)) {

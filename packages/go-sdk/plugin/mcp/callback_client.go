@@ -11,31 +11,17 @@ import (
 	"net/http"
 	"net/url"
 
-	plugincontract "github.com/Tangerg/flame/packages/go-sdk/plugin/contract"
-
 	"github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func validateHostCall(ref CallbackRef, method *frame.Method, id CommandID) error {
-	if err := ref.Validate(); err != nil {
-		return err
-	}
-	if method.Kind() == frame.Command {
-		return id.Validate()
-	}
-	if id != "" {
-		return errQueryCommandIdentity
-	}
-	return nil
-}
-
 func newHostRequest(ctx context.Context, ref CallbackRef, method *frame.Method, id CommandID, admitted framevalue.JSON) (*http.Request, error) {
-	if err := method.ValidateInput(admitted); err != nil {
+	params, err := newInvokeParams(method, id, admitted)
+	if err != nil {
 		return nil, err
 	}
-	encoded, err := json.Marshal(invokeParams{Protocol: plugincontract.Protocol, Method: method.Name(), Contract: method.Identity().Digest(), Input: admitted.Bytes(), CommandID: id})
+	encoded, err := json.Marshal(params)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +70,7 @@ func CallHost[P, R any](ctx context.Context, ref CallbackRef, method *Method[P, 
 	if method == nil {
 		return zero, errors.New("plugin: callback method is required")
 	}
-	if err := validateHostCall(ref, method.contract, id); err != nil {
+	if err := ref.Validate(); err != nil {
 		return zero, err
 	}
 	admitted, err := framevalue.EncodeJSON(input)

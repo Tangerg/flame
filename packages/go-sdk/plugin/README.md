@@ -63,7 +63,8 @@ client binding. Compiled schemas remain shared immutable values.
 
 `pluginmcp.NewMethod[P, R]` is the authoring contract for typed feature methods. Its owner
 declares semantic identity, query/command kind, target meaning and description
-once. Frame derives immutable input/output schemas from the existing Go types.
+once. A query omits `commandId`. A command supplies a nonempty logical identity
+within `frame.MaxCommandIDCharacters`. Frame derives immutable input/output schemas from the existing Go types.
 The method binds both client and server using those schemas; callers cannot
 relabel commands as queries. Server admission retains and validates original input before business execution,
 so typed decoding cannot hide missing fields. Invalid output remains a protocol failure,

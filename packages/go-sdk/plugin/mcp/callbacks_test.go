@@ -166,6 +166,24 @@ func TestPublicCallbacksAreReentrantThroughARealHeadlessBackend(t *testing.T) {
 	if err := host.AdmitSession(session); err != nil {
 		t.Fatal(err)
 	}
+	t.Run("refused stream leaves callback server unopened", func(t *testing.T) {
+		method, err := NewStreamingMethod[callbackInput, string, string](frame.MethodConfig{Name: "test.host/stream", Kind: frame.Query, Target: "installation", Description: "Read sample values."})
+		if err != nil {
+			t.Fatal(err)
+		}
+		binding := &Binding{session: session, method: method.contract}
+		limits := CallbackLimits{MaxRequestBytes: 16 << 10, MaxResponseBytes: 16 << 10}
+		refused := false
+		for _, err := range method.StreamWithMetadata(ctx, binding, host, limits, "unexpected-for-query", callbackInput{}, sdk.ParamsBase{}) {
+			if !errors.Is(err, ErrStreamUnconfirmed) {
+				t.Fatalf("unexpected stream result: %v", err)
+			}
+			refused = true
+		}
+		if !refused || host.endpoint != "" {
+			t.Fatalf("refused=%t, callback endpoint=%q", refused, host.endpoint)
+		}
+	})
 	method := callbackTestMethod(t, "captured")
 	callback, err := NewCallback(method, nil, func(ctx context.Context, command Command[callbackInput]) (int64, error) {
 		if ctx.Value(callbackOwnerKey{}) != "captured parent" {

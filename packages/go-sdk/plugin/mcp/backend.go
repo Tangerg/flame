@@ -34,10 +34,48 @@ type invokeParams struct {
 	CommandID  CommandID         `json:"commandId,omitzero"`
 }
 
+func validateInvocation(method *frame.Method, id CommandID, input framevalue.JSON) error {
+	var call frame.Invocation
+	var err error
+	if id == "" {
+		call, err = frame.NewQueryInvocation(method.Name(), input)
+	} else {
+		call, err = frame.NewCommandInvocation(string(id), method.Name(), input)
+	}
+	if err == nil {
+		err = method.ValidateInvocation(call)
+	}
+	if err != nil {
+		return fmt.Errorf("plugin: %s %s invocation: %w", method.Kind(), method.Name(), err)
+	}
+	return nil
+}
+
+func newInvokeParams(method *frame.Method, id CommandID, input framevalue.JSON) (*invokeParams, error) {
+	if err := validateInvocation(method, id, input); err != nil {
+		return nil, err
+	}
+	return &invokeParams{Protocol: plugincontract.Protocol, Method: method.Name(), Contract: method.Identity().Digest(), Input: input.Bytes(), CommandID: id}, nil
+}
+
+// Only an omitted commandId encodes a query. JSON null and an empty string
+// otherwise both decode to the zero value of CommandID.
+var commandIDWireDecoder = json.WithUnmarshalers(json.UnmarshalFromFunc(func(dec *jsontext.Decoder, id *CommandID) error {
+	token, err := dec.ReadToken()
+	if err != nil {
+		return err
+	}
+	if token.Kind() != '"' || token.String() == "" {
+		return errCommandIDRequired
+	}
+	*id = CommandID(token.String())
+	return nil
+}))
+
 func (p *invokeParams) UnmarshalJSON(data []byte) error {
 	type wire invokeParams
 	var decoded wire
-	if err := json.Unmarshal(data, &decoded, json.RejectUnknownMembers(true)); err != nil {
+	if err := json.Unmarshal(data, &decoded, json.RejectUnknownMembers(true), commandIDWireDecoder); err != nil {
 		return err
 	}
 	if decoded.Protocol != plugincontract.Protocol || decoded.Method == "" || decoded.Contract.IsZero() || len(decoded.Input) == 0 {

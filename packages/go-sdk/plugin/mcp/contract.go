@@ -21,7 +21,6 @@ type Method[P, R any] struct {
 }
 
 var (
-	errQueryCommandIdentity    = errors.New("plugin: query must not carry a command identity")
 	errClientSessionRequired   = errors.New("plugin: client session is required")
 	errBackendProtocolRequired = errors.New("plugin: current backend protocol is required")
 	errInvalidCallbackRef      = errors.New("plugin: callback reference is invalid")
@@ -171,20 +170,13 @@ func (m *BoundMethod[P, R]) Call(ctx context.Context, input P) (R, error) {
 }
 
 func (m *BoundMethod[P, R]) CallWithMetadata(ctx context.Context, input P, metadata sdk.ParamsBase) (R, error) {
-	var zero R
-	if m.binding.method.Kind() != frame.Query {
-		return zero, errors.New("plugin: command requires a logical identity")
-	}
 	return m.call(ctx, "", input, metadata)
 }
 
 func (m *BoundMethod[P, R]) CallCommand(ctx context.Context, id CommandID, input P) (R, error) {
-	var zero R
-	if m.binding.method.Kind() != frame.Command {
-		return zero, errQueryCommandIdentity
-	}
-	if err := id.Validate(); err != nil {
-		return zero, err
+	if id == "" {
+		var zero R
+		return zero, errCommandIDRequired
 	}
 	return m.call(ctx, id, input, sdk.ParamsBase{})
 }
@@ -227,16 +219,8 @@ func admitCommand[P any](ctx context.Context, contract *frame.Method, wire *invo
 	if err != nil {
 		return ctx, Command[P]{}, err
 	}
-	if contract.Kind() == frame.Query && wire.CommandID != "" {
-		return ctx, Command[P]{}, errQueryCommandIdentity
-	}
-	if contract.Kind() == frame.Command {
-		if err := wire.CommandID.Validate(); err != nil {
-			return ctx, Command[P]{}, err
-		}
-	}
-	if err := contract.ValidateInput(admitted); err != nil {
-		return ctx, Command[P]{}, fmt.Errorf("plugin: %s input: %w", contract.Name(), err)
+	if err := validateInvocation(contract, wire.CommandID, admitted); err != nil {
+		return ctx, Command[P]{}, err
 	}
 	ctx = context.WithValue(ctx, requestInputKey{}, admitted)
 	ctx, err = bindInvocationMetadata(ctx, wire.Meta, contract)

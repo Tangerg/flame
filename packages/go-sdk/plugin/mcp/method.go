@@ -155,13 +155,15 @@ func RegisterClient(client *sdk.Client) error {
 	)
 }
 
+var errCommandIDRequired = errors.New("plugin: bounded logical command identity is required")
+
 type CommandID string
 
 func NewCommandID() CommandID { return CommandID(uuid.NewString()) }
 
 func (id CommandID) Validate() error {
 	if !frame.ValidCommandID(string(id)) {
-		return errors.New("plugin: bounded logical command identity is required")
+		return errCommandIDRequired
 	}
 	return nil
 }
