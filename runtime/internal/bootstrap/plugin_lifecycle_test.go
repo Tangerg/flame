@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -140,19 +139,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 	must(delivery.PluginsConfigure, protocol.ConfigurePluginRequest{InstallationID: installed.ID, Digest: release.Digest}, "configure-selected-release")
 	must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-release")
 	name := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "reviews"}
-	deadline := time.NewTimer(5 * time.Second)
-	defer deadline.Stop()
-	for {
-		tools := must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &name}, "").(*protocol.Page[protocol.MCPTool])
-		if len(tools.Data) > 0 {
-			break
-		}
-		select {
-		case <-deadline.C:
-			t.Fatal("installation MCP did not connect")
-		case <-time.After(10 * time.Millisecond):
-		}
-	}
+	fixture.poMCPTools(&name, func(tools []protocol.MCPTool) bool { return len(tools) > 0 })
 	refused := invoke(delivery.MCPServersDelete, protocol.MCPDirectoryTarget{Server: name}, "delete-derived-server")
 	if refused.Failure == nil || !errors.Is(refused.Failure, protocol.ErrMCPOwnedByInstallation) {
 		t.Fatalf("installation server CRUD: %v", refused.Failure)
@@ -208,7 +195,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 		added := independent.installAndInspect(source, "install-independent-catalog")
 		makeCheckpointBindingUnreadable(t, cfg.stores.DataDirectory)
 		independent.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: added.ID, Enabled: true}, "enable-independent-catalog")
-		waitCallContributor(t, independent, added.ID)
+		waitCallContributorState(t, independent, added.ID, protocol.MCPServerConnected)
 		id := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: added.ID}, Name: serverName}
 		if tools := independent.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &id}, "").(*protocol.Page[protocol.MCPTool]); len(tools.Data) == 0 {
 			t.Fatal("independent catalog did not publish its tool")

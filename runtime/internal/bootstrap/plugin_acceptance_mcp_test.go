@@ -5,12 +5,13 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"errors"
+	"fmt"
+	"iter"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
-	goruntime "runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -150,26 +151,60 @@ func (r *poMCPRuntime) userServerTarget(id protocol.MCPServerID) protocol.MCPDir
 	return protocol.MCPDirectoryTarget{}
 }
 
+func awaitMCP[T any](t *testing.T, parent context.Context, api *delivery.Handler, target string, read func(context.Context) (T, error), ready func(T) bool) T {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(parent, lifecycleWaitBudget(t))
+	defer cancel()
+	_, changes, err := api.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{protocol.TopicMCPChanged}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, stop := iter.Pull2(changes)
+	defer stop()
+	for {
+		current, err := read(ctx)
+		if err != nil {
+			t.Fatalf("read %s: %v", target, err)
+		}
+		if ready(current) {
+			return current
+		}
+		if _, err, ok := next(); err != nil || !ok {
+			t.Fatalf("MCP observation for %s ended at %+v: %v", target, current, errors.Join(err, context.Cause(ctx)))
+		}
+	}
+}
+
+func (r *poMCPRuntime) waitServerState(ctx context.Context, origin protocol.MCPOrigin, name string, states ...protocol.MCPServerStateType) protocol.MCPServerState {
+	r.t.Helper()
+	ready := func(status protocol.MCPServerState) bool { return slices.Contains(states, status.Type) }
+	return awaitMCP(r.t, ctx, r.api, fmt.Sprintf("%v/%s to reach %v", origin, name, states), func(ctx context.Context) (protocol.MCPServerState, error) {
+		catalog, err := r.api.ListMCPServers(ctx)
+		var status protocol.MCPServerState
+		if err != nil {
+			return status, err
+		}
+		for _, server := range catalog.Data {
+			if server.ID.Origin == origin && (name == "" || server.ID.Name == name) {
+				status = server.Status
+				if ready(status) {
+					break
+				}
+			}
+		}
+		return status, nil
+	}, ready)
+}
+
 func (r *poMCPRuntime) poMCPTools(server *protocol.MCPServerID, ready func([]protocol.MCPTool) bool) []protocol.MCPTool {
 	r.t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		tools := r.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: server}, "").(*protocol.Page[protocol.MCPTool])
-		if ready(tools.Data) {
-			return tools.Data
+	return awaitMCP(r.t, r.t.Context(), r.api, fmt.Sprintf("tools for %v", server), func(ctx context.Context) ([]protocol.MCPTool, error) {
+		page, err := r.api.ListMCPTools(ctx, protocol.MCPListToolsRequest{Server: server})
+		if err != nil {
+			return nil, err
 		}
-		if time.Now().After(deadline) {
-			servers := r.must(delivery.MCPServersList, struct{}{}, "").(*protocol.Page[protocol.MCPServer])
-			for _, value := range servers.Data {
-				status, err := json.Marshal(value.Status)
-				r.t.Logf("MCP discovery deadline: server=%s status=%s encoding_error=%v", value.ID.Name, status, err)
-			}
-			stack := make([]byte, 1<<20)
-			r.t.Logf("MCP discovery deadline goroutines:\n%s", stack[:goruntime.Stack(stack, true)])
-			r.t.Fatalf("MCP tools never settled: %+v; servers: %+v", tools.Data, servers.Data)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+		return page.Data, nil
+	}, ready)
 }
 
 func poMCPRemote(t *testing.T, names ...string) string {
@@ -484,21 +519,7 @@ func TestExternalConnectorKeepsLaunchSecretsOutOfPluginAndRestoresAuthorizationR
 	}
 	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, protocol.CreateMCPAuthorizationAttemptRequest{Server: serverID},
 		"authorize-protected-remote").(*protocol.MCPAuthorizationAttemptRef)
-	attempt, err := r.api.GetMCPAuthorizationAttempt(t.Context(), ref.AttemptID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	deadline := time.Now().Add(10 * time.Second)
-	for attempt.Status.Type == protocol.MCPAuthorizationAttemptPending {
-		if time.Now().After(deadline) {
-			t.Fatal("authorization never settled")
-		}
-		attempt, err = r.api.GetMCPAuthorizationAttempt(t.Context(), attempt.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	attempt := awaitMCPAuthorization(t, r, ref.AttemptID)
 	if attempt.Status.Type != protocol.MCPAuthorizationAttemptFailed {
 		t.Fatalf("unavailable OAuth endpoint settled as %s", attempt.Status.Type)
 	}

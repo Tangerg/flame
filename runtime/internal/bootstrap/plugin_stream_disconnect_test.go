@@ -101,7 +101,7 @@ func TestInstalledStreamProcessExitRetainsOutputAndNeverRedispatchesOriginalComm
 	}
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "contributor"}
 	r.must(delivery.MCPServersReconnect, protocol.MCPServerRequest{Server: server}, "reconnect-original-source")
-	waitCallContributor(t, r, installed.ID)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	retry := invoke()
 	unknown := retry.Failure != nil
 	if retry.Events != nil {

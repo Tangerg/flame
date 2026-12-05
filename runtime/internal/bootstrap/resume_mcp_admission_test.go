@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
@@ -109,28 +108,8 @@ func TestColdResumeWaitsForItsOriginalMCPBeforeAcceptance(t *testing.T) {
 
 func waitForMCPDialFailure(t *testing.T, ctx context.Context, r *poMCPRuntime, id protocol.MCPServerID) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(ctx, lifecycleWaitBudget(t))
-	defer cancel()
-	const statusPollInterval = 10 * time.Millisecond
-	tick := time.NewTicker(statusPollInterval)
-	defer tick.Stop()
-	for {
-		catalog, err := r.api.ListMCPServers(ctx)
-		if err != nil {
-			t.Fatalf("read MCP status for %s: %v", id.Name, err)
-		}
-		for _, server := range catalog.Data {
-			if server.ID == id && server.Status.Type == protocol.MCPServerFailed {
-				if server.Status.Error == nil || server.Status.Error.Type != protocol.MCPStatusDialFailed {
-					t.Fatalf("MCP source failure = %+v, want %s", server.Status, protocol.MCPStatusDialFailed)
-				}
-				return
-			}
-		}
-		select {
-		case <-tick.C:
-		case <-ctx.Done():
-			t.Fatalf("MCP source %s did not report a dial failure: %+v", id.Name, catalog.Data)
-		}
+	status := r.waitServerState(ctx, id.Origin, id.Name, protocol.MCPServerFailed)
+	if status.Error == nil || status.Error.Type != protocol.MCPStatusDialFailed {
+		t.Fatalf("MCP source failure = %+v, want %s", status, protocol.MCPStatusDialFailed)
 	}
 }

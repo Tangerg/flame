@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
@@ -56,23 +55,10 @@ func TestMCPHTTPChallengeReportsTheRequiredAction(t *testing.T) {
 				t.Fatalf("probe outcome = %+v, %v; want %s", probe, err, test.probe)
 			}
 			server := r.createUserServer(candidate, "save-credential-fixture")
-			for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
-				page, err := r.api.ListMCPServers(t.Context())
-				if err != nil {
-					t.Fatal(err)
-				}
-				for _, entry := range page.Data {
-					if entry.ID != server || (entry.Status.Type != protocol.MCPServerFailed && entry.Status.Type != protocol.MCPServerNeedsAuth) {
-						continue
-					}
-					if entry.Status.Type != test.state || entry.Status.Error == nil || entry.Status.Error.Type != test.problem {
-						t.Fatalf("connection status = %+v, want %s with %s", entry.Status, test.state, test.problem)
-					}
-					return
-				}
-				time.Sleep(10 * time.Millisecond)
+			status := r.waitServerState(t.Context(), server.Origin, server.Name, protocol.MCPServerFailed, protocol.MCPServerNeedsAuth)
+			if status.Type != test.state || status.Error == nil || status.Error.Type != test.problem {
+				t.Fatalf("connection status = %+v, want %s with %s", status, test.state, test.problem)
 			}
-			t.Fatal("connection did not settle")
 		})
 	}
 }

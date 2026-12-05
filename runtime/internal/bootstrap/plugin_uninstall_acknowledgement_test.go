@@ -18,7 +18,7 @@ func TestPluginUninstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 		Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "guardrails",
 	}
 	r.must(delivery.MCPServersReconnect, protocol.MCPServerRequest{Server: server}, "activate-before-uninstall")
-	waitCallContributor(t, r, installed.ID)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	request := protocol.PluginRequest{InstallationID: installed.ID}
 	const key = "uninstall-original-installation"
 

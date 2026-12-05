@@ -2,13 +2,12 @@ package bootstrap
 
 import (
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sync/atomic"
+	"sync"
 	"testing"
 	"time"
 
@@ -47,26 +46,10 @@ func TestExternalAuthorizationCrashChild(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	installExternalConnector(r)
 	serverID := r.createUserServer(protocol.MCPServerCandidate{
-		Name: "interrupted", Enabled: true, Connection: protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: os.Getenv(externalAuthorizationCrashEndpoint)},
+		Name: "interrupted", Enabled: true, Connection: protocol.MCPConnectionInput{Type: protocol.MCPTransportStreamableHTTP, URL: os.Getenv(externalAuthorizationCrashEndpoint) + "/mcp"},
 		HandshakeSeconds: 0,
 	}, "create-server")
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		row, err := r.api.ListMCPServers(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		ready := false
-		for _, item := range row.Data {
-			if item.ID == serverID {
-				ready = item.Status.Type == protocol.MCPServerFailed
-			}
-		}
-		if ready {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	r.waitServerState(t.Context(), serverID.Origin, serverID.Name, protocol.MCPServerNeedsAuth)
 	ref := r.must(delivery.MCPAuthorizationAttemptsCreate, protocol.CreateMCPAuthorizationAttemptRequest{Server: serverID},
 		"authorize-before-crash").(*protocol.MCPAuthorizationAttemptRef)
 	attempt, err := r.api.GetMCPAuthorizationAttempt(t.Context(), ref.AttemptID)
@@ -76,22 +59,17 @@ func TestExternalAuthorizationCrashChild(t *testing.T) {
 	if attempt.Status.Type != protocol.MCPAuthorizationAttemptPending {
 		t.Fatalf("unexpected starting state: %s", attempt.Status.Type)
 	}
-	observed := false
-	for limit := time.Now().Add(10 * time.Second); time.Now().Before(limit); {
-		res, err := http.Get(os.Getenv(externalAuthorizationCrashEndpoint) + "/observed")
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, _ = io.Copy(io.Discard, res.Body)
-		res.Body.Close()
-		if res.StatusCode == http.StatusOK {
-			observed = true
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, os.Getenv(externalAuthorizationCrashEndpoint)+"/observed", nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !observed {
-		t.Fatal("external authorization did not reach its transport")
+	res, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("observe authorization transport: %s", res.Status)
 	}
 	if err := os.WriteFile(filepath.Join(data, "attempt-id"), []byte(attempt.ID), 0600); err != nil {
 		t.Fatal(err)
@@ -103,22 +81,27 @@ func TestCrashDuringExternalAuthorizationRestoresUnconfirmedReceipt(t *testing.T
 	data := testsupport.TempDirectory(t)
 	runnerDir := testsupport.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
-	var requests atomic.Int32
+	observed := make(chan struct{})
+	startedDiscovery := sync.OnceFunc(func() { close(observed) })
 	release := make(chan struct{})
 	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/observed" {
-			if requests.Load() < 2 {
-				w.WriteHeader(http.StatusAccepted)
+		switch r.URL.Path {
+		case "/mcp":
+			w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="http://`+r.Host+`/metadata"`)
+			w.WriteHeader(http.StatusUnauthorized)
+		case "/observed":
+			select {
+			case <-observed:
+			case <-r.Context().Done():
 			}
-			return
-		}
-		if requests.Add(1) == 1 {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			return
-		}
-		select {
-		case <-r.Context().Done():
-		case <-release:
+		case "/metadata":
+			startedDiscovery()
+			select {
+			case <-r.Context().Done():
+			case <-release:
+			}
+		default:
+			http.NotFound(w, r)
 		}
 	}))
 	defer func() { close(release); remote.Close() }()

@@ -3,7 +3,6 @@ package bootstrap
 import (
 	"context"
 	json "encoding/json/v2"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -14,7 +13,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/packages/go-sdk/runoutcome"
@@ -105,26 +103,10 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 	}
 	cfg.modelProviders = testChatResolver(client)
 
-	host, api, _ := buildPluginProtocolRuntime(t, cfg)
-	t.Cleanup(func() {
-		if err := host.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	endpoint := host.Endpoint()
-	options := protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}
-	must := func(method delivery.Name, input any, key string) any {
-		t.Helper()
-		attempt := options
-		attempt.IdempotencyKey = key
-		result := endpoint.Invoke(t.Context(), method, input, attempt)
-		if result.Failure != nil {
-			t.Fatalf("%s: %v (%v)", method, result.Failure, errors.Unwrap(result.Failure))
-		}
-		return result.Value
-	}
+	fixture := poMCPOpen(t, cfg)
+	api := fixture.api
 	ctx := protocolLifecycleContext(t.Context())
-	session := must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}}, "session").(*protocol.Session)
+	session := fixture.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}}, "session").(*protocol.Session)
 	run := func(label string) {
 		t.Helper()
 		phase.Add(1)
@@ -151,21 +133,11 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 		}
 	}
 	authorPluginPackage(t, source)
-	installed := must(delivery.PluginsInstall, protocol.InstallPluginRequest{Source: source}, "install").(*protocol.PluginReleaseRef)
-	must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.InstallationID, Enabled: true}, "enable")
+	installed := fixture.must(delivery.PluginsInstall, protocol.InstallPluginRequest{Source: source}, "install").(*protocol.PluginReleaseRef)
+	fixture.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.InstallationID, Enabled: true}, "enable")
 	reviews := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.InstallationID}, Name: "reviews"}
-	deadline := time.Now().Add(5 * time.Second)
-	for modelName.Load().(string) == "" {
-		tools := must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &reviews}, "").(*protocol.Page[protocol.MCPTool])
-		if len(tools.Data) == 1 {
-			modelName.Store(tools.Data[0].ModelName)
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("installation MCP did not connect")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	tools := fixture.poMCPTools(&reviews, func(tools []protocol.MCPTool) bool { return len(tools) == 1 })
+	modelName.Store(tools[0].ModelName)
 	target := modelName.Load().(string)
 
 	run("after activation")

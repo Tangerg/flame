@@ -13,7 +13,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/go-sdk/extension"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
@@ -66,13 +65,8 @@ func installCallContributor(t *testing.T, r *poMCPRuntime, binary, mode, trace s
 	if len(installed.Selected.Diagnostics) != 0 || len(installed.Selected.Servers) != 1 || len(installed.Selected.Contributions) != 1 {
 		t.Fatalf("public contributor package was not admitted: %+v", installed.Selected)
 	}
-	waitCallContributor(t, r, installed.ID)
+	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	return installed
-}
-
-func waitCallContributor(t *testing.T, r *poMCPRuntime, installation string) {
-	t.Helper()
-	waitCallContributorState(t, r, installation, protocol.MCPServerConnected)
 }
 
 func requireDisconnectedBackend(t *testing.T, r *poMCPRuntime, installation string) {
@@ -91,19 +85,7 @@ func requireDisconnectedBackend(t *testing.T, r *poMCPRuntime, installation stri
 
 func waitCallContributorState(t *testing.T, r *poMCPRuntime, installation string, state protocol.MCPServerStateType) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		page := r.must(delivery.MCPServersList, struct{}{}, "").(*protocol.Page[protocol.MCPServer])
-		for _, server := range page.Data {
-			if server.ID.Origin.InstallationID == installation && server.Status.Type == state {
-				return
-			}
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("call contributor did not reach %s: %+v", state, page.Data)
-		}
-		time.Sleep(time.Millisecond)
-	}
+	r.waitServerState(t.Context(), protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installation}, "", state)
 }
 
 // contributorLoss is what happens to the captured proposal contributor while
@@ -221,7 +203,7 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 						t.Fatalf("unavailable captured contributor blocked or silently changed waiting recovery: %+v", lost)
 					}
 				} else {
-					waitCallContributor(t, r, contributor.ID)
+					waitCallContributorState(t, r, contributor.ID, protocol.MCPServerConnected)
 					result := r.endpoint.Invoke(t.Context(), delivery.RunsResume, protocol.ResumeRunRequest{RunID: started.RunID, Responses: []protocol.InterruptResponse{{ItemID: pending.Data[0].Interrupts[0].ItemID, Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseApproval, Decision: protocol.ApprovalApprove}}}}, protocol.CallMetadata{IdempotencyKey: "approve", RequestMeta: meta})
 					if result.Failure != nil {
 						t.Fatalf("resume captured proposal: %v; cause: %v", result.Failure, errors.Unwrap(result.Failure))
