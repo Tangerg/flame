@@ -18,12 +18,13 @@ import { Button, handoffFocus } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 
 const ms = stylex.create({
+  start: { paddingBlockStart: space.s4 },
   history: {
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
     gap: space.s2,
-    paddingBlock: space.s2,
+    paddingBlockEnd: space.s2,
   },
 });
 
@@ -99,19 +100,28 @@ export function MessageStream({ rows, ctx, sessionId, hasEarlier }: Props) {
       rows={rows}
       renderAll={renderAll}
       header={
-        hasEarlier ? (
-          <div {...stylex.props(readingColumn.box, readingColumn.gutter, ms.history)}>
-            {status === "failed" && <span role="status">{t("chat.history.earlierFailed")}</span>}
-            <Button
-              ref={historyControl}
-              variant="link"
-              disabled={status === "loading"}
-              onClick={() => load(renderAll)}
-            >
-              {status === "loading" ? t("common.loading") : t("chat.history.loadEarlier")}
-            </Button>
-          </div>
-        ) : undefined
+        <div
+          {...stylex.props(
+            readingColumn.box,
+            readingColumn.gutter,
+            ms.start,
+            hasEarlier && ms.history,
+          )}
+        >
+          {hasEarlier && (
+            <>
+              {status === "failed" && <span role="status">{t("chat.history.earlierFailed")}</span>}
+              <Button
+                ref={historyControl}
+                variant="link"
+                disabled={status === "loading"}
+                onClick={() => load(renderAll)}
+              >
+                {status === "loading" ? t("common.loading") : t("chat.history.loadEarlier")}
+              </Button>
+            </>
+          )}
+        </div>
       }
       initialEndLayoutReady={!draftLoading}
       onFollowChange={(list, atEnd) =>

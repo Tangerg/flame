@@ -8,6 +8,21 @@ The preceding work resumed at the user's request on 2026-11-19. Current Wails ch
 
 This user-requested file is the maintained progress and handoff record for the desktop UI work. Update its sections in place as the product changes. Git history retains the chronology; keep progress organized by product area rather than numbered rounds or additional progress files.
 
+## Conversations start below the header (2026-12-06)
+
+The first user message met the header divider with no space at the top of
+the conversation. The transcript now starts with a 16 px scrollable
+inset, shared with the earlier-history control when it appears. The
+resizable pane and its header keep their existing geometry.
+
+Chromium and Mesurer measured 16 px in the real session at 1280 px,
+with the Dock open, and in both themes at 390 px. A second DeepSeek run
+produced a longer transcript that opened at the end, showed the inset
+when scrolled to the top, and returned to the end with Jump to bottom.
+Signed Wails in Chinese light mode painted 32 device pixels of space
+below the header divider. Web typecheck, source boundaries and the
+signed Desktop package passed.
+
 ## Settings joins its window divider (2026-12-06)
 
 The reported light-mode screenshot showed four device pixels between
