@@ -183,7 +183,7 @@ func (v View) Request(method string, encoded jsontext.Value) (protocol.CallPlugi
 			Contribution:   v.Contribution,
 			Contract:       v.contract,
 			Method:         method,
-			Target:         framecall.Target{Scope: compiled.Descriptor().Target, Reference: v.InstallationID},
+			Target:         framecall.Target{Scope: compiled.Target(), Reference: v.InstallationID},
 		},
 		Input: string(encoded),
 	}, nil

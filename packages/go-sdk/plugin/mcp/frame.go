@@ -40,7 +40,7 @@ func ProcessRequestFrameBytes(ctx context.Context, contract *plugincontract.Capa
 			}
 		}
 	}
-	if len(operation.Descriptor().Stream) != 0 {
+	if operation.Streaming() {
 		grant := CallbackRef{Endpoint: "http://127.0.0.1:65535/", Credential: strings.Repeat("0", 64), Call: strings.Repeat("0", 64), MaxResponseBytes: math.MaxInt64 - 1}
 		if err := metadata.Set(StreamMetadataKey, grant); err != nil {
 			return 0, err

@@ -228,7 +228,7 @@ func (b *Binding) StreamWithMetadata(ctx context.Context, callbacks *Callbacks, 
 }
 
 func (b *Binding) validateStream(callbacks *Callbacks, input framevalue.JSON) error {
-	if b == nil || b.method == nil || callbacks == nil || len(b.method.Descriptor().Stream) == 0 {
+	if b == nil || b.method == nil || callbacks == nil || !b.method.Streaming() {
 		return errors.New("plugin: streaming binding and callback owner are required")
 	}
 	return b.method.ValidateInput(input)
@@ -252,7 +252,7 @@ func (b *Binding) openStreamCallback(call context.Context, callbacks *Callbacks,
 
 func (m *StreamingMethod[P, C, R]) StreamWithMetadata(ctx context.Context, binding *Binding, callbacks *Callbacks, limits CallbackLimits, id CommandID, input P, metadata sdk.ParamsBase) iter.Seq2[StreamValue[C, R], error] {
 	admitted, admissionErr := framevalue.EncodeJSON(input)
-	matches := m != nil && m.contract != nil && binding != nil && binding.method != nil && m.contract.Identity() == binding.Contract()
+	matches := m != nil && m.contract != nil && binding != nil && binding.method != nil && m.contract.Identity() == binding.method.Identity()
 	source := binding.StreamWithMetadata(ctx, callbacks, limits, id, admitted, metadata)
 	return func(yield func(StreamValue[C, R], error) bool) {
 		if admissionErr != nil || !matches {

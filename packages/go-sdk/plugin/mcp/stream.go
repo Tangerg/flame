@@ -63,7 +63,7 @@ func ImplementStreamingMethod[P, C, R any](owner *plugincontract.Capability, nam
 	if !ok {
 		return nil, fmt.Errorf("plugin: contract does not publish method %q", name)
 	}
-	if len(method.Descriptor().Stream) == 0 {
+	if !method.Streaming() {
 		return nil, errors.New("plugin: unary contract requires a unary implementation")
 	}
 	if err := validateMethodCodecs[P, R](name); err != nil {
@@ -76,7 +76,7 @@ func ImplementStreamingMethod[P, C, R any](owner *plugincontract.Capability, nam
 }
 
 func NewStreamingMethod[P, C, R any](config frame.MethodConfig) (*StreamingMethod[P, C, R], error) {
-	if _, err := NewMethod[P, R](config); err != nil {
+	if err := validateMethodDescription(config.Description); err != nil {
 		return nil, err
 	}
 	contract, err := frame.NewStreamingMethod[P, C, R](config)
@@ -86,6 +86,10 @@ func NewStreamingMethod[P, C, R any](config frame.MethodConfig) (*StreamingMetho
 
 	return &StreamingMethod[P, C, R]{contract: contract}, nil
 }
+
+// Definition returns an independent handle to the admitted Frame method.
+func (m *StreamingMethod[P, C, R]) Definition() *frame.Method { return new(*m.contract) }
+func (m *StreamingMethod[P, C, R]) Name() string              { return m.contract.Name() }
 
 func (m *StreamingMethod[P, C, R]) Descriptor() frame.MethodDescriptor {
 	return m.contract.Descriptor()

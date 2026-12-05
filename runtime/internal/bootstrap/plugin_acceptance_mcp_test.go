@@ -272,10 +272,10 @@ func poMCPActivate(r *poMCPRuntime, source string) *protocol.PluginInstallation 
 		if err != nil {
 			r.t.Fatal(err)
 		}
-		if contract.Descriptor().Composition != plugincontract.Selection {
+		if contract.Config().Composition != plugincontract.Selection {
 			continue
 		}
-		role := contract.Descriptor().Reference
+		role := contract.Config().Reference
 		r.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{Role: role, InstallationID: installed.ID, Contribution: contribution.ID}, "select-"+role)
 	}
 	return installed

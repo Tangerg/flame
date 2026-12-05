@@ -80,10 +80,10 @@ func (c *Compositions) Set(ctx context.Context, value plugin.OrderedComposition,
 }
 
 func ResolveComposition(ctx context.Context, installations Store, compositions CompositionStore, required *plugincontract.Capability) ([]ContributionBinding, error) {
-	if required == nil || required.Descriptor().Composition != plugincontract.Decoration {
+	if required == nil || required.Config().Composition != plugincontract.Decoration {
 		return nil, plugin.ErrInvalid
 	}
-	value, found, err := compositions.Get(ctx, required.Descriptor().Reference)
+	value, found, err := compositions.Get(ctx, required.Config().Reference)
 	if err != nil {
 		return nil, err
 	}

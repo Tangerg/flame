@@ -181,7 +181,7 @@ func (p *streamingProviderChat) openStream(ctx context.Context, request *chat.Re
 	if err != nil {
 		return nil, nil, errors.Join(err, borrowed.Close())
 	}
-	binding, err := exported.Method(method.Descriptor().Name)
+	binding, err := exported.Method(method.Name())
 	if err != nil {
 		return nil, nil, errors.Join(err, borrowed.Close())
 	}

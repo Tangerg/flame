@@ -40,7 +40,7 @@ func reviewCall[P, R any](t *testing.T, session *sdk.ClientSession, method *plug
 		t.Fatal(err)
 	}
 	command := pluginmcp.CommandID(id)
-	if method.Descriptor().Kind == frame.Query {
+	if method.Definition().Kind() == frame.Query {
 		command = ""
 	}
 	value, err := bound.Invoke(ctx, command, input)

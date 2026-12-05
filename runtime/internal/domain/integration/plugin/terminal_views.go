@@ -348,8 +348,7 @@ func terminalMethod(contract *plugincontract.Capability, name string) (*frame.Me
 	if !found {
 		return nil, fmt.Errorf("method %q is not in the contribution contract", name)
 	}
-	descriptor := method.Descriptor()
-	if descriptor.Target != extension.ScopeInstallation || len(descriptor.Stream) != 0 {
+	if method.Target() != extension.ScopeInstallation || method.Streaming() {
 		return nil, fmt.Errorf("terminal method %q requires unary delivery and an installation target", name)
 	}
 	return method, nil

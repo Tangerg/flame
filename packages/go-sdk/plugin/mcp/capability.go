@@ -34,11 +34,10 @@ func (b *Backend) BindCapability(name string, contract *plugincontract.Capabilit
 	if _, exists := b.capabilities[name]; exists {
 		return errors.New("plugin: duplicate capability export")
 	}
-	for _, descriptor := range contract.Descriptor().Methods {
-		required, _ := contract.Method(descriptor.Name)
-		method, exists := b.methods[descriptor.Name]
+	for _, required := range contract.Methods() {
+		method, exists := b.methods[required.Name()]
 		if !exists || method.contract.Identity() != required.Identity() {
-			return fmt.Errorf("plugin: capability export %s requires exact method %s", name, descriptor.Name)
+			return fmt.Errorf("plugin: capability export %s requires exact method %s", name, required.Name())
 		}
 	}
 	b.capabilities[name] = new(*contract)
@@ -170,9 +169,8 @@ func admitDescription(description Description) (capabilityExports, error) {
 		if err != nil {
 			return nil, err
 		}
-		for _, descriptor := range actual.Descriptor().Methods {
-			method, _ := actual.Method(descriptor.Name)
-			if methods[descriptor.Name] != method.Identity() {
+		for _, method := range actual.Methods() {
+			if methods[method.Name()] != method.Identity() {
 				return nil, errors.New("plugin: capability method is not published with its exact contract")
 			}
 		}

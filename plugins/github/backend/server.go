@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 
 	"github.com/Tangerg/flame/packages/go-sdk/identity"
 	pluginsdk "github.com/Tangerg/flame/packages/go-sdk/plugin"
@@ -13,7 +14,6 @@ import (
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/scope/core/tool"
 )
 
@@ -70,10 +70,7 @@ func newServer(connector *connector) (*sdk.Server, *pluginmcp.Backend, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	publishIssue, err := frame.AdmitMethod(contracts.PublishIssueDelivery.Descriptor())
-	if err != nil {
-		return nil, nil, err
-	}
+	publishIssue := contracts.PublishIssueDelivery.Definition()
 	if err := errors.Join(
 		contracts.IssueDeliveries.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.IssueDeliveriesInput]) (wire.IssueDeliveryPage, error) {
 			return connector.listIssueDeliveries(ctx, command.Input, publishIssue)
@@ -130,7 +127,9 @@ func newServer(connector *connector) (*sdk.Server, *pluginmcp.Backend, error) {
 			return read(ctx, command.Input)
 		}),
 		backend.BindCapability("github", contracts.Capability),
-		backend.OnSetup(connector.setUpReviewFollow),
+		backend.OnSetup(func(ctx context.Context, setup pluginmcp.Setup) (io.Closer, error) {
+			return connector.setUpReviewFollow(ctx, setup, publishIssue)
+		}),
 	); err != nil {
 		return nil, nil, err
 	}

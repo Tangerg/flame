@@ -125,17 +125,17 @@ func (r Release) HasImplementation(server mcpserver.ServerName, required *plugin
 }
 
 func admitModelProviders(providers []string, contract *plugincontract.Capability) error {
-	descriptor := contract.Descriptor()
-	if _, reserved := extension.ProviderFromRole(descriptor.Reference); reserved {
+	config := contract.Config()
+	if _, reserved := extension.ProviderFromRole(config.Reference); reserved {
 		return fmt.Errorf("model provider selection roles are reserved for the model adapter contract")
 	}
-	if descriptor.Reference != extension.ModelProviderContract {
+	if config.Reference != extension.ModelProviderContract {
 		if len(providers) != 0 {
 			return fmt.Errorf("model provider scopes require the model adapter contract")
 		}
 		return nil
 	}
-	if descriptor.Composition != plugincontract.Selection || len(providers) == 0 {
+	if config.Composition != plugincontract.Selection || len(providers) == 0 {
 		return fmt.Errorf("model adapter requires explicit provider scopes")
 	}
 	slices.Sort(providers)
@@ -153,10 +153,10 @@ func admitModelProviders(providers []string, contract *plugincontract.Capability
 func (c Contribution) SelectionRoles() []string {
 	if len(c.ModelProviders) == 0 {
 		contract, err := plugincontract.ParseCapability(c.Contract.Bytes())
-		if err != nil || contract.Descriptor().Composition != plugincontract.Selection {
+		if err != nil || contract.Config().Composition != plugincontract.Selection {
 			return nil
 		}
-		return []string{contract.Descriptor().Reference}
+		return []string{contract.Config().Reference}
 	}
 	roles := make([]string, 0, len(c.ModelProviders))
 	for _, provider := range c.ModelProviders {

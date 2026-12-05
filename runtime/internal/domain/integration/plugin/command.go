@@ -116,7 +116,7 @@ func (record CommandBinding) validateContract() (framevalue.JSON, error) {
 	if err := extension.ValidateInvocation(record.Invocation); err != nil {
 		return framevalue.JSON{}, err
 	}
-	if record.Invocation.ID != record.ID || record.Invocation.Target.Scope != method.Descriptor().Target {
+	if record.Invocation.ID != record.ID || record.Invocation.Target.Scope != method.Target() {
 		return framevalue.JSON{}, fmt.Errorf("%w: command invocation differs from its identity or target contract", ErrInvalid)
 	}
 	return contract.Identity(), nil

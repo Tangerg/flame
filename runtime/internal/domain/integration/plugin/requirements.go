@@ -49,7 +49,7 @@ func NewRequiredBindings(values []ResolvedRequirement) (*RequiredBindings, error
 		if err != nil {
 			return nil, fmt.Errorf("%w: requirement %s contract: %w", ErrInvalid, key, err)
 		}
-		if !value.Optional && len(value.Bindings) == 0 || contract.Descriptor().Composition == plugincontract.Selection && len(value.Bindings) > 1 {
+		if !value.Optional && len(value.Bindings) == 0 || contract.Config().Composition == plugincontract.Selection && len(value.Bindings) > 1 {
 			return nil, fmt.Errorf("%w: requirement %s binding cardinality", ErrInvalid, key)
 		}
 		owned.values[i].Contract = contract.Identity()

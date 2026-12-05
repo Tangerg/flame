@@ -30,9 +30,9 @@ var teamScript []byte
 //go:embed team_page.css
 var teamStyle []byte
 
-func (c *connector) registerTeamHTTP(mux *http.ServeMux, host *runtimeclient.Client) error {
+func (c *connector) registerTeamHTTP(mux *http.ServeMux, host *runtimeclient.Client, publish *frame.Method) {
 	if host == nil {
-		return nil
+		return
 	}
 	if p := c.intakePolicy; p != nil {
 		if len(p.linearSecret) > 0 {
@@ -43,11 +43,7 @@ func (c *connector) registerTeamHTTP(mux *http.ServeMux, host *runtimeclient.Cli
 		}
 	}
 	if c.teamPolicy == nil {
-		return nil
-	}
-	publish, err := issuePublishMethod()
-	if err != nil {
-		return err
+		return
 	}
 	mux.HandleFunc("GET "+teamPagePath, teamAsset("text/html; charset=utf-8", teamPage))
 	mux.HandleFunc("GET "+teamPagePath+"/app.js", teamAsset("text/javascript; charset=utf-8", teamScript))
@@ -55,7 +51,6 @@ func (c *connector) registerTeamHTTP(mux *http.ServeMux, host *runtimeclient.Cli
 	mux.HandleFunc("GET "+teamPagePath+"/task", func(w http.ResponseWriter, r *http.Request) { c.readTeamHTTP(w, r, host, publish, false) })
 	mux.HandleFunc("GET "+teamPagePath+"/evidence", func(w http.ResponseWriter, r *http.Request) { c.readTeamHTTP(w, r, host, publish, true) })
 	mux.HandleFunc("POST "+teamPagePath+"/approve", func(w http.ResponseWriter, r *http.Request) { c.approveTeamHTTP(w, r, host, publish) })
-	return nil
 }
 
 func teamHeaders(w http.ResponseWriter) {

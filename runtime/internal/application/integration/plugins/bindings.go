@@ -36,7 +36,7 @@ func SelectedContribution(ctx context.Context, host framehost.Host, store Store,
 	if required == nil {
 		return ContributionBinding{}, false, plugin.ErrInvalid
 	}
-	binding, state, err := SelectedContributionForRole(ctx, host, store, selections, required, required.Descriptor().Reference)
+	binding, state, err := SelectedContributionForRole(ctx, host, store, selections, required, required.Config().Reference)
 	return binding, state == SelectionActive, err
 }
 
@@ -49,7 +49,7 @@ const (
 )
 
 func SelectedContributionForRole(ctx context.Context, host framehost.Host, store Store, selections SelectionStore, required *plugincontract.Capability, role string) (ContributionBinding, SelectionState, error) {
-	if !host.Valid() || required == nil || required.Descriptor().Composition != plugincontract.Selection {
+	if !host.Valid() || required == nil || required.Config().Composition != plugincontract.Selection {
 		return ContributionBinding{}, SelectionAbsent, plugin.ErrInvalid
 	}
 	choice, found, err := selections.Get(ctx, role)
@@ -75,7 +75,7 @@ func CapturedContribution(ctx context.Context, host framehost.Host, store Store,
 	if err != nil {
 		return ContributionBinding{}, false, err
 	}
-	record := plugin.SelectionRecord{Role: required.Descriptor().Reference, Installation: installation, Contribution: plugin.ContributionID(source.Contribution)}
+	record := plugin.SelectionRecord{Role: required.Config().Reference, Installation: installation, Contribution: plugin.ContributionID(source.Contribution)}
 	return resolveContribution(ctx, host, store, required, record, release)
 }
 

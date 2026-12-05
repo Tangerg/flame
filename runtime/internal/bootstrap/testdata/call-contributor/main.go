@@ -262,7 +262,7 @@ func (o observer) registerCall(backend *pluginmcp.Backend) error {
 	if err != nil {
 		return err
 	}
-	name := method.Descriptor().Name
+	name := method.Name()
 	return method.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[scopewire.Request]) (struct{}, error) {
 		if err := o.mark(ctx, command, "before", name); err != nil {
 			return struct{}{}, err
@@ -285,7 +285,7 @@ func (o observer) registerStream(backend *pluginmcp.Backend) error {
 	if err != nil {
 		return err
 	}
-	name := stream.Descriptor().Name
+	name := stream.Name()
 	return stream.RegisterServer(backend, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[scopewire.Request]) iter.Seq2[observationFrame, error] {
 		return func(yield func(observationFrame, error) bool) {
 			if err := o.observeStream(ctx, command, name, yield); err != nil {

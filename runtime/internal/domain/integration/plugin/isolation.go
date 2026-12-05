@@ -27,12 +27,12 @@ func (d Declaration) validateIsolation() error {
 		if err != nil {
 			return err
 		}
-		descriptor := contract.Descriptor()
-		if descriptor.Composition != plugincontract.Collection || descriptor.Scope != extension.ScopeInstallation {
+		config := contract.Config()
+		if config.Composition != plugincontract.Collection || config.Scope != extension.ScopeInstallation {
 			return fmt.Errorf("%w: isolated contribution %q requires an installation-scoped collection", ErrInvalid, contribution.ID)
 		}
-		for _, method := range descriptor.Methods {
-			if method.Target != extension.ScopeInstallation || (method.Kind != frame.Query && method.Kind != frame.Command) {
+		for _, method := range contract.Methods() {
+			if method.Target() != extension.ScopeInstallation || (method.Kind() != frame.Query && method.Kind() != frame.Command) {
 				return fmt.Errorf("%w: isolated contribution %q requires installation-scoped queries or commands", ErrInvalid, contribution.ID)
 			}
 		}

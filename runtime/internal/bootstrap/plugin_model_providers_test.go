@@ -322,7 +322,7 @@ func TestInstalledModelStreamRequiresMatchingReceipt(t *testing.T) {
 	if err := os.WriteFile(replyFile, replacement.Bytes(), 0600); err != nil {
 		t.Fatal(err)
 	}
-	source := modelProviderProbe(t, replyFile, stream.Descriptor().Name, "replace-response")
+	source := modelProviderProbe(t, replyFile, stream.Name(), "replace-response")
 	var dispatched atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		dispatched.Add(1)

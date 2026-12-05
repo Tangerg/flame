@@ -67,7 +67,7 @@ func bindInvocationMetadata(ctx context.Context, metadata sdk.Meta, method *fram
 		}
 		return ctx, nil
 	}
-	if method != nil && method.Name() != ReceiptMethod && invocation.Target.Scope != method.Descriptor().Target {
+	if method != nil && method.Name() != ReceiptMethod && invocation.Target.Scope != method.Target() {
 		return nil, errors.New("plugin: invocation target differs from the method contract")
 	}
 	return WithInvocation(ctx, invocation)

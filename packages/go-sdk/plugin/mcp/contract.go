@@ -37,7 +37,7 @@ func ImplementMethod[P, R any](owner *plugincontract.Capability, name string) (*
 	if !ok {
 		return nil, fmt.Errorf("plugin: contract does not publish method %q", name)
 	}
-	if len(method.Descriptor().Stream) != 0 {
+	if method.Streaming() {
 		return nil, errors.New("plugin: streaming contract requires a streaming implementation")
 	}
 	if err := validateMethodCodecs[P, R](name); err != nil {
@@ -62,14 +62,21 @@ func Implement[P, R any](set *MethodSet, name string) *Method[P, R] {
 func (s *MethodSet) Err() error { return errors.Join(s.errs...) }
 
 func NewMethod[P, R any](config frame.MethodConfig) (*Method[P, R], error) {
-	if config.Description == "" || !utf8.ValidString(config.Description) {
-		return nil, errors.New("plugin: method description is required")
+	if err := validateMethodDescription(config.Description); err != nil {
+		return nil, err
 	}
 	contract, err := frame.NewMethod[P, R](config)
 	if err != nil {
 		return nil, err
 	}
 	return &Method[P, R]{contract: contract}, nil
+}
+
+func validateMethodDescription(description string) error {
+	if description == "" || !utf8.ValidString(description) {
+		return errors.New("plugin: method description is required")
+	}
+	return nil
 }
 
 func validateMethodCodecs[P, R any](name string) error {
@@ -81,6 +88,9 @@ func validateMethodCodecs[P, R any](name string) error {
 	}
 	return nil
 }
+
+// Definition returns an independent handle to the admitted Frame method.
+func (m *Method[P, R]) Definition() *frame.Method { return new(*m.contract) }
 
 func (m *Method[P, R]) Name() string                       { return m.contract.Name() }
 func (m *Method[P, R]) Descriptor() frame.MethodDescriptor { return m.contract.Descriptor() }
@@ -150,7 +160,7 @@ func (m *Method[P, R]) Bind(capability *CapabilityBinding) (*BoundMethod[P, R], 
 	if err != nil {
 		return nil, err
 	}
-	if m.contract.Identity() != binding.Contract() {
+	if m.contract.Identity() != binding.method.Identity() {
 		return nil, errors.New("plugin: typed method differs from capability contract")
 	}
 	return &BoundMethod[P, R]{binding: binding}, nil

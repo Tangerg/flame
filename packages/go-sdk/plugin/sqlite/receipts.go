@@ -38,12 +38,12 @@ func NewCommandPlan[R any](result R, apply func(context.Context) error) (Command
 	return CommandPlan[R]{reply: reply, apply: apply}, nil
 }
 
-func (p CommandPlan[R]) validateOutput(schema framevalue.Schema) error {
+func (p CommandPlan[R]) validateOutput(method *frame.Method) error {
 	value, err := pluginmcp.DecodeReply[framevalue.JSON](p.reply.Bytes())
 	if err != nil {
 		return err
 	}
-	return schema.Validate(value.Bytes())
+	return method.ValidateOutput(value.Bytes())
 }
 
 func Command[P, R any](ctx context.Context, db framesqlite.Database, method, id string, admitted framevalue.JSON, classify pluginmcp.Classifier, prepare func(context.Context, P) (CommandPlan[R], error)) (R, error) {
@@ -126,16 +126,12 @@ func executeCommandPlan[R any](ctx context.Context, db framesqlite.Database, cla
 }
 
 func RegisterCommand[P, R any](server *pluginmcp.Backend, db framesqlite.Database, method *pluginmcp.Method[P, R], classify pluginmcp.Classifier, prepare func(context.Context, *sdk.ServerSession, P) (CommandPlan[R], error)) error {
-	if method == nil || method.Descriptor().Kind != frame.Command {
+	if method == nil || server == nil || !db.Valid() || prepare == nil {
+		return errors.New("managed plugin: backend, database, method and command preparation are required")
+	}
+	definition := method.Definition()
+	if definition.Kind() != frame.Command {
 		return errors.New("managed plugin: command method is required")
-	}
-	if server == nil || !db.Valid() || prepare == nil {
-		return errors.New("managed plugin: backend, database and command preparation are required")
-	}
-	method = new(*method)
-	output, err := framevalue.AdmitSchema(method.Descriptor().Output)
-	if err != nil {
-		return err
 	}
 	return method.RegisterServer(server, nil, func(ctx context.Context, session *sdk.ServerSession, command pluginmcp.Command[P]) (R, error) {
 		admitted, err := command.RequestInput()
@@ -143,12 +139,12 @@ func RegisterCommand[P, R any](server *pluginmcp.Backend, db framesqlite.Databas
 			var zero R
 			return zero, err
 		}
-		return Command(ctx, db, method.Name(), string(command.ID), admitted, classify, func(ctx context.Context, input P) (CommandPlan[R], error) {
+		return Command(ctx, db, definition.Name(), string(command.ID), admitted, classify, func(ctx context.Context, input P) (CommandPlan[R], error) {
 			plan, err := prepare(ctx, session, input)
 			if err != nil {
 				return CommandPlan[R]{}, err
 			}
-			if err := plan.validateOutput(output); err != nil {
+			if err := plan.validateOutput(definition); err != nil {
 				return CommandPlan[R]{}, errors.Join(pluginmcp.ErrOutcomeUnconfirmed, err)
 			}
 			return plan, nil

@@ -18,7 +18,7 @@ func (c *CommandCalls) AcquireCodeIntelligence(ctx context.Context) (toolset.Cod
 	if err != nil {
 		return nil, false, err
 	}
-	_, selected, err := c.selections.Get(ctx, contract.Descriptor().Reference)
+	_, selected, err := c.selections.Get(ctx, contract.Config().Reference)
 	if err != nil || !selected {
 		return nil, false, err
 	}

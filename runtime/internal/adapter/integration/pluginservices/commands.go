@@ -168,7 +168,7 @@ func (c *CommandCalls) openCommand(ctx context.Context, record plugin.CommandBin
 		return fail(err)
 	}
 	method, err := exported.Method(record.Method)
-	if err != nil || method.Descriptor().Kind != frame.Command {
+	if err != nil || method.Definition().Kind() != frame.Command {
 		return fail(errors.Join(err, plugin.ErrInvalid))
 	}
 	command.method = method
@@ -306,10 +306,11 @@ func (c *CommandCalls) bindCommandRoute(ctx context.Context, id string, route co
 	if err != nil {
 		return nil, err
 	}
-	if !delivery.admits(binding.Descriptor()) {
+	definition := binding.Definition()
+	if !delivery.admits(definition) {
 		return nil, plugin.ErrInvalid
 	}
-	if binding.Descriptor().Kind != frame.Command {
+	if definition.Kind() != frame.Command {
 		return nil, errors.New("managed plugin: command requires a command contract")
 	}
 	if err := validateInput(ctx, binding, route.input); err != nil {

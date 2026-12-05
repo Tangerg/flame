@@ -12,6 +12,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
+	"github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
@@ -24,7 +25,7 @@ type followedReview struct {
 	scope string
 }
 
-func (c *connector) setUpReviewFollow(ctx context.Context, setup pluginmcp.Setup) (io.Closer, error) {
+func (c *connector) setUpReviewFollow(ctx context.Context, setup pluginmcp.Setup, publish *frame.Method) (io.Closer, error) {
 	for _, contribution := range setup.Contributions() {
 		if contribution.Export != "github" || contribution.Background == nil {
 			continue
@@ -37,7 +38,7 @@ func (c *connector) setUpReviewFollow(ctx context.Context, setup pluginmcp.Setup
 		if err != nil {
 			return nil, err
 		}
-		background, err := c.reviewBackground(ctx, reviewPollInterval, client, func(ctx context.Context) error {
+		background, err := c.reviewBackground(ctx, reviewPollInterval, client, publish, func(ctx context.Context) error {
 			return client.NotifyPluginChange(ctx, protocol.PluginChangeNotice{Contribution: contribution.ID}, protocol.CallOptions{})
 		}, client.Close)
 		if err != nil {
@@ -48,12 +49,12 @@ func (c *connector) setUpReviewFollow(ctx context.Context, setup pluginmcp.Setup
 	return nil, nil
 }
 
-func (c *connector) reviewBackground(lifetime context.Context, interval time.Duration, client *runtimeclient.Client, notify func(context.Context) error, close func() error) (*pluginmcp.Background, error) {
+func (c *connector) reviewBackground(lifetime context.Context, interval time.Duration, client *runtimeclient.Client, publish *frame.Method, notify func(context.Context) error, close func() error) (*pluginmcp.Background, error) {
 	var closeWebhook func() error
 	return pluginmcp.NewBackground(lifetime, pluginmcp.BackgroundConfig{
 		Prepare: func(ctx context.Context) error {
 			var err error
-			closeWebhook, err = c.startReviewWebhook(ctx, client)
+			closeWebhook, err = c.startReviewWebhook(ctx, client, publish)
 			return err
 		},
 		Run: func(ctx context.Context) {

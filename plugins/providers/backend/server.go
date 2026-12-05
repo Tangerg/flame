@@ -75,7 +75,7 @@ func newServer(store *store, deployments azureDeployments) (*sdk.Server, error) 
 			return execute(ctx, store, embed.Name(), command, func(input modelprovider.EmbeddingRequest) error { _, err := input.Native(); return err }, store.embed)
 		}),
 		stream.RegisterServer(backend, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[modelprovider.ChatRequest]) iter.Seq2[pluginmcp.StreamValue[scopewire.ResponseDelta, modelprovider.StreamReceipt], error] {
-			return store.stream(ctx, stream.Descriptor().Name, command)
+			return store.stream(ctx, stream.Name(), command)
 		}),
 		backend.BindCapability("model-provider", contract),
 	); err != nil {

@@ -81,7 +81,7 @@ func (o *CallComposition) selectedModelRoute(ctx context.Context, contract *plug
 	var binding plugins.ContributionBinding
 	chosen := false
 	err := o.admission.Admit(ctx, func(ctx context.Context) error {
-		_, found, err := o.calls.selections.Get(ctx, contract.Descriptor().Reference)
+		_, found, err := o.calls.selections.Get(ctx, contract.Config().Reference)
 		if err != nil || !found {
 			return err
 		}

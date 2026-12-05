@@ -145,8 +145,8 @@ func (c requirementCatalog) candidates(required plugin.Requirement) ([]Contribut
 	if err != nil {
 		return nil, err
 	}
-	descriptor := contract.Descriptor()
-	if descriptor.Composition == plugincontract.Decoration {
+	config := contract.Config()
+	if config.Composition == plugincontract.Decoration {
 		return c.decorators(required, contract)
 	}
 	var bindings []ContributionBinding
@@ -164,7 +164,7 @@ func (c requirementCatalog) candidates(required plugin.Requirement) ([]Contribut
 	}
 	slices.SortFunc(bindings, compareBindings)
 	if len(bindings) == 0 && !required.Optional {
-		return nil, fmt.Errorf("%w: required dependency %s (%s) has no enabled implementation", plugin.ErrUnavailable, required.ID, descriptor.Reference)
+		return nil, fmt.Errorf("%w: required dependency %s (%s) has no enabled implementation", plugin.ErrUnavailable, required.ID, config.Reference)
 	}
 	return bindings, nil
 }
@@ -173,16 +173,16 @@ func (c requirementCatalog) implements(snapshot plugin.Snapshot, declaration plu
 	if declaration.Contract != contract.Identity() || !snapshot.Installation.ServerEnabled(declaration.Server) {
 		return false
 	}
-	descriptor := contract.Descriptor()
-	if descriptor.Composition != plugincontract.Selection {
+	config := contract.Config()
+	if config.Composition != plugincontract.Selection {
 		return true
 	}
-	choice, found := c.selections[descriptor.Reference]
+	choice, found := c.selections[config.Reference]
 	return found && choice.Installation == snapshot.Installation.ID() && choice.Contribution == declaration.ID
 }
 
 func (c requirementCatalog) decorators(required plugin.Requirement, contract *plugincontract.Capability) ([]ContributionBinding, error) {
-	composition, found := c.compositions[contract.Descriptor().Reference]
+	composition, found := c.compositions[contract.Config().Reference]
 	if !found {
 		if required.Optional {
 			return []ContributionBinding{}, nil

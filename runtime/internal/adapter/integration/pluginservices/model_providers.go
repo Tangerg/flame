@@ -365,7 +365,7 @@ func (u *providerUse) chat(selection flamemodel.Selection, profile modelprovider
 		if err != nil {
 			return modeladapter.ResolvedChat{}, err
 		}
-		u.requestMethods = append(u.requestMethods, stream.Descriptor().Name)
+		u.requestMethods = append(u.requestMethods, stream.Name())
 	}
 	if opened.TokenCounting {
 		count, err := modelprovider.CountMethod()

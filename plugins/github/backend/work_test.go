@@ -20,6 +20,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	rpc "github.com/Tangerg/flame/plugins/github/internal/contract"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
+	"github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -88,7 +89,7 @@ func runReviewFixture(endpoint, database string) error {
 		if connector.webhook.port != 0 {
 			interval = time.Hour
 		}
-		background, err := connector.reviewBackground(ctx, interval, nil, func(ctx context.Context) error {
+		background, err := connector.reviewBackground(ctx, interval, nil, nil, func(ctx context.Context) error {
 			request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint+"/review-notice", nil)
 			if err != nil {
 				return err
@@ -235,7 +236,7 @@ func reviewResult[P, R any](t *testing.T, session *sdk.ClientSession, contracts 
 		t.Fatal(err)
 	}
 	var command pluginmcp.CommandID
-	if method.Descriptor().Kind == "command" {
+	if method.Definition().Kind() == frame.Command {
 		command = pluginmcp.CommandID("review-" + key)
 	}
 	var result R

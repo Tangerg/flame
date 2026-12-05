@@ -70,7 +70,7 @@ func (c *CommandCalls) RenderSessionMarkdown(ctx context.Context, sessionID iden
 	if err != nil {
 		return "", err
 	}
-	method, err := service.Method(render.Descriptor().Name)
+	method, err := service.Method(render.Name())
 	if err != nil {
 		return "", err
 	}

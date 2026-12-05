@@ -103,13 +103,13 @@ func (o *observedModel) prepare(ctx context.Context, request *chat.Request, deli
 	if err != nil {
 		return nil, nil, err
 	}
-	name := method.Descriptor().Name
+	name := method.Name()
 	if delivery == streamedCall {
 		stream, err := pluginsdk.ModelObserverStreamMethod()
 		if err != nil {
 			return nil, nil, err
 		}
-		name = stream.Descriptor().Name
+		name = stream.Name()
 	}
 	r := o.binding
 	if err := o.owner.admitBinding(ctx, r); err != nil {

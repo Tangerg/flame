@@ -62,7 +62,7 @@ func TestInstalledModelObserverPreservesExecutionEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	unaryName := unary.Descriptor().Name
+	unaryName := unary.Name()
 	var before, after, unaryObservations atomic.Int32
 	trace := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
 		var observed struct {

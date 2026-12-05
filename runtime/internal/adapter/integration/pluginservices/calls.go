@@ -39,7 +39,7 @@ func (c *CommandCalls) RetireCommand(ctx context.Context, id string) error {
 }
 
 func (c *CommandCalls) Prepare(_ context.Context, request plugins.CallRequest) (plugins.Call, error) {
-	if request.Contract != nil && request.Contract.Descriptor().Reference == runmaintenance.Reference {
+	if request.Contract != nil && request.Contract.Config().Reference == runmaintenance.Reference {
 		return nil, fmt.Errorf("%w: completed Run work is dispatched by Runtime", plugin.ErrInvalid)
 	}
 	method, err := admitCallRequest(request, unaryCall)
@@ -193,8 +193,8 @@ const (
 	streamedCall
 )
 
-func (d callDelivery) admits(method frame.MethodDescriptor) bool {
-	return (len(method.Stream) != 0) == (d == streamedCall)
+func (d callDelivery) admits(method *frame.Method) bool {
+	return method.Streaming() == (d == streamedCall)
 }
 
 func refuseHostOwnedContract(reference string) error {
@@ -214,7 +214,7 @@ func admitCallRequest(request plugins.CallRequest, delivery callDelivery) (*fram
 	if request.Contract == nil {
 		return nil, plugin.ErrInvalid
 	}
-	if err := refuseHostOwnedContract(request.Contract.Descriptor().Reference); err != nil {
+	if err := refuseHostOwnedContract(request.Contract.Config().Reference); err != nil {
 		return nil, err
 	}
 	if err := errors.Join(request.Installation.Validate(), request.Digest.Validate(), request.Contribution.Validate()); err != nil {
@@ -227,7 +227,7 @@ func admitCallRequest(request plugins.CallRequest, delivery callDelivery) (*fram
 	if err := request.Target.Validate(); err != nil {
 		return nil, errors.Join(plugin.ErrInvalid, err)
 	}
-	if request.Target.Scope != method.Descriptor().Target || request.Target.Scope == extension.ScopeInstallation && request.Target.Reference != request.Installation.String() {
+	if request.Target.Scope != method.Target() || request.Target.Scope == extension.ScopeInstallation && request.Target.Reference != request.Installation.String() {
 		return nil, plugin.ErrInvalid
 	}
 	if err := request.Input.Validate(); err != nil {
@@ -238,7 +238,7 @@ func admitCallRequest(request plugins.CallRequest, delivery callDelivery) (*fram
 			return nil, errors.Join(plugin.ErrInvalid, err)
 		}
 	}
-	if !delivery.admits(method.Descriptor()) {
+	if !delivery.admits(method) {
 		return nil, plugin.ErrInvalid
 	}
 	return method, nil

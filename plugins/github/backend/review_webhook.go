@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	json "encoding/json/v2"
 	"errors"
+	"github.com/Tangerg/frame/sdk/go"
 	"io"
 	"log/slog"
 	"net"
@@ -51,7 +52,7 @@ func (c *connector) configureReview() error {
 	return nil
 }
 
-func (c *connector) startReviewWebhook(ctx context.Context, host *runtimeclient.Client) (func() error, error) {
+func (c *connector) startReviewWebhook(ctx context.Context, host *runtimeclient.Client, publish *frame.Method) (func() error, error) {
 	if c.webhook.port == 0 {
 		return nil, nil
 	}
@@ -59,9 +60,7 @@ func (c *connector) startReviewWebhook(ctx context.Context, host *runtimeclient.
 	if c.webhook.secret != "" {
 		mux.HandleFunc("POST "+reviewWebhookPath, c.receiveReviewWebhook)
 	}
-	if err := c.registerTeamHTTP(mux, host); err != nil {
-		return nil, err
-	}
+	c.registerTeamHTTP(mux, host, publish)
 	listener, err := new(net.ListenConfig).Listen(ctx, "tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(c.webhook.port)))
 	if err != nil {
 		return nil, err

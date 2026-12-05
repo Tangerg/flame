@@ -39,7 +39,7 @@ func BindPluginMethod[P, R any](caller PluginCaller, binding PluginBinding, meth
 	if lo.IsNil(caller) || method == nil {
 		return nil, errors.New("runtime: plugin caller, binding and typed method are required")
 	}
-	bound, err := bindMethod(binding, method.Descriptor())
+	bound, err := bindMethod(binding, method.Definition())
 	if err != nil {
 		return nil, err
 	}
@@ -51,29 +51,25 @@ type boundMethod struct {
 	method  *frame.Method
 }
 
-func bindMethod(binding PluginBinding, descriptor frame.MethodDescriptor) (boundMethod, error) {
+func bindMethod(binding PluginBinding, actual *frame.Method) (boundMethod, error) {
 	if binding.Contract == nil {
 		return boundMethod{}, errors.New("runtime: plugin binding contract is required")
 	}
 	binding.Contract = new(*binding.Contract)
-	required, found := binding.Contract.Method(descriptor.Name)
-	actual, err := frame.AdmitMethod(descriptor)
-	if err != nil {
-		return boundMethod{}, err
-	}
+	required, found := binding.Contract.Method(actual.Name())
 	if !found || required.Identity() != actual.Identity() {
 		return boundMethod{}, errors.New("runtime: typed method differs from its required capability")
 	}
 	if err := binding.Target.Validate(); err != nil {
 		return boundMethod{}, err
 	}
-	if binding.Target.Scope != required.Descriptor().Target {
+	if binding.Target.Scope != required.Target() {
 		return boundMethod{}, errors.New("runtime: plugin target differs from its method contract")
 	}
 	if err := protocol.ValidateWireTree(protocol.PluginReleaseRef{InstallationID: binding.InstallationID, Digest: binding.Digest}); err != nil {
 		return boundMethod{}, err
 	}
-	if err := protocol.ValidateWireTree(protocol.SelectPluginProviderRequest{InstallationID: binding.InstallationID, Contribution: binding.Contribution, Role: binding.Contract.Descriptor().Reference}); err != nil {
+	if err := protocol.ValidateWireTree(protocol.SelectPluginProviderRequest{InstallationID: binding.InstallationID, Contribution: binding.Contribution, Role: binding.Contract.Config().Reference}); err != nil {
 		return boundMethod{}, err
 	}
 	return boundMethod{binding: binding, method: required}, nil

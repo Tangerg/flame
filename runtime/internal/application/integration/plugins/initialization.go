@@ -159,7 +159,7 @@ func distributionSelections(defaults []DefaultProvider, byName map[string]distri
 		if err != nil {
 			return nil, err
 		}
-		if contract.Descriptor().Composition != plugincontract.Selection {
+		if contract.Config().Composition != plugincontract.Selection {
 			return nil, fmt.Errorf("plugins: distribution contribution %q is not selectable", contribution)
 		}
 		id, err := firstPartyID(initial.Package)

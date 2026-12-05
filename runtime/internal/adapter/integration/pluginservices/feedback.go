@@ -41,6 +41,6 @@ func (c *CommandCalls) PrepareFeedback(ctx context.Context, input extension.Feed
 		}
 		return extension.AnnotationSource{}, framevalue.JSON{}, err
 	}
-	source := extension.AnnotationSource{ContributionSource: extension.ContributionSource{InstallationID: reply.binding.InstallationID.String(), Release: reply.binding.Digest.String(), Contribution: reply.binding.ContributionID.String()}, ContractReference: contract.Descriptor().Reference}
+	source := extension.AnnotationSource{ContributionSource: extension.ContributionSource{InstallationID: reply.binding.InstallationID.String(), Release: reply.binding.Digest.String(), Contribution: reply.binding.ContributionID.String()}, ContractReference: contract.Config().Reference}
 	return source, reply.value, nil
 }

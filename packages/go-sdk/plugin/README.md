@@ -243,10 +243,10 @@ an explicitly nullable value remains distinct from a missing reply.
 
 `pluginmcp.NewBinding` binds an already captured descriptor to one concrete session without
 discovering another implementation. The binding validates raw input, reply and
-original receipt before typed decoding. Its immutable `Contract` includes the
-semantic name, query/command kind, target meaning and exact input/output schemas;
-description prose is excluded. Every invocation carries that contract's derived
-fingerprint. A backend refuses a different contract before calling the feature.
+original receipt before typed decoding. Typed methods and bindings expose their
+admitted Frame method through `Definition()`. Its identity includes the name,
+query or command kind, target and exact schemas. Every invocation carries the
+identity digest. A backend refuses a different contract before calling the feature.
 This exact binding is independent of private build revisions and does not make
 two methods with equal shapes interchangeable.
 

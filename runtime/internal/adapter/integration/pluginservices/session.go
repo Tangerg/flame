@@ -29,7 +29,7 @@ func contributionSession(ctx context.Context, host framehost.Host, store plugins
 		return binding, nil, err
 	}
 	if !found {
-		return binding, nil, fmt.Errorf("%w: %w: %s", plugin.ErrUnavailable, errInactive, required.Descriptor().Reference)
+		return binding, nil, fmt.Errorf("%w: %w: %s", plugin.ErrUnavailable, errInactive, required.Config().Reference)
 	}
 	return awaitContributionSession(ctx, pool, binding)
 }
@@ -43,7 +43,7 @@ func workflowSession(ctx context.Context, c *CommandCalls, contract *plugincontr
 	} else {
 		binding, found, err = plugins.CapturedContribution(ctx, c.framework, c.installations, contract, source)
 		if err == nil && !found {
-			return binding, nil, fmt.Errorf("%w: original %s contributor %s from installation %s at release %s", plugin.ErrUnavailable, contract.Descriptor().Reference, source.Contribution, source.InstallationID, source.Release)
+			return binding, nil, fmt.Errorf("%w: original %s contributor %s from installation %s at release %s", plugin.ErrUnavailable, contract.Config().Reference, source.Contribution, source.InstallationID, source.Release)
 		}
 	}
 	if err != nil {

@@ -5464,6 +5464,10 @@
           "kind": "struct",
           "methods": [
             {
+              "name": "Config",
+              "signature": "func() CapabilityConfig"
+            },
+            {
               "name": "Descriptor",
               "signature": "func() CapabilityDescriptor"
             },
@@ -5474,6 +5478,10 @@
             {
               "name": "Method",
               "signature": "func(name string) (*frame.Method, bool)"
+            },
+            {
+              "name": "Methods",
+              "signature": "func() []*frame.Method"
             },
             {
               "name": "Service",
@@ -6273,12 +6281,8 @@
           "kind": "struct",
           "methods": [
             {
-              "name": "Contract",
-              "signature": "func() value.JSON"
-            },
-            {
-              "name": "Descriptor",
-              "signature": "func() frame.MethodDescriptor"
+              "name": "Definition",
+              "signature": "func() *frame.Method"
             },
             {
               "name": "Invoke",
@@ -6514,6 +6518,10 @@
             {
               "name": "CallCommand",
               "signature": "func(ctx context.Context, session *mcp.ClientSession, id CommandID, input P) (R, error)"
+            },
+            {
+              "name": "Definition",
+              "signature": "func() *frame.Method"
             },
             {
               "name": "Descriptor",
@@ -6787,8 +6795,16 @@
           "kind": "struct",
           "methods": [
             {
+              "name": "Definition",
+              "signature": "func() *frame.Method"
+            },
+            {
               "name": "Descriptor",
               "signature": "func() frame.MethodDescriptor"
+            },
+            {
+              "name": "Name",
+              "signature": "func() string"
             },
             {
               "name": "RegisterServer",

@@ -155,7 +155,7 @@ func connectorCall[P, R any](ctx context.Context, u *connectorUse, m *pluginmcp.
 	if err != nil {
 		return zero, err
 	}
-	if m.Descriptor().Kind == frame.Query {
+	if m.Definition().Kind() == frame.Query {
 		return method.Call(ctx, input)
 	}
 	return method.CallCommand(ctx, pluginmcp.CommandID(operation.Identity(ctx)), input)

@@ -25,7 +25,7 @@ func NewOrderedComposition(encodedContract []byte, members []CompositionMember) 
 	if err != nil {
 		return OrderedComposition{}, errors.Join(ErrInvalid, err)
 	}
-	if contract.Descriptor().Composition != plugincontract.Decoration {
+	if contract.Config().Composition != plugincontract.Decoration {
 		return OrderedComposition{}, errors.Join(ErrInvalid, errors.New("ordered composition requires a decoration contract"))
 	}
 	seen := make(map[CompositionMember]struct{}, len(members))
@@ -47,7 +47,7 @@ func NewOrderedComposition(encodedContract []byte, members []CompositionMember) 
 func (c OrderedComposition) Valid() bool { return c.contract != nil }
 
 func (c OrderedComposition) ContractReference() string {
-	return c.contract.Descriptor().Reference
+	return c.contract.Config().Reference
 }
 
 func (c OrderedComposition) ContractIdentity() framevalue.JSON { return c.contract.Identity() }

@@ -25,7 +25,7 @@ func BindPluginStreamingMethod[P, C, R any](caller PluginStreamer, binding Plugi
 	if lo.IsNil(caller) || method == nil {
 		return nil, errors.New("runtime: plugin streamer and typed method are required")
 	}
-	bound, err := bindMethod(binding, method.Descriptor())
+	bound, err := bindMethod(binding, method.Definition())
 	if err != nil {
 		return nil, err
 	}

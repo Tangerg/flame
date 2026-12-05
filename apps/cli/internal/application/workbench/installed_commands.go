@@ -74,7 +74,7 @@ func (p PendingInstalledCommand) validate() error {
 	if !found || method.Kind() != frame.Command {
 		return errors.New("installed command method is not a command")
 	}
-	if method.Descriptor().Target != route.Target.Scope {
+	if method.Target() != route.Target.Scope {
 		return errors.New("installed command target does not match its method")
 	}
 	input, err := framevalue.ParseJSON([]byte(p.Request.Input))

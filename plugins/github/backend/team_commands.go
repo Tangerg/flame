@@ -14,9 +14,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/packages/go-sdk/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/packages/go-sdk/plugin/sqlite"
 	"github.com/Tangerg/flame/packages/go-sdk/protocol"
-	rpc "github.com/Tangerg/flame/plugins/github/internal/contract"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-	"github.com/Tangerg/frame/sdk/go"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -245,12 +243,4 @@ func checkTeamMachine(ctx context.Context, host *runtimeclient.Client, work issu
 		return refused(refusalNotAllowed, "the original Run binding changed")
 	}
 	return nil
-}
-
-func issuePublishMethod() (*frame.Method, error) {
-	contracts, err := rpc.NewContracts()
-	if err != nil {
-		return nil, err
-	}
-	return frame.AdmitMethod(contracts.PublishIssueDelivery.Descriptor())
 }

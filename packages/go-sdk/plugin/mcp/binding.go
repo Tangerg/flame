@@ -31,8 +31,8 @@ func NewBinding(session *sdk.ClientSession, descriptor frame.MethodDescriptor) (
 	return &Binding{session: session, method: method}, nil
 }
 
-func (b *Binding) Descriptor() frame.MethodDescriptor { return b.method.Descriptor() }
-func (b *Binding) Contract() framevalue.JSON          { return b.method.Identity() }
+// Definition returns an independent handle to the admitted Frame method.
+func (b *Binding) Definition() *frame.Method { return new(*b.method) }
 
 var ErrInvalidInput = errors.New("plugin: input is not structurally admitted")
 
@@ -58,7 +58,7 @@ func (b *Binding) ValidateInput(ctx context.Context, input framevalue.JSON) erro
 }
 
 func (b *Binding) invoke(ctx context.Context, id CommandID, input framevalue.JSON, meta sdk.ParamsBase) (jsontext.Value, error) {
-	if b != nil && len(b.method.Descriptor().Stream) != 0 {
+	if b != nil && b.method.Streaming() {
 		return nil, errors.New("plugin: streaming method requires streaming delivery")
 	}
 	return b.invokeMode(ctx, id, input, meta)

@@ -106,7 +106,7 @@ func capabilityPoint(contract *plugincontract.Capability) (framehost.Point[frame
 	if err != nil {
 		return framehost.Point[framevalue.JSON, any]{}, err
 	}
-	return framehost.NewPortablePoint[framevalue.JSON](contract.Descriptor().Reference, "1", []byte(`{"type":"null"}`), value)
+	return framehost.NewPortablePoint[framevalue.JSON](contract.Config().Reference, "1", []byte(`{"type":"null"}`), value)
 }
 
 func portableDataPoint(contract *plugincontract.Point) (framehost.Point[framevalue.JSON, framevalue.JSON], error) {

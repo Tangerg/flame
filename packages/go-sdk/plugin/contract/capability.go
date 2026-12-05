@@ -132,6 +132,12 @@ func Publish(define func() (*Capability, error)) {
 	}
 }
 
+func (c *Capability) Config() CapabilityConfig {
+	return CapabilityConfig{Reference: c.service.Reference(), Composition: c.composition, Scope: c.scope}
+}
+
+func (c *Capability) Methods() []*frame.Method { return c.service.Methods() }
+
 func (c *Capability) Identity() value.JSON { return c.identity }
 
 func (c *Capability) Service() *frame.Capability {

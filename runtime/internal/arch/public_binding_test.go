@@ -122,7 +122,9 @@ func TestPublicToolCollaboratorsHaveNoFeatureDependency(t *testing.T) {
  actual, err := pluginsdk.ToolContextFromContext(ctx)
  if err != nil || actual != want { t.Fatalf("public Tool context = %+v, %v", actual, err) }
  method, err := pluginsdk.TextEmbeddingMethod()
- if err != nil || method.Descriptor().Kind != frame.Command || method.Descriptor().Target != "call" { t.Fatalf("public embedding contract = %+v, %v", method, err) }
+ if err != nil { t.Fatal(err) }
+ definition := method.Definition()
+ if definition.Kind() != frame.Command || definition.Target() != "call" { t.Fatalf("public embedding contract = %+v", definition.Descriptor()) }
 }
 
 func TestPublicSQLiteReceiptsKeepTheBusinessOwner(t *testing.T) {

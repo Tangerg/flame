@@ -323,7 +323,7 @@ func validateSetupDependencies(values []SetupDependency) error {
 		if err != nil {
 			return err
 		}
-		if !dependency.Optional && len(dependency.Bindings) == 0 || contract.Descriptor().Composition == plugincontract.Selection && len(dependency.Bindings) > 1 {
+		if !dependency.Optional && len(dependency.Bindings) == 0 || contract.Config().Composition == plugincontract.Selection && len(dependency.Bindings) > 1 {
 			return errors.New("plugin: invalid setup dependency cardinality")
 		}
 		for _, binding := range dependency.Bindings {

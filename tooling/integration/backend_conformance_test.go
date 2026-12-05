@@ -293,7 +293,7 @@ func TestTypeScriptBackendImplementsPublishedGoContract(t *testing.T) {
 			t.Fatalf("module initialization logging did not reach stderr: %s", message)
 		}
 	}
-	queryBinding, err := bound.Method(queryStream.Descriptor().Name)
+	queryBinding, err := bound.Method(queryStream.Name())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +328,7 @@ func TestTypeScriptBackendImplementsPublishedGoContract(t *testing.T) {
 			t.Fatalf("stream %s: chunks=%d finals=%d failures=%d", mode, chunks, finals, failures)
 		}
 	}
-	commandBinding, err := bound.Method(commandStream.Descriptor().Name)
+	commandBinding, err := bound.Method(commandStream.Name())
 	if err != nil {
 		t.Fatal(err)
 	}
