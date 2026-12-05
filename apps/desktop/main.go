@@ -55,7 +55,6 @@ func main() {
 	}
 	window.RegisterHook(events.Mac.WebViewDidCommitNavigation, discardExport)
 	window.RegisterHook(events.Common.WindowClosing, discardExport)
-	installNativeZoom(app)
 	err = errors.Join(app.Run(), host.transfer.abort())
 	if err != nil {
 		log.Fatal(err)

@@ -63,28 +63,6 @@ static ChromeMetrics windowChromeMetrics(void *windowHandle) {
 	return metrics;
 }
 
-// Wails' zoom roles set WKWebView magnification, which scales the viewport
-// without reflowing the page. pageZoom reflows, and it is the only stored factor.
-static void changePageZoomOnMain(void *windowHandle, int change) {
-	WKWebView *webView = windowWebView(windowHandle);
-	if (webView == nil) return;
-	if (change > 0) {
-		webView.pageZoom = webView.pageZoom + 0.05;
-	} else if (change < 0 && webView.pageZoom > 1.05) {
-		webView.pageZoom = webView.pageZoom - 0.05;
-	} else {
-		webView.pageZoom = 1.0;
-	}
-}
-
-static void changePageZoom(void *windowHandle, int change) {
-	if ([NSThread isMainThread]) {
-		changePageZoomOnMain(windowHandle, change);
-		return;
-	}
-	dispatch_sync(dispatch_get_main_queue(), ^{ changePageZoomOnMain(windowHandle, change); });
-}
-
 */
 import "C"
 
@@ -98,16 +76,4 @@ import "unsafe"
 func nativeWindowChrome(window unsafe.Pointer) (controlsCentreY, controlsInlineEnd float64, measured bool) {
 	metrics := C.windowChromeMetrics(window)
 	return float64(metrics.controlsCentreY), float64(metrics.controlsInlineEnd), metrics.measured != 0
-}
-
-type pageZoomChange int
-
-const (
-	pageZoomReset pageZoomChange = 0
-	pageZoomIn    pageZoomChange = 1
-	pageZoomOut   pageZoomChange = -1
-)
-
-func changeNativePageZoom(window unsafe.Pointer, change pageZoomChange) {
-	C.changePageZoom(window, C.int(change))
 }

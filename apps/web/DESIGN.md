@@ -857,8 +857,8 @@ ink cannot be:
 
 ## Responsive document and shared renderers
 
-Native window geometry belongs to the Wails host. On macOS, the native View
-menu changes `WKWebView.pageZoom` so the content reflows within its viewport.
+Native window geometry belongs to the Wails host. On macOS, the standard Wails
+View menu changes `WKWebView.pageZoom` so the content reflows within its viewport.
 WebKit owns that scale; the host converts native window-button geometry from
 AppKit points to CSS pixels using the same value. Native fullscreen supplies
 zero button clearance.
