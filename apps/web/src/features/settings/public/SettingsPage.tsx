@@ -5,7 +5,7 @@ import { SkeletonList } from "@/ui/index";
 import { SettingsNavigation } from "@/features/settings/ui/SettingsNavigation";
 import { HeadingLevel, Panel, PanelHeader } from "@flame/ui";
 import { SettingsFieldFocus } from "@/features/settings/public/fieldFocus";
-import { useT, type MessageKey, labelText } from "@/lib/i18n/index";
+import { activeLocale, labelText, localeToBcp47, type MessageKey, useT } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import {
   openWorkspaceSettingsPane,
@@ -27,6 +27,7 @@ const GROUPS: { id: string; labelKey: MessageKey }[] = [
 ];
 
 const FALLBACK_GROUP = "advanced";
+const COMPACT_WORD_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
 type SettingResult = { paneId: string; label: string; context: string; field?: MessageKey };
 type SearchSelection = {
@@ -49,6 +50,17 @@ function matchesSearchTerms(
   return (
     queryTerms.some(matchesLabel) &&
     queryTerms.every((term) => matchesLabel(term) || context.includes(term))
+  );
+}
+
+function segmentSearchTerms(terms: readonly string[]) {
+  const segmenter = new Intl.Segmenter(localeToBcp47(activeLocale()), { granularity: "word" });
+  return terms.flatMap((term) =>
+    COMPACT_WORD_SCRIPT.test(term)
+      ? Array.from(segmenter.segment(term)).flatMap(({ segment, isWordLike }) =>
+          isWordLike ? [segment] : [],
+        )
+      : [term],
   );
 }
 
@@ -93,32 +105,36 @@ export function SettingsPage() {
       })),
   })).filter((g) => g.items.length > 0);
   const allItems = grouped.flatMap((group) => group.items);
-  const results = normalizedQuery
-    ? grouped.flatMap((group) =>
-        group.items.flatMap((item) => {
-          const groupName = group.label.toLocaleLowerCase();
-          const paneName = item.label.toLocaleLowerCase();
-          const fieldContext = `${groupName} ${paneName}`;
-          const matches: SettingResult[] = item.fields
-            .filter(({ label }) =>
-              matchesSearchTerms(queryTerms, [label.toLocaleLowerCase()], fieldContext),
-            )
-            .map(({ key, label }) => ({
-              paneId: item.id,
-              label,
-              context: item.label,
-              field: key,
-            }));
-          if (
-            paneName === normalizedQuery ||
-            (matches.length === 0 && matchesSearchTerms(queryTerms, item.terms, groupName))
-          ) {
-            matches.unshift({ paneId: item.id, label: item.label, context: group.label });
-          }
-          return matches;
-        }),
-      )
-    : [];
+  const findSettings = (terms: readonly string[]) =>
+    grouped.flatMap((group) =>
+      group.items.flatMap((item) => {
+        const groupName = group.label.toLocaleLowerCase();
+        const paneName = item.label.toLocaleLowerCase();
+        const fieldContext = `${groupName} ${paneName}`;
+        const matches: SettingResult[] = item.fields
+          .filter(({ label }) =>
+            matchesSearchTerms(terms, [label.toLocaleLowerCase()], fieldContext),
+          )
+          .map(({ key, label }) => ({
+            paneId: item.id,
+            label,
+            context: item.label,
+            field: key,
+          }));
+        if (
+          paneName === normalizedQuery ||
+          (matches.length === 0 && matchesSearchTerms(terms, item.terms, groupName))
+        ) {
+          matches.unshift({ paneId: item.id, label: item.label, context: group.label });
+        }
+        return matches;
+      }),
+    );
+  const literalResults = normalizedQuery ? findSettings(queryTerms) : [];
+  const results =
+    literalResults.length === 0 && COMPACT_WORD_SCRIPT.test(normalizedQuery)
+      ? findSettings(segmentSearchTerms(queryTerms))
+      : literalResults;
   const exactMatches = results.filter(({ label }) => label.toLocaleLowerCase() === normalizedQuery);
   const exactMatch = exactMatches.find(({ field }) => field !== undefined) ?? exactMatches[0];
   const displayed = exactMatch
