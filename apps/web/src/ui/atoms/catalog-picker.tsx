@@ -36,7 +36,7 @@ const styles = stylex.create({
 
   stackedPopup: {
     display: "flex",
-    maxHeight: "min(420px, var(--available-height))",
+    maxHeight: "min(480px, var(--available-height))",
     width: "300px",
     maxWidth: "var(--available-width)",
     flexDirection: "column",

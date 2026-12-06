@@ -34,6 +34,7 @@ const styles = stylex.create({
 function useDockCatalogGroups(
   groups: ContextDockDestinationGroup[],
   openViewIds: ReadonlySet<string>,
+  currentViewId?: string,
 ): CatalogPickerGroup[] {
   const t = useT();
   type Item = CatalogPickerGroup["items"][number];
@@ -47,9 +48,9 @@ function useDockCatalogGroups(
         id: destination.viewId,
         label: labelText(destination.title, t),
         keywords: [destination.viewId, group.id, label, ...(searchHint ? [searchHint] : [])],
-        active: openViewIds.has(destination.viewId),
+        active: destination.viewId === currentViewId,
       };
-      if (item.active) open.set(item.id, item);
+      if (openViewIds.has(item.id)) open.set(item.id, item);
       else items.push(item);
     }
     return items.length ? [{ id: group.id, label, items }] : [];
@@ -73,7 +74,7 @@ export function WorkspaceViewPicker({
   onSelect: (viewId: string, origin?: HTMLElement) => void;
 }) {
   const t = useT();
-  const pickerGroups = useDockCatalogGroups(groups, openViewIds);
+  const pickerGroups = useDockCatalogGroups(groups, openViewIds, activeViewId);
 
   return (
     <CatalogPicker
