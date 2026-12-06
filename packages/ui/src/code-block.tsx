@@ -41,7 +41,7 @@ function subscribeWrap(listener: () => void): () => void {
 
 const readWrap = () => wrapCode;
 
-function useCodeWrap(): boolean {
+export function useCodeWrap(): boolean {
   return useSyncExternalStore(subscribeWrap, readWrap, readWrap);
 }
 

@@ -13,7 +13,7 @@ export const ja: Record<string, string> = {
   "action.unwrap": "折り返しを無効にする",
   "output.empty": "出力なし。",
   "output.copy": "出力をコピー",
-  "output.showEarlier_other": "前の {{count}} 行を表示 · 合計 {{total}} 行",
+  "output.showAll": "全 {{total}} 行を表示",
   "output.collapse": "折りたたむ",
   "output.jumpToLatest": "最新へ移動",
   "output.search": "出力検索",

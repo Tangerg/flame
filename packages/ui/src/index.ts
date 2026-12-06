@@ -130,6 +130,7 @@ export {
   CodeFrame,
   CodeWrapButton,
   DiffBody,
+  useCodeWrap,
   type CodeActionLabels,
 } from "./code-block";
 export {

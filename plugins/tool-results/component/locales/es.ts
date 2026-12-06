@@ -13,12 +13,7 @@ export const es: Record<string, string> = {
   "action.unwrap": "Desactivar ajuste de línea",
   "output.empty": "Sin salida.",
   "output.copy": "Copiar salida",
-  "output.showEarlier_one":
-    "Mostrar {{count}} línea anterior · {{total}} en total",
-  "output.showEarlier_many":
-    "Mostrar {{count}} líneas anteriores · {{total}} en total",
-  "output.showEarlier_other":
-    "Mostrar {{count}} líneas anteriores · {{total}} en total",
+  "output.showAll": "Mostrar las {{total}} líneas",
   "output.collapse": "Contraer",
   "output.jumpToLatest": "Ir a lo más reciente",
   "output.search": "Búsqueda en la salida",

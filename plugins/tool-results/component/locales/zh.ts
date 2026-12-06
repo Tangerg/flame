@@ -12,7 +12,7 @@ export const zh: Record<string, string> = {
   "action.unwrap": "关闭自动换行",
   "output.empty": "无输出。",
   "output.copy": "复制输出",
-  "output.showEarlier_other": "显示前面 {{count}} 行 · 共 {{total}} 行",
+  "output.showAll": "显示全部 {{total}} 行",
   "output.collapse": "折叠",
   "output.jumpToLatest": "跳到最新",
   "output.search": "输出搜索",

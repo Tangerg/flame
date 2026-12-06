@@ -42,10 +42,13 @@ line-start styles before selecting a preview or virtual window; an omitted line
 cannot reset later colours. Separate captured pages retain independent state.
 Rows and command output use the shared `CodeFrame` and `CodeCaption`, so recognised
 results read like the generic inspector's captured code: the caption names the
-content and holds Find, expansion, Jump to latest, Collapse and Copy. Copy writes the
-recorded text, without ANSI styling for command output. Result filters open on
-demand beneath the caption, above one bounded scrolling body. A changed nonempty
-filter starts at the first matching row and keeps input focus. Clearing the
+content and holds Find, expansion, Jump to latest, Collapse and Copy.
+Command output shares the code reader's wrap preference in its preview and
+expanded reader. Find and Copy still use the recorded line boundaries.
+Copy writes the recorded text without ANSI styling for command output.
+Result filters open on demand beneath the caption, above one bounded scrolling
+body. A changed nonempty filter starts at the first matching row and keeps input
+focus. Clearing the
 filter restores the revealed unfiltered rows and reading position while Find
 stays open. Closing Find returns focus to the result reader at that position.
 An empty Find shares the result's current paging and scroll position. The

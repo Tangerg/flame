@@ -13,10 +13,7 @@ export const de: Record<string, string> = {
   "action.unwrap": "Zeilenumbruch deaktivieren",
   "output.empty": "Keine Ausgabe.",
   "output.copy": "Ausgabe kopieren",
-  "output.showEarlier_one":
-    "{{count}} frühere Zeile zeigen · {{total}} insgesamt",
-  "output.showEarlier_other":
-    "{{count}} frühere Zeilen zeigen · {{total}} insgesamt",
+  "output.showAll": "Alle {{total}} Zeilen anzeigen",
   "output.collapse": "Einklappen",
   "output.jumpToLatest": "Zum Neuesten springen",
   "output.search": "Ausgabesuche",

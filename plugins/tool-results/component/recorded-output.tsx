@@ -23,9 +23,11 @@ import {
   quoteSourceProps,
   readerLineProps,
   readerSourceProps,
+  scrollReaderWithForeignSelection,
   scrollWithHorizontalArrow,
   selectAllInReader,
   trackHorizontalScroll,
+  useCodeWrap,
 } from "@flame/ui";
 import type { Translate } from "@flame/component-sdk";
 import { ansiLineStyles, ansiText, renderAnsi } from "./ansi";
@@ -41,6 +43,7 @@ import { frameInset, resultActions } from "./frame";
 const TOOL_OUTPUT_QUOTE_SOURCE = quoteSourceProps({ kind: "tool-output" });
 
 const PREVIEW_LINES = 9;
+const READER_HEIGHT_LIMIT = "min(24rem, 60vh)";
 
 // Find exists only inside the expanded reader, and its query lives only while
 // Find is open; one closed view keeps collapse and close from leaving either.
@@ -125,7 +128,7 @@ function OutputFindBar({
 function OutputCaptionActions({
   t,
   view,
-  earlierLines,
+  hasEarlier,
   totalLines,
   atEnd,
   onToggle,
@@ -134,7 +137,7 @@ function OutputCaptionActions({
 }: {
   t: Translate;
   view: OutputView;
-  earlierLines: number;
+  hasEarlier: boolean;
   totalLines: number;
   atEnd: boolean;
   onToggle(origin: HTMLElement): void;
@@ -144,7 +147,7 @@ function OutputCaptionActions({
   const expanded = view.mode !== "preview";
   return (
     <>
-      {earlierLines > 0 && (
+      {hasEarlier && (
         <Button
           size="xs"
           aria-expanded={expanded}
@@ -152,8 +155,7 @@ function OutputCaptionActions({
         >
           {expanded
             ? t("output.collapse")
-            : t("output.showEarlier", {
-                count: earlierLines,
+            : t("output.showAll", {
                 total: totalLines,
               })}
         </Button>
@@ -179,6 +181,7 @@ function OutputCaptionActions({
 }
 
 export function RecordedOutput({ text, t }: { text: string; t: Translate }) {
+  const wrapped = useCodeWrap();
   const lines = useMemo(() => text.replace(/\n$/, "").split("\n"), [text]);
   const lineIndices = useMemo(
     () => lines.map((_line, index) => index),
@@ -229,6 +232,12 @@ export function RecordedOutput({ text, t }: { text: string; t: Translate }) {
     if (viewport) return trackHorizontalScroll(viewport).disconnect;
   }, [expanded, text]);
   useLayoutEffect(() => {
+    const viewport = preview.current;
+    // A wrapped tail can be taller than the preview. Start with its latest line.
+    if (!expanded && wrapped && viewport)
+      viewport.scrollTop = viewport.scrollHeight;
+  }, [expanded, wrapped, text]);
+  useLayoutEffect(() => {
     if (finding) enterFind(search.current);
   }, [finding]);
   const closeFind = () => {
@@ -244,9 +253,10 @@ export function RecordedOutput({ text, t }: { text: string; t: Translate }) {
         data-current-match={selected === index ? "" : undefined}
         style={{
           minHeight: "1lh",
-          whiteSpace: "pre",
+          whiteSpace: wrapped ? "pre-wrap" : "pre",
+          overflowWrap: wrapped ? "anywhere" : undefined,
           minWidth: "100%",
-          width: "max-content",
+          width: wrapped ? undefined : "max-content",
           paddingInline: expanded
             ? `calc(${frameInset} - ${token.edge.focusInset})`
             : frameInset,
@@ -259,7 +269,7 @@ export function RecordedOutput({ text, t }: { text: string; t: Translate }) {
         </span>
       </div>
     ),
-    [expanded, selected, previewStart, lines, lineStyles],
+    [expanded, selected, previewStart, lines, lineStyles, wrapped],
   );
   return (
     <CodeFrame>
@@ -267,12 +277,11 @@ export function RecordedOutput({ text, t }: { text: string; t: Translate }) {
         language={t("caption.output")}
         code={source}
         labels={resultActions(t, t("output.copy"))}
-        wrappable={false}
       >
         <OutputCaptionActions
           t={t}
           view={view}
-          earlierLines={previewStart}
+          hasEarlier={previewStart > 0}
           totalLines={lines.length}
           atEnd={atEnd}
           onToggle={(origin) => {
@@ -311,8 +320,11 @@ export function RecordedOutput({ text, t }: { text: string; t: Translate }) {
         {...TOOL_OUTPUT_QUOTE_SOURCE}
         onKeyDown={(event) => {
           selectAllInReader(event);
-          if (!expanded && event.cancelable && !isImeKey(event.nativeEvent))
-            scrollWithHorizontalArrow(event);
+          if (!expanded) {
+            if (event.cancelable && !isImeKey(event.nativeEvent))
+              scrollWithHorizontalArrow(event);
+            scrollReaderWithForeignSelection(event, "both", "nearest");
+          }
           if (expanded && isFindShortcut(event)) {
             event.preventDefault();
             event.stopPropagation();
@@ -335,9 +347,11 @@ export function RecordedOutput({ text, t }: { text: string; t: Translate }) {
           minHeight: 0,
           display: "flex",
           flexDirection: "column",
-          height: expanded
-            ? `min(24rem, 60vh, calc(${lines.length}lh + ${frameInset} + 2 * ${token.edge.focusInset}))`
-            : undefined,
+          height:
+            expanded && !wrapped
+              ? `calc(${lines.length}lh + ${frameInset} + 2 * ${token.edge.focusInset})`
+              : undefined,
+          maxHeight: expanded || wrapped ? READER_HEIGHT_LIMIT : undefined,
           overflowX: expanded ? undefined : "auto",
           overscrollBehaviorX: expanded ? undefined : "contain",
           paddingBlockEnd: expanded ? undefined : frameInset,
@@ -346,7 +360,10 @@ export function RecordedOutput({ text, t }: { text: string; t: Translate }) {
         {expanded ? (
           <ReadingList
             ref={reader}
-            className="reading-focus-edge reading-unwrapped-rows"
+            className={
+              wrapped ? "reading-focus-edge" : "reading-focus-edge reading-unwrapped-rows"
+            }
+            style={wrapped ? { flexDirection: "column" } : undefined}
             data={lineIndices}
             keyExtractor={String}
             label={t("output.region")}
