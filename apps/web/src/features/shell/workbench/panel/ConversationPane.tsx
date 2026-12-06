@@ -16,7 +16,7 @@ import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/Runtim
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 import { space } from "@flame/ui/tokens.stylex";
 import { RunAnnouncer } from "@/features/shell/workbench/panel/RunAnnouncer";
-import { RunStatusPill } from "@/features/shell/workbench/panel/RunStatusPill";
+import { RunStatus } from "@/features/shell/workbench/panel/RunStatus";
 import { SessionIdentity } from "@/features/shell/workbench/panel/SessionIdentity";
 import { WorkspaceWindowHeader } from "@/features/shell/workbench/panel/WorkspaceWindowHeader";
 import { useT } from "@/lib/i18n/index";
@@ -34,7 +34,7 @@ function ConversationContent({ ready, sessionId }: { ready: boolean; sessionId: 
               sessionId={sessionId}
               title={sessionId ? sessionDisplayTitle(t, session?.title) : t("session.draft")}
               workspacePath={session?.workspace.path}
-              detail={<RunStatusPill />}
+              detail={<RunStatus />}
             />
             <Slot name="chat.header.meta" wrapper />
           </>

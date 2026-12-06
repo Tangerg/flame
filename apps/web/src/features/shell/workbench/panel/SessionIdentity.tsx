@@ -2,34 +2,54 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import * as stylex from "@stylexjs/stylex";
 import { type ReactElement, type ReactNode, useId, useRef } from "react";
 import { basename } from "@/lib/path";
-import { ContextMenu, DropdownMenu } from "@/ui/index";
+import { ContextMenu, DropdownMenu, Icon } from "@/ui/index";
 import { iconGlyph } from "@/ui/icons/index";
 import { useT } from "@/lib/i18n/index";
 import { writeToClipboard } from "@/lib/clipboard";
 import { IconButton, Tooltip, useClampedText, vocab } from "@flame/ui";
 import { color, face, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 const si = stylex.create({
-  bar: { display: "flex", minWidth: 0, flexShrink: 1, alignItems: "center", gap: space.s2 },
-  fill: { flex: 1 },
-  summary: {
+  header: {
     display: "flex",
+    flex: 1,
     minWidth: 0,
-    flexShrink: 1,
+    "--session-context-max": {
+      default: "min(36%, 20rem)",
+      "@container conversation (width < 740px)": "min(20%, 6.5rem)",
+    },
     flexDirection: { default: "row", "@container conversation (max-width: 640px)": "column" },
     alignItems: { default: "center", "@container conversation (max-width: 640px)": "stretch" },
-    gap: { default: space.s2, "@container conversation (max-width: 640px)": 0 },
+    gap: { default: space.s3, "@container conversation (max-width: 640px)": 0 },
   },
-  cwd: {
-    display: { default: "none", "@container conversation (min-width: 740px)": "inline" },
+  identity: {
+    display: "flex",
+    minWidth: 0,
+    // Reserve the context area while idle so a run cannot move the title's menu.
+    maxWidth: {
+      default: `min(36rem, calc(100% - var(--session-context-max) - ${space.s3}))`,
+      "@container conversation (max-width: 640px)": "100%",
+    },
+    alignItems: "center",
+    gap: space.s2,
+  },
+  context: {
+    display: { default: "flex", ":empty": "none" },
+    alignItems: "center",
+    gap: space.s3,
+    minWidth: 0,
+    maxWidth: {
+      default: "var(--session-context-max)",
+      "@container conversation (max-width: 640px)": "100%",
+    },
+    marginInlineStart: { default: "auto", "@container conversation (max-width: 640px)": 0 },
+  },
+  workspace: {
+    display: { default: "inline-flex", "@container conversation (width < 740px)": "none" },
+    alignItems: "center",
+    gap: space.s1_5,
     minWidth: 0,
     maxWidth: "160px",
-    flexShrink: 1,
-    color: color.fgFaint,
-  },
-  sep: {
-    display: { default: "none", "@container conversation (min-width: 740px)": "inline" },
-    flexShrink: 0,
-    color: color.fgFaint,
+    color: color.fgMuted,
   },
   copySummary: {
     display: "grid",
@@ -44,10 +64,9 @@ const si = stylex.create({
   title: {
     margin: 0,
     minWidth: 0,
-    maxWidth: "420px",
-    display: "-webkit-box",
+    display: { default: "block", "@container conversation (max-width: 480px)": "-webkit-box" },
     WebkitBoxOrient: "vertical",
-    WebkitLineClamp: { default: 1, "@container conversation (max-width: 480px)": 2 },
+    WebkitLineClamp: { default: null, "@container conversation (max-width: 480px)": 2 },
     overflow: "hidden",
     overflowWrap: "anywhere",
     textOverflow: "ellipsis",
@@ -103,61 +122,62 @@ export function SessionIdentity({ sessionId, title, workspacePath, detail }: Pro
       : []),
   ];
 
-  const identity = (
-    <div {...stylex.props(si.summary)}>
-      <div {...stylex.props(si.bar)}>
-        {workspacePath && (
-          <>
-            <Tooltip
-              label={
-                workspacePath !== workspaceName ? (
-                  <span dir="ltr" {...stylex.props(si.path)}>
-                    {workspacePath}
-                  </span>
-                ) : undefined
-              }
-              side="bottom"
-            >
-              <span {...stylex.props(si.cwd, vocab.truncate, typeStep.uiSm)}>{workspaceName}</span>
-            </Tooltip>
-            <span aria-hidden {...stylex.props(si.sep, typeStep.uiSm)}>
-              /
-            </span>
-          </>
-        )}
+  const header = (
+    <div {...stylex.props(si.header)}>
+      <div {...stylex.props(si.identity)}>
         <SessionHeading title={title} />
+        {copies.length > 0 && (
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger
+              render={
+                <IconButton
+                  icon={iconGlyph("more")}
+                  size="sm"
+                  aria-label={t("session.row.more", { title })}
+                />
+              }
+            />
+            <DropdownMenu.Content align="start" sideOffset={4} aria-label={title}>
+              <CopyMenuItems Item={DropdownMenu.Item} copies={copies} />
+            </DropdownMenu.Content>
+          </DropdownMenu.Root>
+        )}
       </div>
-      {detail}
+      <div {...stylex.props(si.context)}>
+        {detail}
+        {workspacePath && (
+          <Tooltip
+            label={
+              workspacePath !== workspaceName ? (
+                <span dir="ltr" {...stylex.props(si.path)}>
+                  {workspacePath}
+                </span>
+              ) : undefined
+            }
+            side="bottom"
+          >
+            <span {...stylex.props(si.workspace, typeStep.uiSm)}>
+              <Icon name="folder" size="sm" {...stylex.props(vocab.hold)} />
+              <span dir="auto" {...stylex.props(vocab.truncate)}>
+                {workspaceName}
+              </span>
+            </span>
+          </Tooltip>
+        )}
+      </div>
     </div>
   );
 
-  if (copies.length === 0) return identity;
+  if (copies.length === 0) return header;
   // Session ID keys both menus so an open menu retires with its Session instead of
   // retargeting its copy actions to the next one.
   return (
-    <div key={sessionId} {...stylex.props(si.bar, si.fill)}>
-      <ContextMenu.Root>
-        <ContextMenu.Trigger render={identity} />
-        <ContextMenu.Content aria-label={title}>
-          <CopyMenuItems Item={ContextMenu.Item} copies={copies} />
-        </ContextMenu.Content>
-      </ContextMenu.Root>
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger
-          render={
-            <IconButton
-              icon={iconGlyph("more")}
-              size="sm"
-              aria-label={t("session.row.more", { title })}
-            />
-          }
-        />
-        <DropdownMenu.Content align="start" sideOffset={4} aria-label={title}>
-          {/* Every entry copies, as its label says; a shared copy glyph would add nothing. */}
-          <CopyMenuItems Item={DropdownMenu.Item} copies={copies} />
-        </DropdownMenu.Content>
-      </DropdownMenu.Root>
-    </div>
+    <ContextMenu.Root key={sessionId}>
+      <ContextMenu.Trigger render={header} />
+      <ContextMenu.Content aria-label={title}>
+        <CopyMenuItems Item={ContextMenu.Item} copies={copies} />
+      </ContextMenu.Content>
+    </ContextMenu.Root>
   );
 }
 
@@ -205,7 +225,7 @@ function SessionHeading({ title }: { title: string }) {
   const clipped = useClampedText(heading, title);
   return (
     <Tooltip label={title} disabled={!clipped} side="bottom">
-      <h1 ref={heading} className={stylex.props(si.title, typeStep.uiMd).className}>
+      <h1 ref={heading} dir="auto" {...stylex.props(si.title, typeStep.uiMd)}>
         {title}
       </h1>
     </Tooltip>

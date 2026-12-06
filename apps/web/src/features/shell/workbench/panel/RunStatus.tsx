@@ -1,15 +1,22 @@
 import * as stylex from "@stylexjs/stylex";
-import { AgentStatusPill } from "@/ui/agent/index";
+import { StatusDot } from "@/ui/atoms/status-dot";
 import { durationText } from "@/lib/format";
 import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { useElapsedMillis } from "@/lib/useElapsedMillis";
 import { useT } from "@/lib/i18n/index";
 import { Tooltip, vocab } from "@flame/ui";
+import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
-  trigger: { display: "flex", minWidth: 0, flexShrink: 1 },
+  label: {
+    display: "inline-flex",
+    alignItems: "center",
+    minWidth: 0,
+    gap: space.s1_5,
+    color: color.fgMuted,
+  },
 });
 
-export function RunStatusPill() {
+export function RunStatus() {
   const t = useT();
   const { running, startedAt, maxModelCalls, outcome } = useCurrentRootMaterial();
   const elapsed = useElapsedMillis(running ? startedAt : null);
@@ -26,10 +33,9 @@ export function RunStatusPill() {
   const label = parts.join(" · ");
   return (
     <Tooltip label={label}>
-      <span data-slot="run-status" {...stylex.props(styles.trigger)}>
-        <AgentStatusPill tone={running ? "running" : reachedLimit ? "err" : "idle"}>
-          <span {...stylex.props(vocab.figures, vocab.truncate)}>{label}</span>
-        </AgentStatusPill>
+      <span data-slot="run-status" {...stylex.props(styles.label, typeStep.uiSm)}>
+        <StatusDot tone={running ? "running" : reachedLimit ? "err" : "idle"} />
+        <span {...stylex.props(vocab.figures, vocab.truncate)}>{label}</span>
       </span>
     </Tooltip>
   );

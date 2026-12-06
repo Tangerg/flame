@@ -384,10 +384,11 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 
 ### Chat measure
 
-- The conversation toolbar shows the workspace breadcrumb when its own pane is
-  at least 740px wide. At 480px or less, the session title can use two lines and
-  worktree actions move to a separate row. The row takes space when an action
-  is available.
+- The conversation toolbar leads with the session title and its actions.
+  A trailing area reserves space for run status and the current workspace.
+  Below 740px, the session menu carries the workspace path. At 640px or less,
+  run status can sit below the title. At 480px or less, the title can use
+  two lines and worktree actions take their own row.
 - Message stream + composer both cap at **`--content-max`**, centered between the
   rails, with a `--reading-gutter` inset.
 - Paragraphs, lists and quotations cap their reading measure at `65ch` within
