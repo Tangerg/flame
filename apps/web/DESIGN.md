@@ -344,10 +344,11 @@ own typeface and lists the bundled code font once as the default. Both size
 pickers lead with the effective pixel value and show its default or inherited
 state beside it. They share a column that keeps its width when the selected
 value changes. Language belongs in the same text section.
-Connection shows the active Runtime address with its observed status above the
-editable endpoint. Server and protocol details open on demand, while failures
-stay visible. The token field describes the stored credential only when the
-draft resolves to its current address.
+Connection keeps the observed status above the editable endpoint and shows the
+active address beside it when the draft points elsewhere. Connection details
+hold the active address, server, protocol and diagnostics. The token field
+identifies an app-supplied credential for the current address and explains the
+lifetime of manually entered tokens.
 The connection form selects Direct or Remote Runtime above the address. Remote
 registration adds name and known ID to the same form. Enter submits the selected
 mode. Settings search reveals the registration fields before focusing them.

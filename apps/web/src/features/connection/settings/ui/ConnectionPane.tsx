@@ -26,45 +26,18 @@ import {
   useRuntimeServiceStatus,
   type RuntimeServicePhase,
 } from "@/features/connection/public/serviceStatus";
-import {
-  color,
-  face,
-  layout,
-  radius,
-  space,
-  surface,
-  type as typeStep,
-} from "@flame/ui/tokens.stylex";
+import { color, face, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { settingStyles as ss } from "@/ui/settings/settingStyles";
 const cp = stylex.create({
   form: { display: "grid", gap: layout.fieldGap, minWidth: 0 },
-  // The fill hangs like the fields above, so its text starts on the labels' edge.
-  status: {
-    marginInlineStart: `calc(-1 * ${space.s3})`,
-    borderRadius: radius.card,
-    backgroundColor: surface.sunken,
-    paddingInline: space.s3,
-    paddingBlock: space.s2_5,
-  },
-  summary: {
-    display: "flex",
-    alignItems: "center",
-    flexWrap: "wrap",
-    columnGap: layout.contentGap,
-    rowGap: space.s1,
-    minWidth: 0,
-  },
+  credential: { display: "grid", gap: layout.labelGap, minWidth: 0 },
   profile: { display: "grid", gap: space.s1, minWidth: 0 },
-  address: {
-    display: "flex",
-    flexWrap: "wrap",
-    columnGap: space.s2,
-    rowGap: space.s0_5,
-    minWidth: 0,
-  },
   value: { minWidth: 0, overflowWrap: "anywhere" },
   details: {
     minWidth: "min(16rem, var(--available-width))",
+    maxWidth: "min(28rem, var(--available-width))",
+    maxHeight: "var(--available-height)",
+    overflowY: "auto",
     paddingInline: space.s3,
     paddingBlock: space.s2_5,
   },
@@ -74,7 +47,6 @@ const cp = stylex.create({
     columnGap: space.s3,
     rowGap: space.s1,
   },
-  warnings: { marginTop: space.s2 },
   checks: {
     display: "flex",
     minWidth: 0,
@@ -82,7 +54,6 @@ const cp = stylex.create({
     columnGap: space.s2,
     color: color.warning,
   },
-  detail: { marginTop: space.s2, overflowWrap: "break-word", color: color.negative },
 });
 
 const STATUS_TONE: Record<RuntimeServicePhase, "ok" | "running" | "waiting" | "err"> = {
@@ -139,52 +110,64 @@ function ConnectionError({ reason }: { reason: RuntimeEndpointRejection }) {
 function RuntimeServiceStatus({
   service,
   endpoint,
+  showAddress,
   tokenProblem,
   refreshing,
   onRefresh,
 }: {
   service: ReturnType<typeof useRuntimeServiceStatus>;
   endpoint: string;
+  showAddress: boolean;
   tokenProblem: ReturnType<typeof runtimeTokenProblem>;
   refreshing: boolean;
   onRefresh(): void;
 }) {
   const t = useT();
-  const observation = service.observation;
+  const { observation, failure, phase } = service;
   const detailsLabel = t("settings.connection.status.details");
+  const addressLabel = t("settings.connection.status.address");
+  const status =
+    tokenProblem ??
+    (failure?.reason === "timeout" ? "settings.connection.status.timeout" : STATUS_KEY[phase]);
   const unhealthyChecks = Object.entries(observation?.checks ?? {}).filter(
     ([, health]) => health !== "ready",
   );
   return (
-    <div {...stylex.props(cp.status)}>
-      <div {...stylex.props(ss.split)}>
-        <div {...stylex.props(cp.summary)}>
-          <div {...stylex.props(vocab.line, vocab.min, vocab.muted, typeStep.uiMd)}>
-            <StatusDot tone={STATUS_TONE[service.phase]} />
-            <span id="runtime-connection-status" aria-live="polite">
-              {t(tokenProblem ?? STATUS_KEY[service.phase])}
-            </span>
-          </div>
-          <div {...stylex.props(cp.address, typeStep.uiSm)}>
-            <span {...stylex.props(vocab.faint)}>{t("settings.connection.status.address")}</span>
+    <div {...stylex.props(ss.split)}>
+      <div {...stylex.props(ss.lineWide)}>
+        <div {...stylex.props(vocab.line, vocab.min, typeStep.uiMd)}>
+          <StatusDot tone={STATUS_TONE[phase]} />
+          <span id="runtime-connection-status" aria-live="polite">
+            {t(status)}
+          </span>
+        </div>
+        {showAddress && (
+          <div {...stylex.props(ss.lineWrap, typeStep.uiSm)}>
+            <span {...stylex.props(vocab.muted)}>{addressLabel}</span>
             <bdi dir="ltr" {...stylex.props(cp.value, vocab.muted, face.mono)}>
               {endpoint}
             </bdi>
           </div>
-        </div>
-        <div {...stylex.props(ss.lineWrap)}>
-          {observation && (
-            <Popover.Root>
-              <Popover.Trigger render={<Button type="button" variant="ghost" size="sm" />}>
-                {detailsLabel}
-              </Popover.Trigger>
-              <Popover.Content
-                aria-label={detailsLabel}
-                align="end"
-                sideOffset={8}
-                className={stylex.props(cp.details).className}
-              >
-                <dl {...stylex.props(cp.facts, typeStep.uiSm)}>
+        )}
+      </div>
+      <div {...stylex.props(ss.lineWrap)}>
+        <Popover.Root>
+          <Popover.Trigger render={<Button type="button" variant="ghost" size="sm" />}>
+            {detailsLabel}
+          </Popover.Trigger>
+          <Popover.Content
+            aria-label={detailsLabel}
+            align="end"
+            sideOffset={8}
+            className={stylex.props(cp.details).className}
+          >
+            <dl {...stylex.props(cp.facts, typeStep.uiSm)}>
+              <dt {...stylex.props(vocab.faint)}>{addressLabel}</dt>
+              <dd {...stylex.props(cp.value, vocab.muted, face.mono)}>
+                <bdi dir="ltr">{endpoint}</bdi>
+              </dd>
+              {observation && (
+                <>
                   <dt {...stylex.props(vocab.faint)}>{t("settings.connection.status.server")}</dt>
                   <dd {...stylex.props(cp.value, vocab.muted, face.mono)}>
                     {observation.server.name} {observation.server.version}
@@ -193,41 +176,42 @@ function RuntimeServiceStatus({
                   <dd {...stylex.props(cp.value, vocab.muted, face.mono)}>
                     {observation.protocolVersion}
                   </dd>
-                </dl>
-              </Popover.Content>
-            </Popover.Root>
-          )}
-          <Button
-            type="button"
-            variant="soft"
-            size="sm"
-            pending={refreshing}
-            disabled={service.phase === "checking" || service.phase === "reconnecting"}
-            onClick={onRefresh}
-          >
-            {t("settings.connection.status.refresh")}
-          </Button>
-        </div>
+                </>
+              )}
+              {unhealthyChecks.length > 0 && (
+                <>
+                  <dt {...stylex.props(vocab.faint)}>{t("settings.connection.status.checks")}</dt>
+                  <dd {...stylex.props(cp.checks, cp.value, face.mono)}>
+                    {unhealthyChecks.map(([name, health]) => (
+                      <span key={name}>
+                        {name} <span {...stylex.props(vocab.faint)}>{t(STATUS_KEY[health])}</span>
+                      </span>
+                    ))}
+                  </dd>
+                </>
+              )}
+              {failure?.reason === "failed" && (
+                <>
+                  <dt {...stylex.props(vocab.faint)}>
+                    {t("settings.connection.status.diagnostic")}
+                  </dt>
+                  <dd {...stylex.props(cp.value, vocab.muted)}>{failure.detail}</dd>
+                </>
+              )}
+            </dl>
+          </Popover.Content>
+        </Popover.Root>
+        <Button
+          type="button"
+          variant="soft"
+          size="sm"
+          pending={refreshing}
+          disabled={phase === "checking" || phase === "reconnecting"}
+          onClick={onRefresh}
+        >
+          {t("settings.connection.status.refresh")}
+        </Button>
       </div>
-      {unhealthyChecks.length > 0 && (
-        <dl {...stylex.props(cp.facts, cp.warnings, typeStep.uiSm)}>
-          <dt {...stylex.props(vocab.faint)}>{t("settings.connection.status.checks")}</dt>
-          <dd {...stylex.props(cp.checks, face.mono)}>
-            {unhealthyChecks.map(([name, health]) => (
-              <span key={name}>
-                {name} <span {...stylex.props(vocab.faint)}>{t(STATUS_KEY[health])}</span>
-              </span>
-            ))}
-          </dd>
-        </dl>
-      )}
-      {service.failure && service.failure.reason !== "unauthenticated" ? (
-        <p {...stylex.props(cp.detail, typeStep.uiSm)}>
-          {service.failure.reason === "timeout"
-            ? t("settings.connection.status.timeout")
-            : service.failure.detail}
-        </p>
-      ) : null}
     </div>
   );
 }
@@ -256,6 +240,7 @@ export function ConnectionPane() {
   const t = useT();
   const appliedEndpoint = currentRuntimeEndpoint();
   const defaultEndpoint = defaultRuntimeEndpoint();
+  const usingDefaultConnection = usesDefaultRuntimeConnection();
   const profile = trustedRuntime();
   const service = useRuntimeServiceStatus();
   const [mode, setMode] = useState<ConnectionMode>("direct");
@@ -281,7 +266,7 @@ export function ConnectionPane() {
   const knownStoreField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.knownStore);
 
   const dirty = url.trim() !== appliedEndpoint || tokenDraft !== null;
-  const canReset = dirty || !usesDefaultRuntimeConnection();
+  const canReset = dirty || !usingDefaultConnection;
   const canSubmit = registration ? Boolean(name.trim()) : dirty;
   const submitLabel = t(registration ? "settings.connection.trust" : "settings.connection.apply");
   const error = failure?.reason;
@@ -366,7 +351,9 @@ export function ConnectionPane() {
   const tokenRejected = tokenStoredForDraft && draftTokenProblem !== null;
   const tokenHint =
     tokenDraft === null
-      ? "settings.connection.tokenHint"
+      ? tokenStoredForDraft && usingDefaultConnection
+        ? "settings.connection.tokenFromApp"
+        : "settings.connection.tokenHint"
       : !registration && tokenDraft === ""
         ? "settings.connection.tokenRemovalPending"
         : "settings.connection.tokenPending";
@@ -386,6 +373,7 @@ export function ConnectionPane() {
         <RuntimeServiceStatus
           service={service}
           endpoint={appliedEndpoint}
+          showAddress={!editingCurrentEndpoint}
           tokenProblem={tokenProblem}
           refreshing={refreshing}
           onRefresh={() => void refresh()}
@@ -440,40 +428,42 @@ export function ConnectionPane() {
             />
             {urlError && <ConnectionError reason={urlError} />}
           </FormField>
-          <FormField label={tokenField.label}>
-            <TextField
-              ref={tokenField.ref}
-              id="runtime-local-token"
-              type="password"
-              autoComplete="off"
-              aria-label={tokenField.label}
-              invalid={tokenError !== null || tokenRejected}
-              aria-describedby={[
-                "runtime-token-hint",
-                draftTokenProblem ? "runtime-connection-status" : null,
-                tokenError ? "runtime-connection-error" : null,
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              value={tokenDraft ?? ""}
-              pending={registering}
-              onChange={(event) => updateTokenDraft(event.currentTarget.value)}
-              placeholder={
-                tokenDraft === null && tokenStoredForDraft
-                  ? t("settings.connection.tokenReplace")
-                  : undefined
-              }
-              spellCheck={false}
-            />
-            {tokenError && <ConnectionError reason={tokenError} />}
-          </FormField>
-          <p
-            id="runtime-token-hint"
-            aria-live="polite"
-            {...stylex.props(vocab.muted, typeStep.uiSm)}
-          >
-            {t(tokenHint)}
-          </p>
+          <div {...stylex.props(cp.credential)}>
+            <FormField label={tokenField.label}>
+              <TextField
+                ref={tokenField.ref}
+                id="runtime-local-token"
+                type="password"
+                autoComplete="off"
+                aria-label={tokenField.label}
+                invalid={tokenError !== null || tokenRejected}
+                aria-describedby={[
+                  "runtime-token-hint",
+                  draftTokenProblem ? "runtime-connection-status" : null,
+                  tokenError ? "runtime-connection-error" : null,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                value={tokenDraft ?? ""}
+                pending={registering}
+                onChange={(event) => updateTokenDraft(event.currentTarget.value)}
+                placeholder={
+                  tokenDraft === null && tokenStoredForDraft
+                    ? t("settings.connection.tokenReplace")
+                    : undefined
+                }
+                spellCheck={false}
+              />
+              {tokenError && <ConnectionError reason={tokenError} />}
+            </FormField>
+            <p
+              id="runtime-token-hint"
+              aria-live="polite"
+              {...stylex.props(vocab.muted, typeStep.uiSm)}
+            >
+              {t(tokenHint)}
+            </p>
+          </div>
           {registration && (
             <FormRow>
               <FormField label={remoteNameField.label}>
