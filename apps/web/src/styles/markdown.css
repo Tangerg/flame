@@ -16,6 +16,10 @@
   width: 100%;
   max-width: none;
 }
+/* WebKit's pretty wrapping can break lines that fit a content-sized prompt bubble. */
+.msg-content[data-user-message-bubble] [data-slot="message-text"] > .md p {
+  text-wrap: wrap;
+}
 .md .katex-display {
   min-width: 0;
   max-width: 100%;

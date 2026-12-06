@@ -504,7 +504,8 @@ selection copies the rendered text.
 Prompt actions sit at the leading edge of the bubble when the reading column
 has room. They reveal in place on hover or focus, with their hints aligned
 away from the text. The reply can then follow the bubble directly without an
-action row between them.
+action row between them. Prompt paragraphs keep authored line breaks and use
+the bubble's available width before wrapping again.
 
 Authorship shows where it changes, not on every turn. A conversation's role
 headings stay for assistive technology only, so a short exchange stays compact.
