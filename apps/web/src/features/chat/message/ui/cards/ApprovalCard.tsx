@@ -18,6 +18,7 @@ import { useApprovalArgsEditor } from "@/features/chat/message/application/appro
 import { useApprovalCardActions } from "@/features/chat/message/application/approvalCardActions";
 import { ApprovalArgsEditor } from "@/features/chat/message/ui/cards/ApprovalArgsEditor";
 import { approvalHeadline } from "@/features/chat/message/ui/cards/approvalHeadline";
+import { shellApprovalPreview } from "@/features/chat/message/ui/cards/shellApprovalPreview";
 import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles as ms } from "@/features/chat/message/ui/messageStyles";
 const ac = stylex.create({
@@ -25,6 +26,7 @@ const ac = stylex.create({
   settled: { minInlineSize: 0 },
   target: { display: "block", marginBlockStart: space.s1_5, overflowWrap: "anywhere" },
   reason: { marginBlockStart: space.s1_5, overflowWrap: "anywhere" },
+  shellTiming: { display: "flex", flexWrap: "wrap", columnGap: space.s4, rowGap: space.s1 },
   editPreview: {
     display: "grid",
     gridTemplateColumns: "auto minmax(0, 1fr)",
@@ -86,6 +88,10 @@ export function ApprovalCard({
       : undefined;
   const command =
     typeof args.command === "string" && args.command.trim() ? args.command : undefined;
+  const shellPreview =
+    command && tool.name === "shell" && tool.category === "shell"
+      ? shellApprovalPreview(t, args)
+      : undefined;
   const patch =
     tool.category === "edit" &&
     tool.name === "apply_patch" &&
@@ -107,7 +113,11 @@ export function ApprovalCard({
     ? ["path", "old_string", "new_string", "replace_all"]
     : [path && "path", command && "command", patch && "patch"];
   const canEditArgs = tool.category === undefined || tool.category === "task";
-  const showRecordedArgs = !canEditArgs && keys.some((key) => !previewedKeys.includes(key));
+  const showRecordedArgs =
+    !canEditArgs &&
+    (shellPreview
+      ? Object.keys(shellPreview.remaining).length > 0
+      : keys.some((key) => !previewedKeys.includes(key)));
   const argsText = canEditArgs || keys.length > 0 ? prettyJSON(args) : "";
   const argsEditor = useApprovalArgsEditor({ originalArgs: canEditArgs ? argsText : "" });
   const { disabled, argsReadOnly, approve, decline } = useApprovalCardActions({
@@ -197,10 +207,20 @@ export function ApprovalCard({
 
       {(command || patch || replacement || canEditArgs || showRecordedArgs) && (
         <div {...stylex.props(ms.cardBody)}>
+          {shellPreview?.purpose && (
+            <p {...stylex.props(vocab.wrapText, typeStep.uiMd)}>{shellPreview.purpose}</p>
+          )}
           {command && (
             <Well as="code" ink="strong" cap="lg">
               {command}
             </Well>
+          )}
+          {shellPreview && shellPreview.timing.length > 0 && (
+            <div {...stylex.props(ac.shellTiming, vocab.muted, typeStep.uiSm)}>
+              {shellPreview.timing.map((detail) => (
+                <span key={detail}>{detail}</span>
+              ))}
+            </div>
           )}
           {patch && (
             <Well as="code" wrap="pre" cap="md">
@@ -241,10 +261,10 @@ export function ApprovalCard({
           )}
           {showRecordedArgs && (
             <Disclosure
-              title={t("approval.args.label")}
+              title={t(shellPreview ? "approval.args.additional" : "approval.args.label")}
               defaultOpen={!command && !patch && !replacement}
             >
-              <Well cap="md">{argsText}</Well>
+              <Well cap="md">{shellPreview ? prettyJSON(shellPreview.remaining) : argsText}</Well>
             </Disclosure>
           )}
         </div>

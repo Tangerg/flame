@@ -945,6 +945,9 @@ only for tools whose approval card supports editing them. When the Runtime
 provides a reason, the card localizes built-in explanations and displays custom
 explanations as recorded.
 
+A pending shell request shows the captured purpose, exact command and explicit
+timing before the decision. Its additional arguments stay in a disclosure.
+
 A decided approval with a matching visible Tool Item becomes that tool's
 activity line at the approval's position. The summary shows the decision
 beside the tool's intent and detail. If a tool fails after approval, the line
