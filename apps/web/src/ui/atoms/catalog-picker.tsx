@@ -135,6 +135,15 @@ function rankedSearchItems(
   return [...exact, ...partial];
 }
 
+function useCatalogSearch(groups: CatalogPickerGroup[]) {
+  const [query, setQuery] = useState("");
+  const { contains } = ComboboxPrimitive.useFilter();
+  const trimmedQuery = query.trim();
+  const searching = trimmedQuery.length > 0;
+  const items = searching ? rankedSearchItems(groups, trimmedQuery, contains) : groups;
+  return { query, setQuery, searching, items };
+}
+
 interface CatalogSurfaceProps {
   label: string;
   placeholder: string;
@@ -253,6 +262,35 @@ function CatalogGroup({ group }: { group: CatalogPickerGroup }) {
   );
 }
 
+function CatalogResults({
+  label,
+  emptyLabel,
+  searching,
+  listRef,
+}: {
+  label: string;
+  emptyLabel: ReactNode;
+  searching: boolean;
+  listRef: RefObject<HTMLDivElement | null>;
+}) {
+  return (
+    <>
+      <ComboboxPrimitive.Empty {...stylex.props(styles.empty, styles.hideWhenEmpty, type.uiSm)}>
+        {emptyLabel}
+      </ComboboxPrimitive.Empty>
+      <ComboboxPrimitive.List
+        ref={listRef}
+        aria-label={label}
+        {...stylex.props(styles.list, styles.groupedList, styles.hideWhenListEmpty)}
+      >
+        {searching
+          ? (item: CatalogPickerItem) => CatalogRow(item)
+          : (group: CatalogPickerGroup) => <CatalogGroup key={group.id} group={group} />}
+      </ComboboxPrimitive.List>
+    </>
+  );
+}
+
 export function CatalogList({
   groups,
   label,
@@ -267,18 +305,19 @@ export function CatalogList({
   inputRef?: Ref<HTMLInputElement>;
   searchRing?: boolean;
 }) {
-  const [query, setQuery] = useState("");
+  const { query, setQuery, searching, items } = useCatalogSearch(groups);
   const listRef = useRef<HTMLDivElement>(null);
   return (
     <ComboboxPrimitive.Root<CatalogPickerItem>
-      items={groups}
+      items={items}
+      filter={null}
       value={null}
       inputValue={query}
       onInputValueChange={setQuery}
       onValueChange={(item) => {
         if (item) onSelect(item);
       }}
-      itemToStringLabel={(item) => [item.label, ...(item.keywords ?? [])].join(" ")}
+      itemToStringLabel={(item) => item.label}
       autoHighlight
       inline
       open
@@ -292,18 +331,12 @@ export function CatalogList({
           onClear={() => setQuery("")}
           ring={searchRing}
         />
-        <ComboboxPrimitive.Empty
-          className={stylex.props(styles.empty, styles.hideWhenEmpty, type.uiSm).className}
-        >
-          {emptyLabel}
-        </ComboboxPrimitive.Empty>
-        <ComboboxPrimitive.List
-          ref={listRef}
-          aria-label={label}
-          {...stylex.props(styles.list, styles.groupedList, styles.hideWhenListEmpty)}
-        >
-          {(group: CatalogPickerGroup) => <CatalogGroup key={group.id} group={group} />}
-        </ComboboxPrimitive.List>
+        <CatalogResults
+          label={label}
+          emptyLabel={emptyLabel}
+          searching={searching}
+          listRef={listRef}
+        />
       </div>
     </ComboboxPrimitive.Root>
   );
@@ -394,8 +427,7 @@ export function RankedCatalogPicker({
     footer?: ReactNode;
   }) {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const { contains } = ComboboxPrimitive.useFilter();
+  const { query, setQuery, searching, items } = useCatalogSearch(groups);
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -403,10 +435,6 @@ export function RankedCatalogPicker({
     searchRef.current?.focus();
     setQuery("");
   };
-  const trimmedQuery = query.trim();
-  const searching = trimmedQuery.length > 0;
-  const items = searching ? rankedSearchItems(groups, trimmedQuery, contains) : groups;
-
   useEffect(() => {
     if (!open || searching) return;
     const frame = requestAnimationFrame(() =>
@@ -463,20 +491,12 @@ export function RankedCatalogPicker({
               ring={false}
             />
             <div {...stylex.props(styles.feedback, styles.hideWhenEmpty)}>{feedback}</div>
-            <ComboboxPrimitive.Empty
-              {...stylex.props(styles.empty, styles.hideWhenEmpty, type.uiSm)}
-            >
-              {emptyLabel}
-            </ComboboxPrimitive.Empty>
-            <ComboboxPrimitive.List
-              ref={listRef}
-              aria-label={label}
-              {...stylex.props(styles.list, styles.groupedList, styles.hideWhenListEmpty)}
-            >
-              {searching
-                ? (item: CatalogPickerItem) => CatalogRow(item)
-                : (group: CatalogPickerGroup) => <CatalogGroup key={group.id} group={group} />}
-            </ComboboxPrimitive.List>
+            <CatalogResults
+              label={label}
+              emptyLabel={emptyLabel}
+              searching={searching}
+              listRef={listRef}
+            />
           </div>
           {footer && <div {...stylex.props(styles.footer)}>{footer}</div>}
         </ComboboxPrimitive.Root>
