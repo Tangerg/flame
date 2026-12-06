@@ -29,36 +29,25 @@ const styles = stylex.create({
   },
 });
 
-interface Brand {
-  mark: string;
-  name: string;
-}
-
-const BRAND = new Map<string, Brand>([
-  ["alibaba", { mark: Alibaba, name: "Alibaba" }],
-  ["anthropic", { mark: Anthropic, name: "Anthropic" }],
-  ["azureopenai", { mark: Azure, name: "Azure OpenAI" }],
-  ["deepseek", { mark: DeepSeek, name: "DeepSeek" }],
-  ["fireworks", { mark: Fireworks, name: "Fireworks" }],
-  ["google", { mark: Gemini, name: "Google" }],
-  ["groq", { mark: Groq, name: "Groq" }],
-  ["huggingface", { mark: HuggingFace, name: "Hugging Face" }],
-  ["minimax", { mark: Minimax, name: "MiniMax" }],
-  ["mistral", { mark: Mistral, name: "Mistral" }],
-  ["moonshot", { mark: Moonshot, name: "Moonshot" }],
-  ["openai", { mark: OpenAI, name: "OpenAI" }],
-  ["openrouter", { mark: OpenRouter, name: "OpenRouter" }],
-  ["perplexity", { mark: Perplexity, name: "Perplexity" }],
-  ["together", { mark: Together, name: "Together" }],
-  ["xai", { mark: XAI, name: "xAI" }],
-  ["zhipu", { mark: Zhipu, name: "Zhipu" }],
+const providerMarks = new Map([
+  ["alibaba", Alibaba],
+  ["anthropic", Anthropic],
+  ["azureopenai", Azure],
+  ["deepseek", DeepSeek],
+  ["fireworks", Fireworks],
+  ["google", Gemini],
+  ["groq", Groq],
+  ["huggingface", HuggingFace],
+  ["minimax", Minimax],
+  ["mistral", Mistral],
+  ["moonshot", Moonshot],
+  ["openai", OpenAI],
+  ["openrouter", OpenRouter],
+  ["perplexity", Perplexity],
+  ["together", Together],
+  ["xai", XAI],
+  ["zhipu", Zhipu],
 ]);
-
-export function providerDisplayName(provider: string): string {
-  return (
-    BRAND.get(provider.toLowerCase())?.name ?? provider.charAt(0).toUpperCase() + provider.slice(1)
-  );
-}
 
 export function ProviderIcon({
   provider,
@@ -67,8 +56,8 @@ export function ProviderIcon({
   provider: string;
   size?: ProductIconSize;
 }) {
-  const brand = BRAND.get(provider.toLowerCase());
-  if (brand) {
+  const mark = providerMarks.get(provider.toLowerCase());
+  if (mark) {
     return (
       <span
         aria-hidden
@@ -77,7 +66,7 @@ export function ProviderIcon({
         style={{
           width: `var(--icon-${size})`,
           height: `var(--icon-${size})`,
-          maskImage: `url("${brand.mark}")`,
+          maskImage: `url("${mark}")`,
         }}
       />
     );

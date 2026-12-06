@@ -358,28 +358,6 @@ export function CatalogPicker({
   );
 }
 
-type CatalogFooterState = {
-  searchMiss: boolean;
-  clearSearch: () => void;
-};
-
-function CatalogFooter({
-  searching,
-  clearSearch,
-  render,
-}: {
-  searching: boolean;
-  clearSearch: () => void;
-  render: (state: CatalogFooterState) => ReactNode;
-}) {
-  const filteredItems = ComboboxPrimitive.useFilteredItems<CatalogPickerItem>();
-  return (
-    <div {...stylex.props(styles.footer)}>
-      {render({ searchMiss: searching && filteredItems.length === 0, clearSearch })}
-    </div>
-  );
-}
-
 export function RankedCatalogPicker({
   anchor,
   popupRef,
@@ -404,7 +382,7 @@ export function RankedCatalogPicker({
     onOpenChange?: (open: boolean) => void;
     groups: CatalogPickerGroup[];
     feedback?: ReactNode;
-    footer?: (state: CatalogFooterState) => ReactNode;
+    footer?: ReactNode;
   }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -489,9 +467,7 @@ export function RankedCatalogPicker({
                 : (group: CatalogPickerGroup) => <CatalogGroup key={group.id} group={group} />}
             </ComboboxPrimitive.List>
           </div>
-          {footer && (
-            <CatalogFooter searching={searching} clearSearch={clearSearch} render={footer} />
-          )}
+          {footer && <div {...stylex.props(styles.footer)}>{footer}</div>}
         </ComboboxPrimitive.Root>
       </Popover.Content>
     </Popover.Root>

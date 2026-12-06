@@ -623,6 +623,10 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   inset when filtering. Search matches provider names and puts an exact model
   name or ID before partial matches. The current model has a check and is
   identified to assistive technology.
+  Provider settings and catalog refresh keep their places in the picker while
+  filtering. Clearing a query is an action on the search field. The provider
+  settings page uses the same names as the picker and shows credential
+  information in the provider's form.
   Reasoning effort appears beside the model when it offers at least two levels.
   Toolbar menus open above the draft and align to their own triggers. Choosing a
   model or reasoning effort returns to the existing editor selection. Escape

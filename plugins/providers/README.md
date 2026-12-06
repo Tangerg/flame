@@ -11,9 +11,10 @@ other consumers. It declares the `model-providers` settings intent so setup and
 Composer navigation find its actual installation entry. The graphical client
 retains only its ordinary model and provider catalogs for basic composition.
 Provider setup starts with the catalog. Once a provider is configured, its
-group and model roles appear first. Credential sections open on demand. Search
-matches Runtime provider identifiers in both groups and retains opened sections
-and their drafts. An editor stays open when its provider changes groups.
+group and model roles appear first. Credential sections open on demand and
+show the status of their effective key. Search matches display names and
+Runtime provider identifiers in both groups and retains opened sections and
+their drafts. An editor stays open when its provider changes groups.
 Removing a saved connection commits the endpoint and API key clears in one
 command. Connection setup and admission use the selected provider's endpoint
 requirements.

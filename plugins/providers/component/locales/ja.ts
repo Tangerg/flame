@@ -21,7 +21,6 @@ export const ja: Record<string, string> = {
     "認証情報、クエリ、フラグメントを含まない HTTP(S) URL を入力してください。",
   "providers.baseUrl.aria": "{{provider}} のベース URL",
   "providers.key": "キー {{masked}}",
-  "providers.ready": "利用可能",
   "providers.save": "保存",
   "providers.saving": "保存中…",
   "providers.test": "テスト",

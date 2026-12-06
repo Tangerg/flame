@@ -1,5 +1,6 @@
 import type { ModelCatalog } from "@flame/runtime-client";
 import * as token from "@flame/ui/tokens.stylex";
+import { providerDisplayName } from "@flame/ui/provider-labels";
 import { useId, useSyncExternalStore, type CSSProperties } from "react";
 import {
   failureText,
@@ -39,8 +40,10 @@ function modelChoice(model: Model): Choice {
     label: model.displayName ?? model.id,
   };
 }
-const choiceLabel = (value: Choice) =>
-  `${value.label} · ${value.provider}${value.label === value.model ? "" : ` / ${value.model}`}`;
+function choiceLabel(value: Choice): string {
+  const provider = providerDisplayName(value.provider);
+  return `${value.label} · ${provider}${value.label === value.model ? "" : ` / ${value.model}`}`;
+}
 
 type Snapshot = ReturnType<ProviderSettings["getSnapshot"]>;
 
@@ -293,7 +296,7 @@ function ModelCatalogStatus({
     read.phase === "failed"
       ? failureText(read.error)
       : read.data?.failures
-          .map(({ provider, error }) => `${provider}: ${failureText(error)}`)
+          .map(({ provider, error }) => `${providerDisplayName(provider)}: ${failureText(error)}`)
           .join("\n");
   if (!issue) return null;
   return (

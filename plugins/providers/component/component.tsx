@@ -10,6 +10,7 @@ import {
   useTranslator,
 } from "@flame/component-sdk";
 import * as token from "@flame/ui/tokens.stylex";
+import { providerDisplayName } from "@flame/ui/provider-labels";
 import { Refresh, Server } from "@flame/icons/react";
 import {
   EmptyState,
@@ -78,7 +79,9 @@ function ProvidersPane({
   const needle = query.toLowerCase();
   const rows = (providers ?? []).map((provider) => ({
     provider,
-    matches: provider.id.toLowerCase().includes(needle),
+    matches:
+      provider.id.toLowerCase().includes(needle) ||
+      providerDisplayName(provider.id).toLowerCase().includes(needle),
   }));
   const configured = rows.filter(({ provider }) => provider.configured);
   const available = rows.filter(({ provider }) => !provider.configured);

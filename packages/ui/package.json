@@ -30,6 +30,11 @@
       "types": "./dist/workspace-labels.d.ts",
       "import": "./dist/workspace-labels.js"
     },
+    "./provider-labels": {
+      "stylex": "./src/provider-labels.ts",
+      "types": "./dist/provider-labels.d.ts",
+      "import": "./dist/provider-labels.js"
+    },
     "./button": {
       "stylex": "./src/button.tsx",
       "types": "./dist/button.d.ts",

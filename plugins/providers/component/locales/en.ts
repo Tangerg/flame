@@ -20,7 +20,6 @@ export const en: Record<string, string> = {
     "Enter an HTTP(S) URL without credentials, query, or fragment.",
   "providers.baseUrl.aria": "{{provider}} base URL",
   "providers.key": "Key {{masked}}",
-  "providers.ready": "Ready",
   "providers.fromEnv": "From environment",
   "providers.save": "Save",
   "providers.saving": "Saving…",

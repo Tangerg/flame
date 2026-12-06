@@ -56,6 +56,11 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Button, Callout, CalloutLabelsProvider, Checkbox, ContentVisibility, DiffStat, EvidenceImage, FontScaleProvider, IconButton, ImageViewport, Popover, ProgressBar, Segmented, Select, Slider, Switch, SystemMessage, TooltipProvider, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
+import { providerDisplayName } from '@flame/ui/provider-labels';
+import assert from 'node:assert/strict';
+assert.equal(providerDisplayName('AZUREOPENAI'), 'Azure OpenAI');
+assert.equal(providerDisplayName('openai-compatible'), 'OpenAI-compatible');
+assert.equal(providerDisplayName('local-gateway'), 'Local-gateway');
 function Visibility() { return createElement('output', null, useContentVisible() ? 'content-visible' : 'content-hidden'); }
 const imageLabels = {fit: 'Fit image', view: 'View image', close: 'Close image preview', description: 'Image description', zoomIn: 'Zoom in image', zoomOut: 'Zoom out image'};
 console.log(renderToStaticMarkup(createElement(EvidenceImage, {src: 'captured-page.png', alt: 'Captured page', labels: imageLabels})));

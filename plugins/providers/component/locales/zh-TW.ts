@@ -18,7 +18,6 @@ export const zhTW: Record<string, string> = {
     "請輸入不含憑證、查詢參數或片段的 HTTP(S) 網址。",
   "providers.baseUrl.aria": "{{provider}} 基礎 URL",
   "providers.key": "金鑰 {{masked}}",
-  "providers.ready": "就緒",
   "providers.save": "儲存",
   "providers.saving": "正在儲存…",
   "providers.test": "測試",

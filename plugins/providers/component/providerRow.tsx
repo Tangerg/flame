@@ -1,9 +1,9 @@
 import * as token from "@flame/ui/tokens.stylex";
+import { providerDisplayName } from "@flame/ui/provider-labels";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import type { ComponentContext, Translate } from "@flame/component-sdk";
 import type { Provider } from "@flame/runtime-client/wire";
 import {
-  Badge,
   Button,
   Disclosure,
   FormActions,
@@ -22,36 +22,8 @@ import {
 import { EndpointField } from "./endpointField";
 import { CommandFeedback } from "./feedback";
 const mono = { fontFamily: token.font.mono } as const;
+const hint = { color: token.color.fgMuted } as const;
 const MASKED = "\u0000";
-
-function ProviderCredentialBadge({
-  provider,
-  t,
-}: {
-  provider: Provider;
-  t: Translate;
-}) {
-  const credential = provider.credential;
-  if (credential?.source === "env")
-    return (
-      <Badge tone="info" title={credential.masked}>
-        {t("providers.fromEnv")}
-      </Badge>
-    );
-  if (!provider.configured) return null;
-  if (!credential) return <Badge tone="success">{t("providers.ready")}</Badge>;
-  // Only the masked key is data; the surrounding words keep the body face.
-  const [before = "", after = ""] = t("providers.key", {
-    masked: MASKED,
-  }).split(MASKED);
-  return (
-    <Badge tone="success">
-      {before}
-      <span style={mono}>{credential.masked}</span>
-      {after}
-    </Badge>
-  );
-}
 
 // A stored key replaces the effective key, whether that key was stored or read from the environment.
 function apiKeyPlaceholder(provider: Provider, t: Translate) {
@@ -94,8 +66,14 @@ export function ProviderRow({
   const cancelRemoval = useRef<HTMLButtonElement>(null);
   const focusKeyOnClose = useRef(false);
   const feedbackId = useId();
+  const keyHintId = useId();
+  const providerName = providerDisplayName(provider.id);
+  const credential = provider.credential;
+  const [keyPrefix, keySuffix] = credential
+    ? t("providers.key", { masked: MASKED }).split(MASKED)
+    : [];
   const dirty = draft.dirty(provider);
-  const hasStoredKey = provider.credential?.source === "stored";
+  const hasStoredKey = credential?.source === "stored";
   const hasAddress = Boolean(provider.baseUrl);
   const idle =
     !provider.configured &&
@@ -123,12 +101,7 @@ export function ProviderRow({
   return (
     <Disclosure
       variant="row"
-      title={
-        <RecordSummary
-          title={provider.id}
-          status={<ProviderCredentialBadge provider={provider} t={t} />}
-        />
-      }
+      title={<RecordSummary title={providerName} />}
     >
       <FormRow>
         <FormField label={t("providers.apiKey.label")}>
@@ -136,12 +109,23 @@ export function ProviderRow({
             ref={keyField}
             type="password"
             autoComplete="off"
-            aria-label={t("providers.apiKey.aria", { provider: provider.id })}
-            aria-describedby={describedBy}
+            aria-label={t("providers.apiKey.aria", { provider: providerName })}
+            aria-describedby={
+              [credential ? keyHintId : undefined, describedBy].filter(Boolean).join(" ") ||
+              undefined
+            }
             value={draft.apiKey}
             onChange={(event) => change(draft.withAPIKey(event.target.value))}
             placeholder={apiKeyPlaceholder(provider, t)}
           />
+          {credential && (
+            <span id={keyHintId} style={hint}>
+              {keyPrefix}
+              <span style={mono}>{credential.masked}</span>
+              {keySuffix}
+              {credential.source === "env" && ` · ${t("providers.fromEnv")}`}
+            </span>
+          )}
         </FormField>
         <EndpointField
           provider={provider}
@@ -221,7 +205,7 @@ export function ProviderRow({
         onOpenChange={changeRemovalOpen}
         title={t(`${removalLabel}.title`)}
         description={t(`${removalLabel}.body`, {
-          provider: provider.id,
+          provider: providerName,
         })}
         role="alertdialog"
         size="sm"

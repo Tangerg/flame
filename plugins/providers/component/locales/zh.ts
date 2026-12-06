@@ -18,7 +18,6 @@ export const zh: Record<string, string> = {
     "请输入不含凭据、查询参数或片段的 HTTP(S) 地址。",
   "providers.baseUrl.aria": "{{provider}} 基础 URL",
   "providers.key": "密钥 {{masked}}",
-  "providers.ready": "就绪",
   "providers.fromEnv": "来自环境变量",
   "providers.save": "保存",
   "providers.saving": "正在保存…",

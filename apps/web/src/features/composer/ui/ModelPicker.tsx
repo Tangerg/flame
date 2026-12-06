@@ -3,10 +3,9 @@ import { tupleKey } from "@/lib/tupleKey";
 import { useMemo } from "react";
 import { fmtTokens } from "@/lib/format";
 import { type Translate, useT } from "@/lib/i18n/index";
-import { Icon } from "@/ui/index";
-import { ProviderIcon, providerDisplayName } from "@/ui/index";
-import { RankedCatalogPicker, type CatalogPickerGroup } from "@/ui/index";
+import { Icon, ProviderIcon, RankedCatalogPicker, type CatalogPickerGroup } from "@/ui/index";
 import { Button, FormActions, SystemMessage } from "@flame/ui";
+import { providerDisplayName } from "@flame/ui/provider-labels";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
 import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
@@ -182,37 +181,37 @@ export function ModelPicker() {
           )}
         </>
       }
-      footer={({ searchMiss, clearSearch }) => {
-        const clear = searchMiss && Boolean(models?.length) && !readFailed;
-        return (
-          <FormActions label={switchLabel}>
-            {emptyCatalog && (
-              <Button
-                variant="soft"
-                size="sm"
-                onClick={() => openWorkspaceSettingsPane(workspace, providersPane)}
-              >
-                {t("providers.setup.action")}
-              </Button>
-            )}
+      footer={
+        <FormActions
+          label={switchLabel}
+          auxiliaryAction={
             <Button
-              variant={clear || readFailed ? "soft" : "ghost"}
+              variant={emptyCatalog ? "soft" : "ghost"}
               size="sm"
-              pending={!clear && isFetching}
-              onClick={clear ? clearSearch : () => void refetch()}
+              onClick={() =>
+                openWorkspaceSettingsPane(
+                  workspace,
+                  providersPane,
+                  popup.triggerRef.current ?? undefined,
+                )
+              }
             >
-              {!clear && <Icon name="loop" size="sm" />}
-              {t(
-                clear
-                  ? "common.clearSearch"
-                  : readFailed
-                    ? "common.retry"
-                    : "composer.models.refresh",
-              )}
+              <Icon name="settings" size="sm" />
+              {t("providers.setup.action")}
             </Button>
-          </FormActions>
-        );
-      }}
+          }
+        >
+          <Button
+            variant={readFailed ? "soft" : "ghost"}
+            size="sm"
+            pending={isFetching}
+            onClick={() => void refetch()}
+          >
+            <Icon name="loop" size="sm" />
+            {t(readFailed ? "common.retry" : "composer.models.refresh")}
+          </Button>
+        </FormActions>
+      }
       clearLabel={t("common.clearSearch")}
       onSelect={(item) => {
         const model = modelsByItemId.get(item.id);

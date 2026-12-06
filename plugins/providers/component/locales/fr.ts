@@ -20,7 +20,6 @@ export const fr: Record<string, string> = {
     "Saisissez une URL HTTP(S) sans identifiants, paramètres ni fragment.",
   "providers.baseUrl.aria": "URL de base {{provider}}",
   "providers.key": "Clé {{masked}}",
-  "providers.ready": "Prêt",
   "providers.save": "Enregistrer",
   "providers.saving": "Enregistrement…",
   "providers.test": "Tester",

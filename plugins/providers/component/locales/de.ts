@@ -20,7 +20,6 @@ export const de: Record<string, string> = {
     "Verwende eine HTTP(S)-URL ohne Zugangsdaten, Abfrage oder Fragment.",
   "providers.baseUrl.aria": "{{provider}} Basis-URL",
   "providers.key": "Schlüssel {{masked}}",
-  "providers.ready": "Bereit",
   "providers.save": "Speichern",
   "providers.saving": "Wird gespeichert…",
   "providers.test": "Testen",

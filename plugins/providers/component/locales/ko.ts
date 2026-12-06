@@ -21,7 +21,6 @@ export const ko: Record<string, string> = {
     "인증 정보, 쿼리 또는 프래그먼트가 없는 HTTP(S) URL을 입력하세요.",
   "providers.baseUrl.aria": "{{provider}} 기본 URL",
   "providers.key": "키 {{masked}}",
-  "providers.ready": "사용 가능",
   "providers.save": "저장",
   "providers.saving": "저장 중…",
   "providers.test": "테스트",

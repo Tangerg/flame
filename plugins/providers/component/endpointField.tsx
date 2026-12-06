@@ -1,5 +1,6 @@
 import { useId } from "react";
 import * as token from "@flame/ui/tokens.stylex";
+import { providerDisplayName } from "@flame/ui/provider-labels";
 import type { Translate } from "@flame/component-sdk";
 import type { Provider } from "@flame/runtime-client/wire";
 import { FormField, TextField } from "@flame/ui";
@@ -58,7 +59,9 @@ export function EndpointField({
         type="text"
         required={provider.requiresBaseUrl}
         invalid={error !== undefined}
-        aria-label={t("providers.baseUrl.aria", { provider: provider.id })}
+        aria-label={t("providers.baseUrl.aria", {
+          provider: providerDisplayName(provider.id),
+        })}
         aria-describedby={
           [feedback, hint ? hintId : undefined, issue ? errorId : undefined]
             .filter(Boolean)

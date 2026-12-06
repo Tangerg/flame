@@ -17,7 +17,7 @@ export { ContextMenu, DropdownMenu } from "@flame/ui";
 export { Popover } from "@flame/ui";
 export { Gauge } from "@/ui/atoms/gauge";
 export { ProgressBar } from "@flame/ui";
-export { ProviderIcon, providerDisplayName } from "@/ui/atoms/provider-icon";
+export { ProviderIcon } from "@/ui/atoms/provider-icon";
 export { ScrollArea } from "@/ui/atoms/scroll-area";
 export { SectionLabel } from "@/ui/atoms/section-label";
 export { SelectTrigger } from "@/ui/atoms/select-trigger";
