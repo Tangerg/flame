@@ -27,6 +27,8 @@ const styles = stylex.create({
     minWidth: 0,
     flex: 1,
   },
+  withDetail: { gap: space.s1_5 },
+  detail: { minInlineSize: 0, maxInlineSize: "45%", color: color.fgMuted },
   chevronInk: { flexShrink: 0, color: color.fgFaint },
 });
 
@@ -37,6 +39,7 @@ interface SelectTriggerProps extends Omit<
   label: string;
   purpose: string;
   leading?: ReactNode;
+  detail?: string;
   styles?: StyleXArray<StyleXStyles | null | false>;
 }
 
@@ -44,6 +47,7 @@ export function SelectTrigger({
   label,
   purpose,
   leading: lead,
+  detail,
   styles: extra,
   className,
   ...props
@@ -54,13 +58,14 @@ export function SelectTrigger({
     FIELD_SIZE.md,
     styles.trigger,
     type.uiMd,
+    Boolean(detail) && styles.withDetail,
     extra,
   );
   return (
     <ButtonPrimitive
       {...props}
       type={props.type ?? "button"}
-      aria-label={`${label}, ${purpose}`}
+      aria-label={detail ? `${label}, ${detail}, ${purpose}` : `${label}, ${purpose}`}
       {...styled}
       className={clsx(styled.className, className)}
     >
@@ -68,6 +73,11 @@ export function SelectTrigger({
       <span title={label} {...stylex.props(styles.label, vocab.truncate)}>
         {label}
       </span>
+      {detail && (
+        <span title={detail} {...stylex.props(styles.detail, type.uiXs, vocab.truncate)}>
+          {detail}
+        </span>
+      )}
       <Icon name="chevron-down" size="xs" {...stylex.props(styles.chevronInk)} />
     </ButtonPrimitive>
   );

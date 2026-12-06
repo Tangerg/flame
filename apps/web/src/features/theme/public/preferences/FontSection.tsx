@@ -11,14 +11,14 @@ import {
   UI_FONT_SIZE_MIN_PX,
 } from "@flame/ui/typography";
 import { useT } from "@/lib/i18n/index";
-import { systemFonts } from "@/features/theme/application/preferences/systemFonts";
+import { DEFAULT_CODE_FONT, systemFonts } from "@/features/theme/application/preferences/systemFonts";
 import { fontStack } from "@/features/theme/kit/fontStack";
 import { uiTypeLadder } from "@/features/theme/kit/typeLadder";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { SettingRow } from "@/ui/settings/SettingRow";
 import { settingStyles } from "@/ui/settings/settingStyles";
-import { color, face, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 const fsx = stylex.create({
   pairedRows: {
     display: "contents",
@@ -38,6 +38,14 @@ const fsx = stylex.create({
     minInlineSize: 0,
   },
   sizeLabel: { color: color.fgMuted },
+  defaultOption: {
+    display: "flex",
+    minInlineSize: 0,
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: space.s2,
+  },
+  defaultStatus: { color: color.fgMuted },
 });
 
 const SYSTEM = "";
@@ -47,19 +55,19 @@ function FontPicker({
   mono,
   value,
   onChange,
-  defaultLabel,
   ref,
 }: {
   label: string;
   mono: boolean;
   value: string;
   onChange: (v: string) => void;
-  defaultLabel: string;
   ref?: Ref<HTMLButtonElement>;
 }) {
+  const t = useT();
   const { fonts: availability } = useTheme();
   const fonts = useMemo(() => systemFonts(availability, mono), [availability, mono]);
-  const custom = value !== SYSTEM;
+  const defaultName = mono ? DEFAULT_CODE_FONT : t("settings.font.system");
+  const defaultStatus = t("settings.font.default");
 
   return (
     <DropdownMenu.Root>
@@ -67,23 +75,37 @@ function FontPicker({
         render={
           <SelectTrigger
             ref={ref}
-            label={custom ? value : defaultLabel}
+            label={value || defaultName}
             purpose={label}
-            styles={[fsx.trigger, mono ? face.mono : face.text]}
+            detail={value ? undefined : defaultStatus}
+            styles={fsx.trigger}
           />
         }
       />
       <DropdownMenu.Content align="start" sideOffset={4}>
         <DropdownMenu.RadioGroup value={value} onValueChange={onChange}>
-          {[SYSTEM, ...fonts].map((family) => (
+          <DropdownMenu.RadioItem
+            value={SYSTEM}
+            label={`${defaultName}, ${defaultStatus}`}
+            layout="pickPlain"
+          >
+            <span {...stylex.props(fsx.defaultOption)}>
+              <span {...stylex.props(vocab.min, vocab.wrapText)}>{defaultName}</span>
+              <span {...stylex.props(fsx.defaultStatus, typeStep.uiXs, vocab.wrapText)}>
+                {defaultStatus}
+              </span>
+            </span>
+            <DropdownMenu.RadioCheck />
+          </DropdownMenu.RadioItem>
+          {fonts.map((family) => (
             <DropdownMenu.RadioItem
-              key={family || "system"}
+              key={family}
               value={family}
-              label={family || defaultLabel}
+              label={family}
               style={{ fontFamily: fontStack(family, mono ? "mono" : "sans") }}
               layout="pickPlain"
             >
-              <span {...stylex.props(vocab.truncate)}>{family || defaultLabel}</span>
+              <span {...stylex.props(vocab.min, vocab.wrapText)}>{family}</span>
               <DropdownMenu.RadioCheck />
             </DropdownMenu.RadioItem>
           ))}
@@ -176,7 +198,6 @@ export function FontSection() {
               mono={false}
               value={uiFont}
               onChange={setUiFont}
-              defaultLabel={t("settings.font.defaultUi")}
             />
             <FontSizePicker
               {...fontSizeField}
@@ -194,7 +215,6 @@ export function FontSection() {
               mono={true}
               value={codeFont}
               onChange={setCodeFont}
-              defaultLabel={t("settings.font.defaultMono")}
             />
             <FontSizePicker
               {...codeSizeField}
