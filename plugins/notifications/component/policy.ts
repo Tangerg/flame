@@ -32,11 +32,12 @@ export async function announceSettlement(
     : Promise.resolve();
   const notify = async () => {
     if (!preferences.systemNotifications) return;
-    if ((await context.notifications.requestAuthorization()) !== "granted")
-      return;
+    const authorization = await context.notifications.refreshAuthorization();
+    if (authorization !== "granted" || document.hasFocus()) return;
     signal.throwIfAborted();
     const t = createTranslator(catalogs, locale);
-    const [title, body] = copy[settlement.outcomeUnconfirmed ? "unconfirmed" : settlement.status];
+    const [title, body] =
+      copy[settlement.outcomeUnconfirmed ? "unconfirmed" : settlement.status];
     await context.notifications.send({
       id: `run:${settlement.sessionId}`,
       sessionId: settlement.sessionId,

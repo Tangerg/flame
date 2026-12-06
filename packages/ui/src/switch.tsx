@@ -64,6 +64,7 @@ interface SwitchProps {
   onCheckedChange: (checked: boolean) => void;
   disabled?: boolean;
   ariaLabel: string;
+  "aria-describedby"?: string;
   className?: string;
   ref?: Ref<HTMLElement>;
 }
@@ -73,6 +74,7 @@ export function Switch({
   onCheckedChange,
   disabled,
   ariaLabel,
+  "aria-describedby": describedBy,
   className,
   ref,
 }: SwitchProps) {
@@ -88,6 +90,7 @@ export function Switch({
       onCheckedChange={onCheckedChange}
       disabled={disabled}
       aria-label={ariaLabel}
+      aria-describedby={describedBy}
       data-focus-outset=""
       {...track}
       className={cn(track.className, className)}

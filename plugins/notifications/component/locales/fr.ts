@@ -2,6 +2,8 @@ export const fr: Record<string, string> = {
   "settings.completionSound": "Son de fin",
   "settings.background": "Quand Flame est en arrière-plan",
   "settings.notifications": "Notifications système",
+  "settings.notifications.authorization.default":
+    "En activant cette option, le système vous demandera d’autoriser les notifications de Flame.",
   "settings.notifications.authorization.denied":
     "Bloquées par le système. Autorisez Flame dans Réglages Système › Notifications.",
   "settings.notifications.authorization.unsupported":

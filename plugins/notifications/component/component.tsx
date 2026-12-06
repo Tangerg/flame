@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useId,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -54,6 +55,7 @@ export function NotificationSettings({
   const [preferences, setPreferences] = useState(readPreferences);
   const [error, setError] = useState<string>();
   const [requesting, setRequesting] = useState(false);
+  const permissionHintId = useId();
   const failed = useCallback(
     (failure: unknown) => {
       if (!context.signal.aborted)
@@ -62,7 +64,12 @@ export function NotificationSettings({
     [context.signal, t],
   );
   useEffect(() => {
-    void channel.refreshAuthorization().catch(failed);
+    const refreshAuthorization = () => {
+      void channel.refreshAuthorization().catch(failed);
+    };
+    refreshAuthorization();
+    window.addEventListener("focus", refreshAuthorization);
+    return () => window.removeEventListener("focus", refreshAuthorization);
   }, [channel, failed]);
   const change = (name: keyof Preferences, value: boolean) => {
     try {
@@ -70,18 +77,22 @@ export function NotificationSettings({
       writePreference(name, value);
       setPreferences((current) => ({ ...current, [name]: value }));
       setError(undefined);
-      return true;
     } catch (failure) {
       failed(failure);
-      return false;
     }
   };
-  const system = async (value: boolean) => {
+  const updateSystemNotifications = async (value: boolean) => {
     if (requesting) return;
-    if (!change("systemNotifications", value) || !value) return;
+    if (!value || authorization === "granted") {
+      change("systemNotifications", value);
+      return;
+    }
     setRequesting(true);
+    setError(undefined);
     try {
-      await channel.requestAuthorization();
+      if ((await channel.requestAuthorization()) === "granted") {
+        change("systemNotifications", true);
+      }
     } catch (failure) {
       failed(failure);
     } finally {
@@ -89,6 +100,10 @@ export function NotificationSettings({
     }
   };
   const blocked = authorization === "denied" || authorization === "unsupported";
+  const permissionHint =
+    authorization === "granted"
+      ? undefined
+      : t(`settings.notifications.authorization.${authorization}`);
   return (
     <>
       {error && (
@@ -102,17 +117,23 @@ export function NotificationSettings({
             <RecordHeading
               title={t("settings.notifications")}
               description={
-                blocked
-                  ? t(`settings.notifications.authorization.${authorization}`)
-                  : undefined
+                permissionHint && (
+                  <span id={permissionHintId}>{permissionHint}</span>
+                )
               }
               actions={
                 <Switch
-                  checked={preferences.systemNotifications && !blocked}
+                  checked={
+                    authorization === "granted" &&
+                    preferences.systemNotifications
+                  }
                   disabled={blocked || requesting}
                   ariaLabel={t("settings.notifications")}
+                  aria-describedby={
+                    permissionHint ? permissionHintId : undefined
+                  }
                   onCheckedChange={(value) => {
-                    void system(value);
+                    void updateSystemNotifications(value);
                   }}
                 />
               }
