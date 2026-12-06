@@ -641,9 +641,9 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   recorded ID, and opening the picker explains its absence from the catalog.
   The picker lists recent choices and provider groups in one column, with
   each model shown once. Its search field and rows keep the same horizontal
-  inset when filtering. Search matches provider names and puts an exact model
-  name or ID before partial matches. The current model has a check and is
-  identified to assistive technology.
+  inset when filtering. Search matches words in any order across model names,
+  IDs, and providers, and puts an exact model name or ID before partial matches.
+  The current model has a check and is identified to assistive technology.
   Provider settings and catalog refresh keep their places in the picker while
   filtering. Clearing a query is an action on the search field. The provider
   settings page uses the same names as the picker and shows credential

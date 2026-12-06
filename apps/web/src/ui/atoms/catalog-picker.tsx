@@ -115,15 +115,24 @@ export interface CatalogPickerGroup {
   items: CatalogPickerItem[];
 }
 
-function rankedSearchItems(groups: CatalogPickerGroup[], normalizedQuery: string) {
+function rankedSearchItems(
+  groups: CatalogPickerGroup[],
+  query: string,
+  contains: (name: string, term: string) => boolean,
+) {
+  const terms = query.split(/\s+/u);
+  const exactQuery = terms.join(" ").toLocaleLowerCase();
   const exact: CatalogPickerItem[] = [];
-  const remaining: CatalogPickerItem[] = [];
+  const partial: CatalogPickerItem[] = [];
   for (const item of groups.flatMap((group) => group.items)) {
     const names = [item.label, ...(item.keywords ?? [])];
-    const matches = names.some((name) => name.toLocaleLowerCase() === normalizedQuery);
-    (matches ? exact : remaining).push(item);
+    if (names.some((name) => name.toLocaleLowerCase() === exactQuery)) {
+      exact.push(item);
+    } else if (terms.every((term) => names.some((name) => contains(name, term)))) {
+      partial.push(item);
+    }
   }
-  return [...exact, ...remaining];
+  return [...exact, ...partial];
 }
 
 interface CatalogSurfaceProps {
@@ -386,6 +395,7 @@ export function RankedCatalogPicker({
   }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const { contains } = ComboboxPrimitive.useFilter();
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -393,9 +403,9 @@ export function RankedCatalogPicker({
     searchRef.current?.focus();
     setQuery("");
   };
-  const normalizedQuery = query.trim().toLocaleLowerCase();
-  const searching = normalizedQuery.length > 0;
-  const items = searching ? rankedSearchItems(groups, normalizedQuery) : groups;
+  const trimmedQuery = query.trim();
+  const searching = trimmedQuery.length > 0;
+  const items = searching ? rankedSearchItems(groups, trimmedQuery, contains) : groups;
 
   useEffect(() => {
     if (!open || searching) return;
@@ -429,6 +439,7 @@ export function RankedCatalogPicker({
       >
         <ComboboxPrimitive.Root<CatalogPickerItem>
           items={items}
+          filter={null}
           value={null}
           inputValue={query}
           onInputValueChange={setQuery}
@@ -437,7 +448,7 @@ export function RankedCatalogPicker({
             onSelect(item);
             setOpen(false);
           }}
-          itemToStringLabel={(item) => [item.label, ...(item.keywords ?? [])].join(" ")}
+          itemToStringLabel={(item) => item.label}
           autoHighlight
           inline
           open
