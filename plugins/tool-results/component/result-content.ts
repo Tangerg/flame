@@ -381,7 +381,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
   read: (source, tool, t) => ({
     kind: "rows",
     label: t("caption.source"),
-    rows: sourceRows(source.replace(/\n$/, ""), tool.range?.start ?? 1),
+    rows: sourceRows(source, tool.range?.start ?? 1),
   }),
   "ask-user": proseRenderer("caption.answer"),
   "search-memory": proseRenderer("caption.memories"),
