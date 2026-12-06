@@ -38,11 +38,13 @@ import {
   BLUR_COMMAND,
   COMMAND_PRIORITY_BEFORE_EDITOR,
   COMMAND_PRIORITY_LOW,
+  CONTROL_OR_META,
   KEY_DOWN_COMMAND,
   KEY_ENTER_COMMAND,
   KEY_ESCAPE_COMMAND,
   PASTE_COMMAND,
   SKIP_SCROLL_INTO_VIEW_TAG,
+  isExactShortcutMatch,
   mergeRegister,
   type PointType,
   type RangeSelection,
@@ -78,6 +80,9 @@ import {
   readContent,
 } from "@/features/composer/adapters/composerDocument";
 import { type DraftContent } from "@/features/composer/domain/draft";
+
+const TEXT_FORMAT_KEYS = ["b", "i", "u"];
+
 const styles = stylex.create({
   host: { position: "relative" },
   // The overlay does not size the editor, so a wrapped placeholder would run into the toolbar.
@@ -608,10 +613,20 @@ function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorPr
       if (editorCommandKey !== commandKey) return false;
 
       const binding = lookupExtensionByKey(COMPOSER_KEY_BINDING, key);
-      if (!binding?.handler) return false;
-      const handled = (commandKey !== null && event.repeat) || binding.handler({ submit, event });
-      if (handled) event.preventDefault();
-      return handled === true;
+      if (binding?.handler) {
+        const handled = (commandKey !== null && event.repeat) || binding.handler({ submit, event });
+        if (handled) {
+          event.preventDefault();
+          return true;
+        }
+      }
+
+      // Lexical reserves these formatting keys even in PlainTextPlugin.
+      // Leave the DOM event uncancelled for the app keymap.
+      return (
+        commandKey === null &&
+        TEXT_FORMAT_KEYS.some((key) => isExactShortcutMatch(event, key, CONTROL_OR_META))
+      );
     };
 
     return mergeRegister(
