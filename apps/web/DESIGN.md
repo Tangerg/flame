@@ -947,9 +947,10 @@ explanations as recorded.
 A decided approval with a matching visible Tool Item becomes that tool's
 activity line at the approval's position. The summary shows the decision
 beside the tool's intent and detail. If a tool fails after approval, the line
-shows that execution failure alongside the approval. Opening it reveals its arguments and
-recorded output. A decision without a visible Tool Item has its own disclosure
-for the request.
+shows that execution failure alongside the approval. Opening a declined call
+reveals its proposed arguments and the person's reason when they supplied one.
+Opening an executed call reveals its arguments and recorded output. A decision
+without a visible Tool Item has its own disclosure for the request.
 
 Steered input waits in the composer tray, one row per input with its receipt.
 A narrow tray puts the receipt below the text preview. Composer notices and

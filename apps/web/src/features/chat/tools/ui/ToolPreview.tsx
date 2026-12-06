@@ -9,7 +9,7 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { ToolInspector, ToolResultLayout } from "@/features/chat/tools/ui/ToolInspector";
 import { useCallback, type ReactNode } from "react";
 import { useContentVisible, vocab } from "@flame/ui";
-import { space } from "@flame/ui/tokens.stylex";
+import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { ToolText } from "@/ui/agent/index";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import {
@@ -21,9 +21,16 @@ import {
   toolRendererCandidates,
   toolRendererTarget,
 } from "@/features/chat/tools/application/toolResultRenderer";
+import { declinedToolApproval } from "@/features/chat/tools/application/toolCardModel";
 
 const styles = stylex.create({
   path: { display: "block", marginBlockEnd: space.s1_5 },
+  refusal: {
+    margin: 0,
+    marginBlockEnd: space.s2,
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+  },
   controls: {
     display: "flex",
     alignItems: "center",
@@ -92,11 +99,13 @@ export function ToolPreview({
   raw,
   expandedPath,
 }: ToolPreviewProps & { raw?: boolean; expandedPath?: string }) {
+  const decline = declinedToolApproval(tool);
+  const inspected = decline ? { ...tool, result: undefined } : tool;
   const renderers = useExtensionPoint(TOOL_RESULT_RENDERER);
   const { renderer, control } = useRendererChoice(
     "tool",
     toolRendererTarget(tool),
-    toolRendererCandidates(renderers, tool),
+    toolRendererCandidates(renderers, inspected),
   );
   return (
     <>
@@ -114,7 +123,10 @@ export function ToolPreview({
           {control}
         </div>
       )}
-      <ToolInspector tool={tool} collapseResult={raw}>
+      {decline?.reason && (
+        <p {...stylex.props(styles.refusal, vocab.muted, typeStep.uiSm)}>{decline.reason}</p>
+      )}
+      <ToolInspector tool={inspected} collapseResult={raw}>
         {renderer && !raw
           ? (fallback) => <RenderToolResult tool={tool} renderer={renderer} fallback={fallback} />
           : undefined}

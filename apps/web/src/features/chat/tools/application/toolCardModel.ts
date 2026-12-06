@@ -21,12 +21,21 @@ function namesOneOfMany(detail: ToolDetail | undefined, tool: ToolCall): boolean
   return detail?.kind === "path" && (tool.files ?? 1) > 1;
 }
 
+export function declinedToolApproval(tool: ToolCall): { reason?: string } | undefined {
+  if (tool.status !== "denied" || tool.approvalDecision !== "deny") return undefined;
+  const reason = tool.error?.trim();
+  // These Runtime defaults repeat the decision already shown on the row.
+  if (!reason || reason === "denied_by_user" || reason === "tool call denied by user") return {};
+  return { reason };
+}
+
 export function toolCardModel(t: Translate, tool: ToolCall): ToolCardModel {
   const intent = toolIntent(t, tool);
   const metaItems = toolMetaItems(t, tool);
   return {
     status: tool.status,
-    disclosable: tool.status !== "denied" || tool.args.length > 0,
+    disclosable:
+      tool.status !== "denied" || tool.args.length > 0 || Boolean(declinedToolApproval(tool)?.reason),
     intent,
     detail: namesOneOfMany(intent.detail, tool) ? undefined : intent.detail,
     ...(tool.status === "err" && tool.error ? { error: tool.error } : {}),
