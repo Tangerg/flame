@@ -158,8 +158,7 @@ retirement cancels/joins reads; there is no read-only page bridge or second cach
 Diff presentation lives in `plugins/diff`. Runtime owns workspace/Git reads and
 resource bounds. The captured component target determines the workspace and file;
 local React state owns layout, filtering and folding. Navigation resolves admitted
-Workspace view contributions with `material: "diff"` and owns no separate renderer
-registration. The former compiled Diff view and guest carrier are removed.
+Workspace view contributions with `material: "diff"`.
 
 The installed component host captures the Files SDK capability from Workspace's
 public directory query, change summary, navigation and local file action.
@@ -526,10 +525,7 @@ material and uses the existing subscription owner for its current Segment. Accep
 never depends on observing that stream. The opening list and retry actions are
 ephemeral SDK projections; Desktop adds no durable command ledger.
 
-The former Steer-only journal shape and recovery API are removed. Incompatible
-records fail closed and remain intact; no reader reconstructs omitted request bodies
-or migrates unresolved work to a new identity. Retain prior journal evidence when
-upgrading the SDK and Desktop together.
+Incompatible journal records remain intact and fail admission.
 
 ## Runtime events and interruption
 
@@ -675,7 +671,5 @@ keyboard and ARIA are owned by React Aria Tree and Virtualizer at the file brows
 
 Plugin storage keys encode the plugin namespace as a JSON tuple before appending
 its opaque key. Hierarchical plugin names cannot alias another plugin's keys or
-expand its `clear` authority. The former dotted namespace encoding is not read,
-migrated or deleted. Current mutation records also require original request
-metadata captured at admission; retry and recovery keep that original value.
-Upgrading this development client is a breaking storage change.
+expand its `clear` authority. Mutation records require original request
+metadata captured at admission. Retry and recovery keep that value.

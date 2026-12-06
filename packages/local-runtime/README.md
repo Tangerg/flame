@@ -21,10 +21,8 @@ per-response nonce and main-document embedding rules in both hosts. Its opener
 does not grant filesystem authority: Runtime retains `os.OpenInRoot` confinement;
 Desktop supplies its embedded subtree. Private manifest paths are never served.
 HTML is `no-store` with a fresh 200 response, so revalidation cannot pair a new
-nonce header with an old body. Trusted preview documents retain same-origin embedding. Arbitrary program
-documents and their separate inline-script policy have been removed.
-Artifact policy version 2 requires referrer and permissions policies for HTML
-responses. Rebuild the Web distribution together with its Runtime or Desktop host.
+nonce header with an old body. Trusted preview documents retain same-origin embedding.
+HTML responses carry referrer and permissions policies.
 Policy admission rejects unknown or duplicate JSON members, contradictory document
 roles and noncanonical digests. Artifact identities own validation and byte matching;
 document delivery owns each nonce and its paired headers and body. Unavailable
@@ -41,10 +39,8 @@ The original runner owns process creation, fencing and wait proofs; Runtime neve
 substitutes a PID observation or a new runner's empty ledger for that authority.
 The distribution stages it beside the Runtime executable before activation.
 
-`DataDirectory` selects the fresh `flame-frame.db` database. Frame framework records and
-Runtime business references commit in that one SQLite database. This breaking
-cutover does not read or convert historical plugin state; retain old deployments
-with their old data and start the new distribution in a fresh product root.
+`DataDirectory` locates `flame-frame.db`. Frame records and Runtime business
+references commit in that SQLite database.
 
 `node-release.json` owns the exact managed Node release, target artifacts,
 checksums and launch arguments. `Distribution.Node` resolves it beneath the
@@ -56,8 +52,7 @@ activations unavailable. Native and UI-only plugins do not require Node.
 Product assembly stages the complete upstream distribution, including notices,
 through `tooling/node-companion.mjs`. Build preparation may acquire the pinned
 archive; tests and runtime activation never do. Replacing a companion requires
-a quiescent distribution. Retain old deployment/data together for unfinished
-work; its engine identity is distinct from a business idempotency key.
+a quiescent distribution. The engine and business command have separate identities.
 
 `DefaultListenAddress` owns the default listener; `DefaultOrigin` derives its
 HTTP origin for CLI and Desktop. Explicit endpoint configuration remains owned

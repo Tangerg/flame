@@ -109,11 +109,9 @@ matching Runtime build before upgrading; no compatibility checkpoint reader is
 provided.
 
 Runtime process configuration uses `FLAME_APIKEY` for the configured default
-provider and the canonical provider registry for other credentials. Stored values
-win over this process fallback. Former vendor-specific environment aliases are
-removed; configure their values through `providers.update` or the default
-provider's process setting. Runtime process configuration names both its
-provider and model explicitly.
+provider. Set stored credentials with `providers.update`. A stored credential
+takes precedence over the process value. Runtime process configuration names
+both provider and model explicitly.
 
 The configuration screens render the base URL example and path policy published by the installed provider profile. Preserve the gateway mount path. Anthropic and Google append their API version to that mount. OpenAI-compatible gateways take a versioned API base, and Azure uses the resource-specific `/openai/v1` base with a deployment name.
 

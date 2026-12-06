@@ -102,15 +102,9 @@ The exported full-stack project has its own lock, packed SDKs and prebuilt
 development tools. Its generate/typecheck/test/build/package commands require
 no Go source or compiler. Runtime installation executes no build or npm install.
 
-This pre-release cutover requires fresh private archive data. The previous Go
-archive and installation remain for the original binary; the Node owner refuses
-their different schema instead of converting or guessing at receipts.
-
-For cutover, stop the previous Runtime and retain its complete distribution and
-original `FLAME_HOME` unchanged. Launch the new complete Runtime distribution
-with a new absolute `FLAME_HOME` directory; its fresh catalog creates a new
-private archive. Do not copy the former `reports.db` or receipts into it. Inspect
-historical archives with the matching previous distribution and original home.
+Use the [pre-release data policy](../../DEVELOPMENT.md#pre-release-data-policy)
+for incompatible private archives. Read historical receipts with their owning
+deployment.
 
 Build and install the complete package. Reinstall and
 select the new package digest when its declaration or component changes.

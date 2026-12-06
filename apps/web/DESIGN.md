@@ -134,9 +134,8 @@ for each scheme by `kit/scale.ts` and mapped to tokens by `kit/palette.ts`. That
 pair is the only place a color value is decided. Built-in Light and Dark, the
 Custom theme and package themes all derive through it; `globals.css` restates the
 built-in result for first paint and a test holds the two equal.
-The pre-module bootstrap uses those neutral canvases for built-in themes even
-when an older release cached a tinted paint. Custom and package themes retain
-their remembered background projection.
+The pre-module bootstrap uses the neutral canvases for built-ins and the
+remembered background for custom and package themes.
 
 ### Scales
 
@@ -275,7 +274,9 @@ in `globals.css`; `check:tokens` fails the build on a per-callsite pixel value.
 
 ### Principles
 
-1. **Sans-first; mono is the _data_ voice only.** Labels, section headings, nav, speaker names, view titles + subtitles are **sans**. Mono (`caption-mono` / `code`) is reserved for genuine data — IDs, durations, timestamps, file paths, tool-call signatures. (The earlier "mono as eyebrow everywhere" read as an engineering console; pulled back.)
+1. **Use sans for the interface and mono for data.** Labels, headings, navigation,
+   speaker names, and view titles use sans. `caption-mono` and `code` are for
+   IDs, durations, timestamps, file paths, and Tool signatures.
 
 2. **Use weight for hierarchy without making every control bold.** Regular body
    and action labels use 400, resource names use 500, and page titles use 600.
@@ -857,12 +858,9 @@ ink cannot be:
 
 ## 13. Iteration guide
 
-1. When adding a new surface, build it from the rings in `ui/` rather than at the
-   call site; if the vocabulary has no rung for it, add the rung and say so here.
-2. Verify BOTH schemes (the default follows the OS) before merging visual changes.
-3. Batch related layout and token changes, then run the repository gates once.
-4. Inspect actual rendered pages in both themes, at narrow widths and increased text size. Screenshot baselines are not an acceptance criterion. Use the inert browser fixtures for review; native packaging needs separate host verification.
-5. Use accent roles for primary actions, active controls, live status and content hierarchy; use neutral fills for supporting actions.
+Build new surfaces from the shared UI. Use the
+[Desktop polish checklist](DESKTOP_UI_POLISH.md) to verify themes, narrow
+viewports, text scaling, and native interaction.
 
 ## Responsive document and shared renderers
 

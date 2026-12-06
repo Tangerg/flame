@@ -54,10 +54,6 @@ cannot borrow another scope's cached response. Authentication, transport and sto
 failures never return stale cached content. The cache retains at most 64 MiB of
 response data/metadata, excluding SQLite overhead; eviction affects projections only.
 
-This release changes the private Issue delivery schema. Finish any pending work
-with its original installation and keep its data directory. Use a fresh private
-data directory with this release and configure the token for its executable.
-
 ## Pull request reviews
 
 Open the installed **Pull request reviews** view and enter a repository and PR

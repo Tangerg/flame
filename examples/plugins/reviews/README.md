@@ -21,8 +21,7 @@ through Runtime Go, Runtime Protocol, `plugins call`, and the TypeScript client.
 The exports use the SDK's single invocation transport. Server setup binds the review list, update and analyzer operations
 and the read-only receipt query to one Backend, binds the `reviews`
 capability export, then publishes it before
-starting MCP. Discovery carries the current backend protocol and exact generated
-method schemas; the former per-operation MCP endpoints are not registered.
+starting MCP. Discovery carries the backend protocol and exact method schemas.
 
 `backend/contract` publishes only the consumer-facing types and contracts.
 Private review transitions, storage, receipts and analyzer orchestration live in
@@ -198,13 +197,6 @@ The Store compiles the same Go-owned input schema at open and uses it for writes
 and receipt integrity checks. Receipt reads do not rerun business admission:
 an original `invalidUpdate` remains recoverable after restart or later work.
 
-The former 4,096-entry lifetime cap and `receiptCapacity` outcome are removed.
-That branch returned a known refusal without storing its receipt, so a later
-read-only reconciliation could only report uncertainty. The current operation
-contract, generated TS and component artifact omit that outcome; no alias or
-compatibility path accepts it. This contract change does not change the current
-private `input_json` storage format or bypass original-release retention.
-
 The public `commands.get` method reads an existing private receipt without
 entering the update use case. It checks the original update method and input
 fingerprint and returns the original typed outcome, including a stored revision
@@ -215,10 +207,7 @@ errors. The query adds no second receipt table or host result cache.
 The binding retains the original admitted JSON before decoding the Go input.
 Object member order does not change identity, while numeric lexemes remain exact.
 The private `input_json` field is the immutable request source, and receipt lookup
-derives its fingerprint from that source. It does not rehash a decoded DTO. The
-former `arguments` format stored re-encoded Go input and is refused at startup
-before schema or business writes. Retain the old directory separately and use a
-fresh `PLUGIN_DATA` directory for this breaking cutover.
+derives its fingerprint from that source.
 
 Malformed inputs and known business refusals produce explicit Tool failures.
 Unexpected storage or commit errors remain MCP protocol failures, so Runtime

@@ -3,7 +3,7 @@
 The optional `flame.codeintel` package owns language-server processes, LSP queries,
 formatter selection and diagnostic comparison. The installed `codeintel_lsp` model Tool
 provides diagnostics, definitions, references, hover and symbols through the same
-backend. Runtime no longer constructs language servers or accepts `lsp.servers`.
+backend.
 
 Select its `code-intelligence` contribution for `flame.code-intelligence.v1` to
 enable formatting and diagnostic feedback around file mutations. The public
@@ -71,9 +71,4 @@ selects this package's code-intelligence contribution on a fresh default install
 Disabling it removes its Tools and prevents new analysis. An existing borrowed
 activation retains the usual Frame cancellation and release protections.
 
-Rebuild the Runtime and its consumers together after removing the built-in `lsp`
-Tool identity. Select the new installed release and move custom server settings
-to its installation input. Preserve earlier data and executable versions for
-unresolved work; there is no old configuration reader or built-in fallback.
-Discovery no longer advertises a core `lsp` feature; installed providers and
-their current MCP Tools describe availability.
+Inspect Tool availability in the selected installation.

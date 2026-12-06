@@ -25,8 +25,4 @@ owners. Interaction does not invent an envelope from its current input size.
 
 Runtime's model adapter admits choices against the released Scope model
 catalog. Host role configuration, physical endpoint evidence and
-execution token-limit policy retain their existing owners. Former private
-Selection constructors/readers are removed; source consumers migrate directly.
-Moving the schema owner changes Go-derived reference identities. Regenerate and
-rebuild Schedules contracts, Go/TS consumers and component bytes together; no former
-contract alias or reader is retained.
+execution token-limit policy retain their existing owners.

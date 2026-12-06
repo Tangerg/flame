@@ -107,8 +107,7 @@ Runtime admits one versioned entry per exact server name and refuses duplicate
 identities, missing revisions or grants, and replies outside the requested
 selector before materializing transport grants. Authorization replies must keep
 their original identity and coherent pending or terminal times; private SQL
-constraints also refuse a finish before its start. This schema change requires a
-fresh development directory for the connector; no conversion is performed.
+constraints refuse a finish before its start.
 
 The start command records the new attempt and its original receipt atomically.
 Runtime acknowledges the attempt ID before it begins the interactive transport.
@@ -132,9 +131,8 @@ grant. An explicit credential rejection from the token issuer retires that grant
 Issuer discovery, client registration and browser interaction use the lifetime of
 the explicit sign-in attempt. Connected sessions keep their token source for
 normal refreshes after the attempt ends.
-A new sign-in preserves the current grant until its replacement commits. The
-Runtime schema now stores exchange claims separately from issued grants. Use a
-fresh Runtime data directory for this development schema.
+A new sign-in preserves the current grant until its replacement commits.
+Runtime stores exchange claims separately from issued grants.
 A connected server continues serving during sign-in for the same recipient.
 The attempt has its own status. Runtime switches the connection after the
 candidate completes its handshake and Tool discovery.

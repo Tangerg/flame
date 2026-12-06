@@ -30,7 +30,7 @@ Reference repositories provide evidence, not layouts to copy:
 
 Reference code is read-only evidence. Do not copy its directory tree, private protocol, compatibility burden, or framework abstractions into Flame without a Flame-owned requirement.
 
-Record verified issues in Scope, Dougong, Oolong, and Frame in the [upstream framework issue log](docs/audit/upstream-issues.md). Describe the reusable contract and keep Flame's product semantics in the application.
+Keep unresolved upstream issues that affect Flame in the [open issue list](docs/audit/upstream-issues.md). Include the affected contract and the condition for removal. Use the upstream issue or Git history for resolved cases.
 
 ## Dependency discipline
 

@@ -35,10 +35,8 @@ mutations. Runtime's routing evidence contains no competing business outcome.
 The private receipt contains `business_input_json`, the original admitted JSON, and `reply`,
 the typed value/refusal envelope. Fingerprints derive from original JSON rather
 than decoded DTOs. The shared command format permits a pending admission with
-no final reply and stores no invocation metadata; Schedules' database-only operations still commit their reply in
-the mutation transaction. Former call-context input, completed-only, digest-only and bare-result databases are refused
-without mutation; retain the old directory separately and use a fresh directory
-for this breaking change.
+no final reply. Database-only operations commit their reply in the mutation
+transaction.
 
 The optional public Tool-result query projects original create, update, delete and
 manual Run Tool receipts inside this backend, using the same normal output/failure codecs. Core
@@ -66,8 +64,7 @@ owns its Run ID as the row key and retains the original command, Session, firing
 execution input in `captured_request_json`. Both paths mark that firing accepted
 and advance the surviving definition in one transaction. Concurrent acknowledgements
 of the same firing advance the definition once. SQL guards protect the captured
-caller evidence. A database with an earlier firing schema requires a
-fresh Schedules directory. Keep the original directory separately.
+caller evidence.
 
 When Runtime refuses a cron opening because its captured workspace is
 unavailable, the backend retains that occurrence and refusal, then releases the
@@ -79,9 +76,8 @@ records acceptance in the same transaction. Its receipt names the accepted Run;
 it is retained even after that Session or Run is deleted. Backend acceptance then
 settles the private pending entry and updates a surviving definition once. A lost
 acknowledgement redelivers the same identity and receives the existing acceptance,
-including after terminal execution or Runtime restart. Selecting a new release
-can reconcile captured work only through its original available current contract;
-former incompatible routes are not converted or retargeted.
+including after terminal execution or Runtime restart. Reconciliation uses the
+captured contract and route.
 
 `contractgen/` is the original Go publisher of the Schedules contract. Handwritten
 DTOs and schema hooks live in `internal/wire`; `internal/contract` binds the
@@ -118,9 +114,7 @@ fingerprints and saved pending work. The actual managed connection establishes
 the installed actor and its release/source authority. The private database binds
 to one Runtime store namespace before capturing work and refuses another store.
 Manual and cron captures reference that binding in SQLite. Runtime discovery
-failure leaves a new manual command uncaptured. Use a fresh Schedules data
-directory for the binding constraint and retain any previous directory separately. The host's former automation
-receipt table and special opening API are removed in the same cutover.
+failure leaves a new manual command uncaptured.
 
 Disable and uninstall withdraw new Run admission and stop the process.
 Already accepted Runs continue under Runtime. Pending private work and command
@@ -195,10 +189,7 @@ route or mapping store. Edits/deletion cannot replace captured input. Success an
 classified business refusal retain their private replies. Missing acknowledgement
 remains uncertainty; receipt absence cannot originate another command or Run.
 
-The Schedules capability identity changes; rebuild its generated contracts and
-installed backend together. The current backend protocol and stored business formats are
-unchanged by this operation cutover. The ordinary bound component and declared background contribution use
-this public operation; no host prepare-then-dispatch path remains.
+The component and the background contribution use this public operation.
 
 ## Bound editing component
 
@@ -323,30 +314,22 @@ facts. Runtime calls the public Activate handshake after setup succeeds; repeate
 activation cannot start another loop. Disable/replacement/shutdown cancel and join the
 backend's loop and callback connection; accepted Runs remain owned by Runtime.
 
-The former host scan driver, Bootstrap worker/join and public scan/dispatch exports
-are deleted. A pending manual entry resumes its existing private command and exact
+A pending manual entry resumes its existing private command and exact
 original JSON, then commits private acceptance and the original runNow receipt in
 one transaction. Recovery never rereads an edited/deleted definition or creates a
 new command. Cron acceptance uses the existing private occurrence owner. The backend
 publishes an authenticated contribution notice through `plugins.notifyChange`.
 Current readers receive `plugins.dataChanged` and reread the backend's stored state.
 
-Core .19 uses this generic plugin-data topic for command dispatch/recovery,
-authenticated background notices and installed Tool calls. No first-party contract
-match chooses a business topic, and no Schedule record IDs or results enter the
-event. The ordinary component subscribes under its captured lifetime and refreshes
-its bound owner; installation lifecycle remains plugins.changed. Private mutation
-notices still follow actual commits. Rebuild current Go/TS/ESM consumers together;
-the retired schedules.changed topic has no alias or double publication.
-No second scheduler, receipt store or compatibility reader exists. Backend restart,
-withdrawal and non-selected-entry activation use the same declared lifecycle.
+Private mutation notices follow the actual commit. The component refreshes its
+bound query on `plugins.dataChanged`. Installation lifecycle uses `plugins.changed`.
 
 The publisher's go:generate contract command emits canonical capability JSON, TS
 and the typed Go projection the backend implements. Published fields are camelCase
 under `v2`. The CLI reads schedules through the declared terminal view, which freezes
 the selected binding and enters the same public installed list operation as the
 ordinary component. CLI mutations use the public installed operations and original
-receipt recovery; the former Core Schedule facades are removed without aliases.
+receipt recovery.
 
 ## Feature boundary
 
@@ -357,10 +340,8 @@ and write failures cannot become business refusals. The transport publishes only
 after the private commit; the application maintains no parallel `OnChange` flag
 or Core invalidation record.
 
-Schedule identity parsing, the `sch_` namespace and occurrence framing belong to
-this backend. Core no longer exports a Schedule identity type or Go/TS prefix;
-external consumers obtain business identities from the published feature contract.
-The opaque values and stored private format are unchanged.
+The backend owns the `sch_` identity namespace and occurrence framing.
+Consumers read the opaque identities through the published feature contract.
 
 Schedules accept five cron fields and a separate IANA time zone. Empty expressions,
 descriptors and duration-based intervals return `invalid_cron` on create and edit. A malformed Project ID

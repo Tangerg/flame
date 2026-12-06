@@ -43,9 +43,7 @@ Scope owns detached request metadata snapshots. Frame owns invocation values;
 Flame's MCP callback binding retains strict decoding, calling-owner identity, target and callback
 authority validation. Stream creation freezes native JSON bytes before observation;
 each iteration adds only its own captured delivery callback. Opaque values retain
-numeric lexemes, null and empty containers. Rebuild backends and Go consumers
-against the pinned Go SDK and Frame modules and regenerate their exact contracts.
-The Frame cutover requires rebuilt backends and fresh host storage.
+numeric lexemes, null and empty containers.
 
 Callback endpoints retain the captured canonical IPv4 loopback authority and
 explicit nonzero port. Their syntax is owned by the Go binding and generated
@@ -98,8 +96,7 @@ Runtime retains exact selection, credentials, admission, endpoint evidence,
 accounting and recovery. Connection snapshots are private backend inputs, with
 credential-safe formatting. Chat uses complete native Scope values. The final
 `StreamReceipt` binds completion to the digest of the response assembled from
-the original deltas and retains any observed failure. Rebuild installed model
-adapters and their consumers together for this output contract. Embedding
+the original deltas and retains any observed failure. Embedding
 retains Scope's complete encoded envelopes and its strict native codec, which
 does not publish a derivable JSON schema; it is never reduced to vectors or
 reconstructed from usage projections.
@@ -122,12 +119,9 @@ before releasing the active resource.
 Runtime validates fresh unary and streaming inputs before saving a command route
 or recording dispatch. A definite structural refusal leaves the identity unused.
 Structurally accepted business refusals still own their original receipts.
-Original-command recovery does not run new admission: it only queries the captured
-owner's receipt. The compiled `frame.CapabilityProtocol` requires this validation
-operation. Rebuild contracts, backend and consumers together. Older backend
-protocols are refused without negotiation or a fallback. Flame's package metadata
-uses Flame's `plugincontract.Protocol`. Keep old data separately and
-complete old waiting work with its original binary.
+Original-command recovery reads the captured owner's receipt. The compiled
+`frame.CapabilityProtocol` requires the validation operation. Flame package
+metadata uses the separate `plugincontract.Protocol`.
 
 `github.com/Tangerg/frame/sdk/go` owns immutable callable contracts
 independently of transport. `frame.AdmitMethod` admits local method metadata;
@@ -164,9 +158,8 @@ If a later replacement fails, it restores the files it already replaced.
 `pluginmcp.NewBackend` assembles the method exports against one ordinary MCP server.
 Register typed methods against that backend, then `Publish` once before connecting
 the server. Missing or duplicate exports and later registration are refused.
-`pluginmcp.Describe` returns immutable method/schema projections through the current public
-backend protocol. Semantic operation names are entries in that description;
-they are no longer separate MCP methods.
+`pluginmcp.Describe` returns immutable method/schema projections.
+Semantic operation names are entries in that description.
 
 Installed entry admission captures one immutable set of named dependencies,
 waits for required providers' existing owned attempts, and verifies the complete
@@ -269,7 +262,6 @@ Its standard-library parser normalizes object ordering, whitespace and string
 spelling while preserving numeric lexemes and array order. Structs, maps and raw
 objects agree when they encode the same request. A raw `1.0` remains distinct
 from `1`, and integers beyond JavaScript's exact range are not rounded.
-The former DTO-hashing `InputDigest` function is removed.
 
 `pluginmcp.Command.RequestInput` and `pluginmcp.RequestInput(ctx)` expose the input received at the
 typed method or Tool boundary. Private receipt owners save this value and derive
@@ -278,9 +270,7 @@ manually constructed command cannot supply received evidence. Runtime's pending
 command store also retains the original JSON and uses it for dispatch and lookup.
 It also retains the original complete method contract. Network discovery happens
 outside installation admission; the concrete provider is rechecked before
-saving the route. Recovery uses the retained contract rather than current method
-metadata. The former route schema without that contract is refused without
-conversion; retain the old directory and use a fresh Runtime data directory.
+saving the route. Recovery uses the retained contract.
 
 `pluginmcp.EncodeReply` seals a success or explicitly classified refusal into an immutable
 `jsonvalue.Value`; its `JSON()` projection supplies storage bytes without another encoder;
@@ -375,15 +365,11 @@ owner and actual managed connection retain call and installation authority.
 
 `pluginmcp.Callbacks.OpenRPC` can bind call-local callbacks beside the once-published host
 methods and canonical Runtime RPC on the same endpoint. Local names cannot replace
-published methods and do not appear in another call's grant. They share the existing
-cancellation, retirement and stale-reference owner. Its variadic source signature
-requires external method-value/interface consumers to update and rebuild; no
-former-signature wrapper remains. Core/backend wire and storage formats are unchanged.
+published methods and do not appear in another call's grant. They share its
+cancellation, retirement and stale-reference owner.
 
-Memory search and maintenance now use this public unary transport. Memory owns
-its two-call policy and captured model collaborators. Real-process tests prove
-MCP → callback → nested MCP reentrancy without a Desktop relay. Canonical Runtime
-RPC/SSE callbacks share the ordinary Endpoint/Client, and Schedules uses them for
+Memory search and maintenance use this transport and own their model-call policy.
+Canonical Runtime RPC/SSE callbacks share the Endpoint and Client. Schedules uses them for
 durable Run acceptance. Installed callbacks carry immutable dependency bindings;
 remote continuations retain their original frozen chain.
 
@@ -437,8 +423,7 @@ cannot name another resource. This attribution does not restore an expired next
 continuation or a stopped Scope effect's execution authority.
 Origin, parent and target are ephemeral transport context, not business input or
 credentials. Closing the callback observation leaves independently accepted Runs with
-their canonical Runtime owner. Rebuild backends and callers against the same
-compiled `frame.CapabilityProtocol` and exact published contracts.
+their canonical Runtime owner.
 
 Known business refusals use `framecall.Refusal`; classifiers and `errors.AsType`
 consume that contract directly. JSON refusal fields are `code` and `message`.
@@ -535,7 +520,7 @@ using the original model callback methods. It acknowledges each streamed chunk b
 returning that chunk unchanged and acknowledges the end of observation with
 `{}`. The host forwards the original chunk and takes the model outcome from
 the captured continuation. An observer failure retains an already completed
-provider response and its usage. Rebuild installed observers and Runtime together.
+provider response and its usage.
 
 ## Backend streams
 
@@ -583,9 +568,7 @@ Core `CallPluginRequest.Input`, `CallPluginResponse.Output`, stream values and
 point attributes/values are JSON text strings. Contribution, requirement and
 resolved-binding contracts retain their canonical JSON strings too. Typed Go
 bindings encode and decode the same original source through `jsonvalue` and the
-feature contract, preserving full-width integers and receipt lexemes. Rebuild
-public Go/CLI/TS consumers together; former inline Core payloads are refused.
-The backend's existing MCP value/receipt envelopes are unchanged.
+feature contract, preserving full-width integers and receipt lexemes.
 
 ## Primary Interaction context composition
 
@@ -604,10 +587,6 @@ Earlier contributors cannot replace it. `project` is the calling Run's captured
 Project, absent when its Session belongs to none; project-scoped reference data
 keys on it.
 
-Context v3 replaces the former context method and contract without an adapter. Rebuild
-context backends and select the v3 composition explicitly. Finish waiting older work
-with its original build; captured bindings are not retargeted.
-
 Contributors return role-free Scope `Content` blocks, not messages or instructions.
 Runtime wraps each nonempty contribution as untrusted reference data in a User-role
 tail after the original request. Text is quoted as a JSON string; media and citations
@@ -623,9 +602,7 @@ existing capacity/compaction input as measured trailers; they reach the provider
 through the same one-call preparation record as the current Session tail.
 Neither enters Scope's retained WorkingContext or authored durable conversation.
 The physical model journal records the complete request actually dispatched.
-Waiting recovery uses captured bindings, without selecting a replacement chain.
-The checkpoint now requires `model_contexts`, including an explicit empty array;
-former payloads are refused rather than interpreted as an empty composition.
+Waiting recovery uses the captured bindings.
 
 Auxiliary text use cases capture the same context contract and observer order for
 their complete lifetime, with `use: utility`. Independent selected calls carry
@@ -676,9 +653,7 @@ The query's `context` projects the actual calling use and its captured envelope.
 bytes and output tokens before authoring its prompts; `independent` carries encoded
 request bytes and output tokens from the selected-call budget. Limits remain with
 their calling owners and cannot be changed by selection. They are neither model
-capacity nor a monetary allowance. A selector must not infer use from an absent
-request or treat text bytes as encoded-request bytes. Selection contributors must
-rebuild and explicitly select v2; the former contract has no adapter or fallback.
+capacity nor a monetary allowance. Selection uses the declared input unit.
 
 Selection is per accepted execution/auxiliary capture. Input transformations and
 independent routed physical calls use the separate admitted boundaries below.
@@ -716,18 +691,7 @@ Approval, execution and history consume those same effective arguments.
 Execution freezes the bindings, activation identities and transitive release
 dependencies with its other call contributors. Approval restoration uses the
 stored final arguments and never reruns transformations. A pending backend
-handshake defers startup's read-only waiting probe instead of blocking management.
-The required private checkpoint field is now `tool_proposals`; earlier captures
-are refused, never interpreted as an empty chain. Preserve old data and finish
-old waiting executions with their original binary. This additive SDK contract
-does not change existing Core/backend wire epochs or private business receipts.
-
-`TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformReplay`
-builds an independent public-SDK stdio author, installs it with Reviews, verifies
-rewritten approval/execution/history and the private owner after Runtime restart,
-and proves malformed arguments cannot reach approval or mutation. The test's
-provider omits usage: recovery preserves that absence instead of inventing tokens
-or a known price. No graphical component is loaded.
+handshake defers startup's read-only waiting probe. Management remains available.
 
 ## Feedback provider
 
@@ -765,15 +729,12 @@ refuse generation; no fallback/retry or model routing is implied. Caller convers
 is independently retained and never adopts transformed messages. The same use-case
 lifetime cancels/joins requests and retains all participating installation releases.
 
-Primary Interaction now captures the same transform order in its execution
-configuration and required `model_inputs` checkpoint field. Restore validates
-original bindings rather than selecting current ones. Canonical compaction runs
-first; context and transformed complete requests remain ephemeral. The existing
-single-call preparation record now carries the complete final request, including
+Primary Interaction captures transform order in its execution configuration
+and checkpoint. Restore validates the original bindings. Canonical compaction
+runs first. The preparation record carries the complete final request, including
 Options, and Call/Stream consume that exact request. Final model media/token/output
 admission and accounting calibration use the transformed input. An over-capacity
 transform refuses rather than rerunning plugin I/O or silently compacting its output.
-Former checkpoints without the captured input field are refused.
 
 Start, Resume and Steer admit structurally valid authored input and preserve its
 original bytes without deciding the selected model's media support. That support
@@ -828,14 +789,8 @@ retains full evidence. The SDK does not invent a model receipt store or fake Run
 The reference for an observer's `next` is a captured continuation with its original
 capability. It does not grant selected-model routing. The transparent observer's
 once-through contract remains specific to observation; it is not a universal rule
-for composition. General durable composition still requires Scope-owned effects or
-an existing durable use case. New selected capabilities are additive exact methods;
-older hosts without that grant explicitly refuse them. No legacy method is relabeled.
-
-`PublishRPC` now has the variadic signature `func(http.Handler, ...pluginmcp.Callback) error`.
-In-repository publishers are migrated. External method-value assignments requiring
-the former exact Go function type must change and rebuild; there is no old-signature
-wrapper. This source break does not alter the canonical RPC wire contract.
+for composition. Durable composition requires Scope-owned effects or an
+existing durable use case.
 
 `pluginmcp.CallHost` and `pluginmcp.StreamHost` send the original context invocation
 under the compiled `pluginmcp.InvocationHeader`. An activation-scoped background RPC grant validates it
@@ -885,11 +840,8 @@ calling or executing owner's logical identity.
 Call admission, resource budgets and workflow counts belong to its caller; the
 shared SDK has no Memory-specific two-call limit and never retries provider work.
 
-The former vector-only v1 method is removed. `CallTextEmbedding` and
-`NewTextEmbeddingCallback` now return `TextEmbeddings`; external authors must update
-their handlers and consume `Vectors` with its `Space`. Rebuild Memory and Runtime
-together. There is no legacy method reader. Private databases and command receipts
-keep their formats. The Core wire epoch is unchanged.
+`CallTextEmbedding` and `NewTextEmbeddingCallback` use `TextEmbeddings`.
+Consume the returned `Vectors` with their `Space`.
 
 ## Private SQLite receipts
 

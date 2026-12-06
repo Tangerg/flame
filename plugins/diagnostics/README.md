@@ -6,9 +6,8 @@ current graphical client's existing telemetry owner through public
 lifetime-bound collaborator; author code imports no private store or application alias.
 
 Read returns a detached snapshot of the current bounded buffer: newest traces/logs
-first and metrics in stable key order. The former HTML transport's 256-record/128-KiB
-cutoffs and omission DTO are removed. The telemetry owner still owns buffer capacity;
-older evictions cannot be reconstructed. The existing signal controls carry their last-read counts, formatted for the active
+first and metrics in stable key order. The telemetry owner controls buffer capacity.
+The signal controls carry their last-read counts, formatted for the active
 locale. Counts come directly from the accepted snapshot; unknown counts stay absent
 after an initial failure or failed reread following Clear. One status names the last
 read and distinguishes retained accepted content after failure. Repeated

@@ -15,9 +15,8 @@ consumers without a StyleX compiler. Both distributions come from the same sourc
 a host selects one profile for its complete module graph.
 
 Appearance preferences and theme selection belong to the application. Installed
-components use the actual shared React/UI provider context and controlled font scale;
-the library never chooses or persists a theme. The former HTML guest projection,
-message channel and bootstrap exports are removed.
+components use the host's React/UI provider context and controlled font scale.
+The host owns theme choice and persistence.
 
 `surface.texture` reads the host's optional `--surface-texture` background image,
 with `none` as its fallback. While the host marks `data-paper-texture` on the
@@ -226,8 +225,7 @@ default, gives Dock views compact shared insets and quieter supporting copy;
 `page` keeps the independent page's content gutters, group spacing and supporting
 text size for a full-width view beneath its window header. Hosted context omits
 the spacing reserved for a visible display title. Standalone pages omit the
-provider and keep their display title. The former `hosted` boolean is removed;
-the host selects the density without changing the content instance.
+provider and keep their display title. Density changes preserve the content instance.
 Portable components do not inspect viewport width or create another placement state.
 `usePlacement` reads the facts that belong to a mount site rather than the app:
 `PanelHost` density, `ContentVisibility` and the heading level. A host that renders
@@ -716,8 +714,7 @@ no position state or scroll listener is added. A `Segmented` track uses
 `segmented-radius`; its items and backplate share the host-derived
 `segment-radius`, the track radius minus the track padding.
 
-The former large-control radius and resource-surface tokens are removed. All
-field sizes use `field-radius`; independent cards use `app-card-surface`.
+All field sizes use `field-radius`. Independent cards use `app-card-surface`.
 Resource lists retain their frame while reading on the existing canvas.
 Repository consumers migrate together; external authored components must use
 these shared roles when rebuilt.

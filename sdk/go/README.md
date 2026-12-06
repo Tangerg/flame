@@ -60,9 +60,7 @@ entry point.
 transcript results. Runtime produces those values and generates their schemas
 from the same types; CLI consumes them for typed presentation. Scope owns the
 filesystem and HTTP request contracts. Unknown tools retain complete JSON without
-assigning command, path, output or exit-code semantics from field names. These
-Go contracts replace the former Runtime-private declarations; rebuild consumers
-together. Wire payloads and persisted transcript shapes are unchanged.
+assigning command, path, output or exit-code semantics from field names.
 
 `question.Contract` is the Runtime's immutable public answer contract. Runtime
 Domain admission, command validation and CLI editing use the same field, option,
@@ -74,25 +72,20 @@ kinds and limits feed protocol and Tool schema projections from this contract.
 Workspace file reads return complete normalized lines and their actual served
 coordinates, including whole-file requests. `ReadFileRequest.FromEnd` selects
 the suffix of its range without reversing source order. Callers must use those
-coordinates for continuation; a budget that cannot hold a line returns no line
-instead of its former partial prefix. Rebuild Runtime and SDK consumers together.
+coordinates for continuation. A budget that cannot hold a line omits it whole.
 
 Workspace diff responses are explicitly tagged `rows`, `raw` or `visual`.
 Rows carry `rows.files`, `rows.truncated` and the actual `rows.budget`; complete
 raw carries an explicit `patch` string, including an empty patch. Visual carries
 one bounded patch, its authoritative manifest, truncation and actual budgets in
-`visual`. Missing payloads and mixed projections are refused. Rebuild Runtime,
-CLI, browser SDKs and installed components together; former flat `files` and
-`truncated` responses have no conversion path. The visual manifest owns file
+`visual`. Missing payloads and mixed projections are refused. The visual manifest owns file
 status, including untracked evidence that cannot be reconstructed from patch
 headers. An empty truncated manifest means no complete file fit the budget.
 
 `extension.ResultShape` owns the closed result-selector vocabulary and its
 admission. A `resultShape` selector carries a typed `shape`; `toolName` and
 `fileExtension` carry independent free `name` values. Runtime contract generation
-projects this value union into Go validation, schema and TypeScript. Rebuild
-plugin declarations and clients together; the former result-shape `name` field
-is refused without conversion.
+projects this value union into Go validation, schema and TypeScript.
 
 `cmd/flame-sdk` generates Flame model-role contracts and projects Flame backend
 policy. Runtime's `cmd/pluginpack` translates Flame declarations into Frame releases;

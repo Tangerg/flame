@@ -93,9 +93,8 @@ protocol and archive versions from their Go definitions.
 requests `format: "visual"` and accepts `baseline` plus `visual.patch`,
 `visual.manifest`, `visual.truncated` and `visual.budget` together. Do not combine
 that manifest with a later rows or changes read. Empty truncated visual results
-are capacity results, not a clean workspace. Complete `raw` and bounded `rows`
-remain distinct consumers' projections. Migrate former flat response fields to
-the matching tagged payload; the decoder does not translate old responses.
+are capacity results. `raw` returns the complete patch and `rows` returns a
+bounded review projection.
 
 Transport receives JSON losslessly before method validation. Schema-declared
 numeric DTO fields project into JavaScript numbers and reject values they cannot
@@ -135,8 +134,7 @@ and durable commands retain their registry-classified distinction.
 Each Runtime store has its own journal partition, selected by the negotiated
 idempotency namespace. Command keys, authored plugin intents, active claims and
 the journal entry limit apply within that partition. Reattaching to the
-original store restores its unresolved commands. The development cutover uses
-new record keys and leaves the previous records in storage.
+original store restores its unresolved commands.
 
 Each new Runtime command without a supplied key gets a fresh command identity.
 Retry the original handle or select the pending command by its retained identity
@@ -251,9 +249,7 @@ A recorded Runtime receipt settles the original Steer even after another
 observer has cleared the journal entry.
 
 Run `npm run check --workspace @flame/runtime-client` from the root after
-`make setup`. Independent author checks consume a real packed package, rather
-than workspace-private paths. No former package name or wildcard client export
-is provided.
+`make setup`. Independent author checks consume the packed public package.
 
 Workspace `listFiles` returns `FileListPage`, including `complete`, `coverage` and
 `nextCursor`. A non-recursive unfiltered request enumerates only that directory.

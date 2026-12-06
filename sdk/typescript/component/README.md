@@ -429,17 +429,10 @@ replaying chunks. Recoverable entries in both projections expose `retire()` for 
 never-dispatched work; a failed retirement preserves the original journal and
 cannot authorize a replacement command.
 
-The client journal requires method metadata and captured original request metadata.
-Recovery uses that original metadata even after client defaults change. Former records are retained
-and refused unchanged; use their original client to reconcile pending work before
-upgrading, and a fresh client profile for this pre-release cut. There is no
-automatic conversion, deletion or fallback fingerprint. Neither client journal
-nor Runtime routing owns the business outcome. Actual standalone Web recovery
-now covers backend-to-Core reply loss across UI/Runtime restart and same-role
-provider replacement through generic management. A separate Core-to-UI loss
-followed by original uninstall keeps that old binding unknown and leaves the
-new provider unchanged. Resource connection/reload proof remains a distinct
-qualification; it is not the evidence for command recovery.
+The client journal requires method metadata and captured original request
+metadata. Recovery keeps that capture even after client defaults change.
+Incompatible records fail admission and remain available to their original client.
+The original backend receipt owns the business outcome.
 
 Use `buildComponent` from `@flame/component-sdk/build` with the source `input`,
 the declared `output` path to a `.js` module and `compiler: rolldown` from the
@@ -458,14 +451,11 @@ generated protocol rules as the running Host.
 individual callers do not select a different target. The Web Host and Lab consume
 the same policy. The pure `@flame/component-sdk/browser-policy` projection supplies
 the early Host diagnosis without importing the SDK's application modules. The current floor is Chrome 137 / Safari 26. The Host diagnoses the standard
-`Selection.getComposedRanges({ shadowRoots })` contract before evaluation,
-including rejection of the former variadic API. Targets govern syntax
-transformation, not API polyfills or runtime capability guarantees.
-The shared-module profile version is unchanged by this compilation policy.
+`Selection.getComposedRanges({ shadowRoots })` contract before evaluation.
+Targets govern syntax transformation. The Host verifies runtime capabilities.
 
 The SDK owns shared-module externalization and the prebuilt ESM
-format. The former implicit compiler lookup is removed; all in-repository build
-callers supply the compiler explicitly. Private dependencies and dynamic imports are
+format. Authors supply the compiler explicitly. Private dependencies and dynamic imports are
 bundled into one entry; PNG imports inline their bytes. A private `?raw` import
 captures UTF-8 text as a string in that same entry, without evaluating the source
 or creating a runtime module request. Invalid UTF-8 is rejected. This lets an

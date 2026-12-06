@@ -181,9 +181,7 @@ Reindex existing documents at their current revisions to rebuild them from the
 original content already owned by the library; reads remain available throughout.
 Snapshots retain their exact `chunkEnds`, so source citations keep the boundaries
 used for indexing. Reindexing is the explicit boundary for changing those chunks.
-Snapshots without `chunkEnds`, or with invalid boundaries, are refused. Development
-upgrades from that older format require a fresh private data directory and reimport;
-the former directory remains separate. A positive cosine score admits a candidate,
+Snapshots require valid `chunkEnds`. A positive cosine score admits a candidate,
 but does not by itself establish that its excerpt answers the question.
 
 ## Durable publication

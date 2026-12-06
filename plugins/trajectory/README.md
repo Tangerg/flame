@@ -86,9 +86,7 @@ A definitive refusal keeps the exact draft editable and respects later focus;
 an unknown outcome keeps the draft read-only until the original command settles.
 
 Disablement withdraws menu registration and ends supported component resources;
-closing observation does not retract an accepted Core command. Its durable receipt
-remains owned by the canonical Session delivery operation. The former closed action
-operation/declaration, special Core/CLI wrapper and private Host form are removed.
+closing observation leaves the accepted command and its receipt with Runtime.
 
 Rebuild with `node tooling/plugins/build-components.mjs`; use `--check` for exact ESM
 reproduction. Reinstall/select changed package bytes. React, SDK and UI come from

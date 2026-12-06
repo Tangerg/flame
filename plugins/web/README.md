@@ -42,13 +42,7 @@ the model receives a definite failed read. Cancellation retains core control
 semantics. The plugin constructs SaaS clients; model provider construction,
 execution, waiting recovery and accounting retain their core owners.
 
-Migration: remove `online.jinaApiKey` / `online.tavilyApiKey` from Runtime YAML and
-configure this installed package's secret inputs. The former
-`FLAME_JINA_API_KEY` / `FLAME_TAVILY_API_KEY` overlays no longer create core tools
-or seed plugin values. Current tools have installed MCP identities. A built-in
-web reference recorded by an older build names no current built-in and does not
-decode; there is no old executable, alias or automatic retargeting. Finish work
-captured by an older build with that original build.
+Configure Jina and Tavily credentials as this package's installed secret inputs.
 
 HTTP requests use the installed package's `http-allowed-hosts` input, a JSON
 array such as `["api.example.com", "*.example.org"]`. This host-supplied grant
@@ -67,14 +61,6 @@ one original receipt shared by typed calls and model Tool recovery. Cancellation
 transport failure and incomplete responses leave the command unconfirmed; neither
 receipt lookup nor another invocation of that identity can resend it.
 
-Remove `online.httpAllowedHosts` and `FLAME_HTTP_ALLOWED_HOSTS` from Runtime
-configuration and configure the installation explicitly. The old built-in HTTP
-identity, configuration parser and executable are removed without aliases or
-automatic retargeting. The Web database now includes command evidence; retain the
-old installation data separately and use a fresh directory. Finish unresolved work
-with its original executable before selecting the new release.
-
-Regenerate contracts with `make generate`.
 Provider contracts: [Scope web](https://github.com/Tangerg/scope/tree/main/tools/web),
 [Jina Reader](https://jina.ai/reader/) and
 [Tavily Search](https://docs.tavily.com/documentation/api-reference/endpoint/search).

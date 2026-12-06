@@ -45,10 +45,8 @@ while replay of an acknowledged command returns its original receipt. The
 content identity is unique within each target. Editing into another item's content
 refuses with `duplicate_content` and retains that refusal in the original receipt;
 neither item's content, pinning nor revision changes. The published item operations
-use `v3` and maintenance uses `v2`: fields are camelCase and published items omit
-the private embedding. The former methods are removed. The private
-schema requires revisions and refuses older data directories without conversion.
-Retain the old directory separately and open a fresh directory for this build.
+use `v3` and maintenance uses `v2`. Fields are camelCase and published items omit
+the private embedding. The private schema requires revisions.
 
 The installed stdio process opens only `PLUGIN_DATA/memory.db`, under an exclusive
 process lease. Its local declaration binds `memory-provider` to the `memory`
@@ -162,9 +160,7 @@ the same database. Old Runtime memory tables are not read or migrated.
 The private command table stores original admitted JSON in `business_input_json` and the
 typed value/refusal envelope in `reply`. Fingerprints derive from that original
 input, including its exact numeric lexemes. A null reply represents private
-admission without a known outcome; it is not a successful empty result. Former
-call-context input, completed-only, digest-only and bare-result databases are refused without conversion;
-retain that directory separately and use a fresh directory for this breaking change.
+admission without a known outcome.
 
 `plugins/memory/contractgen` is the canonical consumer-contract publisher.
 `internal/contract/contracts.go` binds the published SDK descriptor to local
@@ -245,9 +241,6 @@ not offer a reset that would imply retained records.
 The resource is ordinary prebuilt ESM from `component/component.tsx`, using shared React,
 public SDK and UI provider context. Build `icons` and `ui`, install plugin dependencies,
 and use `node tooling/plugins/build-components.mjs` (or `--check` for exact reproduction).
-The former HTML guest/channel and separate static control build are removed.
-Presentation changes use the ordinary Memory resource rebuild and exact-digest
-publication; they do not require a Runtime or SDK contract change.
 
 The ordinary Memory component consumes the generated CAPABILITY_JSON and typed
 method maps through the public SDK. Its exact own installation/contribution binds
@@ -318,8 +311,7 @@ retained search; a later read cannot reclaim focus from another control.
 When a catalog refresh removes the row that currently holds focus, focus returns
 to the retained search field. This includes a saved edit whose content no longer
 matches the current query.
-A failed read preserves the accepted page. No optimistic item or competing result
-owner is introduced. The former HTML/Memory-specific carrier/read API is removed.
+A failed read preserves the accepted page.
 Manual and subscription refreshes reread that scope's accepted cursor chain;
 changing scope starts at its first page. Page identity and recorded counts sit
 with the catalog summary. Read waits keep Refresh and page controls focusable

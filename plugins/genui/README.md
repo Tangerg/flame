@@ -121,16 +121,11 @@ pinning API retains focus, composition, native selection ranges and React portal
 owners. It uses public cancel, anchor and scroll intents rather than changing
 `scrollTop` from a second controller.
 
-## Breaking migration
+## Verification
 
-Plugin version 3 removes the OpenUI language, private expression evaluator,
-private draft store, maps, sandbox, automatic operation steps and compatibility
-adapters. Older results are refused with an explicit raw-export message. Their
-recorded bytes are retained by Runtime; this renderer never rewrites history.
-
-The production CSP remains unchanged. No `unsafe-eval` or `wasm-unsafe-eval` is
-added. Highlights remains deferred because it requires a conflicting Wasm policy;
-recorded output keeps its ANSI parser. Code and diffs use Pierre with `shiki-js`.
+The renderer accepts its published document version. Other recorded results
+remain available for raw export. Use the ordinary production CSP when inspecting
+the installed component.
 
 Contract tests cover catalog discovery, strict admission, exact string values,
 local draft preservation and old-format refusal. Browser acceptance must also
