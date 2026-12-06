@@ -352,7 +352,7 @@ func (i *interactionSession) reportProjectionFailure(err error) {
 func (i *interactionSession) publishProjectionFailure(cause error) {
 	var stopped *scoperun.RuntimeError
 	if errors.As(cause, &stopped) {
-		if err := i.publishRuntimeFailure(cause); err == nil {
+		if err := i.publishRuntimeFailure(cause, stopped); err == nil {
 			return
 		} else {
 			cause = errors.Join(cause, err)

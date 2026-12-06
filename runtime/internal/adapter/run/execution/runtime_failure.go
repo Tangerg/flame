@@ -11,7 +11,7 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
-func (i *interactionSession) publishRuntimeFailure(cause error) error {
+func (i *interactionSession) publishRuntimeFailure(cause error, stopped *scoperun.RuntimeError) error {
 	ctx, cancel := i.lifetime.publicationContext(context.Background())
 	defer cancel()
 	if err := i.engine.Close(ctx); err != nil {
@@ -21,24 +21,21 @@ func (i *interactionSession) publishRuntimeFailure(cause error) error {
 	if err != nil {
 		return err
 	}
-	if err := i.capturePendingFailures(inspection); err != nil {
+	unknown, err := i.pendingExecutionEffects(inspection)
+	if err != nil {
 		return err
 	}
-	var stopped *scoperun.RuntimeError
-	if !errors.As(cause, &stopped) {
-		return cause
-	}
-	ids := stopped.PendingEffectIDs()
-	unknown := make([]unresolvedExecutionEffect, len(ids))
-	for index, id := range ids {
-		unknown[index] = unresolvedExecutionEffect{id: id}
+	why := unresolvedCause{
+		cause:          run.UnresolvedAtRuntimeFailure,
+		reason:         run.Diagnostic(cause),
+		fallbackDetail: run.Diagnostic(stopped.Unwrap()),
 	}
 	for _, owner := range i.runtimeFailureOwners(inspection) {
 		member, found := i.executorMemberByProcessID(owner)
 		if !found || i.state.projectedDelegate(owner) {
 			continue
 		}
-		end, err := i.runtimeFailureEnd(owner, cause, stopped, unknown)
+		end, err := i.runtimeFailureEnd(owner, unknown, why)
 		if err != nil {
 			return err
 		}
@@ -50,37 +47,42 @@ func (i *interactionSession) publishRuntimeFailure(cause error) error {
 	return nil
 }
 
-func (i *interactionSession) capturePendingFailures(inspection scoperun.TreeInspection) error {
+func (i *interactionSession) pendingExecutionEffects(inspection scoperun.TreeInspection) ([]unresolvedExecutionEffect, error) {
+	var unknown []unresolvedExecutionEffect
 	for _, process := range inspection.Processes {
 		for _, pending := range process.PendingEffects {
 			settled := scoperun.EffectSettled{ID: pending.Request.ID(), Outcome: pending.Outcome, Failure: pending.Failure}
-			if _, err := i.captureSettlementFailure(process.Program, pending.Request.Effect(), settled); err != nil {
-				return err
+			effect, err := i.observeUnresolvedEffect(process.Program, pending.Request.Effect(), settled)
+			if err != nil {
+				return nil, err
 			}
+			unknown = append(unknown, effect)
 		}
 	}
-	return nil
+	return unknown, nil
 }
 
-func (i *interactionSession) captureSettlementFailure(program scoperun.ProgramRef, effect scoperun.Effect, settled scoperun.EffectSettled) (bool, error) {
+func (i *interactionSession) observeUnresolvedEffect(program scoperun.ProgramRef, effect scoperun.Effect, settled scoperun.EffectSettled) (unresolvedExecutionEffect, error) {
+	observation := unresolvedExecutionEffect{id: settled.ID}
 	if settled.Failure != nil {
 		i.effectFailures.record(settled.ID, errors.New(settled.Failure.Message()))
 	}
-	if _, known := i.state.deployments.interactions[program]; !known || !settled.Outcome.Valid() {
-		return false, nil
+	if _, known := i.state.deployments.interactions[program]; !known {
+		return observation, nil
 	}
 	_, model, err := interaction.ModelCallFromEffect(effect)
-	if err != nil || !model || settled.Failure != nil {
-		return model, err
+	observation.modelCall = model
+	if err != nil || !model || settled.Failure != nil || !settled.Outcome.Valid() {
+		return observation, err
 	}
 	settlement, err := interaction.ModelSettlementFromRecord(settled)
 	if err != nil {
-		return true, err
+		return observation, err
 	}
 	if settlement.Failure != "" {
 		i.effectFailures.record(settled.ID, errors.New(settlement.Failure))
 	}
-	return true, nil
+	return observation, nil
 }
 
 func (i *interactionSession) runtimeFailureOwners(inspection scoperun.TreeInspection) []scoperun.ProcessID {
@@ -96,16 +98,14 @@ func (i *interactionSession) runtimeFailureOwners(inspection scoperun.TreeInspec
 	return owners
 }
 
-func (i *interactionSession) runtimeFailureEnd(owner scoperun.ProcessID, cause error, stopped *scoperun.RuntimeError, unknown []unresolvedExecutionEffect) (runs.SegmentEnded, error) {
-	effects, loss, err := i.unresolvedEvidence(owner, unknown, unresolvedCause{
-		cause: run.UnresolvedAtRuntimeFailure, reason: run.Diagnostic(cause), fallbackDetail: run.Diagnostic(stopped.Unwrap()),
-	})
+func (i *interactionSession) runtimeFailureEnd(owner scoperun.ProcessID, unknown []unresolvedExecutionEffect, why unresolvedCause) (runs.SegmentEnded, error) {
+	effects, loss, err := i.unresolvedEvidence(owner, unknown, why)
 	if err != nil {
 		return runs.SegmentEnded{}, err
 	}
-	var ending run.Ending = run.Failed{Failure: run.Failure{Kind: run.FailureInternal, Detail: run.Diagnostic(cause)}}
+	var ending run.Ending = run.Failed{Failure: run.Failure{Kind: run.FailureInternal, Detail: why.reason}}
 	if loss != "" {
-		ending = run.Lost{Loss: run.Loss{Reason: loss, Detail: run.Diagnostic(cause)}}
+		ending = run.Lost{Loss: run.Loss{Reason: loss, Detail: why.reason}}
 	}
 	if classified, found := i.modelFailures.lookup(owner); found && i.lifetime.execution.Err() == nil {
 		ending = run.Failed{Failure: classified}

@@ -83,14 +83,15 @@ func (i *interactionSession) retainedUnknownEffects(history scoperun.Log) ([]unr
 		if settled.Outcome.Status() != scoperun.SettlementStatusUnknown {
 			continue
 		}
-		effect := unresolvedExecutionEffect{id: id}
-		if intent, found := declaredIntent(history, id); found {
-			program, _ := capturedProgram(history, id.Process)
-			modelCall, err := i.captureSettlementFailure(program, intent.Effect, settled)
-			if err != nil {
-				return nil, err
-			}
-			effect.modelCall = modelCall
+		intent, found := declaredIntent(history, id)
+		if !found {
+			unknown = append(unknown, unresolvedExecutionEffect{id: id})
+			continue
+		}
+		program, _ := capturedProgram(history, id.Process)
+		effect, err := i.observeUnresolvedEffect(program, intent.Effect, settled)
+		if err != nil {
+			return nil, err
 		}
 		unknown = append(unknown, effect)
 	}
