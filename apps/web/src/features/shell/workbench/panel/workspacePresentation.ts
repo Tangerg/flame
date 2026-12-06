@@ -46,8 +46,8 @@ export function applyComposerReadingLimit({ currentTarget, target }: FocusEvent<
   // Jump and the notices act on the current frame without changing its editing or reading budget.
   if (region === "overlay") return;
   currentTarget.style.setProperty(
-    "--composer-reading-limit",
-    region === "editing" ? "100%" : "calc(100% / 3)",
+    "--composer-height-share",
+    region === "editing" ? "1" : "calc(1 / 3)",
   );
 }
 

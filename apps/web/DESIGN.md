@@ -548,6 +548,8 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   Reasoning and ordinary approval use one icon target each. Long model names
   can use multiple lines and high-risk approval stays explicit. The send action
   stays beside the last configuration row.
+  When focus moves to the conversation, the reading budget reserves the wrapped
+  toolbar and a visible editor line. A long draft scrolls inside the composer.
   Label length never controls a JavaScript layout mode.
 - While a run is going, the primary action reads **Steer**: it joins that run,
   and Stop stays a separate control.

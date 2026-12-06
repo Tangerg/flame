@@ -71,12 +71,15 @@ export function AgentComposerSurface({
 export function AgentComposerFooter({
   controls,
   actions,
+  ref,
 }: {
   controls: ReactNode;
   actions: ReactNode;
+  ref?: Ref<HTMLDivElement>;
 }) {
   return (
     <div
+      ref={ref}
       data-slot="composer-footer"
       className={clsx("agent-composer-footer", stylex.props(styles.footer).className)}
     >

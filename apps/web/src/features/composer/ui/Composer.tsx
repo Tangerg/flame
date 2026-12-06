@@ -9,9 +9,15 @@ import { Slot } from "@/extensions/host/Slot";
 import { ComposerAttachments, draftImageNames } from "@/features/composer/ui/ComposerAttachments";
 import { ComposerPersistenceNotice } from "@/features/composer/ui/ComposerPersistenceNotice";
 import { ComposerFileDropCue, useComposerFileDrop } from "@/features/composer/ui/ComposerFileDrop";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, type Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
-export function Composer({ acceptsImages }: { acceptsImages: boolean }) {
+export function Composer({
+  acceptsImages,
+  footerRef,
+}: {
+  acceptsImages: boolean;
+  footerRef?: Ref<HTMLDivElement>;
+}) {
   const t = useT();
   const surfaceRef = useRef<HTMLDivElement>(null);
   const composer = useComposer();
@@ -75,6 +81,7 @@ export function Composer({ acceptsImages }: { acceptsImages: boolean }) {
         <ComposerAttachments parts={after} {...attachmentActions} />
       </div>
       <AgentComposerFooter
+        ref={footerRef}
         controls={<Slot name="composer.toolbar.start" />}
         actions={<Slot name="composer.toolbar.end" />}
       />

@@ -91,7 +91,7 @@ const styles = stylex.create({
     color: color.fgMuted,
   },
   editor: {
-    minHeight: "1.5lh",
+    minHeight: "var(--composer-editor-min-height)",
     maxHeight: "8lh",
     overflowY: "auto",
     whiteSpace: "pre-wrap",

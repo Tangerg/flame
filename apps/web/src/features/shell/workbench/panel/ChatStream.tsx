@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { companion } from "@flame/brand-assets";
 import { tupleKey } from "@/lib/tupleKey";
 import { useT } from "@/lib/i18n/index";
-import { memo, useLayoutEffect, useMemo, useRef } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   useActiveConversationRows,
   useEarlierHistoryCursor,
@@ -146,6 +146,7 @@ export function ChatStream() {
   const jumpRef = useRef<HTMLDivElement>(null);
   const emptyHeadingRef = useRef<HTMLDivElement>(null);
   const emptyFooterRef = useRef<HTMLDivElement>(null);
+  const [composerFooter, setComposerFooter] = useState<HTMLDivElement | null>(null);
 
   const visible = useContentVisible();
   const shell = useAgentShellElement();
@@ -162,6 +163,12 @@ export function ChatStream() {
       const layoutRect = layout.getBoundingClientRect();
       // Native hidden reflow can clamp scrolling before cleanup; retain this published frame.
       pane.style.setProperty("--composer-frame-height", `${layoutRect.height}px`);
+      if (composerFooter) {
+        pane.style.setProperty(
+          "--composer-footer-height",
+          `${composerFooter.getBoundingClientRect().height}px`,
+        );
+      }
       const overlayRect = overlay.getBoundingClientRect();
       if (!shell) return;
       const jumpRect = jump?.getBoundingClientRect();
@@ -192,6 +199,7 @@ export function ChatStream() {
     for (const node of [layout, overlay, jump, emptyHeadingRef.current, emptyFooterRef.current]) {
       if (node) observer.observe(node);
     }
+    if (composerFooter) observer.observe(composerFooter, { box: "border-box" });
     // The empty layout centers and scrolls its siblings, moving the composer without resizing it.
     if (!started) layout.addEventListener("scroll", publish, { passive: true, capture: true });
     return () => {
@@ -201,7 +209,7 @@ export function ChatStream() {
       shell?.style.removeProperty(NOTIFICATION_TOP_PROPERTY);
       shell?.style.removeProperty(NOTIFICATION_BOTTOM_PROPERTY);
     };
-  }, [started, visible, shell]);
+  }, [started, visible, shell, composerFooter]);
 
   return (
     <div ref={paneRef} {...stylex.props(sh.paneAnchored, cst.queryable)}>
@@ -262,7 +270,7 @@ export function ChatStream() {
                 request={pendingQuestion}
               />
             )}
-            <ComposerSurface />
+            <ComposerSurface footerRef={setComposerFooter} />
           </FloatingComposer>
           {!started && (
             <div ref={emptyFooterRef} {...stylex.props(rc.box, rc.gutter, cst.hideWhenEmpty)}>

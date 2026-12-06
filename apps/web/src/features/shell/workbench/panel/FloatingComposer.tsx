@@ -20,17 +20,25 @@ const fc = stylex.create({
       "calc(max(var(--control-height-md), var(--control-target-min)) + var(--transcript-jump-gap) + var(--layout-control-gap))",
     "--composer-available-height":
       "calc(var(--composer-frame-height, 100cqh) - var(--transcript-jump-clearance) - max(var(--control-height-md), var(--control-target-min)) - 1rem - var(--notification-composer-clearance, 0px))",
+    "--composer-floor-padding": {
+      default: space.s3,
+      "@container conversation (min-width: 640px)": space.s4,
+    },
+    "--composer-resting-height":
+      "calc(var(--composer-editor-min-height) + var(--composer-editor-top) + var(--composer-editor-bottom) + var(--composer-footer-height, 0px) + var(--composer-floor-padding))",
+    // Reading can shorten the draft's scrolling area while keeping the wrapped toolbar in view.
+    "--composer-height-limit": {
+      default:
+        "min(var(--composer-available-height), max(var(--composer-resting-height), var(--composer-frame-height, 100cqh) * var(--composer-height-share, 1)))",
+      ":has([data-slot=composer-question][data-open])": "var(--composer-available-height)",
+    },
     marginBlockStart: "var(--transcript-jump-clearance)",
     pointerEvents: "none",
     position: "relative",
     flexShrink: 0,
     zIndex: 2,
     display: "flex",
-    // Reading focus reserves history space; editing retains the existing jump clearance.
-    maxHeight: {
-      default: "min(var(--composer-reading-limit, 100%), var(--composer-available-height))",
-      ":has([data-slot=composer-question][data-open])": "var(--composer-available-height)",
-    },
+    maxHeight: "var(--composer-height-limit)",
     flexDirection: "column",
   },
   bounded: {
@@ -72,13 +80,8 @@ const fc = stylex.create({
     flexDirection: "column",
   },
   floatingFloor: {
-    "--composer-floor-padding": {
-      default: space.s3,
-      "@container conversation (min-width: 640px)": space.s4,
-    },
-    // The surface keeps its editing budget when reading focus shortens the outer scrollport.
     "--composer-surface-limit":
-      "max(0px, calc(var(--composer-available-height) - var(--composer-floor-padding)))",
+      "max(0px, calc(var(--composer-height-limit) - var(--composer-floor-padding)))",
     paddingBottom: "var(--composer-floor-padding)",
   },
 });
