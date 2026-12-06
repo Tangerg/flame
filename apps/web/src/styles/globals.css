@@ -804,12 +804,7 @@ body:has([data-slot="notification-toast"])
 }
 
 :root[data-paper-texture]
-  :is(
-    .agent-shell,
-    .agent-drawer-surface,
-    .agent-workspace-view,
-    .msg-scroll-viewport
-  ),
+  :is(.agent-drawer-surface, .agent-workspace-view, .msg-scroll-viewport),
 :root[data-paper-texture][data-layout="classic"]
   :is(.agent-content-card, .agent-context-dock, .agent-settings-layer),
 :root[data-paper-texture][data-layout="islands"] .agent-workspace-surface {

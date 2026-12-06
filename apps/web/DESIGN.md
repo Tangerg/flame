@@ -217,6 +217,10 @@ those roles rather than drawing their own region boundaries.
   takes a 1px `--color-negative-edge` over a neutral fill. Hairline colors are
   opaque per theme so they do not shift across surface lifts.
 
+Optional paper grain sits behind the reading surfaces and navigation. The
+window frame stays solid. The dark theme uses a smaller grain contrast so
+the texture stays secondary to file and conversation text.
+
 ### Accent in content
 
 Prose headings and page titles take `accent-strong`, links and file references

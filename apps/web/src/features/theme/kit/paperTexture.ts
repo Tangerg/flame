@@ -8,6 +8,12 @@ const PAPERS = {
   grain: { frequency: "0.8", octaves: 3, seed: 29 },
 } as const;
 
+// White grain changes a dark plane more visibly than black grain on a light plane.
+const PAPER_INK = {
+  light: { channel: 0, grainPerStep: 0.014, fiberPerStep: 0.009 },
+  dark: { channel: 1, grainPerStep: 0.01, fiberPerStep: 0.006 },
+} as const;
+
 const FIBERS =
   "M18 42l11 4 6-1 9 5M82 15q-3 14 9 38M137 68l9-8 12-3 8-9M216 27q18 12 29 36" +
   "M284 16l-2 14 5 11M348 59q16-9 42-3M425 25l-7 12-3 17M475 93q-9 13-5 31" +
@@ -21,8 +27,14 @@ const FIBERS =
   "M433 454l-2-14 5-14M480 408q-8 17-3 37M57 475l15-3 12 6M192 484q14-7 29-4" +
   "M329 485l8-11 15-6";
 
-function paperOpacity(texture: PaperTexture, strength: number) {
-  return { grain: strength * 0.03, fiber: texture === "xuan" ? strength * 0.02 : 0 };
+function paperPaint(texture: PaperTexture, strength: number, scheme: Scheme) {
+  const { channel, grainPerStep, fiberPerStep } = PAPER_INK[scheme];
+  return {
+    channel,
+    color: channel === 1 ? "#ffffff" : "#000000",
+    grain: strength * grainPerStep,
+    fiber: texture === "xuan" ? strength * fiberPerStep : 0,
+  };
 }
 
 export function paperTextureBackgrounds(
@@ -32,19 +44,17 @@ export function paperTextureBackgrounds(
   planes: readonly string[],
 ): RgbColor[] {
   if (texture === "off") return [];
-  const { grain, fiber } = paperOpacity(texture, strength);
+  const { color, grain, fiber } = paperPaint(texture, strength, scheme);
   // Both image layers use the same ink; their combined ceiling bounds text contrast.
   const alpha = 1 - (1 - grain) * (1 - fiber);
-  const ink = scheme === "dark" ? "#ffffff" : "#000000";
-  return planes.map((plane) => compositeColor(ink, plane, alpha));
+  return planes.map((plane) => compositeColor(color, plane, alpha));
 }
 
 export function paperTextureImage(texture: PaperTexture, strength: number, scheme: Scheme): string {
   if (texture === "off") return "none";
   const { frequency, octaves, seed } = PAPERS[texture];
-  const ink = scheme === "dark" ? 1 : 0;
-  const { grain, fiber } = paperOpacity(texture, strength);
+  const { channel, color, grain, fiber } = paperPaint(texture, strength, scheme);
   // A fixed, seamless image paints behind content; it never filters the text.
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><filter id="paper" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="${frequency}" numOctaves="${octaves}" seed="${seed}" stitchTiles="stitch"/><feColorMatrix type="matrix" values="0 0 0 0 ${ink} 0 0 0 0 ${ink} 0 0 0 0 ${ink} -3 0 0 0 1.9"/></filter><rect width="100%" height="100%" opacity="${grain}" filter="url(#paper)"/>${fiber ? `<path d="${FIBERS}" fill="none" stroke="${ink ? "white" : "black"}" stroke-width="0.45" stroke-linecap="round" opacity="${fiber}"/>` : ""}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><filter id="paper" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="${frequency}" numOctaves="${octaves}" seed="${seed}" stitchTiles="stitch"/><feColorMatrix type="matrix" values="0 0 0 0 ${channel} 0 0 0 0 ${channel} 0 0 0 0 ${channel} -3 0 0 0 1.9"/></filter><rect width="100%" height="100%" opacity="${grain}" filter="url(#paper)"/>${fiber ? `<path d="${FIBERS}" fill="none" stroke="${color}" stroke-width="0.45" stroke-linecap="round" opacity="${fiber}"/>` : ""}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
