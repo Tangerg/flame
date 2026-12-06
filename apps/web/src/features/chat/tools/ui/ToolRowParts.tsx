@@ -1,5 +1,6 @@
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
+import { type StyleXStyles } from "@stylexjs/stylex";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { knownIconName } from "@/ui/index";
 import { reveal } from "@/ui/index";
@@ -44,8 +45,14 @@ const styles = stylex.create({
   },
 });
 
-export function ToolRowActions({ children }: { children: ReactNode }) {
-  return <span {...stylex.props(styles.actions)}>{children}</span>;
+export function ToolRowActions({
+  children,
+  styles: layout,
+}: {
+  children: ReactNode;
+  styles?: StyleXStyles;
+}) {
+  return <span {...stylex.props(styles.actions, layout)}>{children}</span>;
 }
 
 export function ToolStatusMarks({ model }: { model: ToolCardModel }) {

@@ -1,11 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { reveal } from "@/ui/atoms/reveal";
-import {
-  type ComponentProps,
-  type ComponentPropsWithoutRef,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { type ComponentProps, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { Children, useId, useRef, useState } from "react";
 import { clsx } from "clsx";
 import {
@@ -157,6 +152,27 @@ export const stackedActivityDetail = stylex.create({
   header: { alignItems: "flex-start" },
   trigger: { flexWrap: "wrap", rowGap: space.s0_5 },
   detail: { flex: "0 0 100%", order: 1, paddingInlineStart: space.s6 },
+  fullWidthHeader: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto" },
+  fullWidthTrigger: {
+    // The action column reserves space beside the summary only.
+    display: "grid",
+    gridColumn: "1 / -1",
+    gridRow: "1",
+    gridTemplateColumns: "subgrid",
+    columnGap: "normal",
+  },
+  contents: { display: "contents" },
+  summary: {
+    display: "flex",
+    gridColumn: "1",
+    gridRow: "1",
+    alignItems: "center",
+    minWidth: 0,
+    gap: space.s2,
+    paddingInlineEnd: space.s1,
+  },
+  fullWidthDetail: { gridColumn: "1 / -1", gridRow: "2", order: 0 },
+  actions: { gridColumn: "2", gridRow: "1", zIndex: 1 },
 });
 
 const TRAY_TONE = {
@@ -237,10 +253,24 @@ export function AgentActivityDisclosure({
   const triggerId = summaryId ?? ownSummaryId;
   const disclosable = children != null;
   const stackDetail = detail != null && detailPlacement === "below";
+  const hasActions = Children.count(actions) > 0;
+  const fullWidthDetail = stackDetail && shell === "line" && hasActions && preview == null;
   const tooltipLabel =
     disclosable && revealClippedLabel && typeof label === "string" ? label : undefined;
   const labelRef = useRef<HTMLSpanElement>(null);
   const labelClipped = useClampedText(labelRef, tooltipLabel ?? "");
+  const detailElement = detail != null && (
+    <span
+      {...stylex.props(
+        styles.detail,
+        stackDetail ? stackedActivityDetail.detail : vocab.truncate,
+        fullWidthDetail && stackedActivityDetail.fullWidthDetail,
+        skin.text,
+      )}
+    >
+      {detail}
+    </span>
+  );
   return (
     <Collapsible.Root
       {...props}
@@ -260,6 +290,7 @@ export function AgentActivityDisclosure({
             reveal.host,
             styles.header,
             stackDetail && stackedActivityDetail.header,
+            fullWidthDetail && stackedActivityDetail.fullWidthHeader,
             ink === "dim" ? styles.headerPublishesDim : styles.headerPublishes,
           ).className,
         )}
@@ -274,22 +305,36 @@ export function AgentActivityDisclosure({
               skin.trigger,
               preview != null && styles.triggerFit,
               stackDetail && stackedActivityDetail.trigger,
+              fullWidthDetail && stackedActivityDetail.fullWidthTrigger,
             ).className
           }
         >
-          <ActivityMark icon={icon} leading={leading} tone={tone} shell={shell} />
-          <ActivityHeading
-            label={label}
-            labelRef={tooltipLabel ? labelRef : undefined}
-            detail={detail}
-            stacked={stackDetail}
-            skin={skin}
-          />
-          {disclosable && <ActivityChevron open={open} />}
-          {preview == null && <span aria-hidden {...stylex.props(styles.spacer)} />}
-          {trailing != null && (
-            <span {...stylex.props(styles.trailing, type.uiXs)}>{trailing}</span>
-          )}
+          <span
+            {...stylex.props(
+              fullWidthDetail ? stackedActivityDetail.summary : stackedActivityDetail.contents,
+            )}
+          >
+            <ActivityMark icon={icon} leading={leading} tone={tone} shell={shell} />
+            <span
+              ref={tooltipLabel ? labelRef : undefined}
+              data-slot="agent-activity-label"
+              {...stylex.props(
+                styles.label,
+                stackDetail ? vocab.wrapText : vocab.truncate,
+                skin.text,
+                detail != null && !stackDetail && styles.labelBeforeDetail,
+              )}
+            >
+              {label}
+            </span>
+            {!fullWidthDetail && detailElement}
+            {disclosable && <ActivityChevron open={open} />}
+            {preview == null && <span aria-hidden {...stylex.props(styles.spacer)} />}
+            {trailing != null && (
+              <span {...stylex.props(styles.trailing, type.uiXs)}>{trailing}</span>
+            )}
+          </span>
+          {fullWidthDetail && detailElement}
         </TriggerShell>
         {preview != null && (
           <span
@@ -306,8 +351,11 @@ export function AgentActivityDisclosure({
             {preview}
           </span>
         )}
-        {Children.count(actions) > 0 && (
-          <div data-focus-inset="" {...stylex.props(styles.actions)}>
+        {hasActions && (
+          <div
+            data-focus-inset=""
+            {...stylex.props(styles.actions, fullWidthDetail && stackedActivityDetail.actions)}
+          >
             {actions}
           </div>
         )}
@@ -326,50 +374,6 @@ export function AgentActivityDisclosure({
         </ActivityPanel>
       )}
     </Collapsible.Root>
-  );
-}
-
-function ActivityHeading({
-  label,
-  labelRef,
-  detail,
-  stacked,
-  skin,
-}: {
-  label: ReactNode;
-  labelRef?: Ref<HTMLSpanElement>;
-  detail: ReactNode;
-  stacked: boolean;
-  skin: (typeof SHELL_SKINS)[ActivityShell];
-}) {
-  const hasDetail = detail != null;
-  return (
-    <>
-      <span
-        ref={labelRef}
-        data-slot="agent-activity-label"
-        {...stylex.props(
-          styles.label,
-          // A stacked row already spans lines, so its label wraps instead of hiding counts.
-          stacked ? vocab.wrapText : vocab.truncate,
-          skin.text,
-          hasDetail && !stacked && styles.labelBeforeDetail,
-        )}
-      >
-        {label}
-      </span>
-      {hasDetail && (
-        <span
-          {...stylex.props(
-            styles.detail,
-            stacked ? stackedActivityDetail.detail : vocab.truncate,
-            skin.text,
-          )}
-        >
-          {detail}
-        </span>
-      )}
-    </>
   );
 }
 

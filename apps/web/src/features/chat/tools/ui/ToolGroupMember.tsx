@@ -15,7 +15,7 @@ import { toolCallIconFor } from "@/features/agent/public/toolIcon";
 import { ToolPreview } from "@/features/chat/tools/ui/ToolPreview";
 import { activityLine, AgentActivityBody, stackedActivityDetail, ToolText } from "@/ui/agent/index";
 import { compactFilePathOverflows } from "@/ui/atoms/file-path";
-import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { toolMetaInk } from "@/features/chat/tools/ui/toolMetaInk";
 import {
   ToolActionFailureLine,
@@ -41,6 +41,8 @@ const gm = stylex.create({
     alignItems: "center",
     gap: space.s2,
     paddingBlock: space.s0_5,
+    paddingInlineEnd: space.s1,
+    borderRadius: radius.sm,
     textAlign: "left",
     color: { default: color.fgMuted, ":hover": color.fg },
   },
@@ -69,6 +71,7 @@ function MemberSummary({
   disclosable,
   disclosed,
   stackDetail,
+  fullWidthDetail,
   nativeTitle,
 }: {
   tool: ToolCall;
@@ -76,50 +79,63 @@ function MemberSummary({
   disclosable: boolean;
   disclosed: boolean;
   stackDetail: boolean;
+  fullWidthDetail: boolean;
   nativeTitle: boolean;
 }) {
   const headline = headlineToolMetaItem(model.metaItems);
+  const detail = model.detail && (
+    <ToolText
+      value={model.detail}
+      styles={[
+        stackDetail ? stackedActivityDetail.detail : gm.detail,
+        fullWidthDetail && stackedActivityDetail.fullWidthDetail,
+        vocab.faint,
+      ]}
+      wrap={stackDetail}
+      nativeTitle={nativeTitle}
+    />
+  );
   return (
     <>
-      <span aria-hidden {...stylex.props(gm.mark, vocab.faint)}>
-        <Icon name={toolCallIconFor(tool)} size="sm" />
-      </span>
-      <ToolText
-        value={model.intent.label}
-        styles={[
-          vocab.min,
-          gm.inherit,
-          Boolean(model.detail) && !stackDetail && gm.labelBeforeDetail,
-        ]}
-        wrap={disclosed}
-        nativeTitle={nativeTitle}
-      />
-      {model.detail && (
+      <span
+        {...stylex.props(
+          fullWidthDetail ? stackedActivityDetail.summary : stackedActivityDetail.contents,
+        )}
+      >
+        <span aria-hidden {...stylex.props(gm.mark, vocab.faint)}>
+          <Icon name={toolCallIconFor(tool)} size="sm" />
+        </span>
         <ToolText
-          value={model.detail}
-          styles={[stackDetail ? stackedActivityDetail.detail : gm.detail, vocab.faint]}
-          wrap={stackDetail}
+          value={model.intent.label}
+          styles={[
+            vocab.min,
+            gm.inherit,
+            Boolean(model.detail) && !stackDetail && gm.labelBeforeDetail,
+          ]}
+          wrap={disclosed}
           nativeTitle={nativeTitle}
         />
-      )}
-      {disclosable && (
-        <span
-          aria-hidden
-          {...stylex.props(chevron.base, gm.chevron, vocab.faint, !disclosed && chevron.shut)}
-        >
-          <Icon name="chevron-down" size="xs" />
-        </span>
-      )}
-      <span aria-hidden {...stylex.props(vocab.fill)} />
-      {headline && (
-        <span
-          data-tone={headline.tone}
-          {...stylex.props(gm.meta, toolMetaInk.member[headline.tone], typeStep.uiXs)}
-        >
-          {headline.label}
-        </span>
-      )}
-      <ToolStatusMarks model={model} />
+        {!fullWidthDetail && detail}
+        {disclosable && (
+          <span
+            aria-hidden
+            {...stylex.props(chevron.base, gm.chevron, vocab.faint, !disclosed && chevron.shut)}
+          >
+            <Icon name="chevron-down" size="xs" />
+          </span>
+        )}
+        <span aria-hidden {...stylex.props(vocab.fill)} />
+        {headline && (
+          <span
+            data-tone={headline.tone}
+            {...stylex.props(gm.meta, toolMetaInk.member[headline.tone], typeStep.uiXs)}
+          >
+            {headline.label}
+          </span>
+        )}
+        <ToolStatusMarks model={model} />
+      </span>
+      {fullWidthDetail && detail}
     </>
   );
 }
@@ -134,6 +150,7 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
   const disclosable = model.disclosable;
   const disclosed = disclosable && expanded;
   const stackDetail = disclosed && model.detail?.kind === "path";
+  const fullWidthDetail = stackDetail && actions.length > 0;
   const compactPath =
     disclosable && !disclosed && model.detail?.kind === "path" ? model.detail.value : undefined;
   const rowClassName = stylex.props(
@@ -142,6 +159,7 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
     typeStep.uiSm,
     disclosed && gm.rowExpanded,
     stackDetail && stackedActivityDetail.trigger,
+    fullWidthDetail && stackedActivityDetail.fullWidthTrigger,
   ).className;
 
   const summary = (
@@ -151,13 +169,21 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
       disclosable={disclosable}
       disclosed={disclosed}
       stackDetail={stackDetail}
+      fullWidthDetail={fullWidthDetail}
       nativeTitle={!compactPath}
     />
   );
 
   return (
     <div>
-      <div {...stylex.props(gm.line, reveal.host, stackDetail && stackedActivityDetail.header)}>
+      <div
+        {...stylex.props(
+          gm.line,
+          reveal.host,
+          stackDetail && stackedActivityDetail.header,
+          fullWidthDetail && stackedActivityDetail.fullWidthHeader,
+        )}
+      >
         {disclosable ? (
           <Tooltip
             label={
@@ -171,6 +197,7 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
             <ButtonPrimitive
               id={summaryId}
               data-tool={tool.name}
+              data-focus-inset=""
               type="button"
               aria-expanded={expanded}
               aria-controls={bodyId}
@@ -185,7 +212,11 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
             {summary}
           </div>
         )}
-        {actions.length > 0 && <ToolRowActions>{actions}</ToolRowActions>}
+        {actions.length > 0 && (
+          <ToolRowActions styles={fullWidthDetail ? stackedActivityDetail.actions : undefined}>
+            {actions}
+          </ToolRowActions>
+        )}
       </div>
       <ToolActionFailureLine feedback={feedback} summaryId={summaryId} />
       <ToolFailureLine model={model} />
