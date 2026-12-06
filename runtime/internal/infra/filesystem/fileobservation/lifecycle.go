@@ -16,7 +16,6 @@ import (
 )
 
 const observationDelay = 100 * time.Millisecond
-const retryDelay = 500 * time.Millisecond
 
 type pathRegistry interface {
 	Add(string) error
@@ -38,13 +37,12 @@ type observerLifecycle struct {
 	exited    chan struct{}
 	closeOnce sync.Once
 	closeErr  error
-	stateMu   sync.Mutex
-	report    func(error)
+	fail      func(error)
 }
 
-func newObserverLifecycle(label string, report func(error)) (*observerLifecycle, error) {
-	if report == nil {
-		return nil, fmt.Errorf("%s: outage reporter is required", label)
+func newObserverLifecycle(label string, fail func(error)) (*observerLifecycle, error) {
+	if fail == nil {
+		return nil, fmt.Errorf("%s: terminal error reporter is required", label)
 	}
 	fsw, err := newPathObservation()
 	if err != nil {
@@ -52,7 +50,7 @@ func newObserverLifecycle(label string, report func(error)) (*observerLifecycle,
 	}
 	return &observerLifecycle{
 		label:  label,
-		report: report,
+		fail:   fail,
 		fsw:    fsw,
 		done:   make(chan struct{}),
 		exited: make(chan struct{}),
@@ -64,53 +62,51 @@ func (o *observerLifecycle) run(reconcile func() error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
 			slog.Error("fileobservation: observer panicked", telemetry.Panic(recovered))
-			o.report(errors.New("filesystem observation stopped after a defect"))
+			o.fail(errors.New("filesystem observation stopped after a defect"))
 		}
 	}()
 	timer := time.NewTimer(observationDelay)
 	timer.Stop()
 	defer timer.Stop()
 	var due <-chan time.Time
-	schedule := func(delay time.Duration) {
+	schedule := func() {
 		// A busy directory must still publish changes while hints are arriving.
 		if due == nil {
-			timer.Reset(delay)
+			timer.Reset(observationDelay)
 			due = timer.C
 		}
 	}
-	failing := false
 	for {
 		select {
 		case <-o.done:
 			return
 		case _, ok := <-o.fsw.events:
 			if !ok {
-				o.report(errors.New("filesystem observation event channel closed"))
+				o.fail(errors.New("filesystem observation event channel closed"))
 				return
 			}
-			schedule(observationDelay)
+			schedule()
 		case err, ok := <-o.fsw.errors:
 			if !ok {
-				o.report(errors.New("filesystem observation error channel closed"))
+				o.fail(errors.New("filesystem observation error channel closed"))
 				return
 			}
 			if !errors.Is(err, fsnotify.ErrEventOverflow) {
-				o.report(fmt.Errorf("filesystem observation failed: %w", err))
+				o.fail(fmt.Errorf("filesystem observation failed: %w", err))
 				return
 			}
-			schedule(observationDelay)
+			schedule()
 		case <-due:
 			due = nil
-			if err := reconcile(); err != nil {
-				if !failing {
-					o.report(err)
-				}
-				failing = true
-				// A rename may precede rebuilding its watches and be the last hint.
-				schedule(retryDelay)
-				continue
+			select {
+			case <-o.done:
+				return
+			default:
 			}
-			failing = false
+			if err := reconcile(); err != nil {
+				o.fail(err)
+				return
+			}
 		}
 	}
 }
@@ -157,20 +153,9 @@ func (o *observerLifecycle) abort(cause error) error {
 	return cause
 }
 
-func (o *observerLifecycle) closedLocked() bool {
-	select {
-	case <-o.done:
-		return true
-	default:
-		return false
-	}
-}
-
 func (o *observerLifecycle) Close() error {
 	o.closeOnce.Do(func() {
-		o.stateMu.Lock()
 		close(o.done)
-		o.stateMu.Unlock()
 		<-o.exited
 		if err := o.fsw.registry.Close(); err != nil {
 			o.closeErr = fmt.Errorf("%s: close watcher: %w", o.label, err)

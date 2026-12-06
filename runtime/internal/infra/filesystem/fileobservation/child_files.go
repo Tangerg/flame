@@ -21,7 +21,7 @@ type ChildFileTarget struct {
 	MaxBytes   int64
 }
 
-func WatchChildFiles(targets []ChildFileTarget, notify func(), report func(error)) (io.Closer, error) {
+func WatchChildFiles(targets []ChildFileTarget, notify func(), fail func(error)) (io.Closer, error) {
 	if notify == nil {
 		return nil, errors.New("observe child files: change notifier is required")
 	}
@@ -34,7 +34,7 @@ func WatchChildFiles(targets []ChildFileTarget, notify func(), report func(error
 	}
 	watcher, err := startObservation("observe child files", canonical, func(candidate childFileTarget) string {
 		return candidate.physicalBoundary
-	}, report, func(lifecycle *observerLifecycle, roots *observationRoots) *childFileWatch {
+	}, fail, func(lifecycle *observerLifecycle, roots *observationRoots) *childFileWatch {
 		return &childFileWatch{
 			observerLifecycle: lifecycle,
 			targets:           canonical,
@@ -74,7 +74,7 @@ func canonicalChildFileTarget(index int, candidate ChildFileTarget) (childFileTa
 	if candidate.MaxBytes <= 0 {
 		return childFileTarget{}, fmt.Errorf("observe child files: target %d byte limit must be positive", index)
 	}
-	boundary, err := resolveChildFileBoundary(index, candidate.Boundary)
+	boundary, err := resolveObservationBoundary(index, candidate.Boundary)
 	if err != nil {
 		return childFileTarget{}, err
 	}
@@ -82,20 +82,6 @@ func canonicalChildFileTarget(index int, candidate ChildFileTarget) (childFileTa
 		path: filepath.Clean(candidate.Path), physicalBoundary: boundary,
 		fileName: candidate.FileName, maxEntries: candidate.MaxEntries, maxBytes: candidate.MaxBytes,
 	}, nil
-}
-
-func resolveChildFileBoundary(index int, boundary string) (string, error) {
-	if boundary == "" {
-		return "", nil
-	}
-	if !filepath.IsAbs(boundary) {
-		return "", fmt.Errorf("observe child files: target %d boundary must be absolute", index)
-	}
-	resolved, err := filesystem.ResolvePath("", boundary)
-	if err != nil {
-		return "", fmt.Errorf("observe child files: resolve target %d boundary: %w", index, err)
-	}
-	return resolved, nil
 }
 
 type childFileSnapshot struct {
@@ -112,18 +98,12 @@ type childFileWatch struct {
 }
 
 func (t *childFileWatch) observe(pass reconcilePass) error {
-	t.stateMu.Lock()
-	if t.closedLocked() {
-		t.stateMu.Unlock()
-		return nil
-	}
 	directories := make(map[string]struct{})
 	next := make([]childFileSnapshot, len(t.targets))
 	var changed bool
 	for index, candidate := range t.targets {
 		state, watched, err := scanChildFiles(candidate, t.roots)
 		if err != nil {
-			t.stateMu.Unlock()
 			return err
 		}
 		for _, directory := range watched {
@@ -133,11 +113,9 @@ func (t *childFileWatch) observe(pass reconcilePass) error {
 		changed = changed || pass == observedPass && !state.equal(t.baselines[index])
 	}
 	if err := t.replacePaths(directories); err != nil {
-		t.stateMu.Unlock()
 		return err
 	}
 	t.baselines = next
-	t.stateMu.Unlock()
 	if changed {
 		t.notify()
 	}

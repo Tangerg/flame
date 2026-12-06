@@ -17,7 +17,7 @@ import (
 	"github.com/Tangerg/frame/sdk/go"
 )
 
-func (s *Handler) watchFiles(watches []protocol.WatchSpec, subscription *runtimeSubscription, report func(error)) (io.Closer, error) {
+func (s *Handler) watchFiles(watches []protocol.WatchSpec, subscription *runtimeSubscription, fail func(error)) (io.Closer, error) {
 	scopes := make([]workspaceapp.WatchScope, len(watches))
 	for index, watch := range watches {
 		scopes[index] = workspaceapp.WatchScope{Key: watch.WatchID, Root: watch.Workspace.Path, Paths: watch.Paths}
@@ -31,7 +31,7 @@ func (s *Handler) watchFiles(watches []protocol.WatchSpec, subscription *runtime
 			event = protocol.RuntimeEvent{Type: protocol.RuntimeResync, Topics: []protocol.RuntimeTopic{protocol.TopicFilesChanged}, WatchIDs: []string{change.Key}}
 		}
 		s.runtimeEvents.publishTo(subscription, event)
-	}, report)
+	}, fail)
 }
 
 func (s *Handler) SubscribeRuntime(ctx context.Context, request protocol.RuntimeSubscribeRequest) (*protocol.RuntimeSubscribeResponse, iter.Seq2[protocol.RuntimeEvent, error], error) {
@@ -51,7 +51,7 @@ func (s *Handler) SubscribeRuntime(ctx context.Context, request protocol.Runtime
 	subscription, unregister := s.runtimeEvents.register(events, topics, watchIDs)
 
 	observationErrors := make(chan error, 1)
-	reportObservationError := func(err error) {
+	failObservation := func(err error) {
 		select {
 		case observationErrors <- err:
 		default:
@@ -59,7 +59,7 @@ func (s *Handler) SubscribeRuntime(ctx context.Context, request protocol.Runtime
 	}
 	var fileWatcher io.Closer
 	if len(workingDirectories) > 0 {
-		fileWatcher, err = s.watchFiles(request.Watches, subscription, reportObservationError)
+		fileWatcher, err = s.watchFiles(request.Watches, subscription, failObservation)
 		if err != nil {
 			unregister()
 			close(events)
@@ -81,7 +81,7 @@ func (s *Handler) SubscribeRuntime(ctx context.Context, request protocol.Runtime
 					s.runtimeEvents.publishTo(subscription, event)
 				}
 			},
-			reportObservationError,
+			failObservation,
 		)
 		if err != nil {
 			var cleanupErr error

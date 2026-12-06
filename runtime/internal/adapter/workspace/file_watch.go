@@ -23,8 +23,8 @@ func NewFileWatcher(lifetime context.Context, backend git.Workspace) FileWatcher
 	return FileWatcher{lifetime: lifetime, git: backend}
 }
 
-func (w FileWatcher) Watch(scopes []workspaceapp.WatchScope, notify func(workspaceapp.ObservationChange), report func(error)) (io.Closer, error) {
-	if notify == nil || report == nil {
+func (w FileWatcher) Watch(scopes []workspaceapp.WatchScope, notify func(workspaceapp.ObservationChange), fail func(error)) (io.Closer, error) {
+	if notify == nil || fail == nil {
 		return nil, errors.New("workspace: observation callbacks are required")
 	}
 	targets := make([]fileobservation.Target, 0)
@@ -58,7 +58,7 @@ func (w FileWatcher) Watch(scopes []workspaceapp.WatchScope, notify func(workspa
 				notify(change)
 			}
 		}
-	}, report)
+	}, fail)
 	if err != nil {
 		return nil, fmt.Errorf("observe workspace paths: %w", err)
 	}
@@ -68,7 +68,7 @@ func (w FileWatcher) Watch(scopes []workspaceapp.WatchScope, notify func(workspa
 				notify(scope)
 			}
 		}
-	}, report)
+	}, fail)
 	if err != nil {
 		return nil, errors.Join(vcsError(err), files.Close())
 	}

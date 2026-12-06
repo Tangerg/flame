@@ -20,9 +20,9 @@ type Target struct {
 	MaxEntries int
 }
 
-// Callbacks must return promptly and must not close the observation; Close joins
-// both before returning.
-func Watch(targets []Target, notify func([]string), report func(error)) (io.Closer, error) {
+// Failure ends observation. Callbacks must return promptly and must not call
+// Close, which waits for them.
+func Watch(targets []Target, notify func([]string), fail func(error)) (io.Closer, error) {
 	if notify == nil {
 		return nil, errors.New("observe files: change notifier is required")
 	}
@@ -35,7 +35,7 @@ func Watch(targets []Target, notify func([]string), report func(error)) (io.Clos
 	}
 	watcher, err := startObservation("observe files", canonical, func(candidate target) string {
 		return candidate.physicalBoundary
-	}, report, func(lifecycle *observerLifecycle, roots *observationRoots) *watch {
+	}, fail, func(lifecycle *observerLifecycle, roots *observationRoots) *watch {
 		return &watch{
 			observerLifecycle: lifecycle,
 			targets:           canonical,
@@ -74,7 +74,7 @@ func startObservation[T any, W baselineWatch](
 	label string,
 	canonical []T,
 	boundary func(T) string,
-	report func(error),
+	fail func(error),
 	assemble func(*observerLifecycle, *observationRoots) W,
 ) (W, error) {
 	var zero W
@@ -86,7 +86,7 @@ func startObservation[T any, W baselineWatch](
 	if err != nil {
 		return zero, fmt.Errorf("%s: %w", label, err)
 	}
-	lifecycle, err := newObserverLifecycle(label, report)
+	lifecycle, err := newObserverLifecycle(label, fail)
 	if err != nil {
 		return zero, errors.Join(err, roots.Close())
 	}
@@ -132,7 +132,7 @@ func canonicalTarget(index int, candidate Target) (target, error) {
 	if candidate.MaxEntries < 0 {
 		return target{}, fmt.Errorf("observe files: target %d entry limit must not be negative", index)
 	}
-	boundary, err := resolveTargetBoundary(index, candidate.Boundary)
+	boundary, err := resolveObservationBoundary(index, candidate.Boundary)
 	if err != nil {
 		return target{}, err
 	}
@@ -140,20 +140,6 @@ func canonicalTarget(index int, candidate Target) (target, error) {
 		key: candidate.Key, path: filepath.Clean(candidate.Path),
 		physicalBoundary: boundary, maxBytes: candidate.MaxBytes, maxEntries: candidate.MaxEntries,
 	}, nil
-}
-
-func resolveTargetBoundary(index int, boundary string) (string, error) {
-	if boundary == "" {
-		return "", nil
-	}
-	if !filepath.IsAbs(boundary) {
-		return "", fmt.Errorf("observe files: target %d boundary must be absolute", index)
-	}
-	resolved, err := filesystem.ResolvePath("", boundary)
-	if err != nil {
-		return "", fmt.Errorf("observe files: resolve target %d boundary: %w", index, err)
-	}
-	return resolved, nil
 }
 
 type watch struct {
@@ -166,18 +152,12 @@ type watch struct {
 }
 
 func (w *watch) observe(pass reconcilePass) error {
-	w.stateMu.Lock()
-	if w.closedLocked() {
-		w.stateMu.Unlock()
-		return nil
-	}
 	paths := make(map[string]struct{})
 	next := make([]fingerprint, len(w.targets))
 	changedKeys := make([]string, 0, len(w.targets))
 	for index, candidate := range w.targets {
 		observed, err := fingerprintOf(candidate, w.roots)
 		if err != nil {
-			w.stateMu.Unlock()
 			return err
 		}
 		next[index] = observed.fingerprint
@@ -188,16 +168,13 @@ func (w *watch) observe(pass reconcilePass) error {
 			paths[path] = struct{}{}
 		}
 		if err := collectParentDirectories(paths, candidate.path, observed.physical, candidate.physicalBoundary); err != nil {
-			w.stateMu.Unlock()
 			return err
 		}
 	}
 	if err := w.replacePaths(paths); err != nil {
-		w.stateMu.Unlock()
 		return err
 	}
 	w.fingerprints = next
-	w.stateMu.Unlock()
 	if len(changedKeys) > 0 {
 		w.notify(changedKeys)
 	}

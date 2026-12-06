@@ -31,7 +31,7 @@ type ObservationChange struct {
 }
 
 type FileWatcher interface {
-	Watch(scopes []WatchScope, notify func(ObservationChange), report func(error)) (io.Closer, error)
+	Watch(scopes []WatchScope, notify func(ObservationChange), fail func(error)) (io.Closer, error)
 }
 
 type Watch struct {
@@ -49,7 +49,7 @@ func NewWatch(scope *Scope, watcher FileWatcher) (*Watch, error) {
 	return &Watch{scope: scope, watcher: watcher}, nil
 }
 
-func (w *Watch) Watch(scopes []WatchScope, notify func(ObservationChange), report func(error)) (io.Closer, error) {
+func (w *Watch) Watch(scopes []WatchScope, notify func(ObservationChange), fail func(error)) (io.Closer, error) {
 	total := 0
 	resolved := make([]WatchScope, 0, len(scopes))
 	for _, candidate := range scopes {
@@ -79,5 +79,5 @@ func (w *Watch) Watch(scopes []WatchScope, notify func(ObservationChange), repor
 		}
 		resolved = append(resolved, next)
 	}
-	return w.watcher.Watch(resolved, notify, report)
+	return w.watcher.Watch(resolved, notify, fail)
 }

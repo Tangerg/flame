@@ -38,7 +38,7 @@ func (a AuthoredWatcher) Watch(
 	scopes []workspaceapp.AuthoredScope,
 	resources []workspaceapp.AuthoredResource,
 	notify func(workspaceapp.AuthoredResource),
-	report func(error),
+	fail func(error),
 ) (io.Closer, error) {
 	targets := make([]fileobservation.Target, 0, 1+len(scopes)*2)
 	if slices.Contains(resources, workspaceapp.AuthoredHooks) {
@@ -59,11 +59,11 @@ func (a AuthoredWatcher) Watch(
 			}
 		}
 	}
-	hooks, err := fileobservation.Watch(targets, func([]string) { notify(workspaceapp.AuthoredHooks) }, report)
+	hooks, err := fileobservation.Watch(targets, func([]string) { notify(workspaceapp.AuthoredHooks) }, fail)
 	if err != nil {
 		return nil, err
 	}
-	skills, err := fileobservation.WatchChildFiles(a.skillTargets(scopes, resources), func() { notify(workspaceapp.AuthoredSkills) }, report)
+	skills, err := fileobservation.WatchChildFiles(a.skillTargets(scopes, resources), func() { notify(workspaceapp.AuthoredSkills) }, fail)
 	if err != nil {
 		return nil, errors.Join(err, hooks.Close())
 	}

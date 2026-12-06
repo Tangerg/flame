@@ -1,6 +1,7 @@
 import {
   JSONRPC_VERSION,
   OperationFailure,
+  RpcConnectionError,
   RpcError,
   asSessionId,
   createFlameClient,
@@ -488,6 +489,34 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       lifetime.abort();
       await churn;
     }
+  }, 30_000);
+
+  it("ends a file subscription when its workspace directory is replaced", async () => {
+    const root = join(fixture.root, "workspace-replaced-directory");
+    const replacement = join(fixture.root, "replacement-directory");
+    const original = join(fixture.root, "original-directory");
+    const path = "watched.txt";
+    const watchId = "replaced-directory";
+    await mkdir(root);
+    await mkdir(replacement);
+    await writeFile(join(root, path), "original\n");
+    await writeFile(join(replacement, path), "replacement\n");
+    const subscribe = () => watchRuntimeEvents(fixture.client, {
+      topics: ["files.changed"],
+      watches: [{ watchId, workspace: { path: root }, paths: [path] }],
+    });
+
+    const { events } = await subscribe();
+    await rename(root, original);
+    await rename(replacement, root);
+    await expect(within(events.next(), "replaced observation boundary"))
+      .rejects.toBeInstanceOf(RpcConnectionError);
+
+    const { events: reopened } = await subscribe();
+    await writeFile(join(root, path), "current\n");
+    await expect(observeRuntimeEvent(reopened, "change after reopening", (event) =>
+      event.type === "files.changed" && event.watchId === watchId ? event : undefined,
+    )).resolves.toMatchObject({ paths: [path] });
   }, 30_000);
 
   it("keeps file-change signals scoped and reconciles them through cold reads", async () => {

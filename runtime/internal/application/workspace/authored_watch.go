@@ -37,7 +37,7 @@ type AuthoredResourceWatcher interface {
 		scopes []AuthoredScope,
 		resources []AuthoredResource,
 		notify func(AuthoredResource),
-		report func(error),
+		fail func(error),
 	) (io.Closer, error)
 }
 
@@ -67,7 +67,7 @@ func (a *AuthoredWatch) Watch(
 	cwds []string,
 	resources []AuthoredResource,
 	notify func(AuthoredResource),
-	report func(error),
+	fail func(error),
 ) (io.Closer, error) {
 	resources, err := distinctAuthoredResources(resources)
 	if err != nil {
@@ -97,7 +97,7 @@ func (a *AuthoredWatch) Watch(
 		seen[scope] = struct{}{}
 		scopes = append(scopes, scope)
 	}
-	return a.watcher.Watch(scopes, resources, notify, report)
+	return a.watcher.Watch(scopes, resources, notify, fail)
 }
 
 func distinctAuthoredResources(resources []AuthoredResource) ([]AuthoredResource, error) {

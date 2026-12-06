@@ -17,6 +17,20 @@ type observationRoots struct {
 	closeErr   error
 }
 
+func resolveObservationBoundary(index int, boundary string) (string, error) {
+	if boundary == "" {
+		return "", nil
+	}
+	if !filepath.IsAbs(boundary) {
+		return "", fmt.Errorf("observation target %d boundary must be absolute", index)
+	}
+	resolved, err := filesystem.ResolvePath("", boundary)
+	if err != nil {
+		return "", fmt.Errorf("resolve observation target %d boundary: %w", index, err)
+	}
+	return resolved, nil
+}
+
 func openObservationRoots(boundaries []string) (_ *observationRoots, err error) {
 	roots := &observationRoots{byBoundary: make(map[string]*os.Root)}
 	defer func() {
@@ -110,10 +124,7 @@ func (r *observationRoots) access(boundary, physical string) (observedName, bool
 			return observedName{}, false, fmt.Errorf("inspect pinned observation boundary %q: %w", boundary, err)
 		}
 		if !os.SameFile(named, pinned) {
-			// Reconciliation must not mix a new pathname with the old directory
-			// handle. Report the lost binding before a retry can pin its successor.
-			r.byBoundary[boundary] = nil
-			return observedName{}, false, errors.Join(fmt.Errorf("observation boundary %q was replaced", boundary), root.Close())
+			return observedName{}, false, fmt.Errorf("observation boundary %q was replaced", boundary)
 		}
 	}
 	if root == nil {
