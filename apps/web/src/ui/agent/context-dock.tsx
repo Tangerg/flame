@@ -337,7 +337,7 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
   }, [visible]);
   useLayoutEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || root.hidden) return;
     const reflect = () => {
       keepActiveDockTabInsideFade(root);
       reflectDockTabOverflow(root);
@@ -395,7 +395,13 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
     action();
   };
   return (
-    <div ref={rootRef} tabIndex={-1} className="agent-dock-tabs">
+    // Keep the focus recovery owner while closing the last tab reveals the directory.
+    <div
+      ref={rootRef}
+      tabIndex={-1}
+      hidden={tabs.length === 0}
+      className={tabs.length ? "agent-dock-tabs" : undefined}
+    >
       <span role="status" aria-live="polite" className="sr-only">
         {announcement}
       </span>

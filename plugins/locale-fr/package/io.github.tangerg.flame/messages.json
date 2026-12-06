@@ -155,7 +155,7 @@
   "chat.error.retry": "Réessayer",
   "chat.jumpToBottom": "Aller en bas",
   "dock.action.browse": "Parcourir les panneaux",
-  "dock.catalog.title": "Ouvrir un panneau",
+  "dock.catalog.title": "Liste des panneaux",
   "dock.picker.placeholder": "Rechercher un panneau…",
   "dock.picker.empty": "Aucun panneau trouvé",
   "dock.action.hide": "Masquer l’espace de droite",

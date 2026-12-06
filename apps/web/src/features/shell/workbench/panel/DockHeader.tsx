@@ -1,7 +1,8 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type RefObject } from "react";
-import { IconButton } from "@flame/ui";
+import { IconButton, vocab } from "@flame/ui";
+import { type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { iconGlyph } from "@/ui/icons/index";
 import { ReturnButton } from "@/features/shell/workbench/panel/ReturnButton";
 import { CatalogPicker, type CatalogPickerGroup } from "@/ui/index";
@@ -20,6 +21,15 @@ import {
 import { type ContextDockDestinationGroup } from "@/features/workspace/public/contextDockCatalog";
 import { useT, labelText } from "@/lib/i18n/index";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
+
+const styles = stylex.create({
+  catalogTitle: {
+    flex: 1,
+    minWidth: 0,
+    paddingInlineStart: "var(--dock-tab-inset)",
+    fontWeight: weight.medium,
+  },
+});
 
 function useDockCatalogGroups(
   groups: ContextDockDestinationGroup[],
@@ -129,11 +139,13 @@ export function DockCatalogPage({
 }
 
 export function DockHeader({
+  activeViewId,
   tabs,
   groups,
   openViewIds,
   returnAction,
 }: {
+  activeViewId: string;
   tabs: AgentDockTab[];
   groups: ContextDockDestinationGroup[];
   openViewIds: ReadonlySet<string>;
@@ -143,13 +155,20 @@ export function DockHeader({
 
   const t = useT();
   const pickerRef = useRef<HTMLButtonElement>(null);
+  const expandRef = useRef<HTMLButtonElement>(null);
+  const showingCatalog = activeViewId === WORKSPACE_DOCK_CATALOG;
   return (
     <AgentSurfaceHeader divider={false}>
       {returnAction && <ReturnButton label={returnAction.label} onReturn={returnAction.onReturn} />}
+      {showingCatalog && (
+        <span aria-hidden="true" {...stylex.props(styles.catalogTitle, vocab.truncate, typeStep.uiMd)}>
+          {t("dock.catalog.title")}
+        </span>
+      )}
       <AgentDockTabs
-        tabs={tabs}
+        tabs={showingCatalog ? [] : tabs}
         ariaLabel={t("dock.tabs.label")}
-        fallbackFocus={pickerRef}
+        fallbackFocus={expandRef}
         reorder={{
           onMove: (id, toIndex) => {
             const result = workspaceAccess.navigation.reorderDockView(id, toIndex);
@@ -161,14 +180,17 @@ export function DockHeader({
           moveRightLabel: t("dock.tabs.moveRight"),
         }}
       />
-      <WorkspaceViewPicker
-        triggerRef={pickerRef}
-        groups={groups}
-        openViewIds={openViewIds}
-        activeViewId={tabs.find((tab) => tab.active)?.id ?? WORKSPACE_DOCK_CATALOG}
-        onSelect={openWorkspaceViewInDock.bind(null, workspaceAccess)}
-      />
+      {!showingCatalog && (
+        <WorkspaceViewPicker
+          triggerRef={pickerRef}
+          groups={groups}
+          openViewIds={openViewIds}
+          activeViewId={activeViewId}
+          onSelect={openWorkspaceViewInDock.bind(null, workspaceAccess)}
+        />
+      )}
       <IconButton
+        ref={expandRef}
         icon={iconGlyph("maximize")}
         size="sm"
         aria-label={t("dock.action.expand")}

@@ -257,8 +257,10 @@ export function ChatPanel({ ref }: Props) {
     phase !== "unavailable" &&
     isInstalledViewId(id);
   const panelTitle = (id: string) =>
-    viewTitle(id) ??
-    t(isViewLoading(id) ? "packages.module.loading" : "workspace.view.unavailable.title");
+    id === WORKSPACE_DOCK_CATALOG
+      ? t(CATALOG_VIEW_TITLE)
+      : (viewTitle(id) ??
+        t(isViewLoading(id) ? "packages.module.loading" : "workspace.view.unavailable.title"));
 
   const dockTabs = useDockTabs(ownedDockViewIds, viewsById, panelTitle, dock.activeViewId);
   const panelSizes =
@@ -283,11 +285,7 @@ export function ChatPanel({ ref }: Props) {
           {fullPaneViewId !== null && (
             <FullPaneHeader
               viewId={fullPaneViewId}
-              title={
-                fullPaneViewId === WORKSPACE_DOCK_CATALOG
-                  ? t(CATALOG_VIEW_TITLE)
-                  : panelTitle(fullPaneViewId)
-              }
+              title={panelTitle(fullPaneViewId)}
               dockAvailable={
                 hasDockOwner &&
                 dockAvailable &&
@@ -352,17 +350,17 @@ export function ChatPanel({ ref }: Props) {
                         ? { role: "presentation" }
                         : {
                             tabIndex: -1,
-                            "aria-label":
-                              dock.activeViewId && dock.activeViewId !== WORKSPACE_DOCK_CATALOG
-                                ? panelTitle(dock.activeViewId)
-                                : t("dock.tabs.label"),
+                            "aria-label": dock.activeViewId
+                              ? panelTitle(dock.activeViewId)
+                              : t("dock.tabs.label"),
                           })}
                       data-focus-inset=""
                       onKeyDown={onMaterialKeyDown}
                     >
-                      {dockChromeVisible && (
+                      {dockChromeVisible && presentedViewId !== null && (
                         <DockHeader
                           key={activeSessionId}
+                          activeViewId={presentedViewId}
                           tabs={dockTabs}
                           groups={catalog}
                           openViewIds={openViewIds}

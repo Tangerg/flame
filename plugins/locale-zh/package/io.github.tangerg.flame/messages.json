@@ -164,7 +164,7 @@
   "chat.error.retry": "重试",
   "chat.jumpToBottom": "跳到底部",
   "dock.action.browse": "浏览面板",
-  "dock.catalog.title": "打开一个面板",
+  "dock.catalog.title": "面板目录",
   "dock.picker.placeholder": "查找面板…",
   "dock.picker.empty": "没有匹配的面板",
   "dock.action.hide": "隐藏右侧工作区",

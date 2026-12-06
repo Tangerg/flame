@@ -162,7 +162,7 @@
   "chat.error.retry": "重試",
   "chat.jumpToBottom": "跳到底部",
   "dock.action.browse": "瀏覽面板",
-  "dock.catalog.title": "開啟一個面板",
+  "dock.catalog.title": "面板目錄",
   "dock.picker.placeholder": "尋找面板…",
   "dock.picker.empty": "找不到符合的面板",
   "dock.action.hide": "隱藏右側工作區",

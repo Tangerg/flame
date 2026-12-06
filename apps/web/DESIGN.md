@@ -456,10 +456,11 @@ full-width action opens a main view that stays full width until it is closed.
 The empty Dock presents a named panel directory with a persistent search field
 above its scrolling results. Opening it with the Dock button or shortcut focuses
 that search field. Escape clears the query, then returns to the opener when the
-field is empty. Groups stack at their natural height, with larger gaps between
-groups than between their options. Each row shows the
-panel name and marks open panels. Search also matches the panel's purpose.
-The directory and header picker share this layout and keyboard selection.
+field is empty. The directory has its own header title and lists open panels
+above the other groups. Panel tabs and the header picker appear while reading
+a panel. Both ways to browse use the same grouped list and keyboard selection.
+Groups have more space between them than between their options. Search matches
+the panel's name and purpose.
 Returning from inspection preserves the directory's query and search focus.
 Selecting a panel dismisses the picker and focuses the destination.
 Dismissing the picker without a selection returns focus to its trigger.

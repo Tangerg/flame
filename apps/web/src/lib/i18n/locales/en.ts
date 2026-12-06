@@ -180,7 +180,7 @@ export const en = {
   "chat.error.retry": "Retry",
   "chat.jumpToBottom": "Jump to bottom",
   "dock.action.browse": "Browse panels",
-  "dock.catalog.title": "Open a panel",
+  "dock.catalog.title": "Panel list",
   "dock.picker.placeholder": "Find a panel…",
   "dock.picker.empty": "No panels found",
   "dock.action.hide": "Hide right workspace",
