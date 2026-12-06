@@ -23,10 +23,21 @@ import { CODE_RENDERING, PIERRE_APPEARANCE } from "./pierreAppearance";
 
 const FILE_TARGET_LINE = "data-file-target-line";
 
-// A code block already sits on its frame's card and owns the caption's leading edge.
-const CODE_BLOCK_APPEARANCE = `${PIERRE_APPEARANCE}
-:host { --diffs-bg: transparent; background-color: transparent; }
+// Pierre's syntax theme also paints its host directly.
+const CODE_SURFACE = `${PIERRE_APPEARANCE}
+:host { --diffs-bg: transparent; background-color: transparent; }`;
+
+// A code block's source aligns with its caption.
+const CODE_BLOCK_APPEARANCE = `${CODE_SURFACE}
 [data-line] { padding-inline-start: 0; }`;
+
+// The pinned gutter covers source text when it scrolls horizontally.
+const FILE_APPEARANCE = `${CODE_SURFACE}
+:host { --diffs-fg-number-override: var(--color-text-muted); }
+[data-gutter] {
+  background-color: var(--color-bg);
+  background-image: var(--surface-texture, none);
+}`;
 
 const styles = stylex.create({
   // Let CodeBody scroll the full width of unwrapped source.
@@ -218,7 +229,7 @@ export function PierreFile({
       overflow: wrapped ? "wrap" : "scroll",
       disableFileHeader: true,
       disableLineNumbers: endLine === undefined,
-      unsafeCSS: isCodeBlock ? CODE_BLOCK_APPEARANCE : PIERRE_APPEARANCE,
+      unsafeCSS: isCodeBlock ? CODE_BLOCK_APPEARANCE : FILE_APPEARANCE,
       onPostRender: (node, _instance, phase) => {
         if (phase === "unmount") {
           codeScroll.current?.disconnect();
