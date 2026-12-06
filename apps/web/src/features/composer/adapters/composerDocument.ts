@@ -13,11 +13,8 @@ import {
   type SerializedTextNode,
   type Spread,
 } from "lexical";
-import {
-  DraftContent,
-  formatFileReference,
-  type DraftSegment,
-} from "@/features/composer/domain/draft";
+import { DraftContent, type DraftSegment } from "@/features/composer/domain/draft";
+import { formatWorkspaceFileMention } from "@/features/agent/public/fileRefs";
 
 type SerializedFileReference = Spread<
   { filePath: string; type: "file-reference"; version: 1 },
@@ -33,7 +30,7 @@ class FileReferenceNode extends TextNode {
     return new FileReferenceNode(node.__filePath, node.__key);
   }
   constructor(path: string, key?: NodeKey) {
-    super(formatFileReference(path), key);
+    super(formatWorkspaceFileMention(path), key);
     this.__filePath = path;
   }
   static override importJSON(value: SerializedFileReference) {

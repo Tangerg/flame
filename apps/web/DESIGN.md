@@ -518,6 +518,8 @@ has room. They reveal in place on hover or focus, with their hints aligned
 away from the text. The reply can then follow the bubble directly without an
 action row between them. Prompt paragraphs keep authored line breaks and use
 the bubble's available width before wrapping again.
+An explicit `@` file reference retains its authored text and is one inline
+control, even when the path wraps. It opens the full path in the file reader.
 
 Authorship shows where it changes, not on every turn. A conversation's role
 headings stay for assistive technology only, so a short exchange stays compact.

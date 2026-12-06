@@ -76,6 +76,8 @@ const FILE_EXT = new Set([
 ]);
 
 const FILE_PATH_CHARACTERS = String.raw`\p{L}\p{M}\p{N}._/-`;
+const NON_BARE_FILE_CHARACTER = new RegExp(String.raw`[^${FILE_PATH_CHARACTERS}]`, "u");
+const QUOTED_FILE_MENTION = /^@"((?:[^"\\]|\\["\\])+)"$/u;
 
 const TOKEN = new RegExp(
   String.raw`(?<![@${FILE_PATH_CHARACTERS}])([${FILE_PATH_CHARACTERS}]+)(?::(\d+))?(?::(\d+))?`,
@@ -106,6 +108,23 @@ function isFileRef(path: string): boolean {
   if (!HAS_LETTER.test(path)) return false;
   const segments = path.split("/").filter(Boolean);
   return ROOTED.test(path) || segments.length >= 3 || hasFileExtension(segments.at(-1) ?? "");
+}
+
+function isBareFileMention(path: string): boolean {
+  return !NON_BARE_FILE_CHARACTER.test(path) && isFileRef(path);
+}
+
+export function formatWorkspaceFileMention(path: string): string {
+  if (isBareFileMention(path)) return `@${path}`;
+  return `@"${path.replace(/["\\]/g, (char) => `\\${char}`)}"`;
+}
+
+export function parseWorkspaceFileMention(token: string): string | null {
+  const quoted = QUOTED_FILE_MENTION.exec(token);
+  if (quoted?.[0] === token) return quoted[1]!.replace(/\\(["\\])/g, "$1");
+  if (!token.startsWith("@")) return null;
+  const path = token.slice(1);
+  return isBareFileMention(path) ? path : null;
 }
 
 export function parseFileRefs(text: string): RefSegment[] {

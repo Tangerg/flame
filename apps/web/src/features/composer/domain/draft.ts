@@ -1,3 +1,5 @@
+import { formatWorkspaceFileMention } from "@/features/agent/public/fileRefs";
+
 export interface InputImage {
   readonly mime: string;
   readonly data: string;
@@ -42,12 +44,6 @@ export function parseComposerSlashCommand(value: string): ComposerSlashCommand |
   return { command: text.slice(0, separator), args: text.slice(separator + 1) };
 }
 
-// Quoting keeps a path with whitespace inside one prompt token.
-export function formatFileReference(path: string): string {
-  if (!/\s/.test(path) && !path.startsWith('"')) return `@${path}`;
-  return `@"${path.replace(/["\\]/g, (char) => `\\${char}`)}"`;
-}
-
 export type DraftSegment =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "file"; readonly path: string };
@@ -60,7 +56,7 @@ export class DraftContent {
   private constructor(readonly segments: readonly DraftSegment[]) {
     this.text = segments
       .map((segment) =>
-        segment.kind === "text" ? segment.text : formatFileReference(segment.path),
+        segment.kind === "text" ? segment.text : formatWorkspaceFileMention(segment.path),
       )
       .join("");
   }

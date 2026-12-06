@@ -5,7 +5,7 @@ import type {
   ComposerAttachment,
   ComposerDraftReference,
 } from "@/features/composer/public/attachments";
-import { formatFileReference } from "@/features/composer/domain/draft";
+import { formatWorkspaceFileMention } from "@/features/agent/public/fileRefs";
 import { ComposerAttachments, draftImageNames } from "@/features/composer/ui/ComposerAttachments";
 import {
   COMPUTER_IMAGE_SAMPLES,
@@ -64,7 +64,9 @@ export function AttachmentsExample({ variant, locale, observe }: LabExampleProps
   const input = useRef<HTMLTextAreaElement>(null);
   const [value, setValue] = useState(() => {
     const draft = localize(messages.samples.attachmentDraft, locale);
-    return scenario.id === "reference" ? `${draft} ${formatFileReference(LONG_REFERENCE)}` : draft;
+    return scenario.id === "reference"
+      ? `${draft} ${formatWorkspaceFileMention(LONG_REFERENCE)}`
+      : draft;
   });
   const [parts, setParts] = useState(() => initialParts(scenario.id));
   const changeValue = (next: string) => {
