@@ -931,7 +931,7 @@
   "packages.empty": "Keine Runtime-Pakete installiert",
   "packages.filter.label": "Installierte Pakete suchen…",
   "packages.filter.clear": "Filter für installierte Pakete löschen",
-  "packages.filter.empty": "Kein installiertes Paket passt zu „{{query}}“.",
+  "packages.filter.empty": "Keine passenden installierten Plugins gefunden.",
   "packages.configure": "Konfigurieren",
   "packages.disabled": "Deaktiviert",
   "packages.disable": "Deaktivieren",

@@ -1,7 +1,8 @@
 import { useInstalledPlugins } from "@/features/plugins/context";
 import { pluginContract } from "@flame/runtime-client";
-import { use, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { use, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
+import { ArrowUpRight, Settings } from "@flame/icons/react";
 import {
   type PluginClientComponent,
   type PluginDiagnostic,
@@ -27,6 +28,7 @@ import {
   Facts,
   FilterBar,
   FormField,
+  IconButton,
   isImeKey,
   Metadata,
   ModalDialog,
@@ -36,7 +38,6 @@ import {
   RecordSummary,
   SearchField,
   TextField,
-  Toolbar,
   SystemMessage,
   TextEditorDialog,
   useContentVisible,
@@ -73,12 +74,17 @@ const styles = stylex.create({
     paddingInline: rowInset.inline,
     paddingBlockEnd: space.s3,
   },
-  filterFeedback: {
+  installedList: { "--disclosure-row-padding": space.s1_5 },
+  actions: {
     display: "grid",
-    justifyItems: "start",
-    gap: space.s2,
-    minWidth: 0,
+    gridTemplateColumns: "repeat(3, var(--control-height-md))",
+    gridTemplateAreas: '"open configure more"',
+    alignItems: "center",
+    gap: layout.controlGap,
   },
+  openView: { gridArea: "open" },
+  configure: { gridArea: "configure" },
+  more: { gridArea: "more" },
 });
 
 // The dialog presents the identity captured when the edit opened, so a live
@@ -186,10 +192,9 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   if (attention?.key === REQUIRE_ISOLATION_FIELD && installIntent !== "field")
     setInstallIntent("field");
   const catalogTitle = useRef<HTMLSpanElement>(null);
-  const filterInput = useRef<HTMLInputElement>(null);
+  const catalogTitleId = useId();
   const [filter, setFilter] = useState("");
-  const query = filter.trim();
-  const needle = query.toLowerCase();
+  const needle = filter.trim().toLowerCase();
   const catalogLabel = t("packages.installedTitle");
   const filterLabel = t("packages.filter.label");
   const retained = catalog.data !== undefined && catalog.data.length > 0;
@@ -231,7 +236,7 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
     <>
       <PanelSection
         title={
-          <span ref={catalogTitle} tabIndex={-1}>
+          <span id={catalogTitleId} ref={catalogTitle} tabIndex={-1}>
             {catalogLabel}
           </span>
         }
@@ -243,7 +248,6 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
               search={
                 retained && operations && (
                   <SearchField
-                    ref={filterInput}
                     size="sm"
                     aria-label={filterLabel}
                     placeholder={filterLabel}
@@ -295,28 +299,16 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
               const hasMatches = entries.some(({ visible }) => visible);
               return (
                 <>
-                  <div
-                    className={
-                      hasMatches ? "sr-only" : stylex.props(styles.filterFeedback).className
-                    }
+                  <Metadata role="status" className={hasMatches ? "sr-only" : undefined}>
+                    {!hasMatches && t("packages.filter.empty")}
+                  </Metadata>
+                  <RecordGroup
+                    role="list"
+                    aria-labelledby={catalogTitleId}
+                    variant="list"
+                    className={stylex.props(styles.installedList).className}
+                    hidden={!hasMatches}
                   >
-                    <Metadata role="status">
-                      {!hasMatches && t("packages.filter.empty", { query })}
-                    </Metadata>
-                    {!hasMatches && (
-                      <Button
-                        size="sm"
-                        variant="soft"
-                        onClick={() => {
-                          setFilter("");
-                          filterInput.current?.focus();
-                        }}
-                      >
-                        {t("packages.filter.clear")}
-                      </Button>
-                    )}
-                  </div>
-                  <RecordGroup variant="list" hidden={!hasMatches}>
                     {entries.map(({ installation, name, onOpen, visible }) => (
                       <ContentVisibility key={installation.id} visible={visible}>
                         <PackageRow
@@ -551,7 +543,7 @@ function PackageRow({
     ...(!edit && error ? [error] : []),
   ];
   return (
-    <div hidden={hidden}>
+    <div role="listitem" hidden={hidden}>
       <Disclosure
         triggerRef={triggerRef}
         variant="row"
@@ -573,22 +565,22 @@ function PackageRow({
             : undefined
         }
         actions={
-          <Toolbar label={actionsLabel}>
+          <div role="group" aria-label={actionsLabel} {...stylex.props(styles.actions)}>
             {onOpen && (
-              <Button
-                variant="ghost"
-                size="sm"
+              <IconButton
+                icon={ArrowUpRight}
+                title={t("packages.openView")}
+                styles={styles.openView}
                 aria-label={packageActionLabel(t, t("packages.openView"), identity)}
                 onClick={(event) => onOpen(event.currentTarget)}
-              >
-                {t("packages.openView")}
-              </Button>
+              />
             )}
             {configurable && (
-              <Button
+              <IconButton
                 ref={configureTrigger}
-                variant="soft"
-                size="sm"
+                icon={Settings}
+                title={configureLabel}
+                styles={styles.configure}
                 aria-label={packageActionLabel(t, configureLabel, identity)}
                 disabled={busy}
                 onClick={() => {
@@ -599,71 +591,71 @@ function PackageRow({
                     draft: packageConfigurationEdit(installation),
                   });
                 }}
-              >
-                {configureLabel}
-              </Button>
+              />
             )}
-            <ActionMenu
-              label={packageActionLabel(t, actionsLabel, identity)}
-              disabled={busy}
-              items={[
-                {
-                  label: t(enablementLabel),
-                  onSelect: () =>
-                    void run(t(enablementLabel), () =>
-                      operations.setEnablement({
-                        installationId: installation.id,
-                        enabled: !enabled,
-                      }),
-                    ),
-                },
-                {
-                  label: t("packages.stage"),
-                  onSelect: () => {
-                    reset();
-                    setEdit({
-                      type: "stage",
-                      target: { installationId: installation.id },
-                      ...identity,
-                      value: installation.source,
-                    });
+            <div {...stylex.props(styles.more)}>
+              <ActionMenu
+                label={packageActionLabel(t, actionsLabel, identity)}
+                disabled={busy}
+                items={[
+                  {
+                    label: t(enablementLabel),
+                    onSelect: () =>
+                      void run(t(enablementLabel), () =>
+                        operations.setEnablement({
+                          installationId: installation.id,
+                          enabled: !enabled,
+                        }),
+                      ),
                   },
-                },
-                ...(staged
-                  ? [
-                      {
-                        label: t("packages.select"),
-                        onSelect: () =>
-                          void run(t("packages.select"), () =>
-                            operations.select({
-                              installationId: installation.id,
-                              digest: staged.digest,
-                            }),
-                          ),
-                      },
-                    ]
-                  : []),
-                {
-                  label: t("packages.releaseTracking"),
-                  onSelect: () => {
-                    reset();
-                    setEdit({
-                      type: "tracking",
-                      target: request,
-                      ...identity,
-                      value: followCatalog ?? "",
-                    });
+                  {
+                    label: t("packages.stage"),
+                    onSelect: () => {
+                      reset();
+                      setEdit({
+                        type: "stage",
+                        target: { installationId: installation.id },
+                        ...identity,
+                        value: installation.source,
+                      });
+                    },
                   },
-                },
-                {
-                  label: t("packages.uninstall"),
-                  tone: "negative",
-                  onSelect: () =>
-                    void run(t("packages.uninstall"), () => operations.uninstall(installation.id)),
-                },
-              ]}
-            />
-          </Toolbar>
+                  ...(staged
+                    ? [
+                        {
+                          label: t("packages.select"),
+                          onSelect: () =>
+                            void run(t("packages.select"), () =>
+                              operations.select({
+                                installationId: installation.id,
+                                digest: staged.digest,
+                              }),
+                            ),
+                        },
+                      ]
+                    : []),
+                  {
+                    label: t("packages.releaseTracking"),
+                    onSelect: () => {
+                      reset();
+                      setEdit({
+                        type: "tracking",
+                        target: request,
+                        ...identity,
+                        value: followCatalog ?? "",
+                      });
+                    },
+                  },
+                  {
+                    label: t("packages.uninstall"),
+                    tone: "negative",
+                    onSelect: () =>
+                      void run(t("packages.uninstall"), () => operations.uninstall(installation.id)),
+                  },
+                ]}
+              />
+            </div>
+          </div>
         }
       >
         {description && <Metadata>{description}</Metadata>}

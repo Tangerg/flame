@@ -993,7 +993,7 @@ export const en = {
   "packages.empty": "No Runtime packages installed",
   "packages.filter.label": "Find installed packages…",
   "packages.filter.clear": "Clear installed package filter",
-  "packages.filter.empty": "No installed packages match “{{query}}”.",
+  "packages.filter.empty": "No matching installed plugins.",
   "packages.configure": "Configure",
   "packages.disabled": "Disabled",
   "packages.disable": "Disable",

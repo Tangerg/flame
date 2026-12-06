@@ -22,7 +22,7 @@ const styles = stylex.create({
   },
   row: {
     paddingInline: rowInset.inline,
-    paddingBlock: space.s3,
+    paddingBlock: `var(--disclosure-row-padding, ${space.s3})`,
   },
   // Bleed toward the outer list edges while leaving room beside row actions.
   rowTrigger: {

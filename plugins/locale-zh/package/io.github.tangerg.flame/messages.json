@@ -904,7 +904,7 @@
   "packages.empty": "尚未安装 Runtime 插件",
   "packages.filter.label": "查找已安装的插件…",
   "packages.filter.clear": "清除已安装插件筛选",
-  "packages.filter.empty": "没有与“{{query}}”匹配的已安装插件。",
+  "packages.filter.empty": "没有匹配的已安装插件。",
   "packages.configure": "配置",
   "packages.disabled": "已停用",
   "packages.disable": "禁用",

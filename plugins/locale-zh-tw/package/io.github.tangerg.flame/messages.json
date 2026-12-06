@@ -904,7 +904,7 @@
   "packages.empty": "尚未安裝 Runtime 外掛",
   "packages.filter.label": "搜尋已安裝的外掛…",
   "packages.filter.clear": "清除已安裝外掛篩選",
-  "packages.filter.empty": "沒有與「{{query}}」相符的已安裝外掛。",
+  "packages.filter.empty": "沒有符合的已安裝外掛。",
   "packages.configure": "設定",
   "packages.disabled": "已停用",
   "packages.disable": "停用",

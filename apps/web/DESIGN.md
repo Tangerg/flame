@@ -345,8 +345,10 @@ beneath them. Refused edits keep their input and focus the field that needs
 correction if the person is still at the submission. The installed plugin list
 keeps its search and install action visible while the rows scroll. Each row
 shows the name, release version, and enablement, with a leading disclosure and
-trailing actions. The expanded row shows its package description, if
-available, and release information. The full source, digest, and manifest open
+trailing actions in consistent positions. Open and Configure use named icons
+with tooltips. A search with no matches uses the search field's clear action.
+The expanded row shows the package description when available, together with
+release information. The full source, digest, and manifest open
 from a second disclosure so the list stays scannable. The package installation
 receipt leads back to the exact installed row. It keeps the current filter when
 that row already matches and reveals the row when review needs a new query.

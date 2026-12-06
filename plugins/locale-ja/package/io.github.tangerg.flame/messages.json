@@ -904,7 +904,7 @@
   "packages.empty": "Runtime パッケージはありません",
   "packages.filter.label": "インストール済みパッケージを検索…",
   "packages.filter.clear": "インストール済みパッケージの絞り込みをクリア",
-  "packages.filter.empty": "「{{query}}」に一致するインストール済みパッケージはありません。",
+  "packages.filter.empty": "一致するインストール済みプラグインはありません。",
   "packages.configure": "設定",
   "packages.disabled": "無効",
   "packages.disable": "無効化",

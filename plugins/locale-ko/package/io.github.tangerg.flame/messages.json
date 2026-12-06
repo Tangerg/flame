@@ -904,7 +904,7 @@
   "packages.empty": "설치된 Runtime 패키지가 없습니다",
   "packages.filter.label": "설치된 패키지 검색…",
   "packages.filter.clear": "설치된 패키지 필터 지우기",
-  "packages.filter.empty": "“{{query}}”와(과) 일치하는 설치된 패키지가 없습니다.",
+  "packages.filter.empty": "일치하는 설치된 플러그인이 없습니다.",
   "packages.configure": "구성",
   "packages.disabled": "비활성화됨",
   "packages.disable": "비활성화",

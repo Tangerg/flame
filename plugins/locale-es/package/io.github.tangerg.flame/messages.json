@@ -958,7 +958,7 @@
   "packages.empty": "No hay paquetes Runtime instalados",
   "packages.filter.label": "Buscar paquetes instalados…",
   "packages.filter.clear": "Borrar el filtro de paquetes instalados",
-  "packages.filter.empty": "Ningún paquete instalado coincide con «{{query}}».",
+  "packages.filter.empty": "No hay plugins instalados que coincidan.",
   "packages.configure": "Configurar",
   "packages.disabled": "Desactivada",
   "packages.disable": "Desactivar",
