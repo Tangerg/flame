@@ -11,14 +11,13 @@ import (
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	"github.com/spf13/viper"
 )
 
 const maximumRuntimeConfigBytes int64 = 256 << 10
 
 func Load(configDirectories []string) (Settings, error) {
-	v := viper.NewWithOptions(viper.ExperimentalBindStruct())
+	v := viper.New()
 	v.SetConfigType("yaml")
 
 	v.SetDefault("server.listen", localruntime.DefaultListenAddress)
@@ -26,9 +25,14 @@ func Load(configDirectories []string) (Settings, error) {
 	v.SetDefault("toolResultOffload.enabled", true)
 	v.SetDefault("toolResultOffload.threshold", defaultToolResultOffloadThreshold)
 
-	v.SetEnvPrefix(environmentPrefix.String())
+	v.SetEnvPrefix("FLAME")
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
-	v.AutomaticEnv()
+	for _, key := range []string{
+		"server.listen", "server.noLocalToken", "server.localTokenPath", "server.corsOrigins", "server.webDirectory",
+		"sandbox.shell", "sandbox.readOnlyPaths", "toolResultOffload.enabled", "toolResultOffload.threshold",
+	} {
+		v.MustBindEnv(key)
+	}
 
 	configPath, content, err := readConfigFile(configDirectories)
 	if err != nil {
@@ -45,43 +49,22 @@ func Load(configDirectories []string) (Settings, error) {
 		return Settings{}, err
 	}
 
-	if source.Provider == "" {
-		return Settings{}, errors.New("config: provider is required — set `provider:` in config/config.yaml or FLAME_PROVIDER (see providers.list for the supported set)")
+	settings := Settings{
+		SandboxShell:         source.Sandbox.Shell,
+		SandboxReadOnlyPaths: source.Sandbox.ReadOnlyPaths,
+		Server:               source.Server,
 	}
-	if source.Model == "" {
-		return Settings{}, errors.New("config: model is required — set `model:` in config/config.yaml or FLAME_MODEL; names never infer a model")
-	}
-	selection, err := flamemodel.New(source.Provider, source.Model)
-	if err != nil {
-		return Settings{}, fmt.Errorf("config: model selection: %w", err)
+	if err := source.configureModels(&settings); err != nil {
+		return Settings{}, err
 	}
 
-	// Viper applies FLAME_APIKEY over yaml `apiKey`; recover that source here so
-	// later composition cannot mistake a process-scoped secret for durable input.
-	apiKey := fileAPIKey(source.APIKey)
-	if environmentKey := apiKeyEnvironment.Value(); environmentKey != "" {
-		apiKey = environmentAPIKey(environmentKey)
-	}
-
-	var offloadThreshold *int
 	if source.ToolResultOffload.Enabled {
 		if source.ToolResultOffload.Threshold <= 0 {
 			return Settings{}, errors.New("config: toolResultOffload.threshold must be positive; use toolResultOffload.enabled: false to disable eviction")
 		}
-		offloadThreshold = &source.ToolResultOffload.Threshold
+		settings.ToolResultOffloadThreshold = &source.ToolResultOffload.Threshold
 	}
-
-	return Settings{
-		DefaultSelection: selection,
-		APIKey:           apiKey,
-		BaseURL:          source.BaseURL,
-		UtilityModel:     source.UtilityModel,
-
-		ToolResultOffloadThreshold: offloadThreshold,
-		SandboxShell:               source.Sandbox.Shell,
-		SandboxReadOnlyPaths:       source.Sandbox.ReadOnlyPaths,
-		Server:                     source.Server,
-	}, nil
+	return settings, nil
 }
 
 func readConfigFile(configDirectories []string) (string, []byte, error) {

@@ -95,14 +95,8 @@ func prepareInstance(ctx context.Context, cfg InstanceConfig) (_ assemblyConfig,
 		}
 	}()
 
-	assembly, err := composeConfig(settings, stores, buildID, deployment, preset)
-	if err != nil {
-		return assemblyConfig{}, config.Settings{}, err
-	}
-	if err := seedConfiguredProvider(ctx, stores.Providers, settings); err != nil {
-		return assemblyConfig{}, config.Settings{}, err
-	}
-	if err := seedUtilityRole(ctx, stores.UtilityRole, settings); err != nil {
+	assembly := composeConfig(settings, stores, buildID, deployment, preset)
+	if err := seedModelSettings(ctx, stores, settings); err != nil {
 		return assemblyConfig{}, config.Settings{}, err
 	}
 	processRunner, err := managed.NewDaemon(deployment.RunnerExecutable(), filepath.Join(cfg.DataDirectory, "runner"), runnerStartTimeout)

@@ -127,6 +127,10 @@ func (p Provider) Format(state fmt.State, _ rune) {
 }
 
 func New(id string) (Provider, error) {
+	return NewConfigured(id, APIKey{}, BaseURL{})
+}
+
+func NewConfigured(id string, key APIKey, baseURL BaseURL) (Provider, error) {
 	if strings.TrimSpace(id) == "" {
 		return Provider{}, errIDRequired
 	}
@@ -134,7 +138,7 @@ func New(id string) (Provider, error) {
 	if err != nil {
 		return Provider{}, fmt.Errorf("%w: %w", errIDInvalid, err)
 	}
-	return Provider{id: identity}, nil
+	return Provider{id: identity, credential: storedCredential(key), baseURL: baseURL}, nil
 }
 
 func (p Provider) ID() string { return p.id.String() }
@@ -149,14 +153,6 @@ func (p Provider) Credential() (Credential, bool) {
 
 func (p Provider) APIKey() (APIKey, bool) {
 	return p.credential.APIKey()
-}
-
-func (p Provider) WithEnvironmentFallback(key APIKey) Provider {
-	if p.credential.Configured() || !key.Present() {
-		return p
-	}
-	p.credential = environmentCredential(key)
-	return p
 }
 
 type changeKind uint8

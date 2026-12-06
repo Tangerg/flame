@@ -24,26 +24,24 @@ func scanProvider(row scanRow) (provider.Provider, error) {
 	if err := row.Scan(&id, &rawAPIKey, &rawBaseURL); err != nil {
 		return provider.Provider{}, err
 	}
-	entry, err := provider.New(id)
-	if err != nil {
-		return provider.Provider{}, fmt.Errorf("decode identity: %w", err)
-	}
-	patch := provider.Patch{}
+	var (
+		key     provider.APIKey
+		baseURL provider.BaseURL
+		err     error
+	)
 	if rawAPIKey.Valid {
-		key, keyErr := provider.NewAPIKey(rawAPIKey.String)
-		if keyErr != nil {
-			return provider.Provider{}, fmt.Errorf("decode credential: %w", keyErr)
+		key, err = provider.NewAPIKey(rawAPIKey.String)
+		if err != nil {
+			return provider.Provider{}, fmt.Errorf("decode credential: %w", err)
 		}
-		patch.APIKey = provider.Set(key)
 	}
 	if rawBaseURL.Valid {
-		baseURL, baseURLErr := provider.NewBaseURL(rawBaseURL.String)
-		if baseURLErr != nil {
-			return provider.Provider{}, fmt.Errorf("decode base URL: %w", baseURLErr)
+		baseURL, err = provider.NewBaseURL(rawBaseURL.String)
+		if err != nil {
+			return provider.Provider{}, fmt.Errorf("decode base URL: %w", err)
 		}
-		patch.BaseURL = provider.Set(baseURL)
 	}
-	entry, err = entry.Apply(patch)
+	entry, err := provider.NewConfigured(id, key, baseURL)
 	if err != nil {
 		return provider.Provider{}, fmt.Errorf("decode provider: %w", err)
 	}
@@ -93,6 +91,17 @@ func storedProviderValues(entry provider.Provider) (apiKey, baseURL any) {
 		baseURL = endpoint.String()
 	}
 	return apiKey, baseURL
+}
+
+func (p *ProviderStore) Seed(ctx context.Context, entry provider.Provider) error {
+	return p.db.write(ctx, func(tx context.Context) error {
+		apiKey, baseURL := storedProviderValues(entry)
+		_, err := p.db.connection(tx).ExecContext(tx, `INSERT INTO providers (id, api_key, base_url) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING`, entry.ID(), apiKey, baseURL)
+		if err != nil {
+			return fmt.Errorf("sqlite: seed provider: %w", err)
+		}
+		return nil
+	})
 }
 
 func (p *ProviderStore) Update(ctx context.Context, id string, patch provider.Patch, validate func(provider.Provider) error) (provider.Provider, error) {

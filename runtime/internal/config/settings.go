@@ -1,51 +1,10 @@
 package config
 
 import (
-	"fmt"
-
-	"github.com/Tangerg/flame/runtime/internal/domain/secret"
+	"github.com/Tangerg/flame/runtime/internal/domain/integration/provider"
+	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
-
-type apiKeySource uint8
-
-const (
-	apiKeyFromFile apiKeySource = iota + 1
-	apiKeyFromEnvironment
-)
-
-type APIKeyInput struct {
-	value  string
-	source apiKeySource
-}
-
-func fileAPIKey(value string) APIKeyInput {
-	if value == "" {
-		return APIKeyInput{}
-	}
-	return APIKeyInput{value: value, source: apiKeyFromFile}
-}
-
-func environmentAPIKey(value string) APIKeyInput {
-	if value == "" {
-		return APIKeyInput{}
-	}
-	return APIKeyInput{value: value, source: apiKeyFromEnvironment}
-}
-
-func (k APIKeyInput) Present() bool { return k.value != "" }
-
-func (k APIKeyInput) Format(state fmt.State, _ rune) {
-	_, _ = state.Write([]byte(secret.Redacted))
-}
-
-func (k APIKeyInput) FileValue() (string, bool) {
-	return k.value, k.Present() && k.source == apiKeyFromFile
-}
-
-func (k APIKeyInput) EnvironmentValue() (string, bool) {
-	return k.value, k.Present() && k.source == apiKeyFromEnvironment
-}
 
 type Server struct {
 	Listen         string
@@ -56,10 +15,10 @@ type Server struct {
 }
 
 type Settings struct {
-	DefaultSelection flamemodel.Selection
-	APIKey           APIKeyInput
-	BaseURL          string
-	UtilityModel     string
+	DefaultSelection      flamemodel.Selection
+	ProviderSeeds         []provider.Provider
+	EnvironmentCredential provider.EnvironmentCredential
+	UtilityRole           modelref.Role
 
 	ToolResultOffloadThreshold *int
 

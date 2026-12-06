@@ -12,30 +12,22 @@ import (
 var errRegistryIdentityMismatch = errors.New("model: stored provider identity does not match lookup identity")
 
 type environmentRegistry struct {
-	inner    models.ProviderRegistry
-	fallback provider.Provider
+	inner      models.ProviderRegistry
+	credential provider.EnvironmentCredential
 }
 
-func WithEnvironmentProvider(inner models.ProviderRegistry, fallback provider.Provider) models.ProviderRegistry {
-	if _, present := fallback.Credential(); !present {
+func WithEnvironmentCredential(inner models.ProviderRegistry, credential provider.EnvironmentCredential) models.ProviderRegistry {
+	if !credential.Present() {
 		return inner
 	}
-	return &environmentRegistry{inner: inner, fallback: fallback}
-}
-
-func (e *environmentRegistry) overlay(entry provider.Provider) provider.Provider {
-	if entry.ID() == e.fallback.ID() {
-		key, _ := e.fallback.APIKey()
-		return entry.WithEnvironmentFallback(key)
-	}
-	return entry
+	return &environmentRegistry{inner: inner, credential: credential}
 }
 
 func (e *environmentRegistry) addressed(entry provider.Provider, id string) (provider.Provider, error) {
 	if entry.ID() != id {
 		return provider.Provider{}, fmt.Errorf("%w: got %q for %q", errRegistryIdentityMismatch, entry.ID(), id)
 	}
-	return e.overlay(entry), nil
+	return e.credential.Apply(entry), nil
 }
 
 func (e *environmentRegistry) Get(ctx context.Context, id string) (provider.Provider, bool, error) {
@@ -44,8 +36,8 @@ func (e *environmentRegistry) Get(ctx context.Context, id string) (provider.Prov
 		return provider.Provider{}, false, err
 	}
 	if !found {
-		if id == e.fallback.ID() {
-			return e.fallback, true, nil
+		if id == e.credential.ID() {
+			return e.credential.DefaultProvider(), true, nil
 		}
 		return provider.Provider{}, false, nil
 	}
@@ -59,12 +51,12 @@ func (e *environmentRegistry) List(ctx context.Context) ([]provider.Provider, er
 		return nil, err
 	}
 	for i, entry := range stored {
-		if entry.ID() == e.fallback.ID() {
-			stored[i] = e.overlay(entry)
+		if entry.ID() == e.credential.ID() {
+			stored[i] = e.credential.Apply(entry)
 			return stored, nil
 		}
 	}
-	return append(stored, e.fallback), nil
+	return append(stored, e.credential.DefaultProvider()), nil
 }
 
 func (e *environmentRegistry) Update(ctx context.Context, id string, patch provider.Patch, validate func(provider.Provider) error) (provider.Provider, error) {

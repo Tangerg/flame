@@ -59,7 +59,7 @@ type assemblyConfig struct {
 
 	sandboxDir string
 
-	environmentProvider provider.Provider
+	environmentCredential provider.EnvironmentCredential
 
 	approvalMode approval.Mode
 

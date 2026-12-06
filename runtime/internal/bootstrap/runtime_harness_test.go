@@ -63,13 +63,13 @@ func protocolRuntimeConfigWithRunner(t *testing.T, stores *persistence.Bundle, m
 		_ = stores.Close()
 		t.Fatalf("build chat client: %v", err)
 	}
-	cfg := testsupport.Must(composeConfig(
+	cfg := composeConfig(
 		config.Settings{DefaultSelection: testsupport.MustModelSelection("anthropic", "claude-test")},
 		stores,
 		"sha256:0000000000000000000000000000000000000000000000000000000000000000",
 		testsupport.CurrentDistribution(t),
 		testDistributionPreset(t),
-	))
+	)
 	cfg.modelProviders = testChatResolver(client)
 	cfg.userHome = stores.DataDirectory
 	cfg.defaultWorkspacePath = stores.DataDirectory

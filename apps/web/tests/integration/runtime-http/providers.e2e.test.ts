@@ -24,17 +24,22 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       apiKey: { type: "set", value: "catalog-test-key" },
     });
     const compatible = "openai-compatible";
-    await client.providers.update({
-      provider: compatible,
-      baseUrl: { type: "set", value: new URL("/missing-catalog/v1", fixture.baseUrl).href },
-    });
-    const partial = await readModelCatalog(client);
-    expect(partial.models.some((model) => model.provider === "anthropic")).toBe(true);
-    expect(partial.failures.map(({ provider }) => provider)).toEqual([compatible]);
-    await client.providers.update({
-      provider: compatible,
-      baseUrl: { type: "set", value: fixture.providerBaseUrl },
-    });
+    try {
+      await client.providers.update({
+        provider: compatible,
+        baseUrl: { type: "set", value: new URL("/missing-catalog/v1", fixture.baseUrl).href },
+        apiKey: { type: "set", value: "missing-catalog-test-key" },
+      });
+      const partial = await readModelCatalog(client);
+      expect(partial.models.some((model) => model.provider === "anthropic")).toBe(true);
+      expect(partial.failures.map(({ provider }) => provider)).toEqual([compatible]);
+    } finally {
+      await client.providers.update({
+        provider: compatible,
+        baseUrl: { type: "set", value: fixture.providerBaseUrl },
+        apiKey: { type: "clear" },
+      });
+    }
     const recovered = await readModelCatalog(client);
     expect(recovered.failures).toEqual([]);
     expect(recovered.models).toContainEqual(

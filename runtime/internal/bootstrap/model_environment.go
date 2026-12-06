@@ -20,7 +20,7 @@ type modelEnvironment struct {
 }
 
 func buildModelEnvironment(ctx context.Context, cfg assemblyConfig, callbacks *pluginmcp.Callbacks, providers modelProviderAdapters) (modelEnvironment, error) {
-	registry := modeladapter.WithEnvironmentProvider(cfg.stores.Providers, cfg.environmentProvider)
+	registry := modeladapter.WithEnvironmentCredential(cfg.stores.Providers, cfg.environmentCredential)
 	resolver, err := modeladapter.NewChatResolver(registry, providers)
 	if err != nil {
 		return modelEnvironment{}, err

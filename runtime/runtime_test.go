@@ -186,6 +186,8 @@ func TestRuntimeCanConfigureRequiredKeyProviderAfterStartup(t *testing.T) {
 	}
 
 	t.Setenv("FLAME_APIKEY", "test-environment-provider-key")
+	const processEndpoint = "https://process-provider.example.test"
+	t.Setenv("FLAME_BASEURL", processEndpoint)
 	reopened, err := Open(t.Context(), config)
 	if err != nil {
 		t.Fatal(err)
@@ -206,8 +208,59 @@ func TestRuntimeCanConfigureRequiredKeyProviderAfterStartup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if configured.Credential != nil {
+		t.Fatalf("clearing the stored key exposed a credential for another endpoint: %+v", configured)
+	}
+	configured, err = reopened.UpdateProvider(t.Context(), protocol.UpdateProviderRequest{
+		Provider: "anthropic", BaseURL: &protocol.ProviderConfigChange{Type: protocol.ProviderConfigSet, Value: new(processEndpoint)},
+	}, protocol.CommandOptions{IdempotencyKey: "use-environment-provider-endpoint"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if configured.Credential == nil || configured.Credential.Source != protocol.ProviderKeySourceEnv {
-		t.Fatalf("clearing the stored key did not expose the environment credential: %+v", configured)
+		t.Fatalf("the process endpoint did not receive its environment credential: %+v", configured)
+	}
+}
+
+func TestRuntimeKeepsStartupProviderSettingsWithTheirSource(t *testing.T) {
+	t.Setenv("FLAME_PROVIDER", "deepseek")
+	t.Setenv("FLAME_MODEL", "deepseek-chat")
+	t.Setenv("FLAME_APIKEY", "test-process-key")
+	t.Setenv("FLAME_BASEURL", "")
+	configDirectory := disttest.TempDirectory(t)
+	const endpoint = "https://file-provider.example.test"
+	const utilityModel = "claude-haiku-4-5"
+	contents := "provider: anthropic\nmodel: claude-opus-5\napiKey: test-file-key\nbaseUrl: " + endpoint + "\nutilityModel: " + utilityModel + "\n"
+	if err := os.WriteFile(filepath.Join(configDirectory, "config.yaml"), []byte(contents), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rt, err := Open(t.Context(), Config{
+		DataDirectory: disttest.TempDirectory(t), DefaultWorkspacePath: disttest.TempDirectory(t),
+		UserHomePath: disttest.TempDirectory(t), ConfigDirectories: []string{configDirectory},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := rt.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	providers, err := rt.ListProviders(t.Context(), protocol.CallOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := providerByID(t, providers.Data, "anthropic")
+	if file.BaseURL == nil || *file.BaseURL != endpoint || file.Credential == nil || file.Credential.Source != protocol.ProviderKeySourceStored {
+		t.Errorf("file provider lost its saved connection: %+v", file)
+	}
+	process := providerByID(t, providers.Data, "deepseek")
+	if process.BaseURL != nil || process.Credential == nil || process.Credential.Source != protocol.ProviderKeySourceEnv {
+		t.Errorf("process provider received file configuration: %+v", process)
+	}
+	role, err := rt.GetUtilityRole(t.Context(), protocol.CallOptions{})
+	if err != nil || role.Provider != "anthropic" || role.Model != utilityModel {
+		t.Errorf("file utility model lost its provider: %+v, %v", role, err)
 	}
 }
 

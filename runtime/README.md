@@ -15,7 +15,10 @@ make build-runtime
 
 Set `provider` and `model` in `${FLAME_HOME:-$HOME/.flame}/runtime/config.yaml`,
 or set `FLAME_PROVIDER` and `FLAME_MODEL`. Configure the provider's credentials
-for actual model calls. Start the built distribution with `make dev-runtime`.
+for actual model calls. File credentials, endpoints and utility models belong to
+the Provider named in the file. Supply both environment values to launch with a
+different Provider. See the [configuration example](config/config.example.yaml).
+Start the built distribution with `make dev-runtime`.
 Runtime reports its bound address and local token file path on startup. The
 default origin is `http://127.0.0.1:17171`. Follow the
 [client setup](../README.md#connect-to-a-runtime) to attach.
