@@ -46,6 +46,22 @@ export function useComposerChoicePopup() {
     resumeDraftAfterChoice() {
       choseValue.current = true;
     },
+    captureDraftResume() {
+      const restore = restoreDraftFocus.current;
+      const trigger = triggerRef.current;
+      return () => {
+        if (
+          !restore ||
+          !trigger ||
+          restore !== restoreDraftFocus.current ||
+          trigger !== triggerRef.current
+        )
+          return;
+        choseValue.current = true;
+        // An acknowledged choice can finish after the menu has already returned focus.
+        if (trigger.ownerDocument.activeElement === trigger) restore();
+      };
+    },
     finalFocus() {
       const trigger = triggerRef.current;
       if (!trigger) return false;

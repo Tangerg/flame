@@ -37,8 +37,22 @@ export function describeApprovalModeGates(policy: ApprovalModePolicy, t: Transla
   );
 }
 
-export function describeApprovalMode(policy: ApprovalModePolicy, t: Translate): string {
-  return describeApprovalModeGates(policy, t).join(" · ");
+export function describeApprovalMode(
+  policy: ApprovalModePolicy,
+  t: Translate,
+  locale: string,
+): string {
+  const groups = new Map<ApprovalGate, string[]>();
+  for (const toolClass of TOOL_CLASSES) {
+    const gate = policy[toolClass];
+    const classes = groups.get(gate) ?? [];
+    classes.push(t(TOOL_CLASS_KEY[toolClass]));
+    groups.set(gate, classes);
+  }
+  const list = new Intl.ListFormat(locale);
+  return Array.from(groups, ([gate, classes]) =>
+    t("approvals.gate.entry", { toolClass: list.format(classes), gate: t(GATE_KEY[gate]) }),
+  ).join(" · ");
 }
 
 // A rule over all arguments and a built-in tool are the defaults, so only a narrower subject

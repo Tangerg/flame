@@ -24,7 +24,7 @@ import { useApprovalMode } from "@/features/agent/public/approvalPolicy";
 import { type ApprovalMode } from "@/features/agent/public/approvalPolicy";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { contributeLayout } from "@/extensions/contributeHelpers";
-import { useT } from "@/lib/i18n/index";
+import { useLocale, useT } from "@/lib/i18n/index";
 import { definePlugin } from "@/extensions/definePlugin";
 import {
   startComposerFileReference,
@@ -34,7 +34,10 @@ import {
 import { focusComposer } from "@/features/composer/public/focus";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
 import { ReasoningEffortPill } from "@/features/composer/ui/ReasoningEffortPill";
-import { useComposerToolbarAnchor } from "@/features/composer/ui/composerToolbarPopup";
+import {
+  useComposerChoicePopup,
+  useComposerToolbarAnchor,
+} from "@/features/composer/ui/composerToolbarPopup";
 
 const addMenu = stylex.create({
   line: {
@@ -226,7 +229,8 @@ function ApprovalModePill() {
   const agentAccess = useAgent();
 
   const t = useT();
-  const { anchor, triggerRef } = useComposerToolbarAnchor();
+  const locale = useLocale();
+  const popup = useComposerChoicePopup();
   const titleId = useId();
   const scopeId = useId();
   const { data: approval, isError } = useApprovalMode();
@@ -234,19 +238,20 @@ function ApprovalModePill() {
   const { mode, modes } = approval;
   const full = mode === "yolo";
   const onSelect = async (next: ApprovalMode) => {
-    if (next === mode) return;
+    const resumeDraft = popup.captureDraftResume();
     try {
-      await agentAccess.setApprovalMode(next);
+      if (next !== mode) await agentAccess.setApprovalMode(next);
+      resumeDraft();
     } catch (err) {
       messages.notify("error", rpcErrorText(err) ?? t("approvals.error.mode"));
     }
   };
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root onOpenChange={popup.onOpenChange}>
       <DropdownMenu.Trigger
         render={
           <AgentComposerChip
-            ref={triggerRef}
+            ref={popup.triggerRef}
             type="button"
             actionLabel={t("composer.changeApprovalDefault")}
             variant={full ? "wash" : "ghost"}
@@ -259,7 +264,9 @@ function ApprovalModePill() {
         }
       />
       <DropdownMenu.Content
-        anchor={anchor}
+        ref={popup.popupRef}
+        anchor={popup.anchor}
+        finalFocus={popup.finalFocus}
         side="top"
         align="start"
         sideOffset={8}
@@ -279,35 +286,39 @@ function ApprovalModePill() {
             if (policy) void onSelect(policy.mode);
           }}
         >
-          {modes.map((policy) => (
-            <DropdownMenu.RadioItem
-              key={policy.mode}
-              value={policy.mode}
-              layout="pick"
-              styles={toolbarStyles.describedRow}
-            >
-              <span {...stylex.props(toolbarStyles.optionGlyphBox)}>
-                <Icon
-                  name={MODE_ICON[policy.mode]}
-                  size="md"
-                  className={stylex.props(toolbarStyles.optionGlyph).className}
-                />
-              </span>
-              <span {...stylex.props(vocab.min)}>
-                <span {...stylex.props(toolbarStyles.optionTitle, typeStep.uiMd)}>
-                  {t(APPROVAL_MODE_LABEL_KEY[policy.mode])}
-                </span>
-                <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
-                  {describeApprovalMode(policy, t)}
-                </span>
-              </span>
-              <DropdownMenu.RadioItemIndicator>
+          {modes.map((policy) => {
+            const label = t(APPROVAL_MODE_LABEL_KEY[policy.mode]);
+            return (
+              <DropdownMenu.RadioItem
+                key={policy.mode}
+                value={policy.mode}
+                label={label}
+                layout="pick"
+                styles={toolbarStyles.describedRow}
+              >
                 <span {...stylex.props(toolbarStyles.optionGlyphBox)}>
-                  <Icon name="check" size="xs" className={stylex.props(vocab.accent).className} />
+                  <Icon
+                    name={MODE_ICON[policy.mode]}
+                    size="md"
+                    className={stylex.props(toolbarStyles.optionGlyph).className}
+                  />
                 </span>
-              </DropdownMenu.RadioItemIndicator>
-            </DropdownMenu.RadioItem>
-          ))}
+                <span {...stylex.props(vocab.min)}>
+                  <span {...stylex.props(toolbarStyles.optionTitle, typeStep.uiMd)}>
+                    {label}
+                  </span>
+                  <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
+                    {describeApprovalMode(policy, t, locale)}
+                  </span>
+                </span>
+                <DropdownMenu.RadioItemIndicator>
+                  <span {...stylex.props(toolbarStyles.optionGlyphBox)}>
+                    <Icon name="check" size="xs" className={stylex.props(vocab.accent).className} />
+                  </span>
+                </DropdownMenu.RadioItemIndicator>
+              </DropdownMenu.RadioItem>
+            );
+          })}
         </DropdownMenu.RadioGroup>
       </DropdownMenu.Content>
     </DropdownMenu.Root>

@@ -629,9 +629,11 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   information in the provider's form.
   Reasoning effort appears beside the model when it offers at least two levels.
   Toolbar menus open above the draft and align to their own triggers. Choosing a
-  model or reasoning effort returns to the existing editor selection. Escape
-  returns to the trigger. The add menu keeps action names on single rows and
-  explains any unavailable action below the list.
+  model or reasoning effort returns to the existing editor selection. An
+  approval choice resumes the draft after Runtime acknowledges the change.
+  The approval menu groups tool classes with the same gate and names its
+  Runtime-wide scope. Escape returns to the trigger. The add menu keeps action
+  names on single rows and explains any unavailable action below the list.
   With images in the draft, a model that cannot read them says so on its
   picker row; its other capabilities stay in the row's hint. Each image's view and
   remove actions name that image. In a narrow composer, configuration controls
