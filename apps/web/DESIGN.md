@@ -331,12 +331,13 @@ window close command. A fill change marks the edge
 between them, and a raised selection marks the current category. Settings
 limits the editor measure so labels, fields and actions stay close on wide
 windows. Search results lead with the matched setting and show its location at
-the trailing edge. Arrow keys highlight a result from the search field, and
-Enter opens it and focuses the matched control when present. The opened result
-uses the same raised selection as the current category. An exact page name
-stays available alongside matching controls. Appearance uses the control gap
-for row padding and wider spacing between sections. The default desktop window
-fits the texture strength row and leaves space below the motion control.
+the trailing edge. A search can combine the name of a setting with its page or
+group. Arrow keys highlight a result from the search field, and Enter opens it
+and focuses the matched control when present. The opened result uses the same
+raised selection as the current category. An exact page name stays available
+alongside matching controls. Appearance uses the control gap for row padding
+and wider spacing between sections. The default desktop window fits the
+texture strength row and leaves space below the motion control.
 Appearance keeps each font picker next to its size. A font picker shows the
 family first and its default state beside it. The menu shows each family in its
 own typeface and lists the bundled code font once as the default. Both size

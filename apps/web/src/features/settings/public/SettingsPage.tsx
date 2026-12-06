@@ -40,6 +40,18 @@ function searchEntryId({ paneId, field }: SettingResult): string {
   return field ? `${paneId}:${field}` : paneId;
 }
 
+function matchesSearchTerms(
+  queryTerms: readonly string[],
+  labels: readonly string[],
+  context: string,
+) {
+  const matchesLabel = (term: string) => labels.some((label) => label.includes(term));
+  return (
+    queryTerms.some(matchesLabel) &&
+    queryTerms.every((term) => matchesLabel(term) || context.includes(term))
+  );
+}
+
 export function SettingsPage() {
   const workspaceAccess = useWorkspace();
 
@@ -48,7 +60,8 @@ export function SettingsPage() {
   const targetPane = useWorkspaceSettingsPaneTarget();
   const [query, setQuery] = useState("");
   const [searchSelection, setSearchSelection] = useState<SearchSelection | null>(null);
-  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const normalizedQuery = query.trim().toLocaleLowerCase().replace(/\s+/gu, " ");
+  const queryTerms = normalizedQuery.split(" ");
 
   const known = new Set(GROUPS.map((g) => g.id));
   const grouped = GROUPS.map((g) => ({
@@ -83,8 +96,13 @@ export function SettingsPage() {
   const results = normalizedQuery
     ? grouped.flatMap((group) =>
         group.items.flatMap((item) => {
+          const groupName = group.label.toLocaleLowerCase();
+          const paneName = item.label.toLocaleLowerCase();
+          const fieldContext = `${groupName} ${paneName}`;
           const matches: SettingResult[] = item.fields
-            .filter(({ label }) => label.toLocaleLowerCase().includes(normalizedQuery))
+            .filter(({ label }) =>
+              matchesSearchTerms(queryTerms, [label.toLocaleLowerCase()], fieldContext),
+            )
             .map(({ key, label }) => ({
               paneId: item.id,
               label,
@@ -92,8 +110,8 @@ export function SettingsPage() {
               field: key,
             }));
           if (
-            item.label.toLocaleLowerCase() === normalizedQuery ||
-            (matches.length === 0 && item.terms.some((term) => term.includes(normalizedQuery)))
+            paneName === normalizedQuery ||
+            (matches.length === 0 && matchesSearchTerms(queryTerms, item.terms, groupName))
           ) {
             matches.unshift({ paneId: item.id, label: item.label, context: group.label });
           }
