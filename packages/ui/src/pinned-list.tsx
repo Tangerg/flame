@@ -1,10 +1,15 @@
 import * as stylex from "@stylexjs/stylex";
-import { layout, space, surface } from "@flame/ui/tokens.stylex";
+import { layout, space, surface } from "./tokens.stylex";
 import { clsx } from "clsx";
 import { useRef, type ReactNode } from "react";
 
 const styles = stylex.create({
-  list: { display: "flex", flexDirection: "column", gap: layout.contentGap },
+  list: {
+    display: "flex",
+    flexDirection: "column",
+    gap: layout.contentGap,
+    minWidth: 0,
+  },
   controls: {
     position: "sticky",
     insetBlockStart: 0,
@@ -17,7 +22,7 @@ const styles = stylex.create({
   },
 });
 
-export function SettingsList({
+export function PinnedList({
   controls,
   children,
   className,

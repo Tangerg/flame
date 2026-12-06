@@ -3,28 +3,20 @@ import { useId, useState, useSyncExternalStore } from "react";
 import type { ComponentContext, Translate } from "@flame/component-sdk";
 import { Pencil } from "@flame/icons/react";
 import {
-  Badge,
   Button,
   Disclosure,
   IconButton,
+  Metadata,
   RecordBody,
+  RecordMeta,
   RecordSummary,
   Switch,
-  type Tone,
 } from "@flame/ui";
 import { directoryTarget, serverKey, type MCPServerSettings } from "./model";
-import { shouldObserveAuthorization, type MCPSettings } from "./settings";
+import { shouldObserveAuthorization, toolPolicyKey, type MCPSettings } from "./settings";
 import { ServerForm } from "./serverForm";
 import { ToolControls } from "./toolControls";
 import { CommandFeedback, ReadStatus } from "./feedback";
-// Connected is the resting state; only the others are named.
-const TONES: Record<Exclude<MCPServerSettings["status"], "connected">, Tone> = {
-  disabled: "neutral",
-  connecting: "accent",
-  needsAuth: "warning",
-  failed: "negative",
-  disconnected: "neutral",
-};
 // Messages and the editor sit below the row on its text edge; empty, the column takes no space.
 const below = {
   display: "grid",
@@ -78,6 +70,7 @@ function ServerConnectionButton({
 export function ServerRow({ context, settings, server, t }: ServerRowProps) {
   const state = useSyncExternalStore(settings.subscribe, settings.getSnapshot);
   const key = serverKey(server.id);
+  const policy = toolPolicyKey(server.id);
   const target = directoryTarget(server);
   const command = state.commands.get(key);
   const busy = settings.busy(key) || state.probing.has(key);
@@ -87,19 +80,21 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
   const authorization = observation?.read.data;
   const signingIn =
     observation !== undefined && shouldObserveAuthorization(observation);
-  const tools =
-    server.toolCount === undefined
-      ? undefined
-      : t("mcp.toolCount", { count: server.toolCount });
+  const hasTools = (server.toolCount ?? 0) > 0;
   const name = (
     <span style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
       {server.id.name}
     </span>
   );
-  const status = server.status !== "connected" && (
-    <Badge tone={TONES[server.status]}>
-      {t(`mcp.status.${server.status}`)}
-    </Badge>
+  const status = (
+    <RecordMeta>
+      <span style={server.status === "failed" ? { color: token.color.negative } : undefined}>
+        {t(`mcp.status.${server.status}`)}
+      </span>
+      {server.toolCount !== undefined && (
+        <span>{t("mcp.toolCount", { count: server.toolCount })}</span>
+      )}
+    </RecordMeta>
   );
   const actions = target && (
     <>
@@ -129,7 +124,8 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
     <div>
       <Disclosure
         variant="row"
-        title={<RecordSummary title={name} status={status} description={tools} />}
+        indicator="leading"
+        title={<RecordSummary title={name} status={status} />}
         actions={actions}
       >
         <ServerConnectionButton
@@ -141,7 +137,12 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
           running={command?.phase === "running"}
           busy={busy}
         />
-        {server.toolCount !== 0 && (
+        {!server.enabled && <Metadata>{t("mcp.tools.enableToView")}</Metadata>}
+        {state.commands.get(policy)?.phase === "running" && (
+          <Metadata role="status">{t("mcp.saving")}</Metadata>
+        )}
+        <CommandFeedback context={context} settings={settings} resource={policy} t={t} />
+        {hasTools && (
           <ToolControls
             context={context}
             settings={settings}

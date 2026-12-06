@@ -17,6 +17,7 @@ import {
   EmptyState,
   FilterBar,
   PanelSection,
+  PinnedList,
   SearchField,
   TextField,
   useContentVisible,
@@ -34,7 +35,6 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { color, layout, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 import { SettingRow } from "@/ui/settings/SettingRow";
 import { SettingsGroup } from "@/ui/settings/SettingsGroup";
-import { SettingsList } from "@/ui/settings/SettingsList";
 const sc = stylex.create({
   rows: { "--setting-row-padding": space.s1 },
   keys: {
@@ -368,7 +368,7 @@ export function ShortcutsPane() {
 
   const recordingActive = recording !== null;
   return (
-    <SettingsList
+    <PinnedList
       className={stylex.props(sc.rows).className}
       controls={
         <FilterBar
@@ -448,6 +448,6 @@ export function ShortcutsPane() {
           <EmptyState icon={iconGlyph("search")} title={t("shortcuts.empty")} />
         </SettingsGroup>
       )}
-    </SettingsList>
+    </PinnedList>
   );
 }

@@ -26,9 +26,13 @@ its connection test. The next test uses the current draft values. A connection
 test blocks writes to its resource until the request settles. Editing and Cancel
 stay available.
 
-The directory puts user-configured servers before plugin servers. Filtering by
-name preserves open rows and editors. Connection actions sit inside each server's
-disclosure, including for enabled servers that expose no tools.
+The directory puts user-configured servers before plugin servers. Search, Add,
+Import and Refresh stay above the scrolling rows. Filtering by name preserves
+open rows and editors. Each row presents its name and connection status on the
+same line, with the tool count shown for a connected server. Connection actions
+sit inside the disclosure, including for connected servers with zero tools.
+Tool controls follow the live connection. An unresolved tool-policy write keeps
+its original feedback and recovery action in the disclosure.
 
 Tool visibility and auto-approve writes own one command and feedback key per exact
 server, separate from that server's configuration editor, while still locking the

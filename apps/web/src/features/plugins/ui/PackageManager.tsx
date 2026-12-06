@@ -33,6 +33,7 @@ import {
   Metadata,
   ModalDialog,
   PanelSection,
+  PinnedList,
   RecordGroup,
   RecordMeta,
   RecordSummary,
@@ -65,7 +66,6 @@ import {
   type PackageConfigurationEdit,
 } from "@/features/plugins/ui/PackageConfigurationDialog";
 import { pointMetadata } from "@/features/plugins/adapters/pointContracts";
-import { SettingsList } from "@/ui/settings/SettingsList";
 const styles = stylex.create({
   // Warnings stay visible below a collapsed release, on the row's text edge.
   notices: {
@@ -241,7 +241,7 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
           </span>
         }
       >
-        <SettingsList
+        <PinnedList
           controls={
             <FilterBar
               label={catalogLabel}
@@ -327,7 +327,7 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
               );
             }}
           </DataView>
-        </SettingsList>
+        </PinnedList>
       </PanelSection>
       {operations && <PendingCommands operations={operations} />}
       <Disclosure title={t("packages.advanced")} keepMounted>

@@ -4,6 +4,7 @@ import {
   useId,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
 } from "react";
 import {
   defineComponent,
@@ -20,6 +21,7 @@ import {
   IconButton,
   Metadata,
   PanelSection,
+  PinnedList,
   RecordGroup,
   SearchField,
 } from "@flame/ui";
@@ -38,11 +40,7 @@ import { es } from "./locales/es";
 import { fr } from "./locales/fr";
 import { de } from "./locales/de";
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
-const column = {
-  display: "grid",
-  minWidth: 0,
-  gap: token.layout.fieldGap,
-} as const;
+const serverList = { "--disclosure-row-padding": token.space.s1_5 } as CSSProperties;
 export const MCPServers = defineComponent((source) => {
   const settings = new MCPSettings(source);
   return function MCPSettingsView({ context, locale }) {
@@ -84,45 +82,48 @@ function McpServersPane({
   ];
   const hasMatches = rows.some(({ matches }) => matches);
   return (
-    <div style={column}>
-      <FilterBar
-        label={t("title")}
-        search={
-          <SearchField
-            size="sm"
-            aria-label={t("mcp.filter")}
-            placeholder={t("mcp.filter")}
-            value={filter}
-            onChange={(event) => setFilter(event.currentTarget.value)}
-            clearLabel={t("mcp.filter.clear")}
-            onClear={() => setFilter("")}
-          />
-        }
-        actions={
-          <>
-            <Button
-              variant="primary"
+    <PinnedList
+      controls={
+        <FilterBar
+          label={t("title")}
+          search={
+            <SearchField
               size="sm"
-              disabled={adding !== null}
-              focusableWhenDisabled
-              aria-expanded={adding !== null}
-              aria-controls={panelId}
-              onClick={(event) => setAdding(event.currentTarget)}
-            >
-              <Icon glyph={Plus} size="sm" />
-              {t("mcp.add")}
-            </Button>
-            <JsonImport context={context} settings={settings} t={t} />
-            <IconButton
-              icon={Refresh}
-              size="sm"
-              aria-label={t("refresh")}
-              pending={state.servers.phase === "loading"}
-              onClick={() => setAttempt((value) => value + 1)}
+              aria-label={t("mcp.filter")}
+              placeholder={t("mcp.filter")}
+              value={filter}
+              onChange={(event) => setFilter(event.currentTarget.value)}
+              clearLabel={t("mcp.filter.clear")}
+              onClear={() => setFilter("")}
             />
-          </>
-        }
-      />
+          }
+          actions={
+            <>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={adding !== null}
+                focusableWhenDisabled
+                aria-expanded={adding !== null}
+                aria-controls={panelId}
+                onClick={(event) => setAdding(event.currentTarget)}
+              >
+                <Icon glyph={Plus} size="sm" />
+                {t("mcp.add")}
+              </Button>
+              <JsonImport context={context} settings={settings} t={t} />
+              <IconButton
+                icon={Refresh}
+                size="sm"
+                aria-label={t("refresh")}
+                pending={state.servers.phase === "loading"}
+                onClick={() => setAttempt((value) => value + 1)}
+              />
+            </>
+          }
+        />
+      }
+    >
       {adding && (
         <div id={panelId}>
           <ServerForm
@@ -162,9 +163,9 @@ function McpServersPane({
         entries.length > 0 && (
           <div key={title} hidden={!entries.some(({ matches }) => matches)}>
             <PanelSection title={t(title)}>
-              <RecordGroup variant="list">
+              <RecordGroup variant="list" role="list" aria-label={t(title)} style={serverList}>
                 {entries.map(({ server, matches }) => (
-                  <div key={serverKey(server.id)} hidden={!matches}>
+                  <div key={serverKey(server.id)} role="listitem" hidden={!matches}>
                     <ServerRow
                       context={context}
                       settings={settings}
@@ -178,6 +179,6 @@ function McpServersPane({
           </div>
         )
       )}
-    </div>
+    </PinnedList>
   );
 }

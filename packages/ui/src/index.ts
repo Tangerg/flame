@@ -70,6 +70,7 @@ export {
   Metadata,
   closestPanelBody,
 } from "./panel";
+export { PinnedList } from "./pinned-list";
 export {
   FormRow,
   FormSection,
