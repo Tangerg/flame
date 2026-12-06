@@ -24,13 +24,16 @@ const styles = stylex.create({
     paddingInline: rowInset.inline,
     paddingBlock: space.s3,
   },
-  // The summary's fill spans the row's inset, matching other list row fills.
+  // Bleed toward the outer list edges while leaving room beside row actions.
   rowTrigger: {
-    marginInline: `calc(-1 * ${rowInset.inline})`,
+    marginInlineStart: `calc(-1 * ${rowInset.inline})`,
     paddingInline: rowInset.inline,
     maxWidth: "none",
     borderWidth: 0,
     lineHeight: "inherit",
+  },
+  rowTriggerTrailingBleed: {
+    marginInlineEnd: `calc(-1 * ${rowInset.inline})`,
   },
   trigger: {
     width: "auto",
@@ -145,7 +148,11 @@ export function Disclosure({
               press={variant === "row" ? "none" : undefined}
               styles={
                 variant === "row"
-                  ? [styles.trigger, styles.rowTrigger]
+                  ? [
+                      styles.trigger,
+                      styles.rowTrigger,
+                      !actions && styles.rowTriggerTrailingBleed,
+                    ]
                   : [styles.trigger, styles.plainTrigger]
               }
             />

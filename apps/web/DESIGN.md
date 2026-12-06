@@ -337,9 +337,11 @@ Remote registration uses those same fields and groups its name and known ID
 beneath them. Refused edits keep their input and focus the field that needs
 correction if the person is still at the submission. Installed plugin rows keep
 the name, release version, and enablement together, with a leading disclosure
-and trailing actions. The package installation receipt leads back to the exact
-installed row. It keeps the current filter when that row already matches and
-reveals the row when review needs a new query.
+and trailing actions. The expanded row shows its package description, if
+available, and release information. The full source, digest, and manifest open
+from a second disclosure so the list stays scannable. The package installation
+receipt leads back to the exact installed row. It keeps the current filter when
+that row already matches and reveals the row when review needs a new query.
 
 Provider setup leads with the directory. Once a provider is configured, its
 group and the model roles appear ahead of the providers available to add.

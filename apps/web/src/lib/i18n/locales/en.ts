@@ -13,6 +13,7 @@ export const en = {
   "packages.refreshError.sub": "Showing the last loaded packages.",
   "packages.details.label": "Release details for {{name}} {{version}} · {{status}}",
   "packages.manifest": "Release manifest",
+  "packages.sourceAndManifest": "Source and manifest",
   "packages.actions": "Package actions",
   "packages.digest": "Release digest",
   "plugins.loadedTitle": "Loaded client plugins",

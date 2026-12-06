@@ -10,6 +10,7 @@
   "packages.refreshError.sub": "显示上次加载的插件。",
   "packages.details.label": "{{name}} {{version}} 的发布版本详情 · {{status}}",
   "packages.manifest": "发布清单",
+  "packages.sourceAndManifest": "来源与清单",
   "packages.actions": "插件操作",
   "packages.digest": "发布版本摘要",
   "plugins.loadedTitle": "客户端已加载的插件",

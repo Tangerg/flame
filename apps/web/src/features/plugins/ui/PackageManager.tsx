@@ -398,11 +398,12 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   );
 }
 
-// The manifest projection shown for review: contracts by reference, plus the
-// installation's own configuration state.
-function manifestPreview(installation: PluginInstallation): string {
+function PackageProvenance({ installation }: { installation: PluginInstallation }) {
+  const t = useT();
+  const codeLabels = useCodeActionLabels();
   const selected = installation.selected;
-  return JSON.stringify(
+  const manifestLabel = t("packages.manifest");
+  const manifest = JSON.stringify(
     {
       contributions: selected.contributions.map((value) => ({
         id: value.id,
@@ -435,6 +436,25 @@ function manifestPreview(installation: PluginInstallation): string {
     },
     null,
     2,
+  );
+  return (
+    <>
+      <Facts
+        values={[
+          [
+            t("packages.source.label"),
+            <span {...stylex.props(face.mono)}>{installation.source}</span>,
+          ],
+          [
+            t("packages.digest"),
+            <span {...stylex.props(face.mono)}>{selected.digest}</span>,
+          ],
+        ]}
+      />
+      <CodeBlock label={manifestLabel} caption={manifestLabel} language="json" labels={codeLabels}>
+        {manifest}
+      </CodeBlock>
+    </>
   );
 }
 
@@ -477,7 +497,6 @@ function PackageRow({
   refresh: () => Promise<unknown>;
 }) {
   const t = useT();
-  const codeLabels = useCodeActionLabels();
   const [edit, setEdit] = useState<PackageEdit>();
   const { feedback, reset, run: runFeedback } = useAsyncFeedback(operations.signal);
   const busy = feedback.state === "busy";
@@ -492,7 +511,7 @@ function PackageRow({
     : t("packages.releasePinned");
   const enabled = installation.enabled;
   const status = t(enabled ? "packages.enabled" : "packages.disabled");
-  const { inputs, servers, skills } = installation.selected;
+  const { description, inputs, servers, skills } = installation.selected;
   const configurable = inputs.length + servers.length + skills.length > 0;
   const enablementLabel = enabled ? "packages.disable" : "packages.enable";
   const run = (label: string, operation: () => Promise<unknown>) =>
@@ -503,8 +522,6 @@ function PackageRow({
       await refresh();
       return { ok: true };
     }, label);
-  const manifestLabel = t("packages.manifest");
-  const preview = manifestPreview(installation);
   const save = () => {
     if (!edit) return;
     if (edit.type === "stage")
@@ -654,28 +671,25 @@ function PackageRow({
           </Toolbar>
         }
       >
+        {description && <Metadata>{description}</Metadata>}
         <Facts
           values={[
-            [t("packages.id.label"), installation.selected.name],
+            [
+              t("packages.id.label"),
+              <span {...stylex.props(face.mono)}>{installation.selected.name}</span>,
+            ],
             [
               t("packages.profile"),
               t(installation.selected.isolated ? "packages.isolated" : "packages.standard"),
             ],
-            [t("packages.digest"), request.digest],
-            [t("packages.source.label"), installation.source],
             [t("packages.releaseTracking"), tracking],
           ]}
         />
         <ContributionRequirements installation={installation} operations={operations} />
         <PointInspection installation={installation} operations={operations} />
-        <CodeBlock
-          label={manifestLabel}
-          caption={manifestLabel}
-          language="json"
-          labels={codeLabels}
-        >
-          {preview}
-        </CodeBlock>
+        <Disclosure title={t("packages.sourceAndManifest")}>
+          <PackageProvenance installation={installation} />
+        </Disclosure>
       </Disclosure>
       {notices.length > 0 && (
         <div {...stylex.props(styles.notices)}>

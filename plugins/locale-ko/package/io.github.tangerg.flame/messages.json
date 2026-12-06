@@ -10,6 +10,7 @@
   "packages.refreshError.sub": "마지막으로 불러온 패키지를 표시합니다.",
   "packages.details.label": "{{name}} {{version}} 릴리스 세부 정보 · {{status}}",
   "packages.manifest": "릴리스 매니페스트",
+  "packages.sourceAndManifest": "소스와 매니페스트",
   "packages.actions": "패키지 작업",
   "packages.digest": "릴리스 다이제스트",
   "plugins.loadedTitle": "클라이언트에 로드된 플러그인",

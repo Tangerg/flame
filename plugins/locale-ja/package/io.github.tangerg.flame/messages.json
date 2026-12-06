@@ -10,6 +10,7 @@
   "packages.refreshError.sub": "前回読み込んだパッケージを表示しています。",
   "packages.details.label": "{{name}} {{version}} のリリースの詳細 · {{status}}",
   "packages.manifest": "リリースマニフェスト",
+  "packages.sourceAndManifest": "ソースとマニフェスト",
   "packages.actions": "パッケージの操作",
   "packages.digest": "リリースのダイジェスト",
   "plugins.loadedTitle": "読み込まれたクライアントプラグイン",

@@ -10,6 +10,7 @@
   "packages.refreshError.sub": "顯示上次載入的外掛。",
   "packages.details.label": "{{name}} {{version}} 的發佈版本詳情 · {{status}}",
   "packages.manifest": "發佈清單",
+  "packages.sourceAndManifest": "來源與清單",
   "packages.actions": "外掛操作",
   "packages.digest": "發佈版本摘要",
   "plugins.loadedTitle": "用戶端已載入的外掛",

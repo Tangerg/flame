@@ -10,6 +10,7 @@
   "packages.refreshError.sub": "Se muestran los últimos paquetes cargados.",
   "packages.details.label": "Detalles de la versión {{version}} de {{name}} · {{status}}",
   "packages.manifest": "Manifiesto de la versión",
+  "packages.sourceAndManifest": "Origen y manifiesto",
   "packages.actions": "Acciones del paquete",
   "packages.digest": "Resumen de la versión",
   "plugins.loadedTitle": "Plugins cargados en el cliente",
