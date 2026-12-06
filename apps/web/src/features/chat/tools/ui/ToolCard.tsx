@@ -19,6 +19,7 @@ import {
   ToolFailureLine,
   ToolStatusMarks,
   ToolRowActions,
+  useExpandedToolPath,
   useToolRowActions,
 } from "@/features/chat/tools/ui/ToolRowParts";
 interface Props {
@@ -35,7 +36,7 @@ const tc = stylex.create({
   full: { width: "100%" },
   approval: { flexShrink: 0, whiteSpace: "nowrap" },
   reason: { margin: 0, paddingBlockEnd: space.s2, color: color.fgMuted },
-  meta: { fontVariantNumeric: "tabular-nums" },
+  meta: { whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },
   secondaryMeta: {
     display: { default: "none", "@container (min-width: 24rem)": "inline" },
   },
@@ -68,8 +69,10 @@ export function ToolCard({
       ? tool.fn
       : undefined;
   const disclosable = model.disclosable || Boolean(approvalReason);
-  const stackDetail =
-    !inlineRenderer && expanded && model.disclosable && model.detail?.kind === "path";
+  const { pathRef, expandedPath } = useExpandedToolPath(
+    model.detail,
+    !inlineRenderer && expanded && model.disclosable,
+  );
 
   return (
     <div
@@ -92,15 +95,18 @@ export function ToolCard({
           inlineRenderer ? (
             t("toolInspector.details")
           ) : (
-            <ToolText value={model.intent.label} styles={tc.full} wrap={expanded} />
+            <ToolText
+              value={model.intent.label}
+              styles={tc.full}
+              wrap={expanded && model.detail?.kind !== "path"}
+            />
           )
         }
         detail={
           !inlineRenderer && model.detail ? (
-            <ToolText value={model.detail} styles={tc.full} wrap={stackDetail} />
+            <ToolText ref={pathRef} value={model.detail} styles={tc.full} />
           ) : undefined
         }
-        detailPlacement={stackDetail ? "below" : undefined}
         trailing={
           <>
             {approvalLabel && <span {...stylex.props(tc.approval)}>{approvalLabel}</span>}
@@ -118,7 +124,13 @@ export function ToolCard({
         {disclosable ? (
           <>
             {approvalReason && <p {...stylex.props(tc.reason, typeStep.uiSm)}>{approvalReason}</p>}
-            {model.disclosable && <ToolPreview tool={tool} raw={inlineRenderer !== undefined} />}
+            {model.disclosable && (
+              <ToolPreview
+                tool={tool}
+                raw={inlineRenderer !== undefined}
+                expandedPath={expandedPath}
+              />
+            )}
           </>
         ) : undefined}
       </AgentActivityDisclosure>

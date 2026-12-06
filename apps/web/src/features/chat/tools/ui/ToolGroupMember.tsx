@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId } from "react";
+import { useId, type Ref } from "react";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { Icon } from "@/ui/index";
 
@@ -13,7 +13,7 @@ import {
 } from "@/features/chat/tools/application/toolCardModel";
 import { toolCallIconFor } from "@/features/agent/public/toolIcon";
 import { ToolPreview } from "@/features/chat/tools/ui/ToolPreview";
-import { activityLine, AgentActivityBody, stackedActivityDetail, ToolText } from "@/ui/agent/index";
+import { activityLine, AgentActivityBody, ToolText } from "@/ui/agent/index";
 import { compactFilePathOverflows } from "@/ui/atoms/file-path";
 import { color, radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { toolMetaInk } from "@/features/chat/tools/ui/toolMetaInk";
@@ -22,6 +22,7 @@ import {
   ToolFailureLine,
   ToolStatusMarks,
   ToolRowActions,
+  useExpandedToolPath,
   useToolRowActions,
 } from "@/features/chat/tools/ui/ToolRowParts";
 interface Props {
@@ -62,7 +63,7 @@ const gm = stylex.create({
   // Like AgentActivityDisclosure: the chevron follows the object, and the detail truncates first.
   labelBeforeDetail: { flexShrink: 0, maxWidth: "60%" },
   detail: { minWidth: 0, flex: "0 1 auto" },
-  meta: { flexShrink: 0, fontVariantNumeric: "tabular-nums" },
+  meta: { flexShrink: 0, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },
 });
 
 function MemberSummary({
@@ -70,72 +71,54 @@ function MemberSummary({
   model,
   disclosable,
   disclosed,
-  stackDetail,
-  fullWidthDetail,
+  pathRef,
   nativeTitle,
 }: {
   tool: ToolCall;
   model: ReturnType<typeof toolCardModel>;
   disclosable: boolean;
   disclosed: boolean;
-  stackDetail: boolean;
-  fullWidthDetail: boolean;
+  pathRef: Ref<HTMLSpanElement>;
   nativeTitle: boolean;
 }) {
   const headline = headlineToolMetaItem(model.metaItems);
-  const detail = model.detail && (
-    <ToolText
-      value={model.detail}
-      styles={[
-        stackDetail ? stackedActivityDetail.detail : gm.detail,
-        fullWidthDetail && stackedActivityDetail.fullWidthDetail,
-        vocab.faint,
-      ]}
-      wrap={stackDetail}
-      nativeTitle={nativeTitle}
-    />
-  );
   return (
     <>
-      <span
-        {...stylex.props(
-          fullWidthDetail ? stackedActivityDetail.summary : stackedActivityDetail.contents,
-        )}
-      >
-        <span aria-hidden data-slot="agent-activity-mark" {...stylex.props(gm.mark, vocab.faint)}>
-          <Icon name={toolCallIconFor(tool)} size="sm" />
-        </span>
+      <span aria-hidden data-slot="agent-activity-mark" {...stylex.props(gm.mark, vocab.faint)}>
+        <Icon name={toolCallIconFor(tool)} size="sm" />
+      </span>
+      <ToolText
+        value={model.intent.label}
+        styles={[vocab.min, gm.inherit, Boolean(model.detail) && gm.labelBeforeDetail]}
+        wrap={disclosed && model.detail?.kind !== "path"}
+        nativeTitle={nativeTitle}
+      />
+      {model.detail && (
         <ToolText
-          value={model.intent.label}
-          styles={[
-            vocab.min,
-            gm.inherit,
-            Boolean(model.detail) && !stackDetail && gm.labelBeforeDetail,
-          ]}
-          wrap={disclosed}
+          ref={pathRef}
+          value={model.detail}
+          styles={[gm.detail, vocab.faint]}
           nativeTitle={nativeTitle}
         />
-        {!fullWidthDetail && detail}
-        {disclosable && (
-          <span
-            aria-hidden
-            {...stylex.props(chevron.base, gm.chevron, vocab.faint, !disclosed && chevron.shut)}
-          >
-            <Icon name="chevron-down" size="xs" />
-          </span>
-        )}
-        <span aria-hidden {...stylex.props(vocab.fill)} />
-        {headline && (
-          <span
-            data-tone={headline.tone}
-            {...stylex.props(gm.meta, toolMetaInk.member[headline.tone], typeStep.uiXs)}
-          >
-            {headline.label}
-          </span>
-        )}
-        <ToolStatusMarks model={model} />
-      </span>
-      {fullWidthDetail && detail}
+      )}
+      {disclosable && (
+        <span
+          aria-hidden
+          {...stylex.props(chevron.base, gm.chevron, vocab.faint, !disclosed && chevron.shut)}
+        >
+          <Icon name="chevron-down" size="xs" />
+        </span>
+      )}
+      <span aria-hidden {...stylex.props(vocab.fill)} />
+      {headline && (
+        <span
+          data-tone={headline.tone}
+          {...stylex.props(gm.meta, toolMetaInk.member[headline.tone], typeStep.uiXs)}
+        >
+          {headline.label}
+        </span>
+      )}
+      <ToolStatusMarks model={model} />
     </>
   );
 }
@@ -149,17 +132,13 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
   const { controls: actions, feedback } = useToolRowActions(tool, summaryId);
   const disclosable = model.disclosable;
   const disclosed = disclosable && expanded;
-  const stackDetail = disclosed && model.detail?.kind === "path";
-  const fullWidthDetail = stackDetail && actions.length > 0;
-  const compactPath =
-    disclosable && !disclosed && model.detail?.kind === "path" ? model.detail.value : undefined;
+  const { pathRef, expandedPath } = useExpandedToolPath(model.detail, disclosed);
+  const compactPath = disclosable && model.detail?.kind === "path" ? model.detail.value : undefined;
   const rowClassName = stylex.props(
     gm.row,
     activityLine.row,
     typeStep.uiSm,
     disclosed && gm.rowExpanded,
-    stackDetail && stackedActivityDetail.trigger,
-    fullWidthDetail && stackedActivityDetail.fullWidthTrigger,
   ).className;
 
   const summary = (
@@ -168,22 +147,14 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
       model={model}
       disclosable={disclosable}
       disclosed={disclosed}
-      stackDetail={stackDetail}
-      fullWidthDetail={fullWidthDetail}
+      pathRef={pathRef}
       nativeTitle={!compactPath}
     />
   );
 
   return (
     <div>
-      <div
-        {...stylex.props(
-          gm.line,
-          reveal.host,
-          stackDetail && stackedActivityDetail.header,
-          fullWidthDetail && stackedActivityDetail.fullWidthHeader,
-        )}
-      >
+      <div {...stylex.props(gm.line, reveal.host)}>
         {disclosable ? (
           <Tooltip
             label={
@@ -191,7 +162,7 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
                 {compactPath}
               </span>
             }
-            disabled={!compactPath}
+            disabled={!compactPath || disclosed}
             canOpen={compactFilePathOverflows}
           >
             <ButtonPrimitive
@@ -213,18 +184,14 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
             {summary}
           </div>
         )}
-        {actions.length > 0 && (
-          <ToolRowActions styles={fullWidthDetail ? stackedActivityDetail.actions : undefined}>
-            {actions}
-          </ToolRowActions>
-        )}
+        {actions.length > 0 && <ToolRowActions>{actions}</ToolRowActions>}
       </div>
       <ToolActionFailureLine feedback={feedback} summaryId={summaryId} />
       <ToolFailureLine model={model} />
       {disclosable && (
         <div id={bodyId} hidden={!expanded} {...stylex.props(gm.body)}>
           <AgentActivityBody open={expanded}>
-            <ToolPreview tool={tool} />
+            <ToolPreview tool={tool} expandedPath={expandedPath} />
           </AgentActivityBody>
         </div>
       )}

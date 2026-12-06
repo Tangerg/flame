@@ -94,22 +94,25 @@ function observeTextAppearance(document: Document, measure: () => void): () => v
   };
 }
 
+function textBoxClipsContent(node: HTMLElement): boolean {
+  const { clientHeight, clientWidth, scrollHeight, scrollWidth } = node;
+  return (
+    (clientHeight > 0 && scrollHeight > clientHeight) ||
+    (clientWidth > 0 && scrollWidth > clientWidth)
+  );
+}
+
 export function useClampedText(
   ref: RefObject<HTMLElement | null>,
-  text: string,
+  text: string | undefined,
   tag?: string,
+  measureClipping = textBoxClipsContent,
 ): boolean {
   const [clamped, setClamped] = useState(false);
   useLayoutEffect(() => {
     const node = ref.current;
-    if (!node) return;
-    const measure = () => {
-      const { clientHeight, clientWidth, scrollHeight, scrollWidth } = node;
-      setClamped(
-        (clientHeight > 0 && scrollHeight > clientHeight) ||
-          (clientWidth > 0 && scrollWidth > clientWidth),
-      );
-    };
+    if (!node || text === undefined) return;
+    const measure = () => setClamped(measureClipping(node));
     const resize = new ResizeObserver(measure);
     resize.observe(node);
     // A font switch can change text overflow without resizing the box.
@@ -119,8 +122,8 @@ export function useClampedText(
       resize.disconnect();
       stopAppearance();
     };
-  }, [ref, text, tag]);
-  return clamped;
+  }, [ref, text, tag, measureClipping]);
+  return text !== undefined && clamped;
 }
 
 export function TooltipProvider({ children }: TooltipProviderProps) {

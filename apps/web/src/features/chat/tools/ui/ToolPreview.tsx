@@ -8,7 +8,7 @@ import {
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { ToolInspector, ToolResultLayout } from "@/features/chat/tools/ui/ToolInspector";
 import { useCallback, type ReactNode } from "react";
-import { useContentVisible } from "@flame/ui";
+import { useContentVisible, vocab } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { ToolText } from "@/ui/agent/index";
 import { type ToolCall } from "@/features/agent/public/sessionView";
@@ -23,6 +23,7 @@ import {
 } from "@/features/chat/tools/application/toolResultRenderer";
 
 const styles = stylex.create({
+  path: { display: "block", marginBlockEnd: space.s1_5 },
   controls: {
     display: "flex",
     alignItems: "center",
@@ -86,7 +87,11 @@ export function InlineToolResult({
   );
 }
 
-export function ToolPreview({ tool, raw }: ToolPreviewProps & { raw?: boolean }) {
+export function ToolPreview({
+  tool,
+  raw,
+  expandedPath,
+}: ToolPreviewProps & { raw?: boolean; expandedPath?: string }) {
   const renderers = useExtensionPoint(TOOL_RESULT_RENDERER);
   const { renderer, control } = useRendererChoice(
     "tool",
@@ -95,6 +100,14 @@ export function ToolPreview({ tool, raw }: ToolPreviewProps & { raw?: boolean })
   );
   return (
     <>
+      {expandedPath !== undefined && (
+        <ToolText
+          value={{ kind: "path", value: expandedPath }}
+          styles={[styles.path, vocab.faint]}
+          wrap
+          nativeTitle={false}
+        />
+      )}
       {(raw || control) && (
         <div {...stylex.props(styles.controls)}>
           {raw && <ToolText value={{ kind: "machine", value: tool.name }} wrap />}

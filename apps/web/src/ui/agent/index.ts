@@ -4,7 +4,6 @@ export {
   AgentActivityBody,
   AgentActivityDisclosure,
   SETTLED_APPROVAL_SLOT,
-  stackedActivityDetail,
 } from "@/ui/agent/activity-disclosure";
 export { AgentComposerChip } from "@/ui/agent/composer-chip";
 export { AgentComposerFooter, AgentComposerSurface } from "@/ui/agent/composer-surface";

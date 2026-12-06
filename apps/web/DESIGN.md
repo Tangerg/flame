@@ -782,6 +782,8 @@ approval. Actions beside the disclosure show their own focus.
 
 A partial file read keeps its recorded range and file length in one label,
 using the same wording as the file preview. A whole-file read shows its length.
+File names and actions stay in the summary when a result opens. A path clipped
+in that line appears in full above the expanded result.
 
 Every invocation takes the neutral tone whatever its safety class or outcome. The
 material result earns a surface only once the row is opened; colouring the

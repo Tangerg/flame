@@ -51,6 +51,7 @@ const styles = stylex.create({
     borderColor: surface.field,
   },
   header: { display: "flex", minWidth: 0, alignItems: "center" },
+  headerStacked: { alignItems: "flex-start" },
   trigger: {
     display: "flex",
     minWidth: 0,
@@ -59,6 +60,7 @@ const styles = stylex.create({
     textAlign: "start",
   },
   triggerFit: { flex: "0 1 auto" },
+  triggerStacked: { flexWrap: "wrap", rowGap: space.s0_5 },
   triggerLine: {
     gap: space.s2,
     paddingBlock: space.s0_5,
@@ -101,6 +103,7 @@ const styles = stylex.create({
     lineHeight: leading.snug,
     color: "var(--row-detail-ink)",
   },
+  detailStacked: { flex: "0 0 100%", order: 1, paddingInlineStart: space.s6 },
   // A preview fills what the trigger leaves; sized by its content it would squeeze the label away.
   preview: { flex: "1 1 0" },
   previewLine: { paddingInlineStart: space.s2 },
@@ -108,8 +111,7 @@ const styles = stylex.create({
   spacer: { minWidth: 0, flex: 1 },
   trailing: {
     display: "flex",
-    minWidth: 0,
-    flexShrink: 1,
+    flexShrink: 0,
     alignItems: "center",
     gap: space.s1_5,
     color: color.fgFaint,
@@ -147,33 +149,6 @@ export const activityLine = stylex.create({
     minHeight: "max(var(--control-height-sm), var(--control-target-min))",
     lineHeight: leading.body,
   },
-});
-
-export const stackedActivityDetail = stylex.create({
-  header: { alignItems: "flex-start" },
-  trigger: { flexWrap: "wrap", rowGap: space.s0_5 },
-  detail: { flex: "0 0 100%", order: 1, paddingInlineStart: space.s6 },
-  fullWidthHeader: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto" },
-  fullWidthTrigger: {
-    // The action column reserves space beside the summary only.
-    display: "grid",
-    gridColumn: "1 / -1",
-    gridRow: "1",
-    gridTemplateColumns: "subgrid",
-    columnGap: "normal",
-  },
-  contents: { display: "contents" },
-  summary: {
-    display: "flex",
-    gridColumn: "1",
-    gridRow: "1",
-    alignItems: "center",
-    minWidth: 0,
-    gap: space.s2,
-    paddingInlineEnd: space.s1,
-  },
-  fullWidthDetail: { gridColumn: "1 / -1", gridRow: "2", order: 0 },
-  actions: { gridColumn: "2", gridRow: "1", zIndex: 1 },
 });
 
 const TRAY_TONE = {
@@ -253,7 +228,6 @@ export function AgentActivityDisclosure({
   const disclosable = children != null;
   const stackDetail = detail != null && detailPlacement === "below";
   const hasActions = Children.count(actions) > 0;
-  const fullWidthDetail = stackDetail && shell === "line" && hasActions && preview == null;
   const tooltipLabel =
     disclosable && revealClippedLabel && typeof label === "string" ? label : undefined;
   const labelRef = useRef<HTMLSpanElement>(null);
@@ -262,8 +236,7 @@ export function AgentActivityDisclosure({
     <span
       {...stylex.props(
         styles.detail,
-        stackDetail ? stackedActivityDetail.detail : vocab.truncate,
-        fullWidthDetail && stackedActivityDetail.fullWidthDetail,
+        stackDetail ? styles.detailStacked : vocab.truncate,
         skin.text,
       )}
     >
@@ -291,8 +264,7 @@ export function AgentActivityDisclosure({
           stylex.props(
             reveal.host,
             styles.header,
-            stackDetail && stackedActivityDetail.header,
-            fullWidthDetail && stackedActivityDetail.fullWidthHeader,
+            stackDetail && styles.headerStacked,
             ink === "dim" ? styles.headerPublishesDim : styles.headerPublishes,
           ).className,
         )}
@@ -307,37 +279,29 @@ export function AgentActivityDisclosure({
               styles.trigger,
               skin.trigger,
               preview != null && styles.triggerFit,
-              stackDetail && stackedActivityDetail.trigger,
-              fullWidthDetail && stackedActivityDetail.fullWidthTrigger,
+              stackDetail && styles.triggerStacked,
             ).className
           }
         >
+          <ActivityMark icon={icon} leading={leading} tone={tone} shell={shell} />
           <span
+            ref={tooltipLabel ? labelRef : undefined}
+            data-slot="agent-activity-label"
             {...stylex.props(
-              fullWidthDetail ? stackedActivityDetail.summary : stackedActivityDetail.contents,
+              styles.label,
+              stackDetail ? vocab.wrapText : vocab.truncate,
+              skin.text,
+              detail != null && !stackDetail && styles.labelBeforeDetail,
             )}
           >
-            <ActivityMark icon={icon} leading={leading} tone={tone} shell={shell} />
-            <span
-              ref={tooltipLabel ? labelRef : undefined}
-              data-slot="agent-activity-label"
-              {...stylex.props(
-                styles.label,
-                stackDetail ? vocab.wrapText : vocab.truncate,
-                skin.text,
-                detail != null && !stackDetail && styles.labelBeforeDetail,
-              )}
-            >
-              {label}
-            </span>
-            {!fullWidthDetail && detailElement}
-            {disclosable && <ActivityChevron open={open} />}
-            {preview == null && <span aria-hidden {...stylex.props(styles.spacer)} />}
-            {trailing != null && (
-              <span {...stylex.props(styles.trailing, type.uiXs)}>{trailing}</span>
-            )}
+            {label}
           </span>
-          {fullWidthDetail && detailElement}
+          {detailElement}
+          {disclosable && <ActivityChevron open={open} />}
+          {preview == null && <span aria-hidden {...stylex.props(styles.spacer)} />}
+          {trailing != null && (
+            <span {...stylex.props(styles.trailing, type.uiXs)}>{trailing}</span>
+          )}
         </TriggerShell>
         {preview != null && (
           <span
@@ -355,10 +319,7 @@ export function AgentActivityDisclosure({
           </span>
         )}
         {hasActions && (
-          <div
-            data-focus-inset=""
-            {...stylex.props(styles.actions, fullWidthDetail && stackedActivityDetail.actions)}
-          >
+          <div data-focus-inset="" {...stylex.props(styles.actions)}>
             {actions}
           </div>
         )}

@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { Fragment } from "react";
+import { Fragment, type Ref } from "react";
 import { clsx } from "clsx";
 import { splitFilePath } from "@/lib/path";
 import { vocab } from "@flame/ui";
@@ -28,11 +28,13 @@ export function compactFilePathOverflows(trigger: Element): boolean {
 }
 
 export function FilePath({
+  ref,
   path,
   className,
   wrap = false,
   nativeTitle = true,
 }: {
+  ref?: Ref<HTMLSpanElement>;
   path: string;
   className?: string;
   wrap?: boolean;
@@ -44,6 +46,7 @@ export function FilePath({
     const filename = segments.pop();
     return (
       <span
+        ref={ref}
         dir="ltr"
         className={clsx(stylex.props(styles.wrapped).className, className)}
         title={title}
@@ -67,7 +70,7 @@ export function FilePath({
   const root = stylex.props(styles.root);
 
   return (
-    <span {...root} className={clsx(root.className, className)} title={title}>
+    <span ref={ref} {...root} className={clsx(root.className, className)} title={title}>
       {directory !== "" && (
         <span
           dir="rtl"
