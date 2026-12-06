@@ -1,18 +1,18 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import {
   useTranslator,
   type PluginComponentProps,
   type TranscriptRailInput,
   type TranscriptRailMessage,
 } from "@flame/component-sdk";
-import { formatClock, RichTooltip, RovingToolbar } from "@flame/ui";
-import {
-  color,
-  fontSize,
-  leading,
-  motion,
-  space,
-} from "@flame/ui/tokens.stylex";
+import { Button, formatClock, RichTooltip, RovingToolbar } from "@flame/ui";
+import { color, fontSize, leading, space } from "@flame/ui/tokens.stylex";
 import { en } from "./locales/en";
 import { de } from "./locales/de";
 import { es } from "./locales/es";
@@ -30,30 +30,31 @@ const styles = {
     width: "fit-content",
     flexDirection: "column",
     alignItems: "flex-start",
-    justifyContent: "center",
-    overflow: "hidden",
+    justifyContent: "safe center",
+    overflowX: "hidden",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    scrollbarWidth: "thin",
     paddingBlock: space.s6,
     paddingInlineStart: space.s6,
   },
-  tick: {
-    display: "flex",
-    height: "9px",
-    minHeight: "2px",
-    flexShrink: 1,
-    alignItems: "center",
-  },
   bar: {
     borderRadius: "999px",
-    transitionProperty: "background-color, width",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeState,
+    width: space.s2_5,
+    height: space.s0_5,
+    backgroundColor: color.fgFaint,
+  },
+  currentBar: {
+    width: space.s4,
+    height: space.s1,
+    backgroundColor: color.fg,
   },
   preview: {
     display: "flex",
     flexDirection: "column",
     gap: space.s1_5,
     width: "248px",
-    textAlign: "left",
+    textAlign: "start",
   },
   question: {
     display: "-webkit-box",
@@ -76,12 +77,9 @@ const styles = {
   },
 } satisfies Record<string, CSSProperties>;
 
-const REACH = 3;
-const MAGNIFY = 16;
-const FLOOR = 8;
-const SHARE = 10;
-const TRACK = FLOOR + SHARE + MAGNIFY;
 const READING_LINE = 0.35;
+const SCROLL_EDGE_TOLERANCE = 1;
+const LABEL_PREVIEW_LENGTH = 80;
 
 type Turn = { start: TranscriptRailMessage; answer?: TranscriptRailMessage };
 
@@ -102,7 +100,6 @@ function previewText(message: TranscriptRailMessage | undefined): string {
   for (const block of message?.text ?? []) {
     const text = block
       .replace(/```[\s\S]*?```/g, " ")
-      .replace(/[#>*_`~-]/g, " ")
       .replace(/\s+/g, " ")
       .trim();
     if (text) return text;
@@ -110,59 +107,35 @@ function previewText(message: TranscriptRailMessage | undefined): string {
   return "";
 }
 
-type TurnLayout = {
-  activeId: string | null;
-  spans: readonly { id: string; share: number }[];
-};
-
-const EMPTY_LAYOUT: TurnLayout = { activeId: null, spans: [] };
-
-function readTurnLayout(
+function readCurrentTurn(
   navigation: TranscriptRailInput["navigation"],
   turnIds: readonly string[],
-): TurnLayout {
+): string | null {
   const { positions, contentLength, scroll, viewportLength } =
     navigation.readLayout(turnIds);
-  const spans = positions.map(({ id, top }, index) => ({
-    id,
-    top,
-    height: (positions[index + 1]?.top ?? contentLength) - top,
-  }));
-  const tallest = Math.max(1, ...spans.map(({ height }) => height));
+  if (viewportLength <= 0) return null;
+  // The last turn may be visible below the reading line once the scroll position is clamped.
+  if (contentLength - scroll - viewportLength <= SCROLL_EDGE_TOLERANCE)
+    return positions.at(-1)?.id ?? null;
+  if (scroll <= SCROLL_EDGE_TOLERANCE) return positions[0]?.id ?? null;
   const readingLine = scroll + viewportLength * READING_LINE;
-  const active = spans.findLast(({ top }) => top <= readingLine) ?? spans[0];
-  return {
-    activeId: active?.id ?? null,
-    spans: spans.map(({ id, height }) => ({ id, share: height / tallest })),
-  };
-}
-
-function sameLayout(current: TurnLayout, next: TurnLayout): boolean {
   return (
-    current.activeId === next.activeId &&
-    current.spans.length === next.spans.length &&
-    current.spans.every((span, index) => {
-      const other = next.spans[index]!;
-      return (
-        span.id === other.id &&
-        Math.round(span.share * 20) === Math.round(other.share * 20)
-      );
-    })
+    (positions.findLast(({ top }) => top <= readingLine) ?? positions[0])?.id ??
+    null
   );
 }
 
-function useTurnLayout(
+function useCurrentTurn(
   navigation: TranscriptRailInput["navigation"],
   turnKeys: string,
 ) {
-  const [layout, setLayout] = useState<TurnLayout>(EMPTY_LAYOUT);
+  const [current, setCurrent] = useState<string | null>(null);
   useEffect(() => {
     const turnIds = turnKeys ? turnKeys.split("\n") : [];
     let frame = 0;
     const update = () => {
       frame = 0;
-      const next = readTurnLayout(navigation, turnIds);
-      setLayout((current) => (sameLayout(current, next) ? current : next));
+      setCurrent(readCurrentTurn(navigation, turnIds));
     };
     const stop = navigation.subscribeLayout(() => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -173,7 +146,7 @@ function useTurnLayout(
       if (frame) cancelAnimationFrame(frame);
     };
   }, [navigation, turnKeys]);
-  return layout;
+  return current;
 }
 
 export function TurnNavigation({
@@ -193,31 +166,46 @@ function TurnRail({
 }) {
   const { messages, navigation, userLabel } = transcript;
   const t = useTranslator(catalogs, locale);
-  const [reached, setReached] = useState<number | null>(null);
-  const turns = conversationTurns(messages);
-  const layout = useTurnLayout(
+  const railRef = useRef<HTMLDivElement>(null);
+  const currentMarker = useRef<HTMLButtonElement>(null);
+  const turns = useMemo(() => conversationTurns(messages), [messages]);
+  const current = useCurrentTurn(
     navigation,
     turns.map(({ start }) => start.id).join("\n"),
   );
+
+  useEffect(() => {
+    const rail = railRef.current;
+    const marker = currentMarker.current;
+    if (!rail || !marker || rail.matches(":hover, :focus-within")) return;
+    const visible = rail.getBoundingClientRect();
+    const item = marker.getBoundingClientRect();
+    if (item.top < visible.top) rail.scrollTop += item.top - visible.top;
+    if (item.bottom > visible.bottom)
+      rail.scrollTop += item.bottom - visible.bottom;
+  }, [current]);
+
   if (turns.length < 2) return null;
 
   return (
     <RovingToolbar.Root
+      ref={railRef}
       orientation="vertical"
       aria-label={t("title")}
       style={styles.rail}
-      onPointerLeave={() => setReached(null)}
     >
       {turns.map(({ start, answer }, index) => {
-        const active = start.id === layout.activeId;
-        const share =
-          layout.spans.find((span) => span.id === start.id)?.share ?? 0;
-        const swell =
-          reached === null
-            ? 0
-            : Math.max(0, 1 - Math.abs(index - reached) / REACH);
+        const active = start.id === current;
         const stamp = formatClock(locale, start.createdAt);
-        const label = `${userLabel} ${index + 1}/${turns.length}${stamp ? ` · ${stamp}` : ""}`;
+        const position = `${userLabel} ${index + 1}/${turns.length}${stamp ? ` · ${stamp}` : ""}`;
+        const question = previewText(start);
+        const snippet = [...question]
+          .slice(0, LABEL_PREVIEW_LENGTH)
+          .join("")
+          .trimEnd();
+        const label = snippet
+          ? `${snippet}${snippet.length < question.length ? "…" : ""} · ${position}`
+          : position;
         const reply = previewText(answer);
         return (
           <RichTooltip
@@ -226,36 +214,27 @@ function TurnRail({
             sideOffset={12}
             trigger={
               <RovingToolbar.Button
+                ref={active ? currentMarker : undefined}
+                render={<Button variant="ghost" size="icon-sm" />}
                 type="button"
-                data-control="button"
                 data-focus-inset=""
-                aria-current={active ? "true" : undefined}
+                aria-current={active ? "location" : undefined}
                 aria-label={label}
-                onPointerEnter={() => setReached(index)}
-                onFocus={() => setReached(index)}
-                onBlur={() => setReached(null)}
                 onClick={() => navigation.reveal(start.id)}
-                style={{ ...styles.tick, width: TRACK }}
               >
                 <span
-                  style={{
-                    ...styles.bar,
-                    height: active ? 4 : 2,
-                    maxHeight: "100%",
-                    width: FLOOR + Math.round(share * SHARE + swell * MAGNIFY),
-                    backgroundColor:
-                      active || reached === index
-                        ? color.fg
-                        : `color-mix(in oklab, ${color.fgFaint} 55%, transparent)`,
-                  }}
+                  aria-hidden
+                  style={
+                    active
+                      ? { ...styles.bar, ...styles.currentBar }
+                      : styles.bar
+                  }
                 />
               </RovingToolbar.Button>
             }
           >
             <div style={styles.preview}>
-              <span style={styles.question}>
-                {previewText(start) || userLabel}
-              </span>
+              <span style={styles.question}>{question || userLabel}</span>
               {reply && <span style={styles.answer}>{reply}</span>}
             </div>
           </RichTooltip>
