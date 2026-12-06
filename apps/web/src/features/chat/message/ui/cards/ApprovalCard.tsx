@@ -99,7 +99,7 @@ export function ApprovalCard({
         aria-label={receipt}
         tabIndex={-1}
         data-slot={SETTLED_APPROVAL_SLOT}
-        data-focus-outset=""
+        data-chrome-focus=""
         {...stylex.props(ac.settled)}
       >
         <AgentActivityDisclosure

@@ -43,7 +43,7 @@ const gm = stylex.create({
     paddingBlock: space.s0_5,
     paddingInlineEnd: space.s1,
     borderRadius: radius.sm,
-    textAlign: "left",
+    textAlign: "start",
     color: { default: color.fgMuted, ":hover": color.fg },
   },
   mark: {
@@ -102,7 +102,7 @@ function MemberSummary({
           fullWidthDetail ? stackedActivityDetail.summary : stackedActivityDetail.contents,
         )}
       >
-        <span aria-hidden {...stylex.props(gm.mark, vocab.faint)}>
+        <span aria-hidden data-slot="agent-activity-mark" {...stylex.props(gm.mark, vocab.faint)}>
           <Icon name={toolCallIconFor(tool)} size="sm" />
         </span>
         <ToolText
@@ -197,7 +197,8 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
             <ButtonPrimitive
               id={summaryId}
               data-tool={tool.name}
-              data-focus-inset=""
+              data-slot="agent-activity-trigger"
+              data-chrome-focus=""
               type="button"
               aria-expanded={expanded}
               aria-controls={bodyId}

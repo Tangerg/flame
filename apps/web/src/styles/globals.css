@@ -1032,6 +1032,28 @@ body:has([data-slot="notification-toast"])
   }
 }
 
+:is(
+    [data-slot="agent-activity-trigger"],
+    [data-slot="approval-settled"]
+  )[data-chrome-focus]:focus-visible
+  [data-slot="agent-activity-mark"] {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(var(--spacing) * -1.5);
+    border-inline-start: 2px solid var(--color-focus-ring);
+    border-radius: var(--shape-pill);
+    pointer-events: none;
+
+    @media (forced-colors: active) {
+      border-inline-start-color: Highlight;
+    }
+  }
+}
+
 .agent-composer-glass {
   --composer-ring: color-mix(in oklab, var(--color-text) 14%, transparent);
   background: var(--app-composer-surface);

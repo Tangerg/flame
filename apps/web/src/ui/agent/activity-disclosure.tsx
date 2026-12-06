@@ -39,9 +39,9 @@ const styles = stylex.create({
     transitionDuration: motion.med,
     transitionTimingFunction: motion.easeOut,
   },
-  frame: { minWidth: 0, overflow: "clip" },
-  frameLine: { borderRadius: radius.sm },
+  frame: { minWidth: 0 },
   frameCard: {
+    overflow: "clip",
     borderRadius: radius.card,
     backgroundColor: surface.card,
     borderWidth: edge.control,
@@ -54,15 +54,14 @@ const styles = stylex.create({
     minWidth: 0,
     flex: 1,
     alignItems: "center",
-    textAlign: "left",
+    textAlign: "start",
   },
   triggerFit: { flex: "0 1 auto" },
   triggerLine: {
     gap: space.s2,
     paddingBlock: space.s0_5,
-    // Trailing meta ends the row; keep it clear of the inset focus ring.
-    paddingRight: space.s1,
-    paddingLeft: 0,
+    paddingInlineEnd: space.s1,
+    paddingInlineStart: 0,
   },
   triggerCard: {
     gap: space.s3,
@@ -183,7 +182,6 @@ const TRAY_TONE = {
 
 const SHELL_SKINS = {
   line: {
-    frame: styles.frameLine,
     trigger: [styles.triggerLine, activityLine.row],
     mark: styles.markLine,
     text: type.uiSm,
@@ -192,7 +190,6 @@ const SHELL_SKINS = {
     body: styles.bodyLine,
   },
   card: {
-    frame: styles.frameCard,
     trigger: styles.triggerCard,
     mark: styles.markCard,
     text: type.uiMd,
@@ -280,7 +277,10 @@ export function AgentActivityDisclosure({
       data-slot="agent-activity-disclosure"
       data-tone={tone}
       data-shell={shell}
-      className={clsx(stylex.props(styles.frame, skin.frame).className, className)}
+      className={clsx(
+        stylex.props(styles.frame, shell === "card" && styles.frameCard).className,
+        className,
+      )}
     >
       <div
         data-slot="agent-activity-header"
@@ -297,6 +297,7 @@ export function AgentActivityDisclosure({
       >
         <TriggerShell
           disclosable={disclosable}
+          shell={shell}
           id={triggerId}
           tooltip={tooltipLabel ? { label: tooltipLabel, disabled: !labelClipped } : undefined}
           className={
@@ -465,12 +466,14 @@ function ActivityPanel({
 
 function TriggerShell({
   disclosable,
+  shell,
   id,
   tooltip,
   className,
   children,
 }: {
   disclosable: boolean;
+  shell: ActivityShell;
   id: string;
   tooltip?: Pick<ComponentProps<typeof Tooltip>, "label" | "disabled">;
   className?: string;
@@ -488,7 +491,9 @@ function TriggerShell({
       render={<ButtonPrimitive />}
       id={id}
       type="button"
-      data-focus-inset=""
+      data-slot="agent-activity-trigger"
+      data-chrome-focus={shell === "line" ? "" : undefined}
+      data-focus-inset={shell === "card" ? "" : undefined}
       className={className}
     >
       {children}

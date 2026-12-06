@@ -729,6 +729,9 @@ and identifiers, the body face for task summaries and questions. No fill, no
 hairline, no radius, because it has no surface of its own; expanded rows are
 grouped by indentation, without a rail.
 
+Keyboard focus marks the leading glyph on a narrative disclosure or settled
+approval. Actions beside the disclosure show their own focus.
+
 Every invocation takes the neutral tone whatever its safety class or outcome. The
 material result earns a surface only once the row is opened; colouring the
 identity glyph would turn a failure or a refusal back into a status card, which is
