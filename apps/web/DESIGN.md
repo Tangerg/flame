@@ -582,6 +582,8 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   assistive technology. Search puts an exact name or model ID before partial
   matches across provider groups.
   Reasoning effort appears beside the model when it offers at least two levels.
+  Both pickers open above the draft and align to their own trigger. Choosing a
+  value returns to the existing editor selection. Escape returns to the trigger.
   With images in the draft, a model that cannot read them says so on its
   picker row; its other capabilities stay in the row's hint. Each image's view and
   remove actions name that image. In a narrow composer, configuration controls

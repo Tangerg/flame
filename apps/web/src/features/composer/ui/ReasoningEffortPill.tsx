@@ -8,6 +8,7 @@ import { corner, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useComposer } from "@/features/composer/public/composer";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
 import { toolbarStyles } from "@/features/composer/toolbarStyles";
+import { useComposerChoicePopup } from "@/features/composer/ui/useComposerChoicePopup";
 const styles = stylex.create({
   meter: {
     display: "inline-flex",
@@ -51,16 +52,18 @@ export function ReasoningEffortPill() {
   const t = useT();
   const selection = useSelectedModelSelection();
   const setModel = useComposer().useSetModelPreference();
+  const popup = useComposerChoicePopup();
   if (!selection?.model) return null;
   const { model } = selection;
   const levels = model.reasoningLevels;
   const current = selection.reasoningEffort;
   if (current === undefined || levels.length < 2) return null;
   return (
-    <DropdownMenu.Root>
+    <DropdownMenu.Root onOpenChange={popup.onOpenChange}>
       <DropdownMenu.Trigger
         render={
           <AgentComposerChip
+            ref={popup.triggerRef}
             type="button"
             actionLabel={t("composer.switchReasoningEffort")}
             variant="ghost"
@@ -72,7 +75,14 @@ export function ReasoningEffortPill() {
           />
         }
       />
-      <DropdownMenu.Content align="start" sideOffset={6}>
+      <DropdownMenu.Content
+        ref={popup.popupRef}
+        anchor={popup.anchor}
+        finalFocus={popup.finalFocus}
+        side="top"
+        align="start"
+        sideOffset={8}
+      >
         <div aria-hidden {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
           {t("composer.reasoningEffort")}
         </div>
@@ -81,6 +91,7 @@ export function ReasoningEffortPill() {
           onValueChange={(next) => {
             const effort = levels.find((effort) => effort === next);
             if (effort !== undefined) {
+              popup.resumeDraftAfterChoice();
               setModel({
                 provider: model.provider,
                 model: model.id,

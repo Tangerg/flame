@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import {
+  type ComponentProps,
   type ReactElement,
   type ReactNode,
   type Ref,
@@ -438,6 +439,10 @@ function RailCatalogFooter({
 }
 
 export function RailCatalogPicker({
+  anchor,
+  popupRef,
+  onOpenChange,
+  finalFocus,
   groups,
   openAtGroupId,
   feedback,
@@ -452,12 +457,15 @@ export function RailCatalogPicker({
   trigger,
   side = "bottom",
   align = "end",
-}: CatalogSurfaceProps & {
-  groups: CatalogPickerGroup[];
-  openAtGroupId?: string;
-  feedback?: ReactNode;
-  footer?: (state: CatalogFooterState) => ReactNode;
-}) {
+}: CatalogSurfaceProps &
+  Pick<ComponentProps<typeof Popover.Content>, "anchor" | "finalFocus"> & {
+    popupRef?: Ref<HTMLDivElement>;
+    onOpenChange?: (open: boolean) => void;
+    groups: CatalogPickerGroup[];
+    openAtGroupId?: string;
+    feedback?: ReactNode;
+    footer?: (state: CatalogFooterState) => ReactNode;
+  }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [groupId, setGroupId] = useState<string | undefined>(openAtGroupId);
@@ -495,6 +503,7 @@ export function RailCatalogPicker({
       open={open}
       onOpenChange={(nextOpen) => {
         setOpen(nextOpen);
+        onOpenChange?.(nextOpen);
         if (nextOpen) setGroupId(openAtGroupId);
         setQuery("");
       }}
@@ -502,6 +511,9 @@ export function RailCatalogPicker({
       <CatalogTrigger trigger={trigger} label={label} className={className} />
 
       <Popover.Content
+        ref={popupRef}
+        anchor={anchor}
+        finalFocus={finalFocus}
         aria-label={label}
         align={align}
         side={side}

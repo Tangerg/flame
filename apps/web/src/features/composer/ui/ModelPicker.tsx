@@ -16,6 +16,7 @@ import { useRecentModelsStore, type RecentModel } from "@/features/composer/adap
 import { AgentComposerChip } from "@/ui/agent/index";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
 import { useComposer } from "@/features/composer/public/composer";
+import { useComposerChoicePopup } from "@/features/composer/ui/useComposerChoicePopup";
 type Selection = NonNullable<ReturnType<typeof useSelectedModelSelection>>;
 
 function modelItemId(model: SelectableModel): string {
@@ -129,6 +130,7 @@ export function ModelPicker() {
   const recent = useRecentModelsStore((state) => state.recent);
   const remember = useRecentModelsStore((state) => state.remember);
   const composer = useComposer();
+  const popup = useComposerChoicePopup();
   const setModel = composer.useSetModelPreference();
   const leading = composer.useAttachments("beforeEditor");
   const trailing = composer.useAttachments("afterEditor");
@@ -154,6 +156,10 @@ export function ModelPicker() {
 
   return (
     <RailCatalogPicker
+      anchor={popup.anchor}
+      popupRef={popup.popupRef}
+      onOpenChange={popup.onOpenChange}
+      finalFocus={popup.finalFocus}
       groups={groups}
       openAtGroupId={
         selection && groups.some((group) => group.id === selection.provider)
@@ -224,6 +230,7 @@ export function ModelPicker() {
       onSelect={(item) => {
         const model = modelsByItemId.get(item.id);
         if (!model) return;
+        popup.resumeDraftAfterChoice();
         remember({ provider: model.provider, id: model.id });
         const reasoningEffort = model.reasoningLevelOrDefault(selection?.reasoningEffort);
         setModel({
@@ -234,6 +241,7 @@ export function ModelPicker() {
       }}
       trigger={
         <AgentComposerChip
+          ref={popup.triggerRef}
           actionLabel={switchLabel}
           aria-busy={resolvingLabel || undefined}
           variant="soft"
