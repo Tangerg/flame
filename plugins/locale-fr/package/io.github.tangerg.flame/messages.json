@@ -651,6 +651,7 @@
   "composer.reference.review": "Relire la référence",
   "composer.reference.remove": "Supprimer la référence",
   "composer.mention.heading": "Fichiers",
+  "composer.mention.root": "Racine de l’espace de travail",
   "composer.drop.files": "Déposez les fichiers ici · les images compatibles seront jointes",
   "msgActions.restore": "Restaurer jusqu’ici",
   "msgActions.restoreConversation": "Conversation seulement",

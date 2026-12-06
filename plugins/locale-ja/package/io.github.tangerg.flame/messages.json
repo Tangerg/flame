@@ -623,6 +623,7 @@
   "composer.reference.review": "参照を確認",
   "composer.reference.remove": "参照を削除",
   "composer.mention.heading": "ファイル",
+  "composer.mention.root": "ワークスペース直下",
   "composer.drop.files": "ここにファイルをドロップ · 対応する画像を添付します",
   "msgActions.restore": "ここまで復元",
   "msgActions.restoreConversation": "会話のみ",

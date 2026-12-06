@@ -637,6 +637,7 @@
   "composer.reference.review": "Verweis prüfen",
   "composer.reference.remove": "Verweis entfernen",
   "composer.mention.heading": "Dateien",
+  "composer.mention.root": "Stammordner des Arbeitsbereichs",
   "composer.drop.files": "Dateien hier ablegen · unterstützte Bilder werden angehängt",
   "msgActions.restore": "Bis hierher wiederherstellen",
   "msgActions.restoreConversation": "Nur Unterhaltung",

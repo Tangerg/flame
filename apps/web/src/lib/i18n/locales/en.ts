@@ -172,6 +172,7 @@ export const en = {
   "composer.reference.review": "Review reference",
   "composer.reference.remove": "Remove reference",
   "composer.mention.heading": "Files",
+  "composer.mention.root": "Workspace root",
   "composer.drop.files": "Drop files here · supported images will be attached",
   "composer.slash.heading": "Commands",
   "chat.notices": "Conversation notices",

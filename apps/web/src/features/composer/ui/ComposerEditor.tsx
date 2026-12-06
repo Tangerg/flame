@@ -50,6 +50,7 @@ import {
 } from "lexical";
 import { isImeKey, useContentVisible, Button, ButtonPrimitive } from "@flame/ui";
 import { FLOATING_PANEL } from "@flame/ui/floating-surface";
+import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useComposer } from "@/features/composer/public/composer";
 import { resolvedWorkspaceCwd, useActiveSessionWorkspace } from "@/features/agent/public/session";
 import { useWorkspaceListFiles } from "@/features/workspace/public/queries";
@@ -110,6 +111,7 @@ const styles = stylex.create({
     maxHeight: "min(18rem, var(--composer-menu-height, 100dvh))",
     padding: space.s1,
   },
+  fileMenu: { width: "min(22rem, 90vw, var(--composer-menu-width, 90vw))" },
   option: {
     display: "flex",
     alignItems: "baseline",
@@ -122,15 +124,29 @@ const styles = stylex.create({
     backgroundColor: "transparent",
     borderWidth: 0,
   },
-  fileOption: { flexWrap: "wrap", rowGap: space.s0_5 },
+  fileOption: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    alignItems: "start",
+    gap: space.s0_5,
+  },
   selected: { backgroundColor: surface.hover },
-  fileName: { flexShrink: 0, maxWidth: "100%", overflowWrap: "anywhere" },
+  fileName: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   optionDescription: {
     minWidth: 0,
     overflow: "hidden",
     color: color.fgMuted,
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
+  },
+  feedback: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space.s2,
+    padding: space.s2,
+    color: color.fgMuted,
+    overflowWrap: "anywhere",
   },
 });
 const MENU_GAP = 4;
@@ -141,12 +157,14 @@ const optionId = (index: number) => `typeahead-item-${index}`;
 function MenuPlacement({
   anchor,
   label,
+  kind,
   tokenLength,
   selectedIndex,
   children,
 }: {
   anchor: HTMLElement;
   label: string;
+  kind: "file" | "slash";
   tokenLength: number;
   selectedIndex: number | null;
   children: ReactNode;
@@ -226,7 +244,12 @@ function MenuPlacement({
       </span>
       <div
         ref={refs.setFloating}
-        {...stylex.props(FLOATING_PANEL, styles.menu, typeStep.uiSm)}
+        {...stylex.props(
+          FLOATING_PANEL,
+          styles.menu,
+          kind === "file" && styles.fileMenu,
+          typeStep.uiSm,
+        )}
         style={{ ...floatingStyles, visibility: isPositioned ? "visible" : "hidden" }}
       >
         {children}
@@ -308,6 +331,14 @@ function Suggestions() {
       ? { cwd, recursive: true, nameQuery: query, limit: 8 }
       : undefined,
   );
+  // Prefix slash-separated paths so backslashes inside relative names stay literal.
+  const fileLocations = useMemo(
+    () =>
+      workspaceLabels(
+        (listing.data?.data ?? []).map(({ path }) => `/${splitFilePath(path).directory}`),
+      ),
+    [listing.data],
+  );
   const options = useMemo(
     () =>
       query === null
@@ -329,6 +360,7 @@ function Suggestions() {
           <MenuPlacement
             anchor={anchor.current}
             label={t(kind === "file" ? "composer.mention.heading" : "composer.slash.heading")}
+            kind={kind}
             tokenLength={1 + matchingString.length}
             selectedIndex={selectedIndex}
           >
@@ -340,6 +372,7 @@ function Suggestions() {
                   id={optionId(index)}
                   aria-selected={selectedIndex === index}
                   aria-label={kind === "file" ? option.label : undefined}
+                  title={kind === "file" ? option.label : undefined}
                   tabIndex={-1}
                   key={option.key}
                   ref={(node) => option.setRefElement(node)}
@@ -353,7 +386,11 @@ function Suggestions() {
                   )}
                 >
                   {kind === "file" ? (
-                    <FileOption path={option.label} />
+                    <FileOption
+                      path={option.label}
+                      locations={fileLocations}
+                      rootLabel={t("composer.mention.root")}
+                    />
                   ) : (
                     <>
                       <span>{option.label}</span>
@@ -368,7 +405,7 @@ function Suggestions() {
               ))}
             </div>
             {kind === "file" && items.length === 0 && (
-              <div role="status">
+              <div role="status" {...stylex.props(styles.feedback)}>
                 {cwd === undefined ? (
                   t("composer.mention.status.no-workspace")
                 ) : listing.isPending ? (
@@ -377,6 +414,8 @@ function Suggestions() {
                   <>
                     <span>{listing.error.message}</span>
                     <Button
+                      size="sm"
+                      variant="ghost"
                       onClick={() => {
                         void listing.refetch();
                         editor.focus();
@@ -422,13 +461,30 @@ function Suggestions() {
     />
   );
 }
-// A file reads by its name; the muted directory beside it only tells equal names apart.
-function FileOption({ path }: { path: string }) {
+function FileOption({
+  path,
+  locations,
+  rootLabel,
+}: {
+  path: string;
+  locations: ReadonlyMap<string, string>;
+  rootLabel: string;
+}) {
   const { directory, name } = splitFilePath(path);
+  const location = directory
+    ? (locations.get(`/${directory}`) ?? directory).replace(/^\//, "")
+    : rootLabel;
   return (
     <>
-      <span {...stylex.props(styles.fileName)}>{name}</span>
-      {directory && <span {...stylex.props(styles.optionDescription)}>{directory}</span>}
+      <span dir="auto" {...stylex.props(styles.fileName)}>
+        {name}
+      </span>
+      <span
+        dir={directory ? "ltr" : undefined}
+        {...stylex.props(styles.optionDescription, typeStep.uiXs)}
+      >
+        {location}
+      </span>
     </>
   );
 }

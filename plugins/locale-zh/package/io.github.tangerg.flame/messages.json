@@ -157,6 +157,7 @@
   "composer.reference.review": "查看引用",
   "composer.reference.remove": "移除引用",
   "composer.mention.heading": "文件",
+  "composer.mention.root": "工作区根目录",
   "composer.slash.heading": "命令",
   "chat.notices": "对话通知",
   "chat.error.title": "渲染出错",
