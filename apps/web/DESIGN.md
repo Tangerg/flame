@@ -790,8 +790,11 @@ When the original Run material is unavailable, its receipt appears at the end
 of the loaded transcript. The goal row shares the tray surface.
 
 A question never takes the cursor when it arrives; the composer keeps focus and
-the dock offers to answer. On the last question, the footer counts the questions
-still unanswered before either submit action.
+offers an answer button. Opening a question gives its prompt and actions space
+before the draft. In a short window the body scrolls within the form and the
+draft remains reachable below it. Closing the form brings back the full composer
+toolbar. On the last question, the footer counts the questions still unanswered
+before either submit action.
 
 ### Shortcuts pane — auto-derived
 

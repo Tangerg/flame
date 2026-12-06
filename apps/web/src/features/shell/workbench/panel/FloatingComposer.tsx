@@ -27,18 +27,18 @@ const fc = stylex.create({
     "--composer-resting-height":
       "calc(var(--composer-editor-min-height) + var(--composer-editor-top) + var(--composer-editor-bottom) + var(--composer-footer-height, 0px) + var(--composer-floor-padding))",
     // Reading can shorten the draft's scrolling area while keeping the wrapped toolbar in view.
-    "--composer-height-limit": {
-      default:
-        "min(var(--composer-available-height), max(var(--composer-resting-height), var(--composer-frame-height, 100cqh) * var(--composer-height-share, 1)))",
-      ":has([data-slot=composer-question][data-open])": "var(--composer-available-height)",
-    },
+    "--composer-draft-height-limit":
+      "min(var(--composer-available-height), max(var(--composer-resting-height), var(--composer-frame-height, 100cqh) * var(--composer-height-share, 1)))",
     marginBlockStart: "var(--transcript-jump-clearance)",
     pointerEvents: "none",
     position: "relative",
     flexShrink: 0,
     zIndex: 2,
     display: "flex",
-    maxHeight: "var(--composer-height-limit)",
+    maxHeight: {
+      default: "var(--composer-draft-height-limit)",
+      ":has([data-slot=composer-question])": "var(--composer-available-height)",
+    },
     flexDirection: "column",
   },
   bounded: {
@@ -63,9 +63,9 @@ const fc = stylex.create({
     flexDirection: "column",
   },
   scroll: {
-    // An open answer card and the draft share the available height. The card's
-    // body can then scroll without taking its footer outside the visible frame.
-    display: { default: "block", ":has([data-slot=composer-question][data-open])": "flex" },
+    // A collapsed question lets the editor shrink below it. An open form has
+    // its own reading viewport, with the independently scrollable draft after it.
+    display: { default: "block", ":has([data-slot=composer-question]:not([data-open]))": "flex" },
     overflowY: "auto",
     overscrollBehavior: "contain",
     // Keep the composer perimeter inside the scrollport without shifting its reading edges.
@@ -81,7 +81,7 @@ const fc = stylex.create({
   },
   floatingFloor: {
     "--composer-surface-limit":
-      "max(0px, calc(var(--composer-height-limit) - var(--composer-floor-padding)))",
+      "max(0px, calc(var(--composer-draft-height-limit) - var(--composer-floor-padding)))",
     paddingBottom: "var(--composer-floor-padding)",
   },
 });
@@ -101,8 +101,7 @@ function ComposerStack({ children }: { children: ReactNode }) {
 }
 
 export function composerFocusRegion(target: Element): "editing" | "overlay" | null {
-  // Focusing the closed question's opener must not resize the frame beneath the pointer.
-  if (target.closest('[data-slot="composer-question"]:not([data-open])')) return "overlay";
+  if (target.closest('[data-slot="composer-question"]')) return "overlay";
   if (target.closest('[data-slot="composer-scrollport"]')) return "editing";
   return target.closest('[data-slot="composer-overlay"]') ? "overlay" : null;
 }

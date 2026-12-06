@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useCallback, useId, useRef, useState } from "react";
-import { Button, Metadata, handoffFocus, isImeKey } from "@flame/ui";
+import { Button, handoffFocus, isImeKey } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { QuestionCard, type PendingQuestionRequest } from "@/features/chat/public/message/rendering";
 import { useT } from "@/lib/i18n/index";
@@ -9,19 +9,19 @@ const styles = stylex.create({
   request: {
     display: "flex",
     minHeight: 0,
+    flexShrink: 0,
     flexDirection: "column",
     marginBlockEnd: space.s2,
   },
+  expanded: {
+    maxHeight: "max(0px, calc(var(--composer-available-height) - var(--composer-floor-padding)))",
+  },
   bar: {
-    display: "flex",
+    alignSelf: "start",
     flexShrink: 0,
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space.s2,
     paddingInline: space.s1,
   },
-  openCard: { display: "flex", minHeight: 0, marginBlockStart: space.s2 },
+  openCard: { display: "flex", minHeight: 0, flexDirection: "column", marginBlockStart: space.s2 },
 });
 
 export function ComposerQuestion({
@@ -54,7 +54,7 @@ export function ComposerQuestion({
       ref={retainFocus}
       data-slot="composer-question"
       data-open={open ? "" : undefined}
-      {...stylex.props(styles.request)}
+      {...stylex.props(styles.request, open && styles.expanded)}
       onKeyDown={(event) => {
         if (!open || event.key !== "Escape" || event.defaultPrevented || isImeKey(event.nativeEvent))
           return;
@@ -64,7 +64,6 @@ export function ComposerQuestion({
       }}
     >
       <div {...stylex.props(styles.bar)}>
-        {!open && <Metadata>{t("announce.needsInput")}</Metadata>}
         <Button
           ref={toggle}
           variant={open ? "ghost" : "soft"}

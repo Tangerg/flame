@@ -42,10 +42,13 @@ const qc = stylex.create({
   request: {
     display: "flex",
     minHeight: 0,
-    maxHeight: "var(--composer-surface-limit, none)",
     flexDirection: "column",
   },
   reading: { minHeight: 0, overflowY: "auto", overscrollBehavior: "contain" },
+  head: {
+    paddingTop: { default: null, "@container (max-height: 30rem)": space.s3 },
+    paddingBottom: { default: null, "@container (max-height: 30rem)": space.s1 },
+  },
   askBody: { paddingTop: space.s1, paddingBottom: space.s0_5 },
   settledLine: { display: "block", minWidth: 0 },
   settledList: { display: "flex", flexDirection: "column", gap: space.s3 },
@@ -76,7 +79,7 @@ const qc = stylex.create({
     gap: space.s1,
     // The card's content inset; ChoiceList bleeds its row fills back out by s2.
     paddingInline: space.s4,
-    paddingTop: space.s1,
+    paddingTop: { default: space.s1, "@container (max-height: 30rem)": 0 },
     paddingBottom: 0,
   },
   optionLine: {
@@ -96,7 +99,11 @@ const qc = stylex.create({
     color: color.fg,
   },
   optionDescription: { flexBasis: "100%", minWidth: 0, overflowWrap: "anywhere" },
-  field: { paddingInline: space.s2, paddingBlock: space.s1_5 },
+  field: {
+    paddingInline: space.s2,
+    paddingBlockStart: { default: space.s1_5, "@container (max-height: 30rem)": 0 },
+    paddingBlockEnd: space.s1_5,
+  },
   textArea: { maxHeight: "calc(var(--spacing) * 40)" },
   // Shares ChoiceList's row geometry, so the mark sits on the choice marks and the text on
   // their labels.
@@ -130,7 +137,13 @@ const qc = stylex.create({
     color: color.fgMuted,
   },
   freeField: { height: space.s5, padding: 0, lineHeight: leading.body },
-  footerShrink: { flexShrink: 0 },
+  footer: {
+    flexShrink: 0,
+    paddingInline: { default: null, "@container (max-height: 30rem)": space.s3 },
+    paddingBottom: { default: null, "@container (max-height: 30rem)": space.s3 },
+  },
+  actions: { display: "flex", maxWidth: "100%", gap: space.s2 },
+  action: { minWidth: 0, flexShrink: 1, textAlign: "center" },
   unanswered: { marginInlineEnd: "auto" },
 });
 
@@ -208,6 +221,7 @@ export function QuestionCard({
   const [questionIndex, setQuestionIndex] = useState(0);
   const [settledOpen, setSettledOpen] = useState(false);
   const requestRef = useRef<HTMLDivElement>(null);
+  const readingRef = useRef<HTMLDivElement>(null);
   const questionFocusIntent = useRef<{ origin: Element | null } | null>(null);
   const previousOpening = useRef<typeof opening>(null);
   const activeQuestionRef = useRef<HTMLDivElement>(null);
@@ -236,8 +250,9 @@ export function QuestionCard({
     questionFocusIntent.current = null;
     if (!intent) return;
     const request = requestRef.current;
+    const reading = readingRef.current;
     const question = activeQuestionRef.current;
-    if (!request || !question) return;
+    if (!request || !reading || !question) return;
     const doc = request.ownerDocument;
     const { origin } = intent;
     let canceled = false;
@@ -248,13 +263,16 @@ export function QuestionCard({
         active === origin || (!origin?.isConnected && active === doc.body);
       if (canceled || !question.isConnected || isConcealed(question) || !ownsFocus)
         return;
+      reading.scrollTop = 0;
       const target =
         question.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)') ??
         question.querySelector<HTMLElement>(
           ':is([role="radio"], [role="checkbox"], textarea, input:not([type="hidden"])):not(:disabled)',
-        ) ??
-        request;
-      target.focus();
+        );
+      // Focus the prompt group when auto-scrolling to the field would hide the question.
+      if (target && target.getBoundingClientRect().bottom <= reading.getBoundingClientRect().bottom)
+        target.focus();
+      else request.focus();
     });
     return () => {
       canceled = true;
@@ -337,8 +355,8 @@ export function QuestionCard({
       data-chrome-focus
       className={stylex.props(ms.cardClip, qc.request).className}
     >
-      <div {...stylex.props(qc.reading)}>
-        <div {...stylex.props(ms.cardHeadTight)}>
+      <div ref={readingRef} {...stylex.props(qc.reading)}>
+        <div {...stylex.props(ms.cardHeadTight, qc.head)}>
           <h3 id={promptId} className={stylex.props(ms.cardPromptFlush, typeStep.uiMd).className}>
             {activeQuestion.prompt}
           </h3>
@@ -427,7 +445,8 @@ export function QuestionCard({
             <div {...stylex.props(qc.field)}>
               <TextArea
                 size="sm"
-                rows={4}
+                rows={2}
+                autosize
                 value={activeDraft.text}
                 aria-label={activeQuestion.prompt}
                 placeholder={t("question.freetext.placeholder")}
@@ -465,30 +484,34 @@ export function QuestionCard({
           )}
         </div>
       </div>
-      <div {...stylex.props(ms.cardActions, qc.footerShrink)}>
+      <div {...stylex.props(ms.cardActions, qc.footer)}>
         {unansweredElsewhere > 0 && (
           <span id={unansweredId} {...stylex.props(qc.unanswered, vocab.muted, typeStep.uiSm)}>
             {t("question.unanswered", { count: unansweredElsewhere })}
           </span>
         )}
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={actionsBlocked}
-          aria-describedby={unansweredElsewhere > 0 ? unansweredId : undefined}
-          onClick={skipCurrent}
-        >
-          {t(isLastQuestion ? "question.action.skipSubmit" : "question.action.skip")}
-        </Button>
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={actionsBlocked || !activeQuestionComplete}
-          aria-describedby={unansweredElsewhere > 0 ? unansweredId : undefined}
-          onClick={confirmCurrent}
-        >
-          {t(isLastQuestion ? "question.action.submit" : "question.action.advance")}
-        </Button>
+        <div {...stylex.props(qc.actions)}>
+          <Button
+            variant="outline"
+            size="sm"
+            styles={qc.action}
+            disabled={actionsBlocked}
+            aria-describedby={unansweredElsewhere > 0 ? unansweredId : undefined}
+            onClick={skipCurrent}
+          >
+            {t(isLastQuestion ? "question.action.skipSubmit" : "question.action.skip")}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            styles={qc.action}
+            disabled={actionsBlocked || !activeQuestionComplete}
+            aria-describedby={unansweredElsewhere > 0 ? unansweredId : undefined}
+            onClick={confirmCurrent}
+          >
+            {t(isLastQuestion ? "question.action.submit" : "question.action.advance")}
+          </Button>
+        </div>
       </div>
     </Surface>
   );
