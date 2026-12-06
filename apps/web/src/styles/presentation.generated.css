@@ -13,6 +13,7 @@
   --color-dock: var(--color-bg);
   --color-surface: #f0f0f0;
   --color-elevated: #fdfdfd;
+  --color-segment: #fdfdfd;
   --color-thumb: #ffffff;
   --color-sunken: #eaeaea;
   --color-surface-2: #e6e6e6;
@@ -226,6 +227,7 @@ html.theme-dark {
   --color-dock: var(--color-bg);
   --color-surface: #1e1e1e;
   --color-elevated: #1e1e1e;
+  --color-segment: #474747;
   --color-thumb: #eeeeee;
   --color-sunken: #242424;
   --color-surface-2: #2c2c2c;

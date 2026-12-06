@@ -61,6 +61,7 @@ const STATUS_SEED = {
 
 const WASH_OPACITY = 0.1;
 const SELECTION_MIX = { selected: 10, selectedHover: 15 } as const;
+const DARK_SEGMENT_TRACK_SHARE = 80;
 const wash = (tone: "accent" | keyof typeof STATUS_SEED) =>
   `color-mix(in srgb, var(--tone-${tone}) ${WASH_OPACITY * 100}%, transparent)`;
 const selectionPaint = (percent: number) =>
@@ -232,6 +233,15 @@ export function paletteThemePreview(
     },
   );
   const controlBackgrounds = [...backgrounds, surface2, surface3];
+  // A dark selection lifts out of its track while keeping the theme's text readable.
+  const segment =
+    scheme === "light"
+      ? elevated
+      : mixOklab(
+          sunken,
+          text,
+          legibleMix(sunken, text, [text], DARK_SEGMENT_TRACK_SHARE, WCAG_AA_TEXT),
+        );
 
   const contribution: ColorThemeSpec = {
     id: theme.id,
@@ -254,6 +264,7 @@ export function paletteThemePreview(
       "color-dock": DOCK_PLANE[preference.layout],
       "color-surface": surface,
       "color-elevated": elevated,
+      "color-segment": segment,
       // A switch or slider thumb is a physical part, not ink on the accent: it stays light.
       "color-thumb": scheme === "light" ? "#ffffff" : text,
       "color-sunken": sunken,
@@ -270,7 +281,7 @@ export function paletteThemePreview(
       "color-text-muted": inkTracksLadder(scheme, muted),
       "color-text-faint": inkTracksLadder(scheme, restingInk(step(neutral, 10))),
 
-      "color-focus-ring": focusRing(solid, text, controlBackgrounds),
+      "color-focus-ring": focusRing(solid, text, [...controlBackgrounds, segment]),
       "color-control-edge": controlEdge(text, canvas, controlBackgrounds),
       "color-divider": step(neutral, planes.divider),
       "color-border": palette.border ?? step(neutral, planes.border),

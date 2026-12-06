@@ -635,6 +635,8 @@ and the ordinary hover.
 Menus, pickers and choice lists keep `--wash-hover` for the highlight and the
 accent `--wash-selected` for the chosen value, because there the highlight is
 the keyboard cursor and must not be confused with the choice.
+Segmented controls lift the chosen item from the neutral track with
+`--color-segment` and one contact shadow. Keyboard focus keeps its own outline.
 
 This holds identically in **both schemes**; the edge takes the scheme's
 `border-strong`, while elevation uses the scheme's `--shadow-cast`.

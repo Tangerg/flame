@@ -78,11 +78,11 @@ const highlight = stylex.create({
   },
   segment: {
     borderRadius: radius.segment,
-    backgroundColor: surface.elevated,
-    borderWidth: edge.control,
+    backgroundColor: surface.segment,
+    borderWidth: { default: 0, "@media (forced-colors: active)": edge.control },
     borderStyle: "solid",
     borderColor: {
-      default: surface.field,
+      default: null,
       "@media (forced-colors: active)": "Highlight",
     },
     boxShadow: "var(--shadow-control)",
