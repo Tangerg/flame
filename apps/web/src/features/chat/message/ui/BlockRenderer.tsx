@@ -129,12 +129,9 @@ export function renderBlock(
           sessionId={ctx.sessionId}
           resumeRunId={resumeRun(facts, block.itemId)}
           decision={recordedDecision(facts, block.itemId)}
-          toolName={block.toolName}
-          category={block.category}
-          cmd={block.command}
+          tool={block.tool}
           reason={block.reason}
           itemId={block.itemId}
-          args={block.args}
           rememberable={block.rememberable}
         />
       );

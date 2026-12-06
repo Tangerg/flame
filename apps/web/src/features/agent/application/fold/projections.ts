@@ -276,20 +276,11 @@ function argsText(tool: AgentToolInvocation): string {
 }
 
 function toolStatus(item: Extract<AgentItem, { type: "toolCall" }>): ToolCallStatus {
-  if (item.error?.code === "denied_by_user") return "denied";
+  if (item.error?.code === "denied_by_user" && item.approvalDecision !== "approve")
+    return "denied";
   if (item.error || item.status === "incomplete") return "err";
   if (item.status === "running") return "running";
   return "ok";
-}
-
-export function commandString(tool: AgentToolInvocation): string {
-  const c = tool.arguments?.command;
-  return typeof c === "string" ? c : "";
-}
-
-export function editableArgs(tool: AgentToolInvocation): Record<string, unknown> | undefined {
-  const cat = tool.category;
-  return cat === undefined || cat === "task" ? tool.arguments : undefined;
 }
 
 export function projectToolCall(

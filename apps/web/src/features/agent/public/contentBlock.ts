@@ -1,5 +1,4 @@
-import type { Citation } from "@flame/runtime-client/wire";
-import type { ToolCategory } from "@/foundation/protocolValues.generated";
+import type { Citation, ToolInvocation } from "@flame/runtime-client/wire";
 
 export type BlockStatus = "running" | "complete" | "incomplete";
 
@@ -41,12 +40,9 @@ interface ContentBlockMap {
   tool: { kind: "tool"; itemId: string };
   approval: {
     kind: "approval";
-    toolName?: string;
-    category?: ToolCategory;
-    command: string;
+    tool: Pick<ToolInvocation, "name" | "category" | "arguments">;
     reason: string;
     itemId?: string;
-    args?: Record<string, unknown>;
     rememberable?: boolean;
   };
   question: {

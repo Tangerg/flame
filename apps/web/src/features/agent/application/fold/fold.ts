@@ -13,8 +13,6 @@ import {
   mapQuestion,
   mapQuestionAnswers,
   messageContentBlocks,
-  commandString,
-  editableArgs,
 } from "@/features/agent/application/fold/projections";
 function mutateMessage(
   state: AgentSessionView,
@@ -353,11 +351,8 @@ export function writeApproval(
   const block: ContentBlock = {
     kind: "approval",
     itemId: item.id,
-    toolName: payload.tool.name,
-    ...(payload.tool.category !== undefined ? { category: payload.tool.category } : {}),
-    command: commandString(payload.tool),
+    tool: payload.tool,
     reason: payload.reason ?? "",
-    args: editableArgs(payload.tool),
     rememberable: payload.rememberable ?? false,
   };
   return upsertBlock(

@@ -361,6 +361,19 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: Plans and interrupts", () => {
       { interrupts: [{ itemId: approval.itemId, type: "approval" }] },
     ]);
 
+    const waiting = await fixture.client.sessions.snapshot({ sessionId: asSessionId(session.id) });
+    const waitingMaterial = runtimeSessionMaterial(createAgentSharedMaterial(), session.id, waiting);
+    const waitingView = projectAgentSessionSnapshot(waitingMaterial.snapshot);
+    const request = waitingView.messages
+      .flatMap((message) => message.blocks)
+      .find((block) => block.kind === "approval" && block.itemId === approval.itemId);
+    expect(request).toMatchObject({
+      tool: {
+        name: "shell",
+        arguments: approval.payload.tool.arguments,
+      },
+    });
+
     const resumed = await fixture.client.runs.resume({
       runId,
       responses: [

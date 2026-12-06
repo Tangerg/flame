@@ -1,20 +1,19 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
 import { prettyJSON } from "@frame/sdk/json";
-import { toolFamilyId } from "@/features/agent/public/toolFamilies";
 import { toolIconFor } from "@/features/agent/public/toolIcon";
 import { approvalDecisionLabel } from "@/features/agent/public/messagePresentation";
 import { type ApprovalDecision } from "@/features/agent/public/hitl";
 import { type RememberScope } from "@/features/agent/public/hitl";
-import type { ToolCategory } from "@/foundation/protocolValues.generated";
+import type { ContentBlock } from "@/features/agent/public/contentBlock";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
-import { useT, type Translate, type MessageKey } from "@/lib/i18n/index";
+import { useT, type MessageKey } from "@/lib/i18n/index";
 import { DropdownMenu } from "@/ui/index";
-import { Icon, type IconName } from "@/ui/index";
+import { Icon } from "@/ui/index";
 import { Surface } from "@/ui/index";
 import { Well } from "@/ui/index";
 import { AgentActivityDisclosure, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
-import { Button, vocab } from "@flame/ui";
+import { Button, Disclosure, vocab } from "@flame/ui";
 import { useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
 import { useApprovalCardActions } from "@/features/chat/message/application/approvalCardActions";
 import { ApprovalArgsEditor } from "@/features/chat/message/ui/cards/ApprovalArgsEditor";
@@ -24,6 +23,17 @@ import { messageStyles as ms } from "@/features/chat/message/ui/messageStyles";
 const ac = stylex.create({
   actionLabel: { display: "flex", alignItems: "center" },
   settled: { minInlineSize: 0 },
+  target: { display: "block", marginBlockStart: space.s1_5, overflowWrap: "anywhere" },
+  reason: { marginBlockStart: space.s1_5, overflowWrap: "anywhere" },
+  editPreview: {
+    display: "grid",
+    gridTemplateColumns: "auto minmax(0, 1fr)",
+    margin: 0,
+    alignItems: "baseline",
+    columnGap: space.s3,
+    rowGap: space.s1_5,
+  },
+  editText: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
   request: {
     display: "flex",
     flexDirection: "column",
@@ -37,12 +47,9 @@ interface Props {
   sessionId: string;
   resumeRunId?: string;
   decision?: ApprovalDecision;
-  toolName?: string;
-  category?: ToolCategory;
-  cmd: string;
+  tool: Extract<ContentBlock, { kind: "approval" }>["tool"];
   reason: string;
   itemId?: string;
-  args?: Record<string, unknown>;
   rememberable?: boolean;
 }
 
@@ -59,37 +66,66 @@ export function ApprovalCard({
   sessionId,
   resumeRunId,
   decision,
-  toolName,
-  category,
-  cmd,
+  tool,
   reason,
   itemId,
-  args,
   rememberable = false,
 }: Props) {
   const t = useT();
   const promptId = useId();
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const [requestOpen, setRequestOpen] = useState(false);
-  const hasArgs = args !== undefined;
-  const argsEditor = useApprovalArgsEditor({
-    originalArgs: hasArgs ? prettyJSON(args) : "",
-  });
+  const descriptionId = useId();
+  const args = tool.arguments;
+  const keys = Object.keys(args);
+  const path =
+    (tool.category === "edit" || tool.category === "read") &&
+    typeof args.path === "string" &&
+    args.path
+      ? args.path
+      : undefined;
+  const command =
+    typeof args.command === "string" && args.command.trim() ? args.command : undefined;
+  const patch =
+    tool.category === "edit" &&
+    tool.name === "apply_patch" &&
+    typeof args.patch === "string" &&
+    args.patch
+      ? args.patch
+      : undefined;
+  const replacement =
+    tool.category === "edit" &&
+    tool.name === "edit" &&
+    path &&
+    typeof args.old_string === "string" &&
+    args.old_string &&
+    typeof args.new_string === "string" &&
+    (args.replace_all === undefined || typeof args.replace_all === "boolean")
+      ? { before: args.old_string, after: args.new_string, all: args.replace_all === true }
+      : undefined;
+  const previewedKeys = replacement
+    ? ["path", "old_string", "new_string", "replace_all"]
+    : [path && "path", command && "command", patch && "patch"];
+  const canEditArgs = tool.category === undefined || tool.category === "task";
+  const showRecordedArgs = !canEditArgs && keys.some((key) => !previewedKeys.includes(key));
+  const argsText = canEditArgs || keys.length > 0 ? prettyJSON(args) : "";
+  const argsEditor = useApprovalArgsEditor({ originalArgs: canEditArgs ? argsText : "" });
   const { disabled, argsReadOnly, approve, decline } = useApprovalCardActions({
     sessionId,
     resumeRunId,
     itemId,
-    argsEditor: hasArgs ? argsEditor : undefined,
+    argsEditor: canEditArgs ? argsEditor : undefined,
     runtimeAvailable,
   });
 
-  const title = reason.trim() || approvalHeadline(t, toolName, category);
+  const headline = approvalHeadline(t, tool.name, tool.category);
+  const explanation = reason.trim();
 
   // The receipt keeps the request's own title, so adjacent decisions stay distinguishable
   // after the card collapses and when the session is reopened.
   if (decision === "approve" || decision === "deny") {
-    const receipt = `${approvalDecisionLabel(t, decision)} · ${title}`;
-    const command = cmd.trim();
+    const receipt = `${approvalDecisionLabel(t, decision)} · ${explanation || headline}`;
+    const target = path ?? command?.split("\n", 1)[0];
     return (
       <div
         role="status"
@@ -105,27 +141,19 @@ export function ApprovalCard({
           ink="dim"
           label={receipt}
           revealClippedLabel
-          detail={
-            command ? (
-              <span {...stylex.props(face.mono)}>{command.split("\n", 1)[0]}</span>
-            ) : undefined
-          }
+          detail={target ? <span {...stylex.props(face.mono)}>{target}</span> : undefined}
           open={requestOpen}
           onOpenChange={setRequestOpen}
           contentClassName={stylex.props(ac.request).className}
         >
-          {command || hasArgs ? (
+          {command || argsText ? (
             <>
               {command && (
                 <Well as="code" ink="strong" cap="lg">
-                  {cmd}
+                  {command}
                 </Well>
               )}
-              {hasArgs && (
-                <Well as="code" cap="lg">
-                  {prettyJSON(args)}
-                </Well>
-              )}
+              {argsText && <Well cap="lg">{argsText}</Well>}
             </>
           ) : undefined}
         </AgentActivityDisclosure>
@@ -134,39 +162,73 @@ export function ApprovalCard({
   }
   if (resumeRunId === undefined) return null;
 
-  const identity = approvalIdentity(t, toolName);
-
   return (
     <Surface
       variant="card"
       inset="none"
       role="group"
       aria-labelledby={promptId}
+      aria-describedby={path || explanation ? descriptionId : undefined}
       data-slot="approval-surface"
       className={stylex.props(ms.cardClip).className}
     >
       <div {...stylex.props(ms.cardHead)}>
-        <div {...stylex.props(ms.identity, typeStep.uiSm)}>
+        <div id={promptId} {...stylex.props(ms.identity, vocab.strong, typeStep.uiMd)}>
           <Icon
-            name={identity.icon}
+            name={tool.category === "edit" ? "file-diff" : toolIconFor(tool.name)}
             size="sm"
             className={stylex.props(vocab.hold, vocab.faint).className}
           />
-          <span {...stylex.props(vocab.truncate)}>{identity.label}</span>
+          <span {...stylex.props(vocab.wrapText)}>{headline}</span>
         </div>
-        <div id={promptId} {...stylex.props(ms.cardPrompt, typeStep.uiMd)}>
-          {title}
-        </div>
+        {(path || explanation) && (
+          <div id={descriptionId}>
+            {path && (
+              <bdi dir="ltr" {...stylex.props(ac.target, typeStep.uiSm, face.mono)}>
+                {path}
+              </bdi>
+            )}
+            {explanation && (
+              <div {...stylex.props(ac.reason, vocab.muted, typeStep.uiSm)}>{explanation}</div>
+            )}
+          </div>
+        )}
       </div>
 
-      {(cmd.trim() || hasArgs) && (
+      {(command || patch || replacement || canEditArgs || showRecordedArgs) && (
         <div {...stylex.props(ms.cardBody)}>
-          {cmd.trim() && (
+          {command && (
             <Well as="code" ink="strong" cap="lg">
-              {cmd}
+              {command}
             </Well>
           )}
-          {hasArgs && (
+          {patch && (
+            <Well as="code" wrap="pre" cap="md">
+              {patch}
+            </Well>
+          )}
+          {replacement && (
+            <Well as="div" cap="md">
+              <dl {...stylex.props(ac.editPreview)}>
+                <dt {...stylex.props(typeStep.uiSm, vocab.muted)}>{t("approval.edit.before")}</dt>
+                <dd {...stylex.props(ac.editText, vocab.ink)}>{replacement.before}</dd>
+                <dt {...stylex.props(typeStep.uiSm, vocab.muted)}>{t("approval.edit.after")}</dt>
+                <dd {...stylex.props(ac.editText, vocab.ink)}>
+                  {replacement.after === "" ? (
+                    <span {...stylex.props(typeStep.uiSm, vocab.muted)}>
+                      {t("approval.edit.empty")}
+                    </span>
+                  ) : (
+                    replacement.after
+                  )}
+                </dd>
+              </dl>
+            </Well>
+          )}
+          {replacement?.all && (
+            <div {...stylex.props(typeStep.uiSm, vocab.muted)}>{t("approval.edit.all")}</div>
+          )}
+          {canEditArgs && (
             <ApprovalArgsEditor
               editing={argsEditor.editing}
               argsText={argsEditor.argsText}
@@ -176,6 +238,14 @@ export function ApprovalCard({
               onCancel={argsEditor.cancelEditing}
               onTextChange={argsEditor.setArgsText}
             />
+          )}
+          {showRecordedArgs && (
+            <Disclosure
+              title={t("approval.args.label")}
+              defaultOpen={!command && !patch && !replacement}
+            >
+              <Well cap="md">{argsText}</Well>
+            </Disclosure>
           )}
         </div>
       )}
@@ -238,18 +308,4 @@ export function ApprovalCard({
       </div>
     </Surface>
   );
-}
-
-function approvalIdentity(
-  t: Translate,
-  toolName: string | undefined,
-): { icon: IconName; label: string } {
-  if (!toolName) {
-    return { icon: "shield", label: t("approval.identity.permission") };
-  }
-  const family = toolFamilyId(toolName);
-  return {
-    icon: toolIconFor(toolName),
-    label: family === undefined ? toolName : t(`tools.family.${family}`),
-  };
 }

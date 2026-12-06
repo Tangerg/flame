@@ -907,9 +907,16 @@ preview lists their names. Opened, each source shows its title, its target in mo
 and its excerpt. Targets stay text: the source kind is provider-defined and does
 not say what can be opened.
 
+A pending file edit shows its target path and the captured before and after
+text above the decision actions. A patch shows its captured patch. Other
+arguments remain available to inspect, and the argument editor is available
+only for tools whose approval card supports editing them. The recorded reason
+stays visible beside the request.
+
 A decided approval with a matching visible Tool Item becomes that tool's
 activity line at the approval's position. The summary shows the decision
-beside the tool's intent and detail. Opening it reveals its arguments and
+beside the tool's intent and detail. If a tool fails after approval, the line
+shows that execution failure alongside the approval. Opening it reveals its arguments and
 recorded output. A decision without a visible Tool Item has its own disclosure
 for the request.
 
