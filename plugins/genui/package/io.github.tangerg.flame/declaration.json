@@ -7,6 +7,15 @@
     {
       "id": "presentation",
       "title": "Generated interface",
+      "localizedTitles": {
+        "zh": "生成式界面",
+        "zh-TW": "生成式介面",
+        "de": "Generierte Benutzeroberfläche",
+        "fr": "Interface générée",
+        "es": "Interfaz generada",
+        "ja": "生成インターフェース",
+        "ko": "생성형 인터페이스"
+      },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "inlineResult": true,

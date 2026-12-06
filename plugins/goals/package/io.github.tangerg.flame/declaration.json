@@ -5,6 +5,15 @@
     {
       "id": "edit-objective",
       "title": "Edit goal",
+      "localizedTitles": {
+        "zh": "编辑目标",
+        "zh-TW": "編輯目標",
+        "de": "Ziel bearbeiten",
+        "fr": "Modifier l’objectif",
+        "es": "Editar objetivo",
+        "ja": "目標を編集",
+        "ko": "목표 편집"
+      },
       "scope": "session",
       "placement": "goalEditor",
       "contribution": "goal-workflow",

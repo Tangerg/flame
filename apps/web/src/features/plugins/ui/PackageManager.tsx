@@ -75,6 +75,22 @@ const styles = stylex.create({
     paddingBlockEnd: space.s3,
   },
   installedList: { "--disclosure-row-padding": space.s1_5 },
+  releaseSummary: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: layout.contentGap,
+    rowGap: space.s1,
+  },
+  releaseName: { flex: "1 1 10rem", minInlineSize: 0 },
+  releaseMetadata: {
+    display: "grid",
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+    alignItems: "center",
+    columnGap: layout.contentGap,
+    flex: "0 1 12rem",
+    minInlineSize: 0,
+  },
   actions: {
     display: "grid",
     gridTemplateColumns: "repeat(3, var(--control-height-md))",
@@ -135,14 +151,17 @@ function packagePresentation(installation: PluginInstallation, locale: string) {
   const component =
     only("settingsPane") ?? view ?? (components.length === 1 ? components[0] : undefined);
   const language = locales.length === 1 ? locales[0] : undefined;
-  const name = component
-    ? presentationTitle(component.title, component.localizedTitles ?? {}, locale)
-    : (language?.title ?? installation.selected.name);
-  return { name, viewId: view ? packageScopedId(installation.id, view.id) : undefined };
+  const title = component?.title ?? language?.title ?? installation.selected.name;
+  const name = presentationTitle(title, component?.localizedTitles, locale);
+  return {
+    name,
+    searchNames: [name, title, installation.selected.name],
+    viewId: view ? packageScopedId(installation.id, view.id) : undefined,
+  };
 }
 
-function matchesPackageFilter(needle: string, name: string, packageName: string): boolean {
-  return [name, packageName].some((value) => value.toLowerCase().includes(needle));
+function matchesPackageFilter(needle: string, names: readonly string[]): boolean {
+  return names.some((name) => name.toLowerCase().includes(needle));
 }
 
 // A failed refresh keeps the listed packages and offers a retry above them.
@@ -208,9 +227,8 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   const installedId =
     installed?.signal === operations?.signal ? installed?.installationId : undefined;
   const installedRelease = catalog.data?.find((item) => item.id === installedId);
-  const installedName = installedRelease
-    ? packagePresentation(installedRelease, locale).name
-    : installedId;
+  const installedPresentation = installedRelease && packagePresentation(installedRelease, locale);
+  const installedName = installedPresentation?.name ?? installedId;
   const { feedback, reset, run } = useAsyncFeedback(operations?.signal);
   const busy = feedback.state === "busy";
   const error = feedback.state === "error" ? feedback.reason : "";
@@ -226,9 +244,9 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
     }, t("packages.install"));
   };
   const showInstalled = () => {
-    if (!installedRelease || !installedName) return;
-    if (!matchesPackageFilter(needle, installedName, installedRelease.selected.name))
-      setFilter(installedName);
+    if (!installedPresentation) return;
+    if (!matchesPackageFilter(needle, installedPresentation.searchNames))
+      setFilter(installedPresentation.name);
     revealOnClose.current = true;
     setInstallIntent(null);
   };
@@ -285,7 +303,7 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
             {(rows) => {
               if (!operations) return null;
               const entries = rows.map((installation) => {
-                const { name, viewId } = packagePresentation(installation, locale);
+                const { name, searchNames, viewId } = packagePresentation(installation, locale);
                 const openable = viewId && workspaceViewIds.has(viewId);
                 return {
                   installation,
@@ -293,7 +311,7 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
                   onOpen: openable
                     ? (origin: HTMLElement) => openWorkspaceView(workspace, viewId, origin)
                     : undefined,
-                  visible: matchesPackageFilter(needle, name, installation.selected.name),
+                  visible: matchesPackageFilter(needle, searchNames),
                 };
               });
               const hasMatches = entries.some(({ visible }) => visible);
@@ -549,15 +567,17 @@ function PackageRow({
         variant="row"
         indicator="leading"
         title={
-          <RecordSummary
-            title={name}
-            status={
+          <span {...stylex.props(styles.releaseSummary)}>
+            <span {...stylex.props(styles.releaseName)}>
+              <RecordSummary title={name} />
+            </span>
+            <span {...stylex.props(styles.releaseMetadata)}>
               <RecordMeta>
-                {identity.version && <span {...stylex.props(face.mono)}>{identity.version}</span>}
-                <span>{status}</span>
+                <span {...stylex.props(face.mono)}>{identity.version}</span>
               </RecordMeta>
-            }
-          />
+              <RecordMeta>{status}</RecordMeta>
+            </span>
+          </span>
         }
         label={
           identity.version

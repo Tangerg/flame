@@ -4,6 +4,15 @@
     {
       "id": "find-in-conversation",
       "title": "Find in conversation",
+      "localizedTitles": {
+        "zh": "在对话中查找",
+        "zh-TW": "在對話中尋找",
+        "de": "In der Unterhaltung suchen",
+        "fr": "Rechercher dans la conversation",
+        "es": "Buscar en la conversación",
+        "ja": "会話内を検索",
+        "ko": "대화에서 찾기"
+      },
       "scope": "session",
       "placement": "transcriptSearch",
       "entry": "io.github.tangerg.flame/components/component.js",

@@ -355,9 +355,10 @@ During registration the draft stays read-only until the attempt settles. Refused
 edits keep their input and focus the field that needs correction if the person is
 still at the submission. The installed plugin list
 keeps its search and install action visible while the rows scroll. Each row
-shows the name, release version, and enablement, with a leading disclosure and
-trailing actions in consistent positions. Open and Configure use named icons
-with tooltips. A search with no matches uses the search field's clear action.
+leads with the localized name and aligns the version and enablement in columns
+before the trailing actions. Open and Configure use named icons with tooltips.
+The filter accepts the displayed name, the original title, or the package ID.
+A search with no matches uses the search field's clear action.
 The expanded row shows the package description when available, together with
 release information. The full source, digest, and manifest open
 from a second disclosure so the list stays scannable. The package installation

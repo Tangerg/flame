@@ -4,6 +4,15 @@
     {
       "id": "coding-prompts",
       "title": "Coding prompts",
+      "localizedTitles": {
+        "zh": "编程提示词",
+        "zh-TW": "程式開發提示詞",
+        "de": "Programmierprompts",
+        "fr": "Prompts de programmation",
+        "es": "Prompts de programación",
+        "ja": "コーディング用プロンプト",
+        "ko": "코딩 프롬프트"
+      },
       "scope": "client",
       "placement": "sharedClientEffect",
       "entry": "io.github.tangerg.flame/components/component.js",

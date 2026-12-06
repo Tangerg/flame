@@ -4,6 +4,15 @@
     {
       "id": "turns",
       "title": "Turn navigation",
+      "localizedTitles": {
+        "zh": "轮次导航",
+        "zh-TW": "對話輪次導覽",
+        "de": "Navigation nach Gesprächsrunden",
+        "fr": "Navigation par tours de conversation",
+        "es": "Navegación por turnos",
+        "ja": "ターンナビゲーション",
+        "ko": "대화 턴 탐색"
+      },
       "scope": "session",
       "placement": "transcriptRail",
       "entry": "io.github.tangerg.flame/components/component.js",

@@ -4,6 +4,15 @@
     {
       "id": "search",
       "title": "Session search",
+      "localizedTitles": {
+        "zh": "会话搜索",
+        "zh-TW": "工作階段搜尋",
+        "de": "Sitzungssuche",
+        "fr": "Recherche de sessions",
+        "es": "Búsqueda de sesiones",
+        "ja": "セッション検索",
+        "ko": "세션 검색"
+      },
       "scope": "client",
       "placement": "clientEffect",
       "entry": "io.github.tangerg.flame/components/component.js",

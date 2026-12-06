@@ -4,6 +4,15 @@
     {
       "id": "selection-quote",
       "title": "Selection quote",
+      "localizedTitles": {
+        "zh": "引用选中文本",
+        "zh-TW": "引用選取文字",
+        "de": "Auswahl zitieren",
+        "fr": "Citer la sélection",
+        "es": "Citar la selección",
+        "ja": "選択したテキストを引用",
+        "ko": "선택한 텍스트 인용"
+      },
       "scope": "client",
       "placement": "sharedClientEffect",
       "entry": "io.github.tangerg.flame/components/component.js",

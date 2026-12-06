@@ -13,6 +13,15 @@
     {
       "id": "rate-response",
       "title": "Rate response",
+      "localizedTitles": {
+        "zh": "评价回复",
+        "zh-TW": "評價回覆",
+        "de": "Antwort bewerten",
+        "fr": "Évaluer la réponse",
+        "es": "Valorar la respuesta",
+        "ja": "回答を評価",
+        "ko": "응답 평가"
+      },
       "placement": "messageAction",
       "scope": "session",
       "entry": "io.github.tangerg.flame/components/component.js",

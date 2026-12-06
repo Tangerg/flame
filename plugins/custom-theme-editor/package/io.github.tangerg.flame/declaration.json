@@ -4,6 +4,15 @@
     {
       "id": "custom-theme-editor",
       "title": "Custom theme editor",
+      "localizedTitles": {
+        "zh": "自定义主题编辑器",
+        "zh-TW": "自訂主題編輯器",
+        "de": "Editor für eigene Themes",
+        "fr": "Éditeur de thèmes personnalisés",
+        "es": "Editor de temas personalizados",
+        "ja": "カスタムテーマエディター",
+        "ko": "사용자 지정 테마 편집기"
+      },
       "scope": "installation",
       "placement": "customThemeEditor",
       "entry": "io.github.tangerg.flame/components/component.js",
