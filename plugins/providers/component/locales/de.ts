@@ -30,6 +30,8 @@ export const de: Record<string, string> = {
   "providers.filter": "Anbieter suchen…",
   "providers.filter.clear": "Anbietersuche leeren",
   "providers.filter.empty": "Keine Anbieter passen zu „{{query}}“.",
+  "providers.configured": "Konfigurierte Anbieter",
+  "providers.available": "Verfügbare Anbieter",
   "providers.empty": "Keine Anbieter",
   "providers.empty.sub": "Die Runtime meldet keine unterstützten LLM-Anbieter.",
   "providers.fromEnv": "Aus Umgebung",
@@ -41,7 +43,7 @@ export const de: Record<string, string> = {
   "providers.embedding.desc": "Verbessert das Ranking im Agent-Memory.",
   "providers.embedding.off": "Aus",
   "providers.embedding.none":
-    "Noch kein Anbieter mit Embedding-Unterstützung konfiguriert — füge oben einen hinzu (z. B. OpenAI).",
+    "Füge einen Anbieter mit Embedding-Unterstützung hinzu, etwa OpenAI.",
   "providers.testOutcome.notConfigured":
     "Schließe zuerst die Anbieterkonfiguration ab.",
   "providers.testOutcome.failed":

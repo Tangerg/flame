@@ -123,7 +123,6 @@ export function ProviderRow({
   return (
     <Disclosure
       variant="row"
-      defaultOpen={provider.configured}
       title={
         <RecordSummary
           title={provider.id}

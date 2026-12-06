@@ -341,6 +341,11 @@ and trailing actions. The package installation receipt leads back to the exact
 installed row. It keeps the current filter when that row already matches and
 reveals the row when review needs a new query.
 
+Provider setup leads with the directory. Once a provider is configured, its
+group and the model roles appear ahead of the providers available to add.
+Search narrows the view to providers while retaining their open editors and
+drafts.
+
 Approval choices mark the last policy read from Runtime and show an in-flight
 change on the requested row until the policy is read again. Each tool gate
 keeps its label and consequence together as the choices wrap.

@@ -28,6 +28,8 @@ export const zhTW: Record<string, string> = {
   "providers.filter": "搜尋提供者…",
   "providers.filter.clear": "清除提供者搜尋",
   "providers.filter.empty": "找不到符合「{{query}}」的提供者。",
+  "providers.configured": "已設定的供應商",
+  "providers.available": "可新增的供應商",
   "providers.empty": "尚無供應商",
   "providers.empty.sub": "Runtime 回報沒有受支援的 LLM 供應商。",
   "providers.fromEnv": "來自環境變數",
@@ -37,8 +39,7 @@ export const zhTW: Record<string, string> = {
   "providers.embedding.title": "嵌入模型",
   "providers.embedding.desc": "改善代理記憶的排序。",
   "providers.embedding.off": "關閉",
-  "providers.embedding.none":
-    "尚未設定任何支援嵌入的供應商——請先在上方新增一個（例如 OpenAI）。",
+  "providers.embedding.none": "請新增支援嵌入的供應商，例如 OpenAI。",
   "providers.testOutcome.notConfigured": "請先完成供應商設定。",
   "providers.testOutcome.failed": "供應商連不上，或拒絕了這次測試請求。",
   "providers.apiKey.label": "API 金鑰",

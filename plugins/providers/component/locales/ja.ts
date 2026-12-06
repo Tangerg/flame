@@ -31,6 +31,8 @@ export const ja: Record<string, string> = {
   "providers.filter": "プロバイダーを検索…",
   "providers.filter.clear": "プロバイダー検索をクリア",
   "providers.filter.empty": "「{{query}}」に一致するプロバイダーはありません。",
+  "providers.configured": "設定済みのプロバイダー",
+  "providers.available": "追加できるプロバイダー",
   "providers.empty": "プロバイダーがありません",
   "providers.empty.sub":
     "Runtime はサポートされている LLM プロバイダーを報告していません。",
@@ -42,7 +44,7 @@ export const ja: Record<string, string> = {
   "providers.embedding.desc": "エージェントメモリのランキングを改善します。",
   "providers.embedding.off": "オフ",
   "providers.embedding.none":
-    "埋め込み対応のプロバイダーがまだ設定されていません — 上で追加してください（例：OpenAI）。",
+    "OpenAI など、埋め込みに対応したプロバイダーを追加してください。",
   "providers.testOutcome.notConfigured":
     "先にプロバイダーの設定を完了してください。",
   "providers.testOutcome.failed":

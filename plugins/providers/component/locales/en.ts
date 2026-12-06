@@ -31,6 +31,8 @@ export const en: Record<string, string> = {
   "providers.filter": "Find providers…",
   "providers.filter.clear": "Clear provider search",
   "providers.filter.empty": "No providers match “{{query}}”.",
+  "providers.configured": "Configured providers",
+  "providers.available": "Providers you can add",
   "providers.empty": "No providers",
   "providers.empty.sub": "The Runtime reports no supported LLM providers.",
   "providers.utility.title": "Utility model",
@@ -40,7 +42,7 @@ export const en: Record<string, string> = {
   "providers.embedding.desc": "Improves Agent memory ranking.",
   "providers.embedding.off": "Off",
   "providers.embedding.none":
-    "No embedding-capable provider configured yet — add one (e.g. OpenAI) above.",
+    "Add a provider that supports embeddings, such as OpenAI.",
   "providers.testOutcome.notConfigured":
     "Finish configuring the provider first.",
   "providers.testOutcome.failed":

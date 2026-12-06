@@ -39,6 +39,18 @@ const column = {
   minWidth: 0,
   gap: token.layout.fieldGap,
 } as const;
+const groupHeading = {
+  margin: 0,
+  paddingInline: token.space.s3,
+  paddingBlockStart: token.space.s2,
+  color: token.color.fgMuted,
+  fontSize: token.fontSize.uiSm,
+  fontWeight: token.weight.semibold,
+} as const;
+const roleSection = {
+  paddingInline: token.space.s3,
+  marginBlock: token.layout.contentGap,
+} as const;
 export const Providers = defineComponent((source) => {
   const settings = new ProviderSettings(source);
   return function ProviderSettingsView({ context, locale }) {
@@ -68,15 +80,46 @@ function ProvidersPane({
     provider,
     matches: provider.id.toLowerCase().includes(needle),
   }));
+  const configured = rows.filter(({ provider }) => provider.configured);
+  const available = rows.filter(({ provider }) => !provider.configured);
   const hasMatches = rows.some(({ matches }) => matches);
-  const unset =
-    providers !== undefined &&
-    !providers.some((provider) => provider.configured);
+  const hasConfigured = configured.length > 0;
+  const unset = providers !== undefined && !hasConfigured;
   const [onboarding, setOnboarding] = useState({ settings, cameUnset: false });
   if (onboarding.settings !== settings)
     setOnboarding({ settings, cameUnset: unset });
   else if (unset && !onboarding.cameUnset)
     setOnboarding({ settings, cameUnset: true });
+  const renderProvider = ({ provider, matches }: (typeof rows)[number]) => (
+    <div key={`provider:${provider.id}`} hidden={!matches}>
+      <ProviderRow
+        context={context}
+        settings={settings}
+        provider={provider}
+        t={t}
+      />
+    </div>
+  );
+  const modelRoles = (
+    <div key="roles" style={roleSection} hidden={Boolean(query)}>
+      <PanelSection title={t("providers.roles.heading")}>
+        <RecordGroup variant="list">
+          <RoleSection
+            kind="utility"
+            context={context}
+            settings={settings}
+            t={t}
+          />
+          <RoleSection
+            kind="embedding"
+            context={context}
+            settings={settings}
+            t={t}
+          />
+        </RecordGroup>
+      </PanelSection>
+    </div>
+  );
   return (
     <div style={column}>
       <FilterBar
@@ -124,23 +167,9 @@ function ProvidersPane({
           <p role="status">{t("reading")}</p>
         )
       ) : providers.length ? (
-        <>
-          <Metadata role="status" className={hasMatches ? "sr-only" : undefined}>
-            {!hasMatches && t("providers.filter.empty", { query })}
-          </Metadata>
-          <RecordGroup variant="list" hidden={!hasMatches}>
-            {rows.map(({ provider, matches }) => (
-              <div key={provider.id} hidden={!matches}>
-                <ProviderRow
-                  context={context}
-                  settings={settings}
-                  provider={provider}
-                  t={t}
-                />
-              </div>
-            ))}
-          </RecordGroup>
-        </>
+        <Metadata role="status" className={hasMatches ? "sr-only" : undefined}>
+          {!hasMatches && t("providers.filter.empty", { query })}
+        </Metadata>
       ) : (
         <EmptyState
           icon={Server}
@@ -148,22 +177,29 @@ function ProvidersPane({
           sub={t("providers.empty.sub")}
         />
       )}
-      <PanelSection title={t("providers.roles.heading")}>
-        <RecordGroup variant="list">
-          <RoleSection
-            kind="utility"
-            context={context}
-            settings={settings}
-            t={t}
-          />
-          <RoleSection
-            kind="embedding"
-            context={context}
-            settings={settings}
-            t={t}
-          />
-        </RecordGroup>
-      </PanelSection>
+      <RecordGroup variant="list">
+        {/* Keep rows in one keyed list so configuring a provider preserves its open editor. */}
+        {[
+          <h2
+            key="configured"
+            style={groupHeading}
+            hidden={!configured.some(({ matches }) => matches)}
+          >
+            {t("providers.configured")}
+          </h2>,
+          ...configured.map(renderProvider),
+          hasConfigured && modelRoles,
+          <h2
+            key="available"
+            style={groupHeading}
+            hidden={!available.some(({ matches }) => matches)}
+          >
+            {t("providers.available")}
+          </h2>,
+          ...available.map(renderProvider),
+          !hasConfigured && modelRoles,
+        ]}
+      </RecordGroup>
     </div>
   );
 }

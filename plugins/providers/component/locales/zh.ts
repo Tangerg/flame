@@ -29,6 +29,8 @@ export const zh: Record<string, string> = {
   "providers.filter": "查找提供方…",
   "providers.filter.clear": "清除提供方搜索",
   "providers.filter.empty": "没有匹配“{{query}}”的提供方。",
+  "providers.configured": "已配置的提供方",
+  "providers.available": "可添加的提供方",
   "providers.empty": "暂无提供方",
   "providers.empty.sub": "Runtime 报告没有受支持的 LLM 提供方。",
   "providers.utility.title": "辅助模型",
@@ -37,8 +39,7 @@ export const zh: Record<string, string> = {
   "providers.embedding.title": "嵌入模型",
   "providers.embedding.desc": "改善智能体记忆的排序。",
   "providers.embedding.off": "关闭",
-  "providers.embedding.none":
-    "尚未配置支持嵌入的提供方。先在上方添加一个，例如 OpenAI。",
+  "providers.embedding.none": "请添加支持嵌入的提供方，例如 OpenAI。",
   "providers.testOutcome.notConfigured": "请先完成提供方配置。",
   "providers.testOutcome.failed": "提供方连不上，或拒绝了这次测试请求。",
   "providers.apiKey.label": "API 密钥",

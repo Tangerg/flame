@@ -30,6 +30,8 @@ export const es: Record<string, string> = {
   "providers.filter": "Buscar proveedores…",
   "providers.filter.clear": "Borrar la búsqueda de proveedores",
   "providers.filter.empty": "Ningún proveedor coincide con «{{query}}».",
+  "providers.configured": "Proveedores configurados",
+  "providers.available": "Proveedores que puedes añadir",
   "providers.empty": "Sin proveedores",
   "providers.empty.sub":
     "El Runtime no informa proveedores de LLM compatibles.",
@@ -43,7 +45,7 @@ export const es: Record<string, string> = {
     "Mejora la clasificación de la memoria del agente.",
   "providers.embedding.off": "Desactivado",
   "providers.embedding.none":
-    "Todavía no hay ningún proveedor con embeddings configurado: añade uno arriba (por ejemplo OpenAI).",
+    "Añade un proveedor compatible con embeddings, como OpenAI.",
   "providers.testOutcome.notConfigured":
     "Completa primero la configuración del proveedor.",
   "providers.testOutcome.failed":

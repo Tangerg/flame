@@ -10,9 +10,10 @@ utility and embedding roles through the same public Runtime operations used by
 other consumers. It declares the `model-providers` settings intent so setup and
 Composer navigation find its actual installation entry. The graphical client
 retains only its ordinary model and provider catalogs for basic composition.
-Search matches the Runtime's provider identifiers. Credential sections for
-unconfigured providers start collapsed. Filtering retains opened sections and
-their drafts so an unrelated search cannot interrupt a configuration edit.
+Provider setup starts with the catalog. Once a provider is configured, its
+group and model roles appear first. Credential sections open on demand. Search
+matches Runtime provider identifiers in both groups and retains opened sections
+and their drafts. An editor stays open when its provider changes groups.
 Removing a saved connection commits the endpoint and API key clears in one
 command. Connection setup and admission use the selected provider's endpoint
 requirements.

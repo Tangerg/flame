@@ -30,6 +30,8 @@ export const fr: Record<string, string> = {
   "providers.filter": "Rechercher des fournisseurs…",
   "providers.filter.clear": "Effacer la recherche de fournisseurs",
   "providers.filter.empty": "Aucun fournisseur ne correspond à « {{query}} ».",
+  "providers.configured": "Fournisseurs configurés",
+  "providers.available": "Fournisseurs à ajouter",
   "providers.empty": "Aucun fournisseur",
   "providers.empty.sub":
     "Le Runtime ne signale aucun fournisseur LLM pris en charge.",
@@ -43,7 +45,7 @@ export const fr: Record<string, string> = {
     "Améliore le classement de la mémoire de l’agent.",
   "providers.embedding.off": "Désactivé",
   "providers.embedding.none":
-    "Aucun fournisseur compatible embedding pour l’instant — ajoutez-en un ci-dessus (par ex. OpenAI).",
+    "Ajoutez un fournisseur compatible avec les embeddings, comme OpenAI.",
   "providers.testOutcome.notConfigured":
     "Terminez d’abord la configuration du fournisseur.",
   "providers.testOutcome.failed":

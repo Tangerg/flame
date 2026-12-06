@@ -31,6 +31,8 @@ export const ko: Record<string, string> = {
   "providers.filter": "공급자 검색…",
   "providers.filter.clear": "공급자 검색 지우기",
   "providers.filter.empty": "“{{query}}”에 일치하는 공급자가 없습니다.",
+  "providers.configured": "구성된 제공자",
+  "providers.available": "추가할 수 있는 제공자",
   "providers.empty": "제공자 없음",
   "providers.empty.sub": "Runtime이 지원되는 LLM 제공자를 보고하지 않습니다.",
   "providers.fromEnv": "환경 변수에서",
@@ -41,7 +43,7 @@ export const ko: Record<string, string> = {
   "providers.embedding.desc": "에이전트 메모리 순위를 개선합니다.",
   "providers.embedding.off": "끔",
   "providers.embedding.none":
-    "임베딩을 지원하는 제공자가 아직 없습니다 — 위에서 하나 추가하세요(예: OpenAI).",
+    "OpenAI처럼 임베딩을 지원하는 제공자를 추가하세요.",
   "providers.testOutcome.notConfigured": "먼저 제공자 구성을 완료하세요.",
   "providers.testOutcome.failed":
     "제공자에 연결할 수 없거나 테스트 요청이 거부됐습니다.",
