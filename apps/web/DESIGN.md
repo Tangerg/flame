@@ -315,7 +315,9 @@ The drawer's own inset supplies that gap beside an expanded drawer. In wide
 windows the system controls, session actions and Dock tabs share one toolbar
 line. The conversation and Dock each have their own work surface when both
 are open. A full-pane view uses one surface, and Settings places its
-navigation and editor together below the title. A fill change marks the edge
+navigation and editor together below the title. In a compact detail view, the
+same title bar carries the category, the return to Settings navigation, and the
+window close command. A fill change marks the edge
 between them, and a raised selection marks the current category. Settings
 limits the editor measure so labels, fields and actions stay close on wide
 windows. Connection puts observed Runtime status above its endpoint fields.

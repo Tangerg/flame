@@ -3,6 +3,7 @@ import { Group, Panel } from "react-resizable-panels";
 import { PanelHost } from "@flame/ui/panel";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useComposer } from "@/features/composer/public/composer";
+import { SettingsWindowTitleSlot } from "@/features/settings/public/windowTitle";
 import {
   Fragment,
   useCallback,
@@ -184,6 +185,7 @@ export function ChatPanel({ ref }: Props) {
   const views = useExtensionPoint(WORKSPACE_VIEW);
   const { layout: dockLayout, save: saveDockLayout } = useDockLayout();
   const [initialDockLayout] = useState(() => dockLayout ?? undefined);
+  const [settingsTitleSlot, setSettingsTitleSlot] = useState<HTMLDivElement | null>(null);
   const activeSessionId = useActiveSessionId();
   const { data: activeSession } = useAgentSessionSummary(activeSessionId || undefined);
   const runtimeReady = useRuntimeCommandsAvailable();
@@ -405,12 +407,14 @@ export function ChatPanel({ ref }: Props) {
             aria-hidden={!settingsOpen || undefined}
             className={clsx(
               "agent-settings-layer",
-              stylex.props(styles.settingsLayer, !settingsOpen && paneStyles.inactiveView).className,
+              stylex.props(styles.settingsLayer, !settingsOpen && paneStyles.inactiveView)
+                .className,
             )}
           >
             <FullPaneHeader
               viewId={WORKSPACE_SETTINGS_VIEW}
               title={t("settings.title")}
+              titleSlotRef={setSettingsTitleSlot}
               dockAvailable={false}
               picker={null}
             />
@@ -421,16 +425,18 @@ export function ChatPanel({ ref }: Props) {
               data-focus-inset=""
               className={clsx("agent-workspace-surface", stylex.props(sh.paneNarrow).className)}
             >
-              <PanelHost density="page">
-                <WorkspaceViewBody
-                  ref={settingsOpen ? mainViewRef : undefined}
-                  viewId={WORKSPACE_SETTINGS_VIEW}
-                  component={viewsById.get(WORKSPACE_SETTINGS_VIEW)?.component}
-                  title={t("settings.title")}
-                  presentation="main"
-                  insetFocusEdge={false}
-                />
-              </PanelHost>
+              <SettingsWindowTitleSlot.Provider value={settingsTitleSlot}>
+                <PanelHost density="page">
+                  <WorkspaceViewBody
+                    ref={settingsOpen ? mainViewRef : undefined}
+                    viewId={WORKSPACE_SETTINGS_VIEW}
+                    component={viewsById.get(WORKSPACE_SETTINGS_VIEW)?.component}
+                    title={t("settings.title")}
+                    presentation="main"
+                    insetFocusEdge={false}
+                  />
+                </PanelHost>
+              </SettingsWindowTitleSlot.Provider>
             </AgentContextDock>
           </div>
         </ContentVisibility>

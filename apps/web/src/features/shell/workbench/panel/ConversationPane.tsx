@@ -100,6 +100,7 @@ export function ConversationPane({
 export function FullPaneHeader({
   viewId,
   title,
+  titleSlotRef,
   returnAction,
   onKeyDown,
   dockAvailable,
@@ -107,6 +108,7 @@ export function FullPaneHeader({
 }: {
   viewId: string;
   title: string;
+  titleSlotRef?: Ref<HTMLDivElement>;
   returnAction?: { label: string; onReturn: () => void };
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
   dockAvailable: boolean;
@@ -116,6 +118,7 @@ export function FullPaneHeader({
   return (
     <WorkspaceWindowHeader
       title={title}
+      titleSlotRef={titleSlotRef}
       exit={
         returnAction
           ? { kind: "return", ...returnAction }

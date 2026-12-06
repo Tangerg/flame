@@ -1,5 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
-import { useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useContext,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import { SettingsWindowTitleSlot } from "@/features/settings/public/windowTitle";
 import {
   color,
   edge,
@@ -52,25 +61,8 @@ const styles = stylex.create({
   },
   compact: {
     gridTemplateColumns: "minmax(0, 1fr)",
-    gridTemplateRows: "auto minmax(0, 1fr)",
   },
-  compactBody: { gridColumn: 1, gridRow: 2 },
-  compactHeader: {
-    gridColumn: 1,
-    gridRow: 1,
-    minWidth: 0,
-    display: "flex",
-    alignItems: "center",
-    gap: space.s2,
-    minHeight: "max(44px, var(--control-target-min))",
-    paddingInline: "var(--density-navigation-gutter)",
-    borderBottomWidth: 1,
-    borderBottomStyle: "solid",
-    borderBottomColor: surface.lineSoft,
-    color: color.fg,
-    fontWeight: weight.medium,
-  },
-  compactTitle: { overflowWrap: "anywhere", minWidth: 0 },
+  compactBody: { gridColumn: 1, gridRow: 1 },
   rail: {
     display: "flex",
     minHeight: 0,
@@ -192,6 +184,7 @@ function RailItem({ item, onOpen }: { item: SettingsItem; onOpen?: (id: string) 
   ) : (
     <TabsPrimitive.Tab
       value={item.id}
+      data-settings-entry={item.id}
       onPointerEnter={track?.onPointerEnter}
       {...stylex.props(styles.tab, type.uiMd)}
     >
@@ -282,6 +275,7 @@ export function SettingsNavigation({
   const frame = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const titleSlot = useContext(SettingsWindowTitleSlot);
   const [layout, setLayout] = useState<"wide" | "compact">();
   const compact = layout === "compact";
   const defaultId = items[0]?.id;
@@ -290,9 +284,14 @@ export function SettingsNavigation({
   const tabbed = !compact && results === undefined;
   const returnEntryId = selectedEntryId ?? selectedId;
   const compactFrom = useRef<string | undefined>(undefined);
+  const returningFromTitle = useRef(false);
   const settingsVisible = useContentVisible();
   const measureLayout = useEffectEvent((element: HTMLDivElement) => {
     const next = element.clientWidth <= 640 ? "compact" : "wide";
+    const focused = element.ownerDocument.activeElement;
+    if (layout === "compact" && next === "wide" && settingsVisible) {
+      returningFromTitle.current = titleSlot?.contains(focused) ?? false;
+    }
     if (
       layout === "wide" &&
       next === "compact" &&
@@ -301,7 +300,6 @@ export function SettingsNavigation({
       defaultId
     ) {
       // The wide preview becomes a detail page when it owns the current focus.
-      const focused = element.ownerDocument.activeElement;
       if (element.contains(focused) && !railRef.current?.contains(focused)) onOpen(defaultId);
     }
     setLayout(next);
@@ -319,7 +317,9 @@ export function SettingsNavigation({
   useLayoutEffect(() => {
     const last = compactFrom.current;
     compactFrom.current = detail ? returnEntryId : undefined;
-    if (!settingsVisible || !compact || detail || !last) return;
+    const returnToWideRail = returningFromTitle.current;
+    returningFromTitle.current = false;
+    if (!settingsVisible || detail || !last || (!compact && !returnToWideRail)) return;
     const rail = railRef.current;
     const entry = rail?.querySelector<HTMLElement>(`[data-settings-entry="${CSS.escape(last)}"]`);
     (entry ?? rail?.querySelector("input"))?.focus();
@@ -384,6 +384,7 @@ export function SettingsNavigation({
       ))}
     </HoverTrack>
   );
+  const detailTitle = detail ? items.find((item) => item.id === selectedId)?.label : undefined;
   return (
     <div ref={frame} {...stylex.props(styles.container)}>
       <TabsPrimitive.Root
@@ -394,14 +395,17 @@ export function SettingsNavigation({
         }}
         {...stylex.props(styles.frame, compact && styles.compact)}
       >
-        {detail && (
-          <div {...stylex.props(styles.compactHeader, type.uiMd)}>
-            <BackButton aria-label={returnLabel} onClick={onReturn} />
-            <span {...stylex.props(styles.compactTitle)}>
-              {items.find((item) => item.id === selectedId)?.label}
-            </span>
-          </div>
-        )}
+        {detailTitle &&
+          titleSlot &&
+          createPortal(
+            <>
+              <BackButton aria-label={returnLabel} onClick={onReturn} />
+              <span title={detailTitle} {...stylex.props(vocab.truncate)}>
+                {detailTitle}
+              </span>
+            </>,
+            titleSlot,
+          )}
         <div ref={railRef} data-slot="settings-rail" inert={detail || undefined} {...rail}>
           <div {...stylex.props(styles.railInset, styles.header)}>{railHeader}</div>
           {!tabbed ? (
