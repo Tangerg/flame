@@ -20,7 +20,6 @@ import { guardComboboxEnter } from "@flame/ui";
 
 const styles = stylex.create({
   content: { display: "flex", flex: 1, minHeight: 0, flexDirection: "column", gap: space.s1 },
-  emptyFlush: { padding: { default: null, ":is([data-empty])": 0 } },
   hideWhenEmpty: { display: { default: null, ":empty": "none" } },
   // The glyph shares the option rows' text inset, so search and rows read as one column.
   searchBox: { flexShrink: 0, paddingInline: space.s2 },
@@ -73,23 +72,26 @@ const styles = stylex.create({
   },
   listInset: { minWidth: 0, padding: space.s1 },
   hideWhenListEmpty: { display: { default: null, ":is([data-empty])": "none" } },
+  groupedList: {
+    display: "flex",
+    flexDirection: "column",
+    gap: space.s1_5,
+  },
   group: {
-    display: "grid",
-    rowGap: space.s0_5,
-    paddingBottom: space.s1_5,
-    ":last-child": { paddingBottom: 0 },
+    display: "flex",
+    flexDirection: "column",
+    flexShrink: 0,
+    gap: space.s0_5,
   },
   groupLabel: {
     display: "flex",
     alignItems: "center",
     gap: space.s2,
     paddingInline: space.s2,
-    paddingBottom: space.s1,
-    paddingTop: space.s2,
+    paddingBlock: `${space.s1_5} ${space.s1}`,
     color: color.fgFaint,
     fontWeight: weight.medium,
     userSelect: "none",
-    ":first-child": { paddingTop: space.s1_5 },
   },
   groupCount: { marginLeft: "auto", fontVariantNumeric: "tabular-nums" },
 
@@ -329,7 +331,7 @@ export function CatalogList({
         <ComboboxPrimitive.List
           ref={listRef}
           aria-label={label}
-          {...stylex.props(styles.emptyFlush, styles.list)}
+          {...stylex.props(styles.list, styles.groupedList, styles.hideWhenListEmpty)}
         >
           {(group: CatalogPickerGroup) => (
             <ComboboxPrimitive.Group

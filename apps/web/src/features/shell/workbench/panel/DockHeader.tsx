@@ -32,12 +32,11 @@ function useDockCatalogGroups(
     const label = labelText(group.title, t);
     const items: Item[] = [];
     for (const destination of group.destinations) {
-      const description = destination.description ? t(destination.description) : undefined;
+      const searchHint = destination.searchHint ? t(destination.searchHint) : undefined;
       const item: Item = {
         id: destination.viewId,
         label: labelText(destination.title, t),
-        description,
-        keywords: [destination.viewId, group.id, label, ...(description ? [description] : [])],
+        keywords: [destination.viewId, group.id, label, ...(searchHint ? [searchHint] : [])],
         active: openViewIds.has(destination.viewId),
       };
       if (item.active) open.set(item.id, item);

@@ -101,6 +101,8 @@ Base UI and the existing Flame tokens implement those patterns.
 - Resource identities and descriptions lead; current state and the primary action
   remain visible. A row either opens sustained detail or expands supporting
   content according to that task. Secondary commands use the shared action menu.
+  Menu labels name the action or destination. Supporting copy explains a
+  prerequisite or consequence when it affects the choice.
   Technical provenance belongs in details; current user-facing state remains visible.
 - Schedules are independent tasks and use a responsive card grid. Dense evidence
   feeds remain linear lists. Add/edit uses a bounded modal with a named task,
@@ -418,12 +420,14 @@ An opened or restored Dock reader can fill the available work area and returns
 beside the conversation when the split fits again. The toolbar's explicit
 full-width action opens a main view that stays full width until it is closed.
 
-The empty Dock presents a named panel directory with supporting copy and a
-persistent search field above its scrolling results. The directory and header
-picker share the same grouped list, fallback glyph, open marks and keyboard
-selection. Returning from inspection preserves the directory's query and search
-focus. A picker selection retires its popup before entering the material;
-dismissal returns to the trigger, while selection hands focus to the destination.
+The empty Dock presents a named panel directory with a persistent search field
+above its scrolling results. Groups stack at their natural height, with
+larger gaps between groups than between their options. Each row shows the
+panel name and marks open panels. Search also matches the panel's purpose.
+The directory and header picker share this layout and keyboard selection.
+Returning from inspection preserves the directory's query and search focus.
+Selecting a panel dismisses the picker and focuses the destination.
+Dismissing the picker without a selection returns focus to its trigger.
 Moving a full workspace view beside the conversation uses this same inspection
 and return contract.
 

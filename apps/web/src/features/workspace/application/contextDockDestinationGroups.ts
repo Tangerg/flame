@@ -6,7 +6,7 @@ import {
 interface ContextDockItem {
   viewId: string;
   title: Label;
-  description?: MessageKey;
+  searchHint?: MessageKey;
   scope: ContextDockDestinationScope;
   order?: number;
 }
@@ -17,7 +17,7 @@ export interface ContextDockDestinationGroup {
   destinations: ContextDockItem[];
 }
 
-const descriptions = new Map<string, MessageKey>([
+const searchHints = new Map<string, MessageKey>([
   ["diff", "contextDock.destination.diff"],
   ["usage-live", "contextDock.destination.usage"],
   ["usage", "contextDock.destination.reports"],
@@ -33,7 +33,7 @@ export function resolveContextDockItems(
     items.push({
       viewId: view.id,
       title: view.title,
-      description: view.material ? descriptions.get(view.material) : undefined,
+      searchHint: view.material ? searchHints.get(view.material) : undefined,
       scope: view.dock,
       order: view.order,
     });
