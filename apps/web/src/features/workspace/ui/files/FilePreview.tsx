@@ -60,7 +60,6 @@ import {
 const styles = stylex.create({
   directory: { display: "block", overflowWrap: "anywhere" },
   readStatus: { display: "inline-block", maxWidth: "100%" },
-  // A bounded basename leaves room for the reading controls in a narrow header.
   identityName: {
     display: "-webkit-box",
     WebkitBoxOrient: "vertical",
