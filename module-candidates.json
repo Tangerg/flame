@@ -12,9 +12,9 @@
     }
   },
   "github.com/Tangerg/flame/runtime": {
-    "v0.1.391-dev.20261206.t73228c617ca3": {
-      "tree": "73228c617ca34d06db2586bf8d0d7d95b26bb63f",
-      "time": "2026-12-06T01:15:36Z"
+    "v0.1.392-dev.20261206.t0671bdacc40a": {
+      "tree": "0671bdacc40ae5c4bf351260eff030eec3164690",
+      "time": "2026-12-06T01:33:52Z"
     }
   }
 }
