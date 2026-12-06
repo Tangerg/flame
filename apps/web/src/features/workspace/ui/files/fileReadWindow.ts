@@ -130,6 +130,7 @@ export function useFileReadWindow(
 
   const arrival = displayedViewer.page ?? displayedViewer.intent;
   const placeLine = displayedViewer.page === undefined && displayedViewer.intent.line > 0;
+  const placeAtEnd = displayedViewer.page?.fromEnd === true;
   const scrollMode = showRendered ? "rendered" : "source";
   const scrollData =
     shown && !unsupported && (displayedViewer.page || placeLine || wholeFile) ? data : undefined;
@@ -151,9 +152,10 @@ export function useFileReadWindow(
     }
     if (arrived.current === arrival) return;
     const position = savedPosition();
+    const initialTop = position?.top ?? (placeAtEnd ? "end" : 0);
     // FileView places fresh positive line targets.
     if (!placeLine || position) host.scrollTop = 0;
-    if (position && position.top > 0) {
+    if (initialTop === "end" || initialTop > 0) {
       const body = readingBody.current;
       if (!body) return;
       // The accepted bytes can precede the renderer's actual scrollable layout.
@@ -162,7 +164,8 @@ export function useFileReadWindow(
         if (host.scrollHeight <= host.clientHeight) return;
         observer.disconnect();
         arrived.current = arrival;
-        if (host.scrollTop === 0) host.scrollTop = position.top;
+        if (host.scrollTop === 0)
+          host.scrollTop = initialTop === "end" ? host.scrollHeight : initialTop;
       });
       observer.observe(body);
       return () => observer.disconnect();
@@ -171,6 +174,7 @@ export function useFileReadWindow(
   }, [
     arrival,
     placeLine,
+    placeAtEnd,
     scrollPort,
     shown,
     savedPosition,

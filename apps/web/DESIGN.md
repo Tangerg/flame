@@ -462,6 +462,8 @@ pane. Opening a file from the tree moves focus to its return action; returning
 restores the tree cursor. Selection changes preserve focus already placed in
 another region. Copy feedback appears only after the clipboard accepts the
 current path and resets when that path changes.
+Paging through source starts at the edge nearest the previous view. An earlier
+page opens at its end, and a later page opens at its start.
 
 File references, tool material actions and the worktree summary carry their
 explicit source into the existing Workspace navigation owner. The transient
