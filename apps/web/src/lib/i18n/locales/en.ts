@@ -722,7 +722,7 @@ export const en = {
     "Restore was refused to protect files not saved in the checkpoint. No files were changed.",
   "rpcError.prompt_source_too_large":
     "The instruction files exceed the size or count limit. Shorten them or use fewer files, then try again.",
-  "rpcError.workspace_unavailable": "That workspace doesn’t exist on the Runtime’s disk.",
+  "rpcError.workspace_unavailable": "Workspace unavailable. Check the folder path.",
   "rpcError.vcs_unavailable": "This folder isn’t a git repository.",
   "rpcError.rate_limited":
     "The model provider is rate-limiting requests — wait a moment, then retry.",

@@ -697,7 +697,7 @@
   "rpcError.checkpoint_unavailable": "Aucun point de restauration de fichiers pour ce tour — rien n’a été modifié.",
   "rpcError.checkpoint_conflict": "La restauration a été refusée pour protéger les fichiers absents du point de restauration. Aucun fichier n’a été modifié.",
   "rpcError.prompt_source_too_large": "Les fichiers d’instructions dépassent la limite de taille ou de nombre. Raccourcissez-les ou utilisez moins de fichiers, puis réessayez.",
-  "rpcError.workspace_unavailable": "Cet espace de travail n’existe pas sur le disque du Runtime.",
+  "rpcError.workspace_unavailable": "L’espace de travail est indisponible. Vérifiez le chemin du dossier.",
   "rpcError.vcs_unavailable": "Ce dossier n’est pas un dépôt git.",
   "rpcError.rate_limited": "Le fournisseur de modèle limite le débit des requêtes — attendez un instant, puis réessayez.",
   "rpcError.invalid_credentials": "Le fournisseur a rejeté la clé API — vérifiez-la dans les paramètres du fournisseur.",

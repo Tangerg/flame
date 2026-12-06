@@ -1,5 +1,7 @@
 import { useId, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
-import { Button, FormField, ModalDialog, TextField, SystemMessage } from "@flame/ui";
+import * as stylex from "@stylexjs/stylex";
+import { Button, FormField, ModalDialog, TextField, SystemMessage, vocab } from "@flame/ui";
+import { type as typeStep } from "@flame/ui/tokens.stylex";
 interface InputDialogProps {
   title: ReactNode;
   description?: ReactNode;
@@ -9,6 +11,7 @@ interface InputDialogProps {
   dismissible?: boolean;
   finalFocus?: ComponentProps<typeof ModalDialog>["finalFocus"];
   error?: string | null;
+  fieldError?: string;
   confirmLabel: string;
   cancelLabel: string;
   onChange?(value: string): void;
@@ -19,11 +22,15 @@ interface InputDialogProps {
 
 export function InputDialog(props: InputDialogProps) {
   const field = useRef<HTMLInputElement>(null);
-  const errorRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLElement>(null);
   const errorId = useId();
+  const setErrorElement = (element: HTMLElement | null) => {
+    errorRef.current = element;
+  };
   useLayoutEffect(() => {
-    if (props.error) errorRef.current?.scrollIntoView({ block: "nearest" });
-  }, [props.error]);
+    if (props.fieldError) field.current?.focus({ preventScroll: true });
+    if (props.error || props.fieldError) errorRef.current?.scrollIntoView({ block: "nearest" });
+  }, [props.error, props.fieldError]);
   return (
     <ModalDialog
       open
@@ -73,16 +80,27 @@ export function InputDialog(props: InputDialogProps) {
           font="mono"
           size="lg"
           aria-label={props.label}
-          aria-describedby={props.error ? errorId : undefined}
+          aria-describedby={props.fieldError || props.error ? errorId : undefined}
+          invalid={Boolean(props.fieldError)}
           value={props.value}
           pending={props.busy}
           readOnly={!props.onChange}
           onChange={(event) => props.onChange?.(event.target.value)}
           autoComplete="off"
         />
+        {props.fieldError && (
+          <span
+            ref={setErrorElement}
+            id={errorId}
+            role="alert"
+            {...stylex.props(vocab.negative, typeStep.uiSm)}
+          >
+            {props.fieldError}
+          </span>
+        )}
       </FormField>
-      {props.error && (
-        <SystemMessage ref={errorRef} id={errorId} variant="error">
+      {props.error && !props.fieldError && (
+        <SystemMessage ref={setErrorElement} id={errorId} variant="error">
           {props.error}
         </SystemMessage>
       )}

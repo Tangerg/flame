@@ -9,6 +9,7 @@ export interface CreateSessionOptions {
   cwd: string;
   projectId?: string;
   beforeSelect?(sessionId: string): void;
+  failureTarget?: "notification" | "caller";
 }
 
 function observeSessionCreation(
@@ -17,6 +18,7 @@ function observeSessionCreation(
   key: string,
   observe: () => Promise<AgentSessionCreation>,
   beforeSelect?: CreateSessionOptions["beforeSelect"],
+  failureTarget: CreateSessionOptions["failureTarget"] = "notification",
 ): Promise<string | null> {
   return owner
     .runSessionCreate(key, async () => {
@@ -46,14 +48,16 @@ function observeSessionCreation(
       return null;
     })
     .catch((error: unknown) => {
-      if (owner.isCurrent()) reportSessionError(agentAccess.notifications, "create", error);
+      if (!owner.isCurrent()) return null;
+      if (failureTarget === "caller") throw error;
+      reportSessionError(agentAccess.notifications, "create", error);
       return null;
     });
 }
 
 export function createSessionInWorkspace(
   agentAccess: AgentDependencies,
-  { beforeSelect, ...opts }: CreateSessionOptions,
+  { beforeSelect, failureTarget, ...opts }: CreateSessionOptions,
 ): Promise<string | null> {
   if (opts.cwd.trim() === "") return Promise.resolve(null);
   const owner = agentAccess.commands.current();
@@ -64,6 +68,7 @@ export function createSessionInWorkspace(
     key,
     () => agentAccess.runtime.createSession(opts),
     beforeSelect,
+    failureTarget,
   );
 }
 

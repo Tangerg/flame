@@ -669,7 +669,7 @@
   "rpcError.checkpoint_unavailable": "そのターンにはファイルのチェックポイントがありません — 何も変更されていません。",
   "rpcError.checkpoint_conflict": "チェックポイントに保存されていないファイルを保護するため、復元を拒否しました。ファイルは変更されていません。",
   "rpcError.prompt_source_too_large": "指示ファイルがサイズまたは数の上限を超えています。内容を短くするかファイル数を減らして、再試行してください。",
-  "rpcError.workspace_unavailable": "そのワークスペースは Runtime のディスク上に存在しません。",
+  "rpcError.workspace_unavailable": "ワークスペースを利用できません。フォルダーのパスを確認してください。",
   "rpcError.vcs_unavailable": "このフォルダーは git リポジトリではありません。",
   "rpcError.rate_limited": "モデルプロバイダーがレート制限中です — 少し待ってから再試行してください。",
   "rpcError.invalid_credentials": "プロバイダーが API キーを拒否しました — プロバイダー設定で確認してください。",

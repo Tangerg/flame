@@ -669,7 +669,7 @@
   "rpcError.checkpoint_unavailable": "該輪沒有檔案檢查點——未變更任何檔案。",
   "rpcError.checkpoint_conflict": "為保護未存入檢查點的檔案，已拒絕還原。未變更任何檔案。",
   "rpcError.prompt_source_too_large": "指令檔案超過大小或數量限制。請縮短內容或減少檔案後重試。",
-  "rpcError.workspace_unavailable": "Runtime 磁碟上不存在該工作區。",
+  "rpcError.workspace_unavailable": "工作區無法使用。請檢查資料夾路徑。",
   "rpcError.vcs_unavailable": "該資料夾不是 git 倉庫。",
   "rpcError.rate_limited": "模型供應商正在限流——稍等一下再重試。",
   "rpcError.invalid_credentials": "供應商拒絕了該 API 金鑰——請在供應商設定裡檢查。",

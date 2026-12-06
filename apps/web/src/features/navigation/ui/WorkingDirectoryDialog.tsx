@@ -3,9 +3,11 @@ import { useRuntime } from "@/features/connection/public/runtime";
 import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
 import * as stylex from "@stylexjs/stylex";
 import { ScrollRegion } from "@flame/ui";
+import { isErrorType } from "@flame/runtime-client";
 import { face, type } from "@flame/ui/tokens.stylex";
 
 import { useT } from "@/lib/i18n/index";
+import { describeRpcError } from "@/lib/rpcErrors";
 import { InputDialog } from "@/ui/index";
 import { useCreateSession } from "@/features/agent/public/session";
 import { focusComposer } from "@/features/composer/public/focus";
@@ -41,7 +43,7 @@ export function WorkingDirectoryDialog() {
       const title = t("session.error.chooseWorkingDirectory");
       const detail = error instanceof Error ? error.message : "";
       directoryAccess.update(selection, {
-        error: detail ? `${title}\n${detail}` : title,
+        error: { kind: "request", message: detail ? `${title}\n${detail}` : title },
       });
     } finally {
       directoryAccess.update(selection, { busy: false });
@@ -56,14 +58,24 @@ export function WorkingDirectoryDialog() {
     )
       return;
     directoryAccess.update(selection, { busy: true, error: null });
-    const session = await create({
-      cwd: current.path,
-      projectId: current.projectId,
-      beforeSelect: composerAccess.captureUnassignedDraftAdoption(),
-    });
-    if (session) {
-      if (directoryAccess.update(selection, null)) focusComposer(composerAccess);
-    } else directoryAccess.update(selection, { busy: false, error: t("session.error.create") });
+    try {
+      const session = await create({
+        cwd: current.path,
+        projectId: current.projectId,
+        beforeSelect: composerAccess.captureUnassignedDraftAdoption(),
+        failureTarget: "caller",
+      });
+      // Unconfirmed requests can be recovered from the notification after the picker closes.
+      if (directoryAccess.update(selection, null) && session) focusComposer(composerAccess);
+    } catch (error) {
+      directoryAccess.update(selection, {
+        busy: false,
+        error: {
+          kind: isErrorType(error, "workspace_unavailable") ? "path" : "request",
+          message: describeRpcError(error) ?? t("session.error.create"),
+        },
+      });
+    }
   };
   return (
     <InputDialog
@@ -84,7 +96,8 @@ export function WorkingDirectoryDialog() {
       value={selection.path}
       busy={selection.busy}
       dismissible={!selection.busy}
-      error={selection.error}
+      error={selection.error?.kind === "request" ? selection.error.message : undefined}
+      fieldError={selection.error?.kind === "path" ? selection.error.message : undefined}
       onChange={(path) => directoryAccess.update(selection, { path, error: null })}
       onConfirm={() => void submit()}
       onClose={() => directoryAccess.update(selection, null)}

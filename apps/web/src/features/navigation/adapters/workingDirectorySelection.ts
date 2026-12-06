@@ -1,6 +1,9 @@
 import { create } from "zustand";
-import { type WorkingDirectoryAccess } from "@/features/navigation/application/workingDirectoryPicker";
-import { type DirectorySelection } from "@/features/navigation/application/workingDirectoryPicker";
+import type {
+  DirectorySelection,
+  DirectorySelectionUpdate,
+  WorkingDirectoryAccess,
+} from "@/features/navigation/application/workingDirectoryPicker";
 export function createWorkingDirectoryPicker(
   chooseDirectory: () => Promise<string | null>,
   canBrowse: () => boolean,
@@ -12,7 +15,7 @@ export function createWorkingDirectoryPicker(
 
   function updateWorkingDirectorySelection(
     expected: DirectorySelection,
-    update: { path?: string; busy?: boolean; error?: string | null } | null,
+    update: DirectorySelectionUpdate | null,
   ): boolean {
     const current = useWorkingDirectorySelection.getState().selection;
     if (current?.owner !== expected.owner) return false;

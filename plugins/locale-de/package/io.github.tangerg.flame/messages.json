@@ -683,7 +683,7 @@
   "rpcError.checkpoint_unavailable": "Kein Datei-Checkpoint für diesen Zug — es wurde nichts geändert.",
   "rpcError.checkpoint_conflict": "Die Wiederherstellung wurde abgelehnt, um nicht im Checkpoint gespeicherte Dateien zu schützen. Es wurden keine Dateien geändert.",
   "rpcError.prompt_source_too_large": "Die Anweisungsdateien überschreiten die Größen- oder Anzahlgrenze. Kürze sie oder verwende weniger Dateien und versuche es erneut.",
-  "rpcError.workspace_unavailable": "Dieser Arbeitsbereich existiert nicht auf der Festplatte der Runtime.",
+  "rpcError.workspace_unavailable": "Der Arbeitsbereich ist nicht verfügbar. Prüfe den Ordnerpfad.",
   "rpcError.vcs_unavailable": "Dieser Ordner ist kein Git-Repository.",
   "rpcError.rate_limited": "Der Modellanbieter begrenzt die Anfragerate — kurz warten, dann erneut versuchen.",
   "rpcError.invalid_credentials": "Der Anbieter hat den API-Key abgelehnt — prüfe ihn in den Anbieter-Einstellungen.",

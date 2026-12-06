@@ -669,7 +669,7 @@
   "rpcError.checkpoint_unavailable": "해당 턴에는 파일 체크포인트가 없습니다 — 변경된 파일이 없습니다.",
   "rpcError.checkpoint_conflict": "체크포인트에 저장되지 않은 파일을 보호하기 위해 복원을 거부했습니다. 변경된 파일은 없습니다.",
   "rpcError.prompt_source_too_large": "지침 파일이 크기 또는 개수 제한을 초과했습니다. 내용을 줄이거나 파일 수를 줄인 후 다시 시도하세요.",
-  "rpcError.workspace_unavailable": "Runtime 디스크에 해당 작업 공간이 없습니다.",
+  "rpcError.workspace_unavailable": "작업 공간을 사용할 수 없습니다. 폴더 경로를 확인하세요.",
   "rpcError.vcs_unavailable": "이 폴더는 git 저장소가 아닙니다.",
   "rpcError.rate_limited": "모델 제공자가 요청 속도를 제한하고 있습니다 — 잠시 후 다시 시도하세요.",
   "rpcError.invalid_credentials": "제공자가 API 키를 거부했습니다 — 제공자 설정에서 확인하세요.",
