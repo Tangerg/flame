@@ -8,6 +8,7 @@ export type {
   ToolResultPlacement,
 } from "@/features/agent/presentation/messageRenderUnits";
 export {
+  approvalDecisionLabel,
   summarizeActivity,
   toolActivityStatus,
   toolGroupNeedsAttention,

@@ -20,6 +20,13 @@ export interface ToolMetaItem {
   tone: ToolMetaTone;
 }
 
+export function approvalDecisionLabel(
+  t: Translate,
+  decision: NonNullable<ToolCall["approvalDecision"]>,
+) {
+  return t(decision === "approve" ? "approval.settled.approved" : "approval.settled.declined");
+}
+
 const TOOL_DETAIL_KEYS: ReadonlyArray<{ key: string; kind: ToolDetail["kind"] }> = [
   { key: "path", kind: "path" },
   { key: "query", kind: "machine" },
@@ -34,8 +41,7 @@ function appliedPatchChanges(tool: ToolCall) {
 export function toolIntent(t: Translate, tool: ToolCall): ToolIntent {
   const changes = appliedPatchChanges(tool);
   const count = changes?.length ?? 0;
-  if (count > 1)
-    return { label: { kind: "prose", value: t("tool.done.changedFiles", { count }) } };
+  if (count > 1) return { label: { kind: "prose", value: t("tool.done.changedFiles", { count }) } };
   const file = changes?.[0];
   if (file)
     return {

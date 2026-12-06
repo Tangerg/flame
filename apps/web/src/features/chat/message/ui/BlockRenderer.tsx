@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { space } from "@flame/ui/tokens.stylex";
 import { stepEnter } from "@/lib/motion";
 import { type ContentBlock } from "@/features/agent/public/contentBlock";
+import { type ToolCall } from "@/features/agent/public/sessionView";
 import { type TranscriptRow, type TurnFacts } from "@/features/agent/public/conversation";
 import { type MessageRenderUnit } from "@/features/agent/public/messagePresentation";
 import { type BlockCtx } from "@/features/chat/message/ui/blockContext";
@@ -57,29 +58,24 @@ function recordedDecision(facts: TurnFacts, itemId: string | undefined) {
 }
 
 function renderToolBlock(
-  block: Extract<ContentBlock, { kind: "tool" }>,
+  tool: ToolCall | undefined,
   facts: TurnFacts,
   ctx: BlockCtx,
   inlineRenderer: ToolResultRendererSpec | undefined,
+  approvalRequest?: Extract<ContentBlock, { kind: "approval" }>,
 ) {
-  const tool = facts.toolCalls[block.itemId];
   if (!tool) return null;
-  const delegatedRuns = facts.delegatedRuns[block.itemId] ?? [];
-  const delegated = delegatedRuns.length > 0;
+  const delegatedRuns = facts.delegatedRuns[tool.id] ?? [];
   return (
-    <div
-      id={block.itemId}
-      key={block.itemId}
-      role={delegated ? "group" : undefined}
-      aria-label={delegated ? tool.fn : undefined}
+    <ToolCard
+      key={tool.id}
+      tool={tool}
+      inlineRenderer={inlineRenderer}
+      approvalRequest={approvalRequest}
+      expanded={ctx.expandedIds.has(tool.id)}
+      onExpandedChange={(expanded) => ctx.onExpandedChange(tool.id, expanded)}
     >
-      <ToolCard
-        tool={tool}
-        inlineRenderer={inlineRenderer}
-        expanded={ctx.expandedIds.has(block.itemId)}
-        onExpandedChange={(expanded) => ctx.onExpandedChange(block.itemId, expanded)}
-      />
-      {delegated && (
+      {delegatedRuns.length > 0 && (
         <div {...stylex.props(styles.delegatedRuns)}>
           {delegatedRuns.map((narrative, index) => (
             <DelegatedRunLink
@@ -94,7 +90,7 @@ function renderToolBlock(
           ))}
         </div>
       )}
-    </div>
+    </ToolCard>
   );
 }
 
@@ -121,7 +117,7 @@ export function renderBlock(
       return <ReferenceBlock key={key} label={block.label} text={block.text} />;
 
     case "tool":
-      return renderToolBlock(block, facts, ctx, inlineRenderer);
+      return renderToolBlock(facts.toolCalls[block.itemId], facts, ctx, inlineRenderer);
 
     case "reasoning":
       return <ReasoningBlock key={block.itemId} text={block.text} status={block.status} />;
@@ -189,10 +185,15 @@ function renderUnit(
       />
     );
   }
+  const toolId =
+    unit.settledTool?.id ?? (unit.block.kind === "tool" ? unit.block.itemId : undefined);
   const inlineRenderer =
-    unit.inlineResult && unit.block.kind === "tool"
-      ? standaloneResults?.get(unit.block.itemId)?.renderer
+    unit.inlineResult && toolId !== undefined
+      ? standaloneResults?.get(toolId)?.renderer
       : undefined;
+  if (unit.settledTool && unit.block.kind === "approval") {
+    return renderToolBlock(unit.settledTool, facts, ctx, inlineRenderer, unit.block);
+  }
   return renderBlock(unit.block, unit.index, facts, ctx, inlineRenderer);
 }
 

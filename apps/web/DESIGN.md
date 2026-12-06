@@ -814,10 +814,11 @@ preview lists their names. Opened, each source shows its title, its target in mo
 and its excerpt. Targets stay text: the source kind is provider-defined and does
 not say what can be opened.
 
-A decided approval collapses into one activity line, `Approved · <request title>`
-or `Declined · <request title>`, with the command's first line as its detail, so
-adjacent decisions stay distinguishable in place and after a reopen. Opening it
-shows the original request.
+A decided approval with a matching visible Tool Item becomes that tool's
+activity line at the approval's position. The summary shows the decision
+beside the tool's intent and detail. Opening it reveals its arguments and
+recorded output. A decision without a visible Tool Item has its own disclosure
+for the request.
 
 Steered input waits in the composer tray, one row per input with its receipt.
 A narrow tray puts the receipt below the text preview. Composer notices and

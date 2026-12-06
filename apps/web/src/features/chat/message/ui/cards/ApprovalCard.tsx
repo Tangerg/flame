@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { prettyJSON } from "@frame/sdk/json";
 import { toolFamilyId } from "@/features/agent/public/toolFamilies";
 import { toolIconFor } from "@/features/agent/public/toolIcon";
+import { approvalDecisionLabel } from "@/features/agent/public/messagePresentation";
 import { type ApprovalDecision } from "@/features/agent/public/hitl";
 import { type RememberScope } from "@/features/agent/public/hitl";
 import type { ToolCategory } from "@/foundation/protocolValues.generated";
@@ -12,7 +13,7 @@ import { DropdownMenu } from "@/ui/index";
 import { Icon, type IconName } from "@/ui/index";
 import { Surface } from "@/ui/index";
 import { Well } from "@/ui/index";
-import { AgentActivityDisclosure } from "@/ui/agent/index";
+import { AgentActivityDisclosure, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
 import { Button, vocab } from "@flame/ui";
 import { useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
 import { useApprovalCardActions } from "@/features/chat/message/application/approvalCardActions";
@@ -20,8 +21,6 @@ import { ApprovalArgsEditor } from "@/features/chat/message/ui/cards/ApprovalArg
 import { approvalHeadline } from "@/features/chat/message/ui/cards/approvalHeadline";
 import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles as ms } from "@/features/chat/message/ui/messageStyles";
-export const SETTLED_APPROVAL_SLOT = "approval-settled";
-
 const ac = stylex.create({
   actionLabel: { display: "flex", alignItems: "center" },
   settled: { minInlineSize: 0 },
@@ -89,9 +88,7 @@ export function ApprovalCard({
   // The receipt keeps the request's own title, so adjacent decisions stay distinguishable
   // after the card collapses and when the session is reopened.
   if (decision === "approve" || decision === "deny") {
-    const receipt = `${t(
-      decision === "approve" ? "approval.settled.approved" : "approval.settled.declined",
-    )} · ${title}`;
+    const receipt = `${approvalDecisionLabel(t, decision)} · ${title}`;
     const command = cmd.trim();
     return (
       <div

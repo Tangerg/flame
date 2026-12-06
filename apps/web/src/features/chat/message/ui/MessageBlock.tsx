@@ -36,7 +36,7 @@ import {
   closestDelegatedRun,
   delegatedRunOpener,
 } from "@/features/chat/message/ui/DelegatedRunLink";
-import { SETTLED_APPROVAL_SLOT } from "@/features/chat/message/ui/cards/ApprovalCard";
+import { SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
 import { type StandaloneToolResultFor } from "@/features/chat/public/tools/rendering";
 import {
   MessageVisibleMaterialOwner,

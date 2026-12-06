@@ -27,6 +27,8 @@ type ActivityShell = "line" | "card";
 
 type ActivityLeading = { icon: IconName; leading?: never } | { icon?: never; leading: ReactNode };
 
+export const SETTLED_APPROVAL_SLOT = "approval-settled";
+
 const styles = stylex.create({
   panel: {
     overflow: "clip",

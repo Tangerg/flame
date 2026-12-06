@@ -1033,9 +1033,11 @@ body:has([data-slot="notification-toast"])
 }
 
 :is(
-    [data-slot="agent-activity-trigger"],
-    [data-slot="approval-settled"]
-  )[data-chrome-focus]:focus-visible
+    [data-slot="agent-activity-trigger"][data-chrome-focus]:focus-visible,
+    [data-slot="approval-settled"]:focus-visible
+      > [data-slot="agent-activity-disclosure"]
+      > [data-slot="agent-activity-header"]
+  )
   [data-slot="agent-activity-mark"] {
   position: relative;
 
