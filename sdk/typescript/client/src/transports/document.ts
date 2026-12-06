@@ -75,12 +75,6 @@ export async function readResponseDocument(
   }
   const reader = response.body.getReader();
   const cancellation = bodyCancellation(reader, signal);
-  const { cancel } = cancellation;
-  const abort = () => {
-    // The finally block joins this same cancellation and preserves its rejection.
-    void cancel(signal?.reason).catch(() => undefined);
-  };
-  signal?.addEventListener("abort", abort, { once: true });
   let content: Uint8Array | undefined;
   let failure: { error: unknown } | undefined;
   const recordCleanupFailure = (cleanup: unknown, operation: object) => {
@@ -102,9 +96,9 @@ export async function readResponseDocument(
       failure = { error };
     }
   } finally {
-    signal?.removeEventListener("abort", abort);
+    cancellation.detach();
     try {
-      if (content === undefined) await cancel(failure?.error);
+      if (content === undefined || cancellation.started) await cancellation.cancel(failure?.error);
     } catch (cleanup) {
       recordCleanupFailure(cleanup, cancellation);
     }

@@ -276,6 +276,125 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     );
   }, 30_000);
 
+  it("waits for an admitted HTTP send when its fetch adapter closes the transport", async () => {
+    const responded = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const shutdown = Promise.withResolvers<{
+      closing: Promise<void>;
+      reentered: Promise<void> | undefined;
+    }>();
+    const transport = createHttpTransport({
+      baseUrl: fixture.baseUrl,
+      localToken: fixture.localToken,
+      async fetch(input, init) {
+        let reentered: Promise<void> | undefined;
+        init?.signal?.addEventListener(
+          "abort",
+          () => {
+            reentered = transport.close();
+          },
+          { once: true },
+        );
+        const closing = transport.close();
+        shutdown.resolve({ closing, reentered });
+
+        const response = await fetch(input, { ...init, signal: undefined });
+        expect(response.ok).toBe(true);
+        responded.resolve();
+        await release.promise;
+        return response;
+      },
+    });
+    const send = Promise.allSettled([
+      transport.send({
+        jsonrpc: JSONRPC_VERSION,
+        id: "closing-send",
+        method: "runtime.discover",
+        params: {},
+      }),
+    ]);
+    try {
+      const { closing, reentered } = await within(shutdown.promise, "the fetch adapter to close");
+      const first = await within(
+        Promise.race([closing.then(() => "closed"), responded.promise.then(() => "response")]),
+        "the HTTP response while the transport is closing",
+      );
+      expect(first).toBe("response");
+      expect(reentered).toBe(closing);
+    } finally {
+      release.resolve();
+      await transport.close();
+      await send;
+    }
+  });
+
+  it("cancels an adapted HTTP event body on subscriber abort", async () => {
+    const controller = new AbortController();
+    const bodyCanceled = Promise.withResolvers<unknown>();
+    const transport = createHttpTransport({
+      baseUrl: fixture.baseUrl,
+      localToken: fixture.localToken,
+      async fetch(input, init) {
+        const response = await fetch(input, { ...init, signal: undefined });
+        if (!response.body) throw new Error("expected the Runtime's event stream body");
+        const upstream = response.body.getReader();
+        let canceled = false;
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            async pull(output) {
+              const chunk = await upstream.read();
+              if (canceled) return;
+              if (chunk.done) output.close();
+              else output.enqueue(chunk.value);
+            },
+            async cancel(reason: unknown) {
+              canceled = true;
+              try {
+                await upstream.cancel(reason);
+                bodyCanceled.resolve(reason);
+              } finally {
+                upstream.releaseLock();
+              }
+            },
+          }),
+          { headers: response.headers, status: response.status },
+        );
+      },
+    });
+    try {
+      await transport.send(
+        {
+          jsonrpc: JSONRPC_VERSION,
+          id: "abort-body",
+          method: "runtime.subscribe",
+          params: { topics: ["sessions.changed"] },
+        },
+        controller.signal,
+      );
+      const stream = transport.recv()[Symbol.asyncIterator]();
+      await expect(
+        within(stream.next(), "the event stream acknowledgement"),
+      ).resolves.toMatchObject({
+        done: false,
+        value: { type: "message", message: { id: "abort-body", result: {} } },
+      });
+      const reason = new Error("the subscriber left");
+      controller.abort(reason);
+      await expect(
+        within(bodyCanceled.promise, "cancellation of the original HTTP body", 2_000),
+      ).resolves.toBe(reason);
+      await expect(
+        within(stream.next(), "the aborted subscription to settle"),
+      ).resolves.toMatchObject({
+        done: false,
+        value: { type: "streamEnd", requestRpcId: "abort-body", error: undefined },
+      });
+    } finally {
+      controller.abort();
+      await transport.close();
+    }
+  });
+
   it("refuses invalid topics before opening or joining a shared subscription", async () => {
     let openings = 0;
     const client = fixture.createRuntimeClient((input, init) => {

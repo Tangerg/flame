@@ -3,15 +3,25 @@ export function bodyCancellation(
   signal?: AbortSignal,
 ) {
   let cancellation: Promise<void> | undefined;
+  const cancel = (reason?: unknown): Promise<void> => {
+    // Fetch can reject cancellation with the abort that already stopped the request.
+    cancellation ??= Promise.resolve()
+      .then(() => reader.cancel(reason))
+      .catch((error: unknown) => {
+        if (!signal || !isExpectedAbort(error, signal)) throw error;
+      });
+    return cancellation;
+  };
+  const abort = () => {
+    // The reader owner joins this same cancellation before releasing the lock.
+    void cancel(signal?.reason).catch(() => undefined);
+  };
+  if (signal?.aborted) abort();
+  else signal?.addEventListener("abort", abort, { once: true });
   return {
-    cancel(reason?: unknown): Promise<void> {
-      // Fetch can reject cancellation with the abort that already stopped the request.
-      cancellation ??= Promise.resolve()
-        .then(() => reader.cancel(reason))
-        .catch((error: unknown) => {
-          if (!signal || !isExpectedAbort(error, signal)) throw error;
-        });
-      return cancellation;
+    cancel,
+    detach() {
+      signal?.removeEventListener("abort", abort);
     },
     get started(): boolean {
       return cancellation !== undefined;

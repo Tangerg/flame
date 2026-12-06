@@ -43,6 +43,8 @@ rejected for a mismatched RPC identity. The original request is refused without
 settling another request or requiring cancellation to release stream backpressure.
 Response-body cancellation has one promise per reader. Abort, parsing failure and
 transport shutdown join that original cancellation before releasing the lock.
+HTTP close waits for sends admitted before shutdown and the response streams
+they open, including when a Fetch adapter calls close from inside a send.
 Document failures retain their primary cause and secondary cleanup failure;
 HTTP shutdown also retains cleanup failures after a caller already observed
 cancellation. Repeated close returns the same settlement, with each original

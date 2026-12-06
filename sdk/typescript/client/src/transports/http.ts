@@ -121,10 +121,6 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
 
   const channel = createPushPullChannel<TransportEvent>({ capacity: 0 });
   const closeController = new AbortController();
-  const readers = new Map<
-    ReadableStreamDefaultReader<Uint8Array>,
-    ReturnType<typeof bodyCancellation>
-  >();
   const cleanupFailures = new Map<object, unknown>();
   const activeSends = new Set<Promise<void>>();
   const activeDrains = new Set<Promise<void>>();
@@ -192,12 +188,13 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     };
     const reader = body.getReader();
     const cancellation = bodyCancellation(reader, signal);
-    readers.set(reader, cancellation);
     const decodeChunk = utf8StreamDecoder(metadata.requestId);
     let bodyComplete = false;
     try {
+      signal?.throwIfAborted();
       for (;;) {
         const { done, value } = await reader.read();
+        signal?.throwIfAborted();
         if (done) {
           bodyComplete = true;
           break;
@@ -211,6 +208,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
       readFailure = { error: err };
       streamError = streamReadError(err, signal, metadata.requestId);
     } finally {
+      cancellation.detach();
       try {
         if (!bodyComplete || cancellation.started) await cancellation.cancel(streamError);
       } catch (cancelError) {
@@ -220,7 +218,6 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
           streamError = withCleanupFailure(streamError, cancelError, metadata.requestId);
         }
       }
-      readers.delete(reader);
       reader.releaseLock();
       await channel.send({
         type: "streamEnd",
@@ -436,7 +433,8 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
     options?: TransportSendOptions,
   ): Promise<void> {
     if (channel.closed) return Promise.reject(new RpcTransportError("transport closed"));
-    const sending = sendRequest(msg, signal, options);
+    const completion = Promise.withResolvers<void>();
+    const sending = completion.promise;
     activeSends.add(sending);
     void sending.then(
       () => activeSends.delete(sending),
@@ -450,6 +448,7 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
         activeSends.delete(sending);
       },
     );
+    void sendRequest(msg, signal, options).then(completion.resolve, completion.reject);
     return sending;
   }
 
@@ -460,27 +459,18 @@ export function createHttpTransport(config: HttpTransportConfig): Transport {
   async function closeOwnedResources(): Promise<void> {
     channel.close();
     closeController.abort();
-    const joinCancellations = async () => {
-      // Each drain joins its original cancellation even when cancel makes read()
-      // return done; only that owner can distinguish a read error from cleanup.
-      await Promise.allSettled(
-        [...readers.values()].map((owner) => owner.cancel(closeController.signal.reason)),
-      );
-    };
-    await Promise.all([Promise.allSettled(activeSends), joinCancellations()]);
-    // A fetch admitted before close can still supply a reader after the first snapshot.
-    await joinCancellations();
-    const drains = [...activeDrains];
-    const outcomes = await Promise.allSettled(drains);
-    for (const [index, result] of outcomes.entries())
-      if (result.status === "rejected") cleanupFailures.set(drains[index]!, result.reason);
-    readers.clear();
+    // An admitted send can still hand off a response body to a drain.
+    await Promise.allSettled(activeSends);
+    await Promise.allSettled(activeDrains);
     if (cleanupFailures.size)
       throw new AggregateError([...cleanupFailures.values()], "http transport cleanup failed");
   }
 
   function close(): Promise<void> {
-    closePromise ??= closeOwnedResources();
+    if (closePromise) return closePromise;
+    const completion = Promise.withResolvers<void>();
+    closePromise = completion.promise;
+    void closeOwnedResources().then(completion.resolve, completion.reject);
     return closePromise;
   }
 
