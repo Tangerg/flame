@@ -144,6 +144,7 @@
   "composer.model.recent": "最近使用した",
   "composer.model.search.placeholder": "モデルを検索…",
   "composer.model.search.empty": "一致するモデルはありません",
+  "composer.model.details": "{{model}} の詳細",
   "composer.model.contextWindow": "コンテキスト {{tokens}}",
   "composer.model.maxInput": "最大入力 {{tokens}}",
   "composer.model.maxOutput": "最大出力 {{tokens}}",

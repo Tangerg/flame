@@ -1,11 +1,9 @@
 import { failureText } from "@/lib/rpcErrors";
 import { tupleKey } from "@/lib/tupleKey";
 import { useMemo } from "react";
-import { fmtTokens } from "@/lib/format";
 import {
   activeLocale,
   localeToBcp47,
-  type MessageKey,
   type Translate,
   useT,
 } from "@/lib/i18n/index";
@@ -17,21 +15,13 @@ import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigatio
 import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
 import { type SelectableModel } from "@/features/providers/public/queries";
 import { useModelCatalog } from "@/features/providers/public/queries";
-import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
 import { useRecentModelsStore, type RecentModel } from "@/features/composer/adapters/recentModels";
 import { AgentComposerChip } from "@/ui/agent/index";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
 import { useComposer } from "@/features/composer/public/composer";
 import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
+import { modelInputSummary, ModelPickerDetails } from "@/features/composer/ui/ModelPickerDetails";
 type Selection = NonNullable<ReturnType<typeof useSelectedModelSelection>>;
-
-const modalityLabels = new Map<string, MessageKey>([
-  ["text", "composer.model.modality.text"],
-  ["image", "composer.model.modality.image"],
-  ["audio", "composer.model.modality.audio"],
-  ["video", "composer.model.modality.video"],
-  ["pdf", "composer.model.modality.pdf"],
-]);
 
 function modelItemId(model: SelectableModel): string {
   return tupleKey(model.provider, model.id);
@@ -48,7 +38,6 @@ function modelGroups(
   const list = new Intl.ListFormat(localeToBcp47(activeLocale()));
   const modelItem = (id: string, model: SelectableModel) => {
     const providerName = providerDisplayName(model.provider);
-    const { summary, title } = modelCapabilities(model, list, t);
     const imageWarning =
       carriesImages && model.rejectsInput("image")
         ? t("composer.attachImage.unsupported")
@@ -57,8 +46,7 @@ function modelGroups(
       id,
       label: model.label,
       caption: showProvider ? providerName : undefined,
-      summary: imageWarning ?? summary,
-      title: imageWarning && title ? `${imageWarning} · ${title}` : (imageWarning ?? title),
+      summary: imageWarning ?? (modelInputSummary(model, list, t) || undefined),
       leading: <ProviderIcon provider={model.provider} size="md" />,
       keywords: [model.provider, model.id, providerName],
       active: model.provider === selection?.provider && model.id === selection.modelId,
@@ -89,59 +77,6 @@ function modelGroups(
     groups.unshift({ id: "recent", label: t("composer.model.recent"), items: recentItems });
   }
   return groups;
-}
-
-function modelCapabilities(model: SelectableModel, list: Intl.ListFormat, t: Translate) {
-  const formatModalities = (modalities: readonly string[]) =>
-    list.format(
-      modalities.map((modality) => {
-        const label = modalityLabels.get(modality);
-        return label === undefined ? modality : t(label);
-      }),
-    );
-  const tokenLimits = model.tokenLimits;
-  const summary = [
-    tokenLimits?.contextWindow !== undefined
-      ? t("composer.model.contextWindow", { tokens: fmtTokens(tokenLimits.contextWindow) })
-      : null,
-    model.inputModalities.length > 0
-      ? t("composer.model.inputModalities", { modalities: formatModalities(model.inputModalities) })
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const title = [
-    summary,
-    model.reasoning
-      ? model.reasoningLevels.length > 0
-        ? t("composer.model.reasoningLevels", {
-            levels: list.format(
-              model.reasoningLevels.map((level) => reasoningEffortLabel(level, t)),
-            ),
-          })
-        : t("composer.model.reasoning")
-      : null,
-    tokenLimits?.maxInputTokens !== undefined &&
-    tokenLimits.maxInputTokens !== tokenLimits.contextWindow
-      ? t("composer.model.maxInput", { tokens: fmtTokens(tokenLimits.maxInputTokens) })
-      : null,
-    tokenLimits?.maxOutputTokens !== undefined
-      ? t("composer.model.maxOutput", { tokens: fmtTokens(tokenLimits.maxOutputTokens) })
-      : null,
-    model.outputModalities.length > 0
-      ? t("composer.model.outputModalities", {
-          modalities: formatModalities(model.outputModalities),
-        })
-      : null,
-    model.toolUse ? t("composer.model.toolUse") : null,
-    model.structuredOutput ? t("composer.model.structuredOutput") : null,
-    model.knowledgeCutoff
-      ? t("composer.model.knowledgeCutoff", { cutoff: model.knowledgeCutoff })
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  return { summary: summary || undefined, title: title || undefined };
 }
 
 export function ModelPicker() {
@@ -186,6 +121,10 @@ export function ModelPicker() {
       onOpenChange={popup.onOpenChange}
       finalFocus={popup.finalFocus}
       groups={groups}
+      renderPreviewAction={(item) => {
+        const model = modelsByItemId.get(item.id);
+        return model ? <ModelPickerDetails anchor={popup.popupRef} model={model} /> : null;
+      }}
       label={switchLabel}
       placeholder={t("composer.model.search.placeholder")}
       emptyLabel={

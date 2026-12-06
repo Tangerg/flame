@@ -661,9 +661,10 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   inset when filtering. Search matches words in any order across model names,
   IDs, and providers, and puts an exact model name or ID before partial matches.
   The current model has a check and is identified to assistive technology.
-  One line below the results shows the context size and input types of the
-  highlighted model, or the current model before navigation. The same line
-  updates for pointer and keyboard navigation.
+  The summary below the results shows the context size and input types of the
+  highlighted model, or the current model before navigation. It updates for
+  pointer and keyboard navigation. Its details button opens the model's limits
+  and capabilities beside the picker.
   Provider settings and catalog refresh keep their places in the picker while
   filtering. Clearing a query is an action on the search field. The provider
   settings page uses the same names as the picker and shows credential

@@ -88,16 +88,21 @@ const styles = stylex.create({
     userSelect: "none",
   },
   footer: { flexShrink: 0, minWidth: 0, padding: space.s1 },
-  optionSummary: {
+  optionPreview: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s2,
     flexShrink: 0,
-    minBlockSize: space.s5,
+    minBlockSize: "var(--control-height-xs)",
     minInlineSize: 0,
     marginBlockStart: space.s1,
     paddingInline: space.s3,
+  },
+  optionSummary: {
+    flex: "1 1 auto",
+    minInlineSize: 0,
     color: color.fgMuted,
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
+    overflowWrap: "anywhere",
   },
   feedback: { display: "grid", gap: space.s1, paddingInline: space.s1 },
   rowCurrent: {
@@ -116,7 +121,6 @@ interface CatalogPickerItem {
   keywords?: readonly string[];
   active?: boolean;
   caption?: string;
-  title?: string;
   summary?: string;
 }
 
@@ -237,7 +241,8 @@ function CatalogRow(item: CatalogPickerItem, groupLabel?: string) {
     <ComboboxPrimitive.Item
       key={item.id}
       value={item}
-      title={item.title ?? item.label}
+      title={item.label}
+      aria-description={item.summary}
       aria-current={item.active || undefined}
       data-current={item.active ? "" : undefined}
       {...stylex.props(
@@ -417,6 +422,7 @@ export function RankedCatalogPicker({
   onOpenChange,
   finalFocus,
   groups,
+  renderPreviewAction,
   feedback,
   footer,
   label,
@@ -434,6 +440,7 @@ export function RankedCatalogPicker({
     popupRef?: Ref<HTMLDivElement>;
     onOpenChange?: (open: boolean) => void;
     groups: CatalogPickerGroup[];
+    renderPreviewAction?: (item: CatalogPickerItem) => ReactNode;
     feedback?: ReactNode;
     footer?: ReactNode;
   }) {
@@ -446,6 +453,7 @@ export function RankedCatalogPicker({
   const preview =
     options.find((item) => item.id === highlightedId) ??
     (searching ? undefined : options.find((item) => item.active));
+  const previewAction = preview && renderPreviewAction?.(preview);
 
   const clearSearch = () => {
     searchRef.current?.focus();
@@ -488,7 +496,9 @@ export function RankedCatalogPicker({
           value={null}
           inputValue={query}
           onInputValueChange={setQuery}
-          onItemHighlighted={(item) => setHighlightedId(item?.id)}
+          onItemHighlighted={(item) => {
+            if (item) setHighlightedId(item.id);
+          }}
           onValueChange={(item) => {
             if (!item) return;
             onSelect(item);
@@ -516,8 +526,11 @@ export function RankedCatalogPicker({
               listRef={listRef}
             />
           </div>
-          {options.some((item) => item.summary) && (
-            <div {...stylex.props(styles.optionSummary, type.uiXs)}>{preview?.summary}</div>
+          {(previewAction || options.some((item) => item.summary)) && (
+            <div {...stylex.props(styles.optionPreview)}>
+              <span {...stylex.props(styles.optionSummary, type.uiXs)}>{preview?.summary}</span>
+              {previewAction}
+            </div>
           )}
           {footer && <div {...stylex.props(styles.footer)}>{footer}</div>}
         </ComboboxPrimitive.Root>

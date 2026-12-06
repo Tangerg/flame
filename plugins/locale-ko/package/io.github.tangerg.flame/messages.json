@@ -144,6 +144,7 @@
   "composer.model.recent": "최근 사용",
   "composer.model.search.placeholder": "모델 검색…",
   "composer.model.search.empty": "일치하는 모델이 없습니다",
+  "composer.model.details": "{{model}} 세부 정보",
   "composer.model.contextWindow": "컨텍스트 {{tokens}}",
   "composer.model.maxInput": "최대 입력 {{tokens}}",
   "composer.model.maxOutput": "최대 출력 {{tokens}}",

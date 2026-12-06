@@ -144,6 +144,7 @@
   "composer.model.recent": "Recientes",
   "composer.model.search.placeholder": "Buscar modelos…",
   "composer.model.search.empty": "No se encontraron modelos",
+  "composer.model.details": "Detalles de {{model}}",
   "composer.model.contextWindow": "Contexto de {{tokens}}",
   "composer.model.maxInput": "Entrada máxima: {{tokens}}",
   "composer.model.maxOutput": "Salida máxima: {{tokens}}",
