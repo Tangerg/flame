@@ -334,13 +334,15 @@ windows. Search results lead with the matched setting and show its location at
 the trailing edge. Arrow keys highlight a result from the search field, and
 Enter opens it and focuses the matched control when present. The opened result
 uses the same raised selection as the current category. An exact page name
-stays available alongside matching controls. Appearance keeps each font picker
-next to its size. A font picker shows the family first and its default state
-beside it. The menu shows each family in its own typeface and lists the bundled
-code font once as the default. Both size pickers lead with the effective pixel
-value and show its default or inherited state beside it. They share a column
-that keeps its width when the selected value changes. Language belongs in the
-same text section.
+stays available alongside matching controls. Appearance uses the control gap
+for row padding and wider spacing between sections. The default desktop window
+fits the texture strength row and leaves space below the motion control.
+Appearance keeps each font picker next to its size. A font picker shows the
+family first and its default state beside it. The menu shows each family in its
+own typeface and lists the bundled code font once as the default. Both size
+pickers lead with the effective pixel value and show its default or inherited
+state beside it. They share a column that keeps its width when the selected
+value changes. Language belongs in the same text section.
 Connection shows the active Runtime address with its observed status above the
 editable endpoint. Server and protocol details open on demand, while failures
 stay visible. The token field describes the stored credential only when the
