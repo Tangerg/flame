@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   failureText,
   type PluginComponentProps,
@@ -18,27 +18,44 @@ import { ja } from "./locales/ja";
 import { ko } from "./locales/ko";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
+import { workspaceLabels } from "./workspaceLabels";
 
 const catalogs = { en, de, es, fr, ja, ko, zh, "zh-TW": zhTW };
 const styles = {
   label: {
     minWidth: 0,
     flex: 1,
+    display: "grid",
+    gap: space.s0_5,
+  },
+  heading: {
+    display: "flex",
+    alignItems: "baseline",
+    gap: space.s3,
+    minWidth: 0,
+  },
+  title: {
+    minWidth: 0,
+    flex: 1,
     whiteSpace: "normal",
     overflowWrap: "anywhere",
     lineHeight: leading.body,
   },
-  path: {
-    display: "block",
-    marginBlockStart: space.s0_5,
+  workspace: {
+    minWidth: 0,
     color: color.fgMuted,
-    fontFamily: font.mono,
     fontSize: fontSize.uiXs,
-    whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
+    overflow: "hidden",
+    whiteSpace: "nowrap",
+    textOverflow: "ellipsis",
     lineHeight: leading.snug,
   },
-  stamp: { flexShrink: 0, color: color.fgFaint, fontSize: fontSize.uiSm },
+  stamp: {
+    flexShrink: 0,
+    color: color.fgMuted,
+    fontSize: fontSize.uiXs,
+    whiteSpace: "nowrap",
+  },
   notice: {
     padding: space.s2,
     color: color.fgMuted,
@@ -82,6 +99,11 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
   );
   const [catalog, setCatalog] = useContextState<Catalog>(context);
   const snapshot = catalog?.snapshot;
+  const workspaces = useMemo(
+    () =>
+      workspaceLabels(snapshot?.sessions.map((session) => session.workspace.ref.path) ?? []),
+    [snapshot?.sessions],
+  );
   const problem = openFailure
     ? { message: t("unavailable"), detail: openFailure.detail }
     : catalog?.failure
@@ -238,7 +260,7 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
               next.time.localeCompare(first.time),
           )
           .slice(0, 20);
-        return matches.map(({ id, title, path, time, pathOnly }) => ({
+        return matches.map(({ id, title, path, time }) => ({
           key: id,
           onSelect: () => {
             if (!openSession) return;
@@ -252,24 +274,17 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
             }, unavailable);
           },
           children: (
-            <>
-              <span style={styles.label}>
-                {title}
-                {path &&
-                  (pathOnly ||
-                    matches.some(
-                      (other) =>
-                        other.title === title &&
-                        other.path &&
-                        other.path !== path,
-                    )) && (
-                    <span dir="ltr" style={styles.path}>
-                      {path}
-                    </span>
-                  )}
+            <span style={styles.label}>
+              <span style={styles.heading}>
+                <span style={styles.title}>{title}</span>
+                <span style={styles.stamp}>{formatRelative(locale, time)}</span>
               </span>
-              <span style={styles.stamp}>{formatRelative(locale, time)}</span>
-            </>
+              {path && (
+                <span dir="ltr" title={path} style={styles.workspace}>
+                  {workspaces.get(path) ?? path}
+                </span>
+              )}
+            </span>
           ),
         }));
       }}

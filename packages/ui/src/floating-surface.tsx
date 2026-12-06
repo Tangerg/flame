@@ -50,6 +50,8 @@ const styles = stylex.create({
     inset: 0,
     zIndex: "var(--layer-modal)",
     backgroundColor: surface.scrim,
+  },
+  fadeMotion: {
     transitionProperty: {
       default: "opacity",
       ":is([data-closed])": "none",
@@ -106,11 +108,12 @@ export const FLOATING_PANEL = [
 ];
 export const FLOATING_TIP = [styles.face, styles.motion, styles.tip];
 
-export const MODAL_SCRIM = [styles.scrim];
+export const MODAL_SCRIM = [styles.scrim, styles.fadeMotion];
 
+// WebKit can displace a scrolling search list when its panel moves during entry.
 export const modalPanel = (place: "centred" | "top" = "centred") => [
   styles.modal,
-  place === "top" ? styles.modalTop : styles.modalCentred,
-  styles.motion,
-  styles.focusManagedMotion,
+  ...(place === "top"
+    ? [styles.modalTop, styles.fadeMotion]
+    : [styles.modalCentred, styles.motion, styles.focusManagedMotion]),
 ];
