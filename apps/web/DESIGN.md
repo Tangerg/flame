@@ -393,9 +393,11 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 
 - The conversation toolbar leads with the session title and its actions.
   A trailing area reserves space for run status and the current workspace.
-  Below 740px, the session menu carries the workspace path. At 640px or less,
-  run status can sit below the title. At 480px or less, the title can use
-  two lines and worktree actions take their own row.
+  The title menu presents compact copy commands. The folder label and the
+  working-directory copy command reveal the full path in a tooltip. The
+  copy command keeps it reachable when the folder label hides below 740px.
+  At 640px or less, run status can sit below the title. At 480px or less,
+  the title can use two lines and worktree actions take their own row.
 - Message stream + composer both cap at **`--content-max`**, centered between the
   rails, with a `--reading-gutter` inset.
 - Paragraphs, lists and quotations cap their reading measure at `65ch` within

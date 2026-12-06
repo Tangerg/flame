@@ -1,6 +1,6 @@
 import { useNotifications } from "@/features/notifications/public/notifier";
 import * as stylex from "@stylexjs/stylex";
-import { type ReactElement, type ReactNode, useId, useRef } from "react";
+import { type ReactElement, type ReactNode, useRef } from "react";
 import { basename } from "@/lib/path";
 import { ContextMenu, DropdownMenu, Icon } from "@/ui/index";
 import { iconGlyph } from "@/ui/icons/index";
@@ -51,11 +51,6 @@ const si = stylex.create({
     maxWidth: "160px",
     color: color.fgMuted,
   },
-  copySummary: {
-    display: "grid",
-    minWidth: 0,
-    gap: space.s0_5,
-  },
   path: {
     maxWidth: "280px",
     whiteSpace: "pre-wrap",
@@ -86,7 +81,7 @@ interface Props {
 interface CopyChoice {
   id: string;
   label: string;
-  path?: string;
+  hint?: ReactNode;
   copy: () => void;
 }
 
@@ -94,13 +89,18 @@ export function SessionIdentity({ sessionId, title, workspacePath, detail }: Pro
   const { messages } = useNotifications();
   const t = useT();
   const workspaceName = workspacePath ? basename(workspacePath) : undefined;
+  const workspaceHint = workspacePath && (
+    <span dir="ltr" {...stylex.props(si.path, face.mono)}>
+      {workspacePath}
+    </span>
+  );
   const copies: CopyChoice[] = [
     ...(workspacePath
       ? [
           {
             id: "cwd",
             label: t("session.identity.copyCwd"),
-            path: workspacePath,
+            hint: workspaceHint,
             copy: () =>
               void writeToClipboard(messages.show, workspacePath, {
                 successLabel: t("session.identity.copiedCwd"),
@@ -147,13 +147,7 @@ export function SessionIdentity({ sessionId, title, workspacePath, detail }: Pro
         {detail}
         {workspacePath && (
           <Tooltip
-            label={
-              workspacePath !== workspaceName ? (
-                <span dir="ltr" {...stylex.props(si.path)}>
-                  {workspacePath}
-                </span>
-              ) : undefined
-            }
+            label={workspacePath !== workspaceName ? workspaceHint : undefined}
             side="bottom"
           >
             <span {...stylex.props(si.workspace, typeStep.uiSm)}>
@@ -188,36 +182,13 @@ function CopyMenuItems({
   Item: typeof ContextMenu.Item | typeof DropdownMenu.Item;
   copies: readonly CopyChoice[];
 }) {
-  const detailPrefix = useId();
-  return copies.map(({ id, label, path, copy }) => {
-    const labelNode = <span {...stylex.props(vocab.truncate)}>{label}</span>;
-    const detailId = path ? `${detailPrefix}-${id}` : undefined;
-    return (
-      <Item
-        key={id}
-        layout="pickPlain"
-        label={label}
-        aria-label={label}
-        aria-describedby={detailId}
-        onClick={copy}
-      >
-        {path ? (
-          <span {...stylex.props(si.copySummary)}>
-            {labelNode}
-            <span
-              id={detailId}
-              dir="ltr"
-              {...stylex.props(si.path, face.mono, typeStep.uiXs, vocab.muted)}
-            >
-              {path}
-            </span>
-          </span>
-        ) : (
-          labelNode
-        )}
+  return copies.map(({ id, label, hint, copy }) => (
+    <Tooltip key={id} label={hint} side="inline-end" align="start">
+      <Item label={label} onClick={copy}>
+        {label}
       </Item>
-    );
-  });
+    </Tooltip>
+  ));
 }
 
 function SessionHeading({ title }: { title: string }) {
