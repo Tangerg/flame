@@ -9,9 +9,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { SearchField, ButtonPrimitive } from "@flame/ui";
+import { SearchField } from "@flame/ui";
 import { clsx } from "clsx";
-import { color, motion, radius, space, surface, type, weight } from "@flame/ui/tokens.stylex";
+import { color, space, surface, type, weight } from "@flame/ui/tokens.stylex";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { Icon } from "@/ui/icons/index";
 import { dress } from "@flame/ui/button";
@@ -43,23 +43,17 @@ const styles = stylex.create({
     overflow: "hidden",
     padding: space.s1,
   },
-  splitPopup: {
+  rankedPopup: {
     display: "flex",
     width: "400px",
     maxWidth: "var(--available-width)",
-    maxHeight: "var(--available-height)",
+    maxHeight: "min(320px, var(--available-height))",
     flexDirection: "column",
     overflow: "hidden",
+    padding: space.s1,
   },
   empty: {
     paddingInline: space.s2,
-    paddingBlock: space.s6,
-    textAlign: "center",
-    color: color.fgFaint,
-  },
-  emptySplit: {
-    flex: 1,
-    paddingInline: space.s3,
     paddingBlock: space.s6,
     textAlign: "center",
     color: color.fgFaint,
@@ -71,7 +65,6 @@ const styles = stylex.create({
     overscrollBehavior: "contain",
     scrollPaddingBlock: space.s1,
   },
-  listInset: { minWidth: 0, padding: space.s1 },
   hideWhenListEmpty: { display: { default: null, ":is([data-empty])": "none" } },
   groupedList: {
     display: "flex",
@@ -94,56 +87,14 @@ const styles = stylex.create({
     fontWeight: weight.medium,
     userSelect: "none",
   },
-  groupCount: { marginLeft: "auto", fontVariantNumeric: "tabular-nums" },
-
-  rail: {
-    display: "flex",
-    flexShrink: 0,
-    flexDirection: "column",
-    gap: space.s0_5,
-    overflowY: "auto",
-    scrollbarWidth: "none",
-    padding: space.s1,
-  },
-  railBody: { display: "flex", maxHeight: "min(280px, var(--available-height))", minHeight: 0 },
-  railColumn: { display: "flex", minWidth: 0, minHeight: 0, flex: 1, flexDirection: "column" },
-  railFooter: { flexShrink: 0, minWidth: 0, padding: space.s2 },
-  railHead: {
-    display: "flex",
-    flexShrink: 0,
-    alignItems: "center",
-    gap: space.s2,
-    // Same inset as the option list (listInset), so the search fill lines up
-    // with option fills and its glyph with the option marks.
-    paddingInline: space.s1,
-    paddingTop: space.s2,
-    paddingBottom: space.s1,
-  },
-  railFeedback: { display: "grid", gap: space.s1, paddingInline: space.s1 },
+  footer: { flexShrink: 0, minWidth: 0, padding: space.s1 },
+  feedback: { display: "grid", gap: space.s1, paddingInline: space.s1 },
   rowCurrent: {
     backgroundColor: {
       default: surface.selected,
       ":is([data-highlighted]):not(:disabled, [aria-disabled=true], [data-disabled])":
         surface.selectedHover,
     },
-  },
-  railRow: {
-    display: "grid",
-    height: space.s8,
-    width: space.s8,
-    placeItems: "center",
-    borderRadius: radius.sm,
-    transitionProperty: "color, background-color",
-    transitionDuration: motion.color,
-    transitionTimingFunction: motion.easeState,
-  },
-  railRowOn: {
-    backgroundColor: { default: surface.selected, ":hover": surface.selectedHover },
-    color: color.fg,
-  },
-  railRowOff: {
-    color: { default: color.fgMuted, ":hover": color.fg },
-    backgroundColor: { default: null, ":hover": surface.hover },
   },
 });
 
@@ -161,18 +112,13 @@ interface CatalogPickerItem {
 export interface CatalogPickerGroup {
   id: string;
   label: string;
-  leading?: ReactNode;
-  count?: number;
   items: CatalogPickerItem[];
 }
 
-function railSearchItems(groups: CatalogPickerGroup[], normalizedQuery: string) {
-  const uniqueItems = new Map(
-    groups.flatMap((group) => group.items).map((item) => [item.id, item]),
-  );
+function rankedSearchItems(groups: CatalogPickerGroup[], normalizedQuery: string) {
   const exact: CatalogPickerItem[] = [];
   const remaining: CatalogPickerItem[] = [];
-  for (const item of uniqueItems.values()) {
+  for (const item of groups.flatMap((group) => group.items)) {
     const names = [item.label, ...(item.keywords ?? [])];
     const matches = names.some((name) => name.toLocaleLowerCase() === normalizedQuery);
     (matches ? exact : remaining).push(item);
@@ -253,7 +199,7 @@ function CatalogSearch({
   );
 }
 
-function CatalogRow(item: CatalogPickerItem, groupLabel?: string, size: "sm" | "md" = "sm") {
+function CatalogRow(item: CatalogPickerItem, groupLabel?: string) {
   const caption = item.caption === groupLabel ? undefined : item.caption;
   return (
     <ComboboxPrimitive.Item
@@ -263,7 +209,7 @@ function CatalogRow(item: CatalogPickerItem, groupLabel?: string, size: "sm" | "
       aria-current={item.active || undefined}
       data-current={item.active ? "" : undefined}
       {...stylex.props(
-        floatingRow(item.leading ? "pick" : "pickPlain", item.description ? "lg" : size),
+        floatingRow(item.leading ? "pick" : "pickPlain", item.description ? "lg" : "md"),
         styles.row,
         item.active && styles.rowCurrent,
       )}
@@ -282,6 +228,19 @@ function CatalogRow(item: CatalogPickerItem, groupLabel?: string, size: "sm" | "
       </span>
       {item.active ? <Icon name="check" size="xs" {...stylex.props(styles.mark)} /> : <span />}
     </ComboboxPrimitive.Item>
+  );
+}
+
+function CatalogGroup({ group }: { group: CatalogPickerGroup }) {
+  return (
+    <ComboboxPrimitive.Group items={group.items} {...stylex.props(styles.group)}>
+      <ComboboxPrimitive.GroupLabel {...stylex.props(styles.groupLabel, type.uiXs)}>
+        {group.label}
+      </ComboboxPrimitive.GroupLabel>
+      <ComboboxPrimitive.Collection>
+        {(item: CatalogPickerItem) => CatalogRow(item, group.label)}
+      </ComboboxPrimitive.Collection>
+    </ComboboxPrimitive.Group>
   );
 }
 
@@ -334,24 +293,7 @@ export function CatalogList({
           aria-label={label}
           {...stylex.props(styles.list, styles.groupedList, styles.hideWhenListEmpty)}
         >
-          {(group: CatalogPickerGroup) => (
-            <ComboboxPrimitive.Group
-              key={group.id}
-              items={group.items}
-              {...stylex.props(styles.group)}
-            >
-              <ComboboxPrimitive.GroupLabel {...stylex.props(styles.groupLabel, type.uiXs)}>
-                {group.leading}
-                <span>{group.label}</span>
-                {group.count !== undefined && (
-                  <span {...stylex.props(styles.groupCount)}>{group.count}</span>
-                )}
-              </ComboboxPrimitive.GroupLabel>
-              <ComboboxPrimitive.Collection>
-                {(item: CatalogPickerItem) => CatalogRow(item, undefined, "md")}
-              </ComboboxPrimitive.Collection>
-            </ComboboxPrimitive.Group>
-          )}
+          {(group: CatalogPickerGroup) => <CatalogGroup key={group.id} group={group} />}
         </ComboboxPrimitive.List>
       </div>
     </ComboboxPrimitive.Root>
@@ -421,7 +363,7 @@ type CatalogFooterState = {
   clearSearch: () => void;
 };
 
-function RailCatalogFooter({
+function CatalogFooter({
   searching,
   clearSearch,
   render,
@@ -432,19 +374,18 @@ function RailCatalogFooter({
 }) {
   const filteredItems = ComboboxPrimitive.useFilteredItems<CatalogPickerItem>();
   return (
-    <div {...stylex.props(styles.railFooter)}>
+    <div {...stylex.props(styles.footer)}>
       {render({ searchMiss: searching && filteredItems.length === 0, clearSearch })}
     </div>
   );
 }
 
-export function RailCatalogPicker({
+export function RankedCatalogPicker({
   anchor,
   popupRef,
   onOpenChange,
   finalFocus,
   groups,
-  openAtGroupId,
   feedback,
   footer,
   label,
@@ -462,13 +403,11 @@ export function RailCatalogPicker({
     popupRef?: Ref<HTMLDivElement>;
     onOpenChange?: (open: boolean) => void;
     groups: CatalogPickerGroup[];
-    openAtGroupId?: string;
     feedback?: ReactNode;
     footer?: (state: CatalogFooterState) => ReactNode;
   }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [groupId, setGroupId] = useState<string | undefined>(openAtGroupId);
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -478,25 +417,15 @@ export function RailCatalogPicker({
   };
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const searching = normalizedQuery.length > 0;
-  const active =
-    groups.find((group) => group.id === groupId) ??
-    groups.find((group) => group.id === openAtGroupId) ??
-    groups[0];
-  const items = searching ? railSearchItems(groups, normalizedQuery) : (active?.items ?? []);
+  const items = searching ? rankedSearchItems(groups, normalizedQuery) : groups;
 
   useEffect(() => {
-    if (!open) return;
-    const frame = requestAnimationFrame(() => searchRef.current?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
+    if (!open || searching) return;
     const frame = requestAnimationFrame(() =>
-      listRef.current?.querySelector("[data-current]")?.scrollIntoView({ block: "center" }),
+      listRef.current?.querySelector("[data-current]")?.scrollIntoView({ block: "nearest" }),
     );
     return () => cancelAnimationFrame(frame);
-  }, [open, groupId]);
+  }, [open, searching, groups]);
 
   return (
     <Popover.Root
@@ -504,7 +433,6 @@ export function RailCatalogPicker({
       onOpenChange={(nextOpen) => {
         setOpen(nextOpen);
         onOpenChange?.(nextOpen);
-        if (nextOpen) setGroupId(openAtGroupId);
         setQuery("");
       }}
     >
@@ -513,12 +441,13 @@ export function RailCatalogPicker({
       <Popover.Content
         ref={popupRef}
         anchor={anchor}
+        initialFocus={searchRef}
         finalFocus={finalFocus}
         aria-label={label}
         align={align}
         side={side}
         sideOffset={8}
-        className={clsx(stylex.props(styles.splitPopup).className, contentClassName)}
+        className={clsx(stylex.props(styles.rankedPopup).className, contentClassName)}
       >
         <ComboboxPrimitive.Root<CatalogPickerItem>
           items={items}
@@ -535,64 +464,33 @@ export function RailCatalogPicker({
           inline
           open
         >
-          <div data-slot="catalog-body" {...stylex.props(styles.railBody)}>
-            {!searching && groups.length > 1 && (
-              <div {...stylex.props(styles.rail)}>
-                {groups.map((group) => (
-                  <ButtonPrimitive
-                    key={group.id}
-                    aria-pressed={group.id === active?.id}
-                    aria-label={group.label}
-                    title={group.label}
-                    onClick={() => {
-                      setGroupId(group.id);
-                    }}
-                    className={
-                      stylex.props(
-                        styles.railRow,
-                        group.id === active?.id ? styles.railRowOn : styles.railRowOff,
-                      ).className
-                    }
-                  >
-                    {group.leading}
-                  </ButtonPrimitive>
-                ))}
-              </div>
-            )}
-
-            <div {...stylex.props(styles.railColumn)}>
-              <div {...stylex.props(styles.railHead)}>
-                <CatalogSearch
-                  ref={searchRef}
-                  listRef={listRef}
-                  placeholder={placeholder}
-                  clearLabel={clearLabel}
-                  onClear={clearSearch}
-                  ring={false}
-                />
-              </div>
-              <div {...stylex.props(styles.railFeedback, styles.hideWhenEmpty)}>{feedback}</div>
-              <ComboboxPrimitive.Empty
-                className={
-                  stylex.props(styles.emptySplit, styles.hideWhenEmpty, type.uiSm).className
-                }
-              >
-                {emptyLabel}
-              </ComboboxPrimitive.Empty>
-              <ComboboxPrimitive.List
-                ref={listRef}
-                className={
-                  stylex.props(styles.hideWhenListEmpty, styles.list, styles.listInset).className
-                }
-              >
-                {(item: CatalogPickerItem) =>
-                  CatalogRow(item, searching ? undefined : active?.label)
-                }
-              </ComboboxPrimitive.List>
-            </div>
+          <div {...stylex.props(styles.content)}>
+            <CatalogSearch
+              ref={searchRef}
+              listRef={listRef}
+              placeholder={placeholder}
+              clearLabel={clearLabel}
+              onClear={clearSearch}
+              ring={false}
+            />
+            <div {...stylex.props(styles.feedback, styles.hideWhenEmpty)}>{feedback}</div>
+            <ComboboxPrimitive.Empty
+              {...stylex.props(styles.empty, styles.hideWhenEmpty, type.uiSm)}
+            >
+              {emptyLabel}
+            </ComboboxPrimitive.Empty>
+            <ComboboxPrimitive.List
+              ref={listRef}
+              aria-label={label}
+              {...stylex.props(styles.list, styles.groupedList, styles.hideWhenListEmpty)}
+            >
+              {searching
+                ? (item: CatalogPickerItem) => CatalogRow(item)
+                : (group: CatalogPickerGroup) => <CatalogGroup key={group.id} group={group} />}
+            </ComboboxPrimitive.List>
           </div>
           {footer && (
-            <RailCatalogFooter searching={searching} clearSearch={clearSearch} render={footer} />
+            <CatalogFooter searching={searching} clearSearch={clearSearch} render={footer} />
           )}
         </ComboboxPrimitive.Root>
       </Popover.Content>

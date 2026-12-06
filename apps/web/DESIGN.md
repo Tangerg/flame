@@ -596,9 +596,11 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   The model catalog supplies display names and capabilities. While it loads, the
   trigger stays available with its action label. An unlisted model keeps its
   recorded ID, and opening the picker explains its absence from the catalog.
-  The picker marks the current listed model with a check and exposes it to
-  assistive technology. Search puts an exact name or model ID before partial
-  matches across provider groups.
+  The picker lists recent choices and provider groups in one column, with
+  each model shown once. Its search field and rows keep the same horizontal
+  inset when filtering. Search matches provider names and puts an exact model
+  name or ID before partial matches. The current model has a check and is
+  identified to assistive technology.
   Reasoning effort appears beside the model when it offers at least two levels.
   Toolbar menus open above the draft and align to their own triggers. Choosing a
   model or reasoning effort returns to the existing editor selection. Escape

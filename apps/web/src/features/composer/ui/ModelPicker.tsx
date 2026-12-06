@@ -5,7 +5,7 @@ import { fmtTokens } from "@/lib/format";
 import { type Translate, useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/index";
 import { ProviderIcon, providerDisplayName } from "@/ui/index";
-import { RailCatalogPicker, type CatalogPickerGroup } from "@/ui/index";
+import { RankedCatalogPicker, type CatalogPickerGroup } from "@/ui/index";
 import { Button, FormActions, SystemMessage } from "@flame/ui";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
@@ -23,64 +23,56 @@ function modelItemId(model: SelectableModel): string {
   return tupleKey(model.provider, model.id);
 }
 
-const RECENT_GROUP_ID = "__recent";
-
 function modelGroups(
-  models: readonly SelectableModel[],
+  models: ReadonlyMap<string, SelectableModel>,
   selection: Selection | undefined,
   recent: readonly RecentModel[],
   carriesImages: boolean,
   t: Translate,
 ): CatalogPickerGroup[] {
-  const byProvider = new Map<string, SelectableModel[]>();
-  for (const model of models) {
-    const items = byProvider.get(model.provider);
-    if (items) items.push(model);
-    else byProvider.set(model.provider, [model]);
-  }
+  const showProvider = new Set(Array.from(models.values(), (model) => model.provider)).size > 1;
+  const modelItem = (id: string, model: SelectableModel) => {
+    const providerName = providerDisplayName(model.provider);
+    return {
+      id,
+      label: model.label,
+      caption: showProvider ? providerName : undefined,
+      title: modelCapabilities(model, t) || undefined,
+      // Only the capability the draft depends on is spelled out; the rest stays in the hint.
+      description:
+        carriesImages && !model.acceptsInput("image")
+          ? t("composer.attachImage.unsupported")
+          : undefined,
+      leading: <ProviderIcon provider={model.provider} size="md" />,
+      keywords: [model.provider, model.id, providerName],
+      active: model.provider === selection?.provider && model.id === selection.modelId,
+    };
+  };
 
-  const showProvider = byProvider.size > 1;
-  const modelItem = (model: SelectableModel) => ({
-    id: modelItemId(model),
-    label: model.label,
-    caption: showProvider ? providerDisplayName(model.provider) : undefined,
-    title: modelCapabilities(model, t) || undefined,
-    // Only the capability the draft depends on is spelled out; the rest stays in the hint.
-    description:
-      carriesImages && !model.acceptsInput("image")
-        ? t("composer.attachImage.unsupported")
-        : undefined,
-    leading: <ProviderIcon provider={model.provider} size="md" />,
-    keywords: [model.provider, model.id],
-    active: model.provider === selection?.provider && model.id === selection.modelId,
+  const recentIds = new Set(recent.map(({ provider, id }) => tupleKey(provider, id)));
+  const recentItems = [...recentIds].flatMap((id) => {
+    const model = models.get(id);
+    return model ? [modelItem(id, model)] : [];
   });
-
-  const shelf = recent
-    .map((entry) =>
-      models.find((model) => model.provider === entry.provider && model.id === entry.id),
-    )
-    .filter((model): model is SelectableModel => model !== undefined);
-
-  const providers = [...byProvider].map(([provider, items]) => ({
-    id: provider,
-    label: providerDisplayName(provider),
-    leading: <ProviderIcon provider={provider} size="md" />,
-    count: items.length,
-    items: items.map(modelItem),
-  }));
-
-  return shelf.length > 0
-    ? [
-        {
-          id: RECENT_GROUP_ID,
-          label: t("composer.model.recent"),
-          leading: <Icon name="history" size="md" />,
-          count: shelf.length,
-          items: shelf.map(modelItem),
-        },
-        ...providers,
-      ]
-    : providers;
+  const providers = new Map<string, CatalogPickerGroup>();
+  for (const [id, model] of models) {
+    if (recentIds.has(id)) continue;
+    const item = modelItem(id, model);
+    const group = providers.get(model.provider);
+    if (group) group.items.push(item);
+    else {
+      providers.set(model.provider, {
+        id: `provider:${model.provider}`,
+        label: providerDisplayName(model.provider),
+        items: [item],
+      });
+    }
+  }
+  const groups = [...providers.values()];
+  if (recentItems.length) {
+    groups.unshift({ id: "recent", label: t("composer.model.recent"), items: recentItems });
+  }
+  return groups;
 }
 
 function modelCapabilities(model: SelectableModel, t: Translate): string {
@@ -135,13 +127,13 @@ export function ModelPicker() {
   const leading = composer.useAttachments("beforeEditor");
   const trailing = composer.useAttachments("afterEditor");
   const carriesImages = [...leading, ...trailing].some((part) => part.kind === "image");
-  const groups = useMemo(
-    () => modelGroups(models ?? [], selection, recent, carriesImages, t),
-    [models, recent, selection, carriesImages, t],
-  );
   const modelsByItemId = useMemo(
     () => new Map((models ?? []).map((model) => [modelItemId(model), model])),
     [models],
+  );
+  const groups = useMemo(
+    () => modelGroups(modelsByItemId, selection, recent, carriesImages, t),
+    [modelsByItemId, recent, selection, carriesImages, t],
   );
 
   const selectionUnlisted =
@@ -155,17 +147,12 @@ export function ModelPicker() {
   const label = selected?.label ?? (resolvingLabel ? undefined : selection?.modelId) ?? switchLabel;
 
   return (
-    <RailCatalogPicker
+    <RankedCatalogPicker
       anchor={popup.anchor}
       popupRef={popup.popupRef}
       onOpenChange={popup.onOpenChange}
       finalFocus={popup.finalFocus}
       groups={groups}
-      openAtGroupId={
-        selection && groups.some((group) => group.id === selection.provider)
-          ? selection.provider
-          : groups[0]?.id
-      }
       label={switchLabel}
       placeholder={t("composer.model.search.placeholder")}
       emptyLabel={
