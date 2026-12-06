@@ -124,6 +124,7 @@ export {
   diffFileRow,
 } from "./diff-files";
 export {
+  CodeActions,
   CodeBlock,
   CodeBody,
   CodeCaption,

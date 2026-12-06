@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactNode, type Ref } from "react";
-import { CodeBody, CodeCaption, CodeFrame } from "@flame/ui";
+import { CodeActions, CodeBody, CodeCaption, CodeFrame } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { clsx } from "clsx";
-import { edge, space } from "@flame/ui/tokens.stylex";
+import { edge, space, surface } from "@flame/ui/tokens.stylex";
 import { artifactFrame } from "@/ui/atoms/artifact-frame";
 import { reveal } from "@/ui/atoms/reveal";
 import { useCodeActionLabels } from "@/ui/atoms/codeActionLabels";
@@ -22,6 +22,23 @@ const previewFocus = `:has(> ${previewButtonFocus})`;
 
 const styles = stylex.create({
   embedded: { marginBlock: 0 },
+  outputFrame: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    borderWidth: 0,
+    backgroundColor: surface.surface,
+    marginBlock: "calc(var(--prose-space) * 3)",
+  },
+  outputBody: {
+    "--diffs-gap-block": "0px",
+    paddingBlockStart: space.s2,
+    paddingBlockEnd: space.s2,
+  },
+  outputActions: {
+    flexShrink: 0,
+    paddingBlock: space.s2,
+    paddingInlineEnd: space.s1_5,
+  },
   previewBody: {
     display: "grid",
     minHeight: 0,
@@ -54,6 +71,21 @@ export function CodeArtifact({
   const labels = useCodeActionLabels();
   const t = useT();
   const isPreview = preview !== undefined;
+  const plainOutput = !isPreview && (lang === "text" || lang === "plaintext" || lang === "txt");
+  const body = isPreview ? (
+    <div data-slot="code-preview-body" data-focus-inset="" {...stylex.props(styles.previewBody)}>
+      {preview}
+    </div>
+  ) : (
+    <CodeBody
+      ref={sourceBodyRef}
+      label={scrollLabel ?? t(plainOutput ? "message.code.textContent" : "message.code.content")}
+      language={plainOutput ? "text" : lang}
+      styles={[scrollLabel !== undefined && styles.compact, plainOutput && styles.outputBody]}
+    >
+      {code}
+    </CodeBody>
+  );
   return (
     <CodeFrame
       ref={ref}
@@ -64,39 +96,45 @@ export function CodeArtifact({
       data-variant={isPreview ? "preview" : "code"}
       data-markdown-copy="code-block"
       data-markdown-copy-text={code}
-      styles={[artifactFrame.frame, scrollLabel !== undefined && styles.embedded]}
-      className={clsx("code-artifact", isPreview && stylex.props(reveal.host).className)}
+      styles={[
+        artifactFrame.frame,
+        plainOutput && styles.outputFrame,
+        scrollLabel !== undefined && styles.embedded,
+      ]}
+      className={clsx(
+        "code-artifact",
+        (isPreview || plainOutput) && stylex.props(reveal.host).className,
+      )}
     >
-      <CodeCaption
-        data-markdown-copy="exclude"
-        language={lang}
-        code={code}
-        labels={labels}
-        wrappable={!isPreview}
-        copyable={copyable}
-        copyReveal={
-          isPreview
-            ? { "data-reveal": "hover", className: stylex.props(reveal.shown).className ?? "" }
-            : undefined
-        }
-      />
-      {isPreview ? (
-        <div
-          data-slot="code-preview-body"
-          data-focus-inset=""
-          {...stylex.props(styles.previewBody)}
-        >
-          {preview}
-        </div>
+      {plainOutput ? (
+        <>
+          {body}
+          <CodeActions
+            code={code}
+            labels={{ ...labels, copy: t("message.code.copyText") }}
+            copyable={copyable}
+            data-markdown-copy="exclude"
+            data-reveal="hover"
+            className={stylex.props(styles.outputActions, reveal.shown).className}
+          />
+        </>
       ) : (
-        <CodeBody
-          ref={sourceBodyRef}
-          label={scrollLabel ?? t("message.code.content")}
-          language={lang}
-          styles={scrollLabel !== undefined && styles.compact}
-        >
-          {code}
-        </CodeBody>
+        <>
+          <CodeCaption
+            data-markdown-copy="exclude"
+            language={lang}
+            code={code}
+            labels={labels}
+            wrappable={!isPreview}
+            copyable={copyable}
+            copyReveal={
+              isPreview
+                ? { "data-reveal": "hover", className: stylex.props(reveal.shown).className ?? "" }
+                : undefined
+            }
+          />
+          {body}
+        </>
       )}
     </CodeFrame>
   );

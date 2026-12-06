@@ -190,6 +190,8 @@
   "message.sources_other": "출처 {{count}}개",
   "message.code.content": "코드 내용",
   "message.code.copy": "코드 복사",
+  "message.code.textContent": "텍스트 내용",
+  "message.code.copyText": "텍스트 복사",
   "message.code.wrap.enable": "자동 줄 바꿈 사용",
   "message.code.wrap.disable": "자동 줄 바꿈 사용 안 함",
   "message.table.copy": "표 복사",

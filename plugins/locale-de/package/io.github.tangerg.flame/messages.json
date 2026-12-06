@@ -191,6 +191,8 @@
   "message.sources_other": "{{count}} Quellen",
   "message.code.content": "Codeinhalt",
   "message.code.copy": "Code kopieren",
+  "message.code.textContent": "Textinhalt",
+  "message.code.copyText": "Text kopieren",
   "message.code.wrap.enable": "Zeilenumbruch aktivieren",
   "message.code.wrap.disable": "Zeilenumbruch deaktivieren",
   "message.table.copy": "Tabelle kopieren",

@@ -196,6 +196,8 @@
   "message.sources_other": "{{count}} 個來源",
   "message.code.content": "程式碼內容",
   "message.code.copy": "複製程式碼",
+  "message.code.textContent": "文字內容",
+  "message.code.copyText": "複製文字",
   "message.code.wrap.enable": "啟用自動換行",
   "message.code.wrap.disable": "關閉自動換行",
   "message.table.copy": "複製表格",

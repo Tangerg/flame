@@ -216,6 +216,8 @@ export const en = {
   "message.sources_other": "{{count}} sources",
   "message.code.content": "Code content",
   "message.code.copy": "Copy code",
+  "message.code.textContent": "Text content",
+  "message.code.copyText": "Copy text",
 
   "message.code.wrap.enable": "Enable word wrap",
   "message.code.wrap.disable": "Disable word wrap",

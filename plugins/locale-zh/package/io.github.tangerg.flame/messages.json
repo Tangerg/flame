@@ -198,6 +198,8 @@
   "message.sources_other": "{{count}} 个来源",
   "message.code.content": "代码内容",
   "message.code.copy": "复制代码",
+  "message.code.textContent": "文本内容",
+  "message.code.copyText": "复制文本",
   "message.code.wrap.enable": "启用自动换行",
   "message.code.wrap.disable": "关闭自动换行",
   "message.table.copy": "复制表格",

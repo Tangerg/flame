@@ -425,13 +425,13 @@ The default boundary remains the event owner for existing readers.
 Readers with changing rows keep their contents under one stable child so DOM
 reconciliation cannot shorten the browser's whole-reader range.
 `CodeFrame` is that frame alone, for portable views
-that own their own body, such as recorded Tool results. `CodeCaption` is the one code
-header for every renderer, including the transcript's highlighted blocks: the recorded
-label (or `text`), any consumer actions passed as children, a wrap action bound to
-the single page-wide `useCodeWrap` preference, and a copy action that writes the exact
-literal and reports success only after the clipboard accepts it. Callers supply
-localized `CodeActionLabels`; the defaults are English. `CodeWrapButton` can
-place the same action in persistent reader controls. The wrap label names
+that own their own body, such as recorded Tool results. `CodeCaption` pairs a language
+label with `CodeActions`. Plain output can place the same actions beside its body.
+They accept consumer actions as children, bind wrapping to the page-wide
+`useCodeWrap` preference and copy the exact literal. They confirm a copy when
+the clipboard accepts it. Callers can supply localized `CodeActionLabels`.
+The default labels are English. `CodeWrapButton` can place the same action in
+persistent reader controls. The wrap label names
 the next action. It is an ordinary button rather
 than a pressed toggle whose label reverses meaning; its active visual indicator
 and the shared wrap preference remain unchanged. Syntax color is a host capability:

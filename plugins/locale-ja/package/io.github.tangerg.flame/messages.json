@@ -190,6 +190,8 @@
   "message.sources_other": "出典 {{count}} 件",
   "message.code.content": "コードの内容",
   "message.code.copy": "コードをコピー",
+  "message.code.textContent": "テキストの内容",
+  "message.code.copyText": "テキストをコピー",
   "message.code.wrap.enable": "折り返しを有効にする",
   "message.code.wrap.disable": "折り返しを無効にする",
   "message.table.copy": "表をコピー",

@@ -192,6 +192,8 @@
   "message.sources_other": "{{count}} fuentes",
   "message.code.content": "Contenido del código",
   "message.code.copy": "Copiar código",
+  "message.code.textContent": "Contenido de texto",
+  "message.code.copyText": "Copiar texto",
   "message.code.wrap.enable": "Activar ajuste de línea",
   "message.code.wrap.disable": "Desactivar ajuste de línea",
   "message.table.copy": "Copiar tabla",

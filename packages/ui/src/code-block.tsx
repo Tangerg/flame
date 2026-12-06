@@ -181,24 +181,57 @@ export function CodeWrapButton({
   );
 }
 
-export function CodeCaption({
-  language,
-  code,
-  labels = ENGLISH_CODE_ACTIONS,
-  wrappable = true,
-  copyable = true,
-  copyReveal,
-  children,
-  ...props
-}: Omit<ComponentPropsWithoutRef<"div">, "className" | "style"> & {
-  language?: string;
+interface CodeActionsProps {
   code: string;
   labels?: CodeActionLabels;
   wrappable?: boolean;
   copyable?: boolean;
   copyReveal?: { "data-reveal": string; className: string };
-}) {
+}
+
+export function CodeActions({
+  code,
+  labels = ENGLISH_CODE_ACTIONS,
+  wrappable = true,
+  copyable = true,
+  copyReveal,
+  className,
+  children,
+  ...props
+}: Omit<ComponentPropsWithoutRef<"span">, "style"> & CodeActionsProps) {
   const copy = useCopy(code, labels.copy);
+  const styled = stylex.props(styles.actions);
+  return (
+    <span {...props} {...styled} className={cn(styled.className, className)}>
+      {children}
+      {wrappable && <CodeWrapButton labels={labels} />}
+      {copyable && (
+        <IconButton
+          icon={Copy}
+          size="xs"
+          tone={undefined}
+          onClick={() => void copy()}
+          {...copyReveal}
+          aria-label={labels.copy}
+        />
+      )}
+    </span>
+  );
+}
+
+export function CodeCaption({
+  language,
+  code,
+  labels,
+  wrappable,
+  copyable,
+  copyReveal,
+  children,
+  ...props
+}: Omit<ComponentPropsWithoutRef<"div">, "className" | "style"> &
+  CodeActionsProps & {
+    language?: string;
+  }) {
   return (
     <div
       {...props}
@@ -206,20 +239,15 @@ export function CodeCaption({
       {...stylex.props(styles.caption, type.uiXs)}
     >
       <span {...stylex.props(styles.language)}>{language || "text"}</span>
-      <span {...stylex.props(styles.actions)}>
+      <CodeActions
+        code={code}
+        labels={labels}
+        wrappable={wrappable}
+        copyable={copyable}
+        copyReveal={copyReveal}
+      >
         {children}
-        {wrappable && <CodeWrapButton labels={labels} />}
-        {copyable && (
-          <IconButton
-            icon={Copy}
-            size="xs"
-            tone={undefined}
-            onClick={() => void copy()}
-            {...copyReveal}
-            aria-label={labels.copy}
-          />
-        )}
-      </span>
+      </CodeActions>
     </div>
   );
 }
