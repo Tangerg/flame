@@ -175,7 +175,7 @@ export function ApprovalCard({
       <div {...stylex.props(ms.cardHead)}>
         <div id={promptId} {...stylex.props(ms.identity, vocab.strong, typeStep.uiMd)}>
           <Icon
-            name={tool.category === "edit" ? "file-diff" : toolIconFor(tool.name)}
+            name={toolIconFor(tool.name)}
             size="sm"
             className={stylex.props(vocab.hold, vocab.faint).className}
           />

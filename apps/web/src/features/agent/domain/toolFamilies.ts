@@ -22,6 +22,7 @@ const TOOL_FAMILIES = [
     id: "files",
     tools: [
       { name: "read", icon: "file-text" },
+      { name: "edit", icon: "file-edit" },
       { name: "apply_patch", icon: "file-diff" },
     ],
   },
