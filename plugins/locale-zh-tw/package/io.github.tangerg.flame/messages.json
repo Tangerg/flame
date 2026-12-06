@@ -105,7 +105,7 @@
   "projects.home.archive": "封存",
   "projects.home.restore": "還原",
   "projects.home.instructions": "指令",
-  "projects.home.instructionsPlaceholder": "這個專案中每個工作階段都應知道的事",
+  "projects.home.instructionsDescription": "這些指令會提供給此專案每個工作階段中的模型。",
   "projects.home.save": "儲存",
   "projects.home.sessions": "工作階段",
   "projects.home.noSessions": "還沒有工作階段。",

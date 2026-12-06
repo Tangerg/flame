@@ -7,7 +7,7 @@ import {
   Panel,
   PanelSection,
   PanelTitle,
-  TextArea,
+  TextEditorDialog,
   vocab,
   SystemMessage,
 } from "@flame/ui";
@@ -22,7 +22,6 @@ import { sessionDisplayTitle, useAgentSessions } from "@/features/agent/public/s
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useStartProjectSession } from "@/features/projects/application/startProjectSession";
 import { selectWorkspaceChat } from "@/features/workspace/public/navigation";
-import type { ProjectCommandTarget } from "@/features/projects/application/projectCommands";
 import { useProjectsAccess } from "@/features/projects/application/projectsContext";
 import { useProjectHomeTarget } from "@/features/projects/application/projectHome";
 import { useProjects, type ProjectSummary } from "@/features/projects/application/projectQueries";
@@ -32,11 +31,14 @@ import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
   header: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.s3 },
   actions: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.s1 },
-  instructions: { display: "grid", gap: space.s2 },
-  save: { display: "flex", justifyContent: "flex-end", gap: space.s2 },
   sessions: { display: "grid", gap: space.s0_5 },
   stamp: { color: color.fgFaint, fontVariantNumeric: "tabular-nums" },
 });
+
+type ProjectEdit =
+  | { kind: "name"; project: ProjectSummary }
+  | { kind: "instructions"; project: ProjectSummary; text: string };
+type ProjectAction = "archival" | "instructions";
 
 export function ProjectHome() {
   const t = useT();
@@ -118,37 +120,37 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const workspace = useWorkspace();
   const projectViews = useWorkspaceViews().filter((view) => view.projectView);
   const startSession = useStartProjectSession();
-  const [renaming, setRenaming] = useState<ProjectSummary | null>(null);
-  const [draft, setDraft] = useState<{ target: ProjectCommandTarget; text: string } | null>(null);
-  const [pending, setPending] = useState<"archival" | "instructions" | null>(null);
+  const [edit, setEdit] = useState<ProjectEdit | null>(null);
+  const [pending, setPending] = useState<ProjectAction | null>(null);
   const toolsTrigger = useRef<HTMLButtonElement>(null);
   const manageTrigger = useRef<HTMLButtonElement>(null);
-  const instructions = useRef<HTMLTextAreaElement>(null);
-  const [error, setError] = useState<string | null>(null);
-  const dirty = draft !== null && draft.text.trim() !== project.instructions;
+  const [error, setError] = useState<{ action: ProjectAction; message: string } | null>(null);
+  const instructions = edit?.kind === "instructions" ? edit : null;
+  const dirty =
+    instructions !== null && instructions.text.trim() !== instructions.project.instructions.trim();
   const toolsLabel = t("projects.home.tools");
   const manageLabel = t("projects.home.manage");
+  const saveLabel = t("projects.home.save");
 
-  const run = async (action: NonNullable<typeof pending>, change: () => Promise<unknown>) => {
+  const run = async (action: ProjectAction, change: () => Promise<unknown>) => {
     if (pending !== null) return;
     setPending(action);
     setError(null);
     try {
       await change();
     } catch (cause) {
-      setError(rpcErrorText(cause) ?? t("projects.error.save"));
+      setError({ action, message: rpcErrorText(cause) ?? t("projects.error.save") });
     } finally {
       setPending(null);
     }
   };
-  const saveInstructions = (trigger: HTMLButtonElement) => {
-    if (!dirty || !draft) return;
+  const saveInstructions = () => {
+    if (!dirty || !instructions) return;
     void run("instructions", async () => {
-      await access.commands.update(draft.target, { instructions: draft.text.trim() });
-      if (trigger.ownerDocument.activeElement === trigger) {
-        instructions.current?.focus({ preventScroll: true });
-      }
-      setDraft((current) => (current === draft ? null : current));
+      await access.commands.update(instructions.project, {
+        instructions: instructions.text.trim(),
+      });
+      setEdit((current) => (current === instructions ? null : current));
     });
   };
   const open = (sessionId: string) => {
@@ -207,7 +209,19 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
                   <Icon name="more" size="sm" />
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Content align="end" sideOffset={4} aria-label={manageLabel}>
-                  <DropdownMenu.Item onClick={() => setRenaming(project)}>
+                  <DropdownMenu.Item
+                    disabled={pending !== null}
+                    onClick={() => {
+                      if (error?.action === "instructions") setError(null);
+                      setEdit({ kind: "instructions", project, text: project.instructions });
+                    }}
+                  >
+                    {t("projects.home.instructions")}
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    disabled={pending !== null}
+                    onClick={() => setEdit({ kind: "name", project })}
+                  >
                     {t("projects.rename.title")}
                   </DropdownMenu.Item>
                   <DropdownMenu.Item
@@ -226,59 +240,42 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
           </header>
         }
       >
-        {error && <SystemMessage variant="error">{error}</SystemMessage>}
-        <PanelSection title={t("projects.home.instructions")}>
-          <div {...stylex.props(styles.instructions)}>
-            <TextArea
-              ref={instructions}
-              autosize
-              aria-label={t("projects.home.instructions")}
-              placeholder={t("projects.home.instructionsPlaceholder")}
-              value={draft?.text ?? project.instructions}
-              readOnly={pending !== null}
-              onChange={(event) => {
-                const text = event.target.value;
-                setDraft((current) =>
-                  text === project.instructions
-                    ? null
-                    : { target: current?.target ?? project, text },
-                );
-              }}
-            />
-            {(dirty || pending === "instructions") && (
-              <div {...stylex.props(styles.save)}>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={pending === "instructions"}
-                  onClick={() => setDraft(null)}
-                >
-                  {t("common.cancel")}
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  pending={pending === "instructions"}
-                  disabled={pending !== null}
-                  onClick={(event) => saveInstructions(event.currentTarget)}
-                >
-                  {t("projects.home.save")}
-                </Button>
-              </div>
-            )}
-          </div>
-        </PanelSection>
+        {error?.action === "archival" && (
+          <SystemMessage variant="error">{error.message}</SystemMessage>
+        )}
         <PanelSection title={t("projects.home.sessions")}>
           <ProjectSessions projectId={project.id} onOpen={open} />
         </PanelSection>
       </Panel>
-      {renaming && (
+      {edit?.kind === "name" && (
         <ProjectNameDialog
-          project={renaming}
+          project={edit.project}
           finalFocus={manageTrigger}
-          onClose={() => setRenaming(null)}
+          onClose={() => setEdit(null)}
         />
       )}
+      <TextEditorDialog
+        open={instructions !== null}
+        onOpenChange={(open) => {
+          if (!open) setEdit(null);
+        }}
+        title={t("projects.home.instructions")}
+        description={t("projects.home.instructionsDescription")}
+        closeLabel={t("common.close")}
+        cancelLabel={t("common.cancel")}
+        saveLabel={saveLabel}
+        savingLabel={saveLabel}
+        finalFocus={manageTrigger}
+        value={instructions?.text ?? ""}
+        onChange={(text) => {
+          if (error?.action === "instructions") setError(null);
+          setEdit((current) => (current?.kind === "instructions" ? { ...current, text } : current));
+        }}
+        busy={pending === "instructions"}
+        saveDisabled={!dirty}
+        error={error?.action === "instructions" ? error.message : undefined}
+        onSave={saveInstructions}
+      />
     </HeadingLevel>
   );
 }

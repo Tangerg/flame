@@ -105,7 +105,7 @@
   "projects.home.archive": "Archivar",
   "projects.home.restore": "Restaurar",
   "projects.home.instructions": "Instrucciones",
-  "projects.home.instructionsPlaceholder": "Lo que toda sesión de este proyecto debe saber",
+  "projects.home.instructionsDescription": "El modelo recibe estas instrucciones en cada sesión de este proyecto.",
   "projects.home.save": "Guardar",
   "projects.home.sessions": "Sesiones",
   "projects.home.noSessions": "Aún no hay sesiones.",

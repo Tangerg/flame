@@ -105,7 +105,7 @@
   "projects.home.archive": "归档",
   "projects.home.restore": "恢复",
   "projects.home.instructions": "指令",
-  "projects.home.instructionsPlaceholder": "这个项目里每个会话都应知道的事",
+  "projects.home.instructionsDescription": "这些指令会提供给此项目每个会话中的模型。",
   "projects.home.save": "保存",
   "projects.home.sessions": "会话",
   "projects.home.noSessions": "还没有会话。",

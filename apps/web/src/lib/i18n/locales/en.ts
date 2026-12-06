@@ -112,7 +112,7 @@ export const en = {
   "projects.home.archive": "Archive",
   "projects.home.restore": "Restore",
   "projects.home.instructions": "Instructions",
-  "projects.home.instructionsPlaceholder": "What every session in this project should know",
+  "projects.home.instructionsDescription": "The model receives these instructions in every session in this project.",
   "projects.home.save": "Save",
   "projects.home.sessions": "Sessions",
   "projects.home.noSessions": "No sessions yet.",

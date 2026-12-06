@@ -105,7 +105,7 @@
   "projects.home.archive": "アーカイブ",
   "projects.home.restore": "復元",
   "projects.home.instructions": "指示",
-  "projects.home.instructionsPlaceholder": "このプロジェクトのすべてのセッションが知っておくべきこと",
+  "projects.home.instructionsDescription": "このプロジェクトのすべてのセッションで、モデルにこの指示が渡されます。",
   "projects.home.save": "保存",
   "projects.home.sessions": "セッション",
   "projects.home.noSessions": "まだセッションはありません。",

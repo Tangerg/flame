@@ -105,7 +105,7 @@
   "projects.home.archive": "보관",
   "projects.home.restore": "복원",
   "projects.home.instructions": "지침",
-  "projects.home.instructionsPlaceholder": "이 프로젝트의 모든 세션이 알아야 할 내용",
+  "projects.home.instructionsDescription": "이 프로젝트의 모든 세션에서 모델에 이 지침이 전달됩니다.",
   "projects.home.save": "저장",
   "projects.home.sessions": "세션",
   "projects.home.noSessions": "아직 세션이 없습니다.",
