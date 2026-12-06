@@ -865,7 +865,7 @@
   "startup.failed.copy": "진단 정보 복사",
   "plugins.renderFailed.details": "세부 정보",
   "tool.open.currentFile": "현재 파일 열기",
-  "message.user.unfold": "전체 메시지 보기",
+  "message.user.unfold": "더 보기",
   "message.user.fold": "접기",
   "message.mermaid.fit": "맞춤",
   "message.mermaid.centerActualSize": "실제 크기로 가운데 정렬",

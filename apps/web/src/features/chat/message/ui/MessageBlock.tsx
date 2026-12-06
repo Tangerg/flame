@@ -47,7 +47,6 @@ import { ConfirmDialog, reveal, useContentVisible } from "@/ui/index";
 import { Badge, quoteSourceProps } from "@flame/ui";
 import { corner, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
-import { UserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
 
 type DraftReplacementScope = "draft" | HistoryEditScope;
@@ -172,7 +171,6 @@ function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
 }
 
 function MessageContentBody({ user, children }: { user: boolean; children: ReactNode }) {
-  const body = <AnimatePresence initial={false}>{children}</AnimatePresence>;
   return (
     <div
       data-user-message-bubble={user ? "" : undefined}
@@ -187,7 +185,7 @@ function MessageContentBody({ user, children }: { user: boolean; children: React
         ).className,
       )}
     >
-      {user ? <UserMessageFold>{body}</UserMessageFold> : body}
+      <AnimatePresence initial={false}>{children}</AnimatePresence>
     </div>
   );
 }

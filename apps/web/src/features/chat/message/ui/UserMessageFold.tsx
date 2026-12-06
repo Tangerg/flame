@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useT } from "@/lib/i18n/index";
 import { Icon } from "@/ui/index";
@@ -48,6 +48,7 @@ export function revealUserMessageFold(element: HTMLElement, range?: Range): bool
 
 export function UserMessageFold({ children }: { children: ReactNode }) {
   const t = useT();
+  const frameId = useId();
   const frame = useRef<FoldFrame>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const [overflows, setOverflows] = useState(false);
@@ -112,6 +113,7 @@ export function UserMessageFold({ children }: { children: ReactNode }) {
     <>
       <div
         ref={frame}
+        id={frameId}
         data-slot="user-message-fold"
         data-folded={folded && overflows ? "" : undefined}
         onFocusCapture={() => {
@@ -127,6 +129,7 @@ export function UserMessageFold({ children }: { children: ReactNode }) {
           tone="muted"
           size="sm"
           aria-expanded={expanded}
+          aria-controls={frameId}
           onClick={() => setExpanded((value) => !value)}
           className={stylex.props(styles.toggle).className}
         >

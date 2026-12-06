@@ -40,10 +40,12 @@ import { unitSeam } from "@/features/chat/message/application/renderUnitRhythm";
 import { seamStep } from "@/features/chat/message/ui/messageStyles";
 import { DelegatedRunLink } from "@/features/chat/message/ui/DelegatedRunLink";
 import { NarrativeWave } from "@/features/chat/message/ui/NarrativeWave";
+import { UserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
 export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 
 const styles = stylex.create({
   arrival: { position: "relative" },
+  promptImages: { display: "flex", flexWrap: "wrap", alignItems: "flex-start", gap: space.s2 },
   // Delegated runs sit under the tool's label column as its children.
   delegatedRuns: { paddingInlineStart: space.s6 },
 });
@@ -262,7 +264,10 @@ export function renderMessageBlocks(
         return unit.units;
       return [unit];
     });
-  return units.map((unit, index) => {
+  const renderPositionedUnit = (
+    unit: MessageRenderUnit,
+    previous: MessageRenderUnit | undefined,
+  ) => {
     const anchor = renderUnitAnchor(message.id, unit);
     const imageNumber = unit.kind === "block" ? imageNumbers.get(unit.index) : undefined;
     const activity =
@@ -284,12 +289,39 @@ export function renderMessageBlocks(
             : undefined
         }
         className={
-          stylex.props(styles.arrival, seamStep[unitSeam(units[index - 1], unit) ?? "none"])
-            .className
+          stylex.props(styles.arrival, seamStep[unitSeam(previous, unit) ?? "none"]).className
         }
       >
         {renderUnit(message.id, unit, facts, ctx, standaloneResults, imageNumber)}
       </motion.div>
+    );
+  };
+  if (message.role !== "user")
+    return units.map((unit, index) => renderPositionedUnit(unit, units[index - 1]));
+
+  const sections: { kind?: ContentBlock["kind"]; units: MessageRenderUnit[] }[] = [];
+  for (const unit of units) {
+    const kind = unit.kind === "block" ? unit.block.kind : undefined;
+    const last = sections.at(-1);
+    if ((kind === "text" || kind === "image") && last?.kind === kind) last.units.push(unit);
+    else sections.push({ kind, units: [unit] });
+  }
+  return sections.map(({ kind, units: section }, index) => {
+    const first = section[0]!;
+    const previous = sections[index - 1]?.units.at(-1);
+    if (kind !== "text" && kind !== "image") return renderPositionedUnit(first, previous);
+
+    const images = kind === "image";
+    const children = section.map((unit, offset) =>
+      renderPositionedUnit(unit, images ? undefined : section[offset - 1]),
+    );
+    return (
+      <div
+        key={renderUnitKey(message.id, first)}
+        {...stylex.props(seamStep[unitSeam(previous, first) ?? "none"], images && styles.promptImages)}
+      >
+        {images ? children : <UserMessageFold>{children}</UserMessageFold>}
+      </div>
     );
   });
 }

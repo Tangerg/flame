@@ -9,6 +9,10 @@ import { radius } from "@flame/ui/tokens.stylex";
 const ib = stylex.create({
   frame: {
     display: "block",
+    maxInlineSize: {
+      default: "100%",
+      ":is([data-user-message-bubble] *)": "min(100%, calc(var(--spacing) * 44))",
+    },
     cursor: "zoom-in",
     overflow: "hidden",
     borderRadius: radius.card,
@@ -17,9 +21,14 @@ const ib = stylex.create({
     padding: 0,
   },
   image: {
-    width: "auto",
-    maxHeight: "calc(var(--spacing) * 64)",
-    maxWidth: "100%",
+    display: "block",
+    inlineSize: "auto",
+    blockSize: "auto",
+    maxBlockSize: {
+      default: "calc(var(--spacing) * 64)",
+      ":is([data-user-message-bubble] *)": "calc(var(--spacing) * 32)",
+    },
+    maxInlineSize: "100%",
     borderRadius: radius.card,
     objectFit: "contain",
   },

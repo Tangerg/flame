@@ -865,7 +865,7 @@
   "startup.failed.copy": "複製診斷資訊",
   "plugins.renderFailed.details": "詳情",
   "tool.open.currentFile": "開啟目前的檔案",
-  "message.user.unfold": "顯示完整訊息",
+  "message.user.unfold": "展開",
   "message.user.fold": "收合",
   "message.mermaid.fit": "符合視窗",
   "message.mermaid.centerActualSize": "以實際大小置中",

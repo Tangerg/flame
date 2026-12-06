@@ -564,6 +564,8 @@ has room. They reveal in place on hover or focus, with their hints aligned
 away from the text. The reply can then follow the bubble directly without an
 action row between them. Prompt paragraphs keep authored line breaks and use
 the bubble's available width before wrapping again.
+Long prompt text folds within each uninterrupted stretch of text. Attachments
+stay visible in authored order, and consecutive images share a thumbnail row.
 Edit in composer focuses the existing draft when it already contains the
 message's ordered text and attachments. Replacing a different unsent draft
 requires confirmation.

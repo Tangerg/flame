@@ -913,7 +913,7 @@
   "startup.failed.copy": "Copier le diagnostic",
   "plugins.renderFailed.details": "Détails",
   "tool.open.currentFile": "Ouvrir le fichier actuel",
-  "message.user.unfold": "Afficher le message complet",
+  "message.user.unfold": "Afficher plus",
   "message.user.fold": "Afficher moins",
   "message.mermaid.fit": "Ajuster",
   "message.mermaid.centerActualSize": "Centrer à la taille réelle",

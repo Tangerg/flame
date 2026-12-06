@@ -865,7 +865,7 @@
   "startup.failed.copy": "复制诊断信息",
   "plugins.renderFailed.details": "详情",
   "tool.open.currentFile": "打开当前文件",
-  "message.user.unfold": "显示完整消息",
+  "message.user.unfold": "展开",
   "message.user.fold": "收起",
   "message.mermaid.fit": "适应窗口",
   "message.mermaid.centerActualSize": "按实际大小居中",

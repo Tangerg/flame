@@ -889,7 +889,7 @@
   "startup.failed.copy": "Diagnose kopieren",
   "plugins.renderFailed.details": "Details",
   "tool.open.currentFile": "Aktuelle Datei öffnen",
-  "message.user.unfold": "Ganze Nachricht zeigen",
+  "message.user.unfold": "Mehr anzeigen",
   "message.user.fold": "Weniger anzeigen",
   "message.mermaid.fit": "Einpassen",
   "message.mermaid.centerActualSize": "In Originalgröße zentrieren",

@@ -944,7 +944,7 @@ export const en = {
 
   "plugins.renderFailed.details": "Details",
   "tool.open.currentFile": "Open the current file",
-  "message.user.unfold": "Show full message",
+  "message.user.unfold": "Show more",
   "message.user.fold": "Show less",
   "chat.conversation": "Conversation",
   "chat.history.loadEarlier": "Load earlier messages",
