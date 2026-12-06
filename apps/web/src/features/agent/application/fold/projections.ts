@@ -232,15 +232,19 @@ function readFields(result: Record<string, unknown> | undefined): Partial<ToolCa
   const lines = asNumber(result?.total_lines);
   const start = asNumber(result?.start_line);
   const end = asNumber(result?.end_line);
-  const range =
-    start !== undefined && end !== undefined && (start > 1 || (lines !== undefined && end < lines))
-      ? { start, end }
-      : undefined;
-  return {
+  const fields = {
     ...(content !== undefined ? { result: content } : {}),
     ...(lines !== undefined ? { lines } : {}),
-    ...(range ? { range } : {}),
   };
+  if (start === undefined || end === undefined) return fields;
+  if (end < start) {
+    // Runtime bounds an empty window with an inclusive end before its start.
+    if (content !== "") return fields;
+    const readWithoutLines = lines !== undefined && start > lines ? "past-end" : "empty-window";
+    return { ...fields, readWithoutLines };
+  }
+  const partial = start > 1 || (lines !== undefined && end < lines);
+  return partial ? { ...fields, range: { start, end } } : fields;
 }
 
 function categoryFields(

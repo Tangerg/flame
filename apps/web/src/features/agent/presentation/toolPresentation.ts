@@ -75,7 +75,9 @@ export function toolMetaItems(t: Translate, tool: ToolCall): ToolMetaItem[] {
   if (tool.hits != null) {
     items.push({ id: "hits", label: t("tool.meta.matches", { count: tool.hits }), tone: "muted" });
   }
-  if (tool.range != null) {
+  if (tool.readWithoutLines) {
+    items.push({ id: "lines", label: t("tool.meta.noLinesRead"), tone: "muted" });
+  } else if (tool.range != null) {
     items.push({
       id: "range",
       label: fileRangeText(t, {

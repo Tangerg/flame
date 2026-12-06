@@ -109,13 +109,13 @@ export function ToolInspector({
           scrollLabel={t("toolInspector.result")}
         />
       )}
-      {model.showNoResult && (
-        <p {...stylex.props(ti.empty, vocab.faint, typeStep.uiSm)}>{t("toolInspector.noResult")}</p>
+      {model.emptyResult && (
+        <p {...stylex.props(ti.empty, vocab.faint, typeStep.uiSm)}>{t(model.emptyResult)}</p>
       )}
     </>
   );
 
-  const resultPanel = (hasResult || model.showNoResult || children !== undefined) && (
+  const resultPanel = (hasResult || model.emptyResult || children !== undefined) && (
     <ToolResultLayout tool={tool} label={t("toolInspector.result")} visible={visible}>
       {children ? children(result) : result}
     </ToolResultLayout>
@@ -131,7 +131,7 @@ export function ToolInspector({
       {model.args.text && (
         <Disclosure
           title={t("toolInspector.arguments")}
-          defaultOpen={!hasResult && children === undefined}
+          defaultOpen={!hasResult && !tool.readWithoutLines && children === undefined}
         >
           <CodeArtifact
             lang={sourceLang(model.args)}

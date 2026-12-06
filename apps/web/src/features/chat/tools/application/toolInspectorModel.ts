@@ -8,7 +8,7 @@ export interface ToolInspectorBody {
 interface ToolInspectorModel {
   args: ToolInspectorBody;
   result: ToolInspectorBody;
-  showNoResult: boolean;
+  emptyResult?: "toolInspector.noResult" | "toolInspector.readPastEnd" | "toolInspector.blankReadLine";
 }
 
 function formatToolInspectorBody(raw: string | undefined): ToolInspectorBody {
@@ -19,15 +19,16 @@ function formatToolInspectorBody(raw: string | undefined): ToolInspectorBody {
 }
 
 export function toolInspectorModel(
-  tool: Pick<ToolCall, "args" | "result" | "status">,
+  tool: Pick<ToolCall, "args" | "result" | "status" | "lines" | "readWithoutLines">,
 ): ToolInspectorModel {
   const args = formatToolInspectorBody(tool.args);
   const result = formatToolInspectorBody(tool.result);
-  return {
-    args,
-    result,
-    showNoResult: !result.text && tool.status === "ok",
-  };
+  if (result.text || tool.status !== "ok") return { args, result };
+  if (tool.readWithoutLines === "past-end")
+    return { args, result, emptyResult: "toolInspector.readPastEnd" };
+  if (!tool.readWithoutLines && tool.lines !== undefined && tool.result === "")
+    return { args, result, emptyResult: "toolInspector.blankReadLine" };
+  return { args, result, emptyResult: "toolInspector.noResult" };
 }
 
 function emptyBody(): ToolInspectorBody {

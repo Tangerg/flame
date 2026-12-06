@@ -34,6 +34,7 @@ export type ToolCall = Mutable<Omit<CapturedToolResult, "changes" | "range">> & 
   category?: ToolCategory;
   changes?: Mutable<RecordedFileChange>[];
   range?: Mutable<NonNullable<CapturedToolResult["range"]>>;
+  readWithoutLines?: "past-end" | "empty-window";
 };
 
 export interface Message {

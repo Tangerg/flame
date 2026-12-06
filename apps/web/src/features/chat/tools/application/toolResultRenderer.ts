@@ -7,7 +7,7 @@ export function toolRendererCandidates(
   renderers: readonly ToolResultRendererSpec[],
   tool: ToolCall,
 ): ToolResultRendererSpec[] {
-  if (tool.status === "running" || tool.result === undefined) return [];
+  if (tool.status === "running" || tool.result === undefined || tool.readWithoutLines) return [];
   const selectorName = toolRendererTarget(tool);
   const named = renderers.filter(
     ({ selector }) => selector.type === "toolName" && selector.name === selectorName,

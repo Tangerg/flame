@@ -814,6 +814,9 @@ approval. Actions beside the disclosure show their own focus.
 
 A partial file read keeps its recorded range and file length in one label,
 using the same wording as the file preview. A whole-file read shows its length.
+When a read returns no lines, the row states that outcome and opens the file
+from the start. The expanded result explains when the request was past the end.
+An actual blank line keeps its recorded line number.
 File names and actions stay in the summary when a result opens. A path clipped
 in that line appears in full above the expanded result.
 A single tool with adjacent reasoning keeps its individual row when the answer
