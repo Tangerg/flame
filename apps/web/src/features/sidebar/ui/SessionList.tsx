@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState } from "react";
-import { TextButton } from "@/ui/index";
+import { useId, useState } from "react";
+import { Icon, TextButton } from "@/ui/index";
 import { vocab } from "@flame/ui";
 import { SessionRow } from "@/features/sidebar/ui/SessionRow";
 import { useT } from "@/lib/i18n/index";
@@ -8,7 +8,13 @@ import { type WorkIndexActions } from "@/features/navigation/public/workIndex";
 import { type WorkSession } from "@/features/navigation/public/workIndex";
 import { space } from "@flame/ui/tokens.stylex";
 const sl = stylex.create({
-  more: { paddingInline: space.s2, paddingBlock: space.s1 },
+  more: {
+    justifyContent: "space-between",
+    marginBlock: space.s0_5,
+    paddingInline: space.s2,
+    paddingBlock: space.s1,
+    textAlign: "start",
+  },
   moreNested: { paddingLeft: "var(--nested-row-indent)" },
 });
 
@@ -28,39 +34,47 @@ export function SessionList({
   showTime?: boolean;
 }) {
   const t = useT();
+  const olderId = useId();
   const [showAll, setShowAll] = useState(false);
-  const visible = showAll
-    ? sessions
-    : sessions.filter((session, index) => index < VISIBLE_CAP || session.id === activeSessionId);
-  const hidden = sessions.length - visible.length;
+  const recent = sessions.slice(0, VISIBLE_CAP);
+  const older = sessions.slice(VISIBLE_CAP);
+  const activeOlder = older.filter((session) => session.id === activeSessionId);
+  const extraCount = older.length - activeOlder.length;
+  const visibleOlder = showAll ? older : activeOlder;
+  const renderRow = (session: WorkSession) => (
+    <SessionRow
+      key={session.id}
+      session={session}
+      active={session.id === activeSessionId}
+      indented={indented}
+      showTime={showTime}
+      onSelect={actions.selectSession}
+      onFork={actions.forkSession}
+      onDelete={actions.deleteSession}
+      onToggleFavorite={actions.toggleFavorite}
+    />
+  );
 
   return (
     <div {...stylex.props(vocab.column)}>
-      {visible.map((session) => (
-        <SessionRow
-          key={session.id}
-          session={session}
-          active={session.id === activeSessionId}
-          indented={indented}
-          showTime={showTime}
-          onSelect={actions.selectSession}
-          onFork={actions.forkSession}
-          onDelete={actions.deleteSession}
-          onToggleFavorite={actions.toggleFavorite}
-        />
-      ))}
-      {(hidden > 0 || showAll) && (
+      {recent.map(renderRow)}
+      {extraCount > 0 && (
         <TextButton
           type="button"
+          aria-controls={olderId}
+          aria-expanded={showAll}
           onClick={() => setShowAll((open) => !open)}
           shape="row"
           size="xs"
-          tone="faint"
           className={stylex.props(sl.more, indented && sl.moreNested).className}
         >
-          {hidden > 0 ? t("workIndex.showMore", { count: hidden }) : t("workIndex.showLess")}
+          {showAll ? t("workIndex.showLess") : t("workIndex.showMore", { count: extraCount })}
+          <Icon name={showAll ? "chevron-up" : "chevron-down"} size="xs" />
         </TextButton>
       )}
+      <div id={olderId} hidden={visibleOlder.length === 0}>
+        {visibleOlder.map(renderRow)}
+      </div>
     </div>
   );
 }
