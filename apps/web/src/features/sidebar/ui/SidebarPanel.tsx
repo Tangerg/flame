@@ -8,6 +8,11 @@ import { space } from "@flame/ui/tokens.stylex";
 const sp = stylex.create({
   panel: { display: "flex", minHeight: 0, minWidth: 0, flex: 1, flexDirection: "column" },
   spacer: { minWidth: space.s2, flex: 1 },
+  actions: {
+    flexShrink: 0,
+    paddingInline: "var(--density-navigation-gutter)",
+    paddingBlock: space.s2,
+  },
   foot: { marginTop: "auto", flexShrink: 0 },
 });
 
@@ -19,6 +24,8 @@ export function SidebarPanel() {
       <AgentSurfaceHeader divider={false} corner="drawer">
         <span {...stylex.props(sp.spacer)} />
       </AgentSurfaceHeader>
+
+      <Slot name="sidebar.actions" className={stylex.props(sp.actions).className} />
 
       <AgentWorkIndexBody>
         {items.map((item) => {

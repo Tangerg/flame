@@ -4,11 +4,11 @@ import { normalizeHotkey, formatForDisplay, formatHotkey, parseHotkey } from "@t
 import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
 import { AgentRow } from "@/ui/agent/index";
 import { Kbd } from "@/ui/index";
-import { vocab } from "@flame/ui";
+import { HoverTrack, vocab } from "@flame/ui";
 import { labelText, useT } from "@/lib/i18n/index";
-import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
+import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
 import { useEffectiveCommands } from "@/features/command/public/shortcutOverrides";
 import { space } from "@flame/ui/tokens.stylex";
@@ -28,7 +28,7 @@ function SidebarActions() {
   const shortcut = combo ? parseHotkey(combo) : undefined;
 
   return (
-    <div {...stylex.props(sb.stack)}>
+    <HoverTrack styles={sb.stack}>
       {search && (
         <AgentRow
           icon="search"
@@ -65,16 +65,15 @@ function SidebarActions() {
           {t("sidebar.action.tools")}
         </AgentRow>
       </div>
-    </div>
+    </HoverTrack>
   );
 }
 
 export const sidebarActions = definePlugin({
   name: "flame.builtin.sidebar-actions",
   setup(ctx) {
-    contributeWorkIndexItem(ctx.contributions, {
-      id: "actions",
-      order: -10,
+    contributeLayout(ctx.contributions, "sidebar.actions", {
+      id: "workbench",
       component: SidebarActions,
     });
   },

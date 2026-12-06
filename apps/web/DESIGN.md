@@ -377,6 +377,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - **Pinned identity** above the scrolling index: the active session's workspace,
   because the one fact you must be able to read without scrolling is where the next
   command will run.
+- Search sessions, New session, and Tools & plugins sit above the scrolling
+  project, folder, and session index. The footer keeps Settings, notifications,
+  and appearance in reach at the bottom.
 - **Single-line session rows**: title, then one trailing mark (pin, running or
   waiting state, or time). A "…" button on hover or focus opens the same actions as
   the context menu; a collapsed project reports how many of its sessions wait.
