@@ -161,6 +161,7 @@
   "composer.model.knowledgeCutoff": "知识截至 {{cutoff}}",
   "composer.attachImage": "添加图片…",
   "composer.attachImage.unsupported": "该模型不支持图片",
+  "composer.attachImage.compatibility": "{{model}} 不支持图片。可移除图片，或用支持图片的模型开始新一轮。",
   "composer.action.send": "发送",
   "composer.action.stop": "停止",
   "composer.action.steer": "为当前运行补充指令",

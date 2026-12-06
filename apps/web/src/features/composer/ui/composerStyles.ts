@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { color, leading, space, surface, weight } from "@flame/ui/tokens.stylex";
+import { color, fontSize, leading, space, surface, weight } from "@flame/ui/tokens.stylex";
 export const composerStyles = stylex.create({
   surface: { maxHeight: "var(--composer-surface-limit, none)" },
   editorInset: {
@@ -15,6 +15,15 @@ export const composerStyles = stylex.create({
     paddingLeft: "var(--composer-editor-start)",
   },
   editor: { minHeight: "1.5lh", maxHeight: "6lh" },
+  imageNotice: {
+    flexShrink: 0,
+    paddingInlineStart: "var(--composer-editor-start)",
+    paddingInlineEnd: "var(--composer-editor-end)",
+    paddingBottom: { default: 0, ":not(:empty)": space.s2 },
+    color: color.fgMuted,
+    fontSize: fontSize.uiSm,
+    lineHeight: leading.body,
+  },
   tray: {
     display: "flex",
     flexShrink: 0,

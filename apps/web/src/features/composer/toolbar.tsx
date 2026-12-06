@@ -2,7 +2,7 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { useComposer } from "@/features/composer/public/composer";
 import { useAgent } from "@/features/agent/public/agent";
 import { iconGlyph } from "@/ui/icons/index";
-import { useId, useRef } from "react";
+import { use, useId, useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { DropdownMenu } from "@/ui/index";
 import { HiddenFileInput } from "@/ui/index";
@@ -14,7 +14,7 @@ import { space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { toolbarStyles } from "@/features/composer/toolbarStyles";
 import { AgentComposerChip } from "@/ui/agent/index";
 import { imageFiles } from "@/features/composer/adapters/imageFiles";
-import { useSelectedModel } from "@/features/composer/public/selectedModel";
+import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDelivery";
 import {
   APPROVAL_MODE_LABEL_KEY,
   describeApprovalMode,
@@ -108,7 +108,7 @@ function AddToMessageMenu() {
   const { anchor, triggerRef } = useComposerToolbarAnchor();
   const imageNoteId = useId();
   const commandNoteId = useId();
-  const canAttach = useSelectedModel()?.acceptsInput("image") ?? false;
+  const { acceptsImages: canAttach } = use(ComposerImageDelivery);
   const value = useComposerText();
   const canStartCommand = value.trim() === "";
   const finishInsertion = useRef<((currentValue: string) => boolean) | null>(null);

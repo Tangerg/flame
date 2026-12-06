@@ -161,6 +161,7 @@
   "composer.model.knowledgeCutoff": "지식 기준일 {{cutoff}}",
   "composer.attachImage": "이미지 첨부…",
   "composer.attachImage.unsupported": "이 모델은 이미지를 지원하지 않습니다",
+  "composer.attachImage.compatibility": "{{model}} 모델은 이미지를 지원하지 않습니다. 이미지를 제거하거나 이미지를 지원하는 모델로 새 턴을 시작하세요.",
   "composer.action.send": "전송",
   "composer.action.stop": "중지",
   "composer.slash.heading": "명령",

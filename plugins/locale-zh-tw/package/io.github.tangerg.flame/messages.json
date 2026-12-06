@@ -161,6 +161,7 @@
   "composer.model.knowledgeCutoff": "知識截至 {{cutoff}}",
   "composer.attachImage": "新增圖片…",
   "composer.attachImage.unsupported": "此模型不支援圖片",
+  "composer.attachImage.compatibility": "{{model}} 不支援圖片。可移除圖片，或用支援圖片的模型開始新一輪。",
   "composer.action.send": "傳送",
   "composer.action.stop": "停止",
   "composer.textAttachment.lines_other": "文字 · {{count}} 行",

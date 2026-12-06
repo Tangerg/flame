@@ -109,6 +109,9 @@ export class ComposerDraft {
   get hasAttachments(): boolean {
     return this.beforeEditor.length > 0 || this.afterEditor.length > 0;
   }
+  get hasImages(): boolean {
+    return this.beforeEditor.some(isImage) || this.afterEditor.some(isImage);
+  }
   get isEmpty(): boolean {
     return this.content.isEmpty && !this.hasAttachments;
   }

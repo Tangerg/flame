@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { use, useCallback } from "react";
 import { isConcealed, useContentVisible } from "@flame/ui";
 import { useSubmitChatInput } from "@/features/agent/public/input";
 import { submitComposer } from "@/features/composer/application/submitComposer";
@@ -6,6 +6,7 @@ import { useComposer } from "@/features/composer/public/composer";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useTranscriptReader } from "@/ui/agent/transcript-reader";
+import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDelivery";
 
 export function useSubmitComposer(): () => void {
   const composer = useComposer();
@@ -15,13 +16,16 @@ export function useSubmitComposer(): () => void {
   const reader = useTranscriptReader();
   const list = reader?.list;
   const sessionId = reader?.sessionId;
+  const { rejectsImages } = use(ComposerImageDelivery);
 
   return useCallback(() => {
+    const submission = composer.captureSubmission();
+    if (rejectsImages && submission.draft.hasImages) return;
     const viewport = visible ? list?.getScrollableNode() : undefined;
     const offset = viewport?.scrollTop ?? 0;
     const focused = viewport?.ownerDocument.activeElement;
     submitComposer({
-      submission: composer.captureSubmission(),
+      submission,
       restoreFocus: composer.captureFocus(),
       sendInput,
       canSend: () => runtimeCommandsAvailable(runtime),
@@ -37,5 +41,5 @@ export function useSubmitComposer(): () => void {
         void list?.scrollToEnd({ animated: false });
       },
     });
-  }, [composer, runtime, sendInput, visible, list, sessionId]);
+  }, [composer, runtime, sendInput, visible, list, sessionId, rejectsImages]);
 }

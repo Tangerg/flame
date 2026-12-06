@@ -1,4 +1,5 @@
 import {
+  use,
   useCallback,
   useEffect,
   useId,
@@ -64,6 +65,7 @@ import {
 } from "@/features/composer/public/extensionPoints";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { useSubmitComposer } from "@/features/composer/ui/useSubmitComposer";
+import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDelivery";
 import {
   composerKeyBindingKey,
   composerPasteIntent,
@@ -758,6 +760,7 @@ export function ComposerEditor({ inputRef, ...commands }: EditorProps) {
   const access = useComposer();
   const t = useT();
   const running = useIsCurrentRootRunning();
+  const { warningId } = use(ComposerImageDelivery);
   const placeholder = t(running ? "composer.placeholder.steer" : "composer.placeholder");
   const [initial] = useState(() => access.initialContent());
   return (
@@ -778,6 +781,7 @@ export function ComposerEditor({ inputRef, ...commands }: EditorProps) {
               ref={inputRef}
               ariaAutoComplete="list"
               aria-label={t("composer.input.label")}
+              aria-describedby={warningId}
               aria-placeholder={placeholder}
               placeholder={() => (
                 <span aria-hidden="true" {...stylex.props(styles.placeholder, typeStep.prose)}>

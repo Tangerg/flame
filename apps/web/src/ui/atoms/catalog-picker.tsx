@@ -31,7 +31,6 @@ const styles = stylex.create({
   captionedLine: { flexWrap: "wrap", rowGap: space.s0_5 },
   fitRowText: { maxInlineSize: "100%" },
   caption: { flexShrink: 0, color: color.fgFaint },
-  description: { display: "block", color: color.fgMuted },
   mark: { color: color.accentText },
 
   stackedPopup: {
@@ -113,7 +112,6 @@ interface CatalogPickerItem {
   id: string;
   label: string;
   leading?: ReactNode;
-  description?: string;
   keywords?: readonly string[];
   active?: boolean;
   caption?: string;
@@ -239,7 +237,7 @@ function CatalogRow(item: CatalogPickerItem, groupLabel?: string) {
       aria-current={item.active || undefined}
       data-current={item.active ? "" : undefined}
       {...stylex.props(
-        floatingRow(item.leading ? "pick" : "pickPlain", item.description ? "lg" : "md"),
+        floatingRow(item.leading ? "pick" : "pickPlain", "md"),
         styles.row,
         item.active && styles.rowCurrent,
       )}
@@ -252,9 +250,6 @@ function CatalogRow(item: CatalogPickerItem, groupLabel?: string) {
             <span {...stylex.props(styles.caption, styles.fitRowText, type.uiXs)}>{caption}</span>
           )}
         </span>
-        {item.description && (
-          <span {...stylex.props(styles.description, type.uiXs)}>{item.description}</span>
-        )}
       </span>
       {item.active ? <Icon name="check" size="xs" {...stylex.props(styles.mark)} /> : <span />}
     </ComboboxPrimitive.Item>

@@ -48,15 +48,17 @@ function modelGroups(
   const list = new Intl.ListFormat(localeToBcp47(activeLocale()));
   const modelItem = (id: string, model: SelectableModel) => {
     const providerName = providerDisplayName(model.provider);
+    const { summary, title } = modelCapabilities(model, list, t);
+    const imageWarning =
+      carriesImages && model.rejectsInput("image")
+        ? t("composer.attachImage.unsupported")
+        : undefined;
     return {
       id,
       label: model.label,
       caption: showProvider ? providerName : undefined,
-      ...modelCapabilities(model, list, t),
-      description:
-        carriesImages && !model.acceptsInput("image")
-          ? t("composer.attachImage.unsupported")
-          : undefined,
+      summary: imageWarning ?? summary,
+      title: imageWarning && title ? `${imageWarning} · ${title}` : (imageWarning ?? title),
       leading: <ProviderIcon provider={model.provider} size="md" />,
       keywords: [model.provider, model.id, providerName],
       active: model.provider === selection?.provider && model.id === selection.modelId,
@@ -157,9 +159,7 @@ export function ModelPicker() {
   const composer = useComposer();
   const popup = useComposerChoicePopup();
   const setModel = composer.useSetModelPreference();
-  const leading = composer.useAttachments("beforeEditor");
-  const trailing = composer.useAttachments("afterEditor");
-  const carriesImages = [...leading, ...trailing].some((part) => part.kind === "image");
+  const carriesImages = composer.useHasImages();
   const modelsByItemId = useMemo(
     () => new Map((models ?? []).map((model) => [modelItemId(model), model])),
     [models],

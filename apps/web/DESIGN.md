@@ -675,10 +675,13 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   Reference a file begins at the retained editor selection and uses the same
   caret-anchored suggestions as typing `@`. Undo starts with the loaded draft,
   including an empty draft.
-  With images in the draft, a model that cannot read them says so on its
-  picker row. The row's hint includes the full capability details. Each image's
-  view and remove actions name that image. In a narrow composer, configuration
-  controls wrap in reading order, giving the model name its preferred width first.
+  With images in the draft, the model picker explains a highlighted model's
+  incompatibility below the list. If the delivery model explicitly excludes
+  images, the Composer explains how to proceed at the point of sending and
+  holds the draft through keyboard and button submission. Steering uses the
+  running model's capabilities. Each image's view and remove actions name
+  that image. In a narrow composer, configuration controls wrap in reading
+  order, giving the model name its preferred width first.
   Reasoning and ordinary approval use one icon target each. Long model names
   can use multiple lines and high-risk approval stays explicit. The send action
   stays beside the last configuration row.

@@ -78,6 +78,7 @@ export interface ComposerStatePort {
   captureAddReference(): (reference: ComposerReference) => boolean;
   useAttachments(side: "beforeEditor" | "afterEditor"): readonly ComposerAttachment[];
   useHasInput(): boolean;
+  useHasImages(): boolean;
   useAttachmentsReady(): boolean;
   useReadingImages(): boolean;
   useAddImageFiles(): (files: File[]) => void;

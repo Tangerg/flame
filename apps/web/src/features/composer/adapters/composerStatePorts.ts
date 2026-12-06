@@ -237,6 +237,7 @@ export function createComposer(
     },
     useAttachments: (side) => useComposerStore((state) => state.composer.draft[side]),
     useHasInput: () => useComposerStore((state) => state.composer.draft.hasInput),
+    useHasImages: () => useComposerStore((state) => state.composer.draft.hasImages),
     useAttachmentsReady: () => useComposerStore((state) => state.composer.draft.attachmentsReady),
     useReadingImages: () => useComposerStore((state) => state.composer.draft.readingImages),
     useAddImageFiles: () => useComposerStore((state) => state.addImageFiles),

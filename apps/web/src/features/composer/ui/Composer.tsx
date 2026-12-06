@@ -9,14 +9,14 @@ import { Slot } from "@/extensions/host/Slot";
 import { ComposerAttachments, draftAttachmentNames } from "@/features/composer/ui/ComposerAttachments";
 import { ComposerPersistenceNotice } from "@/features/composer/ui/ComposerPersistenceNotice";
 import { ComposerFileDropCue, useComposerFileDrop } from "@/features/composer/ui/ComposerFileDrop";
-import { useCallback, useMemo, useRef, type ReactNode, type Ref } from "react";
+import { useComposerDeliveryModel } from "@/features/composer/public/selectedModel";
+import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDelivery";
+import { useCallback, useId, useMemo, useRef, type ReactNode, type Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
 export function Composer({
-  acceptsImages,
   contextControl,
   footerRef,
 }: {
-  acceptsImages: boolean;
   contextControl?: ReactNode;
   footerRef?: Ref<HTMLDivElement>;
 }) {
@@ -25,6 +25,15 @@ export function Composer({
   const composer = useComposer();
   const draftKey = composer.useDraftKey();
   const draftLoading = composer.useDraftLoading();
+  const model = useComposerDeliveryModel();
+  const acceptsImages = model?.acceptsInput("image") ?? false;
+  const rejectingModel = model?.rejectsInput("image") ? model : undefined;
+  const hasImages = composer.useHasImages();
+  const warningId = useId();
+  const imageWarning =
+    rejectingModel && hasImages
+      ? t("composer.attachImage.compatibility", { model: rejectingModel.label })
+      : undefined;
   const inputRef = useRef<HTMLDivElement>(null);
   const before = composer.useAttachments("beforeEditor");
   const after = composer.useAttachments("afterEditor");
@@ -67,30 +76,41 @@ export function Composer({
       data-dropping={dropping ? "" : undefined}
       className={stylex.props(composerStyles.surface).className}
     >
-      {dropping && <ComposerFileDropCue acceptsImages={acceptsImages} />}
-      <div {...stylex.props(composerStyles.editorInset)}>
-        <ComposerPersistenceNotice />
-        {contextControl}
-        <ComposerAttachments parts={before} {...attachmentActions} />
-        {draftLoading ? (
-          <SkeletonText label={t("common.loading")} />
-        ) : (
-          <ComposerEditor
-            key={draftKey}
-            draftKey={draftKey}
-            inputRef={inputRef}
-            onAddImages={onAddImages}
-            onAddPaste={onAddPaste}
-            acceptsImages={acceptsImages}
-          />
-        )}
-        <ComposerAttachments parts={after} {...attachmentActions} />
-      </div>
-      <AgentComposerFooter
-        ref={footerRef}
-        controls={<Slot name="composer.toolbar.start" />}
-        actions={<Slot name="composer.toolbar.end" />}
-      />
+      <ComposerImageDelivery
+        value={{
+          acceptsImages,
+          rejectsImages: Boolean(rejectingModel),
+          warningId: rejectingModel && hasImages ? warningId : undefined,
+        }}
+      >
+        {dropping && <ComposerFileDropCue acceptsImages={acceptsImages} />}
+        <div {...stylex.props(composerStyles.editorInset)}>
+          <ComposerPersistenceNotice />
+          {contextControl}
+          <ComposerAttachments parts={before} {...attachmentActions} />
+          {draftLoading ? (
+            <SkeletonText label={t("common.loading")} />
+          ) : (
+            <ComposerEditor
+              key={draftKey}
+              draftKey={draftKey}
+              inputRef={inputRef}
+              onAddImages={onAddImages}
+              onAddPaste={onAddPaste}
+              acceptsImages={acceptsImages}
+            />
+          )}
+          <ComposerAttachments parts={after} {...attachmentActions} />
+        </div>
+        <div id={warningId} role="status" {...stylex.props(composerStyles.imageNotice)}>
+          {imageWarning}
+        </div>
+        <AgentComposerFooter
+          ref={footerRef}
+          controls={<Slot name="composer.toolbar.start" />}
+          actions={<Slot name="composer.toolbar.end" />}
+        />
+      </ComposerImageDelivery>
     </AgentComposerSurface>
   );
 }

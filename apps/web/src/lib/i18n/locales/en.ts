@@ -175,6 +175,8 @@ export const en = {
   "composer.model.knowledgeCutoff": "Knowledge {{cutoff}}",
   "composer.attachImage": "Attach image…",
   "composer.attachImage.unsupported": "This model doesn’t accept images",
+  "composer.attachImage.compatibility":
+    "{{model}} doesn’t accept images. Remove the images or start a turn with a model that accepts them.",
   "composer.action.send": "Send",
   "composer.action.stop": "Stop",
   "composer.action.steer": "Add instructions to the running turn",

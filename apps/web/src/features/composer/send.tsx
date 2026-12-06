@@ -1,4 +1,6 @@
 import { useComposer } from "@/features/composer/public/composer";
+import { use } from "react";
+import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDelivery";
 import { iconGlyph } from "@/ui/icons/index";
 import { Button, IconButton } from "@flame/ui";
 import { Icon } from "@/ui/index";
@@ -26,7 +28,9 @@ function SendButton() {
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const agentCanSend = useCanSendToAgent();
   const activeSessionId = useActiveSessionId();
-  const canSend = runtimeAvailable && agentCanSend && attachmentsReady && !deliveryPending;
+  const { warningId } = use(ComposerImageDelivery);
+  const canSend =
+    runtimeAvailable && agentCanSend && attachmentsReady && !deliveryPending && !warningId;
 
   const layout = composerActionLayout({ running, hasInput });
 
@@ -55,6 +59,7 @@ function SendButton() {
       disabled={!enabled}
       aria-busy={deliveryPending || readingImages}
       aria-label={label}
+      aria-describedby={warningId}
       tooltipSide="inline-end"
       onClick={submit}
       variant="primary"
@@ -73,6 +78,7 @@ function SendButton() {
       disabled={!canSend}
       aria-busy={deliveryPending || readingImages}
       aria-label={t("composer.action.steer")}
+      aria-describedby={warningId}
       onClick={submit}
     >
       <Icon name="arrow-up" size="md" />

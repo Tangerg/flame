@@ -161,6 +161,7 @@
   "composer.model.knowledgeCutoff": "Wissensstand: {{cutoff}}",
   "composer.attachImage": "Bild anhängen…",
   "composer.attachImage.unsupported": "Dieses Modell akzeptiert keine Bilder",
+  "composer.attachImage.compatibility": "{{model}} akzeptiert keine Bilder. Entferne die Bilder oder starte eine neue Runde mit einem Modell, das Bilder akzeptiert.",
   "composer.action.send": "Senden",
   "composer.action.stop": "Stopp",
   "composer.slash.heading": "Befehle",

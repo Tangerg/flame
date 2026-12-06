@@ -161,6 +161,7 @@
   "composer.model.knowledgeCutoff": "知識の更新期限 {{cutoff}}",
   "composer.attachImage": "画像を添付…",
   "composer.attachImage.unsupported": "このモデルは画像に対応していません",
+  "composer.attachImage.compatibility": "{{model}} は画像に対応していません。画像を削除するか、画像対応モデルで新しいターンを開始してください。",
   "composer.action.send": "送信",
   "composer.action.stop": "停止",
   "composer.slash.heading": "コマンド",

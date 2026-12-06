@@ -75,6 +75,11 @@ export class SelectableModel {
     return this.inputModalities.includes(modality);
   }
 
+  rejectsInput(modality: string): boolean {
+    // A missing capability list leaves input support unknown.
+    return this.inputModalities.length > 0 && !this.acceptsInput(modality);
+  }
+
   acceptsReasoningLevel(level: string): boolean {
     return this.reasoning && this.reasoningLevels.includes(level);
   }

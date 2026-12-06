@@ -161,6 +161,7 @@
   "composer.model.knowledgeCutoff": "Connaissances jusqu’à {{cutoff}}",
   "composer.attachImage": "Joindre une image…",
   "composer.attachImage.unsupported": "Ce modèle n’accepte pas les images",
+  "composer.attachImage.compatibility": "{{model}} n’accepte pas les images. Retirez-les ou lancez un tour avec un modèle qui les accepte.",
   "composer.action.send": "Envoyer",
   "composer.action.stop": "Arrêter",
   "composer.slash.heading": "Commandes",
