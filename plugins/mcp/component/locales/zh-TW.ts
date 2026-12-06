@@ -37,9 +37,12 @@ export const zhTW: Record<string, string> = {
   "mcp.form.name.aria": "伺服器名稱",
   "mcp.form.transport.aria": "傳輸方式",
   "mcp.form.command.aria": "命令",
-  "mcp.form.args": "參數（JSON 陣列）",
-  "mcp.form.env": "環境變數（JSON 物件）",
-  "mcp.form.env.keep": "留空則保留已存的環境變數",
+  "mcp.form.args": "參數",
+  "mcp.form.args.add": "新增參數",
+  "mcp.form.args.value": "參數",
+  "mcp.form.env": "環境變數",
+  "mcp.form.env.add": "新增變數",
+  "mcp.form.env.invalid": "請為每個環境變數填寫不同的名稱。",
   "mcp.form.env.clear": "移除已儲存的環境變數",
   "mcp.form.env.targetChanged":
     "處理程序目標已變更，請輸入新的環境變數或移除已儲存的值。",
@@ -51,11 +54,16 @@ export const zhTW: Record<string, string> = {
   "mcp.form.auth.originChanged":
     "端點來源已變更，請輸入新的授權資訊或明確移除已儲存的值。",
   "mcp.form.auth.aria": "授權權杖",
-  "mcp.form.headers": "請求標頭（JSON 物件）",
-  "mcp.form.headers.keep": "留空則保留已存的標頭",
+  "mcp.form.headers": "請求標頭",
+  "mcp.form.headers.add": "新增標頭",
+  "mcp.form.headers.invalid": "請為每個請求標頭填寫不同的名稱。",
   "mcp.form.headers.clear": "移除已儲存的標頭",
   "mcp.form.headers.originChanged":
     "端點來源已變更，請輸入新的標頭或移除已儲存的值。",
+  "mcp.form.rows.name": "名稱",
+  "mcp.form.rows.value": "值",
+  "mcp.form.rows.remove": "移除此列",
+  "mcp.form.rows.replace": "替換已儲存的值",
   "mcp.form.timeout": "交握逾時（秒）",
   "mcp.form.timeout.none": "不限時",
   "mcp.form.timeout.invalid":
@@ -105,9 +113,6 @@ export const zhTW: Record<string, string> = {
   "command.reconcile": "核對原始命令",
   "command.confirmed": "原始結果已確認",
   "read.retained": "保留上次接受的讀取。",
-  "mcp.form.args.invalid": "請輸入由字串組成的 JSON 陣列；留空表示不傳參數。",
-  "mcp.form.env.invalid": "請輸入非空 JSON 物件，每個值必須是字串。",
-  "mcp.form.headers.invalid": "請輸入非空 JSON 物件，每個值必須是字串。",
   "mcp.import.unsupportedTransport":
     "伺服器「{{server}}」的「type」不受支援，請使用「stdio」或「streamableHttp」。",
   "mcp.import.headerConflict":

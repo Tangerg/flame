@@ -41,9 +41,12 @@ export const es: Record<string, string> = {
   "mcp.form.name.aria": "Nombre del servidor",
   "mcp.form.transport.aria": "Transporte",
   "mcp.form.command.aria": "Comando",
-  "mcp.form.args": "Argumentos (matriz JSON)",
-  "mcp.form.env": "Entorno (objeto JSON)",
-  "mcp.form.env.keep": "Déjalo en blanco para conservar el entorno guardado",
+  "mcp.form.args": "Argumentos",
+  "mcp.form.args.add": "Añadir argumento",
+  "mcp.form.args.value": "Argumento",
+  "mcp.form.env": "Variables de entorno",
+  "mcp.form.env.add": "Añadir variable",
+  "mcp.form.env.invalid": "Usa un nombre distinto para cada variable.",
   "mcp.form.env.clear": "Eliminar el entorno guardado",
   "mcp.form.env.targetChanged":
     "El destino del proceso cambió. Introduce un entorno nuevo o elimina los valores guardados.",
@@ -55,12 +58,17 @@ export const es: Record<string, string> = {
   "mcp.form.auth.originChanged":
     "El origen del endpoint cambió. Introduce una autorización nueva o elimina el valor guardado.",
   "mcp.form.auth.aria": "Token de autorización",
-  "mcp.form.headers": "Cabeceras (objeto JSON)",
-  "mcp.form.headers.keep":
-    "Déjalo en blanco para conservar las cabeceras guardadas",
+  "mcp.form.headers": "Cabeceras de solicitud",
+  "mcp.form.headers.add": "Añadir cabecera",
+  "mcp.form.headers.invalid":
+    "Usa un nombre distinto para cada cabecera de solicitud.",
   "mcp.form.headers.clear": "Eliminar las cabeceras guardadas",
   "mcp.form.headers.originChanged":
     "El origen del endpoint cambió. Introduce cabeceras nuevas o elimina los valores guardados.",
+  "mcp.form.rows.name": "Nombre",
+  "mcp.form.rows.value": "Valor",
+  "mcp.form.rows.remove": "Quitar fila",
+  "mcp.form.rows.replace": "Reemplazar valores guardados",
   "mcp.form.timeout": "Tiempo de espera de la negociación (segundos)",
   "mcp.form.timeout.none": "Sin límite",
   "mcp.form.timeout.invalid":
@@ -112,12 +120,6 @@ export const es: Record<string, string> = {
   "command.reconcile": "Conciliar el comando original",
   "command.confirmed": "Resultado original confirmado",
   "read.retained": "Se conserva la última lectura aceptada.",
-  "mcp.form.args.invalid":
-    "Introduce una matriz JSON de cadenas, o déjalo en blanco si no hay argumentos.",
-  "mcp.form.env.invalid":
-    "Introduce un objeto JSON no vacío con valores de tipo cadena.",
-  "mcp.form.headers.invalid":
-    "Introduce un objeto JSON no vacío con valores de tipo cadena.",
   "mcp.import.invalidName":
     "El nombre del servidor «{{server}}» no cumple las reglas de Runtime. Corrige la clave y vuelve a intentarlo.",
   "mcp.import.unsupportedTransport":

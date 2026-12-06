@@ -38,9 +38,12 @@ export const en: Record<string, string> = {
   "mcp.form.name.aria": "Server name",
   "mcp.form.transport.aria": "Transport",
   "mcp.form.command.aria": "Command",
-  "mcp.form.args": "Arguments (JSON array)",
-  "mcp.form.env": "Environment (JSON object)",
-  "mcp.form.env.keep": "Leave blank to keep the stored environment",
+  "mcp.form.args": "Arguments",
+  "mcp.form.args.add": "Add argument",
+  "mcp.form.args.value": "Argument",
+  "mcp.form.env": "Environment variables",
+  "mcp.form.env.add": "Add variable",
+  "mcp.form.env.invalid": "Use a different name for each variable.",
   "mcp.form.env.clear": "Remove stored environment",
   "mcp.form.env.targetChanged":
     "The process target changed. Enter a replacement environment or remove the stored values.",
@@ -52,11 +55,16 @@ export const en: Record<string, string> = {
   "mcp.form.auth.originChanged":
     "The endpoint origin changed. Enter new authorization or remove the stored value.",
   "mcp.form.auth.aria": "Authorization token",
-  "mcp.form.headers": "Headers (JSON object)",
-  "mcp.form.headers.keep": "Leave blank to keep the stored headers",
+  "mcp.form.headers": "Request headers",
+  "mcp.form.headers.add": "Add header",
+  "mcp.form.headers.invalid": "Use a different name for each request header.",
   "mcp.form.headers.clear": "Remove stored headers",
   "mcp.form.headers.originChanged":
     "The endpoint origin changed. Enter replacement headers or remove the stored values.",
+  "mcp.form.rows.name": "Name",
+  "mcp.form.rows.value": "Value",
+  "mcp.form.rows.remove": "Remove row",
+  "mcp.form.rows.replace": "Replace saved values",
   "mcp.form.timeout": "Handshake timeout (seconds)",
   "mcp.form.timeout.none": "No limit",
   "mcp.form.timeout.invalid":
@@ -100,11 +108,6 @@ export const en: Record<string, string> = {
   "command.reconcile": "Reconcile original command",
   "command.confirmed": "Original outcome confirmed",
   "read.retained": "The last accepted read is retained.",
-  "mcp.form.args.invalid":
-    "Enter a JSON array of strings, or leave blank for no arguments.",
-  "mcp.form.env.invalid": "Enter a non-empty JSON object with string values.",
-  "mcp.form.headers.invalid":
-    "Enter a non-empty JSON object with string values.",
   "mcp.import.unsupportedTransport":
     "Unsupported “type” for server “{{server}}”. Use “stdio” or “streamableHttp”.",
   "mcp.import.headerConflict":

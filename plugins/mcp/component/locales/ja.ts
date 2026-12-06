@@ -39,9 +39,12 @@ export const ja: Record<string, string> = {
   "mcp.form.name.aria": "サーバー名",
   "mcp.form.transport.aria": "トランスポート",
   "mcp.form.command.aria": "コマンド",
-  "mcp.form.args": "引数（JSON 配列）",
-  "mcp.form.env": "環境変数（JSON オブジェクト）",
-  "mcp.form.env.keep": "空欄のままにすると保存済みの環境変数を保持します",
+  "mcp.form.args": "引数",
+  "mcp.form.args.add": "引数を追加",
+  "mcp.form.args.value": "引数",
+  "mcp.form.env": "環境変数",
+  "mcp.form.env.add": "変数を追加",
+  "mcp.form.env.invalid": "環境変数ごとに異なる名前を入力してください。",
   "mcp.form.env.clear": "保存済みの環境変数を削除",
   "mcp.form.env.targetChanged":
     "プロセスの対象が変わりました。新しい環境変数を入力するか、保存済みの値を削除してください。",
@@ -53,11 +56,16 @@ export const ja: Record<string, string> = {
   "mcp.form.auth.originChanged":
     "エンドポイントのオリジンが変わりました。新しい認証情報を入力するか、保存済みの値を削除してください。",
   "mcp.form.auth.aria": "認証トークン",
-  "mcp.form.headers": "ヘッダー（JSON オブジェクト）",
-  "mcp.form.headers.keep": "空欄のままにすると保存済みのヘッダーを保持します",
+  "mcp.form.headers": "リクエストヘッダー",
+  "mcp.form.headers.add": "ヘッダーを追加",
+  "mcp.form.headers.invalid": "ヘッダーごとに異なる名前を入力してください。",
   "mcp.form.headers.clear": "保存済みのヘッダーを削除",
   "mcp.form.headers.originChanged":
     "エンドポイントのオリジンが変わりました。新しいヘッダーを入力するか、保存済みの値を削除してください。",
+  "mcp.form.rows.name": "名前",
+  "mcp.form.rows.value": "値",
+  "mcp.form.rows.remove": "行を削除",
+  "mcp.form.rows.replace": "保存済みの値を置き換え",
   "mcp.form.timeout": "ハンドシェイクのタイムアウト（秒）",
   "mcp.form.timeout.none": "無制限",
   "mcp.form.timeout.invalid":
@@ -85,7 +93,8 @@ export const ja: Record<string, string> = {
     "「mcpServers」の下にサーバーを 1 つ以上追加してください。",
   "mcp.tools.enabled": "有効",
   "mcp.tools.autoApprove": "自動承認",
-  "mcp.tools.enableToView": "サーバーを有効にすると、利用できるツールを確認できます。",
+  "mcp.tools.enableToView":
+    "サーバーを有効にすると、利用できるツールを確認できます。",
   "mcp.tools.empty": "このサーバーはツールを公開していません",
   "mcp.tools.enable.aria": "{{tool}} を有効化",
   "mcp.tools.autoApprove.aria": "{{tool}} を自動承認",
@@ -114,12 +123,6 @@ export const ja: Record<string, string> = {
   "command.reconcile": "元のコマンドを照合",
   "command.confirmed": "元の結果を確認済み",
   "read.retained": "最後に受け入れた読み取りを保持しています。",
-  "mcp.form.args.invalid":
-    "文字列の JSON 配列を入力してください。引数なしの場合は空欄にします。",
-  "mcp.form.env.invalid":
-    "値が文字列の空でない JSON オブジェクトを入力してください。",
-  "mcp.form.headers.invalid":
-    "値が文字列の空でない JSON オブジェクトを入力してください。",
   "mcp.import.unsupportedTransport":
     "サーバー「{{server}}」の「type」は未対応です。「stdio」か「streamableHttp」を使ってください。",
   "mcp.import.headerConflict":

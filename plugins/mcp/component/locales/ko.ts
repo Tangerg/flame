@@ -39,9 +39,12 @@ export const ko: Record<string, string> = {
   "mcp.form.name.aria": "서버 이름",
   "mcp.form.transport.aria": "전송 방식",
   "mcp.form.command.aria": "명령",
-  "mcp.form.args": "인자(JSON 배열)",
-  "mcp.form.env": "환경 변수(JSON 객체)",
-  "mcp.form.env.keep": "비워 두면 저장된 환경 변수를 유지합니다",
+  "mcp.form.args": "인수",
+  "mcp.form.args.add": "인수 추가",
+  "mcp.form.args.value": "인수",
+  "mcp.form.env": "환경 변수",
+  "mcp.form.env.add": "변수 추가",
+  "mcp.form.env.invalid": "환경 변수마다 다른 이름을 입력하세요.",
   "mcp.form.env.clear": "저장된 환경 변수 제거",
   "mcp.form.env.targetChanged":
     "프로세스 대상이 변경되었습니다. 새 환경 변수를 입력하거나 저장된 값을 제거하세요.",
@@ -53,11 +56,16 @@ export const ko: Record<string, string> = {
   "mcp.form.auth.originChanged":
     "엔드포인트 출처가 변경되었습니다. 새 인증 정보를 입력하거나 저장된 값을 제거하세요.",
   "mcp.form.auth.aria": "인증 토큰",
-  "mcp.form.headers": "헤더(JSON 객체)",
-  "mcp.form.headers.keep": "비워 두면 저장된 헤더를 유지합니다",
+  "mcp.form.headers": "요청 헤더",
+  "mcp.form.headers.add": "헤더 추가",
+  "mcp.form.headers.invalid": "요청 헤더마다 다른 이름을 입력하세요.",
   "mcp.form.headers.clear": "저장된 헤더 제거",
   "mcp.form.headers.originChanged":
     "엔드포인트 출처가 변경되었습니다. 새 헤더를 입력하거나 저장된 값을 제거하세요.",
+  "mcp.form.rows.name": "이름",
+  "mcp.form.rows.value": "값",
+  "mcp.form.rows.remove": "행 삭제",
+  "mcp.form.rows.replace": "저장된 값 교체",
   "mcp.form.timeout": "핸드셰이크 타임아웃(초)",
   "mcp.form.timeout.none": "제한 없음",
   "mcp.form.timeout.invalid":
@@ -71,7 +79,8 @@ export const ko: Record<string, string> = {
   "mcp.import.invalidJson": "올바른 JSON을 입력하세요.",
   "mcp.tools.enabled": "사용",
   "mcp.tools.autoApprove": "자동 승인",
-  "mcp.tools.enableToView": "서버를 사용 설정하면 제공되는 도구를 볼 수 있습니다.",
+  "mcp.tools.enableToView":
+    "서버를 사용 설정하면 제공되는 도구를 볼 수 있습니다.",
   "mcp.tools.empty": "이 서버는 도구를 제공하지 않습니다",
   "mcp.tools.enable.aria": "{{tool}} 사용",
   "mcp.tools.autoApprove.aria": "{{tool}} 자동 승인",
@@ -100,12 +109,6 @@ export const ko: Record<string, string> = {
   "command.reconcile": "원래 명령 대조",
   "command.confirmed": "원래 결과 확인됨",
   "read.retained": "마지막으로 수락된 읽기를 유지합니다.",
-  "mcp.form.args.invalid":
-    "문자열의 JSON 배열을 입력하세요. 인자가 없으면 비워 두세요.",
-  "mcp.form.env.invalid":
-    "값이 문자열인 비어 있지 않은 JSON 객체를 입력하세요.",
-  "mcp.form.headers.invalid":
-    "값이 문자열인 비어 있지 않은 JSON 객체를 입력하세요.",
   "mcp.import.invalidName":
     "서버 이름 “{{server}}”이(가) Runtime 이름 규칙에 맞지 않습니다. 키를 수정하고 다시 시도하세요.",
   "mcp.import.missingTransport":

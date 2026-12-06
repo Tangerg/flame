@@ -41,9 +41,12 @@ export const fr: Record<string, string> = {
   "mcp.form.name.aria": "Nom du serveur",
   "mcp.form.transport.aria": "Transport",
   "mcp.form.command.aria": "Commande",
-  "mcp.form.args": "Arguments (tableau JSON)",
-  "mcp.form.env": "Environnement (objet JSON)",
-  "mcp.form.env.keep": "Laissez vide pour conserver l’environnement enregistré",
+  "mcp.form.args": "Arguments",
+  "mcp.form.args.add": "Ajouter un argument",
+  "mcp.form.args.value": "Argument",
+  "mcp.form.env": "Variables d’environnement",
+  "mcp.form.env.add": "Ajouter une variable",
+  "mcp.form.env.invalid": "Utilisez un nom différent pour chaque variable.",
   "mcp.form.env.clear": "Supprimer l’environnement enregistré",
   "mcp.form.env.targetChanged":
     "La cible du processus a changé. Saisissez un nouvel environnement ou supprimez les valeurs enregistrées.",
@@ -55,12 +58,17 @@ export const fr: Record<string, string> = {
   "mcp.form.auth.originChanged":
     "L’origine du point de terminaison a changé. Saisissez une nouvelle autorisation ou supprimez la valeur enregistrée.",
   "mcp.form.auth.aria": "Jeton d’autorisation",
-  "mcp.form.headers": "En-têtes (objet JSON)",
-  "mcp.form.headers.keep":
-    "Laissez vide pour conserver les en-têtes enregistrés",
+  "mcp.form.headers": "En-têtes de requête",
+  "mcp.form.headers.add": "Ajouter un en-tête",
+  "mcp.form.headers.invalid":
+    "Utilisez un nom différent pour chaque en-tête de requête.",
   "mcp.form.headers.clear": "Supprimer les en-têtes enregistrés",
   "mcp.form.headers.originChanged":
     "L’origine du point de terminaison a changé. Saisissez de nouveaux en-têtes ou supprimez les valeurs enregistrées.",
+  "mcp.form.rows.name": "Nom",
+  "mcp.form.rows.value": "Valeur",
+  "mcp.form.rows.remove": "Retirer la ligne",
+  "mcp.form.rows.replace": "Remplacer les valeurs enregistrées",
   "mcp.form.timeout": "Délai de négociation (secondes)",
   "mcp.form.timeout.none": "Aucune limite",
   "mcp.form.timeout.invalid":
@@ -121,12 +129,6 @@ export const fr: Record<string, string> = {
   "command.reconcile": "Rapprocher la commande d’origine",
   "command.confirmed": "Résultat d’origine confirmé",
   "read.retained": "La dernière lecture acceptée est conservée.",
-  "mcp.form.args.invalid":
-    "Saisissez un tableau JSON de chaînes, ou laissez ce champ vide pour ne passer aucun argument.",
-  "mcp.form.env.invalid":
-    "Saisissez un objet JSON non vide dont les valeurs sont des chaînes.",
-  "mcp.form.headers.invalid":
-    "Saisissez un objet JSON non vide dont les valeurs sont des chaînes.",
   "mcp.import.unsupportedTransport":
     "Le « type » du serveur « {{server}} » n’est pas pris en charge. Utilisez « stdio » ou « streamableHttp ».",
   "mcp.import.headerConflict":

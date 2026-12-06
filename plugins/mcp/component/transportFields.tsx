@@ -1,15 +1,33 @@
-import { type RefObject } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from "react";
+import { Plus, X } from "@flame/icons/react";
 import * as token from "@flame/ui/tokens.stylex";
 import type { Translate } from "@flame/component-sdk";
 import {
+  Button,
   FormField,
   FormGroup,
   FormRow,
+  Icon,
+  IconButton,
   Switch,
   TextArea,
   TextField,
 } from "@flame/ui";
-import { MCPServerEdit, RetainedValue, type MCPServerFields } from "./draft";
+import {
+  CLEAR,
+  MCPServerEdit,
+  PRESERVE,
+  type ArgumentRow,
+  type MCPServerFields,
+  type PairRow,
+  type SecretEdit,
+} from "./draft";
 
 const split = {
   display: "flex",
@@ -18,21 +36,27 @@ const split = {
   gap: token.layout.contentGap,
 } as const;
 
-// Input examples are protocol values, not prose: they are written in the exact
-// JSON the draft parser accepts and stay identical in every locale.
-export const EXAMPLE = {
-  command: "npx",
-  args: JSON.stringify([
-    "-y",
-    "@modelcontextprotocol/server-filesystem",
-    "/path",
-  ]),
-  environment: JSON.stringify({ API_KEY: "…" }),
-  url: "https://example.com/mcp",
-  headers: JSON.stringify({ "X-API-Key": "…" }),
+const entry = {
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr) auto",
+  gap: token.space.s2,
+  alignItems: "start",
+} as const;
+
+const pair = {
+  ...entry,
+  gridTemplateColumns: "minmax(0, 2fr) minmax(0, 3fr)",
 };
 
-// Credentials, commands and JSON are typed literally, never corrected.
+const entryHeight = "max(var(--control-height-sm), var(--control-target-min))";
+
+const entryArea = {
+  minHeight: entryHeight,
+  lineHeight: token.leading.tight,
+  paddingBlock: `max(0px, calc((${entryHeight} - 1lh) / 2 - ${token.edge.control}))`,
+  resize: "none",
+} as const;
+
 export const LITERAL_INPUT = {
   autoCapitalize: "none",
   autoCorrect: "off",
@@ -62,25 +86,230 @@ function FieldWarning({ message }: { message: string }) {
 
 function ClearStoredSecret({
   label,
-  value,
+  clear,
   disabled,
   onChange,
 }: {
   label: string;
-  value: RetainedValue;
+  clear: boolean;
   disabled: boolean;
-  onChange(value: RetainedValue): void;
+  onChange(clear: boolean): void;
 }) {
   return (
     <div style={split}>
       <span>{label}</span>
       <Switch
-        checked={value.disposition === "clear"}
-        onCheckedChange={(clear) => onChange(value.cleared(clear))}
+        checked={clear}
+        onCheckedChange={onChange}
         ariaLabel={label}
         disabled={disabled}
       />
     </div>
+  );
+}
+
+function EditableRows<Row extends ArgumentRow>({
+  rows,
+  busy,
+  addLabel,
+  removeLabel,
+  newRow,
+  onChange,
+  fields,
+}: {
+  rows: readonly Row[];
+  busy: boolean;
+  addLabel: string;
+  removeLabel: string;
+  newRow(id: number): Row;
+  onChange(rows: readonly Row[]): void;
+  fields(row: Row, update: (row: Row) => void): ReactNode;
+}) {
+  const container = useRef<HTMLDivElement>(null);
+  const add = useRef<HTMLButtonElement>(null);
+  const nextFocus = useRef<number | "add" | undefined>(undefined);
+
+  useLayoutEffect(() => {
+    const target = nextFocus.current;
+    nextFocus.current = undefined;
+    if (target === undefined) return;
+    if (target === "add") {
+      add.current?.focus();
+      return;
+    }
+    container.current
+      ?.querySelector<HTMLElement>(
+        `[data-entry="${target}"] :is(input, textarea)`,
+      )
+      ?.focus();
+  }, [rows]);
+
+  return (
+    <div
+      ref={container}
+      style={{ display: "grid", gap: token.layout.labelGap, minWidth: 0 }}
+    >
+      {rows.map((row, index) => (
+        <div key={row.id} data-entry={row.id} style={entry}>
+          {fields(row, (value) =>
+            onChange(
+              rows.map((entry) => (entry.id === row.id ? value : entry)),
+            ),
+          )}
+          <IconButton
+            icon={X}
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            aria-label={removeLabel}
+            onClick={() => {
+              nextFocus.current =
+                rows[index + 1]?.id ?? rows[index - 1]?.id ?? "add";
+              onChange(rows.filter((entry) => entry.id !== row.id));
+            }}
+          />
+        </div>
+      ))}
+      <div>
+        <Button
+          ref={add}
+          variant="ghost"
+          size="sm"
+          disabled={busy}
+          onClick={() => {
+            const id = (rows.at(-1)?.id ?? -1) + 1;
+            nextFocus.current = id;
+            onChange([...rows, newRow(id)]);
+          }}
+        >
+          <Icon glyph={Plus} size="sm" />
+          {addLabel}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function CredentialRows({
+  t,
+  edit,
+  field,
+  busy,
+  stored,
+  onChange,
+}: {
+  t: Translate;
+  edit: MCPServerEdit;
+  field: "environment" | "headers";
+  busy: boolean;
+  stored: boolean;
+  onChange(value: SecretEdit<readonly PairRow[]>): void;
+}) {
+  const id = useId();
+  const isHeader = field === "headers";
+  const key = isHeader ? "mcp.form.headers" : "mcp.form.env";
+  const draft = edit.fields[field];
+  const rows = draft.disposition === "replace" ? draft.value : [];
+  const clear = draft.disposition === "clear";
+  const invalid =
+    edit.hasInvalidPairs(field) &&
+    rows.some(({ name, value }) => name || value);
+  const mustReplace = isHeader
+    ? edit.headersNeedDisposition
+    : edit.environmentNeedsDisposition;
+
+  return (
+    <FormGroup
+      label={t(key)}
+      aria-invalid={invalid || undefined}
+      aria-describedby={invalid ? id : undefined}
+    >
+      {!clear && (
+        <EditableRows
+          rows={rows}
+          busy={busy}
+          addLabel={t(
+            stored && draft.disposition === "preserve"
+              ? "mcp.form.rows.replace"
+              : `${key}.add`,
+          )}
+          removeLabel={t("mcp.form.rows.remove")}
+          newRow={(id) => ({ id, name: "", value: "" })}
+          onChange={(value) =>
+            onChange(
+              value.length ? { disposition: "replace", value } : PRESERVE,
+            )
+          }
+          fields={(row, update) => (
+            <div style={pair}>
+              <TextField
+                font="mono"
+                size="sm"
+                required
+                aria-label={t("mcp.form.rows.name")}
+                placeholder={t("mcp.form.rows.name")}
+                {...LITERAL_INPUT}
+                value={row.name}
+                pending={busy}
+                onChange={(event) =>
+                  update({ ...row, name: event.currentTarget.value })
+                }
+              />
+              {isHeader ? (
+                <TextField
+                  font="mono"
+                  size="sm"
+                  type="password"
+                  aria-label={t("mcp.form.rows.value")}
+                  placeholder={t("mcp.form.rows.value")}
+                  autoComplete="off"
+                  {...LITERAL_INPUT}
+                  value={row.value}
+                  pending={busy}
+                  onChange={(event) =>
+                    update({ ...row, value: event.currentTarget.value })
+                  }
+                />
+              ) : (
+                <TextArea
+                  font="mono"
+                  size="sm"
+                  rows={1}
+                  autosize
+                  style={entryArea}
+                  aria-label={t("mcp.form.rows.value")}
+                  placeholder={t("mcp.form.rows.value")}
+                  {...LITERAL_INPUT}
+                  value={row.value}
+                  pending={busy}
+                  onChange={(event) =>
+                    update({ ...row, value: event.currentTarget.value })
+                  }
+                />
+              )}
+            </div>
+          )}
+        />
+      )}
+      <FieldIssue id={id} shown={invalid} message={t(`${key}.invalid`)} />
+      {stored && (
+        <ClearStoredSecret
+          label={t(`${key}.clear`)}
+          clear={clear}
+          disabled={busy}
+          onChange={(checked) => onChange(checked ? CLEAR : PRESERVE)}
+        />
+      )}
+      {mustReplace && (
+        <FieldWarning
+          message={t(
+            isHeader
+              ? "mcp.form.headers.originChanged"
+              : "mcp.form.env.targetChanged",
+          )}
+        />
+      )}
+    </FormGroup>
   );
 }
 
@@ -89,7 +318,6 @@ export interface TransportFieldsProps {
   edit: MCPServerEdit;
   busy: boolean;
   firstField: RefObject<HTMLInputElement | null> | undefined;
-  jsonErrorId: string;
   updateDraft<K extends keyof MCPServerFields>(
     key: K,
     value: MCPServerFields[K],
@@ -101,109 +329,72 @@ export function StdioFields({
   edit,
   busy,
   firstField,
-  jsonErrorId,
   environmentStored,
   updateDraft,
 }: TransportFieldsProps & { environmentStored: boolean }) {
   const draft = edit.fields;
   return (
     <>
-      <FormField label={t("mcp.form.command.aria")}>
-        <TextField
-          ref={firstField}
-          font="mono"
-          type="text"
-          required
-          aria-label={t("mcp.form.command.aria")}
-          {...LITERAL_INPUT}
-          pending={busy}
-          value={draft.command}
-          onChange={(e) => updateDraft("command", e.target.value)}
-          placeholder={EXAMPLE.command}
-        />
-      </FormField>
       <FormRow>
-        <FormField label={t("mcp.form.args")}>
-          <TextArea
+        <FormField label={t("mcp.form.command.aria")}>
+          <TextField
+            ref={firstField}
             font="mono"
-            rows={3}
-            autosize
-            aria-label={t("mcp.form.args")}
+            type="text"
+            required
+            aria-label={t("mcp.form.command.aria")}
             {...LITERAL_INPUT}
             pending={busy}
-            value={draft.args}
-            invalid={edit.jsonIssue === "args"}
-            aria-describedby={
-              edit.jsonIssue === "args" ? jsonErrorId : undefined
-            }
-            onChange={(event) => updateDraft("args", event.target.value)}
-            placeholder={EXAMPLE.args}
-          />
-          <FieldIssue
-            id={jsonErrorId}
-
-            shown={edit.jsonIssue === "args"}
-
-            message={t("mcp.form.args.invalid")}
+            value={draft.command}
+            onChange={(e) => updateDraft("command", e.target.value)}
           />
         </FormField>
-        <FormGroup label={t("mcp.form.env")}>
-          <TextArea
+        <FormField label={t("mcp.form.dir.aria")}>
+          <TextField
             font="mono"
-            rows={3}
-            autosize
-            aria-label={t("mcp.form.env")}
+            type="text"
+            aria-label={t("mcp.form.dir.aria")}
             {...LITERAL_INPUT}
             pending={busy}
-            value={draft.environment.text}
-            invalid={edit.jsonIssue === "environment"}
-            aria-describedby={
-              edit.jsonIssue === "environment" ? jsonErrorId : undefined
-            }
-            onChange={(event) =>
-              updateDraft(
-                "environment",
-                draft.environment.edited(event.target.value),
-              )
-            }
-            placeholder={
-              environmentStored ? t("mcp.form.env.keep") : EXAMPLE.environment
-            }
+            value={draft.dir}
+            onChange={(e) => updateDraft("dir", e.target.value)}
           />
-          <FieldIssue
-            id={jsonErrorId}
-
-            shown={edit.jsonIssue === "environment"}
-
-            message={t("mcp.form.env.invalid")}
-          />
-          {environmentStored && (
-            <ClearStoredSecret
-              label={t("mcp.form.env.clear")}
-
-              value={draft.environment}
-
-              disabled={busy}
-
-              onChange={(value) => updateDraft("environment", value)}
+        </FormField>
+      </FormRow>
+      <FormGroup label={t("mcp.form.args")}>
+        <EditableRows
+          rows={draft.args}
+          busy={busy}
+          addLabel={t("mcp.form.args.add")}
+          removeLabel={t("mcp.form.rows.remove")}
+          newRow={(id) => ({ id, value: "" })}
+          onChange={(value) => updateDraft("args", value)}
+          fields={(row, update) => (
+            <TextArea
+              font="mono"
+              size="sm"
+              rows={1}
+              autosize
+              style={entryArea}
+              aria-label={t("mcp.form.args.value")}
+              {...LITERAL_INPUT}
+              value={row.value}
+              pending={busy}
+              onChange={(event) =>
+                update({ ...row, value: event.currentTarget.value })
+              }
             />
           )}
-          {edit.environmentNeedsDisposition && (
-            <FieldWarning message={t("mcp.form.env.targetChanged")} />
-          )}
-        </FormGroup>
-      </FormRow>
-      <FormField label={t("mcp.form.dir.aria")}>
-        <TextField
-          font="mono"
-          type="text"
-          aria-label={t("mcp.form.dir.aria")}
-          {...LITERAL_INPUT}
-          pending={busy}
-          value={draft.dir}
-          onChange={(e) => updateDraft("dir", e.target.value)}
         />
-      </FormField>
+      </FormGroup>
+      <CredentialRows
+        t={t}
+        edit={edit}
+        field="environment"
+        busy={busy}
+        stored={environmentStored}
+        onChange={(value) => updateDraft("environment", value)}
+      />
     </>
   );
 }
@@ -213,7 +404,6 @@ export function HttpFields({
   edit,
   busy,
   firstField,
-  jsonErrorId,
   authorizationStored,
   headersStored,
   updateDraft,
@@ -222,6 +412,7 @@ export function HttpFields({
   headersStored: boolean;
 }) {
   const draft = edit.fields;
+  const authorization = draft.authorization;
   return (
     <>
       <FormField label={t("mcp.form.url.aria")}>
@@ -235,7 +426,6 @@ export function HttpFields({
           pending={busy}
           value={draft.url}
           onChange={(e) => updateDraft("url", e.target.value)}
-          placeholder={EXAMPLE.url}
         />
       </FormField>
       <FormField label={t("mcp.form.auth.aria")}>
@@ -243,77 +433,46 @@ export function HttpFields({
           type="password"
           aria-label={t("mcp.form.auth.aria")}
           {...LITERAL_INPUT}
+          autoComplete="off"
           pending={busy}
-          value={draft.authorization.text}
-          onChange={(e) =>
+          value={
+            authorization.disposition === "replace" ? authorization.value : ""
+          }
+          onChange={(event) => {
+            const value = event.currentTarget.value;
             updateDraft(
               "authorization",
-              draft.authorization.edited(e.target.value),
-            )
-          }
-          placeholder={
+              value.trim() ? { disposition: "replace", value } : PRESERVE,
+            );
+          }}
+          placeholder={t(
             authorizationStored
-              ? t("mcp.form.auth.keep")
-              : t("mcp.form.auth.placeholder")
-          }
+              ? "mcp.form.auth.keep"
+              : "mcp.form.auth.placeholder",
+          )}
         />
       </FormField>
       {authorizationStored && (
         <ClearStoredSecret
           label={t("mcp.form.auth.clear")}
-
-          value={draft.authorization}
-
+          clear={authorization.disposition === "clear"}
           disabled={busy}
-
-          onChange={(value) => updateDraft("authorization", value)}
+          onChange={(clear) =>
+            updateDraft("authorization", clear ? CLEAR : PRESERVE)
+          }
         />
       )}
       {edit.authorizationNeedsDisposition && (
         <FieldWarning message={t("mcp.form.auth.originChanged")} />
       )}
-      <FormField label={t("mcp.form.headers")}>
-        <TextArea
-          font="mono"
-          rows={3}
-          autosize
-          aria-label={t("mcp.form.headers")}
-          {...LITERAL_INPUT}
-          pending={busy}
-          value={draft.headers.text}
-          invalid={edit.jsonIssue === "headers"}
-          aria-describedby={
-            edit.jsonIssue === "headers" ? jsonErrorId : undefined
-          }
-          onChange={(event) =>
-            updateDraft("headers", draft.headers.edited(event.target.value))
-          }
-          placeholder={
-            headersStored ? t("mcp.form.headers.keep") : EXAMPLE.headers
-          }
-        />
-        <FieldIssue
-          id={jsonErrorId}
-
-          shown={edit.jsonIssue === "headers"}
-
-          message={t("mcp.form.headers.invalid")}
-        />
-      </FormField>
-      {headersStored && (
-        <ClearStoredSecret
-          label={t("mcp.form.headers.clear")}
-
-          value={draft.headers}
-
-          disabled={busy}
-
-          onChange={(value) => updateDraft("headers", value)}
-        />
-      )}
-      {edit.headersNeedDisposition && (
-        <FieldWarning message={t("mcp.form.headers.originChanged")} />
-      )}
+      <CredentialRows
+        t={t}
+        edit={edit}
+        field="headers"
+        busy={busy}
+        stored={headersStored}
+        onChange={(value) => updateDraft("headers", value)}
+      />
     </>
   );
 }

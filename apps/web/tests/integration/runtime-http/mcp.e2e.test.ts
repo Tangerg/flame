@@ -1,7 +1,7 @@
 import { parseMcpImport } from "../../../../../plugins/mcp/component/import";
 import { candidate as mcpCandidate, directoryTarget, serverKey, serverSettings } from "../../../../../plugins/mcp/component/model";
 import { IMPORT, MCPSettings, editorKey } from "../../../../../plugins/mcp/component/settings";
-import { MCPServerEdit } from "../../../../../plugins/mcp/component/draft";
+import { CLEAR, MCPServerEdit } from "../../../../../plugins/mcp/component/draft";
 import { createServer as createHttpServer } from "node:http";
 import { describe, expect, it } from "vitest";
 import { RpcError, asSessionId, type FlameClient } from "@flame/runtime-client";
@@ -102,6 +102,59 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: MCP", () => {
       } finally {
         await other.close();
       }
+    }
+  }, 30_000);
+
+  it("keeps argument boundaries and changes saved environment values explicitly", async () => {
+    const name = "http-e2e-configuration-rows";
+    const client = fixture.client;
+    const lifetime = new AbortController();
+    const context = settingsContext(client, lifetime.signal);
+    const settings = new MCPSettings({ ...context, runtimeIdentity: client });
+    const readServer = async () => {
+      const { data } = await client.mcp.list();
+      const server = data.find(({ id }) => id.origin.type === "user" && id.name === name);
+      if (!server) throw new Error(`Missing MCP server ${name}`);
+      return serverSettings(server);
+    };
+
+    try {
+      await client.mcp.create({
+        name,
+        enabled: false,
+        handshakeSeconds: 0,
+        connection: {
+          type: "stdio",
+          command: "runtime-http-e2e-mcp",
+          args: ["first value"],
+          env: { type: "set", value: { OLD_NAME: "saved value" } },
+        },
+      });
+
+      const descriptionOnly = MCPServerEdit.of(await readServer()).with("description", "Updated");
+      await expect(settings.save(context, descriptionOnly)).resolves.toBe(true);
+      expect(Object.keys((await readServer()).envMasked ?? {})).toEqual(["OLD_NAME"]);
+
+      const argv = ["with spaces", "", "--flag"];
+      const changed = MCPServerEdit.of(await readServer()).with(
+        "args", argv.map((value, id) => ({ id, value })),
+      );
+      expect(changed.isValid).toBe(false);
+      const replacement = changed.with("environment", {
+        disposition: "replace",
+        value: [{ id: 0, name: "NEW_NAME", value: "new value" }],
+      });
+      await expect(settings.save(context, replacement)).resolves.toBe(true);
+      const saved = await readServer();
+      expect(saved.args).toEqual(argv);
+      expect(Object.keys(saved.envMasked ?? {})).toEqual(["NEW_NAME"]);
+
+      const cleared = MCPServerEdit.of(saved).with("environment", CLEAR);
+      await expect(settings.save(context, cleared)).resolves.toBe(true);
+      expect(Object.keys((await readServer()).envMasked ?? {})).toEqual([]);
+    } finally {
+      lifetime.abort();
+      await deleteUserMCPServers(client, name);
     }
   }, 30_000);
 

@@ -56,7 +56,6 @@ function ServerTransportFields({
   edit,
   busy,
   firstField,
-  jsonErrorId,
   stored,
   updateDraft,
 }: TransportFieldsProps & { stored: ReturnType<typeof storedSecrets> }) {
@@ -67,7 +66,6 @@ function ServerTransportFields({
         edit={edit}
         busy={busy}
         firstField={firstField}
-        jsonErrorId={jsonErrorId}
         environmentStored={stored.environment}
         updateDraft={updateDraft}
       />
@@ -78,7 +76,6 @@ function ServerTransportFields({
       edit={edit}
       busy={busy}
       firstField={firstField}
-      jsonErrorId={jsonErrorId}
       authorizationStored={stored.authorization}
       headersStored={stored.headers}
       updateDraft={updateDraft}
@@ -131,7 +128,6 @@ export function ServerForm({
   const blocked = busy && !saving;
   const probing = state.probing.has(key);
   const writeBlocked = blocked || probing;
-  const jsonErrorId = useId();
   const [deleteTarget, setDeleteTarget] = useState<MCPDirectoryTarget>();
   const cancel = () => {
     settings.discardDraft(context, key);
@@ -203,7 +199,6 @@ export function ServerForm({
         edit={edit}
         busy={busy}
         firstField={isEdit ? firstField : undefined}
-        jsonErrorId={jsonErrorId}
         stored={storedSecrets(edit.original)}
         updateDraft={updateDraft}
       />

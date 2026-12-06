@@ -1,4 +1,7 @@
-import type { MCPTransport, UpdateMCPServerRequest } from "@flame/runtime-client/wire";
+import type {
+  MCPTransport,
+  UpdateMCPServerRequest,
+} from "@flame/runtime-client/wire";
 import {
   directoryTarget,
   updateRequest,
@@ -9,71 +12,38 @@ import {
   type MCPServerInput,
   type MCPServerUpdateInput,
 } from "./input";
-import { parseJSON } from "@frame/sdk/json";
-import { validateWire } from "@flame/runtime-client/validation";
 import { positiveHandshakeSeconds } from "./timeout";
-export class RetainedValue {
-  private static readonly PRESERVED = new RetainedValue({
-    disposition: "preserve",
-  });
 
-  private constructor(
-    private readonly state:
-      | { readonly disposition: "preserve" }
-      | { readonly disposition: "replace"; readonly text: string }
-      | { readonly disposition: "clear" },
-  ) {}
-
-  static preserved(): RetainedValue {
-    return RetainedValue.PRESERVED;
-  }
-
-  get disposition(): "preserve" | "replace" | "clear" {
-    return this.state.disposition;
-  }
-
-  get text(): string {
-    return this.state.disposition === "replace" ? this.state.text : "";
-  }
-
-  edited(text: string): RetainedValue {
-    return text.trim()
-      ? new RetainedValue({ disposition: "replace", text })
-      : RetainedValue.PRESERVED;
-  }
-
-  cleared(clear: boolean): RetainedValue {
-    return clear
-      ? new RetainedValue({ disposition: "clear" })
-      : RetainedValue.PRESERVED;
-  }
-
-  submittedText(): string | null | undefined {
-    if (this.state.disposition === "clear") return null;
-    if (this.state.disposition === "preserve") return undefined;
-    return this.state.text;
-  }
-
-  submittedPairs(
-    parse: (text: string) => Record<string, string>,
-  ): Record<string, string> | null | undefined {
-    if (this.state.disposition === "clear") return null;
-    if (this.state.disposition === "preserve") return undefined;
-    return parse(this.state.text);
-  }
+export interface ArgumentRow {
+  id: number;
+  value: string;
 }
+
+export interface PairRow extends ArgumentRow {
+  name: string;
+}
+
+export type SecretEdit<T> =
+  | { readonly disposition: "preserve" }
+  | { readonly disposition: "replace"; readonly value: T }
+  | { readonly disposition: "clear" };
+
+export const PRESERVE = { disposition: "preserve" } as const;
+export const CLEAR = { disposition: "clear" } as const;
+
+type PairField = "environment" | "headers";
 
 export interface MCPServerFields {
   name: string;
   transport: MCPTransport;
   description: string;
   command: string;
-  args: string;
-  environment: RetainedValue;
+  args: readonly ArgumentRow[];
+  environment: SecretEdit<readonly PairRow[]>;
   dir: string;
   url: string;
-  authorization: RetainedValue;
-  headers: RetainedValue;
+  authorization: SecretEdit<string>;
+  headers: SecretEdit<readonly PairRow[]>;
   timeoutSec: string;
 }
 
@@ -90,12 +60,12 @@ export class MCPServerEdit {
         transport: server?.type ?? "stdio",
         description: server?.description ?? "",
         command: server?.command ?? "",
-        args: server ? JSON.stringify(server.args ?? [], null, 2) : "",
-        environment: RetainedValue.preserved(),
+        args: (server?.args ?? []).map((value, id) => ({ id, value })),
+        environment: PRESERVE,
         dir: server?.dir ?? "",
         url: server?.url ?? "",
-        authorization: RetainedValue.preserved(),
-        headers: RetainedValue.preserved(),
+        authorization: PRESERVE,
+        headers: PRESERVE,
         timeoutSec: server?.handshakeSeconds
           ? String(server.handshakeSeconds)
           : "",
@@ -120,7 +90,9 @@ export class MCPServerEdit {
     return (
       name.trim() !== "" &&
       (transport === "stdio" ? command !== "" : url.trim() !== "") &&
-      this.jsonIssue === undefined &&
+      !this.hasInvalidPairs(
+        transport === "stdio" ? "environment" : "headers",
+      ) &&
       !this.authorizationNeedsDisposition &&
       !this.headersNeedDisposition &&
       !this.environmentNeedsDisposition &&
@@ -129,7 +101,6 @@ export class MCPServerEdit {
   }
 
   get environmentNeedsDisposition(): boolean {
-    if (this.jsonIssue === "args") return false;
     return (
       this.fields.transport === "stdio" &&
       this.fields.environment.disposition === "preserve" &&
@@ -210,108 +181,69 @@ export class MCPServerEdit {
 
   private connectionInput(): MCPConnectionInput {
     const f = this.fields;
-    const json = this.jsonFields();
     if (f.transport === "stdio") {
       return {
         transport: f.transport,
         command: f.command,
-        args: json.args,
-        env: json.env,
+        args: f.args.map(({ value }) => value),
+        env: this.submitPairs("environment"),
         dir: f.dir || undefined,
       };
     }
     return {
       transport: f.transport,
       url: f.url.trim() || undefined,
-      authorization: f.authorization.submittedText(),
-      headers: json.headers,
+      authorization: secretValue(f.authorization),
+      headers: this.submitPairs("headers"),
     };
   }
 
   get handshakeSeconds(): number | undefined {
     const text = this.fields.timeoutSec.trim();
     if (text === "") return 0;
-    return /^\d+$/.test(text) ? positiveHandshakeSeconds(Number(text)) : undefined;
+    return /^\d+$/.test(text)
+      ? positiveHandshakeSeconds(Number(text))
+      : undefined;
   }
 
   private sameStdioTarget(server: MCPServerSettings): boolean {
-    const args = argumentsFrom(this.fields.args);
+    const args = this.fields.args;
     const storedArgs = server.args ?? [];
     return (
       server.command === this.fields.command &&
       storedArgs.length === args.length &&
-      storedArgs.every((value, index) => value === args[index]) &&
+      storedArgs.every((value, index) => value === args[index]?.value) &&
       (server.dir ?? "") === this.fields.dir
     );
   }
 
-  get jsonIssue(): JSONField | undefined {
-    try {
-      this.jsonFields();
-      return undefined;
-    } catch (error) {
-      if (error instanceof MCPFieldJSONError) return error.field;
-      throw error;
+  hasInvalidPairs(field: PairField): boolean {
+    const value = this.fields[field];
+    if (value.disposition !== "replace") return false;
+    const names = new Set<string>();
+    for (const { name } of value.value) {
+      const key = field === "headers" ? name.toLowerCase() : name;
+      if (key === "" || names.has(key)) return true;
+      names.add(key);
     }
+    return names.size === 0;
   }
 
-  private jsonFields(): Pick<MCPServerInput, "args" | "env" | "headers"> {
-    const f = this.fields;
-    return f.transport === "stdio"
-      ? {
-          args: argumentsFrom(f.args),
-          env: f.environment.submittedPairs((text) =>
-            stringMapFrom(text, "environment"),
-          ),
-        }
-      : {
-          headers: f.headers.submittedPairs((text) =>
-            stringMapFrom(text, "headers"),
-          ),
-        };
+  private submitPairs(
+    field: PairField,
+  ): Record<string, string> | null | undefined {
+    const rows = secretValue(this.fields[field]);
+    if (rows === undefined || rows === null) return rows;
+    if (this.hasInvalidPairs(field))
+      throw new Error("MCP entries need distinct names");
+    return Object.fromEntries(rows.map(({ name, value }) => [name, value]));
   }
 }
 
-type JSONField = "args" | "environment" | "headers";
-
-class MCPFieldJSONError extends Error {
-  constructor(readonly field: JSONField) {
-    super("mcp_form_json_invalid");
-  }
-}
-
-function fieldJSON(source: string, field: JSONField): unknown {
-  try {
-    return parseJSON(source);
-  } catch (error) {
-    if (error instanceof SyntaxError) throw new MCPFieldJSONError(field);
-    throw error;
-  }
-}
-
-function argumentsFrom(source: string): string[] {
-  if (source.trim() === "") return [];
-  const value = fieldJSON(source, "args");
-  if (
-    !Array.isArray(value) ||
-    !value.every((argument) => typeof argument === "string")
-  ) {
-    throw new MCPFieldJSONError("args");
-  }
-  return value;
-}
-
-function stringMapFrom(
-  source: string,
-  field: "environment" | "headers",
-): Record<string, string> {
-  const value = fieldJSON(source, field);
-  const type =
-    field === "environment" ? "MCPEnvironmentChange" : "MCPHeadersChange";
-  if (validateWire(type, { type: "set", value }, "request").length > 0) {
-    throw new MCPFieldJSONError(field);
-  }
-  return value as Record<string, string>;
+function secretValue<T>(edit: SecretEdit<T>): T | null | undefined {
+  if (edit.disposition === "clear") return null;
+  if (edit.disposition === "replace") return edit.value;
+  return undefined;
 }
 
 function sameHTTPOrigin(left: string | undefined, right: string): boolean {

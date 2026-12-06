@@ -35,9 +35,12 @@ export const zh: Record<string, string> = {
   "mcp.form.name.aria": "服务器名称",
   "mcp.form.transport.aria": "传输方式",
   "mcp.form.command.aria": "命令",
-  "mcp.form.args": "参数（JSON 数组）",
-  "mcp.form.env": "环境变量（JSON 对象）",
-  "mcp.form.env.keep": "留空以保留已存环境变量",
+  "mcp.form.args": "参数",
+  "mcp.form.args.add": "添加参数",
+  "mcp.form.args.value": "参数",
+  "mcp.form.env": "环境变量",
+  "mcp.form.env.add": "添加变量",
+  "mcp.form.env.invalid": "请为每个环境变量填写不同的名称。",
   "mcp.form.env.clear": "移除已保存的环境变量",
   "mcp.form.env.targetChanged":
     "进程目标已改变，请输入新的环境变量或明确移除已保存的值。",
@@ -49,11 +52,16 @@ export const zh: Record<string, string> = {
   "mcp.form.auth.originChanged":
     "端点来源已改变，请输入新的授权信息或明确移除已保存的值。",
   "mcp.form.auth.aria": "授权令牌",
-  "mcp.form.headers": "请求头（JSON 对象）",
-  "mcp.form.headers.keep": "留空以保留已存请求头",
+  "mcp.form.headers": "请求头",
+  "mcp.form.headers.add": "添加请求头",
+  "mcp.form.headers.invalid": "请为每个请求头填写不同的名称。",
   "mcp.form.headers.clear": "移除已保存的请求头",
   "mcp.form.headers.originChanged":
     "端点来源已改变，请输入新的请求头或明确移除已保存的值。",
+  "mcp.form.rows.name": "名称",
+  "mcp.form.rows.value": "值",
+  "mcp.form.rows.remove": "删除此行",
+  "mcp.form.rows.replace": "替换已保存的值",
   "mcp.form.timeout": "握手超时（秒）",
   "mcp.form.timeout.none": "不限时",
   "mcp.form.timeout.invalid":
@@ -105,9 +113,6 @@ export const zh: Record<string, string> = {
   "command.reconcile": "核对原始命令",
   "command.confirmed": "原始结果已确认",
   "read.retained": "保留上次接受的读取。",
-  "mcp.form.args.invalid": "请输入由字符串组成的 JSON 数组；留空表示不传参数。",
-  "mcp.form.env.invalid": "请输入非空 JSON 对象，每个值必须是字符串。",
-  "mcp.form.headers.invalid": "请输入非空 JSON 对象，每个值必须是字符串。",
   "mcp.import.unsupportedTransport":
     "服务器“{{server}}”的“type”不受支持，请使用“stdio”或“streamableHttp”。",
   "mcp.import.headerConflict":

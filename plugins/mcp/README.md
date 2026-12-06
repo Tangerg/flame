@@ -52,12 +52,12 @@ A tool's description and its name-conflict notice share the row's one valid
 paragraph; the notice is a block-level phrasing element on its own line rather
 than a nested paragraph.
 
-The editor's inline JSON fields, Arguments and Environment for stdio and Headers
-for HTTP, keep a three-row minimum and grow or shrink with their wrapped content
-in normal page flow through the shared `TextArea autosize` owner, rather than
-scrolling inside a fixed three-row box. The JSON import dialog keeps its own
-bounded editor: ten rows at large window sizes, capped by its grid area in a
-short or zoomed window. It is a direct child of the shared dialog body; the
+Arguments are ordered entries. Environment variables and HTTP request headers
+use name/value rows. Editing these maps replaces the saved values as a set.
+Leaving the saved values in place keeps them masked, and their removal is explicit.
+
+The JSON import dialog keeps its own bounded editor: ten rows at large window
+sizes, capped by its grid area in a short or zoomed window. It is a direct child of the shared dialog body; the
 dialog title supplies the visible task and the textarea retains its accessible
 configuration name. A one-line padded minimum keeps editing possible when the
 body is shorter. The textarea keeps native internal scrolling and vertical

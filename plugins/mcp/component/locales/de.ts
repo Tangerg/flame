@@ -40,10 +40,12 @@ export const de: Record<string, string> = {
   "mcp.form.name.aria": "Servername",
   "mcp.form.transport.aria": "Transport",
   "mcp.form.command.aria": "Befehl",
-  "mcp.form.args": "Argumente (JSON-Array)",
-  "mcp.form.env": "Umgebung (JSON-Objekt)",
-  "mcp.form.env.keep":
-    "Leer lassen, um die gespeicherte Umgebung beizubehalten",
+  "mcp.form.args": "Argumente",
+  "mcp.form.args.add": "Argument hinzufügen",
+  "mcp.form.args.value": "Argument",
+  "mcp.form.env": "Umgebungsvariablen",
+  "mcp.form.env.add": "Variable hinzufügen",
+  "mcp.form.env.invalid": "Verwende für jede Variable einen anderen Namen.",
   "mcp.form.env.clear": "Gespeicherte Umgebung entfernen",
   "mcp.form.env.targetChanged":
     "Das Prozessziel hat sich geändert. Eine neue Umgebung eingeben oder die gespeicherten Werte entfernen.",
@@ -55,12 +57,17 @@ export const de: Record<string, string> = {
   "mcp.form.auth.originChanged":
     "Der Ursprung des Endpunkts hat sich geändert. Neue Autorisierung eingeben oder den gespeicherten Wert entfernen.",
   "mcp.form.auth.aria": "Autorisierungstoken",
-  "mcp.form.headers": "Header (JSON-Objekt)",
-  "mcp.form.headers.keep":
-    "Leer lassen, um die gespeicherten Header beizubehalten",
+  "mcp.form.headers": "Anfrage-Header",
+  "mcp.form.headers.add": "Header hinzufügen",
+  "mcp.form.headers.invalid":
+    "Verwende für jeden Anfrage-Header einen anderen Namen.",
   "mcp.form.headers.clear": "Gespeicherte Header entfernen",
   "mcp.form.headers.originChanged":
     "Der Ursprung des Endpunkts hat sich geändert. Neue Header eingeben oder die gespeicherten Werte entfernen.",
+  "mcp.form.rows.name": "Name",
+  "mcp.form.rows.value": "Wert",
+  "mcp.form.rows.remove": "Zeile entfernen",
+  "mcp.form.rows.replace": "Gespeicherte Werte ersetzen",
   "mcp.form.timeout": "Handshake-Timeout (Sekunden)",
   "mcp.form.timeout.none": "Kein Limit",
   "mcp.form.timeout.invalid":
@@ -119,12 +126,6 @@ export const de: Record<string, string> = {
   "command.reconcile": "Ursprünglichen Befehl abgleichen",
   "command.confirmed": "Ursprüngliches Ergebnis bestätigt",
   "read.retained": "Die letzte akzeptierte Lesung bleibt erhalten.",
-  "mcp.form.args.invalid":
-    "Gib ein JSON-Array mit Zeichenfolgen ein, oder lasse das Feld ohne Argumente leer.",
-  "mcp.form.env.invalid":
-    "Gib ein nicht leeres JSON-Objekt mit Zeichenfolgen als Werten ein.",
-  "mcp.form.headers.invalid":
-    "Gib ein nicht leeres JSON-Objekt mit Zeichenfolgen als Werten ein.",
   "mcp.import.unsupportedTransport":
     "Nicht unterstützter „type“ für Server „{{server}}“. Verwende „stdio“ oder „streamableHttp“.",
   "mcp.import.headerConflict":
