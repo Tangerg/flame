@@ -8,8 +8,10 @@ owns native reveal, navigation and focus.
 Right opens a focused folder on its first visit. Down moves to its first
 available child, and Left folds the folder again. A branch shows its loading
 or empty result, read error or manual continuation beneath the folder.
-File icons and localized working-tree states align with the first line of a
-wrapped name. Renamed files show their original path below the current name.
+File icons, names, and localized working-tree states share one line. Long names
+keep their extension visible when space permits. Hover or keyboard focus reveals
+shortened text and the original path of a renamed file. The accessible row
+retains the full name and working-tree details.
 
 Install and enable the package to display Files in the Workspace dock.
 Disabling the package withdraws the browser. File references in conversations

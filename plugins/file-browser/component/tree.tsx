@@ -17,6 +17,7 @@ import {
   Button,
   ContextMenu,
   Icon,
+  Tooltip,
   handoffFocus,
   isImeKey,
   useContentVisible,
@@ -70,40 +71,41 @@ const styles = {
     display: "grid",
     gridTemplateColumns: "var(--icon-xs) var(--icon-sm) minmax(0, 1fr)",
     alignContent: "center",
-    alignItems: "start",
+    alignItems: "center",
     gap: space.s1_5,
     minHeight: "2rem",
     marginInline: `calc(${layout.compactGutter} - ${space.s3})`,
     paddingBlock: space.s1,
     fontSize: fontSize.uiSm,
     color: color.fg,
-    borderRadius: radius.sm,
   },
   firstLine: { display: "flex", alignItems: "center", height: "1lh" },
   copy: {
     display: "flex",
-    alignItems: "baseline",
+    alignItems: "center",
     gap: space.s3,
     minWidth: 0,
   },
   identity: {
+    display: "flex",
     flex: 1,
     minWidth: 0,
-    overflowWrap: "anywhere",
   },
-  previous: {
-    display: "block",
-    marginBlockStart: space.s1,
-    color: color.fgMuted,
-    fontSize: fontSize.uiXs,
+  ellipsis: {
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
   },
+  extension: { flexShrink: 0, maxInlineSize: "40%" },
   state: {
     maxInlineSize: "40%",
     color: color.fgMuted,
     fontSize: fontSize.uiXs,
     textAlign: "end",
-    overflowWrap: "anywhere",
   },
+  tooltip: { display: "grid", gap: space.s1 },
+  tooltipPath: { fontFamily: font.mono },
   feedback: { gridColumn: "3 / -1", overflowWrap: "anywhere" },
   statuses: {
     flexShrink: 0,
@@ -314,8 +316,18 @@ function Item({
   const changedBelow = folder && !change && changedFolders.has(entry.path);
   const status = change ? t(change.change) : changedBelow ? t("below") : undefined;
   const previous = change?.previousPath;
+  const previousPath = previous && (
+    <>
+      {t("previousPath")}{" "}
+      <bdi dir="ltr" style={styles.tooltipPath}>{previous}</bdi>
+    </>
+  );
   const descriptionIds = status && (previous ? `${changeId} ${previousId}` : changeId);
   const current = !folder && entry.path === currentPath;
+  const dot = folder ? -1 : entry.name.lastIndexOf(".");
+  const hasExtension = dot > 0 && dot < entry.name.length - 1;
+  const name = hasExtension ? entry.name.slice(0, dot) : entry.name;
+  const extension = hasExtension ? entry.name.slice(dot) : "";
   return (
     <TreeItem
       ref={origin}
@@ -326,6 +338,31 @@ function Item({
       data-file-path={entry.path}
       data-focus-inset=""
       hasChildItems={folder}
+      style={({ isHovered }) => ({
+        borderRadius: radius.row,
+        backgroundColor: current
+          ? (isHovered ? surface.selectedHover : surface.selected)
+          : (isHovered ? surface.hover : undefined),
+      })}
+      render={(props) => (
+        <Tooltip
+          align="start"
+          label={
+            <span aria-hidden="true" style={styles.tooltip}>
+              <bdi dir="ltr" style={styles.tooltipPath}>{entry.path}</bdi>
+              {previousPath ? <span>{previousPath}</span> : status && <span>{status}</span>}
+            </span>
+          }
+          canOpen={(row) =>
+            Boolean(previous) ||
+            [...row.querySelectorAll<HTMLElement>("[data-file-text]")].some(
+              (part) => part.scrollWidth > part.clientWidth,
+            )
+          }
+        >
+          <div {...props} aria-current={current || undefined} />
+        </Tooltip>
+      )}
       onAction={
         folder
           ? undefined
@@ -342,14 +379,8 @@ function Item({
       <TreeItemContent>
         {({ isExpanded, level }) => (
           <div
-            aria-current={current ? "true" : undefined}
             aria-busy={folder && directory.isFetching ? true : undefined}
-            title={previous ? `${previous} → ${entry.path}` : entry.path}
-            style={{
-              ...styles.row,
-              ...treeRowInsets(space.s3, level),
-              backgroundColor: current ? surface.selected : undefined,
-            }}
+            style={{ ...styles.row, ...treeRowInsets(space.s3, level) }}
           >
             {folder ? (
               <TreeButton slot="chevron" style={styles.firstLine}>
@@ -365,17 +396,19 @@ function Item({
               <Icon glyph={folder ? Folder : File} size="sm" />
             </span>
             <div style={styles.copy}>
-              <div style={styles.identity}>
-                {entry.name}
-                {previous && (
-                  <span id={previousId} style={styles.previous}>
-                    {t("previousPath")}{" "}
-                    <bdi style={{ fontFamily: font.mono }}>{previous}</bdi>
+              <bdi style={styles.identity}>
+                <span data-file-text="" style={styles.ellipsis}>{name}</span>
+                {extension && (
+                  <span data-file-text="" style={{ ...styles.ellipsis, ...styles.extension }}>
+                    {extension}
                   </span>
                 )}
-              </div>
+              </bdi>
+              {previousPath && (
+                <span id={previousId} className="sr-only">{previousPath}</span>
+              )}
               {status && (
-                <span id={changeId} style={styles.state}>
+                <span id={changeId} data-file-text="" style={{ ...styles.ellipsis, ...styles.state }}>
                   {status}
                 </span>
               )}
