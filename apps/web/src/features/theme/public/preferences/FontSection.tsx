@@ -18,12 +18,24 @@ import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appear
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { SettingRow } from "@/ui/settings/SettingRow";
 import { settingStyles } from "@/ui/settings/settingStyles";
-import { color, face, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 const fsx = stylex.create({
+  pairedRows: {
+    display: "contents",
+    "--setting-row-control-align": "stretch",
+  },
   trigger: {
     width: "var(--select-min-width)",
     minWidth: "min(100%, var(--select-min-width))",
     maxWidth: "100%",
+  },
+  sizeField: {
+    display: "grid",
+    gridTemplateColumns: "auto minmax(0, 1fr)",
+    alignItems: "center",
+    gap: space.s1,
+    flex: "1 1 12rem",
+    minInlineSize: 0,
   },
   sizeLabel: { color: color.fgMuted },
 });
@@ -105,7 +117,7 @@ function FontSizePicker({
 }) {
   const t = useT();
   return (
-    <div {...stylex.props(settingStyles.inline)}>
+    <div {...stylex.props(fsx.sizeField)}>
       <span aria-hidden="true" {...stylex.props(fsx.sizeLabel, typeStep.uiSm)}>
         {t("settings.font.sizeShort")}
       </span>
@@ -155,42 +167,44 @@ export function FontSection() {
 
   return (
     <>
-      <SettingRow label={uiFontField.label}>
-        <div {...stylex.props(settingStyles.lineWrap)}>
-          <FontPicker
-            ref={uiFontField.ref}
-            label={uiFontField.label}
-            mono={false}
-            value={uiFont}
-            onChange={setUiFont}
-            defaultLabel={t("settings.font.defaultUi")}
-          />
-          <FontSizePicker
-            {...fontSizeField}
-            value={fontSize}
-            options={sizeOptions}
-            onChange={setFontSize}
-          />
-        </div>
-      </SettingRow>
-      <SettingRow label={codeFontField.label}>
-        <div {...stylex.props(settingStyles.lineWrap)}>
-          <FontPicker
-            ref={codeFontField.ref}
-            label={codeFontField.label}
-            mono={true}
-            value={codeFont}
-            onChange={setCodeFont}
-            defaultLabel={t("settings.font.defaultMono")}
-          />
-          <FontSizePicker
-            {...codeSizeField}
-            value={codeFontSize}
-            options={codeSizeOptions}
-            onChange={setCodeFontSize}
-          />
-        </div>
-      </SettingRow>
+      <div {...stylex.props(fsx.pairedRows)}>
+        <SettingRow label={uiFontField.label}>
+          <div {...stylex.props(settingStyles.lineWrap)}>
+            <FontPicker
+              ref={uiFontField.ref}
+              label={uiFontField.label}
+              mono={false}
+              value={uiFont}
+              onChange={setUiFont}
+              defaultLabel={t("settings.font.defaultUi")}
+            />
+            <FontSizePicker
+              {...fontSizeField}
+              value={fontSize}
+              options={sizeOptions}
+              onChange={setFontSize}
+            />
+          </div>
+        </SettingRow>
+        <SettingRow label={codeFontField.label}>
+          <div {...stylex.props(settingStyles.lineWrap)}>
+            <FontPicker
+              ref={codeFontField.ref}
+              label={codeFontField.label}
+              mono={true}
+              value={codeFont}
+              onChange={setCodeFont}
+              defaultLabel={t("settings.font.defaultMono")}
+            />
+            <FontSizePicker
+              {...codeSizeField}
+              value={codeFontSize}
+              options={codeSizeOptions}
+              onChange={setCodeFontSize}
+            />
+          </div>
+        </SettingRow>
+      </div>
       <SettingRow label={smoothingField.label}>
         <Switch
           checked={fontSmoothing}

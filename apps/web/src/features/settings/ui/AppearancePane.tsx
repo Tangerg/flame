@@ -17,7 +17,7 @@ const styles = stylex.create({
     flexDirection: "column",
     gap: layout.sectionGap,
     minWidth: 0,
-    "--setting-row-columns": "clamp(11rem, 42%, 16rem) minmax(0, 1fr)",
+    "--setting-row-columns": "clamp(11rem, 42%, 14rem) minmax(0, 1fr)",
     "--setting-row-control-align": "start",
   },
 });
