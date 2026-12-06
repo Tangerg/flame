@@ -94,7 +94,7 @@ func startObservation[T any, W baselineWatch](
 	if err := w.observe(baselinePass); err != nil {
 		return zero, errors.Join(lifecycle.abort(err), roots.Close())
 	}
-	lifecycle.start(func() error { return w.observe(observedPass) })
+	go lifecycle.run(func() error { return w.observe(observedPass) })
 	return w, nil
 }
 

@@ -22,13 +22,15 @@ import {
   updateInstalledMemory,
 } from "./memoryOperations";
 import { execFile } from "node:child_process";
-import { mkdir, readFile, realpath, stat, symlink, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, rename, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { setInterval as interval } from "node:timers/promises";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import {
   collectRunEvents,
   nextRuntimeEvent,
+  observeRuntimeEvent,
   originalOpeningEvents,
   watchRuntimeEvents,
   within,
@@ -446,6 +448,45 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         (event) => event.event.type === "item.completed" && event.event.item.type === "toolCall",
       );
       throw new Error(`agent write did not persist: ${JSON.stringify(toolEvents)}`);
+    }
+  }, 30_000);
+
+  it("publishes a watched change while its directory keeps changing", async () => {
+    const root = join(fixture.root, "workspace-active-files");
+    const path = "watched.txt";
+    const watchId = "active-files";
+    await mkdir(root);
+    await writeFile(join(root, path), "before\n");
+    let pulse = join(root, "pulse-a");
+    let next = join(root, "pulse-b");
+    await mkdir(pulse);
+    const { events } = await watchRuntimeEvents(fixture.client, {
+      topics: ["files.changed"],
+      watches: [{ watchId, workspace: { path: root }, paths: [path] }],
+    });
+
+    const lifetime = new AbortController();
+    const churn = (async () => {
+      try {
+        for await (const _ of interval(10, undefined, { signal: lifetime.signal })) {
+          await rename(pulse, next);
+          [pulse, next] = [next, pulse];
+        }
+      } catch (error) {
+        if (!lifetime.signal.aborted || !(error instanceof Error) || error.name !== "AbortError") {
+          throw error;
+        }
+      }
+    })();
+    try {
+      await writeFile(join(root, path), "after\n");
+      const changed = observeRuntimeEvent(events, "watched change during sustained writes", (event) =>
+        event.type === "files.changed" && event.watchId === watchId ? event : undefined,
+      );
+      await expect(Promise.race([changed, churn])).resolves.toMatchObject({ paths: [path] });
+    } finally {
+      lifetime.abort();
+      await churn;
     }
   }, 30_000);
 

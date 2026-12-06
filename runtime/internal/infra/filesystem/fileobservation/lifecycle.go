@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 )
 
-const debounce = 100 * time.Millisecond
+const observationDelay = 100 * time.Millisecond
 const retryDelay = 500 * time.Millisecond
 
 type pathRegistry interface {
@@ -39,7 +39,6 @@ type observerLifecycle struct {
 	closeOnce sync.Once
 	closeErr  error
 	stateMu   sync.Mutex
-	reconcile func() error
 	report    func(error)
 }
 
@@ -60,12 +59,7 @@ func newObserverLifecycle(label string, report func(error)) (*observerLifecycle,
 	}, nil
 }
 
-func (o *observerLifecycle) start(reconcile func() error) {
-	o.reconcile = reconcile
-	go o.run()
-}
-
-func (o *observerLifecycle) run() {
+func (o *observerLifecycle) run(reconcile func() error) {
 	defer close(o.exited)
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -73,11 +67,17 @@ func (o *observerLifecycle) run() {
 			o.report(errors.New("filesystem observation stopped after a defect"))
 		}
 	}()
-	// Timer channels are synchronous since Go 1.23: Reset never leaves a stale
-	// tick, so each hint simply restarts the quiet period.
-	timer := time.NewTimer(debounce)
+	timer := time.NewTimer(observationDelay)
 	timer.Stop()
 	defer timer.Stop()
+	var due <-chan time.Time
+	schedule := func(delay time.Duration) {
+		// A busy directory must still publish changes while hints are arriving.
+		if due == nil {
+			timer.Reset(delay)
+			due = timer.C
+		}
+	}
 	failing := false
 	for {
 		select {
@@ -88,7 +88,7 @@ func (o *observerLifecycle) run() {
 				o.report(errors.New("filesystem observation event channel closed"))
 				return
 			}
-			timer.Reset(debounce)
+			schedule(observationDelay)
 		case err, ok := <-o.fsw.errors:
 			if !ok {
 				o.report(errors.New("filesystem observation error channel closed"))
@@ -98,24 +98,21 @@ func (o *observerLifecycle) run() {
 				o.report(fmt.Errorf("filesystem observation failed: %w", err))
 				return
 			}
-			timer.Reset(debounce)
-		case <-timer.C:
-			failing = o.reconcileQuiet(failing)
-			if failing {
-				// A rename may have produced the final backend event before path
-				// watches were rebuilt, so retry without waiting for another hint.
-				timer.Reset(retryDelay)
+			schedule(observationDelay)
+		case <-due:
+			due = nil
+			if err := reconcile(); err != nil {
+				if !failing {
+					o.report(err)
+				}
+				failing = true
+				// A rename may precede rebuilding its watches and be the last hint.
+				schedule(retryDelay)
+				continue
 			}
+			failing = false
 		}
 	}
-}
-
-func (o *observerLifecycle) reconcileQuiet(failing bool) bool {
-	err := o.reconcile()
-	if err != nil && !failing {
-		o.report(err)
-	}
-	return err != nil
 }
 
 func (o *observerLifecycle) replacePaths(next map[string]struct{}) error {
