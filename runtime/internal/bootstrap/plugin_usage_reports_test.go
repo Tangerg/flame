@@ -135,20 +135,33 @@ func TestUsageReportsRecoversItsOriginalReceiptAfterBackendExitsBeforeReply(t *t
 
 func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 	source := usageReportsPackageWithBackendFixture(t, "usage-capture-interruption.ts")
+	type captureCutpoint uint8
+	const (
+		processExit captureCutpoint = iota
+		callbackDisconnect
+		canceledAfterRead
+	)
 	for _, scenario := range []struct {
-		name    string
-		input   string
-		code    string
-		restart bool
+		name     string
+		input    string
+		code     string
+		cutpoint captureCutpoint
 	}{
-		{name: "process exit", input: `{"period":"daily"}`, code: "interrupted", restart: true},
-		{name: "callback disconnect", input: `{"period":"weekly"}`, code: "accounting_unavailable"},
+		{name: "process exit", input: `{"period":"daily"}`, code: "interrupted", cutpoint: processExit},
+		{name: "callback disconnect", input: `{"period":"weekly"}`, code: "accounting_unavailable", cutpoint: callbackDisconnect},
+		{name: "cancellation after the read", input: `{"period":"daily"}`, code: "interrupted", cutpoint: canceledAfterRead},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			cfg := testRuntimeConfig(t)
 			r := poMCPOpen(t, cfg)
 			installed := poMCPActivate(r, source)
 			waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
+			if scenario.cutpoint == canceledAfterRead {
+				marker := filepath.Join(cfg.stores.DataDirectory, "plugins", "data", installed.ID, "cancel-before-publication")
+				if err := os.WriteFile(marker, nil, 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
 			contract, err := plugincontract.ParseCapability([]byte(testsupport.UsageReportsCapabilityJSON))
 			if err != nil {
 				t.Fatal(err)
@@ -172,7 +185,7 @@ func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 				})
 			}
 			first := invoke()
-			if scenario.restart {
+			if scenario.cutpoint == processExit {
 				if first.Failure == nil {
 					t.Fatalf("capture survived the loss of its backend: %+v", first.Value)
 				}
@@ -184,7 +197,7 @@ func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 				}
 				receipt := first.Value.(*protocol.CallPluginResponse)
 				if receipt.Failure == nil || receipt.Failure.Code != scenario.code {
-					t.Fatalf("capture outcome = %+v", receipt)
+					t.Fatalf("capture refusal = %+v, want %q", receipt.Failure, scenario.code)
 				}
 			}
 			recovered := invoke()
@@ -193,7 +206,7 @@ func TestUsageReportsSettlesCaptureInterruptedBeforePublication(t *testing.T) {
 			}
 			receipt := recovered.Value.(*protocol.CallPluginResponse)
 			if receipt.Failure == nil || receipt.Failure.Code != scenario.code {
-				t.Fatalf("recovered outcome = %+v", receipt)
+				t.Fatalf("recovered refusal = %+v, want %q", receipt.Failure, scenario.code)
 			}
 			list := request
 			list.Route.Method, list.Input = testsupport.UsageReportsListV2Method, `{}`

@@ -15,10 +15,10 @@ time describes the core query; it is not a transaction cutoff for later writes.
 The backend stores reports and original command receipts in `PLUGIN_DATA/reports.db`.
 A capture command admits its original identity before the callback. Publication
 and settlement share one private transaction. A failed accounting read settles
-the original command before publication. Once a process opens the archive
-exclusively, a capture still awaiting settlement has committed no report.
-The archive records an `interrupted` receipt under the original command before
-admitting new work. Another observation requires a new command. Capture receipts
+the original command as `accounting_unavailable`. Cancellation before
+publication records an `interrupted` receipt. On exclusive reopening, the
+archive records the same receipt for captures still awaiting settlement.
+Another observation requires a new command. Capture receipts
 retain report headers. Reports remain saved until explicitly removed, and
 removal deletes their saved accounting payload.
 

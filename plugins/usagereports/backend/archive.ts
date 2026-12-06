@@ -43,6 +43,10 @@ const refusalCode = {
 const receiptRefusals: ReadonlySet<string> = new Set(
   Object.values(refusalCode),
 );
+const interruptedCapture = {
+  code: refusalCode.interrupted,
+  message: "accounting capture interrupted before publication",
+};
 
 const schemas = {
   commands:
@@ -145,12 +149,7 @@ export class Archive {
     try {
       // Publication and settlement share one commit. The exclusive lock rules
       // out a later commit by the original process.
-      const reply = canonicalJSON({
-        failure: {
-          code: refusalCode.interrupted,
-          message: "accounting capture interrupted before publication",
-        },
-      });
+      const reply = canonicalJSON({ failure: interruptedCapture });
       this.#db.transaction(() =>
         this.#db
           .prepare("UPDATE commands SET reply=? WHERE method=? AND reply IS NULL")
@@ -302,16 +301,16 @@ export class Archive {
       summary(observation);
       value = observation;
     } catch {
-      const failure = new Refusal(
-        refusalCode.accountingUnavailable,
-        "could not capture Runtime accounting before saving the report",
-      );
+      const failure = context.signal.aborted
+        ? interruptedCapture
+        : {
+            code: refusalCode.accountingUnavailable,
+            message: "could not capture Runtime accounting before saving the report",
+          };
       this.#db.transaction(() =>
-        this.#settle(this.#capture, context, {
-          failure: { code: failure.code, message: failure.message },
-        }),
+        this.#settle(this.#capture, context, { failure }),
       );
-      throw failure;
+      throw new Refusal(failure.code, failure.message);
     }
     const snapshot: Snapshot = {
       id: reportId(context.commandId!, input.period, value),
