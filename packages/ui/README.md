@@ -737,6 +737,8 @@ for one labelable control;
 Both share field spacing and label typography.
 Boxed single-line and multiline fields share `FIELD_SIZE` text insets and reset
 native WebKit appearance; focus and invalid borders remain with `FIELD_SURFACE`.
+Keyboard focus reinforces an invalid field's existing semantic edge with a
+thicker stroke.
 Under a `FormField` or `FormGroup` label a boxed field, `Select` or `Segmented` hangs by the row bleed: its
 text starts on the label's edge, its fill starts outside it, and its end edge
 stays on the column's end. A `FormField` without a label holds a sole field that

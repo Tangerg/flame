@@ -124,6 +124,7 @@ export function Select<T extends string>({
         id={id}
         aria-label={label}
         aria-invalid={invalid || undefined}
+        data-field-control=""
         aria-describedby={describedBy}
       >
         <SelectPrimitive.Value

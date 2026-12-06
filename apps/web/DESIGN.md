@@ -209,7 +209,7 @@ those roles rather than drawing their own region boundaries.
   `border-strong`; a bar inside a region takes `border`.
   At 2x, half a pixel is one device pixel.
 - **Controls** — text fields, chips and the composer — have a real border.
-  Focus uses the shared focus treatment, not a second decorative edge.
+  A focused invalid field uses a thicker stroke on its error edge.
 - **Resource surfaces** group through fill and the shared contact shadow.
   **Floating overlays** use one optical ring with elevation, without a second
   border. Wells and row states use fill.

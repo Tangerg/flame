@@ -187,9 +187,9 @@ export function TextField({
       {...props}
       {...literalText(font, props)}
       aria-invalid={invalid || undefined}
-      {...(invalid && { "data-focus-outset": "" })}
       readOnly={pending || props.readOnly}
       aria-disabled={pending ? true : props["aria-disabled"]}
+      data-field-control=""
       data-slot="text-field"
       data-variant={variant}
       {...styled}
@@ -255,7 +255,7 @@ export function TextArea({
       ref={ref}
       rows={props.rows ?? (autosize ? 4 : undefined)}
       aria-invalid={invalid || undefined}
-      {...(invalid && { "data-focus-outset": "" })}
+      data-field-control=""
       readOnly={pending || props.readOnly}
       aria-disabled={pending ? true : props["aria-disabled"]}
       {...styled}

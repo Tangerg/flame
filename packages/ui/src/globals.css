@@ -171,7 +171,7 @@
 [data-chrome-focus][aria-invalid="true"]:focus-visible:not([contenteditable]),
 [data-slot="reading-list"]:has(> .reading-focus-edge:focus-visible) {
   outline: var(--focus-ring);
-  outline-offset: 1px;
+  outline-offset: var(--focus-outline-offset, 1px);
 }
 [data-chrome-focus]:not([aria-invalid="true"]):not(
     [data-focus-proxy]
@@ -182,12 +182,24 @@
     [data-chrome-focus]
   ):not([contenteditable]):not([data-focus-outset]),
 [data-slot="reading-list"]:has(> .reading-focus-edge:focus-visible) {
-  outline-offset: var(--focus-inset-offset);
+  outline-offset: var(--focus-outline-offset, var(--focus-inset-offset));
 }
 [data-focus-proxy]:is(:focus-visible, :has(:focus-visible)) {
   outline: var(--focus-ring);
-  outline-offset: 1px;
+  outline-offset: var(--focus-outline-offset, 1px);
 }
+
+/* Overlay the invalid border so focus reads as one thicker edge. */
+[data-field-control][aria-invalid="true"] {
+  --focus-outline-offset: calc(-1 * var(--control-edge-width));
+  --focus-ring: 2px solid var(--color-negative);
+}
+@media (forced-colors: active) {
+  [data-field-control][aria-invalid="true"] {
+    --focus-ring: 2px solid Highlight;
+  }
+}
+
 /* Keep the inset perimeter outside Legend's measured viewport. */
 [data-slot="reading-list"]:has(> .reading-focus-edge) {
   padding: var(--focus-inset-edge);
