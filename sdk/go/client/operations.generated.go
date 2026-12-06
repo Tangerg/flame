@@ -16,10 +16,10 @@ func (r *Client) ListSessionShells(ctx context.Context, request protocol.GetSess
 func (r *Client) ReadSessionShell(ctx context.Context, request protocol.ReadSessionShellRequest, options protocol.CallOptions) (*protocol.SessionShellOutput, error) {
 	return r.invoke[protocol.ReadSessionShellRequest, *protocol.SessionShellOutput](ctx, "sessions.shells.read", request, options.Metadata())
 }
-func (r *Client) StopSessionShell(ctx context.Context, request protocol.SessionShellRequest, options protocol.CommandOptions) error {
+func (r *Client) StopSessionShell(ctx context.Context, request protocol.SessionShellRequest, options protocol.CallOptions) error {
 	return r.invokeAck[protocol.SessionShellRequest](ctx, "sessions.shells.stop", request, options.Metadata())
 }
-func (r *Client) ReleaseSessionShell(ctx context.Context, request protocol.SessionShellRequest, options protocol.CommandOptions) error {
+func (r *Client) ReleaseSessionShell(ctx context.Context, request protocol.SessionShellRequest, options protocol.CallOptions) error {
 	return r.invokeAck[protocol.SessionShellRequest](ctx, "sessions.shells.release", request, options.Metadata())
 }
 func (r *Client) ListSessionTrajectory(ctx context.Context, request protocol.ListSessionTrajectoryRequest, options protocol.CallOptions) (*protocol.Page[protocol.TrajectoryEntry], error) {
@@ -217,19 +217,19 @@ func (r *Client) CreateMCPAuthorizationAttempt(ctx context.Context, request prot
 func (r *Client) GetMCPAuthorizationAttempt(ctx context.Context, request protocol.MCPAuthorizationAttemptRef, options protocol.CallOptions) (*protocol.MCPAuthorizationAttempt, error) {
 	return r.invoke[protocol.MCPAuthorizationAttemptRef, *protocol.MCPAuthorizationAttempt](ctx, "mcp.authorizationAttempts.get", request, options.Metadata())
 }
-func (r *Client) OpenPluginBrowserRealm(ctx context.Context, request protocol.OpenPluginBrowserRealmRequest, options protocol.CommandOptions) (*protocol.PluginBrowserSession, error) {
+func (r *Client) OpenPluginBrowserRealm(ctx context.Context, request protocol.OpenPluginBrowserRealmRequest, options protocol.CallOptions) (*protocol.PluginBrowserSession, error) {
 	return r.invoke[protocol.OpenPluginBrowserRealmRequest, *protocol.PluginBrowserSession](ctx, "plugins.openBrowserRealm", request, options.Metadata())
 }
-func (r *Client) AcquirePluginComponent(ctx context.Context, request protocol.AcquirePluginComponentRequest, options protocol.CommandOptions) (*protocol.PluginBrowserUseGrant, error) {
+func (r *Client) AcquirePluginComponent(ctx context.Context, request protocol.AcquirePluginComponentRequest, options protocol.CallOptions) (*protocol.PluginBrowserUseGrant, error) {
 	return r.invoke[protocol.AcquirePluginComponentRequest, *protocol.PluginBrowserUseGrant](ctx, "plugins.acquireComponent", request, options.Metadata())
 }
-func (r *Client) ClosePluginBrowserRealm(ctx context.Context, request protocol.ClosePluginBrowserRealmRequest, options protocol.CommandOptions) error {
+func (r *Client) ClosePluginBrowserRealm(ctx context.Context, request protocol.ClosePluginBrowserRealmRequest, options protocol.CallOptions) error {
 	return r.invokeAck[protocol.ClosePluginBrowserRealmRequest](ctx, "plugins.closeBrowserRealm", request, options.Metadata())
 }
 func (r *Client) GetPluginCommand(ctx context.Context, request protocol.PluginCommandRequest, options protocol.CallOptions) (*protocol.CallPluginRequest, error) {
 	return r.invoke[protocol.PluginCommandRequest, *protocol.CallPluginRequest](ctx, "plugins.getCommand", request, options.Metadata())
 }
-func (r *Client) RetirePluginCommand(ctx context.Context, request protocol.PluginCommandRequest, options protocol.CommandOptions) error {
+func (r *Client) RetirePluginCommand(ctx context.Context, request protocol.PluginCommandRequest, options protocol.CallOptions) error {
 	return r.invokeAck[protocol.PluginCommandRequest](ctx, "plugins.retireCommand", request, options.Metadata())
 }
 func (r *Client) StreamPlugin(ctx context.Context, request protocol.CallPluginRequest, options protocol.PluginCallOptions) (struct{}, iter.Seq2[protocol.PluginStreamEvent, error], error) {

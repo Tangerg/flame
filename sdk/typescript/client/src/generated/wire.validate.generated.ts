@@ -1054,8 +1054,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     version: allOf([text(), minLength(1)]),
   }, ["name", "version"]),
   ClosePluginBrowserRealmRequest: object({
-    realm: ref(() => CHECKS.PluginBrowserRealm),
-  }, ["realm"]),
+    credential: allOf([text(), minLength(1)]),
+  }, ["credential"]),
   CommandOutputPage: object({
     dropped: flag(),
     hasMore: flag(),

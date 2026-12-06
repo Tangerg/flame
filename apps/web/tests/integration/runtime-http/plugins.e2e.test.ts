@@ -10,7 +10,8 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { componentExport, hostModuleProfile } from "@flame/component-sdk/runtime-profile";
 import { defineUnit, FrameError, Service } from "@frame/sdk";
 import { connectRealm } from "@frame/sdk/browser";
-import { RpcError } from "@flame/runtime-client";
+import { mutationSettlementIsUnknown, RpcError } from "@flame/runtime-client";
+import { HTTP_HEADERS, type PluginBrowserSession } from "@flame/runtime-client/wire";
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
@@ -144,6 +145,64 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
     }
     await expect(fixture.client.plugins.readLocale(request)).resolves.toEqual({ messages });
   }, 30_000);
+
+  it("recovers a lost browser realm acknowledgement through its original operation", async () => {
+    const opening = {
+      operationId: crypto.randomUUID(),
+      resumeToken: crypto.randomUUID() + crypto.randomUUID(),
+    };
+    const requestKeys: (string | null)[] = [];
+    let original: PluginBrowserSession | undefined;
+    const client = fixture.createRuntimeClient(async (url, init) => {
+      const response = await fetch(url, init);
+      const headers = new Headers(init?.headers);
+      if (headers.get(HTTP_HEADERS.method) !== "plugins.openBrowserRealm") return response;
+      requestKeys.push(headers.get(HTTP_HEADERS.idempotencyKey));
+      if (requestKeys.length > 1) return response;
+      original = ((await response.json()) as { result: PluginBrowserSession }).result;
+      throw new Error("injected loss after the browser realm opened");
+    });
+    try {
+      await expect(client.plugins.openBrowserRealm(opening)).rejects.toSatisfy(
+        mutationSettlementIsUnknown,
+      );
+      expect(original?.realm).toBeDefined();
+      const recovered = await client.plugins.openBrowserRealm(opening);
+      expect(recovered.realm).toEqual(original?.realm);
+      expect(requestKeys).toEqual([null, null]);
+      expect(client.runtime.pendingCommands()).toEqual([]);
+      const response = await fixture.postRPC("plugins.openBrowserRealm", opening, {
+        [HTTP_HEADERS.idempotencyKey]: crypto.randomUUID(),
+      });
+      await expect(response.json()).resolves.toMatchObject({
+        error: { data: { problem: { type: "invalid_params" } } },
+      });
+      await expect(client.queryJSON("plugins.openBrowserRealm", opening)).rejects.toThrow(
+        "exact JSON delivery requires a unary query result",
+      );
+      await client.plugins.closeBrowserRealm({ credential: recovered.credential });
+      await client.plugins.closeBrowserRealm({ credential: recovered.credential });
+    } finally {
+      await client.close();
+      if (original)
+        await fixture.client.plugins.closeBrowserRealm({ credential: original.credential });
+    }
+  });
+
+  it("retires an original plugin command from the CLI without creating another identity", async () => {
+    const request = {
+      namespace: fixture.negotiated.limits.idempotency.namespace,
+      key: crypto.randomUUID(),
+    };
+    const { code, stderr } = await fixture.startCLI([
+      "plugins", "retire-command", "--request", JSON.stringify(request),
+    ]).done;
+    expect(code, stderr).toBe(0);
+    expect(stderr).toBe("");
+    await expect(fixture.client.plugins.getCommand(request)).rejects.toMatchObject({
+      data: { type: "plugin_command_retired" },
+    });
+  });
 
   it("admits plugins after SIGKILL while a vanished window still holds a component", async () => {
     const installation = (await fixture.client.plugins.list()).data.find(

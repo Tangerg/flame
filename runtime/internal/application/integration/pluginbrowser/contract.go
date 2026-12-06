@@ -43,5 +43,5 @@ type Service interface {
 	Retained(context.Context) ([]framebrowser.Retention, error)
 	Open(context.Context, OpenRequest) (Session, error)
 	Acquire(context.Context, ComponentRequest) (framebrowser.UseGrant, error)
-	Close(context.Context, framebrowser.Realm) error
+	Close(context.Context, string) error
 }

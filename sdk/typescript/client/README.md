@@ -136,7 +136,7 @@ idempotency namespace. Command keys, authored plugin intents, active claims and
 the journal entry limit apply within that partition. Reattaching to the
 original store restores its unresolved commands.
 
-Each new Runtime command without a supplied key gets a fresh command identity.
+Each new keyed Runtime command without a supplied key gets a fresh identity.
 Retry the original handle or select the pending command by its retained identity
 after reconnect. For ordinary unary commands, `runtime.pendingCommands()` lists
 the original method, namespace and key of each pending command in the current
@@ -146,6 +146,12 @@ verifies the retained command using its captured metadata. The journal stores a
 fingerprint for ordinary command inputs, so credentials and other inputs stay
 with the caller. The stable-intent plugin API can recover the original command
 through its authored intent.
+
+Shell controls address the original Session and shell ID. Browser realm and
+component operations use Frame's operation ID or issued realm credential.
+Plugin-command retirement uses the original key and namespace in its request.
+These calls use ordinary promises and do not create journal entries. Development
+clients use a fresh command storage prefix for the current journal format.
 
 `workspaces.tasks.pendingCommands()` exposes pending handoffs and releases for
 the current Runtime store by recorded submission time. The journal captures the

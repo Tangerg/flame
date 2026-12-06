@@ -125,7 +125,8 @@ acknowledgement. Configuration deltas carry the exact selected digest. Use
 `plugins call` takes the exact `route` plus an `input` string containing feature
 JSON. `plugins get-command` reads the captured request using the original
 namespace and key. `plugins retire-command` closes the same identity only
-when Runtime can prove no dispatch occurred. Dispatched work reconciles
+when Runtime can prove no dispatch occurred. Pass the captured namespace and
+key in `--request`. Dispatched work reconciles
 against its original backend receipt.
 
 [Terminal views](../../plugins/README.md#terminal-views) use their declared

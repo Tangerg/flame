@@ -50,17 +50,17 @@ func pluginErrors() []string {
 }
 
 func registerPlugins(r *Registry) {
-	r.command(MethodMeta{Name: PluginsOpenBrowserRealm, GoName: "OpenPluginBrowserRealm", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors(), Idempotency: idempotencyOwnerResponse}, func(s interface {
+	r.command(MethodMeta{Name: PluginsOpenBrowserRealm, GoName: "OpenPluginBrowserRealm", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors(), Idempotency: idempotencyNone}, func(s interface {
 		OpenPluginBrowserRealm(context.Context, protocol.OpenPluginBrowserRealmRequest) (*protocol.PluginBrowserSession, error)
 	}, ctx context.Context, in protocol.OpenPluginBrowserRealmRequest) (*protocol.PluginBrowserSession, error) {
 		return s.OpenPluginBrowserRealm(ctx, in)
 	})
-	r.command(MethodMeta{Name: PluginsAcquireComponent, GoName: "AcquirePluginComponent", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors(), Idempotency: idempotencyOwnerResponse}, func(s interface {
+	r.command(MethodMeta{Name: PluginsAcquireComponent, GoName: "AcquirePluginComponent", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors(), Idempotency: idempotencyNone}, func(s interface {
 		AcquirePluginComponent(context.Context, protocol.AcquirePluginComponentRequest) (*protocol.PluginBrowserUseGrant, error)
 	}, ctx context.Context, in protocol.AcquirePluginComponentRequest) (*protocol.PluginBrowserUseGrant, error) {
 		return s.AcquirePluginComponent(ctx, in)
 	})
-	r.commandAck(MethodMeta{Name: PluginsCloseBrowserRealm, GoName: "ClosePluginBrowserRealm", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors(), Idempotency: idempotencyOwnerResponse}, func(s interface {
+	r.commandAck(MethodMeta{Name: PluginsCloseBrowserRealm, GoName: "ClosePluginBrowserRealm", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors(), Idempotency: idempotencyNone}, func(s interface {
 		ClosePluginBrowserRealm(context.Context, protocol.ClosePluginBrowserRealmRequest) error
 	}, ctx context.Context, in protocol.ClosePluginBrowserRealmRequest) error {
 		return s.ClosePluginBrowserRealm(ctx, in)
@@ -70,7 +70,7 @@ func registerPlugins(r *Registry) {
 	}, ctx context.Context, in protocol.PluginCommandRequest) (*protocol.CallPluginRequest, error) {
 		return s.GetPluginCommand(ctx, in)
 	})
-	r.commandAck(MethodMeta{Name: PluginsRetireCommand, GoName: "RetirePluginCommand", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors(), Idempotency: idempotencyOwnerResponse}, func(s interface {
+	r.commandAck(MethodMeta{Name: PluginsRetireCommand, GoName: "RetirePluginCommand", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors(), Idempotency: idempotencyNone}, func(s interface {
 		RetirePluginCommand(context.Context, protocol.PluginCommandRequest) error
 	}, ctx context.Context, in protocol.PluginCommandRequest) error {
 		return s.RetirePluginCommand(ctx, in)

@@ -46,7 +46,7 @@ func (s *Handler) AcquirePluginComponent(ctx context.Context, in protocol.Acquir
 }
 
 func (s *Handler) ClosePluginBrowserRealm(ctx context.Context, in protocol.ClosePluginBrowserRealmRequest) error {
-	return wirePluginError(s.pluginBrowser.Close(ctx, browserRealm(in.Realm)))
+	return wirePluginError(s.pluginBrowser.Close(ctx, in.Credential))
 }
 
 func browserRealm(value protocol.PluginBrowserRealm) framebrowser.Realm {

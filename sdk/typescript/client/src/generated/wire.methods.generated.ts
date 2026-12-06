@@ -461,7 +461,7 @@ export function wireMethodReturnsValue(
 
 export type WireOperationKind = "command" | "extension" | "notice" | "query" | "subscription";
 export type WireResponseKind = "stream" | "unary";
-export type WireIdempotencyPolicy = "none" | "ownerPlugin" | "ownerResponse" | "ownerRun" | "replayResponse" | "requiredReplayResponse";
+export type WireIdempotencyPolicy = "none" | "ownerPlugin" | "ownerRun" | "replayResponse" | "requiredReplayResponse";
 export type WireReplayCursorPolicy = "none" | "run";
 export type WirePaginationKind = "cursor" | "none";
 
@@ -498,14 +498,14 @@ export const WIRE_METHOD_POLICY = {
   "sessions.shells.stop": {
     operation: "command",
     response: "unary",
-    idempotency: "ownerResponse",
+    idempotency: "none",
     replayCursor: "none",
     pagination: "none",
   },
   "sessions.shells.release": {
     operation: "command",
     response: "unary",
-    idempotency: "ownerResponse",
+    idempotency: "none",
     replayCursor: "none",
     pagination: "none",
   },
@@ -967,21 +967,21 @@ export const WIRE_METHOD_POLICY = {
   "plugins.openBrowserRealm": {
     operation: "command",
     response: "unary",
-    idempotency: "ownerResponse",
+    idempotency: "none",
     replayCursor: "none",
     pagination: "none",
   },
   "plugins.acquireComponent": {
     operation: "command",
     response: "unary",
-    idempotency: "ownerResponse",
+    idempotency: "none",
     replayCursor: "none",
     pagination: "none",
   },
   "plugins.closeBrowserRealm": {
     operation: "command",
     response: "unary",
-    idempotency: "ownerResponse",
+    idempotency: "none",
     replayCursor: "none",
     pagination: "none",
   },
@@ -995,7 +995,7 @@ export const WIRE_METHOD_POLICY = {
   "plugins.retireCommand": {
     operation: "command",
     response: "unary",
-    idempotency: "ownerResponse",
+    idempotency: "none",
     replayCursor: "none",
     pagination: "none",
   },
@@ -1336,15 +1336,16 @@ export function wireMethodReplaysResponse(method: WireMethodName): boolean {
   return RESPONSE_REPLAY_POLICIES.includes(WIRE_METHOD_POLICY[method].idempotency);
 }
 
-/** True only for calls whose first response the runtime durably replays. */
+/** Commands whose request identity includes an idempotency key. */
 export type WireMutationMethodName = {
   [M in WireMethodName]: (typeof WIRE_METHOD_POLICY)[M]["operation"] extends "command"
-    ? M
+    ? (typeof WIRE_METHOD_POLICY)[M]["idempotency"] extends "none" ? never : M
     : never;
 }[WireMethodName];
 
-export function wireMethodRequiresIdempotency(method: WireMethodName): boolean {
-  return WIRE_METHOD_POLICY[method].operation === "command";
+export function wireMethodRequiresIdempotency(method: WireMethodName): method is WireMutationMethodName {
+  const policy = WIRE_METHOD_POLICY[method];
+  return policy.operation === "command" && policy.idempotency !== "none";
 }
 
 /** Every stream that accepts an opaque Run event replay cursor. */

@@ -29,7 +29,7 @@ type AcquirePluginComponentRequest struct {
 }
 
 type ClosePluginBrowserRealmRequest struct {
-	Realm PluginBrowserRealm `json:"realm"`
+	Credential string `json:"credential"`
 }
 
 type PluginBrowserRetention struct {

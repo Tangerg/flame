@@ -5,7 +5,7 @@
 > method the Runtime does not serve. The adjacent JSON artifacts are the
 > machine-readable contract; this file is its mechanical human-readable index.
 
-Protocol `2026-12-05.2` · 122 methods
+Protocol `2026-12-06.1` · 122 methods
 
 ## Methods
 
@@ -14,8 +14,8 @@ Protocol `2026-12-05.2` · 122 methods
 | `runtime.discover` | query | unary | none | none | none | — | — | — |
 | `sessions.shells.list` | query | unary | none | none | none | — | — | `session_not_found` |
 | `sessions.shells.read` | query | unary | none | none | none | — | — | `session_not_found`, `shell_not_found` |
-| `sessions.shells.stop` | command | unary | ownerResponse | none | none | — | — | `session_not_found`, `shell_not_found` |
-| `sessions.shells.release` | command | unary | ownerResponse | none | none | — | — | `session_not_found`, `shell_not_found`, `session_busy` |
+| `sessions.shells.stop` | command | unary | none | none | none | — | — | `session_not_found`, `shell_not_found` |
+| `sessions.shells.release` | command | unary | none | none | none | — | — | `session_not_found`, `shell_not_found`, `session_busy` |
 | `sessions.trajectory` | query | unary | none | none | cursor | `runs.list`, `items.list`, `modelInvocations.list`, `modelInvocations.endpoints` | `childRuns` | `session_not_found`, `capability_not_negotiated` |
 | `sessions.exportTrajectory` | query | unary | none | none | none | `sessions.get`, `runs.list`, `items.list`, `modelInvocations.list`, `plan.get` | `sessionExport` | `session_not_found`, `session_busy`, `export_too_large`, `capability_not_negotiated` |
 | `sessions.list` | query | unary | none | none | cursor | — | — | — |
@@ -81,11 +81,11 @@ Protocol `2026-12-05.2` · 122 methods
 | `mcp.servers.reconnect` | command | unary | replayResponse | none | none | — | `mcp` | `mcp_server_not_found`, `mcp_server_disabled`, `capability_not_negotiated` |
 | `mcp.authorizationAttempts.create` | command | unary | requiredReplayResponse | none | none | — | `mcp` | `mcp_server_not_found`, `mcp_server_disabled`, `plugin_unavailable`, `plugin_command_retired`, `capability_not_negotiated` |
 | `mcp.authorizationAttempts.get` | query | unary | none | none | none | — | `mcp` | `mcp_authorization_attempt_not_found`, `plugin_unavailable`, `capability_not_negotiated` |
-| `plugins.openBrowserRealm` | command | unary | ownerResponse | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.acquireComponent` | command | unary | ownerResponse | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.closeBrowserRealm` | command | unary | ownerResponse | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
+| `plugins.openBrowserRealm` | command | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
+| `plugins.acquireComponent` | command | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
+| `plugins.closeBrowserRealm` | command | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
 | `plugins.getCommand` | query | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
-| `plugins.retireCommand` | command | unary | ownerResponse | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
+| `plugins.retireCommand` | command | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
 | `plugins.stream` | extension | stream | ownerPlugin | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
 | `plugins.notifyChange` | notice | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `capability_not_negotiated` |
 | `plugins.readResource` | query | unary | none | none | none | — | `plugins` | `plugin_unavailable`, `plugin_not_found`, `plugin_in_use`, `plugin_disabled`, `plugin_stale`, `plugin_command_retired`, `capability_not_negotiated` |
@@ -1104,6 +1104,7 @@ TypeScript validator from this single registry projection.
 | `OpenPluginBrowserRealmRequest` | `resumeToken` | `nonEmpty` |
 | `AcquirePluginComponentRequest` | `operationId` | `nonEmpty` |
 | `AcquirePluginComponentRequest` | `componentId` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
+| `ClosePluginBrowserRealmRequest` | `credential` | `nonEmpty` |
 | `PluginBrowserSession` | `credential` | `nonEmpty` |
 | `PluginBrowserSession` | `controlEndpoint` | `nonEmpty` |
 | `PluginBrowserSession` | `maximumMessageBytes` | `positive` |

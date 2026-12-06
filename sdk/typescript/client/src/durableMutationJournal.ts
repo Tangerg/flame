@@ -30,7 +30,7 @@ import {
 
 const MAX_ENTRIES = 256;
 
-const ENTRY_PREFIX = "entry:";
+const ENTRY_PREFIX = "command:";
 
 const MILLISECONDS_PER_SECOND = 1_000;
 

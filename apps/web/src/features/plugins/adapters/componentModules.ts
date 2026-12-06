@@ -3,7 +3,7 @@ import { Lifetime, Service, FrameError, defineUnit, sameContract } from "@frame/
 import { parseJSON } from "@frame/sdk/json";
 import { connectRealm, type RealmSession, type RealmTransport, type Use } from "@frame/sdk/browser";
 import { type PlannedUnit } from "@frame/sdk/protocol";
-import { type FlameClient, type MutationPromise } from "@flame/runtime-client";
+import { type FlameClient } from "@flame/runtime-client";
 import {
   type PluginBrowserSession,
   type PluginClientComponent,
@@ -124,9 +124,6 @@ export class ComponentModules {
   #session?: PluginBrowserSession;
   #runtime?: RealmSession;
   #connection?: Promise<void>;
-  #openingMutation?: MutationPromise<PluginBrowserSession>;
-  #closingMutation?: MutationPromise<void>;
-  #sealed = false;
   #retiring?: Promise<void>;
   #phase: DocumentPhase = "active";
   readonly #reloadListeners = new Set<() => void>();
@@ -208,7 +205,6 @@ export class ComponentModules {
           rpc = { generation, client, lifetime };
           this.#rpc = rpc;
           this.#attachedGeneration = undefined;
-          this.#openingMutation = undefined;
           if (preceding) {
             const outcome = await preceding.lifetime.close();
             if (outcome.status !== "released")
@@ -222,11 +218,7 @@ export class ComponentModules {
           ...this.#opening,
           ...(this.#session ? { resume: this.#session.realm } : {}),
         };
-        this.#openingMutation =
-          this.#openingMutation && !this.#session
-            ? this.#openingMutation.retry({ signal })
-            : rpc.client.plugins.openBrowserRealm(request, signal);
-        const session = await this.#openingMutation;
+        const session = await rpc.client.plugins.openBrowserRealm(request, signal);
         const transport = this.#transport(session, generation);
         this.#session = session;
         if (this.#runtime) {
@@ -481,7 +473,6 @@ export class ComponentModules {
   }
 
   async #seal(original: PluginBrowserSession["authority"]): Promise<void> {
-    if (this.#sealed) return;
     const rpc = this.#rpc!;
     const session = this.#session!;
     if (
@@ -490,12 +481,7 @@ export class ComponentModules {
       session.authority.epoch !== original.epoch
     )
       return;
-    this.#closingMutation = this.#closingMutation
-      ? this.#closingMutation.retry()
-      : rpc.client.plugins.closeBrowserRealm({ realm: session.realm });
-    await this.#closingMutation;
-    this.#sealed = true;
-    this.#closingMutation = undefined;
+    await rpc.client.plugins.closeBrowserRealm({ credential: session.credential });
   }
 
   async #close(): Promise<void> {

@@ -182,7 +182,7 @@ func goOptions(meta delivery.MethodMeta) string {
 	switch {
 	case meta.Operation == delivery.OperationExtension:
 		return "PluginCallOptions"
-	case meta.Operation == delivery.OperationCommand:
+	case meta.Operation == delivery.OperationCommand && meta.Idempotency.Replays():
 		return "CommandOptions"
 	case meta.ReplayCursor == delivery.ReplayCursorRun:
 		return "RunSubscriptionOptions"

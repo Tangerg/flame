@@ -217,8 +217,8 @@ export interface Methods {
     shells: {
       list: (sessionId: SessionId, signal?: AbortSignal) => Promise<Page<SessionShell>>;
       read: (params: ReadSessionShellRequest, signal?: AbortSignal) => Promise<SessionShellOutput>;
-      stop: (params: SessionShellRequest, signal?: AbortSignal) => MutationPromise<void>;
-      release: (params: SessionShellRequest, signal?: AbortSignal) => MutationPromise<void>;
+      stop: (params: SessionShellRequest, signal?: AbortSignal) => Promise<void>;
+      release: (params: SessionShellRequest, signal?: AbortSignal) => Promise<void>;
     };
     list: (query?: ListSessionsRequest, signal?: AbortSignal) => AutoPagingPromise<Page<Session>>;
     get: (sessionId: SessionId, signal?: AbortSignal) => Promise<Session>;
@@ -376,17 +376,17 @@ export interface Methods {
     openBrowserRealm: (
       request: OpenPluginBrowserRealmRequest,
       signal?: AbortSignal,
-    ) => MutationPromise<PluginBrowserSession>;
+    ) => Promise<PluginBrowserSession>;
     acquireComponent: (
       request: AcquirePluginComponentRequest,
       signal?: AbortSignal,
-    ) => MutationPromise<PluginBrowserUseGrant>;
+    ) => Promise<PluginBrowserUseGrant>;
     closeBrowserRealm: (
       request: ClosePluginBrowserRealmRequest,
       signal?: AbortSignal,
-    ) => MutationPromise<void>;
+    ) => Promise<void>;
     getCommand: (request: PluginCommandRequest, signal?: AbortSignal) => Promise<CallPluginRequest>;
-    retireCommand: (request: PluginCommandRequest, signal?: AbortSignal) => MutationPromise<void>;
+    retireCommand: (request: PluginCommandRequest, signal?: AbortSignal) => Promise<void>;
     commands: () => PluginCommand[];
     commandsVersion: () => number;
     subscribeCommands: (listener: (change: PluginCommandChange) => void) => () => void;

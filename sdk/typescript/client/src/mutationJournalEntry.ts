@@ -1,6 +1,7 @@
 import { canonicalJSON, cloneJSON, parseJSON } from "@frame/sdk/json";
 import {
   WIRE_METHOD_POLICY,
+  wireMethodRequiresIdempotency,
   type WireMethodName,
   type WireMutationMethodName,
 } from "@flame/runtime-client/methods";
@@ -45,8 +46,8 @@ export interface PendingRuntimeCommand extends MutationKey {
 
 function isRuntimeCommandMethod(value: unknown): value is RuntimeCommandMethod {
   if (typeof value !== "string" || !Object.hasOwn(WIRE_METHOD_POLICY, value)) return false;
-  const policy = WIRE_METHOD_POLICY[value as WireMethodName];
-  return policy.operation === "command" && policy.idempotency !== "ownerRun";
+  const method = value as WireMethodName;
+  return wireMethodRequiresIdempotency(method) && WIRE_METHOD_POLICY[method].idempotency !== "ownerRun";
 }
 
 function commandParams<M extends WireMethodName>(method: M) {

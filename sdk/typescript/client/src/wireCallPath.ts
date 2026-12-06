@@ -25,6 +25,7 @@ import {
 } from "./pagination";
 import type { RequestMeta, ServerCapabilities } from "@flame/runtime-client/wire";
 import {
+  WIRE_METHOD_POLICY,
   isWireStreamingMethodName,
   wireMethodIsPaginated,
   wireMethodReturnsValue,
@@ -141,6 +142,7 @@ export function createWireCallPath(client: RpcClient, options: WireCallPathOptio
       delivery === "json" &&
       (isWireStreamingMethodName(method) ||
         !wireMethodReturnsValue(method) ||
+        WIRE_METHOD_POLICY[method].operation === "command" ||
         requestRequiresIdempotency(method, prepared))
     )
       throw new TypeError("exact JSON delivery requires a unary query result");

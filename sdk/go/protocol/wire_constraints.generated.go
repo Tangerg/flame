@@ -697,6 +697,14 @@ func (a AcquirePluginComponentRequest) validateWire(object wireObject) []FieldEr
 	return violations
 }
 
+func (c ClosePluginBrowserRealmRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("credential", c.Credential),
+	)
+	return violations
+}
+
 func (p PluginCommandRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(

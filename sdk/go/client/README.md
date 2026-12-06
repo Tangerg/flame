@@ -22,6 +22,10 @@ A plugin command requires a caller-retained `PluginCallOptions.IdempotencyKey`
 for receipt recovery. Plugin queries omit the command identity.
 Compose `CallPluginRequest` with a `PluginCallRoute` and the original input
 text. Command lookup returns that same division between route and input.
+Browser realm, component, and Shell controls take `CallOptions`. Reuse Frame's
+original operation ID to recover a lost creation reply, and seal with the
+issued realm credential. Plugin-command retirement addresses the original
+namespace and key in `PluginCommandRequest`.
 
 Typed plugin bindings capture the admitted contract by value. Replacing the
 caller's Capability cannot retarget a bound method or its delayed stream.

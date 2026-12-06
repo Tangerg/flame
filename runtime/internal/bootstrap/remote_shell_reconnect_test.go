@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
@@ -204,10 +205,13 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 	}, protocol.CallOptions{}); !errors.Is(err, protocol.ErrShellNotFound) {
 		t.Fatalf("another Session could observe the original handle: %v", err)
 	}
-	if err := second.ReleaseSessionShell(ctx, ref, options("release-live-shell")); !errors.Is(err, protocol.ErrSessionBusy) {
+	if err := second.ReleaseSessionShell(ctx, ref, protocol.CallOptions{}); !errors.Is(err, protocol.ErrSessionBusy) {
 		t.Fatalf("release before exit = %v", err)
 	}
-	if err := second.StopSessionShell(ctx, ref, options("stop-original-process")); err != nil {
+	if result := host.Endpoint().Invoke(ctx, delivery.Name("sessions.shells.stop"), ref, options("unowned-shell-key").Metadata()); !errors.Is(result.Failure, protocol.ErrInvalidParams) {
+		t.Fatalf("shell stop admitted a key the Shell does not own: %v", result.Failure)
+	}
+	if err := second.StopSessionShell(ctx, ref, protocol.CallOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	arguments := `{"shell_id":"` + launched.ShellID + `","wait":true}`
@@ -239,7 +243,7 @@ func TestRemoteShellReattachesToOriginalProcessAndOutput(t *testing.T) {
 		page.Offset != prefixLength || page.NextOffset != int64(len(want)) || page.HasMore || page.Dropped {
 		t.Fatalf("original terminal log page = %+v, %v", page, err)
 	}
-	if err := second.ReleaseSessionShell(ctx, ref, options("release-stopped-shell")); err != nil {
+	if err := second.ReleaseSessionShell(ctx, ref, protocol.CallOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := second.ReadSessionShell(ctx, protocol.ReadSessionShellRequest{SessionShellRequest: ref}, protocol.CallOptions{}); !errors.Is(err, protocol.ErrShellNotFound) {

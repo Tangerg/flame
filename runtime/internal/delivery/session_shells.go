@@ -36,12 +36,12 @@ func registerSessionShells(registry *Registry) {
 	registry.commandAck(MethodMeta{
 		Name: sessionShellsStop, GoName: "StopSessionShell",
 		Errors:      []string{protocol.ErrSessionNotFound.Error(), protocol.ErrShellNotFound.Error()},
-		Idempotency: idempotencyOwnerResponse,
+		Idempotency: idempotencyNone,
 	}, (*Handler).StopSessionShell)
 	registry.commandAck(MethodMeta{
 		Name: sessionShellsRelease, GoName: "ReleaseSessionShell",
 		Errors:      []string{protocol.ErrSessionNotFound.Error(), protocol.ErrShellNotFound.Error(), protocol.ErrSessionBusy.Error()},
-		Idempotency: idempotencyOwnerResponse,
+		Idempotency: idempotencyNone,
 	}, (*Handler).ReleaseSessionShell)
 }
 

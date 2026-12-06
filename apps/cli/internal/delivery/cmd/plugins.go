@@ -16,7 +16,7 @@ import (
 
 type pluginRuntime interface {
 	GetPluginCommand(context.Context, protocol.PluginCommandRequest) (*protocol.CallPluginRequest, error)
-	RetirePluginCommand(context.Context, protocol.PluginCommandRequest, authoring.CommandID) error
+	RetirePluginCommand(context.Context, protocol.PluginCommandRequest) error
 	ListPluginCompositions(context.Context) ([]protocol.PluginComposition, error)
 	SetPluginComposition(context.Context, protocol.SetPluginCompositionRequest, authoring.CommandID) (*protocol.PluginComposition, error)
 	ResolvePluginComposition(context.Context, protocol.ResolvePluginCompositionRequest) ([]protocol.PluginOperationBinding, error)
@@ -48,9 +48,15 @@ func requirePluginRuntime(cmd *cobra.Command, provider runtimeProvider) (pluginR
 
 func newPluginsCommand(provider runtimeProvider) *cobra.Command {
 	root := &cobra.Command{Use: "plugins", Short: "Manage Runtime-owned portable plugins"}
-	root.AddCommand(newPluginGetCommand(provider))
-	root.AddCommand(pluginCommand(provider, "retire-command", "Retire an original command only if it was never dispatched", func(runtime pluginRuntime, cmd *cobra.Command, request protocol.PluginCommandRequest, commandID authoring.CommandID) error {
-		return runtime.RetirePluginCommand(cmd.Context(), request, commandID)
+	root.AddCommand(originalPluginCommand(provider, "get-command", "Read an original admitted plugin request", func(runtime pluginRuntime, cmd *cobra.Command, request protocol.PluginCommandRequest) error {
+		original, err := runtime.GetPluginCommand(cmd.Context(), request)
+		if err != nil {
+			return err
+		}
+		return writeJSONLine(cmd.OutOrStdout(), original)
+	}))
+	root.AddCommand(originalPluginCommand(provider, "retire-command", "Retire an original command only if it was never dispatched", func(runtime pluginRuntime, cmd *cobra.Command, request protocol.PluginCommandRequest) error {
+		return runtime.RetirePluginCommand(cmd.Context(), request)
 	}))
 	root.AddCommand(newPluginCallCommand(provider))
 	root.AddCommand(pluginResolveCommand(provider, "requirements", "Resolve one contribution's declared collaborators", "Exact installation, release digest and contribution as JSON", pluginRuntime.ResolvePluginRequirements))
@@ -119,9 +125,9 @@ func writePage[T any](cmd *cobra.Command, values []T) error {
 	return writeJSONLine(cmd.OutOrStdout(), protocol.Page[T]{Data: values})
 }
 
-func newPluginGetCommand(provider runtimeProvider) *cobra.Command {
+func originalPluginCommand(provider runtimeProvider, name, description string, run func(pluginRuntime, *cobra.Command, protocol.PluginCommandRequest) error) *cobra.Command {
 	var input string
-	command := &cobra.Command{Use: "get-command", Short: "Read an original admitted plugin request by its retained namespace and key", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+	command := &cobra.Command{Use: name, Short: description, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		request, err := decodePluginRequest[protocol.PluginCommandRequest](input)
 		if err != nil {
 			return err
@@ -130,11 +136,7 @@ func newPluginGetCommand(provider runtimeProvider) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		original, err := runtime.GetPluginCommand(cmd.Context(), request)
-		if err != nil {
-			return err
-		}
-		return writeJSONLine(cmd.OutOrStdout(), original)
+		return run(runtime, cmd, request)
 	}}
 	command.Flags().StringVar(&input, requestFlag, "{}", "Original Runtime store namespace and command key as JSON")
 	return command

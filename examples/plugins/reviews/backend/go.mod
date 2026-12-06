@@ -3,7 +3,7 @@ module github.com/Tangerg/flame/examples/plugins/reviews/backend
 go 1.27.4
 
 require (
-	github.com/Tangerg/flame/sdk/go v0.1.162-dev.20261206.t993a59f6d34d
+	github.com/Tangerg/flame/sdk/go v0.1.163-dev.20261206.t534fe4862e22
 	github.com/Tangerg/frame v0.9.0
 	github.com/Tangerg/go-sdk v1.9.1-scope.1
 	github.com/Tangerg/scope/core v0.67.0

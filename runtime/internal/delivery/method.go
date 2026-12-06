@@ -35,8 +35,6 @@ func (m MethodKind) String() string {
 	return string(m)
 }
 
-// Registration factories set this with its only valid idempotency policy, so a new
-// command cannot compile into the registry while opting out of replay protection.
 type OperationKind string
 
 const (
@@ -75,8 +73,6 @@ const (
 	idempotencyReplayResponse         IdempotencyPolicy = "replayResponse"
 	idempotencyRequiredReplayResponse IdempotencyPolicy = "requiredReplayResponse"
 
-	idempotencyOwnerResponse IdempotencyPolicy = "ownerResponse"
-
 	idempotencyOwnerPlugin IdempotencyPolicy = "ownerPlugin"
 
 	IdempotencyOwnerRun IdempotencyPolicy = "ownerRun"
@@ -95,7 +91,7 @@ func (i IdempotencyPolicy) ReplaysResponse() bool {
 }
 
 func (i IdempotencyPolicy) OwnsOutcome() bool {
-	return i == idempotencyOwnerResponse || i == idempotencyOwnerPlugin || i == IdempotencyOwnerRun
+	return i == idempotencyOwnerPlugin || i == IdempotencyOwnerRun
 }
 
 func (i IdempotencyPolicy) requiresCallerKey() bool {
@@ -322,9 +318,6 @@ func (m MethodMeta) validateIdempotency() error {
 			return fmt.Errorf("%s: a subscription must stream and must not keep an idempotency replay", m.Name)
 		}
 	case OperationCommand:
-		if m.Kind == kindUnary && !m.Idempotency.Replays() {
-			return fmt.Errorf("%s: a unary command must replay its first response", m.Name)
-		}
 		if m.Kind == KindStream && !m.Idempotency.OwnsOutcome() {
 			return fmt.Errorf("%s: a streaming command must own its outcome", m.Name)
 		}

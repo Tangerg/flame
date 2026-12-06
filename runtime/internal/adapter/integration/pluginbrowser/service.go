@@ -88,12 +88,8 @@ func (s *Service) Acquire(ctx context.Context, request pluginbrowser.ComponentRe
 	return grant, consumerError(err)
 }
 
-func (s *Service) Close(ctx context.Context, realm framebrowser.Realm) error {
-	credentials, err := s.config.Bridge.Credentials(realm)
-	if err != nil {
-		return consumerError(err)
-	}
-	return consumerError(s.config.Bridge.SealRealm(ctx, credentials.Token))
+func (s *Service) Close(ctx context.Context, credential string) error {
+	return consumerError(s.config.Bridge.SealRealm(ctx, credential))
 }
 
 func consumerError(err error) error {

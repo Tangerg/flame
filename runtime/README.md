@@ -194,8 +194,9 @@ Use `sessions.shells.list`, `sessions.shells.read`, `sessions.shells.stop` and
 `sessions.shells.release` to manage a background shell in its owning Session.
 Read offsets address the original log, including after process exit. A page
 contains at most 256 KiB. Release requires process settlement and successful
-cleanup. Shell handles end with the serving Runtime. Recorded Tool Items
-remain in history.
+cleanup. Stop and release address the captured Session and shell ID directly.
+Read the retained handle to confirm exit or release. Shell handles end with the
+serving Runtime. Recorded Tool Items remain in history.
 
 Agent guidance includes the complete admitted `AGENTS.md` cascade under its
 repository or configured home. A rendered cascade over 32 KiB fails preparation
@@ -207,6 +208,11 @@ business effects and receipts belong to their backend. Runtime owns launch
 grants, Tool approval and execution evidence. See [portable packages](../plugins/README.md),
 [Tool authority](../docs/decisions/tool-identity-and-policy-ownership.md) and
 [MCP configuration](../plugins/mcp/README.md).
+
+Browser realm creation and component acquisition use Frame's original
+operation ID. Seal a realm using its issued credential, including after loss of
+the seal reply. Plugin-command retirement uses the captured namespace and key
+in the request. These operations and Shell control accept ordinary call options.
 
 ## Develop
 

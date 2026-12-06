@@ -84,6 +84,9 @@ func registerPluginValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.AcquirePluginComponentRequest](), Constraints: []FieldConstraint{
 		{Field: "operationId", Kind: ConstraintNonEmpty}, {Field: "componentId", Kind: ConstraintPattern, Value: identity.DeclarationIDPattern},
 	}})
+	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.ClosePluginBrowserRealmRequest](), Constraints: []FieldConstraint{
+		{Field: "credential", Kind: ConstraintNonEmpty},
+	}})
 	s.valueConstraint(FieldConstraintSpec{GoType: typeOf[protocol.PluginBrowserSession](), Constraints: []FieldConstraint{
 		{Field: "credential", Kind: ConstraintNonEmpty}, {Field: "controlEndpoint", Kind: ConstraintNonEmpty},
 		{Field: "maximumMessageBytes", Kind: ConstraintPositive}, {Field: "proofCapacity", Kind: ConstraintPositive}, {Field: "preparationCapacity", Kind: ConstraintPositive},

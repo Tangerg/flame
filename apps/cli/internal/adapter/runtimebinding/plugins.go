@@ -31,12 +31,8 @@ func (r *Connection) GetPluginCommand(ctx context.Context, request protocol.Plug
 	return value, nil
 }
 
-func (r *Connection) RetirePluginCommand(ctx context.Context, request protocol.PluginCommandRequest, commandID authoring.CommandID) error {
-	options, err := r.commandOptionsFor(commandID)
-	if err != nil {
-		return err
-	}
-	return classifyError(r.client.RetirePluginCommand(ctx, request, options))
+func (r *Connection) RetirePluginCommand(ctx context.Context, request protocol.PluginCommandRequest) error {
+	return classifyError(r.client.RetirePluginCommand(ctx, request, r.callOptions()))
 }
 
 func (r *Connection) ListPluginCompositions(ctx context.Context) ([]protocol.PluginComposition, error) {
