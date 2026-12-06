@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { CatalogList, type CatalogPickerGroup } from "@/ui/atoms/index";
@@ -25,6 +25,7 @@ export function AgentDockCatalog({
   placeholder,
   emptyLabel,
   clearLabel,
+  searchRef,
   onSelect,
 }: {
   groups: CatalogPickerGroup[];
@@ -32,9 +33,11 @@ export function AgentDockCatalog({
   placeholder: string;
   emptyLabel: string;
   clearLabel: string;
+  searchRef?: RefObject<HTMLInputElement | null>;
   onSelect: (id: string, origin: HTMLElement) => void;
 }) {
-  const searchRef = useRef<HTMLInputElement>(null);
+  const fallbackSearchRef = useRef<HTMLInputElement>(null);
+  const inputRef = searchRef ?? fallbackSearchRef;
   return (
     <div {...stylex.props(styles.root)}>
       <h2 className="sr-only">{title}</h2>
@@ -45,9 +48,9 @@ export function AgentDockCatalog({
           placeholder={placeholder}
           emptyLabel={emptyLabel}
           clearLabel={clearLabel}
-          inputRef={searchRef}
+          inputRef={inputRef}
           onSelect={(item) => {
-            if (searchRef.current) onSelect(item.id, searchRef.current);
+            if (inputRef.current) onSelect(item.id, inputRef.current);
           }}
         />
       </div>

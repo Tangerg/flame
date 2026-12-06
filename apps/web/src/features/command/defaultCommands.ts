@@ -110,7 +110,10 @@ export const defaultCommands = (
     setup(ctx) {
       for (const command of defaultStaticCommands({
         toggleSidebar: toggleWorkspaceSidebar.bind(null, workspaceAccess),
-        toggleDock: toggleWorkspaceDock.bind(null, workspaceAccess),
+        toggleDock: () => {
+          const origin = document.activeElement;
+          toggleWorkspaceDock(workspaceAccess, origin instanceof HTMLElement ? origin : undefined);
+        },
         toggleTheme: () => toggleThemeScheme(themeAccess),
         newChat: createNewSession.bind(
           null,

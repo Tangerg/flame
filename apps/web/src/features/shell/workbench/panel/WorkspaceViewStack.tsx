@@ -23,6 +23,7 @@ export function WorkspaceViewStack({
   addressable,
   mountedViewIds,
   mainViewRef,
+  catalogSearchRef,
   presentationRef,
   catalog,
   viewsById,
@@ -36,6 +37,7 @@ export function WorkspaceViewStack({
   addressable: boolean;
   mountedViewIds: ReadonlySet<string>;
   mainViewRef?: InspectionFocus["mainViewRef"];
+  catalogSearchRef: InspectionFocus["catalogSearchRef"];
   presentationRef: InspectionFocus["presentationRef"];
   catalog: ReturnType<typeof useContextDockCatalog>;
   viewsById: ReadonlyMap<string, WorkspaceViewSpec>;
@@ -58,7 +60,7 @@ export function WorkspaceViewStack({
           {...dockViewMarker(WORKSPACE_DOCK_CATALOG)}
           {...stylex.props(sh.overlay)}
         >
-          <DockCatalogPage groups={catalog} openViewIds={openViewIds} />
+          <DockCatalogPage groups={catalog} openViewIds={openViewIds} searchRef={catalogSearchRef} />
         </div>
       </Activity>
       {/* Moving retained readers with the tab strip can reset their WebKit scroll positions. */}

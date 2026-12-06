@@ -33,6 +33,7 @@ import { isInstalledViewId, useInstalledViewsPending } from "@/features/plugins/
 import { registerComposerFocusPresentation } from "@/features/composer/public/focus";
 import {
   openWorkspaceView,
+  toggleWorkspaceDock,
   useActiveWorkspaceViewId,
   useWorkspaceDock,
   useWorkspaceInspection,
@@ -56,7 +57,6 @@ import {
   applyComposerReadingLimit,
   fullPanePickable,
   returnAction,
-  toggleChatDock,
   workspacePresentation,
 } from "@/features/shell/workbench/panel/workspacePresentation";
 import {
@@ -199,7 +199,6 @@ export function ChatPanel({ ref }: Props) {
     settingsOpen,
     settingsMounted,
     hasDockOwner,
-    dockOpen,
     dockVisible,
     ownedDockViewIds,
     fullPaneViewId,
@@ -226,6 +225,7 @@ export function ChatPanel({ ref }: Props) {
     workspaceLayerRef,
     settingsLayerRef,
     dockRef,
+    catalogSearchRef,
     conversationRef,
     mainViewRef,
     presentationRef,
@@ -376,6 +376,7 @@ export function ChatPanel({ ref }: Props) {
                         addressable={dockAddressable}
                         mountedViewIds={mountedViewIds}
                         mainViewRef={settingsOpen ? undefined : mainViewRef}
+                        catalogSearchRef={catalogSearchRef}
                         presentationRef={presentationRef}
                         catalog={catalog}
                         viewsById={viewsById}
@@ -391,7 +392,9 @@ export function ChatPanel({ ref }: Props) {
             {dockToggleShown && (
               <AgentDockToggle
                 open={dockVisible}
-                onToggle={() => toggleChatDock(workspaceAccess, dockAvailable, dockOpen)}
+                onToggle={(origin) =>
+                  toggleWorkspaceDock(workspaceAccess, origin, dockAvailable ? "dock" : "when-narrow")
+                }
                 showLabel={dockAvailable ? t("dock.action.show") : t("dock.action.openFull")}
                 hideLabel={t("dock.action.hide")}
               />

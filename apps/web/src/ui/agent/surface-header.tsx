@@ -39,7 +39,7 @@ export function AgentDockToggle({
   hideLabel,
 }: {
   open: boolean;
-  onToggle: () => void;
+  onToggle: (origin: HTMLButtonElement) => void;
   showLabel: string;
   hideLabel: string;
 }) {
@@ -51,7 +51,7 @@ export function AgentDockToggle({
         size="sm"
         aria-expanded={open}
         aria-label={open ? hideLabel : showLabel}
-        onClick={onToggle}
+        onClick={(event) => onToggle(event.currentTarget)}
       />
     </div>
   );

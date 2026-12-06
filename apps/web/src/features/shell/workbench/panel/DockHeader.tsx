@@ -106,9 +106,11 @@ export function WorkspaceViewPicker({
 export function DockCatalogPage({
   groups,
   openViewIds,
+  searchRef,
 }: {
   groups: ContextDockDestinationGroup[];
   openViewIds: ReadonlySet<string>;
+  searchRef: RefObject<HTMLInputElement | null>;
 }) {
   const workspaceAccess = useWorkspace();
 
@@ -120,6 +122,7 @@ export function DockCatalogPage({
       placeholder={t("dock.picker.placeholder")}
       emptyLabel={t("dock.picker.empty")}
       clearLabel={t("common.clearSearch")}
+      searchRef={searchRef}
       onSelect={openWorkspaceViewInDock.bind(null, workspaceAccess)}
     />
   );

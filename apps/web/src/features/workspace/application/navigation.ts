@@ -175,12 +175,22 @@ export function showWorkspaceDock(
   workspaceAccess.navigation.showDock(WORKSPACE_DOCK_CATALOG, presentation, origin);
 }
 
-export function toggleWorkspaceDock(workspaceAccess: WorkspaceAccess): void {
-  if (workspaceAccess.navigation.dock().open) {
-    workspaceAccess.navigation.collapseDock();
-  } else {
-    workspaceAccess.navigation.showDock(WORKSPACE_DOCK_CATALOG);
+export function toggleWorkspaceDock(
+  workspaceAccess: WorkspaceAccess,
+  origin?: HTMLElement,
+  presentation: "dock" | "when-narrow" = "dock",
+): void {
+  if (workspaceAccess.navigation.activeViewId() === WORKSPACE_DOCK_CATALOG) {
+    workspaceAccess.navigation.closeView(WORKSPACE_DOCK_CATALOG);
+    return;
   }
+  const dock = workspaceAccess.navigation.dock();
+  if (dock.open && presentation === "dock") {
+    workspaceAccess.navigation.collapseDock();
+    return;
+  }
+  const openingCatalog = !dock.tabs.length || dock.activeViewId === WORKSPACE_DOCK_CATALOG;
+  showWorkspaceDock(workspaceAccess, presentation, openingCatalog ? origin : undefined);
 }
 
 export function closeWorkspaceView(workspaceAccess: WorkspaceAccess, id: string): void {

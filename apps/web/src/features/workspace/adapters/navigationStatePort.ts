@@ -116,7 +116,14 @@ export function createWorkspaceNavigation(
   }
 
   function collapseDock(): void {
-    useContextDockStore.setState({ readingDockViewId: null });
+    const { inspection } = useContextDockStore.getState();
+    const closingCatalog =
+      navigation.get().dock === WORKSPACE_DOCK_CATALOG &&
+      inspection?.viewId === WORKSPACE_DOCK_CATALOG;
+    useContextDockStore.setState({
+      readingDockViewId: null,
+      inspection: closingCatalog ? null : inspection,
+    });
     navigation.go({ dock: null });
   }
 
@@ -224,7 +231,7 @@ export function createWorkspaceNavigation(
       if (dockViewId) state.adoptDockLocation(dockViewId);
       navigation.go({
         view: mainViewId,
-        ...(dockViewId ? { dock: dockViewId } : {}),
+        ...(dockViewId || inspection.viewId === WORKSPACE_DOCK_CATALOG ? { dock: dockViewId } : {}),
         ...(viewId ? { target } : {}),
         ...(viewId === "subagents" ? { subagent: subagentRunId } : {}),
       });
@@ -359,6 +366,8 @@ export function createWorkspaceNavigation(
           return;
         }
       }
+      if (id === WORKSPACE_DOCK_CATALOG && useContextDockStore.getState().inspection?.viewId === id)
+        useContextDockStore.setState({ inspection: null });
       selectChat();
     },
     activeViewId: () => navigation.get().view,

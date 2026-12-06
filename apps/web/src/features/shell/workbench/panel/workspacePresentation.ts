@@ -1,9 +1,6 @@
-import { useWorkspace } from "@/features/workspace/public/workspace";
 import { type FocusEvent } from "react";
 import {
-  collapseWorkspaceDock,
   resolveInspectionReturn,
-  showWorkspaceDock,
   useWorkspaceDock,
   useWorkspaceInspection,
   WORKSPACE_DOCK_CATALOG,
@@ -19,7 +16,7 @@ export function returnAction(
   tabs: WorkspaceDock["tabs"],
   viewTitle: (id: string) => string | undefined,
 ): { label: string; onReturn: () => void } | undefined {
-  if (!returning) return undefined;
+  if (!returning || returning.inspection.viewId === WORKSPACE_DOCK_CATALOG) return undefined;
   const { inspection, onReturn } = returning;
   return { label: returnLabel(t, inspection, tabs, viewTitle), onReturn };
 }
@@ -52,17 +49,6 @@ export function applyComposerReadingLimit({ currentTarget, target }: FocusEvent<
 }
 
 export const CATALOG_VIEW_TITLE = "dock.catalog.title";
-
-// Without room for the dock the toggle opens the view full-page instead.
-export function toggleChatDock(
-  workspaceAccess: ReturnType<typeof useWorkspace>,
-  dockAvailable: boolean,
-  dockOpen: boolean,
-) {
-  if (!dockAvailable) showWorkspaceDock(workspaceAccess, "when-narrow");
-  else if (dockOpen) collapseWorkspaceDock(workspaceAccess);
-  else showWorkspaceDock(workspaceAccess);
-}
 
 export type InspectionFocus = ReturnType<typeof useInspectionFocus>;
 
@@ -111,7 +97,6 @@ function dockPlacement({
   const fullPaneViewId = activeMainView ?? narrowDockView(dock, dockOpen, dockFits, inspection);
   return {
     hasDockOwner,
-    dockOpen,
     fullPaneViewId,
     dockVisible: dockOpen && dockFits === true,
   };
@@ -138,7 +123,7 @@ export function workspacePresentation({
   const settingsOpen = activeMainView === WORKSPACE_SETTINGS_VIEW;
   // Settings covers the source presentation while its layout stays in place.
   const workspaceMainViewId = settingsOpen ? settingsSourceViewId : activeMainView;
-  const { hasDockOwner, dockOpen, fullPaneViewId, dockVisible } = dockPlacement({
+  const { hasDockOwner, fullPaneViewId, dockVisible } = dockPlacement({
     activeSessionId,
     dock,
     activeMainView: workspaceMainViewId,
@@ -157,7 +142,6 @@ export function workspacePresentation({
     settingsOpen,
     settingsMounted,
     hasDockOwner,
-    dockOpen,
     dockVisible,
     ownedDockViewIds,
     openViewIds,

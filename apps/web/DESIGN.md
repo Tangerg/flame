@@ -454,8 +454,10 @@ beside the conversation when the split fits again. The toolbar's explicit
 full-width action opens a main view that stays full width until it is closed.
 
 The empty Dock presents a named panel directory with a persistent search field
-above its scrolling results. Groups stack at their natural height, with
-larger gaps between groups than between their options. Each row shows the
+above its scrolling results. Opening it with the Dock button or shortcut focuses
+that search field. Escape clears the query, then returns to the opener when the
+field is empty. Groups stack at their natural height, with larger gaps between
+groups than between their options. Each row shows the
 panel name and marks open panels. Search also matches the panel's purpose.
 The directory and header picker share this layout and keyboard selection.
 Returning from inspection preserves the directory's query and search focus.

@@ -9,6 +9,7 @@ import {
   returnFromWorkspaceInspection,
   selectWorkspaceChat,
   useWorkspaceSubagentRunId,
+  WORKSPACE_DOCK_CATALOG,
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
 import { type WorkspaceInspection } from "@/features/workspace/public/navigation";
@@ -87,6 +88,7 @@ export function useInspectionFocus({
   const workspaceLayerRef = useRef<HTMLDivElement>(null);
   const settingsLayerRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLElement>(null);
+  const catalogSearchRef = useRef<HTMLInputElement>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
   const mainViewRef = useRef<HTMLDivElement>(null);
   const presentationRef = fullPaneViewId ? mainViewRef : dockVisible ? dockRef : conversationRef;
@@ -167,18 +169,21 @@ export function useInspectionFocus({
       return;
     }
     const material = fullPaneViewId !== null ? mainViewRef.current : dockVisible && dockRef.current;
+    const openingCatalog = inspection.viewId === WORKSPACE_DOCK_CATALOG;
+    const isDockInspection = mainViewId === null && dockViewId === inspection.viewId;
+    const isMainCatalog = openingCatalog && mainViewId === WORKSPACE_DOCK_CATALOG;
     if (
       delivered.current === inspection ||
       !material ||
-      mainViewId !== null ||
-      dockViewId !== inspection.viewId
+      (!isDockInspection && !isMainCatalog)
     )
       return;
     delivered.current = inspection;
-    const doc = material.ownerDocument;
+    const target = openingCatalog ? (catalogSearchRef.current ?? material) : material;
+    const doc = target.ownerDocument;
     const active = doc.activeElement;
     if (active === inspection.activeElement || active === doc.body) {
-      material.focus({ preventScroll: true });
+      target.focus({ preventScroll: true });
     }
   }, [inspection, dockVisible, mainViewId, fullPaneViewId, dockViewId]);
 
@@ -350,6 +355,7 @@ export function useInspectionFocus({
     workspaceLayerRef,
     settingsLayerRef,
     dockRef,
+    catalogSearchRef,
     conversationRef,
     mainViewRef,
     presentationRef,
