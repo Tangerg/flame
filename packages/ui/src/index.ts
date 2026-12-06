@@ -181,7 +181,7 @@ export { ImageNotice } from "./image-notice";
 export { AlertMessage } from "./alert-message";
 export { DiffStat } from "./diff-stat";
 export { Checkbox } from "./checkbox";
-export { Select } from "./select";
+export { Select, type SelectOption } from "./select";
 export { vocab, gap } from "./vocabulary";
 export { toneInk } from "./tone-ink";
 export { Segmented, type SegmentedOption } from "./segmented";

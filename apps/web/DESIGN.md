@@ -333,8 +333,9 @@ uses the same raised selection as the current category. An exact page name
 stays available alongside matching controls. Appearance keeps each font picker
 next to its size. A font picker shows the family first and its default state
 beside it, with previews of alternative families in the menu. Both size
-pickers share a column that keeps its width when
-the selected value changes. Language belongs in the same text section.
+pickers lead with the effective pixel value and show its default or inherited
+state beside it. They share a column that keeps its width when the selected
+value changes. Language belongs in the same text section.
 Connection shows the active Runtime address with its observed status above the
 editable endpoint. Server and protocol details open on demand, while failures
 stay visible. The token field describes the stored credential only when the

@@ -36,6 +36,15 @@ const styles = stylex.create({
     overflowWrap: "anywhere",
   },
   value: { minWidth: 0, flex: "1 1 auto", overflowWrap: "anywhere" },
+  valueWithDetail: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    columnGap: space.s2,
+    overflowWrap: "break-word",
+  },
+  detail: { color: color.fgMuted },
   // The selected mark uses the accent ink every menu check uses.
   indicator: { flexShrink: 0, color: color.accentText },
   trigger: {
@@ -59,6 +68,23 @@ const styles = stylex.create({
   },
 });
 
+export interface SelectOption<T extends string = string> {
+  value: T;
+  label: string;
+  detail?: string;
+  disabled?: boolean;
+}
+
+function SelectOptionText({ label, detail }: Pick<SelectOption, "label" | "detail">) {
+  if (!detail) return label;
+  return (
+    <span {...stylex.props(styles.valueWithDetail)}>
+      <span>{label}</span>{" "}
+      <span {...stylex.props(styles.detail, type.uiXs)}>{detail}</span>
+    </span>
+  );
+}
+
 export function Select<T extends string>({
   value,
   onValueChange,
@@ -75,7 +101,7 @@ export function Select<T extends string>({
 }: {
   value: T | null;
   onValueChange: (value: T) => void;
-  options: readonly { value: T; label: string; disabled?: boolean }[];
+  options: readonly SelectOption<T>[];
   label: string;
   placeholder?: string;
   id?: string;
@@ -93,6 +119,7 @@ export function Select<T extends string>({
     SelectPrimitive.Root.OpenChangeEventDetails
   >({});
   const { visible, portalRef } = useHiddenPopupRelease();
+  const selectedOption = options.find((option) => option.value === value);
   return (
     <SelectPrimitive.Root
       items={options}
@@ -130,7 +157,9 @@ export function Select<T extends string>({
         <SelectPrimitive.Value
           placeholder={value === null ? placeholder : undefined}
           {...stylex.props(styles.value)}
-        />
+        >
+          {selectedOption?.detail ? <SelectOptionText {...selectedOption} /> : undefined}
+        </SelectPrimitive.Value>
         <SelectPrimitive.Icon>
           <Icon glyph={ChevronDown} size="xs" />
         </SelectPrimitive.Icon>
@@ -195,7 +224,7 @@ export function Select<T extends string>({
                 {...stylex.props(MENU_SURFACE.item, styles.item)}
               >
                 <SelectPrimitive.ItemText {...stylex.props(styles.value)}>
-                  {option.label}
+                  <SelectOptionText {...option} />
                 </SelectPrimitive.ItemText>
                 <SelectPrimitive.ItemIndicator
                   {...stylex.props(styles.indicator)}

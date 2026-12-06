@@ -4,7 +4,7 @@ import * as stylex from "@stylexjs/stylex";
 import { DropdownMenu } from "@/ui/index";
 import { SelectTrigger } from "@/ui/index";
 import { Switch } from "@flame/ui";
-import { Select, vocab } from "@flame/ui";
+import { Select, type SelectOption, vocab } from "@flame/ui";
 import {
   UI_FONT_SIZE_DEFAULT_PX,
   UI_FONT_SIZE_MAX_PX,
@@ -132,7 +132,7 @@ function FontSizePicker({
   ref,
 }: {
   value: number | null;
-  options: readonly { value: string; label: string }[];
+  options: readonly SelectOption[];
   onChange(value: number | null): void;
   label: string;
   ref: Ref<HTMLButtonElement>;
@@ -172,7 +172,8 @@ export function FontSection() {
   const codeSizeOptions = [
     {
       value: SIZE_RESET,
-      label: t("settings.font.followUiSize", { size: uiTypeLadder(fontSize).code }),
+      label: t("settings.font.sizeValue", { size: uiTypeLadder(fontSize).code }),
+      detail: t("settings.font.followsInterface"),
     },
     ...CODE_SIZE_VALUES.map((size) => ({
       value: String(size),
@@ -180,7 +181,11 @@ export function FontSection() {
     })),
   ];
   const sizeOptions = [
-    { value: SIZE_RESET, label: t("settings.font.defaultSize", { size: UI_FONT_SIZE_DEFAULT_PX }) },
+    {
+      value: SIZE_RESET,
+      label: t("settings.font.sizeValue", { size: UI_FONT_SIZE_DEFAULT_PX }),
+      detail: t("settings.font.default"),
+    },
     ...SIZE_VALUES.map((size) => ({
       value: String(size),
       label: t("settings.font.sizeValue", { size }),
