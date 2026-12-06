@@ -8,12 +8,15 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"testing"
+	"testing/synctest"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -218,6 +221,46 @@ func TestClientsShareRuntimeWithoutSharingOwnership(t *testing.T) {
 	if !errors.Is(err, protocol.ErrCapabilityNotNeg) || !errors.As(err, &problem) || len(problem.Problem().RequiredCapabilities) == 0 {
 		t.Fatalf("capability metadata = %v", err)
 	}
+}
+
+func TestRemoteClientCloseWaitsForAnAdmittedRequest(t *testing.T) {
+	_, server, _ := remoteRuntime(t, disttest.TempDirectory(t))
+	synctest.Test(t, func(t *testing.T) {
+		client := remoteTestClient(t, server.URL)
+		entered, release := make(chan struct{}), make(chan struct{})
+		unblock := sync.OnceFunc(func() { close(release) })
+		defer unblock()
+		ctx := httptrace.WithClientTrace(t.Context(), &httptrace.ClientTrace{
+			GetConn: func(string) {
+				close(entered)
+				<-release
+			},
+		})
+		request := make(chan error, 1)
+		go func() {
+			_, err := client.Discover(ctx, protocol.CallOptions{})
+			request <- err
+		}()
+		<-entered
+		closed := make(chan struct{})
+		go func() {
+			if err := client.Close(); err != nil {
+				t.Error(err)
+			}
+			close(closed)
+		}()
+		synctest.Wait()
+		select {
+		case <-closed:
+			t.Error("client closed while an admitted call was still inside the HTTP transport")
+		default:
+		}
+		unblock()
+		if err := <-request; !errors.Is(err, runtimeclient.ErrClosed) {
+			t.Fatalf("admitted call after client shutdown = %v, want closed", err)
+		}
+		<-closed
+	})
 }
 
 func TestRuntimePreservesLocalCauseAndProjectsPublicProblem(t *testing.T) {

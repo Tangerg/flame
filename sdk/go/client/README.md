@@ -28,9 +28,11 @@ caller's Capability cannot retarget a bound method or its delayed stream.
 Point resolution retains that same captured schema across the remote call,
 including validation of the returned values.
 
-Closing the client withdraws admission before canceling calls. Concurrent close
-callers join the same completion, including response cleanup already started by
-request cancellation. A closing response remains owned until its body closes.
+Closing the client withdraws admission, cancels all admitted calls, and joins
+their transport cleanup. Each call owns the request through acknowledgement.
+An acknowledged stream owns its response body until it closes, including when
+the caller never consumes the iterator. Concurrent close callers join the same
+completion.
 Caller cancellation preserves its standard context error and its specific cause.
 Stopped observations discard buffered frames. Client shutdown reports `ErrClosed`.
 

@@ -1,10 +1,12 @@
 package client
 
 import (
+	"context"
 	"errors"
 	"io"
 	"iter"
 	"reflect"
+	"sync"
 	"sync/atomic"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -12,7 +14,11 @@ import (
 	"github.com/Tangerg/sse"
 )
 
-func remoteEvents(call *remoteCall, reader *sse.Reader, eventType reflect.Type, operation operation, acknowledgement any) iter.Seq2[any, error] {
+func remoteEvents(call *remoteCall, body io.ReadCloser, reader *sse.Reader, eventType reflect.Type, operation operation, acknowledgement any) iter.Seq2[any, error] {
+	// A stream can be abandoned before iteration. Once the acknowledgement has
+	// transferred the body, cancellation must release it without an iterator.
+	release := sync.OnceFunc(func() { call.finish(body) })
+	stopRelease := context.AfterFunc(call.ctx, release)
 	var consumed atomic.Bool
 	rootID, segmentID := runStreamIdentity(acknowledgement)
 	return func(yield func(any, error) bool) {
@@ -26,7 +32,8 @@ func remoteEvents(call *remoteCall, reader *sse.Reader, eventType reflect.Type, 
 			yield(nil, ErrClosed)
 			return
 		}
-		defer call.finish(nil)
+		defer release()
+		defer stopRelease()
 		for frame, readErr := range reader.Messages() {
 			// The SSE reader can hold frames after the transport closes.
 			if err := call.readError(readErr); err != nil {

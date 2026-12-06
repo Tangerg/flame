@@ -46,9 +46,10 @@ func (r *Client) invokeOperation(ctx context.Context, name string, parameters an
 		return protocol.OperationResult{}, err
 	}
 	dispatched := false
+	var body io.ReadCloser
 	defer func() {
 		if result.Events == nil {
-			call.finish(nil)
+			call.finish(body)
 		}
 		if dispatched && operation == commandOperation && err != nil && !knownTransportRefusal(err) {
 			err = errors.Join(ErrAcknowledgementUnknown, err)
@@ -70,7 +71,8 @@ func (r *Client) invokeOperation(ctx context.Context, name string, parameters an
 	if err != nil {
 		return protocol.OperationResult{}, call.readError(err)
 	}
-	if err := call.attach(response); err != nil {
+	body = response.Body
+	if err := call.contextError(); err != nil {
 		return protocol.OperationResult{}, err
 	}
 	return r.readAcknowledgement(call, response, id, meta, parameters, operation)
@@ -150,7 +152,7 @@ func (r *Client) readAcknowledgement(call *remoteCall, response *http.Response, 
 	return r.readStreamAcknowledgement(call, response.Body, id, meta, parameters, operation)
 }
 
-func (r *Client) readStreamAcknowledgement(call *remoteCall, body io.Reader, id jsonrpc.ID, meta methodMeta, parameters any, operation operation) (protocol.OperationResult, error) {
+func (r *Client) readStreamAcknowledgement(call *remoteCall, body io.ReadCloser, id jsonrpc.ID, meta methodMeta, parameters any, operation operation) (protocol.OperationResult, error) {
 	// SSE's web-standard decoder repairs malformed UTF-8. Runtime JSON is exact,
 	// so reject those bytes before the SSE reader can replace their meaning.
 	reader := sse.NewReader(transform.NewReader(body, encoding.UTF8Validator))
@@ -167,7 +169,7 @@ func (r *Client) readStreamAcknowledgement(call *remoteCall, body io.Reader, id 
 		if err != nil || result.Failure != nil {
 			return result, err
 		}
-		result.Events = remoteEvents(call, reader, meta.Event, operation, result.Value)
+		result.Events = remoteEvents(call, body, reader, meta.Event, operation, result.Value)
 		return result, nil
 	}
 	return protocol.OperationResult{}, call.readError(io.ErrUnexpectedEOF)

@@ -131,7 +131,10 @@ func (r *Client) Close() error {
 	}
 	r.mu.Unlock()
 	for _, call := range calls {
-		call.finish(ErrClosed)
+		call.cancel(ErrClosed)
+	}
+	for _, call := range calls {
+		<-call.done
 	}
 	if r.http != nil {
 		r.http.CloseIdleConnections()

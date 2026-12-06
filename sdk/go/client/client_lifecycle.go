@@ -6,7 +6,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"sync"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/frame/sdk/go"
@@ -14,70 +13,33 @@ import (
 	"golang.org/x/text/encoding"
 )
 
-// A returned but unconsumed iterator must not retain a socket.
 type remoteCall struct {
-	client    *Client
-	ctx       context.Context
-	cancel    context.CancelCauseFunc
-	mu        sync.Mutex
-	body      io.ReadCloser
-	stop      func() bool
-	closeDone chan struct{}
+	client *Client
+	ctx    context.Context
+	cancel context.CancelCauseFunc
+	done   chan struct{}
 }
 
 func (r *Client) begin(parent context.Context) (*remoteCall, error) {
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	if r.closeDone != nil {
-		r.mu.Unlock()
 		return nil, ErrClosed
 	}
 	ctx, cancel := context.WithCancelCause(parent)
-	call := &remoteCall{client: r, ctx: ctx, cancel: cancel}
+	call := &remoteCall{client: r, ctx: ctx, cancel: cancel, done: make(chan struct{})}
 	r.calls[call] = struct{}{}
-	r.mu.Unlock()
-	stop := context.AfterFunc(ctx, func() { call.finish(nil) })
-	call.mu.Lock()
-	if call.closeDone != nil {
-		stop()
-	} else {
-		call.stop = stop
-	}
-	call.mu.Unlock()
 	return call, nil
 }
 
-func (c *remoteCall) attach(response *http.Response) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closeDone != nil {
-		_ = response.Body.Close()
-		return c.contextError()
-	}
-	c.body = response.Body
-	return nil
-}
-
-func (c *remoteCall) finish(cause error) {
-	c.mu.Lock()
-	if done := c.closeDone; done != nil {
-		c.mu.Unlock()
-		<-done
-		return
-	}
-	done := make(chan struct{})
-	c.closeDone = done
-	body, stop := c.body, c.stop
-	c.cancel(cause)
-	c.mu.Unlock()
-	if stop != nil {
-		stop()
-	}
+func (c *remoteCall) finish(body io.ReadCloser) {
+	c.cancel(nil)
 	if body != nil {
 		_ = body.Close()
 	}
 	c.client.mu.Lock()
 	delete(c.client.calls, c)
-	close(done)
+	close(c.done)
 	c.client.mu.Unlock()
 }
 
