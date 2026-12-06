@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Ref,
 } from "react";
 import { createPortal } from "react-dom";
 import { SettingsWindowTitleSlot } from "@/features/settings/public/windowTitle";
@@ -71,6 +72,7 @@ const styles = stylex.create({
   container: { width: "100%", height: "100%", minWidth: 0 },
   frame: {
     display: "grid",
+    position: "relative",
     height: "100%",
     width: "100%",
     gridTemplateColumns: "256px minmax(0, 1fr)",
@@ -241,11 +243,13 @@ function RailItem({ item, onOpen }: { item: SettingsItem; onOpen?: (id: string) 
 
 function SettingsRailSearch({
   ariaLabel,
+  inputRef,
   search,
   selectedEntryId,
   children,
 }: {
   ariaLabel: string;
+  inputRef: Ref<HTMLInputElement>;
   search: SettingsSearch;
   selectedEntryId?: string;
   children: ReactNode;
@@ -267,6 +271,7 @@ function SettingsRailSearch({
     >
       <div {...stylex.props(styles.railInset, styles.header)}>
         <Autocomplete.Input
+          ref={inputRef}
           onKeyDown={(event) => guardComboboxEnter(event, listRef.current)}
           placeholder={placeholder}
           aria-label={placeholder}
@@ -325,11 +330,13 @@ function RetainedPanel({
   active,
   compact,
   tabbed,
+  onSearchPaneFocus,
 }: {
   item: SettingsItem;
   active: boolean;
   compact: boolean;
   tabbed: boolean;
+  onSearchPaneFocus?: () => void;
 }) {
   const [visited, setVisited] = useState(active);
   if (active && !visited) setVisited(true);
@@ -342,24 +349,29 @@ function RetainedPanel({
     const focused = panel.ownerDocument.activeElement;
     if (focused && panel.contains(focused)) {
       if (focused !== panel) revealSetting(panel, focused);
+      onSearchPaneFocus?.();
       return;
     }
-    if (!compact) return;
-    const field = lastField.current;
+    if (!compact && !onSearchPaneFocus) return;
+    const field = compact ? lastField.current : null;
     if (field && panel.contains(field) && !isConcealed(field)) {
       field.focus({ preventScroll: true });
       if (panel.ownerDocument.activeElement === field) {
         revealSetting(panel, field);
+        onSearchPaneFocus?.();
         return;
       }
     }
     panel.focus({ preventScroll: true });
-  }, [active, compact, settingsVisible]);
+    if (panel.ownerDocument.activeElement === panel) onSearchPaneFocus?.();
+  }, [active, compact, onSearchPaneFocus, settingsVisible]);
 
   return (
     <TabsPrimitive.Panel
       ref={panelRef}
       value={item.id}
+      data-slot="settings-pane"
+      data-chrome-focus=""
       aria-label={item.label}
       {...(!tabbed && { role: "region", "aria-labelledby": undefined })}
       keepMounted={visited}
@@ -381,6 +393,7 @@ export function SettingsNavigation({
   groups,
   selectedId,
   selectedEntryId,
+  onSearchPaneFocus,
   onOpen,
   returnLabel,
   onReturn,
@@ -390,6 +403,7 @@ export function SettingsNavigation({
   groups: SettingsGroup[];
   selectedId?: string;
   selectedEntryId?: string;
+  onSearchPaneFocus?: () => void;
   onOpen: (value: string) => void;
   returnLabel: string;
   onReturn: () => void;
@@ -398,6 +412,7 @@ export function SettingsNavigation({
   const items = groups.flatMap((group) => group.items);
   const frame = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const titleSlot = useContext(SettingsWindowTitleSlot);
   const [layout, setLayout] = useState<"wide" | "compact">();
@@ -410,6 +425,12 @@ export function SettingsNavigation({
   const compactFrom = useRef<string | undefined>(undefined);
   const returningFromTitle = useRef(false);
   const settingsVisible = useContentVisible();
+  const focusSearchOnOpen = useEffectEvent(() => {
+    if (selectedId === undefined) searchInputRef.current?.focus({ preventScroll: true });
+  });
+  useLayoutEffect(() => {
+    if (settingsVisible) focusSearchOnOpen();
+  }, [settingsVisible]);
   const measureLayout = useEffectEvent((element: HTMLDivElement) => {
     const next = element.clientWidth <= 640 ? "compact" : "wide";
     const focused = element.ownerDocument.activeElement;
@@ -513,6 +534,7 @@ export function SettingsNavigation({
     <div ref={frame} {...stylex.props(styles.container)}>
       <TabsPrimitive.Root
         orientation="vertical"
+        data-slot="settings-frame"
         value={activeId ?? null}
         onValueChange={(next) => {
           if (typeof next === "string") onOpen(next);
@@ -531,7 +553,12 @@ export function SettingsNavigation({
             titleSlot,
           )}
         <div ref={railRef} data-slot="settings-rail" inert={detail || undefined} {...rail}>
-          <SettingsRailSearch ariaLabel={ariaLabel} search={search} selectedEntryId={selectedEntryId}>
+          <SettingsRailSearch
+            ariaLabel={ariaLabel}
+            inputRef={searchInputRef}
+            search={search}
+            selectedEntryId={selectedEntryId}
+          >
             {compact ? (
               <nav {...stylex.props(styles.list, styles.railInset)} aria-label={ariaLabel}>
                 {railItems}
@@ -555,6 +582,7 @@ export function SettingsNavigation({
             active={item.id === activeId}
             compact={compact}
             tabbed={tabbed}
+            onSearchPaneFocus={item.id === activeId ? onSearchPaneFocus : undefined}
           />
         ))}
       </TabsPrimitive.Root>

@@ -1002,6 +1002,8 @@ body:has([data-slot="notification-toast"])
 }
 
 [data-slot="reading-list"]:has(> .transcript-edges) > .transcript-edges:focus-visible,
+.agent-settings-layer
+  [data-slot="workspace-view-body"]:has([data-slot="settings-frame"]):focus-visible,
 .agent-dock-row
   :is(
     .agent-conversation-pane,
@@ -1011,8 +1013,12 @@ body:has([data-slot="notification-toast"])
   outline: none;
 }
 
-/* Draw on the surface so a scrolling mask or the Dock header cannot clip the cue. */
+/* Anchor the cue outside the scrolling and clipping of the focused region. */
 [data-slot="reading-list"]:has(> .transcript-edges:focus-visible)::after,
+.agent-settings-layer
+  [data-slot="workspace-view-body"]:focus-visible
+  [data-slot="settings-frame"]::before,
+[data-slot="settings-frame"]:has(> [data-slot="settings-pane"]:focus-visible)::after,
 .agent-dock-row
   :is(.agent-conversation-pane, .agent-context-dock):focus-visible
   > .agent-workspace-surface::after,
@@ -1030,6 +1036,16 @@ body:has([data-slot="notification-toast"])
   @media (forced-colors: active) {
     border-inline-start-color: Highlight;
   }
+}
+
+[data-slot="settings-frame"]::before,
+[data-slot="settings-frame"]::after {
+  z-index: 2;
+}
+
+[data-slot="settings-frame"]::after {
+  grid-column: -2 / -1;
+  grid-row: 1;
 }
 
 :is(

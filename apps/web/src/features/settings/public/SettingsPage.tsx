@@ -29,7 +29,12 @@ const GROUPS: { id: string; labelKey: MessageKey }[] = [
 const FALLBACK_GROUP = "advanced";
 
 type SettingResult = { paneId: string; label: string; context: string; field?: MessageKey };
-type SearchSelection = { paneId: string; entryId: string; pendingField?: MessageKey };
+type SearchSelection = {
+  paneId: string;
+  entryId: string;
+  field?: MessageKey;
+  pendingFocus: boolean;
+};
 
 function searchEntryId({ paneId, field }: SettingResult): string {
   return field ? `${paneId}:${field}` : paneId;
@@ -103,6 +108,11 @@ export function SettingsPage() {
     : results;
   const selectedId = allItems.find((p) => p.id === targetPane)?.id;
   const selectedResult = searchSelection?.paneId === selectedId ? searchSelection : null;
+  const pendingResult = selectedResult?.pendingFocus ? selectedResult : null;
+  const acknowledgeFocus = () =>
+    setSearchSelection((current) =>
+      current === pendingResult && current ? { ...current, pendingFocus: false } : current,
+    );
   const resetSearch = (next: string) => {
     setSearchSelection(null);
     setQuery(next);
@@ -111,7 +121,8 @@ export function SettingsPage() {
     setSearchSelection({
       paneId: result.paneId,
       entryId: searchEntryId(result),
-      pendingField: result.field,
+      field: result.field,
+      pendingFocus: true,
     });
     openWorkspaceSettingsPane(workspaceAccess, result.paneId);
   };
@@ -119,14 +130,8 @@ export function SettingsPage() {
   return (
     <SettingsFieldFocus.Provider
       value={
-        selectedResult?.pendingField
-          ? {
-              key: selectedResult.pendingField,
-              acknowledge: () =>
-                setSearchSelection((current) =>
-                  current === selectedResult ? { ...current, pendingField: undefined } : current,
-                ),
-            }
+        pendingResult?.field
+          ? { key: pendingResult.field, acknowledge: acknowledgeFocus }
           : null
       }
     >
@@ -135,6 +140,7 @@ export function SettingsPage() {
         groups={grouped}
         selectedId={selectedId}
         selectedEntryId={selectedResult?.entryId}
+        onSearchPaneFocus={pendingResult && !pendingResult.field ? acknowledgeFocus : undefined}
         onOpen={(pane) => {
           setSearchSelection(null);
           openWorkspaceSettingsPane(workspaceAccess, pane);

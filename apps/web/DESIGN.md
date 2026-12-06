@@ -587,6 +587,9 @@ geometry observation while hidden; it does not end a component context. Activity
 suspension would retire those contexts and composed descendants. A removed layout
 trigger hands focus to the presented region only if focus has fallen to the
 document body; explicit inspection returns and later outside focus keep priority.
+Opening Settings without a pane target focuses its search. Activating a result
+focuses the named pane or the matched control. When the pane itself has focus,
+it uses the same short edge mark as the conversation and Dock readers.
 Closing Settings returns focus to its opener. When a compact reflow hides that
 opener, an interrupted Composer resumes at the retained selection in the same draft.
 
