@@ -22,6 +22,7 @@ import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import {
   LexicalTypeaheadMenuPlugin,
   MenuOption,
+  type MenuRenderFn,
   type MenuTextMatch,
 } from "@lexical/react/LexicalTypeaheadMenuPlugin";
 import {
@@ -45,6 +46,7 @@ import {
   mergeRegister,
   type PointType,
   type RangeSelection,
+  type TextNode,
 } from "lexical";
 import { isImeKey, useContentVisible, Button, ButtonPrimitive } from "@flame/ui";
 import { FLOATING_PANEL } from "@flame/ui/floating-surface";
@@ -95,7 +97,7 @@ const styles = stylex.create({
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
   },
-  menuAnchor: { visibility: { default: null, ":not([id])": "hidden" } },
+  menuAnchor: { visibility: { default: "hidden", ":has(> *)": "visible" } },
   // Lexical owns the caret anchor, not the visible menu's collision geometry.
   menuHost: { position: "relative", width: 0, height: 0 },
   menu: {
@@ -132,8 +134,6 @@ const styles = stylex.create({
   },
 });
 const MENU_GAP = 4;
-// Lexical's anchor starts three pixels below the matched text.
-const LEXICAL_ANCHOR_GAP = 3;
 
 // Lexical uses this ID format for keyboard-driven aria-activedescendant.
 const optionId = (index: number) => `typeahead-item-${index}`;
@@ -141,15 +141,18 @@ const optionId = (index: number) => `typeahead-item-${index}`;
 function MenuPlacement({
   anchor,
   label,
+  tokenLength,
   selectedIndex,
   children,
 }: {
   anchor: HTMLElement;
   label: string;
+  tokenLength: number;
   selectedIndex: number | null;
   children: ReactNode;
 }) {
   const [editor] = useLexicalComposerContext();
+  const editorRoot = editor.getRootElement();
   const labelId = useId();
   useLayoutEffect(() => {
     anchor.setAttribute("aria-labelledby", labelId);
@@ -157,23 +160,41 @@ function MenuPlacement({
   }, [anchor, labelId]);
   useEffect(() => {
     const root = editor.getRootElement();
+    if (!root) return;
+    const activeOption =
+      selectedIndex !== null && selectedIndex >= 0 ? optionId(selectedIndex) : null;
     // Selection can also move on hover or when the result list shrinks.
-    if (selectedIndex !== null && selectedIndex >= 0)
-      root?.setAttribute("aria-activedescendant", optionId(selectedIndex));
-    else root?.removeAttribute("aria-activedescendant");
+    if (activeOption) root.setAttribute("aria-activedescendant", activeOption);
+    else root.removeAttribute("aria-activedescendant");
+    return () => {
+      if (root.getAttribute("aria-activedescendant") === activeOption)
+        root.removeAttribute("aria-activedescendant");
+    };
   }, [editor, selectedIndex]);
 
   const reference = useMemo(
     () => ({
-      contextElement: anchor,
+      contextElement: editorRoot ?? anchor,
       getBoundingClientRect() {
-        const box = anchor.getBoundingClientRect();
-        return new DOMRect(box.x, box.y - box.height - LEXICAL_ANCHOR_GAP, box.width, box.height);
+        const selection = editorRoot?.ownerDocument.getSelection();
+        const node = selection?.anchorNode;
+        if (
+          !selection?.isCollapsed ||
+          !selection.rangeCount ||
+          !node ||
+          !editorRoot?.contains(node)
+        )
+          return (editorRoot ?? anchor).getBoundingClientRect();
+
+        const range = selection.getRangeAt(0).cloneRange();
+        const start = selection.anchorOffset - tokenLength;
+        if (node.nodeType === Node.TEXT_NODE && start >= 0) range.setStart(node, start);
+        return range.getClientRects()[0] ?? range.getBoundingClientRect();
       },
     }),
-    [anchor],
+    [anchor, editorRoot, tokenLength],
   );
-  const { refs, floatingStyles, isPositioned } = useFloating({
+  const { refs, floatingStyles, isPositioned, update } = useFloating({
     elements: { reference },
     strategy: "fixed",
     placement: "top-start",
@@ -197,6 +218,7 @@ function MenuPlacement({
       }),
     ],
   });
+  useEffect(() => editor.registerUpdateListener(update), [editor, update]);
   return (
     <div {...stylex.props(styles.menuHost)}>
       <span id={labelId} hidden>
@@ -222,8 +244,33 @@ class Candidate extends MenuOption {
   }
 }
 
-function matchesSlashPrefix(command: string, query: string): boolean {
-  return command.toLowerCase().startsWith("/" + query.toLowerCase());
+function suggestionToken(text: string): string | undefined {
+  return /(?:^|\s)(@[^\s@]*|\/[^\s/]*)$/.exec(text)?.[1];
+}
+
+function $selectSuggestionToken(
+  expected: string,
+  splitNode: TextNode | null,
+): RangeSelection | null {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || !selection.isCollapsed() || selection.anchor.type !== "text")
+    return null;
+  const caret = selection.anchor.getNode();
+  if (!$isTextNode(caret) || !caret.isSimpleText()) return null;
+  const end = selection.anchor.offset;
+  const text = caret.getTextContent().slice(0, end);
+  if (suggestionToken(text) === expected) {
+    selection.setTextNodeRange(caret, end - expected.length, caret, end);
+    return selection;
+  }
+
+  // Lexical can split the preceding match while the current options are already visible.
+  const previous = splitNode === caret ? caret.getPreviousSibling() : null;
+  if (!$isTextNode(previous) || !previous.isSimpleText()) return null;
+  const preceding = previous.getTextContent();
+  if (suggestionToken(preceding + text) !== expected) return null;
+  selection.setTextNodeRange(previous, preceding.length + end - expected.length, caret, end);
+  return selection;
 }
 
 function Suggestions() {
@@ -245,24 +292,16 @@ function Suggestions() {
       ),
     [],
   );
-  const trigger = useCallback(
-    (text: string): MenuTextMatch | null => {
-      const match = /(?:^|\s)(@[^\s@]*|\/[^\s/]*)$/.exec(text);
-      if (!match) return null;
-      const token = match[1]!;
-      const query = token.slice(1);
-      const kind = token.startsWith("@") ? "file" : "slash";
-      if (kind === "slash" && !commands.some(({ command }) => matchesSlashPrefix(command, query)))
-        return null;
-      pendingKind.current = kind;
-      return {
-        leadOffset: text.length - token.length,
-        matchingString: query,
-        replaceableString: token,
-      };
-    },
-    [commands],
-  );
+  const trigger = useCallback((text: string): MenuTextMatch | null => {
+    const token = suggestionToken(text);
+    if (!token) return null;
+    pendingKind.current = token.startsWith("@") ? "file" : "slash";
+    return {
+      leadOffset: text.length - token.length,
+      matchingString: token.slice(1),
+      replaceableString: token,
+    };
+  }, []);
   const cwd = resolvedWorkspaceCwd(useActiveSessionWorkspace());
   const listing = useWorkspaceListFiles(
     query !== null && kind === "file" && cwd !== undefined
@@ -276,108 +315,110 @@ function Suggestions() {
         : kind === "file"
           ? (listing.data?.data ?? []).map((entry) => new Candidate("file", entry.path))
           : commands
-              .filter(({ command }) => matchesSlashPrefix(command, query))
+              .filter(({ command }) => command.toLowerCase().startsWith("/" + query.toLowerCase()))
               .map(({ command, description }) => new Candidate("slash", command, description)),
     [query, kind, listing.data, commands],
   );
+  const renderMenu: MenuRenderFn<Candidate> = (
+    anchor,
+    { selectedIndex, setHighlightedIndex, selectOptionAndCleanUp, options: items },
+    matchingString,
+  ) =>
+    anchor.current
+      ? createPortal(
+          <MenuPlacement
+            anchor={anchor.current}
+            label={t(kind === "file" ? "composer.mention.heading" : "composer.slash.heading")}
+            tokenLength={1 + matchingString.length}
+            selectedIndex={selectedIndex}
+          >
+            <div>
+              {items.map((option, index) => (
+                <ButtonPrimitive
+                  type="button"
+                  role="option"
+                  id={optionId(index)}
+                  aria-selected={selectedIndex === index}
+                  aria-label={kind === "file" ? option.label : undefined}
+                  tabIndex={-1}
+                  key={option.key}
+                  ref={(node) => option.setRefElement(node)}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setHighlightedIndex(index)}
+                  onClick={() => selectOptionAndCleanUp(option)}
+                  {...stylex.props(
+                    styles.option,
+                    kind === "file" && styles.fileOption,
+                    selectedIndex === index && styles.selected,
+                  )}
+                >
+                  {kind === "file" ? (
+                    <FileOption path={option.label} />
+                  ) : (
+                    <>
+                      <span>{option.label}</span>
+                      {option.description && (
+                        <span {...stylex.props(styles.optionDescription)}>
+                          {labelText(option.description, t)}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </ButtonPrimitive>
+              ))}
+            </div>
+            {kind === "file" && items.length === 0 && (
+              <div role="status">
+                {cwd === undefined ? (
+                  t("composer.mention.status.no-workspace")
+                ) : listing.isPending ? (
+                  t("common.loading")
+                ) : listing.isError ? (
+                  <>
+                    <span>{listing.error.message}</span>
+                    <Button
+                      onClick={() => {
+                        void listing.refetch();
+                        editor.focus();
+                      }}
+                    >
+                      {t("common.retry")}
+                    </Button>
+                  </>
+                ) : (
+                  t("composer.mention.status.empty")
+                )}
+              </div>
+            )}
+          </MenuPlacement>,
+          anchor.current,
+        )
+      : null;
+
+  // Keep the caret match while command hints load. Lexical's empty default menu leaves the keys to the editor.
+  const showMenu = kind === "file" || options.length > 0;
   return (
     <LexicalTypeaheadMenuPlugin<Candidate>
       anchorClassName={stylex.props(styles.menuAnchor).className}
       options={options}
+      preselectFirstItem={options.length > 0}
       onQueryChange={setQuery}
       triggerFn={trigger}
       onSelectOption={(option, node, close) => {
-        editor.update(() => {
+        const prefix = option.kind === "file" ? "@" : "/";
+        const selection = query !== null ? $selectSuggestionToken(prefix + query, node) : null;
+        if (selection) {
           const replacement =
             option.kind === "file"
               ? $createFileReference(option.label)
               : $createTextNode(option.label);
-          if (node) {
-            node.replace(replacement);
-            replacement.selectEnd();
-          } else {
-            const selection = $getSelection();
-            if ($isRangeSelection(selection)) selection.insertNodes([replacement]);
-          }
-          const selection = $getSelection();
-          if ($isRangeSelection(selection)) selection.insertText(" ");
-        });
+          selection.insertNodes([replacement]);
+          const after = $getSelection();
+          if ($isRangeSelection(after)) after.insertText(" ");
+        }
         close();
       }}
-      menuRenderFn={(
-        anchor,
-        { selectedIndex, setHighlightedIndex, selectOptionAndCleanUp, options: items },
-      ) =>
-        anchor.current
-          ? createPortal(
-              <MenuPlacement
-                anchor={anchor.current}
-                label={t(kind === "file" ? "composer.mention.heading" : "composer.slash.heading")}
-                selectedIndex={selectedIndex}
-              >
-                <div>
-                  {items.map((option, index) => (
-                    <ButtonPrimitive
-                      type="button"
-                      role="option"
-                      id={optionId(index)}
-                      aria-selected={selectedIndex === index}
-                      aria-label={kind === "file" ? option.label : undefined}
-                      tabIndex={-1}
-                      key={option.key}
-                      ref={(node) => option.setRefElement(node)}
-                      onMouseDown={(event) => event.preventDefault()}
-                      onMouseEnter={() => setHighlightedIndex(index)}
-                      onClick={() => selectOptionAndCleanUp(option)}
-                      {...stylex.props(
-                        styles.option,
-                        kind === "file" && styles.fileOption,
-                        selectedIndex === index && styles.selected,
-                      )}
-                    >
-                      {kind === "file" ? (
-                        <FileOption path={option.label} />
-                      ) : (
-                        <>
-                          <span>{option.label}</span>
-                          {option.description && (
-                            <span {...stylex.props(styles.optionDescription)}>
-                              {labelText(option.description, t)}
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </ButtonPrimitive>
-                  ))}
-                </div>
-                {kind === "file" && items.length === 0 && (
-                  <div role="status">
-                    {cwd === undefined ? (
-                      t("composer.mention.status.no-workspace")
-                    ) : listing.isPending ? (
-                      t("common.loading")
-                    ) : listing.isError ? (
-                      <>
-                        <span>{listing.error.message}</span>
-                        <Button
-                          onClick={() => {
-                            void listing.refetch();
-                            editor.focus();
-                          }}
-                        >
-                          {t("common.retry")}
-                        </Button>
-                      </>
-                    ) : (
-                      t("composer.mention.status.empty")
-                    )}
-                  </div>
-                )}
-              </MenuPlacement>,
-              anchor.current,
-            )
-          : null
-      }
+      menuRenderFn={showMenu ? renderMenu : undefined}
     />
   );
 }
