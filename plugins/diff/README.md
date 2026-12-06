@@ -64,7 +64,7 @@ overview and the reader's vertical movement, while Pierre owns horizontal
 panning within a file.
 The localized wrap action beside the layout selector uses the shared page-wide
 code preference in unified and split layouts. The copy action uses the same
-accepted patch.
+accepted patch and stays available on files without a text preview.
 The file reader shows the accepted comparison beside its details control. The overview
 shows the requested mode in its Comparison control and keeps the accepted mode
 next to it when a different comparison remains on screen. Comparison details
@@ -82,12 +82,13 @@ Reading and failure messages, the reader's accepted comparison and partial-read
 notes share a compact group in the scrolling body. When a failure leaves an
 accepted result in view, the persistent toolbar exposes the full cause on demand
 beside Refresh. Dismissing the details keeps the reader's position.
-The persistent filename takes one line. The complete current path and
-rename provenance remain selectable in the scrolling content for text, binary
-and metadata-only files. The changed-file filter searches current and previous
-paths. In the overview, a rename row identifies the current file as its
-destination and shows the complete previous path with the shared wrapping path
-presentation in its status line.
+The persistent filename and relative directory each take one line, with the
+full path available from the heading when either line is clipped. The complete
+current path and rename provenance remain selectable in the comparison details
+for text, binary and metadata-only files. The changed-file filter searches
+current and previous paths. In the overview, a rename row identifies the current
+file as its destination and shows the complete previous path with the shared
+wrapping path presentation in its status line.
 
 Opening a changed-file row focuses its heading. A focused Previous or Next
 control keeps focus while the action remains available. At the corresponding

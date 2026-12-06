@@ -341,7 +341,7 @@ export function DiffReaderToolbar({
   layout: DiffLayout;
   onLayout(layout: DiffLayout): void;
   patchActions: { copy: string; wrap: string; unwrap: string };
-  onCopy(): void;
+  onCopy?(): void;
   returnsToFiles: boolean;
   onShowFiles(): void;
   onRefresh(): void;
@@ -373,13 +373,15 @@ export function DiffReaderToolbar({
                 ]}
               />
               <CodeWrapButton labels={patchActions} size="sm" />
-              <IconButton
-                icon={Copy}
-                size="sm"
-                aria-label={patchActions.copy}
-                onClick={onCopy}
-              />
             </>
+          )}
+          {onCopy && (
+            <IconButton
+              icon={Copy}
+              size="sm"
+              aria-label={patchActions.copy}
+              onClick={onCopy}
+            />
           )}
         </>
       }

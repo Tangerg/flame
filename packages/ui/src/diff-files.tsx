@@ -11,6 +11,7 @@ import { useHeadingTag } from "./heading-level";
 import { RecordButton, RecordGroup } from "./records";
 import { color, font, layout, space, type, weight } from "./tokens.stylex";
 import { Tooltip, useClampedText } from "./tooltip";
+import { vocab } from "./vocabulary";
 
 export interface DiffFileSummary {
   path: string;
@@ -69,12 +70,7 @@ const styles = stylex.create({
   },
   headingName: { flex: "1 1 8rem" },
   toolbarLine: { flexWrap: "nowrap" },
-  toolbarName: {
-    flex: "0 1 auto",
-    overflow: "hidden",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
-  },
+  toolbarName: { flex: "0 1 auto" },
   toolbarState: { flex: "0 0 auto", maxInlineSize: "55%" },
   headingActions: {
     display: "flex",
@@ -201,9 +197,17 @@ export function DiffFileHeader({
 }) {
   const Tag = useHeadingTag();
   const cut = directoryEnd(file.path);
+  const parentPath = cut > 0 ? file.path.slice(0, cut - 1) : "";
   const heading = useRef<HTMLHeadingElement>(null);
+  const directory = useRef<HTMLSpanElement>(null);
   useImperativeHandle(ref, () => heading.current!, [Tag]);
-  const truncated = useClampedText(heading, file.path, Tag);
+  const nameClipped = useClampedText(heading, file.path, Tag);
+  const directoryClipped = useClampedText(
+    directory,
+    parentPath,
+    compact ? "span" : undefined,
+  );
+  const truncated = nameClipped || (compact && parentPath !== "" && directoryClipped);
 
   return (
     <div {...stylex.props(styles.heading, compact && styles.toolbarHeading)}>
@@ -218,7 +222,9 @@ export function DiffFileHeader({
             tabIndex={truncated ? 0 : -1}
             {...stylex.props(
               styles.name,
-              compact ? styles.toolbarName : [styles.clamp, styles.headingName],
+              compact
+                ? [styles.toolbarName, vocab.truncate]
+                : [styles.clamp, styles.headingName],
               type.uiMd,
             )}
           >
@@ -230,9 +236,19 @@ export function DiffFileHeader({
           <div {...stylex.props(styles.headingActions)}>{children}</div>
         )}
       </div>
+      {compact && parentPath && (
+        <span
+          ref={directory}
+          dir="ltr"
+          aria-hidden="true"
+          {...stylex.props(styles.directory, vocab.truncate, type.uiXs)}
+        >
+          {parentPath}
+        </span>
+      )}
       {!compact && (
         <>
-          {cut > 0 && <DiffFilePath path={file.path.slice(0, cut - 1)} />}
+          {parentPath && <DiffFilePath path={parentPath} />}
           <FileState file={file} />
         </>
       )}

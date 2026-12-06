@@ -141,10 +141,8 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
     wrap: t("patch.wrap"),
     unwrap: t("patch.unwrap"),
   };
-  const copyPatch = useCopy(
-    accepted?.diff.visual.patch ?? "",
-    patchActions.copy,
-  );
+  const patch = accepted?.diff.visual.patch ?? "";
+  const copyPatch = useCopy(patch, patchActions.copy);
   const showingReader = file !== undefined;
   const currentRead = !read.loading && !read.error && accepted?.query === query;
   const acceptedStatus = accepted
@@ -287,7 +285,7 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
               layout={layout}
               onLayout={setLayout}
               patchActions={patchActions}
-              onCopy={() => void copyPatch()}
+              onCopy={patch ? () => void copyPatch() : undefined}
               returnsToFiles={returnsToFiles}
               onShowFiles={showFiles}
               onRefresh={() => void refresh()}

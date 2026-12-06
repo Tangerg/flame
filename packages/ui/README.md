@@ -209,8 +209,10 @@ to two visible lines beside state and reader actions, preserving its full headin
 text and ref. Its row aligns the filename and same-row reader actions on their
 first text baseline. Its grouped reader actions can wrap below the heading,
 and controls within the group can wrap on their own line. A compact header
-fits a single-line filename and counts into a shared toolbar. The consumer
-places the full path and rename provenance in scrolling reader content;
+fits a filename, counts and a single line for the relative directory into a
+shared toolbar. If the filename or directory is clipped, the heading reveals
+the full path. The consumer places the full path and rename provenance in
+scrolling reader content;
 path-only patch results may omit state/count evidence rather than invent it.
 `DiffFilePath` allows complete directory segments to wrap. Selection and source-return history belong to the consumer;
 these components do not query files or own a second navigation model.
