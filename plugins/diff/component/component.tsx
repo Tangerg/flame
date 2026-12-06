@@ -9,7 +9,6 @@ import {
 import {
   Button,
   DiffStat,
-  FilterBar,
   isImeKey,
   Metadata,
   Panel,
@@ -246,6 +245,19 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
               loading={read.loading}
               failure={retainedFailure}
               refreshRef={refreshButton}
+              filter={
+                hasFiles && (
+                  <SearchField
+                    ref={search}
+                    aria-label={t("filter.label")}
+                    placeholder={t("filter.placeholder")}
+                    value={filter}
+                    onChange={(event) => filterFiles(event.target.value)}
+                    onClear={() => filterFiles("")}
+                    clearLabel={t("filter.clear")}
+                  />
+                )
+              }
               onShowFiles={showFiles}
               onMode={(mode) =>
                 setQuery((current) =>
@@ -289,21 +301,6 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
               returnsToFiles={returnsToFiles}
               onShowFiles={showFiles}
               onRefresh={() => void refresh()}
-            />
-          ) : hasFiles ? (
-            <FilterBar
-              label={t("controls.label")}
-              search={
-                <SearchField
-                  ref={search}
-                  aria-label={t("filter.label")}
-                  placeholder={t("filter.placeholder")}
-                  value={filter}
-                  onChange={(event) => filterFiles(event.target.value)}
-                  onClear={() => filterFiles("")}
-                  clearLabel={t("filter.clear")}
-                />
-              }
             />
           ) : null}
           <Metadata

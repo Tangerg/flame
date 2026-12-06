@@ -23,6 +23,7 @@ import {
   Disclosure,
   EmptyState,
   Facts,
+  FilterBar,
   Icon,
   IconButton,
   Metadata,
@@ -256,6 +257,7 @@ export function DiffScopeToolbar({
   loading,
   failure,
   refreshRef,
+  filter,
   onShowFiles,
   onMode,
   onRefresh,
@@ -267,51 +269,67 @@ export function DiffScopeToolbar({
   loading: boolean;
   failure: string | undefined;
   refreshRef: RefObject<HTMLButtonElement | null>;
+  filter: ReactNode;
   onShowFiles(): void;
   onMode(mode: DiffMode): void;
   onRefresh(): void;
 }) {
   return (
-    <Toolbar
-      label={t("scope.label")}
-      actions={
-        <>
-          {scoped && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onShowFiles}
-              aria-label={t("files.show")}
-              disabled={readingOverview}
-            >
-              <Icon glyph={List} size="sm" />
-              {t("files.button")}
-            </Button>
-          )}
-          <DiffFailureDetails t={t} failure={failure} />
-          <IconButton
-            ref={refreshRef}
-            icon={Refresh}
-            aria-label={t("refresh")}
-            size="md"
-            pending={loading}
-            onClick={onRefresh}
-          />
-        </>
-      }
+    <div
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        columnGap: `calc(${token.space.s3} + ${token.layout.controlGap})`,
+        rowGap: token.layout.controlGap,
+      }}
     >
-      <Hang>
-        <Select
-          label={t("comparison.label")}
-          value={mode}
-          options={COMPARISONS.map((value) => ({
-            value,
-            label: t(`comparison.${value}`),
-          }))}
-          onValueChange={(value) => onMode(value as DiffMode)}
-        />
-      </Hang>
-    </Toolbar>
+      <Toolbar
+        label={t("scope.label")}
+        actions={
+          <>
+            {scoped && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onShowFiles}
+                aria-label={t("files.show")}
+                disabled={readingOverview}
+              >
+                <Icon glyph={List} size="sm" />
+                {t("files.button")}
+              </Button>
+            )}
+            <DiffFailureDetails t={t} failure={failure} />
+            <IconButton
+              ref={refreshRef}
+              icon={Refresh}
+              aria-label={t("refresh")}
+              size="md"
+              pending={loading}
+              onClick={onRefresh}
+            />
+          </>
+        }
+      >
+        <Hang>
+          <Select
+            label={t("comparison.label")}
+            value={mode}
+            options={COMPARISONS.map((value) => ({
+              value,
+              label: t(`comparison.${value}`),
+            }))}
+            onValueChange={(value) => onMode(value as DiffMode)}
+          />
+        </Hang>
+      </Toolbar>
+      {filter && (
+        <div style={{ flex: "1 1 12rem", minInlineSize: 0 }}>
+          <FilterBar label={t("controls.label")} search={filter} />
+        </div>
+      )}
+    </div>
   );
 }
 

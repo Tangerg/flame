@@ -51,9 +51,10 @@ selection follows the selected physical columns; the independent included-patch
 action always copies the same accepted patch. Native composed-range support is
 part of the shared Chrome 137 / Safari 26 browser floor.
 
-File rows navigate to one reader. The comparison and refresh controls precede
-the filter when the accepted read includes files. A filter miss retains the
-query and Clear action. An empty accepted read presents either the comparison's
+File rows navigate to one reader, with line counts beside the trailing chevron.
+The comparison and refresh controls sit beside the file filter when the accepted
+read includes files and the groups fit. A filter miss retains the query and
+Clear action. An empty accepted read presents either the comparison's
 empty state or the read-limit message according to its truncation flag.
 In the reader, the filename, line totals, file navigation and patch actions
 share a persistent toolbar above the Diff body viewport in Dock and full-width

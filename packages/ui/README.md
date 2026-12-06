@@ -203,8 +203,10 @@ or edge, and a trailing chevron centered on the complete row, matching the
 `RecordSummary` identity mark beside wrapping copy. It accepts the native button
 ref, events and attributes; `aria-current` selects the row with the shared selected state.
 Navigation history, origin focus and the destination belong to the consumer.
-`DiffFileList` renders its files as `RecordButton` rows with a primary filename, complete
-directory and compact state/count metadata. `DiffFileHeader` keeps the filename
+`DiffFileList` renders its files as `RecordButton` rows with the filename, complete
+directory and rename source together on the leading side. Status and line
+counts align beside the trailing chevron. A rename with zero line changes
+shows its source without a zero count pair. `DiffFileHeader` keeps the filename
 to two visible lines beside state and reader actions, preserving its full heading
 text and ref. Its row aligns the filename and same-row reader actions on their
 first text baseline. Its grouped reader actions can wrap below the heading,
@@ -252,8 +254,8 @@ one named `Toolbar` in the `actions` slot. A filled control that starts a
 column outside `FilterBar` (a leading `Segmented` or `Select`) is wrapped in
 `Hang` for the same alignment. When a page's actions are creation commands, as in
 Schedules, refresh stays with the filters it re-reads so the creation pair keeps
-one row. Scope and catalog navigation keep a separate
-preceding `Toolbar`.
+one row. Scope and catalog navigation keep their own preceding `Toolbar` group.
+It can share the same visual row as a file filter when both groups fit.
 `Toolbar.actions` follows the toolbar's content as one related action group.
 With actions, the content forms a leading group that wraps within the available
 width and grows to carry the actions to the trailing edge while both fit on one

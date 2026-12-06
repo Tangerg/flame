@@ -54,6 +54,17 @@ const styles = stylex.create({
     minWidth: 0,
   },
   state: { color: color.fgMuted, fontWeight: weight.regular },
+  listState: {
+    display: "flex",
+    flexWrap: "wrap",
+    justifyContent: "end",
+    alignItems: "baseline",
+    alignSelf: "center",
+    gap: space.s2,
+    maxInlineSize: "45%",
+    minInlineSize: 0,
+    overflowWrap: "anywhere",
+  },
   heading: { display: "grid", gap: space.s1, minWidth: 0 },
   // Use a predictable preferred width so long filenames do not wrap the actions.
   toolbarHeading: {
@@ -101,6 +112,14 @@ export function DiffFilePath({ path }: { path: string }) {
   );
 }
 
+function PreviousPath({ path, label }: NonNullable<DiffFileSummary["previous"]>) {
+  return (
+    <span {...stylex.props(styles.identity)}>
+      <span>{label}</span> <DiffFilePath path={path} />
+    </span>
+  );
+}
+
 function FileState({
   file,
   compact,
@@ -120,9 +139,7 @@ function FileState({
       )}
     >
       {previous ? (
-        <span {...stylex.props(styles.identity)}>
-          <span>{previous.label}</span> <DiffFilePath path={previous.path} />
-        </span>
+        <PreviousPath {...previous} />
       ) : (
         file.status && <span>{file.status}</span>
       )}
@@ -162,6 +179,9 @@ export function DiffFileList({
     >
       {files.map((file) => {
         const cut = directoryEnd(file.path);
+        const status = file.previous ? undefined : file.status;
+        const showCounts =
+          !file.binary && (!file.previous || file.added !== 0 || file.removed !== 0);
         return (
           <RecordButton
             key={file.path}
@@ -174,9 +194,19 @@ export function DiffFileList({
               <span {...stylex.props(styles.name, type.uiMd)}>
                 {file.path.slice(cut)}
               </span>
-              {cut > 0 && <DiffFilePath path={file.path.slice(0, cut - 1)} />}
-              <FileState file={file} />
+              {(cut > 0 || file.previous) && (
+                <span {...stylex.props(styles.identity, styles.state, type.uiSm)}>
+                  {cut > 0 && <DiffFilePath path={file.path.slice(0, cut - 1)} />}
+                  {file.previous && <PreviousPath {...file.previous} />}
+                </span>
+              )}
             </span>
+            {(status || showCounts) && (
+              <span {...stylex.props(styles.listState, styles.state, type.uiSm)}>
+                {status && <span>{status}</span>}
+                {showCounts && <DiffStat added={file.added} removed={file.removed} />}
+              </span>
+            )}
           </RecordButton>
         );
       })}
