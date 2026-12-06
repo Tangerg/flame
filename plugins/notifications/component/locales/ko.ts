@@ -1,5 +1,6 @@
 export const ko: Record<string, string> = {
   "settings.completionSound": "완료 소리",
+  "settings.background": "Flame이 백그라운드에 있을 때",
   "settings.notifications": "시스템 알림",
   "settings.notifications.authorization.denied":
     "시스템에서 차단되었습니다. 시스템 설정 › 알림에서 Flame을 허용하세요.",

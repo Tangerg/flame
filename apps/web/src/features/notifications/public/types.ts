@@ -6,5 +6,5 @@ export interface NotificationEntry {
   level: NotificationLevel;
   message: string;
   timestamp: number;
-  dismissed?: boolean;
+  read?: boolean;
 }

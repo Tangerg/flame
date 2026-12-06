@@ -80,10 +80,10 @@ export class NotificationFeed {
     });
   };
 
-  readonly dismiss = (id: string): void => {
+  readonly markRead = (id: string): void => {
     if (!this.#active) return;
     this.#history.setState(({ log }) => ({
-      log: log.map((entry) => (entry.id === id ? { ...entry, dismissed: true } : entry)),
+      log: log.map((entry) => (entry.id === id ? { ...entry, read: true } : entry)),
     }));
   };
 

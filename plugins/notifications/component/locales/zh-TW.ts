@@ -1,5 +1,6 @@
 export const zhTW: Record<string, string> = {
   "settings.completionSound": "完成提示音",
+  "settings.background": "Flame 在背景時",
   "settings.notifications": "系統通知",
   "settings.notifications.authorization.denied":
     "已被系統阻擋。請在「系統設定 › 通知」中允許 Flame 後再開啟。",

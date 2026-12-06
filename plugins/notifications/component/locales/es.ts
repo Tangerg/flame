@@ -1,5 +1,6 @@
 export const es: Record<string, string> = {
   "settings.completionSound": "Sonido de finalización",
+  "settings.background": "Cuando Flame está en segundo plano",
   "settings.notifications": "Notificaciones del sistema",
   "settings.notifications.authorization.denied":
     "Bloqueadas por el sistema. Permite Flame en Ajustes del Sistema › Notificaciones.",

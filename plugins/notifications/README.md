@@ -15,9 +15,8 @@ records. No second in-memory preference store, synchronization or alternative
 storage decoder is installed.
 
 The settings pane renders inside the Settings column, so it uses the shared
-record rows (`RecordHeading` with the switch as its action) rather than a
-workspace `Panel`, whose page gutter would inset it from every other pane. Each
-row stays a focus unit.
+record rows (`RecordHeading` with the switch as its action). One section names
+the conditions that apply to both channels. Each row stays a focus unit.
 
 The effect observes only the Host's root settlement projection. It stays quiet
 while the document has focus, honors each channel's preference, requests OS

@@ -1,5 +1,6 @@
 export const ja: Record<string, string> = {
   "settings.completionSound": "完了サウンド",
+  "settings.background": "Flame がバックグラウンドにあるとき",
   "settings.notifications": "システム通知",
   "settings.notifications.authorization.denied":
     "システムでブロックされています。「システム設定 › 通知」で Flame を許可してください。",

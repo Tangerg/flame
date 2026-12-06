@@ -1,14 +1,18 @@
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
-import { useId, useSyncExternalStore } from "react";
+import { useId, useRef, useSyncExternalStore } from "react";
 import { Popover } from "@/ui/index";
 import { SectionLabel } from "@/ui/index";
 import { StatusDot } from "@/ui/index";
-import { EmptyState, IconButton, vocab } from "@flame/ui";
+import { IconButton, Metadata, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { formatRelative } from "@/lib/i18n/relativeTime";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useNotifications } from "@/features/notifications/public/notifier";
+import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
+import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
+import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
+import { useWorkspace } from "@/features/workspace/public/workspace";
 import {
   type NotificationEntry,
   type NotificationLevel,
@@ -31,22 +35,35 @@ const styles = stylex.create({
     flexDirection: "column",
   },
   header: { paddingInline: space.s3, paddingBlock: space.s2, flexShrink: 0 },
-  list: { overflowY: "auto", overscrollBehavior: "contain", minHeight: 0 },
+  list: {
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    minHeight: 0,
+    listStyle: "none",
+    margin: 0,
+    padding: 0,
+  },
+  empty: { paddingInline: space.s3, paddingBlockStart: space.s1, paddingBlockEnd: space.s4 },
   row: {
-    display: "flex",
-    alignItems: "flex-start",
+    display: "grid",
+    gridTemplateColumns: "auto minmax(0, 1fr) var(--control-height-xs)",
+    alignItems: "start",
     gap: space.s2,
     paddingInline: space.s3,
     paddingBlock: space.s2,
   },
-  dot: { marginTop: space.s1_5, flexShrink: 0 },
+  dot: { marginTop: space.s1_5 },
 });
 
 export function NotificationsBadge() {
   const t = useT();
+  const workspace = useWorkspace();
+  const settingsPane = useSettingsPaneForIntent("notifications");
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const { messages } = useNotifications();
   const log = useSyncExternalStore(messages.subscribe, messages.snapshot, messages.snapshot);
-  const { dismiss, clearAll } = messages;
+  const { markRead, clearAll } = messages;
   const unread = unreadNotificationCount(log);
   const messageIdPrefix = useId();
 
@@ -55,6 +72,7 @@ export function NotificationsBadge() {
       <Popover.Trigger
         render={
           <IconButton
+            ref={trigger}
             icon={iconGlyph("bell")}
             size="sm"
             quiet
@@ -68,6 +86,8 @@ export function NotificationsBadge() {
         }
       />
       <Popover.Content
+        ref={panel}
+        initialFocus={panel}
         side="top"
         align="start"
         sideOffset={6}
@@ -77,31 +97,49 @@ export function NotificationsBadge() {
         <SectionLabel
           className={stylex.props(styles.header).className}
           trailing={
-            <IconButton
-              icon={iconGlyph("trash")}
-              size="sm"
-              aria-label={t("notifications.clearAll")}
-              disabled={log.length === 0}
-              focusableWhenDisabled
-              onClick={clearAll}
-            />
+            <>
+              {settingsPane !== PLUGINS_PANE && (
+                <IconButton
+                  icon={iconGlyph("settings")}
+                  size="sm"
+                  aria-label={t("notifications.settings")}
+                  onClick={() =>
+                    openWorkspaceSettingsPane(workspace, settingsPane, trigger.current ?? undefined)
+                  }
+                />
+              )}
+              {log.length > 0 && (
+                <IconButton
+                  icon={iconGlyph("trash")}
+                  size="sm"
+                  aria-label={t("notifications.clearAll")}
+                  onClick={() => {
+                    panel.current?.focus();
+                    clearAll();
+                  }}
+                />
+              )}
+            </>
           }
         >
           {t("notifications.title")}
         </SectionLabel>
-        <div {...stylex.props(styles.list)}>
-          {log.length === 0 && (
-            <EmptyState icon={iconGlyph("bell")} title={t("notifications.empty.title")} />
-          )}
-          {log.toReversed().map((entry) => (
-            <NotificationRow
-              key={entry.id}
-              entry={entry}
-              messageIdPrefix={messageIdPrefix}
-              dismiss={dismiss}
-            />
-          ))}
-        </div>
+        {log.length === 0 ? (
+          <Metadata className={stylex.props(styles.empty).className}>
+            {t("notifications.empty.title")}
+          </Metadata>
+        ) : (
+          <ul role="list" {...stylex.props(styles.list)}>
+            {log.toReversed().map((entry) => (
+              <NotificationRow
+                key={entry.id}
+                entry={entry}
+                messageId={`${messageIdPrefix}-${entry.id}`}
+                markRead={markRead}
+              />
+            ))}
+          </ul>
+        )}
       </Popover.Content>
     </Popover.Root>
   );
@@ -109,35 +147,41 @@ export function NotificationsBadge() {
 
 function NotificationRow({
   entry,
-  messageIdPrefix,
-  dismiss,
+  messageId,
+  markRead,
 }: {
   entry: NotificationEntry;
-  messageIdPrefix: string;
-  dismiss(id: string): void;
+  messageId: string;
+  markRead(id: string): void;
 }) {
   const t = useT();
+  const row = useRef<HTMLLIElement>(null);
   return (
-    <div {...stylex.props(styles.row)}>
+    <li ref={row} tabIndex={-1} {...stylex.props(styles.row)}>
       <StatusDot tone={dotTone[entry.level]} className={stylex.props(styles.dot).className} />
       <div {...stylex.props(vocab.fill)}>
         <div
-          id={`${messageIdPrefix}-${entry.id}`}
-          {...stylex.props(vocab.wrapText, entry.dismissed && vocab.faint, typeStep.uiMd)}
+          id={messageId}
+          {...stylex.props(vocab.wrapText, entry.read && vocab.muted, typeStep.uiMd)}
         >
           {entry.message}
         </div>
         <div {...stylex.props(vocab.faint, typeStep.uiSm)}>{formatRelative(entry.timestamp)}</div>
       </div>
-      <IconButton
-        icon={iconGlyph("x")}
-        size="xs"
-        aria-label={t("notifications.dismiss")}
-        aria-describedby={`${messageIdPrefix}-${entry.id}`}
-        disabled={entry.dismissed === true}
-        focusableWhenDisabled
-        onClick={() => dismiss(entry.id)}
-      />
-    </div>
+      {entry.read ? (
+        <span className="sr-only">{t("notifications.read")}</span>
+      ) : (
+        <IconButton
+          icon={iconGlyph("check")}
+          size="xs"
+          aria-label={t("notifications.markRead")}
+          aria-describedby={messageId}
+          onClick={() => {
+            row.current?.focus({ preventScroll: true });
+            markRead(entry.id);
+          }}
+        />
+      )}
+    </li>
   );
 }

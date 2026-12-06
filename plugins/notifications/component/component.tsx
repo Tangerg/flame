@@ -12,6 +12,7 @@ import {
 } from "@flame/component-sdk";
 import {
   ListRow,
+  PanelSection,
   RecordBody,
   RecordGroup,
   RecordHeading,
@@ -95,40 +96,42 @@ export function NotificationSettings({
           <RecordBody>{error}</RecordBody>
         </div>
       )}
-      <RecordGroup variant="list">
-        <ListRow data-focus-unit="">
-          <RecordHeading
-            title={t("settings.notifications")}
-            description={
-              blocked
-                ? t(`settings.notifications.authorization.${authorization}`)
-                : undefined
-            }
-            actions={
-              <Switch
-                checked={preferences.systemNotifications && !blocked}
-                disabled={blocked || requesting}
-                ariaLabel={t("settings.notifications")}
-                onCheckedChange={(value) => {
-                  void system(value);
-                }}
-              />
-            }
-          />
-        </ListRow>
-        <ListRow data-focus-unit="">
-          <RecordHeading
-            title={t("settings.completionSound")}
-            actions={
-              <Switch
-                checked={preferences.completionSound}
-                ariaLabel={t("settings.completionSound")}
-                onCheckedChange={(value) => change("completionSound", value)}
-              />
-            }
-          />
-        </ListRow>
-      </RecordGroup>
+      <PanelSection title={t("settings.background")}>
+        <RecordGroup variant="list">
+          <ListRow data-focus-unit="">
+            <RecordHeading
+              title={t("settings.notifications")}
+              description={
+                blocked
+                  ? t(`settings.notifications.authorization.${authorization}`)
+                  : undefined
+              }
+              actions={
+                <Switch
+                  checked={preferences.systemNotifications && !blocked}
+                  disabled={blocked || requesting}
+                  ariaLabel={t("settings.notifications")}
+                  onCheckedChange={(value) => {
+                    void system(value);
+                  }}
+                />
+              }
+            />
+          </ListRow>
+          <ListRow data-focus-unit="">
+            <RecordHeading
+              title={t("settings.completionSound")}
+              actions={
+                <Switch
+                  checked={preferences.completionSound}
+                  ariaLabel={t("settings.completionSound")}
+                  onCheckedChange={(value) => change("completionSound", value)}
+                />
+              }
+            />
+          </ListRow>
+        </RecordGroup>
+      </PanelSection>
     </>
   );
 }

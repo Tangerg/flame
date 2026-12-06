@@ -1,5 +1,6 @@
 export const zh: Record<string, string> = {
   "settings.completionSound": "完成提示音",
+  "settings.background": "Flame 在后台时",
   "settings.notifications": "系统通知",
   "settings.notifications.authorization.denied":
     "已被系统阻止。请在“系统设置 › 通知”中允许 Flame 后再开启。",

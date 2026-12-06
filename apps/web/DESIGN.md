@@ -825,6 +825,11 @@ production surfaces.
 
 There is no dense bottom data row. Run telemetry (tokens / cost / rate) lives in the **composer footer**; global status + notifications live in the **sidebar footer**. A persistent mono data strip read as "console" — the chrome stays calm.
 
+The notification bell opens the in-app history. Marking an entry as read keeps
+it in place. Clearing the history is a separate action available when it has
+entries. The settings shortcut opens the installed pane for background alerts
+and returns to the bell.
+
 ### Reasoning block — one quiet activity line
 
 Reasoning uses the same activity line for a live reply and its history.

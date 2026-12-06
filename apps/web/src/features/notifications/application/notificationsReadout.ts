@@ -1,9 +1,9 @@
 interface StatusNotification {
-  dismissed?: boolean;
+  read?: boolean;
 }
 
 export function unreadNotificationCount(notifications: readonly StatusNotification[]): number {
-  return notifications.reduce((count, notification) => count + (notification.dismissed ? 0 : 1), 0);
+  return notifications.reduce((count, notification) => count + (notification.read ? 0 : 1), 0);
 }
 
 export function notificationBadgeText(unreadCount: number): string | null {
