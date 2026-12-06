@@ -24,6 +24,7 @@ import {
 } from "@flame/ui";
 import {
   color,
+  font,
   fontSize,
   layout,
   radius,
@@ -68,7 +69,6 @@ const styles = {
   row: {
     display: "grid",
     gridTemplateColumns: "var(--icon-xs) var(--icon-sm) minmax(0, 1fr)",
-    gridAutoFlow: "column",
     alignContent: "center",
     alignItems: "start",
     gap: space.s1_5,
@@ -80,14 +80,31 @@ const styles = {
     borderRadius: radius.sm,
   },
   firstLine: { display: "flex", alignItems: "center", height: "1lh" },
-  name: { overflowWrap: "anywhere" },
-  feedback: { gridColumn: "3 / -1", overflowWrap: "anywhere" },
-  mark: {
-    width: "0.375rem",
-    height: "0.375rem",
-    borderRadius: "50%",
-    background: "currentColor",
+  copy: {
+    display: "flex",
+    alignItems: "baseline",
+    gap: space.s3,
+    minWidth: 0,
   },
+  identity: {
+    flex: 1,
+    minWidth: 0,
+    overflowWrap: "anywhere",
+  },
+  previous: {
+    display: "block",
+    marginBlockStart: space.s1,
+    color: color.fgMuted,
+    fontSize: fontSize.uiXs,
+  },
+  state: {
+    maxInlineSize: "40%",
+    color: color.fgMuted,
+    fontSize: fontSize.uiXs,
+    textAlign: "end",
+    overflowWrap: "anywhere",
+  },
+  feedback: { gridColumn: "3 / -1", overflowWrap: "anywhere" },
   statuses: {
     flexShrink: 0,
     maxHeight: "40vh",
@@ -274,8 +291,6 @@ function DirectoryFeedback({
   );
 }
 
-const marks = { add: "A", del: "D", mod: "M", renamed: "R" } as const;
-
 function Item({
   entry,
   expanded,
@@ -291,11 +306,15 @@ function Item({
   const { files, t, changes, changedFolders, restoreFileFocus } = useTree();
   const origin = useRef<HTMLDivElement>(null);
   const changeId = useId();
+  const previousId = `${changeId}-previous`;
   const folder = entry.type === "dir";
   const open = folder && ancestorsExpanded && expanded.has(entry.path);
   const directory = useDirectory(entry.path, open);
   const change = changes.get(entry.path);
   const changedBelow = folder && !change && changedFolders.has(entry.path);
+  const status = change ? t(change.change) : changedBelow ? t("below") : undefined;
+  const previous = change?.previousPath;
+  const descriptionIds = status && (previous ? `${changeId} ${previousId}` : changeId);
   const current = !folder && entry.path === currentPath;
   return (
     <TreeItem
@@ -303,7 +322,7 @@ function Item({
       id={entry.path}
       textValue={entry.name}
       aria-label={entry.name}
-      aria-describedby={change || changedBelow ? changeId : undefined}
+      aria-describedby={descriptionIds}
       data-file-path={entry.path}
       data-focus-inset=""
       hasChildItems={folder}
@@ -325,11 +344,7 @@ function Item({
           <div
             aria-current={current ? "true" : undefined}
             aria-busy={folder && directory.isFetching ? true : undefined}
-            title={
-              change?.previousPath
-                ? `${change.previousPath} → ${entry.path}`
-                : entry.path
-            }
+            title={previous ? `${previous} → ${entry.path}` : entry.path}
             style={{
               ...styles.row,
               ...treeRowInsets(space.s3, level),
@@ -349,25 +364,22 @@ function Item({
             <span style={styles.firstLine}>
               <Icon glyph={folder ? Folder : File} size="sm" />
             </span>
-            <span style={styles.name}>
-              {entry.name}
-              {change?.previousPath && <> ← {change.previousPath}</>}
-            </span>
-            {(change || changedBelow) && (
-              <span hidden id={changeId}>
-                {change
-                  ? t(change.change, {
-                      path: change.previousPath ?? entry.path,
-                    })
-                  : t("below")}
-              </span>
-            )}
-            {change && <span aria-hidden="true">{marks[change.change]}</span>}
-            {changedBelow && (
-              <span aria-hidden="true" style={styles.firstLine}>
-                <span style={styles.mark} />
-              </span>
-            )}
+            <div style={styles.copy}>
+              <div style={styles.identity}>
+                {entry.name}
+                {previous && (
+                  <span id={previousId} style={styles.previous}>
+                    {t("previousPath")}{" "}
+                    <bdi style={{ fontFamily: font.mono }}>{previous}</bdi>
+                  </span>
+                )}
+              </div>
+              {status && (
+                <span id={changeId} style={styles.state}>
+                  {status}
+                </span>
+              )}
+            </div>
           </div>
         )}
       </TreeItemContent>
