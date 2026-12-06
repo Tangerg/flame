@@ -340,9 +340,12 @@ Connection shows the active Runtime address with its observed status above the
 editable endpoint. Server and protocol details open on demand, while failures
 stay visible. The token field describes the stored credential only when the
 draft resolves to its current address.
-Remote registration uses those same fields and groups its name and known ID
-beneath them. Refused edits keep their input and focus the field that needs
-correction if the person is still at the submission. The installed plugin list
+The connection form selects Direct or Remote Runtime above the address. Remote
+registration adds name and known ID to the same form. Enter submits the selected
+mode. Settings search reveals the registration fields before focusing them.
+During registration the draft stays read-only until the attempt settles. Refused
+edits keep their input and focus the field that needs correction if the person is
+still at the submission. The installed plugin list
 keeps its search and install action visible while the rows scroll. Each row
 shows the name, release version, and enablement, with a leading disclosure and
 trailing actions in consistent positions. Open and Configure use named icons

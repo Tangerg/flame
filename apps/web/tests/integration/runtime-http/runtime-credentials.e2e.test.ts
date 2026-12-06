@@ -282,6 +282,10 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
   const web = await connect("web", webPreferences);
   const desktop = await connect("desktop", desktopPreferences);
   try {
+    await expect(
+      web.access.endpoint.trustRuntime(endpoint, "Shared Runtime", "", ""),
+    ).resolves.toMatchObject({ kind: "rejected", reason: "token_required" });
+    expect(web.access.endpoint.trustedRuntime()).toBeUndefined();
     const registered = await web.access.endpoint.trustRuntime(
       endpoint,
       "Shared Runtime",

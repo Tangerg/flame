@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useState } from "react";
+import { use, useLayoutEffect, useState } from "react";
 import { StatusDot } from "@/ui/index";
 import {
   Button,
@@ -10,6 +10,7 @@ import {
   isImeKey,
   PanelSection,
   Popover,
+  Segmented,
   TextField,
   vocab,
 } from "@flame/ui";
@@ -17,6 +18,7 @@ import { useT, type Translate, type MessageKey } from "@/lib/i18n/index";
 import { useRuntime, type RuntimeEndpointRejection } from "@/features/connection/public/endpoint";
 import {
   CONNECTION_FIELDS,
+  SettingsFieldFocus,
   useSettingsField,
 } from "@/features/settings/public/fieldFocus";
 import {
@@ -36,8 +38,6 @@ import {
 import { settingStyles as ss } from "@/ui/settings/settingStyles";
 const cp = stylex.create({
   form: { display: "grid", gap: layout.fieldGap, minWidth: 0 },
-  notes: { display: "grid", minWidth: 0 },
-  pending: { margin: 0, marginBottom: { default: space.s1, ":empty": 0 } },
   // The fill hangs like the fields above, so its text starts on the labels' edge.
   status: {
     marginInlineStart: `calc(-1 * ${space.s3})`,
@@ -46,7 +46,15 @@ const cp = stylex.create({
     paddingInline: space.s3,
     paddingBlock: space.s2_5,
   },
-  summary: { display: "grid", gap: space.s1, minWidth: 0 },
+  summary: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    columnGap: layout.contentGap,
+    rowGap: space.s1,
+    minWidth: 0,
+  },
+  profile: { display: "grid", gap: space.s1, minWidth: 0 },
   address: {
     display: "flex",
     flexWrap: "wrap",
@@ -107,6 +115,8 @@ function rejectionMessage(reason: RuntimeEndpointRejection, translate: Translate
       return translate("connection.error.storage");
     case "invalid_token":
       return translate("connection.error.token");
+    case "token_required":
+      return translate("connection.error.tokenRequired");
     case "trust_failed":
       return translate("connection.error.trust");
   }
@@ -222,9 +232,10 @@ function RuntimeServiceStatus({
   );
 }
 
+type ConnectionMode = "direct" | "registered";
+
 interface ConnectionFailure {
   reason: RuntimeEndpointRejection;
-  section: "endpoint" | "registration";
   submittedFrom?: Element | null;
 }
 
@@ -245,97 +256,106 @@ export function ConnectionPane() {
   const t = useT();
   const appliedEndpoint = currentRuntimeEndpoint();
   const defaultEndpoint = defaultRuntimeEndpoint();
+  const profile = trustedRuntime();
   const service = useRuntimeServiceStatus();
+  const [mode, setMode] = useState<ConnectionMode>("direct");
   const [url, setUrl] = useState(appliedEndpoint);
-  // null keeps the stored token; a string, even empty, replaces it on apply.
+  // null keeps the current address's token; an empty string removes it.
   const [tokenDraft, setTokenDraft] = useState<string | null>(null);
+  const [name, setName] = useState(profile?.name ?? "");
+  const [knownStore, setKnownStore] = useState("");
   const [failure, setFailure] = useState<ConnectionFailure | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [registering, setRegistering] = useState(false);
+
+  const searchField = use(SettingsFieldFocus)?.key;
+  const openRegistration =
+    searchField === CONNECTION_FIELDS.remoteName || searchField === CONNECTION_FIELDS.knownStore;
+  const registration = mode === "registered" || openRegistration;
+  useLayoutEffect(() => {
+    if (openRegistration) setMode("registered");
+  }, [openRegistration]);
   const urlField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.url);
   const tokenField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.token);
   const remoteNameField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.remoteName);
   const knownStoreField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.knownStore);
-  const profile = trustedRuntime();
-  const [name, setName] = useState(profile?.name ?? "");
-  const [knownStore, setKnownStore] = useState("");
-  const [registering, setRegistering] = useState(false);
-  const register = async () => {
-    const submittedFrom = remoteNameField.ref.current?.ownerDocument.activeElement;
-    setRegistering(true);
-    try {
-      const result = await trustRuntime(url, name, knownStore, tokenDraft ?? undefined);
-      if (result.kind === "rejected") {
-        setFailure({ reason: result.reason, section: "registration", submittedFrom });
-      } else {
-        setUrl(result.endpoint);
-        setTokenDraft(null);
-        setKnownStore("");
-        setFailure(null);
-      }
-    } finally {
-      setRegistering(false);
-    }
-  };
-  const forget = () => {
-    const result = forgetTrustedRuntime();
-    if (result.kind === "rejected") {
-      setFailure({ reason: result.reason, section: "registration" });
-    } else {
-      setUrl(result.endpoint);
-      setTokenDraft(null);
-      setName("");
-      setFailure(null);
-    }
-  };
 
-  const trimmed = url.trim();
-  const dirty = trimmed !== appliedEndpoint || tokenDraft !== null;
+  const dirty = url.trim() !== appliedEndpoint || tokenDraft !== null;
   const canReset = dirty || !usesDefaultRuntimeConnection();
+  const canSubmit = registration ? Boolean(name.trim()) : dirty;
+  const submitLabel = t(registration ? "settings.connection.trust" : "settings.connection.apply");
   const error = failure?.reason;
   const urlError =
     error === "invalid_url" || error === "unsupported_scheme" || error === "insecure_bearer"
       ? error
       : null;
-  const tokenError = error === "invalid_token";
+  const tokenError = error === "invalid_token" || error === "token_required" ? error : null;
   const actionError = !urlError && !tokenError ? error : null;
   const invalidField = tokenError ? tokenField.ref : urlError ? urlField.ref : null;
 
   useLayoutEffect(() => {
     const input = invalidField?.current;
-    if (input && failure?.submittedFrom === input.ownerDocument.activeElement && !isConcealed(input))
+    if (
+      input &&
+      failure?.submittedFrom === input.ownerDocument.activeElement &&
+      !isConcealed(input)
+    )
       input.focus();
   }, [failure, invalidField]);
 
-  const apply = (submittedFrom: Element | null) => {
-    const result = applyRuntimeEndpoint(url, tokenDraft ?? undefined);
-    if (result.kind === "rejected") {
-      setFailure({ reason: result.reason, section: "endpoint", submittedFrom });
-      return;
-    }
-    setUrl(result.endpoint);
+  const submit = async (submittedFrom: Element | null) => {
+    if (registering || !canSubmit) return;
     setFailure(null);
-    setTokenDraft(null);
+    if (registration) setRegistering(true);
+    try {
+      const result = registration
+        ? await trustRuntime(url, name, knownStore, tokenDraft ?? undefined)
+        : applyRuntimeEndpoint(url, tokenDraft ?? undefined);
+      if (result.kind === "rejected") {
+        setFailure({ reason: result.reason, submittedFrom });
+        return;
+      }
+      setUrl(result.endpoint);
+      setTokenDraft(null);
+      setKnownStore("");
+    } finally {
+      if (registration) setRegistering(false);
+    }
   };
 
   const reset = () => {
     const result = resetRuntimeEndpoint();
     if (result.kind === "rejected") {
-      setFailure({ reason: result.reason, section: "endpoint" });
+      setFailure({ reason: result.reason });
       return;
     }
     setUrl(result.endpoint);
     setTokenDraft(null);
+    setName(profile?.name ?? "");
+    setKnownStore("");
     setFailure(null);
+    setMode("direct");
+  };
+
+  const forget = () => {
+    const result = forgetTrustedRuntime();
+    if (result.kind === "rejected") {
+      setFailure({ reason: result.reason });
+      return;
+    }
+    setUrl(result.endpoint);
+    setTokenDraft(null);
+    setName("");
+    setKnownStore("");
+    setFailure(null);
+    setMode("direct");
+    urlField.ref.current?.focus();
   };
 
   const updateTokenDraft = (value: string | null) => {
     setTokenDraft(value);
-    if (tokenError || (value === "" && urlError === "insecure_bearer")) setFailure(null);
-  };
-
-  const discardToken = () => {
-    updateTokenDraft(null);
-    tokenField.ref.current?.focus();
+    if (tokenError || urlError === "insecure_bearer" || actionError === "trust_failed")
+      setFailure(null);
   };
 
   const tokenStored = hasRuntimeAccessToken();
@@ -344,6 +364,12 @@ export function ConnectionPane() {
   const tokenProblem = runtimeTokenProblem(service, tokenStored);
   const draftTokenProblem = editingCurrentEndpoint && tokenDraft === null ? tokenProblem : null;
   const tokenRejected = tokenStoredForDraft && draftTokenProblem !== null;
+  const tokenHint =
+    tokenDraft === null
+      ? "settings.connection.tokenHint"
+      : !registration && tokenDraft === ""
+        ? "settings.connection.tokenRemovalPending"
+        : "settings.connection.tokenPending";
 
   const refresh = async () => {
     setRefreshing(true);
@@ -372,21 +398,42 @@ export function ConnectionPane() {
           }}
           onSubmit={(event) => {
             event.preventDefault();
-            if (dirty) apply(event.currentTarget.ownerDocument.activeElement);
+            void submit(event.currentTarget.ownerDocument.activeElement);
           }}
         >
+          <div {...stylex.props(ss.split)}>
+            <span {...stylex.props(vocab.muted, typeStep.uiSm)}>
+              {t("settings.connection.mode")}
+            </span>
+            <Segmented<ConnectionMode>
+              ariaLabel={t("settings.connection.mode")}
+              value={registration ? "registered" : "direct"}
+              options={[
+                { value: "direct", label: t("settings.connection.direct") },
+                { value: "registered", label: t("settings.connection.remoteTitle") },
+              ]}
+              disabled={registering}
+              onChange={(value) => {
+                setMode(value);
+                setFailure(null);
+              }}
+            />
+          </div>
           <FormField label={urlField.label}>
             <TextField
               ref={urlField.ref}
               font="mono"
               id="runtime-base-url"
               type="text"
+              inputMode="url"
               invalid={urlError !== null}
               aria-label={urlField.label}
               value={url}
+              pending={registering}
               onChange={(event) => {
                 setUrl(event.currentTarget.value);
-                if (urlError) setFailure(null);
+                if (urlError || tokenError === "token_required" || actionError === "trust_failed")
+                  setFailure(null);
               }}
               aria-describedby={urlError ? "runtime-connection-error" : undefined}
               placeholder={defaultEndpoint}
@@ -400,9 +447,8 @@ export function ConnectionPane() {
               type="password"
               autoComplete="off"
               aria-label={tokenField.label}
-              invalid={tokenError || tokenRejected}
+              invalid={tokenError !== null || tokenRejected}
               aria-describedby={[
-                "runtime-token-state",
                 "runtime-token-hint",
                 draftTokenProblem ? "runtime-connection-status" : null,
                 tokenError ? "runtime-connection-error" : null,
@@ -410,8 +456,8 @@ export function ConnectionPane() {
                 .filter(Boolean)
                 .join(" ")}
               value={tokenDraft ?? ""}
+              pending={registering}
               onChange={(event) => updateTokenDraft(event.currentTarget.value)}
-              // The masked field cannot show a stored token; its placeholder says one exists.
               placeholder={
                 tokenDraft === null && tokenStoredForDraft
                   ? t("settings.connection.tokenReplace")
@@ -419,53 +465,84 @@ export function ConnectionPane() {
               }
               spellCheck={false}
             />
-            {tokenError && <ConnectionError reason="invalid_token" />}
+            {tokenError && <ConnectionError reason={tokenError} />}
           </FormField>
-          <div {...stylex.props(cp.notes)}>
-            {/* Stays mounted so a pending change is announced; empty, it takes no space. */}
-            <p
-              id="runtime-token-state"
-              aria-live="polite"
-              {...stylex.props(vocab.muted, typeStep.uiSm, cp.pending)}
-            >
-              {tokenDraft !== null && t("settings.connection.tokenPending")}
-            </p>
-            <p id="runtime-token-hint" {...stylex.props(vocab.muted, typeStep.uiSm)}>
-              {t("settings.connection.tokenHint")}
-            </p>
-          </div>
+          <p
+            id="runtime-token-hint"
+            aria-live="polite"
+            {...stylex.props(vocab.muted, typeStep.uiSm)}
+          >
+            {t(tokenHint)}
+          </p>
+          {registration && (
+            <FormRow>
+              <FormField label={remoteNameField.label}>
+                <TextField
+                  ref={remoteNameField.ref}
+                  value={name}
+                  onChange={(event) => {
+                    setName(event.currentTarget.value);
+                    if (actionError === "trust_failed") setFailure(null);
+                  }}
+                  pending={registering}
+                  maxLength={80}
+                />
+              </FormField>
+              <FormField label={knownStoreField.label}>
+                <TextField
+                  ref={knownStoreField.ref}
+                  font="mono"
+                  value={knownStore}
+                  onChange={(event) => {
+                    setKnownStore(event.currentTarget.value);
+                    if (actionError === "trust_failed") setFailure(null);
+                  }}
+                  pending={registering}
+                />
+              </FormField>
+            </FormRow>
+          )}
           <FormActions
-            label={t("settings.connection.apply")}
-            feedback={
-              actionError && failure?.section === "endpoint" && (
-                <ConnectionError reason={actionError} />
-              )
-            }
+            label={submitLabel}
+            feedback={actionError && <ConnectionError reason={actionError} />}
             auxiliaryAction={
               <>
                 <Button
                   type="button"
                   variant="ghost"
                   size="md"
-                  disabled={!canReset}
+                  disabled={!canReset || registering}
                   focusableWhenDisabled
                   onClick={reset}
                   styles={vocab.hold}
                 >
                   {t("settings.connection.reset")}
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={!tokenDraft && !tokenStoredForDraft}
-                  focusableWhenDisabled
-                  onClick={() => updateTokenDraft("")}
-                  styles={vocab.hold}
-                >
-                  {t("settings.connection.clearToken")}
-                </Button>
+                {!registration && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={
+                      registering || tokenDraft === "" || (!tokenDraft && !tokenStoredForDraft)
+                    }
+                    focusableWhenDisabled
+                    onClick={() => updateTokenDraft("")}
+                    styles={vocab.hold}
+                  >
+                    {t("settings.connection.clearToken")}
+                  </Button>
+                )}
                 {tokenDraft !== null && (
-                  <Button type="button" variant="ghost" onClick={discardToken} styles={vocab.hold}>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={registering}
+                    onClick={() => {
+                      updateTokenDraft(null);
+                      tokenField.ref.current?.focus();
+                    }}
+                    styles={vocab.hold}
+                  >
                     {t("settings.connection.discardToken")}
                   </Button>
                 )}
@@ -476,79 +553,54 @@ export function ConnectionPane() {
               type="submit"
               variant="primary"
               size="md"
-              disabled={!dirty}
+              disabled={!canSubmit}
+              pending={registering}
               focusableWhenDisabled
               styles={vocab.hold}
             >
-              {t("settings.connection.apply")}
+              {submitLabel}
             </Button>
           </FormActions>
         </form>
       </PanelSection>
-      <PanelSection
-        title={t("settings.connection.remoteTitle")}
-        description={t("settings.connection.remoteDescription")}
-      >
-        <FormRow>
-          <FormField label={remoteNameField.label}>
-            <TextField
-              ref={remoteNameField.ref}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={80}
-            />
-          </FormField>
-          <FormField label={knownStoreField.label}>
-            <TextField
-              ref={knownStoreField.ref}
-              font="mono"
-              value={knownStore}
-              onChange={(event) => setKnownStore(event.target.value)}
-            />
-          </FormField>
-        </FormRow>
-        <FormActions
-          label={t("settings.connection.trust")}
-          feedback={
-            actionError && failure?.section === "registration" && (
-              <ConnectionError reason={actionError} />
-            )
-          }
-        >
-          <Button
-            type="button"
-            disabled={registering || !name.trim()}
-            onClick={() => void register()}
-          >
-            {t("settings.connection.trust")}
-          </Button>
-          {profile && (
-            <>
+      {profile && (
+        <PanelSection title={t("settings.connection.savedTitle")}>
+          <div {...stylex.props(ss.split)}>
+            <div {...stylex.props(cp.profile)}>
+              <span {...stylex.props(cp.value, typeStep.uiMd)}>{profile.name}</span>
+              <bdi dir="ltr" {...stylex.props(cp.value, vocab.muted, face.mono, typeStep.uiSm)}>
+                {profile.endpoint}
+              </bdi>
+            </div>
+            <div {...stylex.props(ss.lineWrap)}>
               <Button
                 type="button"
-                variant="ghost"
+                variant="soft"
+                size="sm"
                 disabled={registering}
                 onClick={() => {
                   setUrl(profile.endpoint);
                   setName(profile.name);
                   setTokenDraft(null);
+                  setKnownStore("");
                   setFailure(null);
+                  setMode("registered");
+                  urlField.ref.current?.focus();
                 }}
               >
-                {t("settings.connection.savedRemote", { name: profile.name })}
+                {t("settings.connection.savedRemote")}
               </Button>
-              <Button type="button" variant="ghost" disabled={registering} onClick={forget}>
+              <Button type="button" size="sm" disabled={registering} onClick={forget}>
                 {t("settings.connection.forgetRemote")}
               </Button>
-            </>
-          )}
-        </FormActions>
-        {profile && (
-          <FormField label={t("settings.connection.store")}>
-            <TextField font="mono" value={profile.store} readOnly />
-          </FormField>
-        )}
-      </PanelSection>
+            </div>
+          </div>
+          <dl {...stylex.props(cp.facts, typeStep.uiSm)}>
+            <dt {...stylex.props(vocab.faint)}>{t("settings.connection.store")}</dt>
+            <dd {...stylex.props(cp.value, vocab.muted, face.mono)}>{profile.store}</dd>
+          </dl>
+        </PanelSection>
+      )}
     </>
   );
 }

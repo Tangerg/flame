@@ -36,6 +36,7 @@ export type RuntimeEndpointRejection =
   | "invalid_url"
   | "unsupported_scheme"
   | "invalid_token"
+  | "token_required"
   | "insecure_bearer"
   | "storage_failed"
   | "trust_failed";
@@ -102,7 +103,8 @@ export function createRuntimeEndpoint(
     if ("kind" in target) return target;
     name = name.trim();
     id = id.trim();
-    if (!trusted || !name || name.length > 80 || !target.localToken) {
+    if (!target.localToken) return { kind: "rejected", input, reason: "token_required" };
+    if (!trusted || !name || name.length > 80) {
       return { kind: "rejected", input, reason: "trust_failed" };
     }
     const expected = target.expectedRuntimeStore || id;
