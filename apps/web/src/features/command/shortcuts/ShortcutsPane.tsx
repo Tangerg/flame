@@ -16,11 +16,12 @@ import {
   ButtonPrimitive,
   EmptyState,
   Hang,
+  PanelSection,
   SearchField,
   TextField,
   useContentVisible,
 } from "@flame/ui";
-import { useT, labelText } from "@/lib/i18n/index";
+import { useT, labelText, type MessageKey } from "@/lib/i18n/index";
 import { normalizeHotkey, areHotkeysEqual, formatForDisplay } from "@tanstack/hotkeys";
 import { useHotkeyRecorder } from "@tanstack/react-hotkeys";
 import { SHORTCUT } from "@/features/command/public/commands";
@@ -28,8 +29,9 @@ import {
   useEffectiveCommands,
   useShortcutOverrides,
 } from "@/features/command/public/shortcutOverrides";
+import { COMPOSER_KEY_BINDING } from "@/features/composer/public/extensionPoints";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
-import { color, layout, radius, space, surface } from "@flame/ui/tokens.stylex";
+import { color, layout, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 import { SettingRow } from "@/ui/settings/SettingRow";
 import { SettingsGroup } from "@/ui/settings/SettingsGroup";
 const sc = stylex.create({
@@ -48,6 +50,8 @@ const sc = stylex.create({
     alignItems: "center",
     gap: layout.controlGap,
   },
+  alternative: { display: "inline-flex", alignItems: "center", gap: space.s2 },
+  alternativeLead: { color: color.fgMuted },
   // The keys are the row's Change control; its fill bleeds so they keep the trailing edge.
   change: {
     display: "inline-flex",
@@ -110,6 +114,7 @@ function ShortcutRow({
 }) {
   const t = useT();
   const change = useRef<HTMLButtonElement>(null);
+  const recordingInput = useRef<HTMLInputElement>(null);
   const statusId = useId();
   const keysId = useId();
   const { rebind, reset } = useShortcutOverrides.getState();
@@ -117,6 +122,11 @@ function ShortcutRow({
   const conflict = mine?.conflict;
   const displayedCombo = conflict?.combo ?? row.combo;
   const locked = recording !== null && mine === null;
+
+  function beginRecording() {
+    recordingInput.current?.focus();
+    onRecordingChange({ commandId: row.id, conflict: null });
+  }
 
   function closeRecorder(apply?: () => void) {
     onReturnFocus(change);
@@ -127,18 +137,17 @@ function ShortcutRow({
   const recorder = useHotkeyRecorder({
     recordBy: "auto",
     ignoreInputs: false,
-    validate: (combo) => {
+    onRecord: (combo) => {
       const holder = conflictingShortcut(rows, row.id, combo);
-      if (!holder) return true;
-      onRecordingChange({ commandId: row.id, conflict: { combo, with: holder } });
-      return false;
+      if (holder) onRecordingChange({ commandId: row.id, conflict: { combo, with: holder } });
+      else closeRecorder(() => rebind(row.id, combo));
     },
-    onRecord: (combo) => closeRecorder(() => rebind(row.id, combo)),
     onCancel: () => closeRecorder(),
     onClear: () => closeRecorder(() => rebind(row.id, null)),
   });
   const { startRecording, stopRecording } = recorder;
-  const active = mine !== null;
+  // Capture ends before reviewing a conflict so Tab and button activation reach its actions.
+  const active = mine !== null && !conflict;
   useEffect(() => {
     if (active) startRecording();
     return stopRecording;
@@ -169,6 +178,9 @@ function ShortcutRow({
             event.stopPropagation();
             closeRecorder();
           }}
+          onKeyDown={(event) => {
+            if (mine) event.stopPropagation();
+          }}
           {...stylex.props(sc.controls)}
         >
           {!mine && row.overridden && (
@@ -191,7 +203,7 @@ function ShortcutRow({
                 disabled={locked}
                 aria-label={t("shortcuts.editAria", { action: row.label })}
                 aria-describedby={keysId}
-                onClick={() => onRecordingChange({ commandId: row.id, conflict: null })}
+                onClick={beginRecording}
                 {...stylex.props(sc.change)}
               >
                 <span id={keysId}>
@@ -205,13 +217,14 @@ function ShortcutRow({
                 size="sm"
                 disabled={locked}
                 aria-label={t("shortcuts.editAria", { action: row.label })}
-                onClick={() => onRecordingChange({ commandId: row.id, conflict: null })}
+                onClick={beginRecording}
               >
                 {t("shortcuts.edit")}
               </TextButton>
             ))}
           {mine && (
             <TextField
+              ref={recordingInput}
               readOnly
               autoFocus
               aria-label={t("shortcuts.editAria", { action: row.label })}
@@ -224,14 +237,24 @@ function ShortcutRow({
             <TextButton
               tone="accent"
               size="sm"
-              onClick={() =>
-                closeRecorder(() => {
-                  rebind(conflict.with.id, null);
-                  rebind(row.id, conflict.combo);
-                })
-              }
+              onClick={() => {
+                const holder = conflictingShortcut(rows, row.id, conflict.combo);
+                if (holder && holder.id !== conflict.with.id) {
+                  onRecordingChange({
+                    commandId: row.id,
+                    conflict: { combo: conflict.combo, with: holder },
+                  });
+                  return;
+                }
+                closeRecorder(() => rebind(row.id, conflict.combo, holder?.id));
+              }}
             >
               {t("shortcuts.replace")}
+            </TextButton>
+          )}
+          {conflict && (
+            <TextButton tone="muted" size="sm" onClick={beginRecording}>
+              {t("shortcuts.recordAgain")}
             </TextButton>
           )}
           {mine && (
@@ -251,6 +274,7 @@ export function ShortcutsPane() {
   const t = useT();
   const commands = useEffectiveCommands();
   const fixed = useExtensionPoint(SHORTCUT);
+  const composerBindings = useExtensionPoint(COMPOSER_KEY_BINDING);
   const overrides = useShortcutOverrides((state) => state.overrides);
   const { resetAll } = useShortcutOverrides.getState();
   const visible = useContentVisible();
@@ -269,7 +293,14 @@ export function ShortcutsPane() {
     // remove its row from combo-filtered results.
     const trigger = request.trigger?.current;
     const target = trigger?.isConnected ? trigger : filter.current;
-    target?.focus();
+    if (!target) return;
+    target.focus();
+    // WebKit may advance focus again when Tab cancels capture and removes the field.
+    const doc = target.ownerDocument;
+    const frame = requestAnimationFrame(() => {
+      if (target.isConnected && doc.activeElement === doc.body) target.focus();
+    });
+    return () => cancelAnimationFrame(frame);
   });
 
   const rows = useMemo<Row[]>(
@@ -299,19 +330,36 @@ export function ShortcutsPane() {
     [commands, fixed, overrides, t],
   );
 
-  const shown = useMemo(() => {
+  const composerRows = useMemo(() => {
+    const bindings = new Map<MessageKey, string[]>();
+    for (const { key, description } of composerBindings) {
+      if (!description) continue;
+      const combos = bindings.get(description) ?? [];
+      combos.push(key);
+      bindings.set(description, combos);
+    }
+    return [...bindings].map(([id, combos]) => ({ id, label: t(id), combos }));
+  }, [composerBindings, t]);
+
+  const { shown, shownComposer } = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return rows;
+    if (!q) return { shown: rows, shownComposer: composerRows };
     // Displayed keys render as separate caps, so spaced and compact spellings both match.
-    const keys = q.replace(/\s+/g, "");
-    return rows.filter(
-      (row) =>
-        row.label.toLowerCase().includes(q) ||
-        (row.combo ?? "").toLowerCase().includes(q) ||
-        (row.combo !== undefined &&
-          formatForDisplay(normalizeHotkey(row.combo)).toLowerCase().includes(keys)),
-    );
-  }, [rows, query]);
+    const compact = (value: string) => value.toLowerCase().replace(/\s+/g, "");
+    const keys = compact(q);
+    const matchesCombo = (combo: string) =>
+      compact(combo).includes(keys) ||
+      compact(formatForDisplay(normalizeHotkey(combo))).includes(keys);
+    const matchesLabel = (label: string) => label.toLowerCase().includes(q);
+    return {
+      shown: rows.filter(
+        ({ label, combo }) => matchesLabel(label) || (combo && matchesCombo(combo)),
+      ),
+      shownComposer: composerRows.filter(
+        ({ label, combos }) => matchesLabel(label) || combos.some(matchesCombo),
+      ),
+    };
+  }, [rows, composerRows, query]);
 
   // An unapplied capture lives only while its recorder is visible and shown; otherwise
   // it would keep suppressing every global shortcut with no Cancel to reach.
@@ -352,24 +400,51 @@ export function ShortcutsPane() {
         )}
       </div>
 
-      <SettingsGroup>
-        {shown.length === 0 ? (
+      {shownComposer.length > 0 && (
+        <PanelSection title={t("composer.input.label")}>
+          <SettingsGroup>
+            {shownComposer.map(({ id, label, combos }) => (
+              <SettingRow label={label} key={id}>
+                <span {...stylex.props(sc.controls)}>
+                  {combos.map((combo, index) => (
+                    <span key={combo} {...stylex.props(sc.alternative)}>
+                      {index > 0 && (
+                        <span {...stylex.props(sc.alternativeLead, typeStep.uiSm)}>
+                          {t("shortcuts.or")}
+                        </span>
+                      )}
+                      <Keys combo={combo} />
+                    </span>
+                  ))}
+                </span>
+              </SettingRow>
+            ))}
+          </SettingsGroup>
+        </PanelSection>
+      )}
+      {shown.length > 0 && (
+        <PanelSection title={t("shortcuts.app")}>
+          <SettingsGroup>
+            {shown.map((row) => (
+              <ShortcutRow
+                key={row.id}
+                row={row}
+                rows={rows}
+                recording={recording}
+                onRecordingChange={setRecordingFor}
+                onReturnFocus={(trigger) => {
+                  focusReturn.current = { trigger };
+                }}
+              />
+            ))}
+          </SettingsGroup>
+        </PanelSection>
+      )}
+      {shown.length === 0 && shownComposer.length === 0 && (
+        <SettingsGroup>
           <EmptyState icon={iconGlyph("search")} title={t("shortcuts.empty")} />
-        ) : (
-          shown.map((row) => (
-            <ShortcutRow
-              key={row.id}
-              row={row}
-              rows={rows}
-              recording={recording}
-              onRecordingChange={setRecordingFor}
-              onReturnFocus={(trigger) => {
-                focusReturn.current = { trigger };
-              }}
-            />
-          ))
-        )}
-      </SettingsGroup>
+        </SettingsGroup>
+      )}
     </div>
   );
 }

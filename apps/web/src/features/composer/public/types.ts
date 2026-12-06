@@ -1,4 +1,4 @@
-import { type Label } from "@/lib/i18n/index";
+import { type Label, type MessageKey } from "@/lib/i18n/index";
 interface ComposerKeyContext {
   submit: () => void;
   event: KeyboardEvent;
@@ -6,8 +6,9 @@ interface ComposerKeyContext {
 
 export interface ComposerKeyBindingSpec {
   key: string;
-  description?: string;
-  handler: (ctx: ComposerKeyContext) => boolean | void;
+  description?: MessageKey;
+  // Omit the handler to keep the editor's built-in behavior for this key.
+  handler?: (ctx: ComposerKeyContext) => boolean | void;
 }
 
 export interface SlashCommandContext {

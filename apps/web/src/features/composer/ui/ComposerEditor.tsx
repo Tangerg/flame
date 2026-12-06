@@ -552,7 +552,7 @@ function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorPr
       if (editorCommandKey !== commandKey) return false;
 
       const binding = lookupExtensionByKey(COMPOSER_KEY_BINDING, key);
-      if (!binding) return false;
+      if (!binding?.handler) return false;
       const handled = (commandKey !== null && event.repeat) || binding.handler({ submit, event });
       if (handled) event.preventDefault();
       return handled === true;

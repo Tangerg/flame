@@ -11,7 +11,7 @@ const STORAGE_KEY = "flame.hotkey-overrides";
 
 interface ShortcutOverridesState {
   overrides: Readonly<Record<string, string | null>>;
-  rebind: (commandId: string, combo: string | null) => void;
+  rebind: (commandId: string, combo: string | null, replacedCommandId?: string) => void;
   reset: (commandId: string) => void;
   resetAll: () => void;
 }
@@ -37,10 +37,11 @@ export const useShortcutOverrides = create<ShortcutOverridesState>()(
   persist(
     (set) => ({
       overrides: {},
-      rebind: (commandId, combo) =>
+      rebind: (commandId, combo, replacedCommandId) =>
         set((state) => ({
           overrides: {
             ...state.overrides,
+            ...(replacedCommandId && { [replacedCommandId]: null }),
             [commandId]: combo === null ? null : normalizeHotkey(combo),
           },
         })),

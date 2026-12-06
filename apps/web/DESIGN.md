@@ -866,9 +866,11 @@ before either submit action.
 
 ### Shortcuts pane — auto-derived
 
-There is no composer cheatsheet. A command that carries a combo is projected into
-the `SHORTCUT` point, and `ShortcutsPane` renders that point — so a shortcut is
-listed because a command declared one, never because a table was kept in step.
+Settings lists Composer shortcuts in their own group from the editor's binding
+registry. Plain Enter sends and Shift+Enter uses the editor's line break. App
+commands and fixed workspace bindings use their own registries and share the
+same search. Reviewing a conflict releases key capture so the replacement,
+record-again, and cancel buttons work with normal keyboard navigation.
 
 ## 9. Accent Usage Policy
 

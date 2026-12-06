@@ -1,5 +1,5 @@
 import { type ComposerKeyBindingSpec } from "@/features/composer/public/types";
-type ComposerKeyHandler = ComposerKeyBindingSpec["handler"];
+type ComposerKeyHandler = NonNullable<ComposerKeyBindingSpec["handler"]>;
 
 interface ComposerKeyHandlers {
   send: ComposerKeyHandler;
@@ -21,6 +21,7 @@ export function composerKeyBindings(handlers: ComposerKeyHandlers): ComposerKeyB
       description: "composer.key.sendDesc",
       handler: handlers.send,
     },
+    { key: "Shift+Enter", description: "composer.key.newlineDesc" },
     {
       key: "Mod+Shift+Backspace",
       description: "composer.key.declineDesc",

@@ -21,7 +21,7 @@ export default function createShortcutsPlugin(workspaceAccess: WorkspaceAccess) 
       ctx.contributions.add(SETTINGS_PANE, {
         id: SHORTCUTS_PANE,
         label: "settings.pane.shortcuts",
-        keywords: ["shortcuts.sub"],
+        keywords: ["composer.key.sendDesc", "composer.key.newlineDesc"],
         group: "general",
         order: 10,
         component: ShortcutsPane,

@@ -638,8 +638,8 @@ export const en = {
   "toolAction.copyFailed":
     "Couldn’t copy arguments. Expand the tool and copy them from {{section}}.",
   "approval.fallbackText": "Approve this action?",
-  "shortcuts.sub":
-    "Every keybinding registered by built-in and user plugins. Press a combo anywhere in the app to fire it; binding conflicts always resolve to the last registration.",
+  "shortcuts.app": "App shortcuts",
+  "shortcuts.or": "or",
   "shortcuts.filter": "Filter by action or combo…",
   "shortcuts.filterAria": "Filter shortcuts",
   "shortcuts.empty": "No shortcuts match",
@@ -681,7 +681,7 @@ export const en = {
   "connection.error.token": "Enter a valid access token without spaces or control characters.",
   "connection.error.urlScheme": "Must start with http:// or https://",
   "composer.key.sendDesc": "Send message",
-
+  "composer.key.newlineDesc": "Insert a line break",
   "composer.key.declineDesc": "Decline a pending request",
   "composer.key.stopDesc": "Stop the running response",
   "composer.key.historyPrevDesc": "Recall the previous message",
@@ -958,6 +958,7 @@ export const en = {
   "shortcuts.recording": "Press the new keys",
   "shortcuts.conflict": "Already used by {{action}}",
   "shortcuts.replace": "Use it here instead",
+  "shortcuts.recordAgain": "Record again",
   "composer.reasoningEffort": "Reasoning effort",
 
   "model.effort.none": "Off",
