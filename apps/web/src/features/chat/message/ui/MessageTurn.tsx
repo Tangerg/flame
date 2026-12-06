@@ -9,8 +9,9 @@ import { MessageBlock } from "@/features/chat/message/ui/MessageBlock";
 import { finalAnswerFollows } from "@/features/chat/message/application/messageBlockModel";
 const styles = stylex.create({
   turn: { position: "relative" },
-  continuation: { marginTop: space.s2 },
   next: { marginTop: space.s6 },
+  continuation: { marginTop: space.s2 },
+  answer: { marginTop: space.s3 },
 });
 
 export function MessageTurn({
@@ -30,12 +31,17 @@ export function MessageTurn({
     message.phase !== "finalAnswer" &&
     previous.role === message.role &&
     previous.runId === message.runId;
+  const followsCommentary = previous && finalAnswerFollows(previous, message);
   return (
     <motion.div
       {...enterUp}
       className={clsx(
-        stylex.props(styles.turn, previous && (continuation ? styles.continuation : styles.next))
-          .className,
+        stylex.props(
+          styles.turn,
+          previous && styles.next,
+          continuation && styles.continuation,
+          followsCommentary && styles.answer,
+        ).className,
         className,
       )}
     >

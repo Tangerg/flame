@@ -541,7 +541,8 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
 - Density controls navigation row heights, gaps and gutters only. Reading gutters
   and composer insets have independent static tokens. Conversation container
   queries determine reading insets, including when the dock narrows a wide window.
-- New turns, final answers and same-run continuations have distinct spacing.
+- Use 24px between turns and 8px for same-run continuations. An answer that
+  follows its own activity uses 12px so the activity and reply read together.
 - The automatic dock starts at an auxiliary width and never persists a preference.
   Only user resizing stores a ratio. When the window cannot hold the dock beside
   the reading floor, the dock toggle opens the current material full width;
