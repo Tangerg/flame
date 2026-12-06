@@ -629,7 +629,6 @@
   "command.showShortcuts": "Atajos de teclado",
   "reasoning.thinking": "Pensando",
   "reasoning.thought": "Pensamiento",
-  "reasoning.thoughtFor": "Pensamiento de {{duration}}",
   "reasoning.interrupted": "Interrumpido",
   "reasoning.text": "Texto del razonamiento",
   "composer.action.steer": "Añadir instrucciones al turno en curso",

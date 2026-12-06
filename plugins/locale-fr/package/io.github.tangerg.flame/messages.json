@@ -629,7 +629,6 @@
   "command.showShortcuts": "Raccourcis clavier",
   "reasoning.thinking": "Réflexion",
   "reasoning.thought": "Réflexion",
-  "reasoning.thoughtFor": "Réflexion de {{duration}}",
   "reasoning.interrupted": "Interrompu",
   "reasoning.text": "Texte de la réflexion",
   "composer.action.steer": "Préciser les consignes de l’exécution en cours",

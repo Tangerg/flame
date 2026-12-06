@@ -788,11 +788,11 @@ There is no dense bottom data row. Run telemetry (tokens / cost / rate) lives in
 
 ### Reasoning block — one quiet activity line
 
-The reasoning block is an activity line like a tool call: `Thought for 1.2s` in
-the body face at dim ink, a one-line glimpse while collapsed, and the reasoning
-text as quoted Markdown in a bounded reader when opened. No caps, no italics and
-no mono. A reasoning block that never completed reads `Interrupted` in the same
-place, so a folded history row never passes for a finished one.
+Reasoning uses the same activity line for a live reply and its history.
+`Thinking` can show a one-line glimpse while the model is working. A finished
+block reads `Thought`, and an unfinished block reads `Interrupted`. Opening the
+row reveals quoted Markdown in a bounded reader. The prompt, its activity and
+the final answer sit closer together within the same Run.
 
 ### Answer sources, receipts and waiting input
 

@@ -706,7 +706,6 @@ export const en = {
   "command.showShortcuts": "Keyboard shortcuts",
   "reasoning.thinking": "Thinking",
   "reasoning.thought": "Thought",
-  "reasoning.thoughtFor": "Thought for {{duration}}",
   "reasoning.interrupted": "Interrupted",
   "reasoning.text": "Reasoning text",
   "rpcError.session_has_active_run":

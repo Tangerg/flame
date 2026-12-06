@@ -5,7 +5,6 @@ import { MarkdownMessage } from "@/features/chat/message/ui/markdown/MarkdownMes
 import { Loader } from "@/ui/index";
 import { ReadingList } from "@flame/ui";
 import { AgentActivityDisclosure } from "@/ui/agent/index";
-import { fmtDuration } from "@/lib/format";
 import { useT } from "@/lib/i18n/index";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles as ms } from "@/features/chat/message/ui/messageStyles";
@@ -51,26 +50,11 @@ export function ReasoningBlock({ text, status }: Props) {
   const streaming = status === "running";
   const [isOpen, setOpen] = useState(false);
 
-  const startedAt = useRef<number | null>(null);
-  const [thoughtMillis, setThoughtMillis] = useState<number | null>(null);
-  useEffect(() => {
-    if (streaming) {
-      startedAt.current ??= performance.now();
-      return;
-    }
-    const started = startedAt.current;
-    if (started === null) return;
-    startedAt.current = null;
-    setThoughtMillis(performance.now() - started);
-  }, [streaming]);
-
   const label = streaming
     ? t("reasoning.thinking")
     : status === "incomplete"
       ? t("reasoning.interrupted")
-      : thoughtMillis === null
-        ? t("reasoning.thought")
-        : t("reasoning.thoughtFor", { duration: fmtDuration(t, thoughtMillis) });
+      : t("reasoning.thought");
 
   const glimpse = streaming && !isOpen ? currentThought(text) : undefined;
 

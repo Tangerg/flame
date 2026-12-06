@@ -605,7 +605,6 @@
   "command.showShortcuts": "키보드 단축키",
   "reasoning.thinking": "생각 중",
   "reasoning.thought": "생각",
-  "reasoning.thoughtFor": "{{duration}} 동안 생각",
   "reasoning.interrupted": "중단됨",
   "reasoning.text": "생각 내용",
   "composer.action.steer": "현재 실행에 지시 추가",

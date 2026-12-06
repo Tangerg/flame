@@ -655,7 +655,6 @@
   "command.showShortcuts": "键盘快捷键",
   "reasoning.thinking": "思考中",
   "reasoning.thought": "思考",
-  "reasoning.thoughtFor": "思考了 {{duration}}",
   "reasoning.interrupted": "已中断",
   "reasoning.text": "思考内容",
   "composer.drop.files": "将文件拖到这里，仅附加支持的图片",

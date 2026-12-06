@@ -10,8 +10,8 @@ import { finalAnswerFollows } from "@/features/chat/message/application/messageB
 const styles = stylex.create({
   turn: { position: "relative" },
   next: { marginTop: space.s6 },
+  response: { marginTop: space.s4 },
   continuation: { marginTop: space.s2 },
-  answer: { marginTop: space.s3 },
 });
 
 export function MessageTurn({
@@ -26,6 +26,11 @@ export function MessageTurn({
 }) {
   const { enterUp } = useMotion();
   const { message } = props.row;
+  const respondsToPrompt =
+    previous?.role === "user" &&
+    message.role === "assistant" &&
+    message.runId !== null &&
+    message.runId === previous.runId;
   const continuation =
     previous &&
     message.phase !== "finalAnswer" &&
@@ -39,8 +44,8 @@ export function MessageTurn({
         stylex.props(
           styles.turn,
           previous && styles.next,
-          continuation && styles.continuation,
-          followsCommentary && styles.answer,
+          respondsToPrompt && styles.response,
+          (continuation || followsCommentary) && styles.continuation,
         ).className,
         className,
       )}

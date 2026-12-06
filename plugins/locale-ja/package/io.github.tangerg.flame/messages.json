@@ -605,7 +605,6 @@
   "command.showShortcuts": "キーボードショートカット",
   "reasoning.thinking": "考えています",
   "reasoning.thought": "思考",
-  "reasoning.thoughtFor": "{{duration}} 思考",
   "reasoning.interrupted": "中断",
   "reasoning.text": "思考の内容",
   "composer.action.steer": "実行中の処理に指示を追加",
