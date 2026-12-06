@@ -1,9 +1,7 @@
 import { useInstalledPlugins } from "@/features/plugins/context";
-import { checkRequest, pluginContract, RpcProtocolError } from "@flame/runtime-client";
-import { parseJSON } from "@frame/sdk/json";
+import { pluginContract } from "@flame/runtime-client";
 import { use, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { z } from "zod";
 import {
   type PluginClientComponent,
   type PluginDiagnostic,
@@ -50,7 +48,6 @@ import {
   useSettingsField,
 } from "@/features/settings/public/fieldFocus";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
-import { failureText } from "@/lib/rpcErrors";
 import {
   packageScopedId,
   type PackageOperations,
@@ -61,6 +58,11 @@ import { ProviderSelections } from "@/features/plugins/ui/ProviderSelections";
 import { ContributionRequirements } from "@/features/plugins/ui/ContributionRequirements";
 import { PointInspection } from "@/features/plugins/ui/PointInspection";
 import { PendingCommands } from "@/features/plugins/ui/PendingCommands";
+import {
+  PackageConfigurationDialog,
+  packageConfigurationEdit,
+  type PackageConfigurationEdit,
+} from "@/features/plugins/ui/PackageConfigurationDialog";
 import { pointMetadata } from "@/features/plugins/adapters/pointContracts";
 import { SettingsList } from "@/ui/settings/SettingsList";
 const styles = stylex.create({
@@ -81,26 +83,25 @@ const styles = stylex.create({
 
 // The dialog presents the identity captured when the edit opened, so a live
 // catalog replacement cannot relabel a task that still submits the old target.
-type PackageEdit = { name: string; version?: string; value: string; validationError?: string } & (
-  | { type: "configure"; target: PluginReleaseRef }
-  | { type: "tracking"; target: PluginReleaseRef }
-  | { type: "stage"; target: PluginRequest }
+type PackageEdit = { name: string; version?: string } & (
+  | { type: "configure"; draft: PackageConfigurationEdit }
+  | { type: "tracking"; target: PluginReleaseRef; value: string }
+  | { type: "stage"; target: PluginRequest; value: string }
 );
 
-const EDIT_LABEL: Record<PackageEdit["type"], MessageKey> = {
-  configure: "packages.configure",
+type TextEdit = Exclude<PackageEdit, { type: "configure" }>;
+
+const EDIT_LABEL: Record<TextEdit["type"], MessageKey> = {
   tracking: "packages.releaseTracking",
   stage: "packages.stage",
 };
 
-const EDIT_INPUT: Record<PackageEdit["type"], MessageKey> = {
-  configure: "packages.configureInput",
+const EDIT_INPUT: Record<TextEdit["type"], MessageKey> = {
   tracking: "packages.releaseCatalog",
   stage: "packages.source",
 };
 
-const EDIT_SAVE: Record<PackageEdit["type"], MessageKey> = {
-  configure: "packages.save",
+const EDIT_SAVE: Record<TextEdit["type"], MessageKey> = {
   tracking: "packages.save",
   stage: "packages.stage",
 };
@@ -487,17 +488,6 @@ function packageActionLabel(
     : t("packages.editTitle", { action, name });
 }
 
-function editContext(t: Translate, edit: PackageEdit): string {
-  switch (edit.type) {
-    case "configure":
-      return t("packages.configureContext", { digest: edit.target.digest });
-    case "tracking":
-      return t("packages.releaseTrackingContext");
-    case "stage":
-      return t("packages.stageContext");
-  }
-}
-
 function PackageRow({
   triggerRef,
   hidden,
@@ -517,6 +507,9 @@ function PackageRow({
 }) {
   const t = useT();
   const [edit, setEdit] = useState<PackageEdit>();
+  const configuration = edit?.type === "configure" ? edit : undefined;
+  const textEdit = edit?.type !== "configure" ? edit : undefined;
+  const configureTrigger = useRef<HTMLButtonElement>(null);
   const { feedback, reset, run: runFeedback } = useAsyncFeedback(operations.signal);
   const busy = feedback.state === "busy";
   const error = feedback.state === "error" ? feedback.reason : "";
@@ -537,33 +530,20 @@ function PackageRow({
     runFeedback(async () => {
       await operation();
       if (operations.signal.aborted) return { ok: true };
-      setEdit(undefined);
       await refresh();
+      setEdit(undefined);
       return { ok: true };
     }, label);
   const save = () => {
-    if (!edit) return;
-    if (edit.type === "stage")
+    if (!textEdit) return;
+    if (textEdit.type === "stage")
       return run(t("packages.stage"), () =>
-        operations.stage({ ...edit.target, source: edit.value }),
+        operations.stage({ ...textEdit.target, source: textEdit.value }),
       );
-    if (edit.type === "tracking") {
-      const catalog = edit.value.trim() || undefined;
-      return run(t("packages.releaseTracking"), () =>
-        operations.setReleaseTracking({ ...edit.target, catalog }),
-      );
-    }
-    try {
-      const changes = z.record(z.string(), z.unknown()).parse(parseJSON(edit.value));
-      for (const field of Object.keys(edit.target)) {
-        if (Object.hasOwn(changes, field)) throw new Error(t("packages.reviewedField", { field }));
-      }
-      const configuration = checkRequest("plugins.configure", { ...edit.target, ...changes });
-      return run(configureLabel, () => operations.configure(configuration));
-    } catch (error) {
-      const validationError = configurationErrorText(error, t);
-      setEdit((current) => current && { ...current, validationError });
-    }
+    const catalog = textEdit.value.trim() || undefined;
+    return run(t("packages.releaseTracking"), () =>
+      operations.setReleaseTracking({ ...textEdit.target, catalog }),
+    );
   };
   const notices = [
     ...realizationMessages(t, installation.realization),
@@ -606,6 +586,7 @@ function PackageRow({
             )}
             {configurable && (
               <Button
+                ref={configureTrigger}
                 variant="soft"
                 size="sm"
                 aria-label={packageActionLabel(t, configureLabel, identity)}
@@ -614,13 +595,8 @@ function PackageRow({
                   reset();
                   setEdit({
                     type: "configure",
-                    target: request,
                     ...identity,
-                    value: JSON.stringify(
-                      { valueChanges: {}, serverChanges: {}, skillChanges: {} },
-                      null,
-                      2,
-                    ),
+                    draft: packageConfigurationEdit(installation),
                   });
                 }}
               >
@@ -719,47 +695,50 @@ function PackageRow({
           ))}
         </div>
       )}
+      {(configurable || configuration) && (
+        <PackageConfigurationDialog
+          edit={configuration?.draft}
+          title={configuration ? packageActionLabel(t, configureLabel, configuration) : ""}
+          finalFocus={configureTrigger}
+          busy={busy}
+          error={configuration ? error : ""}
+          onClose={() => setEdit(undefined)}
+          onChange={(draft) => {
+            reset();
+            setEdit((current) => current?.type === "configure" ? { ...current, draft } : current);
+          }}
+          onSave={(request) => void run(configureLabel, () => operations.configure(request))}
+        />
+      )}
       <TextEditorDialog
-        open={edit !== undefined}
+        open={textEdit !== undefined}
         onOpenChange={(open) => {
           if (!open) setEdit(undefined);
         }}
-        title={edit ? packageActionLabel(t, t(EDIT_LABEL[edit.type]), edit) : ""}
-        description={edit && editContext(t, edit)}
+        title={textEdit ? packageActionLabel(t, t(EDIT_LABEL[textEdit.type]), textEdit) : ""}
+        description={textEdit && t(
+          textEdit.type === "tracking" ? "packages.releaseTrackingContext" : "packages.stageContext",
+        )}
         closeLabel={t("common.close")}
-        label={edit ? t(EDIT_INPUT[edit.type]) : ""}
-        value={edit?.value ?? ""}
+        label={textEdit ? t(EDIT_INPUT[textEdit.type]) : ""}
+        value={textEdit?.value ?? ""}
         onChange={(value) => {
           reset();
-          setEdit((current) => current && { ...current, value, validationError: undefined });
+          setEdit((current) => current && current.type !== "configure"
+            ? { ...current, value }
+            : current,
+          );
         }}
         cancelLabel={t("common.cancel")}
-        saveLabel={edit ? t(EDIT_SAVE[edit.type]) : ""}
+        saveLabel={textEdit ? t(EDIT_SAVE[textEdit.type]) : ""}
         savingLabel={t("packages.loading")}
         busy={busy}
-        error={edit?.validationError ?? error}
-        invalid={edit?.validationError !== undefined}
+        error={textEdit ? error : ""}
         onSave={() => void save()}
         font="mono"
       />
     </div>
   );
-}
-
-function configurationErrorText(error: unknown, t: Translate): string {
-  if (error instanceof SyntaxError) return t("packages.configureJson");
-  if (error instanceof z.ZodError) return t("packages.configureObject");
-  if (error instanceof RpcProtocolError) {
-    return error.violations
-      .map(({ path, detail }) =>
-        t("packages.configureField", {
-          field: path.replace(/^plugins\.configure\.params\./, ""),
-          reason: detail,
-        }),
-      )
-      .join("\n");
-  }
-  return failureText(error, t("packages.configure"));
 }
 
 function describeDiagnostic(t: Translate, diagnostic: PluginDiagnostic): string {
