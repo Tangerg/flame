@@ -12,7 +12,7 @@ function EditButton() {
   return (
     <MessageActionButton
       icon="edit"
-      aria-label={t("msgActions.edit")}
+      aria-label={t("msgActions.editInComposer")}
       role={msg.role}
       onClick={(event) => editInComposer(event.currentTarget)}
     />

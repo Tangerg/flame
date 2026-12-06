@@ -188,13 +188,18 @@ export function createComposer(
         return outcome !== "retired";
       };
     },
-    replaceDraft: (input, requestConfirmation) =>
+    replaceDraft: (input, requestConfirmation) => {
+      if (useComposerStore.getState().composer.draft.matchesInput(input)) {
+        presentFocus(focus);
+        return;
+      }
       withDraftConfirmation(requestConfirmation, ({ replace }) => {
         if (!replace(input)) return false;
         presentDraft();
-        presentFocus(() => focus());
+        presentFocus(focus);
         return true;
-      }),
+      });
+    },
     beginDraftRecovery: (sessionId, requestConfirmation, begin) =>
       withDraftConfirmation(
         requestConfirmation,

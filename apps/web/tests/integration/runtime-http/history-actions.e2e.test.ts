@@ -1,5 +1,5 @@
 import { asRunId, asSegmentId, asSessionId } from "@flame/runtime-client";
-import { HTTP_HEADERS } from "@flame/runtime-client/wire";
+import { HTTP_HEADERS, type InputBlock } from "@flame/runtime-client/wire";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { selectCurrentRootRun } from "@/features/agent/application/view/runTree";
 import { messageContextMenuModel } from "@/features/chat/message-actions/application/messageContextMenuModel";
@@ -141,6 +141,10 @@ describe("Web history actions through Runtime", () => {
     const marker = "E2E_STEER_HISTORY";
     const openingText = marker + " Open the second turn.";
     const steerText = "This instruction joins the second turn.";
+    const steerInput: InputBlock[] = [
+      { type: "reference", label: "Review notes", text: "Read the preceding turn first." },
+      { type: "text", text: steerText },
+    ];
     const gate = createProviderGate(marker);
     fixture.providerGate = gate;
     const second = await fixture.client.runs.start({
@@ -152,9 +156,7 @@ describe("Web history actions through Runtime", () => {
     void events.catch(() => {});
     try {
       await within(gate.arrived.promise, "the second Run reaching its model");
-      await fixture.client.runs.steer(secondRunId, asSegmentId(second.result.segmentId), [
-        { type: "text", text: steerText },
-      ]);
+      await fixture.client.runs.steer(secondRunId, asSegmentId(second.result.segmentId), steerInput);
     } finally {
       gate.release.resolve();
     }
@@ -224,7 +226,23 @@ describe("Web history actions through Runtime", () => {
       });
       expect(composer.access.captureSubmission().draft.value).toBe(unsent);
       expect(replaceDraft?.()).toBe(true);
-      expect(composer.access.captureSubmission().draft.value).toBe(steerText);
+      editMessageInComposer(composer.access, steer, () => {
+        throw new Error("the message is already in the composer");
+      });
+      expect(composer.access.captureSubmission().draft.toInput()).toEqual(steerInput);
+
+      const personalNote = { label: "Draft notes", text: "These notes have not been sent." };
+      expect(composer.access.captureAddReference()(personalNote)).toBe(true);
+      let replaceWithDifferentAttachments: (() => boolean) | undefined;
+      editMessageInComposer(composer.access, steer, (apply) => {
+        replaceWithDifferentAttachments = apply;
+      });
+      expect(replaceWithDifferentAttachments).toBeTypeOf("function");
+      expect(composer.access.captureSubmission().draft.toInput()).toEqual([
+        ...steerInput,
+        { type: "reference", ...personalNote },
+      ]);
+
       let rewind: (() => boolean) | undefined;
       editAndRerunMessage(
         web.notifications,

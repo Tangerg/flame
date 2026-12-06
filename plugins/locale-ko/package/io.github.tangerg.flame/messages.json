@@ -205,7 +205,6 @@
   "message.table.closePreview": "표 미리보기 닫기",
   "message.math.expression": "수식",
   "msgActions.copy": "메시지 복사",
-  "msgActions.edit": "메시지 편집",
   "msgActions.editInComposer": "컴포저에서 편집",
   "msgActions.replaceDraft.title": "현재 초안을 바꿀까요?",
   "msgActions.replaceDraft.body": "현재 초안과 첨부 파일이 선택한 메시지로 바뀝니다.",

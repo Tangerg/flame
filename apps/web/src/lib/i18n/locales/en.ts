@@ -235,7 +235,6 @@ export const en = {
   "message.table.closePreview": "Close table preview",
   "message.math.expression": "Mathematical expression",
   "msgActions.copy": "Copy message",
-  "msgActions.edit": "Edit message",
   "msgActions.editInComposer": "Edit in composer",
   "msgActions.replaceDraft.title": "Replace current draft?",
   "msgActions.replaceDraft.body":

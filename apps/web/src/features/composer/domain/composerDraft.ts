@@ -135,6 +135,23 @@ export class ComposerDraft {
     return parts.concat(this.afterEditor.map(inputPart));
   }
 
+  matchesInput(input: readonly InputBlock[]): boolean {
+    if (!this.attachmentsReady) return false;
+    const parts = this.toInput();
+    if (parts.length !== input.length) return false;
+    return parts.every((part, index) => {
+      const other = input[index]!;
+      switch (part.type) {
+        case "text":
+          return other.type === "text" && part.text === other.text;
+        case "image":
+          return other.type === "image" && part.mime === other.mime && part.data === other.data;
+        case "reference":
+          return other.type === "reference" && part.label === other.label && part.text === other.text;
+      }
+    });
+  }
+
   hasSameDurableContent(other: ComposerDraft): boolean {
     return (
       this === other ||

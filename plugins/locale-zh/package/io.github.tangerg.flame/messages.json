@@ -214,7 +214,6 @@
   "message.table.closePreview": "关闭表格预览",
   "message.math.expression": "数学公式",
   "msgActions.copy": "复制消息",
-  "msgActions.edit": "编辑消息",
   "msgActions.editInComposer": "在输入框中编辑",
   "msgActions.replaceDraft.title": "替换当前草稿？",
   "msgActions.replaceDraft.body": "所选消息将替换当前草稿及其附件。",

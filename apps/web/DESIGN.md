@@ -559,6 +559,9 @@ has room. They reveal in place on hover or focus, with their hints aligned
 away from the text. The reply can then follow the bubble directly without an
 action row between them. Prompt paragraphs keep authored line breaks and use
 the bubble's available width before wrapping again.
+Edit in composer focuses the existing draft when it already contains the
+message's ordered text and attachments. Replacing a different unsent draft
+requires confirmation.
 An explicit `@` file reference retains its authored text and is one inline
 control, even when the path wraps. It opens the full path in the file reader.
 

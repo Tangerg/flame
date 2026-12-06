@@ -207,7 +207,6 @@
   "message.table.closePreview": "Tabellenvorschau schließen",
   "message.math.expression": "Mathematischer Ausdruck",
   "msgActions.copy": "Nachricht kopieren",
-  "msgActions.edit": "Nachricht bearbeiten",
   "msgActions.editInComposer": "Im Editor bearbeiten",
   "msgActions.replaceDraft.title": "Aktuellen Entwurf ersetzen?",
   "msgActions.replaceDraft.body": "Die ausgewählte Nachricht ersetzt den Entwurf samt Anhängen.",

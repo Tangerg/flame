@@ -209,7 +209,6 @@
   "message.table.closePreview": "Fermer l’aperçu du tableau",
   "message.math.expression": "Expression mathématique",
   "msgActions.copy": "Copier le message",
-  "msgActions.edit": "Modifier le message",
   "msgActions.editInComposer": "Modifier dans le compositeur",
   "msgActions.replaceDraft.title": "Remplacer le brouillon actuel ?",
   "msgActions.replaceDraft.body": "Le message sélectionné remplacera le brouillon et ses pièces jointes.",

@@ -205,7 +205,6 @@
   "message.table.closePreview": "表のプレビューを閉じる",
   "message.math.expression": "数式",
   "msgActions.copy": "メッセージをコピー",
-  "msgActions.edit": "メッセージを編集",
   "msgActions.editInComposer": "コンポーザーで編集",
   "msgActions.replaceDraft.title": "現在の下書きを置き換えますか？",
   "msgActions.replaceDraft.body": "下書きと添付ファイルが、選択したメッセージに置き換わります。",

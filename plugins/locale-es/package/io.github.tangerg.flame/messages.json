@@ -209,7 +209,6 @@
   "message.table.closePreview": "Cerrar vista previa de la tabla",
   "message.math.expression": "Expresión matemática",
   "msgActions.copy": "Copiar mensaje",
-  "msgActions.edit": "Editar mensaje",
   "msgActions.editInComposer": "Editar en el compositor",
   "msgActions.replaceDraft.title": "¿Reemplazar el borrador actual?",
   "msgActions.replaceDraft.body": "El mensaje seleccionado reemplazará el borrador y sus adjuntos.",
