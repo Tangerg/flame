@@ -1,15 +1,44 @@
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { root, run } from "./repository.mjs";
 
 const moduleProxyDirectory = (repository) =>
   join(repository, "out/module-proxy");
 
+export function workspaceGoEnvironment(
+  workspace = join(root, "go.work"),
+  env = process.env,
+) {
+  // Detached and offline builds must keep the compiler selected by the workspace launcher.
+  const toolchainRoot = run(
+    "go",
+    ["env", "GOROOT"],
+    dirname(workspace),
+    { ...env, GOWORK: workspace },
+    true,
+  )
+    .toString()
+    .trim();
+  return localGoEnvironment(toolchainRoot, env);
+}
+
+export function localGoEnvironment(toolchainRoot, env = process.env) {
+  return {
+    ...env,
+    GOROOT: toolchainRoot,
+    GOTOOLCHAIN: "local",
+    PATH: [join(toolchainRoot, "bin"), env.PATH]
+      .filter(Boolean)
+      .join(delimiter),
+  };
+}
+
 export function goWorkspaceMembers(repository = root) {
-  const env = { ...process.env, GOWORK: join(repository, "go.work") };
+  const workspace = join(repository, "go.work");
+  const env = { ...workspaceGoEnvironment(workspace), GOWORK: workspace };
   return JSON.parse(
     run("go", ["work", "edit", "-json"], repository, env, true),
   ).Use.map((entry) => {
@@ -63,28 +92,30 @@ export async function moduleArtifacts({
     run("git", ["show", `${commit}:${path}`], repository, process.env, true);
   const bootstrap = await mkdtemp(join(tmpdir(), "flame-proxy-tool-"));
   try {
+    const frozenWork = join(bootstrap, "source.work");
+    await writeFile(frozenWork, readFrozen(frozen, "go.work"));
+    const toolEnv = {
+      ...workspaceGoEnvironment(frozenWork, {
+        ...process.env,
+        GONOPROXY: "none",
+        ...(offline ? { GOPROXY: "off" } : {}),
+      }),
+      GOWORK: "off",
+    };
     let manifestSequence = 0;
     const manifestAt = async (commit, path) => {
       const file = join(bootstrap, `manifest-${manifestSequence++}.mod`);
       await writeFile(file, readFrozen(commit, path));
       return JSON.parse(
-        run(
-          "go",
-          ["mod", "edit", "-json", file],
-          bootstrap,
-          { ...process.env, GOWORK: "off", GOTOOLCHAIN: "local" },
-          true,
-        ),
+        run("go", ["mod", "edit", "-json", file], bootstrap, toolEnv, true),
       );
     };
-    const frozenWork = join(bootstrap, "source.work");
-    await writeFile(frozenWork, readFrozen(frozen, "go.work"));
     const workspace = JSON.parse(
       run(
         "go",
         ["work", "edit", "-json", frozenWork],
         bootstrap,
-        process.env,
+        toolEnv,
         true,
       ),
     );
@@ -139,13 +170,6 @@ export async function moduleArtifacts({
       await writeFile(target, readFrozen(frozen, file));
     }
     const tool = join(bootstrap, "module-proxy");
-    const toolEnv = {
-      ...process.env,
-      GOWORK: "off",
-      GOTOOLCHAIN: "local",
-      GONOPROXY: "none",
-      ...(offline ? { GOPROXY: "off" } : {}),
-    };
     run(
       "go",
       ["build", "-buildvcs=false", "-mod=readonly", "-o", tool, "."],
@@ -223,6 +247,7 @@ export async function moduleArtifacts({
     return {
       proxy: output,
       revision: frozen,
+      toolchainRoot: toolEnv.GOROOT,
       modules: artifacts,
       members: Object.fromEntries(
         [...members].map(([path, { directory, manifest }]) => [
@@ -243,16 +268,25 @@ export async function moduleArtifacts({
 
 export function proxyEnvironment(
   proxy = moduleProxyDirectory(root),
-  { offline = false } = {},
+  {
+    goEnvironment = workspaceGoEnvironment(),
+    offline = false,
+    includeModuleCache = false,
+  } = {},
 ) {
+  const proxies = [pathToFileURL(proxy).href];
+  if (includeModuleCache) {
+    const cache = run("go", ["env", "GOMODCACHE"], root, goEnvironment, true)
+      .toString()
+      .trim();
+    proxies.push(pathToFileURL(join(cache, "cache/download")).href);
+  }
+  proxies.push(offline ? "off" : "https://proxy.golang.org");
   return {
-    ...process.env,
-    GOTOOLCHAIN: "local",
+    ...goEnvironment,
     GONOPROXY: "none",
     GONOSUMDB: "github.com/Tangerg/flame",
-    GOPROXY:
-      pathToFileURL(proxy).href +
-      (offline ? ",off" : ",https://proxy.golang.org"),
+    GOPROXY: proxies.join(","),
   };
 }
 

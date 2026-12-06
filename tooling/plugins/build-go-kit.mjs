@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
-import { pathToFileURL } from "node:url";
+import { localGoEnvironment, proxyEnvironment } from "../go-modules.mjs";
 
 const sdkPath = "github.com/Tangerg/flame/sdk/go";
 const runtimePath = "github.com/Tangerg/flame/runtime";
@@ -23,23 +23,15 @@ export function authorSDK(artifacts) {
     );
   return artifact;
 }
-function environment(repository, artifacts, offline) {
-  const cache = execFileSync("go", ["env", "GOMODCACHE"], {
-    cwd: repository,
-    encoding: "utf8",
-  }).trim();
-  return {
-    ...process.env,
-    GOWORK: "off",
-    GOTOOLCHAIN: "local",
-    GONOPROXY: "none",
-    GONOSUMDB: "github.com/Tangerg/flame",
-    GOPROXY: [
-      pathToFileURL(artifacts.proxy).href,
-      pathToFileURL(join(cache, "cache/download")).href,
-      offline ? "off" : "https://proxy.golang.org",
-    ].join(","),
-  };
+function environment(artifacts, offline) {
+  return proxyEnvironment(artifacts.proxy, {
+    goEnvironment: {
+      ...localGoEnvironment(artifacts.toolchainRoot),
+      GOWORK: "off",
+    },
+    includeModuleCache: true,
+    offline,
+  });
 }
 export async function prepareDevelopmentTools({
   repository,
@@ -57,7 +49,7 @@ export async function prepareDevelopmentTools({
   const destination = join(output, "tools");
   await mkdir(destination);
   const env = {
-    ...environment(repository, artifacts, offline),
+    ...environment(artifacts, offline),
     GOBIN: destination,
     GOOS: "",
     GOARCH: "",
@@ -109,7 +101,7 @@ export async function prepareGoKit({
         posix.join(member.directory, filename),
       ),
     );
-  const env = environment(repository, artifacts, offline);
+  const env = environment(artifacts, offline);
   const run = (args, selected = env) =>
     execFileSync("go", args, { cwd: output, env: selected, stdio: "inherit" });
   run([

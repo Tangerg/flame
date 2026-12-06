@@ -13,6 +13,7 @@ import { spawnSync } from "node:child_process";
 import { root, run } from "./repository.mjs";
 import { proxyEnvironment } from "./go-modules.mjs";
 import { buildShared } from "./npm-workspaces.mjs";
+const goEnv = { ...proxyEnvironment(), GOWORK: "off" };
 const scratch = await mkdtemp(join(tmpdir(), "flame-author-check-"));
 const loopbackProbe = `
 import net from "node:net";
@@ -105,15 +106,8 @@ async function snapshot(directory) {
 try {
   await buildShared();
   const requirements = (directory) =>
-    JSON.parse(
-      run(
-        "go",
-        ["mod", "edit", "-json"],
-        directory,
-        { ...process.env, GOWORK: "off" },
-        true,
-      ),
-    ).Require ?? [];
+    JSON.parse(run("go", ["mod", "edit", "-json"], directory, goEnv, true))
+      .Require ?? [];
   const pluginVersions = new Map(
     requirements(join(root, "plugins")).map(({ Path, Version }) => [
       Path,
@@ -149,9 +143,7 @@ try {
     await mkdir(cache);
     await mkdir(modules);
     const env = {
-      ...process.env,
-      GOWORK: "off",
-      GOTOOLCHAIN: "local",
+      ...goEnv,
       GOPROXY: "off",
       GONOPROXY: "none",
       GOSUMDB: "off",
@@ -267,5 +259,5 @@ run(
   "go",
   ["test", "-count=1", "-tags", "author", "./integration"],
   join(root, "tooling"),
-  { ...proxyEnvironment(), GOWORK: "off" },
+  goEnv,
 );

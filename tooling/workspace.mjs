@@ -15,10 +15,12 @@ import { stageDevelopmentNode } from "./node-companion.mjs";
 import { root, run } from "./repository.mjs";
 import {
   goWorkspaceMembers,
+  localGoEnvironment,
   moduleArtifacts,
   prepareGoDependencies,
   productBuildEnvironment,
   proxyEnvironment,
+  workspaceGoEnvironment,
 } from "./go-modules.mjs";
 import {
   buildShared,
@@ -191,9 +193,12 @@ export async function generate(repository = root) {
   await buildShared(repository);
   const { generatePresentation } = await import("./presentation.mjs");
   await generatePresentation(repository);
+  const workspace = join(repository, "go.work");
   const env = {
-    ...proxyEnvironment(),
-    GOWORK: join(repository, "go.work"),
+    ...proxyEnvironment(undefined, {
+      goEnvironment: workspaceGoEnvironment(workspace),
+    }),
+    GOWORK: workspace,
   };
   await generateRuntimeContract(repository, env);
   const { projectDeclarationProtocols } =
@@ -477,7 +482,9 @@ async function setup() {
   if (actual !== `go${expected}`)
     throw new Error(`Go ${expected} is required; found ${actual}`);
   const artifacts = await moduleArtifacts();
-  const env = proxyEnvironment(artifacts.proxy);
+  const env = proxyEnvironment(artifacts.proxy, {
+    goEnvironment: localGoEnvironment(artifacts.toolchainRoot),
+  });
   run("npm", ["ci"], root);
   await prepareGoDependencies(root, env);
   await buildShared();

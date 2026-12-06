@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { localGoEnvironment } from "../go-modules.mjs";
 import { root } from "../repository.mjs";
 
 test("each author tool uses its own frozen dependency graph", async (t) => {
@@ -36,9 +37,11 @@ test("each author tool uses its own frozen dependency graph", async (t) => {
     );
     return git("rev-parse", "HEAD");
   };
-  const go = execFileSync("go", ["env", "GOVERSION"], { encoding: "utf8" })
-    .trim()
-    .slice(2);
+  const { GOROOT: toolchainRoot, GOVERSION: goVersion } = JSON.parse(
+    execFileSync("go", ["env", "-json", "GOROOT", "GOVERSION"], { cwd: root }),
+  );
+  const go = goVersion.slice(2);
+  const goEnv = { ...localGoEnvironment(toolchainRoot), GOWORK: "off" };
   const sdkPath = "github.com/Tangerg/flame/sdk/go";
   const runtimePath = "github.com/Tangerg/flame/runtime";
   const pluginsPath = "github.com/Tangerg/flame/plugins";
@@ -69,7 +72,7 @@ func main() {
   execFileSync(
     "go",
     ["build", "-mod=readonly", "-o", proxyTool, "./moduleproxy"],
-    { cwd: join(root, "tooling"), env: { ...process.env, GOWORK: "off" } },
+    { cwd: join(root, "tooling"), env: goEnv },
   );
   const modules = {};
   const publish = (path, version, revision, directory) => {
@@ -99,7 +102,7 @@ func main() {
     JSON.parse(
       execFileSync("go", ["mod", "download", "-json", target], {
         cwd,
-        env: { ...process.env, GOWORK: "off", ...env },
+        env: { ...goEnv, ...env },
         encoding: "utf8",
       }),
     );
@@ -147,6 +150,7 @@ func main() {
   const artifacts = {
     proxy,
     modules,
+    toolchainRoot,
     members: {
       [pluginsPath]: { requires: { [sdkPath]: authorSDK } },
       [toolingPath]: { requires: { [runtimePath]: runtimeVersion } },
