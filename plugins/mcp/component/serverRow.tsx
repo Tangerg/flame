@@ -7,9 +7,7 @@ import {
   Button,
   Disclosure,
   IconButton,
-  ListRow,
   RecordBody,
-  RecordHeading,
   RecordSummary,
   Switch,
   type Tone,
@@ -62,8 +60,10 @@ function ServerConnectionButton({
       variant={needsSignIn ? "primary" : "soft"}
       size="sm"
       disabled={busy || signingIn}
+      focusableWhenDisabled
       pending={running || server.status === "connecting" || signingIn}
       aria-label={t(`${label}.aria`, { server: server.id.name })}
+      style={{ justifySelf: "start" }}
       onClick={() =>
         void (needsSignIn
           ? settings.authorize(context, server.id)
@@ -101,70 +101,55 @@ export function ServerRow({ context, settings, server, t }: ServerRowProps) {
       {t(`mcp.status.${server.status}`)}
     </Badge>
   );
-  const actions = (
+  const actions = target && (
     <>
-      <ServerConnectionButton
-        context={context}
-        settings={settings}
-        server={server}
-        t={t}
-        signingIn={signingIn}
-        running={command?.phase === "running"}
-        busy={busy}
+      <Switch
+        checked={server.enabled}
+        disabled={busy || signingIn}
+        onCheckedChange={(value) =>
+          void settings.setEnabled(context, target, value)
+        }
+        ariaLabel={t("mcp.enable.aria", { server: server.id.name })}
       />
-      {target && (
-        <>
-          <Switch
-            checked={server.enabled}
-            disabled={busy || signingIn}
-            onCheckedChange={(value) =>
-              void settings.setEnabled(context, target, value)
-            }
-            ariaLabel={t("mcp.enable.aria", { server: server.id.name })}
-          />
-          <IconButton
-            icon={Pencil}
-            size="sm"
-            active={editing !== null}
-            aria-label={t("mcp.edit", { server: server.id.name })}
-            aria-expanded={editing !== null}
-            aria-controls={panelId}
-            onClick={(event) => {
-              if (editing) settings.discardDraft(context, key);
-              setEditing(editing ? null : event.currentTarget);
-            }}
-          />
-        </>
-      )}
+      <IconButton
+        icon={Pencil}
+        size="sm"
+        active={editing !== null}
+        aria-label={t("mcp.edit", { server: server.id.name })}
+        aria-expanded={editing !== null}
+        aria-controls={panelId}
+        onClick={(event) => {
+          if (editing) settings.discardDraft(context, key);
+          setEditing(editing ? null : event.currentTarget);
+        }}
+      />
     </>
   );
   return (
     <div>
-      {server.toolCount === 0 ? (
-        <ListRow>
-          <RecordHeading
-            title={name}
-            status={status}
-            description={tools}
-            actions={actions}
-          />
-        </ListRow>
-      ) : (
-        <Disclosure
-          variant="row"
-          title={
-            <RecordSummary title={name} status={status} description={tools} />
-          }
-          actions={actions}
-        >
+      <Disclosure
+        variant="row"
+        title={<RecordSummary title={name} status={status} description={tools} />}
+        actions={actions}
+      >
+        <ServerConnectionButton
+          context={context}
+          settings={settings}
+          server={server}
+          t={t}
+          signingIn={signingIn}
+          running={command?.phase === "running"}
+          busy={busy}
+        />
+        {server.toolCount !== 0 && (
           <ToolControls
             context={context}
             settings={settings}
             server={server.id}
             t={t}
           />
-        </Disclosure>
-      )}
+        )}
+      </Disclosure>
       <div style={below}>
         {server.status === "failed" && server.errorDetail && (
           <RecordBody>{t(`mcpStatus.${server.errorDetail}`)}</RecordBody>

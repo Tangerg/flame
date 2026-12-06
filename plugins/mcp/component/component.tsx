@@ -15,10 +15,13 @@ import { Plus, Refresh, Server } from "@flame/icons/react";
 import {
   Button,
   EmptyState,
+  FilterBar,
   Icon,
   IconButton,
+  Metadata,
+  PanelSection,
   RecordGroup,
-  Toolbar,
+  SearchField,
 } from "@flame/ui";
 import { MCPSettings } from "./settings";
 import { ServerRow } from "./serverRow";
@@ -61,35 +64,65 @@ function McpServersPane({
   const observe = useEffectEvent(() => settings.observe(context));
   useEffect(() => observe(), [settings, context.signal, attempt]);
   const [adding, setAdding] = useState<HTMLElement | null>(null);
+  const [filter, setFilter] = useState("");
   const panelId = useId();
   const servers = state.servers.data;
+  const needle = filter.trim().toLowerCase();
+  const rows = (servers ?? []).map((server) => ({
+    server,
+    matches: server.id.name.toLowerCase().includes(needle),
+  }));
+  const groups = [
+    {
+      title: "mcp.group.user",
+      rows: rows.filter(({ server }) => server.id.origin.type === "user"),
+    },
+    {
+      title: "mcp.group.plugin",
+      rows: rows.filter(({ server }) => server.id.origin.type === "installation"),
+    },
+  ];
+  const hasMatches = rows.some(({ matches }) => matches);
   return (
     <div style={column}>
-      <Toolbar
+      <FilterBar
         label={t("title")}
-        actions={
-          <IconButton
-            icon={Refresh}
-            aria-label={t("refresh")}
-            pending={state.servers.phase === "loading"}
-            onClick={() => setAttempt((value) => value + 1)}
+        search={
+          <SearchField
+            size="sm"
+            aria-label={t("mcp.filter")}
+            placeholder={t("mcp.filter")}
+            value={filter}
+            onChange={(event) => setFilter(event.currentTarget.value)}
+            clearLabel={t("mcp.filter.clear")}
+            onClear={() => setFilter("")}
           />
         }
-      >
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={adding !== null}
-          focusableWhenDisabled
-          aria-expanded={adding !== null}
-          aria-controls={panelId}
-          onClick={(event) => setAdding(event.currentTarget)}
-        >
-          <Icon glyph={Plus} size="sm" />
-          {t("mcp.add")}
-        </Button>
-        <JsonImport context={context} settings={settings} t={t} />
-      </Toolbar>
+        actions={
+          <>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={adding !== null}
+              focusableWhenDisabled
+              aria-expanded={adding !== null}
+              aria-controls={panelId}
+              onClick={(event) => setAdding(event.currentTarget)}
+            >
+              <Icon glyph={Plus} size="sm" />
+              {t("mcp.add")}
+            </Button>
+            <JsonImport context={context} settings={settings} t={t} />
+            <IconButton
+              icon={Refresh}
+              size="sm"
+              aria-label={t("refresh")}
+              pending={state.servers.phase === "loading"}
+              onClick={() => setAttempt((value) => value + 1)}
+            />
+          </>
+        }
+      />
       {adding && (
         <div id={panelId}>
           <ServerForm
@@ -97,7 +130,10 @@ function McpServersPane({
             settings={settings}
             t={t}
             returnFocus={adding}
-            onDone={() => setAdding(null)}
+            onDone={() => {
+              setAdding(null);
+              setFilter("");
+            }}
             onCancel={() => setAdding(null)}
           />
         </div>
@@ -114,22 +150,34 @@ function McpServersPane({
         retry={() => settings.readServers(context)}
         t={t}
       />
-      {servers !== undefined &&
-        (servers.length ? (
-          <RecordGroup variant="list">
-            {servers.map((server) => (
-              <ServerRow
-                key={serverKey(server.id)}
-                context={context}
-                settings={settings}
-                server={server}
-                t={t}
-              />
-            ))}
-          </RecordGroup>
-        ) : (
-          !adding && <EmptyState icon={Server} title={t("mcp.empty")} />
-        ))}
+      {servers?.length === 0 && !adding && (
+        <EmptyState icon={Server} title={t("mcp.empty")} />
+      )}
+      {rows.length > 0 && (
+        <Metadata role="status" className={hasMatches ? "sr-only" : undefined}>
+          {!hasMatches && t("mcp.filter.empty")}
+        </Metadata>
+      )}
+      {groups.map(({ title, rows: entries }) =>
+        entries.length > 0 && (
+          <div key={title} hidden={!entries.some(({ matches }) => matches)}>
+            <PanelSection title={t(title)}>
+              <RecordGroup variant="list">
+                {entries.map(({ server, matches }) => (
+                  <div key={serverKey(server.id)} hidden={!matches}>
+                    <ServerRow
+                      context={context}
+                      settings={settings}
+                      server={server}
+                      t={t}
+                    />
+                  </div>
+                ))}
+              </RecordGroup>
+            </PanelSection>
+          </div>
+        )
+      )}
     </div>
   );
 }

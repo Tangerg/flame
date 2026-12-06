@@ -83,6 +83,7 @@ export function JsonImport({
     <>
       <Button
         variant="ghost"
+        size="sm"
         disabled={command?.phase === "running"}
         onClick={() => setOpen(true)}
       >
