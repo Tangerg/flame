@@ -32,12 +32,12 @@ func (g Workspace) WatchChanges(lifetime context.Context, roots []string, notify
 		return nopWatch{}, nil
 	}
 	lifetime, stop := context.WithCancel(lifetime)
-	repositories, err := g.watchedRepositories(lifetime, roots)
+	workspaces, err := g.watchedWorkspaces(lifetime, roots)
 	if err != nil {
 		stop()
 		return nil, err
 	}
-	if len(repositories) == 0 {
+	if len(workspaces) == 0 {
 		stop()
 		return nopWatch{}, nil
 	}
@@ -48,7 +48,7 @@ func (g Workspace) WatchChanges(lifetime context.Context, roots []string, notify
 	}
 	w := &gitWatch{
 		backend: g,
-		fsw:     fsw, notify: notify, report: report, repositories: repositories, lifetime: lifetime, stop: stop,
+		fsw:     fsw, notify: notify, report: report, workspaces: workspaces, lifetime: lifetime, stop: stop,
 		done: make(chan struct{}), exited: make(chan struct{}),
 	}
 	if _, err := w.reconcileDirectories(); err != nil {
@@ -59,88 +59,72 @@ func (g Workspace) WatchChanges(lifetime context.Context, roots []string, notify
 	return w, nil
 }
 
-type watchedRepository struct {
-	root      string
-	gitDir    string
-	commonDir string
-	observed  comparisonObservation
+type watchedWorkspace struct {
+	root     string
+	observed comparisonObservation
 }
 
-func (g Workspace) watchedRepositories(lifetime context.Context, roots []string) ([]watchedRepository, error) {
+func (g Workspace) watchedWorkspaces(lifetime context.Context, roots []string) ([]watchedWorkspace, error) {
 	seen := make(map[string]struct{}, len(roots))
-	repositories := make([]watchedRepository, 0, len(roots))
+	workspaces := make([]watchedWorkspace, 0, len(roots))
 	for _, root := range roots {
 		root = filepath.Clean(root)
 		if _, duplicate := seen[root]; duplicate {
 			continue
 		}
 		seen[root] = struct{}{}
-		gitDir, commonDir, ok, err := g.gitDirectoriesOf(lifetime, root)
-		if err != nil {
-			return nil, fmt.Errorf("discover git watch directories for %q: %w", root, err)
-		}
-		if !ok {
-			continue
-		}
-		repository := watchedRepository{root: root, gitDir: gitDir, commonDir: commonDir}
-		repository.observed, err = g.observeComparison(lifetime, repository)
+		observed, err := g.observeComparison(lifetime, root)
 		if err != nil {
 			return nil, fmt.Errorf("read initial git state for %q: %w", root, err)
 		}
-		repositories = append(repositories, repository)
+		workspaces = append(workspaces, watchedWorkspace{root: root, observed: observed})
 	}
-	return repositories, nil
+	return workspaces, nil
 }
 
-func (g Workspace) gitDirectoriesOf(lifetime context.Context, root string) (gitDir, commonDir string, found bool, err error) {
-	ctx, cancel := context.WithTimeout(lifetime, gitObservationTimeout)
-	defer cancel()
-	found, err = g.IsRepo(ctx, root)
-	if err != nil || !found {
-		return "", "", false, err
-	}
+func (g Workspace) gitDirectoriesOf(ctx context.Context, root string) (gitDir, commonDir string, err error) {
 	gitDirOutput, err := g.run(ctx, root, "rev-parse", "--absolute-git-dir")
 	if err != nil {
-		return "", "", false, err
+		return "", "", err
 	}
 	gitDir = strings.TrimSuffix(string(gitDirOutput), "\n")
 	commonDirOutput, err := g.run(ctx, root, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
-		return "", "", false, err
+		return "", "", err
 	}
 	commonDir = strings.TrimSuffix(string(commonDirOutput), "\n")
 	gitDir, err = filesystem.ResolvePath("", gitDir)
 	if err != nil {
-		return "", "", false, fmt.Errorf("resolve git directory: %w", err)
+		return "", "", fmt.Errorf("resolve git directory: %w", err)
 	}
 	commonDir, err = filesystem.ResolvePath("", commonDir)
 	if err != nil {
-		return "", "", false, fmt.Errorf("resolve common git directory: %w", err)
+		return "", "", fmt.Errorf("resolve common git directory: %w", err)
 	}
 	for _, directory := range []string{gitDir, commonDir} {
 		info, err := os.Stat(directory)
 		if err != nil {
-			return "", "", false, fmt.Errorf("stat git directory: %w", err)
+			return "", "", fmt.Errorf("stat git directory: %w", err)
 		}
 		if !info.IsDir() {
-			return "", "", false, fmt.Errorf("git directory %q is not a directory", directory)
+			return "", "", fmt.Errorf("git directory %q is not a directory", directory)
 		}
 	}
-	return gitDir, commonDir, true, nil
+	return gitDir, commonDir, nil
 }
 
 type gitWatch struct {
-	backend      Workspace
-	fsw          *fsnotify.Watcher
-	notify       func([]string)
-	report       func(error)
-	repositories []watchedRepository
-	lifetime     context.Context
-	stop         context.CancelFunc
-	done         chan struct{}
-	exited       chan struct{}
-	closeOnce    sync.Once
-	closeErr     error
+	backend    Workspace
+	fsw        *fsnotify.Watcher
+	notify     func([]string)
+	report     func(error)
+	workspaces []watchedWorkspace
+	lifetime   context.Context
+	stop       context.CancelFunc
+	done       chan struct{}
+	exited     chan struct{}
+	closeOnce  sync.Once
+	closeErr   error
 }
 
 func (g *gitWatch) run() {
@@ -157,12 +141,14 @@ func (g *gitWatch) run() {
 		select {
 		case <-g.done:
 			return
-		case _, ok := <-g.fsw.Events:
+		case event, ok := <-g.fsw.Events:
 			if !ok {
 				g.fail(errors.New("git observation channel closed"))
 				return
 			}
-			debounce.arm()
+			if g.observesPath(event.Name) {
+				debounce.arm()
+			}
 		case err, ok := <-g.fsw.Errors:
 			if !ok {
 				g.fail(errors.New("git observation channel closed"))
@@ -180,8 +166,26 @@ func (g *gitWatch) run() {
 	}
 }
 
+func (g *gitWatch) observesPath(path string) bool {
+	parent := filepath.Dir(path)
+	for _, workspace := range g.workspaces {
+		directories := workspace.observed.directories
+		if _, watched := directories[path]; watched {
+			return true
+		}
+		if _, watched := directories[parent]; !watched {
+			continue
+		}
+		// In an ordinary directory only the metadata entry can establish Git state.
+		if workspace.observed.state.gitDir != "" || parent != workspace.root || filepath.Base(path) == MetadataDirectory {
+			return true
+		}
+	}
+	return false
+}
+
 func (g *gitWatch) readState(debounce *gitWatchDebouncer) bool {
-	changed, err := g.semanticStateChanged()
+	changed, err := g.refreshWorkspaces()
 	added, registrationErr := g.reconcileDirectories()
 	err = errors.Join(err, registrationErr)
 	if err != nil && g.lifetime.Err() == nil {
@@ -236,8 +240,8 @@ func (d *gitWatchDebouncer) retry() bool {
 
 func (g *gitWatch) reconcileDirectories() (bool, error) {
 	directories := make(map[string]struct{})
-	for _, repository := range g.repositories {
-		for directory := range repository.observed.directories {
+	for _, workspace := range g.workspaces {
+		for directory := range workspace.observed.directories {
 			directories[directory] = struct{}{}
 		}
 	}
@@ -247,27 +251,27 @@ func (g *gitWatch) reconcileDirectories() (bool, error) {
 // diff may replace .git/index without any semantic change; publishing that would
 // let a diff refetch wake its own watcher forever, so only HEAD and staged entries
 // are compared.
-func (g *gitWatch) semanticStateChanged() ([]string, error) {
+func (g *gitWatch) refreshWorkspaces() ([]string, error) {
 	var changed []string
 	var failures []error
-	for index := range g.repositories {
-		repository := &g.repositories[index]
-		next, err := g.backend.observeComparison(g.lifetime, *repository)
+	for index := range g.workspaces {
+		workspace := &g.workspaces[index]
+		next, err := g.backend.observeComparison(g.lifetime, workspace.root)
 		if err != nil {
-			failures = append(failures, fmt.Errorf("read git state for %q: %w", repository.root, err))
+			failures = append(failures, fmt.Errorf("read git state for %q: %w", workspace.root, err))
 			continue
 		}
-		if next.state != repository.observed.state {
-			changed = append(changed, repository.root)
+		if next.state != workspace.observed.state {
+			changed = append(changed, workspace.root)
 		}
-		repository.observed = next
+		workspace.observed = next
 	}
 	return changed, errors.Join(failures...)
 }
 
 type comparisonState struct {
-	head, headRef, baseTip string
-	staged                 [sha256.Size]byte
+	gitDir, head, headRef, baseTip string
+	staged                         [sha256.Size]byte
 }
 
 type comparisonObservation struct {
@@ -275,10 +279,20 @@ type comparisonObservation struct {
 	directories map[string]struct{}
 }
 
-func (w Workspace) observeComparison(lifetime context.Context, repository watchedRepository) (comparisonObservation, error) {
+func (w Workspace) observeComparison(lifetime context.Context, root string) (comparisonObservation, error) {
 	ctx, cancel := context.WithTimeout(lifetime, gitObservationTimeout)
 	defer cancel()
-	root := repository.root
+	repository, err := w.IsRepo(ctx, root)
+	if err != nil {
+		return comparisonObservation{}, err
+	}
+	if !repository {
+		return observePendingRepository(root)
+	}
+	gitDir, commonDir, err := w.gitDirectoriesOf(ctx, root)
+	if err != nil {
+		return comparisonObservation{}, err
+	}
 	head, err := w.referenceTip(ctx, root, "HEAD")
 	if err != nil {
 		return comparisonObservation{}, err
@@ -297,18 +311,32 @@ func (w Workspace) observeComparison(lifetime context.Context, repository watche
 		return comparisonObservation{}, err
 	}
 
-	directories, err := w.referenceWatchDirectories(ctx, repository, append(base.references, remoteDefaultRef, headRef))
+	directories, err := w.referenceWatchDirectories(ctx, root, gitDir, commonDir, append(base.references, remoteDefaultRef, headRef))
 	if err != nil {
 		return comparisonObservation{}, err
 	}
 	return comparisonObservation{
-		state:       comparisonState{head: head, headRef: headRef, baseTip: base.tip, staged: sha256.Sum256(index)},
+		state:       comparisonState{gitDir: gitDir, head: head, headRef: headRef, baseTip: base.tip, staged: sha256.Sum256(index)},
 		directories: directories,
 	}, nil
 }
 
-func (w Workspace) referenceWatchDirectories(ctx context.Context, repository watchedRepository, refs []string) (map[string]struct{}, error) {
-	storage, err := w.runAllowingExitCode(ctx, repository.root, 1, "config", "--local", "--get", "extensions.refStorage")
+func observePendingRepository(root string) (comparisonObservation, error) {
+	directories := map[string]struct{}{root: {}}
+	metadata := filepath.Join(root, MetadataDirectory)
+	info, err := os.Lstat(metadata)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return comparisonObservation{}, fmt.Errorf("inspect pending git directory: %w", err)
+	}
+	if err == nil && info.IsDir() {
+		// The metadata directory can appear before Git has initialized its contents.
+		directories[metadata] = struct{}{}
+	}
+	return comparisonObservation{directories: directories}, nil
+}
+
+func (w Workspace) referenceWatchDirectories(ctx context.Context, root, gitDir, commonDir string, refs []string) (map[string]struct{}, error) {
+	storage, err := w.runAllowingExitCode(ctx, root, 1, "config", "--local", "--get", "extensions.refStorage")
 	if err != nil {
 		return nil, err
 	}
@@ -320,7 +348,7 @@ func (w Workspace) referenceWatchDirectories(ctx context.Context, repository wat
 			if ref == "" {
 				continue
 			}
-			out, err := w.run(ctx, repository.root, "rev-parse", "--path-format=absolute", "--git-path", ref)
+			out, err := w.run(ctx, root, "rev-parse", "--path-format=absolute", "--git-path", ref)
 			if err != nil {
 				return nil, err
 			}
@@ -328,13 +356,13 @@ func (w Workspace) referenceWatchDirectories(ctx context.Context, repository wat
 		}
 	case "reftable":
 		paths = []string{
-			filepath.Join(repository.gitDir, "reftable"),
-			filepath.Join(repository.commonDir, "reftable"),
+			filepath.Join(gitDir, "reftable"),
+			filepath.Join(commonDir, "reftable"),
 		}
 	default:
 		return nil, fmt.Errorf("git: unsupported reference storage %q", format)
 	}
-	directories := map[string]struct{}{repository.gitDir: {}, repository.commonDir: {}}
+	directories := map[string]struct{}{gitDir: {}, commonDir: {}}
 	for _, path := range paths {
 		directory, err := fileobservation.NearestExistingDirectory(path)
 		if err != nil {

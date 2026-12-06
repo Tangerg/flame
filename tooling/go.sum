@@ -2,8 +2,8 @@ github.com/Microsoft/go-winio v0.6.4 h1:kJF2pamtYCWXf0xAT8sAkwKC0pMl2HYBrRPHAqyU
 github.com/Microsoft/go-winio v0.6.4/go.mod h1:1xl5JXG4ze/m74GH6Dc4Mwxfc3VL5siRVQjIAlHH07U=
 github.com/Tangerg/flame/packages/local-runtime v0.1.22-dev.20261205.tda925a686c6f h1:w1v7MVLx7By/Y8b27SWX2AXn+8/PKe1XDgy6aZ85wPM=
 github.com/Tangerg/flame/packages/local-runtime v0.1.22-dev.20261205.tda925a686c6f/go.mod h1:e/MBCiJz9DpNJgA8t9eqNJqGY9LJgZg1/iINVEa20Cc=
-github.com/Tangerg/flame/runtime v0.1.398-dev.20261206.t71adf6fbf6b4 h1:wyxX3jCAXj5XvTHLv9G9h0EBF0qRIFXtSso7HbKQwe0=
-github.com/Tangerg/flame/runtime v0.1.398-dev.20261206.t71adf6fbf6b4/go.mod h1:q6Md0HKAxiqs96diixWLvmfqNHXDUrXLH28FbMcJgC8=
+github.com/Tangerg/flame/runtime v0.1.399-dev.20261206.t559338db045c h1:Kgai10b6bW837fnAPYhn3WyMGKWgK44q9CtQBDfSyS8=
+github.com/Tangerg/flame/runtime v0.1.399-dev.20261206.t559338db045c/go.mod h1:q6Md0HKAxiqs96diixWLvmfqNHXDUrXLH28FbMcJgC8=
 github.com/Tangerg/flame/sdk/go v0.1.163-dev.20261206.t534fe4862e22 h1:OMvbWGruHW6lsq/nuXKd/xtoDxLvkZEcocWZci2hHXM=
 github.com/Tangerg/flame/sdk/go v0.1.163-dev.20261206.t534fe4862e22/go.mod h1:9xxodebvFyi3UeLAeuztpQDLkKX/0ZmZqBi4ngQaQhQ=
 github.com/Tangerg/frame v0.9.0 h1:qV9wCM0y+ukIxMGY1G2wstThwB8JJBA5bHUo1zrkJuY=

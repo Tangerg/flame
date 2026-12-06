@@ -614,6 +614,42 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: base } });
   }, 30_000);
 
+  it("tracks Git availability when the repository changes after subscribing", async () => {
+    const root = join(fixture.root, "workspace-git-availability");
+    await mkdir(root);
+    const git = workspaceGit(root);
+    const workspace = fixture.client.workspace({ path: root });
+    await expect(workspace.diff.get()).rejects.toBeInstanceOf(RpcError);
+
+    const watchId = "git-availability";
+    const { events } = await watchRuntimeEvents(fixture.client, {
+      topics: ["files.changed"],
+      watches: [{ watchId, workspace: { path: root } }],
+    });
+    const resync = () => observeRuntimeEvent(events, "Git availability change", (event) =>
+      event.type === "resync" && event.watchIds?.includes(watchId) ? event : undefined,
+    );
+
+    await git("init", "--quiet", "--template=", "--initial-branch=main");
+    await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { type: "emptyTree" } });
+    await resync();
+    await writeFile(join(root, "tracked.txt"), "tracked\n");
+    await git("add", "--", "tracked.txt");
+    await git("commit", "--quiet", "-m", "first commit");
+    const head = (await git("rev-parse", "HEAD")).stdout.trim();
+    await resync();
+    await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: head } });
+
+    const metadata = join(root, ".git");
+    const retained = join(fixture.root, "workspace-git-availability-metadata");
+    await rename(metadata, retained);
+    await resync();
+    await expect(workspace.diff.get()).rejects.toBeInstanceOf(RpcError);
+    await rename(retained, metadata);
+    await resync();
+    await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: head } });
+  }, 30_000);
+
   it("reports an unresolved Git comparison base and reads again once it exists", async () => {
     const workspaceRoot = join(fixture.root, "workspace-diff-no-base");
     const file = "tracked.txt";
