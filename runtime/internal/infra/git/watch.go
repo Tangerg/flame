@@ -137,6 +137,8 @@ func (g *gitWatch) run() {
 	}()
 	debounce := newGitWatchDebouncer()
 	defer debounce.timer.Stop()
+	// The initial comparison predates registration of its filesystem inputs.
+	debounce.arm()
 	for {
 		select {
 		case <-g.done:
@@ -168,16 +170,11 @@ func (g *gitWatch) run() {
 
 func (g *gitWatch) observesPath(path string) bool {
 	parent := filepath.Dir(path)
+	marker := filepath.Base(path) == MetadataDirectory
 	for _, workspace := range g.workspaces {
 		directories := workspace.observed.directories
-		if _, watched := directories[path]; watched {
-			return true
-		}
-		if _, watched := directories[parent]; !watched {
-			continue
-		}
-		// In an ordinary directory only the metadata entry can establish Git state.
-		if workspace.observed.state.gitDir != "" || parent != workspace.root || filepath.Base(path) == MetadataDirectory {
+		if directories[path] != 0 || directories[parent] == watchDirectoryContents ||
+			marker && directories[parent] == watchGitMarker {
 			return true
 		}
 	}
@@ -276,8 +273,15 @@ type comparisonState struct {
 
 type comparisonObservation struct {
 	state       comparisonState
-	directories map[string]struct{}
+	directories map[string]watchDirectoryKind
 }
+
+type watchDirectoryKind uint8
+
+const (
+	watchGitMarker watchDirectoryKind = iota + 1
+	watchDirectoryContents
+)
 
 func (w Workspace) observeComparison(lifetime context.Context, root string) (comparisonObservation, error) {
 	ctx, cancel := context.WithTimeout(lifetime, gitObservationTimeout)
@@ -287,7 +291,16 @@ func (w Workspace) observeComparison(lifetime context.Context, root string) (com
 		return comparisonObservation{}, err
 	}
 	if !repository {
-		return observePendingRepository(root)
+		directories, err := watchDiscoveryDirectories(root, "")
+		return comparisonObservation{directories: directories}, err
+	}
+	worktree, err := w.run(ctx, root, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return comparisonObservation{}, err
+	}
+	directories, err := watchDiscoveryDirectories(root, strings.TrimSuffix(string(worktree), "\n"))
+	if err != nil {
+		return comparisonObservation{}, err
 	}
 	gitDir, commonDir, err := w.gitDirectoriesOf(ctx, root)
 	if err != nil {
@@ -311,9 +324,12 @@ func (w Workspace) observeComparison(lifetime context.Context, root string) (com
 		return comparisonObservation{}, err
 	}
 
-	directories, err := w.referenceWatchDirectories(ctx, root, gitDir, commonDir, append(base.references, remoteDefaultRef, headRef))
+	metadata, err := w.referenceWatchDirectories(ctx, root, gitDir, commonDir, append(base.references, remoteDefaultRef, headRef))
 	if err != nil {
 		return comparisonObservation{}, err
+	}
+	for _, directory := range metadata {
+		directories[directory] = watchDirectoryContents
 	}
 	return comparisonObservation{
 		state:       comparisonState{gitDir: gitDir, head: head, headRef: headRef, baseTip: base.tip, staged: sha256.Sum256(index)},
@@ -321,21 +337,32 @@ func (w Workspace) observeComparison(lifetime context.Context, root string) (com
 	}, nil
 }
 
-func observePendingRepository(root string) (comparisonObservation, error) {
-	directories := map[string]struct{}{root: {}}
-	metadata := filepath.Join(root, MetadataDirectory)
-	info, err := os.Lstat(metadata)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return comparisonObservation{}, fmt.Errorf("inspect pending git directory: %w", err)
+func watchDiscoveryDirectories(workspace, worktree string) (map[string]watchDirectoryKind, error) {
+	directories := make(map[string]watchDirectoryKind)
+	// Git discovers the nearest worktree from the selected directory. Its .git
+	// entry can be created independently of, or point outside, the metadata store.
+	for directory := workspace; ; directory = filepath.Dir(directory) {
+		directories[directory] = watchGitMarker
+		if directory == worktree {
+			break
+		}
+		metadata := filepath.Join(directory, MetadataDirectory)
+		info, err := os.Lstat(metadata)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("inspect pending git directory %q: %w", metadata, err)
+		}
+		if err == nil && info.IsDir() {
+			// Git can create .git before the contents establish a repository.
+			directories[metadata] = watchDirectoryContents
+		}
+		if filepath.Dir(directory) == directory {
+			break
+		}
 	}
-	if err == nil && info.IsDir() {
-		// The metadata directory can appear before Git has initialized its contents.
-		directories[metadata] = struct{}{}
-	}
-	return comparisonObservation{directories: directories}, nil
+	return directories, nil
 }
 
-func (w Workspace) referenceWatchDirectories(ctx context.Context, root, gitDir, commonDir string, refs []string) (map[string]struct{}, error) {
+func (w Workspace) referenceWatchDirectories(ctx context.Context, root, gitDir, commonDir string, refs []string) ([]string, error) {
 	storage, err := w.runAllowingExitCode(ctx, root, 1, "config", "--local", "--get", "extensions.refStorage")
 	if err != nil {
 		return nil, err
@@ -362,13 +389,13 @@ func (w Workspace) referenceWatchDirectories(ctx context.Context, root, gitDir, 
 	default:
 		return nil, fmt.Errorf("git: unsupported reference storage %q", format)
 	}
-	directories := map[string]struct{}{gitDir: {}, commonDir: {}}
+	directories := []string{gitDir, commonDir}
 	for _, path := range paths {
 		directory, err := fileobservation.NearestExistingDirectory(path)
 		if err != nil {
 			return nil, err
 		}
-		directories[directory] = struct{}{}
+		directories = append(directories, directory)
 	}
 	return directories, nil
 }

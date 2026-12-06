@@ -645,15 +645,16 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
 
   it("tracks Git availability when the repository changes after subscribing", async () => {
     const root = join(fixture.root, "workspace-git-availability");
-    await mkdir(root);
+    const selected = join(root, "packages", "desktop");
+    await mkdir(selected, { recursive: true });
     const git = workspaceGit(root);
-    const workspace = fixture.client.workspace({ path: root });
+    const workspace = fixture.client.workspace({ path: selected });
     await expect(workspace.diff.get()).rejects.toBeInstanceOf(RpcError);
 
     const watchId = "git-availability";
     const { events } = await watchRuntimeEvents(fixture.client, {
       topics: ["files.changed"],
-      watches: [{ watchId, workspace: { path: root } }],
+      watches: [{ watchId, workspace: { path: selected } }],
     });
     const resync = () => observeRuntimeEvent(events, "Git availability change", (event) =>
       event.type === "resync" && event.watchIds?.includes(watchId) ? event : undefined,
@@ -662,8 +663,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await git("init", "--quiet", "--template=", "--initial-branch=main");
     await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { type: "emptyTree" } });
     await resync();
-    await writeFile(join(root, "tracked.txt"), "tracked\n");
-    await git("add", "--", "tracked.txt");
+    await writeFile(join(selected, "tracked.txt"), "tracked\n");
+    await git("add", "--", "packages/desktop/tracked.txt");
     await git("commit", "--quiet", "-m", "first commit");
     const head = (await git("rev-parse", "HEAD")).stdout.trim();
     await resync();
@@ -675,6 +676,55 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await resync();
     await expect(workspace.diff.get()).rejects.toBeInstanceOf(RpcError);
     await rename(retained, metadata);
+    await resync();
+    await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: head } });
+
+    await workspaceGit(selected)("init", "--quiet", "--template=", "--initial-branch=main");
+    await resync();
+    await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { type: "emptyTree" } });
+    await rename(join(selected, ".git"), join(fixture.root, "workspace-nested-git-metadata"));
+    await resync();
+    await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: head } });
+  }, 30_000);
+
+  it("tracks the Git locator for a linked worktree from a nested workspace", async () => {
+    const root = join(fixture.root, "workspace-linked-source");
+    const linked = join(fixture.root, "workspace-linked-worktree");
+    const selected = join(linked, "packages", "desktop");
+    await mkdir(join(root, "packages", "desktop"), { recursive: true });
+    const git = workspaceGit(root);
+    await git("init", "--quiet", "--template=", "--initial-branch=main");
+    await writeFile(join(root, "packages", "desktop", "tracked.txt"), "tracked\n");
+    await git("add", "--", "packages/desktop/tracked.txt");
+    await git("commit", "--quiet", "-m", "linked baseline");
+    const initial = (await git("rev-parse", "HEAD")).stdout.trim();
+    await git("worktree", "add", "--quiet", "--detach", linked);
+
+    const watchId = "git-linked-worktree";
+    const workspace = fixture.client.workspace({ path: selected });
+    const { events } = await watchRuntimeEvents(fixture.client, {
+      topics: ["files.changed"],
+      watches: [{ watchId, workspace: { path: selected } }],
+    });
+    const resync = () => observeRuntimeEvent(events, "Git locator change", (event) =>
+      event.type === "resync" && event.watchIds?.includes(watchId) ? event : undefined,
+    );
+    await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: initial } });
+
+    const linkedGit = workspaceGit(linked);
+    await linkedGit("commit", "--quiet", "--allow-empty", "-m", "advance the linked worktree");
+    const head = (await linkedGit("rev-parse", "HEAD")).stdout.trim();
+    await resync();
+    await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: head } });
+
+    const gitFile = join(linked, ".git");
+    const retained = join(fixture.root, "workspace-linked-gitfile");
+    expect((await stat(gitFile)).isFile()).toBe(true);
+    await rename(gitFile, retained);
+    await expect(workspace.diff.get()).rejects.toBeInstanceOf(RpcError);
+    await resync();
+
+    await rename(retained, gitFile);
     await resync();
     await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: head } });
   }, 30_000);
