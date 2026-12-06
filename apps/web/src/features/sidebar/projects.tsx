@@ -7,6 +7,7 @@ import { AgentWorkIndexGroupList } from "@/ui/agent/index";
 import { CollectionHeader } from "@/features/sidebar/ui/CollectionHeader";
 import { ProjectRow } from "@/features/sidebar/ui/ProjectRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
+import { useSessionGroupDisclosure } from "@/features/sidebar/ui/useSessionGroupDisclosure";
 import { useT } from "@/lib/i18n/index";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { type WorkProjectGroup } from "@/features/navigation/public/workIndex";
@@ -41,13 +42,7 @@ function ProjectGroupNode({
 }) {
   const access = useProjectsAccess();
   const startSession = useStartProjectSession();
-  const holdsActive = group.sessions.some((session) => session.id === activeSessionId);
-  const [open, setOpen] = useState(holdsActive);
-  const [revealedFor, setRevealedFor] = useState(activeSessionId);
-  if (revealedFor !== activeSessionId) {
-    setRevealedFor(activeSessionId);
-    if (holdsActive && !open) setOpen(true);
-  }
+  const [open, setOpen] = useSessionGroupDisclosure(group.sessions, activeSessionId);
   return (
     <div {...stylex.props(vocab.column)}>
       <ProjectRow

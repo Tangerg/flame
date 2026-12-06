@@ -40,23 +40,27 @@ export function ProjectRow({
       active={active}
       onClick={onOpen}
       revealOverflow
+      keepActionVisible
       trailing={
-        <span {...stylex.props(pr.trailing)}>
-          {!open && waiting > 0 && (
-            <span {...stylex.props(pr.waiting, typeStep.uiXs)}>
-              {t("workIndex.row.waiting", { count: waiting })}
-            </span>
-          )}
-          {!open && waiting === 0 && running && (
-            <StatusDot tone="running" ring label={t("session.status.running")} />
-          )}
-          {!open && <span {...stylex.props(pr.count, typeStep.uiSm)}>{count}</span>}
-        </span>
+        !open && (
+          <span {...stylex.props(pr.trailing)}>
+            {waiting > 0 && (
+              <span {...stylex.props(pr.waiting, typeStep.uiXs)}>
+                {t("workIndex.row.waiting", { count: waiting })}
+              </span>
+            )}
+            {waiting === 0 && running && (
+              <StatusDot tone="running" ring label={t("session.status.running")} />
+            )}
+            <span {...stylex.props(pr.count, typeStep.uiSm)}>{count}</span>
+          </span>
+        )
       }
       action={
         <IconButton
           icon={iconGlyph("plus")}
           size="sm"
+          quiet
           data-chrome-focus=""
           aria-label={t("workIndex.row.newSession", { name: project.name })}
           disabled={!canCreateSession}

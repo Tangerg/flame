@@ -62,23 +62,27 @@ export function FolderRow({
       aria-describedby={showPath ? pathId : undefined}
       aria-expanded={open}
       aria-label={folder.cwdMissing ? `${folder.name} — ${t("folder.row.missing")}` : undefined}
+      keepActionVisible
       trailing={
-        <span {...stylex.props(pr.trailing)}>
-          {!open && waiting > 0 && (
-            <span {...stylex.props(pr.waiting, typeStep.uiXs)}>
-              {t("workIndex.row.waiting", { count: waiting })}
-            </span>
-          )}
-          {!open && waiting === 0 && running && (
-            <StatusDot tone="running" ring label={t("session.status.running")} />
-          )}
-          {!open && <span {...stylex.props(pr.count, typeStep.uiSm)}>{count}</span>}
-        </span>
+        !open && (
+          <span {...stylex.props(pr.trailing)}>
+            {waiting > 0 && (
+              <span {...stylex.props(pr.waiting, typeStep.uiXs)}>
+                {t("workIndex.row.waiting", { count: waiting })}
+              </span>
+            )}
+            {waiting === 0 && running && (
+              <StatusDot tone="running" ring label={t("session.status.running")} />
+            )}
+            <span {...stylex.props(pr.count, typeStep.uiSm)}>{count}</span>
+          </span>
+        )
       }
       action={
         <IconButton
           icon={iconGlyph("plus")}
           size="sm"
+          quiet
           data-chrome-focus=""
           aria-label={t("workIndex.row.newSession", { name: folder.name })}
           disabled={!canCreateSession}

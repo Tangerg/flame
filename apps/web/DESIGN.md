@@ -376,6 +376,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   Clipped session and project titles show the full title on hover or keyboard focus.
 - An empty Project or Folder section offers its first action in the heading.
   A populated section uses the compact add button above its rows.
+- Each project and folder row keeps its new-session button visible beside the
+  name, with separate targets for starting a session and opening the row.
+  A selected session expands its group when it first appears in the index.
 - The sidebar, folder picker, conversation header, and Session search use the
   shortest distinct directory suffix from the loaded catalog. Folder choices
   stay on one line and preserve the complete path for inspection and use.

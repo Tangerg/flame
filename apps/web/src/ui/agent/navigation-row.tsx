@@ -70,6 +70,13 @@ const rowStyles = stylex.create({
   trailing: { flexShrink: 0 },
   detail: { minWidth: 0, lineHeight: leading.body, color: color.fgFaint },
   host: { position: "relative", userSelect: "none" },
+  persistentAction: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    alignItems: "center",
+    paddingInlineEnd: space.s1,
+    userSelect: "none",
+  },
   actionSlot: {
     position: "absolute",
     insetBlock: 0,
@@ -104,6 +111,7 @@ interface AgentRowProps extends Omit<ButtonProps, "children" | "variant" | "size
   detail?: ReactNode;
   trailing?: ReactNode;
   action?: ReactNode;
+  keepActionVisible?: boolean;
   indent?: "none" | "nested";
   look?: "row" | "quiet" | "search";
   revealOverflow?: boolean;
@@ -179,6 +187,7 @@ export function AgentRow({
   detail,
   trailing,
   action,
+  keepActionVisible = false,
   indent = "none",
   look = "row",
   revealOverflow = false,
@@ -190,6 +199,7 @@ export function AgentRow({
 }: AgentRowProps) {
   const trackItem = useHoverTrackItem();
   const track = look === "search" ? null : trackItem;
+  const revealsAction = Boolean(action) && !keepActionVisible;
   const overflowText = revealOverflow && typeof children === "string" ? children : undefined;
   const labelRef = useRef<HTMLSpanElement>(null);
   const tooltipActions = useRef<TooltipActions>(null);
@@ -213,7 +223,7 @@ export function AgentRow({
         track?.onPointerEnter();
       }}
       styles={[
-        rowSkin({ stacked: Boolean(detail), indent, actioned: Boolean(action), look }),
+        rowSkin({ stacked: Boolean(detail), indent, actioned: revealsAction, look }),
         track ? rowStyles.tracked : null,
         callerStyles,
       ]}
@@ -231,7 +241,7 @@ export function AgentRow({
         wrapLabel={look === "search"}
         labelRef={overflowText ? labelRef : undefined}
         trailing={trailing}
-        actioned={Boolean(action)}
+        actioned={revealsAction}
         detail={detail}
       >
         {children}
@@ -262,6 +272,14 @@ export function AgentRow({
   );
 
   if (!action) return row;
+  if (keepActionVisible)
+    return (
+      <div {...stylex.props(rowStyles.persistentAction)}>
+        {row}
+        {action}
+      </div>
+    );
+
   return (
     <div className={stylex.props(rowStyles.host, ROW_GROUP).className}>
       {row}
