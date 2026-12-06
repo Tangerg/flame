@@ -54,12 +54,6 @@ export const composerStyles = stylex.create({
     cursor: "zoom-in",
   },
   thumbImage: { display: "block", height: "100%", width: "100%", objectFit: "cover" },
-  previewImage: {
-    display: "block",
-    maxHeight: "calc(100vh - 96px)",
-    maxWidth: "calc(100vw - 96px)",
-    objectFit: "contain",
-  },
   thumbRemove: { position: "absolute", top: space.s0_5, right: space.s0_5 },
   referenceText: {
     maxHeight: "60dvh",

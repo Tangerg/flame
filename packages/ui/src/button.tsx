@@ -286,7 +286,7 @@ const styles = stylex.create({
     backgroundColor: {
       default: "transparent",
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": {
-        "@media (hover: hover)": surface.mediaScrim,
+        "@media (hover: hover)": "color-mix(in srgb, currentColor 12%, transparent)",
       },
     },
     color: color.onMedia,

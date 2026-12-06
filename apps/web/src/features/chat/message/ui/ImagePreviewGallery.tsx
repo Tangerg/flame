@@ -256,14 +256,14 @@ export function ImagePreviewGallery({ item, trigger, renderEntry, finalFocus }: 
                 aria-describedby={failure ? failureId : undefined}
                 pending={save.busy}
                 onClick={download}
-                variant="media"
+                variant="mediaTray"
                 size="xl"
               />
               <IconButton
                 icon={iconGlyph("x")}
                 aria-label={t("message.image.close")}
                 onClick={() => setGallery(null)}
-                variant="media"
+                variant="mediaTray"
                 size="xl"
               />
             </div>

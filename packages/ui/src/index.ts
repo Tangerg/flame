@@ -90,6 +90,7 @@ export {
   type ImageSource,
   type ImageViewportLabels,
 } from "./image-viewport";
+export { ImagePreview, type ImagePreviewLabels } from "./image-preview";
 export { EvidenceImage, type EvidenceImageLabels } from "./evidence-image";
 export {
   type Fact,

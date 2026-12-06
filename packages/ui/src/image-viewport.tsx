@@ -53,8 +53,7 @@ const styles = stylex.create({
     borderRadius: radius.lg,
   },
   tray: {
-    borderRadius: radius.floatingPanel,
-    boxShadow: "var(--shadow-overlay)",
+    borderRadius: `calc(${radius.button} + ${space.s1})`,
     position: "absolute",
     bottom: space.s3,
     left: "50%",

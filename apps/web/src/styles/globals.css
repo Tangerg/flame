@@ -278,7 +278,7 @@ html.theme-dark {
   --window-controls-centre: calc(var(--surface-header-height) / 2);
   --color-media-edge: rgb(0 0 0 / 0.1);
   --color-media-scrim: rgb(0 0 0 / 0.55);
-  --color-media-preview: rgb(0 0 0 / 0.9);
+  --color-media-preview: #161616;
   --color-on-media: #ffffff;
   --window-sidebar-start: max(var(--reading-gutter), var(--window-controls-gutter));
   --window-sidebar-control-span: calc(var(--control-height-sm) + var(--spacing) * 2.5);

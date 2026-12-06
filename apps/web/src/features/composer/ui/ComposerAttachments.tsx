@@ -13,7 +13,7 @@ import { countLines } from "@/features/composer/domain/largePaste";
 import { AnimatePresence, motion } from "motion/react";
 import { chipPresence } from "@/lib/motion";
 import { Chip } from "@/ui/index";
-import { LightboxDialog, ButtonPrimitive, ModalDialog, TextEditorDialog } from "@flame/ui";
+import { ImagePreview, ButtonPrimitive, ModalDialog, TextEditorDialog } from "@flame/ui";
 
 import { reveal } from "@/ui/index";
 import { IconButton } from "@flame/ui";
@@ -178,26 +178,31 @@ function ImageThumb({
   onRemove: () => void;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
   const src = `data:${image.mime};base64,${image.data}`;
   return (
     <div className={clsx("media-edge", stylex.props(reveal.host, composerStyles.thumb).className)}>
-      <LightboxDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={name}
+      <ImagePreview
+        src={src}
+        alt={name}
+        label={name}
+        labels={{
+          close: t("message.image.close"),
+          description: t("message.image.description"),
+          fit: t("message.image.fit"),
+          zoomIn: t("message.image.zoomIn"),
+          zoomOut: t("message.image.zoomOut"),
+        }}
         trigger={
           <ButtonPrimitive
             aria-label={t("composer.image.preview", { name })}
+            data-focus-inset=""
             title={image.name}
             {...stylex.props(composerStyles.thumbOpen)}
           >
             <img src={src} alt={image.name ?? ""} {...stylex.props(composerStyles.thumbImage)} />
           </ButtonPrimitive>
         }
-      >
-        <img src={src} alt={image.name ?? ""} {...stylex.props(composerStyles.previewImage)} />
-      </LightboxDialog>
+      />
       <IconButton
         icon={iconGlyph("x")}
         size="xs"
