@@ -26,6 +26,7 @@ interface Props {
   footer?: ReactNode;
   renderAll?: boolean;
   initialEndLayoutReady?: boolean;
+  maintainScrollAtEndThreshold?: number;
   onFollowChange?(list: ReadingListHandle, atEnd: boolean): void;
 }
 
@@ -86,6 +87,7 @@ export function MessageTranscript({
   footer,
   renderAll,
   initialEndLayoutReady,
+  maintainScrollAtEndThreshold,
   onFollowChange,
 }: Props) {
   const t = useT();
@@ -104,6 +106,7 @@ export function MessageTranscript({
       renderAll={renderAll}
       trackScrollEdges
       initialEndLayoutReady={initialEndLayoutReady}
+      maintainScrollAtEndThreshold={maintainScrollAtEndThreshold}
       onFollowChange={onFollowChange}
       renderItem={(row, index) => (
         <TurnErrorBoundary key={row.message.id} resetKey={row.message.id}>

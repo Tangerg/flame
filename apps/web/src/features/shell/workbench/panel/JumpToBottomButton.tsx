@@ -1,9 +1,15 @@
-import { type Ref } from "react";
+import { handoffFocus } from "@flame/ui";
+import { type RefObject, useLayoutEffect } from "react";
 import { useTranscriptReader } from "@/ui/agent/transcript-reader";
 import { AgentJumpToBottom } from "@/ui/agent/index";
 
-export function JumpToBottomButton({ dockRef }: { dockRef?: Ref<HTMLDivElement> }) {
+export function JumpToBottomButton({ dockRef }: { dockRef: RefObject<HTMLDivElement | null> }) {
   const reader = useTranscriptReader();
+  useLayoutEffect(() => {
+    const dock = dockRef.current;
+    if (reader?.atEnd && dock) handoffFocus(dock, reader.list.getScrollableNode());
+  }, [dockRef, reader]);
+
   return (
     <AgentJumpToBottom
       visible={!!reader && !reader.atEnd}

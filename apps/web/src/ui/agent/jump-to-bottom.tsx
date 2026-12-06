@@ -39,13 +39,13 @@ export function AgentJumpToBottom({
 }) {
   const t = useT();
   const label = t("chat.jumpToBottom");
+  const aboveComposer = placement === "above-composer";
   return (
     <div
       ref={dockRef}
-      {...stylex.props(
-        styles.dock,
-        placement === "above-composer" ? styles.aboveComposer : styles.readerFooter,
-      )}
+      data-slot={aboveComposer ? "composer-jump" : undefined}
+      hidden={aboveComposer && !visible}
+      {...stylex.props(styles.dock, aboveComposer ? styles.aboveComposer : styles.readerFooter)}
     >
       <IconButton
         type="button"

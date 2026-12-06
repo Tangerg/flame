@@ -1,11 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
 import { handoffFocus, ScrollRegion, useContentVisible } from "@flame/ui";
-import { useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
 import { JumpToBottomButton } from "@/features/shell/workbench/panel/JumpToBottomButton";
 import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
-import { space } from "@flame/ui/tokens.stylex";
+import { layout, space } from "@flame/ui/tokens.stylex";
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 const fc = stylex.create({
   tray: {
@@ -18,9 +18,11 @@ const fc = stylex.create({
   },
   clippedTray: { overflow: "clip" },
   overlay: {
-    // Keep the reading frame steady as the Jump control appears and disappears.
-    "--transcript-jump-clearance":
-      "calc(max(var(--control-height-md), var(--control-target-min)) + var(--transcript-jump-gap) + var(--layout-control-gap))",
+    "--transcript-jump-clearance": {
+      default: `calc(var(--transcript-jump-gap) + ${layout.controlGap})`,
+      ":has([data-slot=composer-jump]:not([hidden]))":
+        `calc(max(var(--control-height-md), var(--control-target-min)) + var(--transcript-jump-gap) + ${layout.controlGap})`,
+    },
     "--composer-available-height":
       "calc(var(--composer-frame-height, 100cqh) - var(--transcript-jump-clearance) - max(var(--control-height-md), var(--control-target-min)) - 1rem - var(--notification-composer-clearance, 0px))",
     "--composer-floor-padding": {
@@ -152,7 +154,7 @@ export function FloatingComposer({
   children,
 }: {
   overlayRef: RefObject<HTMLDivElement | null>;
-  jumpRef?: Ref<HTMLDivElement>;
+  jumpRef: RefObject<HTMLDivElement | null>;
   floating: boolean;
   notices: ReactNode;
   children: ReactNode;

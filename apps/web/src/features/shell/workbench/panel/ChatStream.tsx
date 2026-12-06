@@ -163,7 +163,7 @@ export function ChatStream() {
         pane.style.setProperty("--composer-footer-height", `${footerHeight}px`);
       const overlayRect = overlay.getBoundingClientRect();
       if (!shell) return;
-      const jumpRect = jump?.getBoundingClientRect();
+      const jumpRect = jump && !jump.hidden ? jump.getBoundingClientRect() : undefined;
       const footprint = jumpRect
         ? {
             top: Math.min(overlayRect.top, jumpRect.top),
