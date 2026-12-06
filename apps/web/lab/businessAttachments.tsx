@@ -6,7 +6,7 @@ import type {
   ComposerDraftReference,
 } from "@/features/composer/public/attachments";
 import { formatWorkspaceFileMention } from "@/features/agent/public/fileRefs";
-import { ComposerAttachments, draftImageNames } from "@/features/composer/ui/ComposerAttachments";
+import { ComposerAttachments, draftAttachmentNames } from "@/features/composer/ui/ComposerAttachments";
 import {
   COMPUTER_IMAGE_SAMPLES,
   createComputerFixtureImage,
@@ -78,7 +78,7 @@ export function AttachmentsExample({ variant, locale, observe }: LabExampleProps
       <div {...stylex.props(composerStyles.editorInset)}>
         <ComposerAttachments
           parts={parts}
-          imageNames={draftImageNames(parts, t)}
+          attachmentNames={draftAttachmentNames(parts, t)}
           onRemove={(id) => {
             setParts((current) => current.filter((part) => part.id !== id));
             observe(

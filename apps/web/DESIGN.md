@@ -562,6 +562,9 @@ the bubble's available width before wrapping again.
 Edit in composer focuses the existing draft when it already contains the
 message's ordered text and attachments. Replacing a different unsent draft
 requires confirmation.
+Pasted text attachments use a preview of their first nonblank line as the chip
+label and editor title. When previews match, their occurrence appears before the
+text so it stays visible when clipped. Blank text uses its size as a label.
 An explicit `@` file reference retains its authored text and is one inline
 control, even when the path wraps. It opens the full path in the file reader.
 

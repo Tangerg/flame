@@ -1,6 +1,6 @@
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
-import { type RefObject, useMemo, useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { clsx } from "clsx";
 import {
   type ComposerDraftReference,
@@ -20,32 +20,67 @@ import { IconButton } from "@flame/ui";
 import { useT, type Translate } from "@/lib/i18n/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { face, type as typeStep } from "@flame/ui/tokens.stylex";
-// Every image's actions name it: an unnamed image takes its place among the draft's images,
-// and a repeated name takes its occurrence, so two images never share an action label.
-export function draftImageNames(
+
+const textPreviewSegmenter = new Intl.Segmenter();
+const TEXT_PREVIEW_GRAPHEMES = 64;
+
+function textAttachmentName(text: string, t: Translate): string {
+  const [line = ""] = text.trimStart().split(/[\r\n\u2028\u2029]/, 1);
+  const firstLine = line.trimEnd();
+  if (!firstLine) {
+    const lines = countLines(text);
+    return lines > 1
+      ? t("composer.textAttachment.lines", { count: lines })
+      : t("composer.textAttachment.chars", { count: text.length });
+  }
+  let graphemes = 0;
+  for (const { index } of textPreviewSegmenter.segment(firstLine)) {
+    if (graphemes === TEXT_PREVIEW_GRAPHEMES)
+      return `${firstLine.slice(0, index).trimEnd()}…`;
+    graphemes++;
+  }
+  return firstLine;
+}
+
+export function draftAttachmentNames(
   parts: readonly ComposerAttachment[],
   t: Translate,
 ): ReadonlyMap<string, string> {
-  const images = parts.filter((part) => part.kind === "image");
-  const totals = new Map<string, number>();
-  for (const { name } of images) if (name) totals.set(name, (totals.get(name) ?? 0) + 1);
-  const seen = new Map<string, number>();
-  return new Map(
-    images.map((image, index) => {
-      if (!image.name) return [image.id, t("composer.image.numbered", { index: index + 1 })];
-      const occurrence = (seen.get(image.name) ?? 0) + 1;
-      seen.set(image.name, occurrence);
-      return [
-        image.id,
-        (totals.get(image.name) ?? 0) > 1 ? `${image.name} (${occurrence})` : image.name,
-      ];
-    }),
-  );
+  const names = new Map<string, string>();
+  const namedParts: { id: string; kind: "image" | "text"; name: string }[] = [];
+  let imagePosition = 0;
+  for (const part of parts) {
+    if (part.kind === "reference") continue;
+    let name: string;
+    if (part.kind === "image") {
+      imagePosition++;
+      if (!part.name) {
+        names.set(part.id, t("composer.image.numbered", { index: imagePosition }));
+        continue;
+      }
+      name = part.name;
+    } else {
+      name = textAttachmentName(part.text, t);
+    }
+    namedParts.push({ id: part.id, kind: part.kind, name });
+  }
+  const groups = Map.groupBy(namedParts, ({ kind, name }) => `${kind}:${name}`);
+  for (const siblings of groups.values()) {
+    for (const [index, { id, kind, name }] of siblings.entries()) {
+      let label = name;
+      if (siblings.length > 1) {
+        const occurrence = `(${index + 1})`;
+        label = kind === "image" ? `${name} ${occurrence}` : `${occurrence} ${name}`;
+      }
+      names.set(id, label);
+    }
+  }
+  return names;
 }
 
 interface Props {
   parts: readonly ComposerAttachment[];
-  imageNames: ReadonlyMap<string, string>;
+  attachmentNames: ReadonlyMap<string, string>;
   onRemove: (id: string) => void;
   onEditText: (id: string, text: string) => boolean;
   onMoveTextToEditor: (id: string, text: string) => void;
@@ -54,14 +89,14 @@ interface Props {
 
 export function ComposerAttachments({
   parts,
-  imageNames,
+  attachmentNames,
   onRemove,
   onEditText,
   onMoveTextToEditor,
   composerInput,
 }: Props) {
   const t = useT();
-  const nameOf = (image: ComposerImageAttachment) => imageNames.get(image.id) ?? "";
+  const nameOf = (image: ComposerImageAttachment) => attachmentNames.get(image.id) ?? "";
   const imageStatus = (image: ComposerImageAttachment) =>
     t(
       image.status === "pending"
@@ -83,6 +118,7 @@ export function ComposerAttachments({
         return (
           <TextAttachmentChip
             attachment={part}
+            name={attachmentNames.get(part.id) ?? t("composer.textAttachment.title")}
             composerInput={composerInput}
             onRemove={remove}
             onEdit={(text) => onEditText(part.id, text)}
@@ -218,12 +254,14 @@ interface ReviewExit {
 
 function TextAttachmentChip({
   attachment,
+  name,
   composerInput,
   onRemove,
   onEdit,
   onRestore,
 }: {
   attachment: DraftTextAttachment;
+  name: string;
   composerInput: RefObject<HTMLElement | null>;
   onRemove: () => void;
   onEdit: (text: string) => boolean;
@@ -241,11 +279,6 @@ function TextAttachmentChip({
     if (!returnTo?.isConnected) return false;
     return returnTo;
   };
-  const lines = useMemo(() => countLines(attachment.text), [attachment.text]);
-  const label =
-    lines > 1
-      ? t("composer.textAttachment.lines", { count: lines })
-      : t("composer.textAttachment.chars", { count: attachment.text.length });
   return (
     <>
       <Chip
@@ -259,7 +292,7 @@ function TextAttachmentChip({
         onClose={onRemove}
         closeLabel={t("composer.textAttachment.remove")}
       >
-        {label}
+        {name}
       </Chip>
       <TextEditorDialog
         open={draft !== null}
@@ -268,7 +301,7 @@ function TextAttachmentChip({
           exit.current = { origin: document.activeElement, returnTo: "chip" };
           setDraft(null);
         }}
-        title={t("composer.textAttachment.title")}
+        title={name}
         closeLabel={t("common.close")}
         finalFocus={finalFocus}
         value={draft ?? ""}

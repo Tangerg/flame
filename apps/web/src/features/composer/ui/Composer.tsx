@@ -6,7 +6,7 @@ import { SkeletonText } from "@/ui/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
-import { ComposerAttachments, draftImageNames } from "@/features/composer/ui/ComposerAttachments";
+import { ComposerAttachments, draftAttachmentNames } from "@/features/composer/ui/ComposerAttachments";
 import { ComposerPersistenceNotice } from "@/features/composer/ui/ComposerPersistenceNotice";
 import { ComposerFileDropCue, useComposerFileDrop } from "@/features/composer/ui/ComposerFileDrop";
 import { useCallback, useMemo, useRef, type ReactNode, type Ref } from "react";
@@ -28,11 +28,14 @@ export function Composer({
   const inputRef = useRef<HTMLDivElement>(null);
   const before = composer.useAttachments("beforeEditor");
   const after = composer.useAttachments("afterEditor");
-  const imageNames = useMemo(() => draftImageNames([...before, ...after], t), [before, after, t]);
+  const attachmentNames = useMemo(
+    () => draftAttachmentNames([...before, ...after], t),
+    [before, after, t],
+  );
   const onAddImages = composer.useAddImageFiles();
   const onAddPaste = composer.useAddPaste();
   const attachmentActions = {
-    imageNames,
+    attachmentNames,
     composerInput: inputRef,
     onRemove: composer.useRemoveAttachment(),
     onEditText: composer.useEditTextAttachment(),
