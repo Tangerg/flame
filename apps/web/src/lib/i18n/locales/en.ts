@@ -544,7 +544,7 @@ export const en = {
   "question.progress": "{{current}} of {{total}}",
   "question.recommended": "Recommended",
   "question.action.open": "Answer questions",
-  "question.action.close": "Close questions",
+  "question.action.close": "Collapse questions",
   "question.action.previous": "Previous question",
   "question.action.next": "Next question",
   "question.action.skip": "Skip",

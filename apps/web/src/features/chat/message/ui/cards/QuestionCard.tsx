@@ -46,8 +46,13 @@ const qc = stylex.create({
   },
   reading: { minHeight: 0, overflowY: "auto", overscrollBehavior: "contain" },
   head: {
-    paddingTop: { default: null, "@container (max-height: 30rem)": space.s3 },
-    paddingBottom: { default: null, "@container (max-height: 30rem)": space.s1 },
+    display: "flex",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: space.s3,
+    paddingInline: space.s4,
+    paddingTop: { default: space.s4, "@container (max-height: 30rem)": space.s3 },
+    paddingBottom: { default: space.s2, "@container (max-height: 30rem)": space.s1 },
   },
   askBody: { paddingTop: space.s1, paddingBottom: space.s0_5 },
   settledLine: { display: "block", minWidth: 0 },
@@ -139,8 +144,8 @@ const qc = stylex.create({
   freeField: { height: space.s5, padding: 0, lineHeight: leading.body },
   footer: {
     flexShrink: 0,
-    paddingInline: { default: null, "@container (max-height: 30rem)": space.s3 },
-    paddingBottom: { default: null, "@container (max-height: 30rem)": space.s3 },
+    paddingInline: { default: space.s4, "@container (max-height: 30rem)": space.s3 },
+    paddingBottom: { default: space.s4, "@container (max-height: 30rem)": space.s3 },
   },
   actions: { display: "flex", maxWidth: "100%", gap: space.s2 },
   action: { minWidth: 0, flexShrink: 1, textAlign: "center" },
@@ -356,7 +361,7 @@ export function QuestionCard({
       className={stylex.props(ms.cardClip, qc.request).className}
     >
       <div ref={readingRef} {...stylex.props(qc.reading)}>
-        <div {...stylex.props(ms.cardHeadTight, qc.head)}>
+        <div {...stylex.props(qc.head)}>
           <h3 id={promptId} className={stylex.props(ms.cardPromptFlush, typeStep.uiMd).className}>
             {activeQuestion.prompt}
           </h3>

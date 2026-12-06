@@ -518,7 +518,7 @@
   "question.progress": "{{current}} / {{total}}",
   "question.recommended": "推荐",
   "question.action.open": "回答问题",
-  "question.action.close": "关闭问题",
+  "question.action.close": "收起问题",
   "question.action.previous": "上一个问题",
   "question.action.next": "下一个问题",
   "question.action.skip": "跳过",

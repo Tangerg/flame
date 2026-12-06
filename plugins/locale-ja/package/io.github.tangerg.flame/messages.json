@@ -478,7 +478,7 @@
   "question.progress": "{{current}} / {{total}}",
   "question.recommended": "推奨",
   "question.action.open": "質問に回答",
-  "question.action.close": "質問を閉じる",
+  "question.action.close": "質問を折りたたむ",
   "question.action.previous": "前の質問",
   "question.action.next": "次の質問",
   "question.action.skip": "スキップ",

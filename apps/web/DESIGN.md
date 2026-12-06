@@ -884,10 +884,12 @@ of the loaded transcript. The goal row shares the tray surface.
 
 A question never takes the cursor when it arrives; the composer keeps focus and
 offers an answer button. Opening a question gives its prompt and actions space
-before the draft. In a short window the body scrolls within the form and the
-draft remains reachable below it. Closing the form brings back the full composer
-toolbar. On the last question, the footer counts the questions still unanswered
-before either submit action.
+before the draft. The prompt and footer share the same inline inset at the
+default window size. In a short window the body scrolls within the form and the
+draft remains reachable below it. Collapsing the form keeps answers in progress,
+returns focus to the answer button, and brings back the full composer toolbar.
+On the last question, the footer counts the questions still unanswered before
+either submit action.
 
 ### Shortcuts pane — auto-derived
 

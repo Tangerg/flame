@@ -13,15 +13,6 @@ const roomForPromptActions = "@container message (min-width: 38rem)";
 export const messageStyles = stylex.create({
   cardClip: { overflow: "hidden" },
   cardHead: { paddingInline: space.s4, paddingTop: space.s4, paddingBottom: space.s3 },
-  cardHeadTight: {
-    display: "flex",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: space.s3,
-    paddingInline: space.s4,
-    paddingTop: space.s4,
-    paddingBottom: space.s2,
-  },
   cardBody: {
     display: "flex",
     flexDirection: "column",
