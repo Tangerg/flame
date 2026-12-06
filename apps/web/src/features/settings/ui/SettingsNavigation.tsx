@@ -57,7 +57,6 @@ const styles = stylex.create({
     gridTemplateColumns: "256px minmax(0, 1fr)",
     gridTemplateRows: "minmax(0, 1fr)",
     overflow: "hidden",
-    backgroundColor: surface.canvas,
   },
   compact: {
     gridTemplateColumns: "minmax(0, 1fr)",
