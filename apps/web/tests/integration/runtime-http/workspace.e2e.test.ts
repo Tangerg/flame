@@ -602,6 +602,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const branch = "review/nested";
     const currentBase = "refs/remotes/origin/team/main";
     const otherBase = "refs/remotes/origin/next/main";
+    const baseAlias = "refs/remotes/origin/selection/default";
+    const headAlias = "refs/heads/selection/checked-out";
+    const otherHead = "refs/heads/alternate/base";
     await mkdir(root);
     const git = workspaceGit(root);
     await git("init", "--quiet", "--template=", `--initial-branch=${branch}`);
@@ -615,7 +618,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const head = (await git("rev-parse", "HEAD")).stdout.trim();
     await git("update-ref", currentBase, base);
     await git("update-ref", otherBase, base);
-    await git("symbolic-ref", "refs/remotes/origin/HEAD", currentBase);
+    await git("update-ref", otherHead, base);
+    await git("symbolic-ref", baseAlias, currentBase);
+    await git("symbolic-ref", "refs/remotes/origin/HEAD", baseAlias);
+    await git("symbolic-ref", headAlias, `refs/heads/${branch}`);
+    await git("symbolic-ref", "HEAD", headAlias);
 
     const watchId = "git-refs";
     const workspace = fixture.client.workspace({ path: root });
@@ -624,23 +631,32 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       watches: [{ watchId, workspace: { path: root } }],
     });
     const baseDiff = () => workspace.diff.get({ mode: "base" });
-    const resync = () => observeRuntimeEvent(events, "Git reference change", (event) =>
+    const resync = (detail: string) => observeRuntimeEvent(events, detail, (event) =>
       event.type === "resync" && event.watchIds?.includes(watchId) ? event : undefined,
     );
     await expect(baseDiff()).resolves.toMatchObject({ baseline: { commit: base } });
 
     await git("update-ref", currentBase, head);
+    await resync("advance of the selected Git base");
     await expect(baseDiff()).resolves.toMatchObject({ baseline: { commit: head } });
-    await resync();
-    await git("symbolic-ref", "refs/remotes/origin/HEAD", otherBase);
-    await resync();
+    await git("symbolic-ref", baseAlias, otherBase);
+    await resync("retarget of the intermediate Git base reference");
     await expect(baseDiff()).resolves.toMatchObject({ baseline: { commit: base } });
     await git("update-ref", otherBase, head);
-    await resync();
+    await resync("advance of the newly selected Git base");
     await expect(baseDiff()).resolves.toMatchObject({ baseline: { commit: head } });
-    await git("update-ref", `refs/heads/${branch}`, base);
-    await resync();
+
+    await git("update-ref", currentBase, base);
+    await git("symbolic-ref", "refs/remotes/origin/HEAD", currentBase);
+    await resync("retarget of the default Git reference");
+    await expect(baseDiff()).resolves.toMatchObject({ baseline: { commit: base } });
+
+    await git("symbolic-ref", headAlias, otherHead);
+    await resync("retarget of the intermediate Git HEAD reference");
     await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: base } });
+    await git("update-ref", otherHead, head);
+    await resync("advance of the newly selected Git HEAD");
+    await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: head } });
   }, 30_000);
 
   it("tracks Git availability when the repository changes after subscribing", async () => {

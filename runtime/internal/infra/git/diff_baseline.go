@@ -67,8 +67,8 @@ func (w Workspace) mergeBase(ctx context.Context, dir string) (string, error) {
 const remoteDefaultRef = "refs/remotes/origin/HEAD"
 
 type defaultBranchSource struct {
-	references []string
-	tip        string
+	referenceRoots []string
+	tip            string
 }
 
 // Full refs keep Git's short-name lookup from selecting a shadowing tag or local
@@ -78,20 +78,22 @@ func (w Workspace) defaultBranch(ctx context.Context, dir string) (defaultBranch
 	if err != nil {
 		return defaultBranchSource{}, err
 	}
-	refs := []string{"refs/heads/main", "refs/heads/master"}
+	source := defaultBranchSource{referenceRoots: []string{remoteDefaultRef}}
 	if ref := strings.TrimSpace(string(out)); strings.HasPrefix(ref, "refs/remotes/") {
-		refs = []string{ref}
+		source.tip, err = w.referenceTip(ctx, dir, ref)
+		return source, err
 	}
-	for _, ref := range refs {
-		tip, err := w.referenceTip(ctx, dir, ref)
+	for _, ref := range []string{"refs/heads/main", "refs/heads/master"} {
+		source.referenceRoots = append(source.referenceRoots, ref)
+		source.tip, err = w.referenceTip(ctx, dir, ref)
 		if err != nil {
 			return defaultBranchSource{}, err
 		}
-		if tip != "" {
-			return defaultBranchSource{references: refs, tip: tip}, nil
+		if source.tip != "" {
+			break
 		}
 	}
-	return defaultBranchSource{references: refs}, nil
+	return source, nil
 }
 
 func (w Workspace) referenceTip(ctx context.Context, dir, ref string) (string, error) {

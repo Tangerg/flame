@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -245,9 +244,8 @@ func (g *gitWatch) reconcileDirectories() (bool, error) {
 	return fileobservation.ReplacePaths(g.fsw, directories)
 }
 
-// diff may replace .git/index without any semantic change; publishing that would
-// let a diff refetch wake its own watcher forever, so only HEAD and staged entries
-// are compared.
+// Comparing staged entries keeps a diff read that rewrites .git/index from
+// waking its own watcher.
 func (g *gitWatch) refreshWorkspaces() ([]string, error) {
 	var changed []string
 	var failures []error
@@ -324,7 +322,7 @@ func (w Workspace) observeComparison(lifetime context.Context, root string) (com
 		return comparisonObservation{}, err
 	}
 
-	metadata, err := w.referenceWatchDirectories(ctx, root, gitDir, commonDir, append(base.references, remoteDefaultRef, headRef))
+	metadata, err := w.referenceWatchDirectories(ctx, root, gitDir, commonDir, append(base.referenceRoots, "HEAD"))
 	if err != nil {
 		return comparisonObservation{}, err
 	}
@@ -370,16 +368,9 @@ func (w Workspace) referenceWatchDirectories(ctx context.Context, root, gitDir, 
 	var paths []string
 	switch format := strings.TrimSpace(string(storage)); format {
 	case "", "files":
-		slices.Sort(refs)
-		for _, ref := range slices.Compact(refs) {
-			if ref == "" {
-				continue
-			}
-			out, err := w.run(ctx, root, "rev-parse", "--path-format=absolute", "--git-path", ref)
-			if err != nil {
-				return nil, err
-			}
-			paths = append(paths, filepath.Dir(strings.TrimSuffix(string(out), "\n")))
+		paths, err = w.looseReferenceDirectories(ctx, root, refs)
+		if err != nil {
+			return nil, err
 		}
 	case "reftable":
 		paths = []string{
@@ -398,6 +389,29 @@ func (w Workspace) referenceWatchDirectories(ctx context.Context, root, gitDir, 
 		directories = append(directories, directory)
 	}
 	return directories, nil
+}
+
+func (w Workspace) looseReferenceDirectories(ctx context.Context, root string, refs []string) ([]string, error) {
+	var paths []string
+	observed := make(map[string]bool)
+	for _, ref := range refs {
+		for ref != "" && !observed[ref] {
+			observed[ref] = true
+			location, err := w.run(ctx, root, "rev-parse", "--path-format=absolute", "--git-path", ref)
+			if err != nil {
+				return nil, err
+			}
+			paths = append(paths, filepath.Dir(strings.TrimSuffix(string(location), "\n")))
+
+			// A link can retarget while both leaf refs remain unchanged.
+			target, err := w.runAllowingExitCode(ctx, root, 1, "symbolic-ref", "--quiet", "--no-recurse", ref)
+			if err != nil {
+				return nil, err
+			}
+			ref = strings.TrimSuffix(string(target), "\n")
+		}
+	}
+	return paths, nil
 }
 
 func (g *gitWatch) Close() error {
