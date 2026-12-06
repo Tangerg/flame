@@ -952,7 +952,15 @@ body:has([data-slot="notification-toast"])
 
 .msg-scroll-viewport {
   background: var(--app-content-surface);
-  --reading-frame-height: max(0px, calc(100cqh - 2 * var(--transcript-fade)));
+  /* Jump uses the faded edge so showing it cannot create more overflow. */
+  --transcript-end-clearance: max(
+    var(--transcript-fade),
+    calc(max(var(--control-height-md), var(--control-target-min)) - var(--layout-control-gap))
+  );
+  --reading-frame-height: max(
+    0px,
+    calc(100cqh - var(--transcript-fade) - var(--transcript-end-clearance))
+  );
   --transcript-editor-start: var(--composer-editor-start);
   /* Centered rows use the scroll content width (100%), not the full frame (100cqi). */
   --transcript-text-shift: calc(
@@ -967,7 +975,8 @@ body:has([data-slot="notification-toast"])
   --transcript-fade: 24px;
   --transcript-fade-start: 0px;
   --transcript-fade-end: 0px;
-  scroll-padding-block: var(--transcript-fade);
+  scroll-padding-block: var(--transcript-fade)
+    var(--transcript-end-clearance, var(--transcript-fade));
 }
 
 .transcript-edges[data-scroll-before] {
@@ -975,7 +984,7 @@ body:has([data-slot="notification-toast"])
 }
 
 .transcript-edges[data-scroll-after] {
-  --transcript-fade-end: var(--transcript-fade);
+  --transcript-fade-end: var(--transcript-end-clearance, var(--transcript-fade));
 }
 
 .transcript-edges:is([data-scroll-before], [data-scroll-after]) {

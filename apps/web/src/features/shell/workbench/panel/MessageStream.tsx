@@ -124,7 +124,7 @@ export function MessageStream({ rows, ctx, sessionId, hasEarlier }: Props) {
         </div>
       }
       initialEndLayoutReady={!draftLoading}
-      // Pause follow when scrolling up so the space for Jump does not pull the reader back.
+      // Keep the reader's chosen position when the latest reply grows.
       maintainScrollAtEndThreshold={0}
       onFollowChange={(list, atEnd) =>
         setReader((current) =>

@@ -18,13 +18,9 @@ const fc = stylex.create({
   },
   clippedTray: { overflow: "clip" },
   overlay: {
-    "--transcript-jump-clearance": {
-      default: `calc(var(--transcript-jump-gap) + ${layout.controlGap})`,
-      ":has([data-slot=composer-jump]:not([hidden]))":
-        `calc(max(var(--control-height-md), var(--control-target-min)) + var(--transcript-jump-gap) + ${layout.controlGap})`,
-    },
+    "--composer-transcript-gap": `calc(var(--transcript-jump-gap) + ${layout.controlGap})`,
     "--composer-available-height":
-      "calc(var(--composer-frame-height, 100cqh) - var(--transcript-jump-clearance) - max(var(--control-height-md), var(--control-target-min)) - 1rem - var(--notification-composer-clearance, 0px))",
+      "calc(var(--composer-frame-height, 100cqh) - var(--composer-transcript-gap) - max(var(--control-height-md), var(--control-target-min)) - 1rem - var(--notification-composer-clearance, 0px))",
     "--composer-floor-padding": {
       default: space.s3,
       "@container conversation (min-width: 640px)": space.s4,
@@ -38,7 +34,7 @@ const fc = stylex.create({
     // Reading can shorten the draft's scrolling area while keeping the wrapped toolbar in view.
     "--composer-draft-height-limit":
       "min(var(--composer-available-height), max(var(--composer-resting-height), var(--composer-frame-height, 100cqh) * var(--composer-height-share, 1)))",
-    marginBlockStart: "var(--transcript-jump-clearance)",
+    marginBlockStart: "var(--composer-transcript-gap)",
     pointerEvents: "none",
     position: "relative",
     flexShrink: 0,

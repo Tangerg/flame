@@ -477,9 +477,10 @@ The overview retains its scroll position while detail is open. Each narrative
 owns its scroll following independently and shares the reading-focus guard and
 latest-content control. That control returns focus to its reading region before
 scrolling, so a hidden floating action never keeps keyboard focus.
-In the main conversation, scrolling up pauses follow and gives the floating
-control room above the composer. The latest reply restores the regular gap.
-If scrolling hides the focused control, focus returns to the reading region.
+In the main conversation, scrolling up pauses follow. The floating control uses
+the faded edge above the composer. Its appearance keeps the reading viewport
+and composer gap steady. If the focused control hides, focus returns to the
+reading region.
 
 Copy stays on every settled message while a later turn runs, revealed by hover,
 focus or touch; edit and regenerate wait for the run to settle. Copy is one
