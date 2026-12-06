@@ -1082,6 +1082,10 @@ Recorded-content and Markdown grammar remain local renderer responsibilities.
 Hover icon changes use a short opacity crossfade; they do not blur or shrink
 on routine pointer movement. Reduced motion removes control and overlay movement.
 
+Known gaps in a rendered workspace diff use a compact, localized count on the
+code surface. The source gutter gives the original line numbers. The patch
+copy action carries the raw Git headers.
+
 Shared field, menu, card, and choice surfaces are authored in `@flame/ui`; host
 atoms consume those skins instead of restating colors, radii, and edges. The
 visual-style owner supplies semantic `layout-*` tokens for page measure, gutters,

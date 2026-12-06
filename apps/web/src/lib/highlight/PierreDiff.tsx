@@ -36,6 +36,17 @@ const appearance = `${PIERRE_APPEARANCE}
   --diffs-addition-base: var(--color-success);
   --diffs-deletion-base: var(--color-negative);
   --diffs-modified-base: var(--color-info);
+  --diffs-bg-separator-override: var(--diffs-bg);
+}
+[data-separator=line-info-basic] {
+  block-size: 1lh;
+}
+[data-gutter] [data-separator=line-info-basic] [data-separator-wrapper] {
+  inset-inline: 100% auto;
+  inline-size: max-content;
+}
+[data-separator=line-info-basic] [data-separator-content] {
+  color: var(--color-text-muted);
 }`;
 
 interface PresentedDiff {
@@ -186,7 +197,7 @@ export function PierreDiff({ patch, layout, label, wrapped = false }: DiffSource
       diffStyle: layout,
       overflow: wrapped ? "wrap" : "scroll",
       disableFileHeader: true,
-      hunkSeparators: "metadata",
+      hunkSeparators: "line-info-basic",
       parseDiffOptions: { disableLineMatching: true },
       unsafeCSS: appearance,
       onPostRender: rendered,
