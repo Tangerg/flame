@@ -12,6 +12,8 @@ const PUBLISHED_EFFORT_LABEL: Readonly<Record<string, MessageKey>> = {
 // Levels are provider-owned strings; a level outside the common vocabulary is
 // shown exactly as the model publishes it rather than guessed at.
 export function reasoningEffortLabel(effort: string, t: Translate): string {
-  const key = PUBLISHED_EFFORT_LABEL[effort];
+  const key = Object.hasOwn(PUBLISHED_EFFORT_LABEL, effort)
+    ? PUBLISHED_EFFORT_LABEL[effort]
+    : undefined;
   return key === undefined ? effort : t(key);
 }

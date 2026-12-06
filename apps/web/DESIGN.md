@@ -656,6 +656,9 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   inset when filtering. Search matches words in any order across model names,
   IDs, and providers, and puts an exact model name or ID before partial matches.
   The current model has a check and is identified to assistive technology.
+  One line below the results shows the context size and input types of the
+  highlighted model, or the current model before navigation. The same line
+  updates for pointer and keyboard navigation.
   Provider settings and catalog refresh keep their places in the picker while
   filtering. Clearing a query is an action on the search field. The provider
   settings page uses the same names as the picker and shows credential
@@ -671,9 +674,9 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   caret-anchored suggestions as typing `@`. Undo starts with the loaded draft,
   including an empty draft.
   With images in the draft, a model that cannot read them says so on its
-  picker row; its other capabilities stay in the row's hint. Each image's view and
-  remove actions name that image. In a narrow composer, configuration controls
-  wrap in reading order, giving the model name its preferred width first.
+  picker row. The row's hint includes the full capability details. Each image's
+  view and remove actions name that image. In a narrow composer, configuration
+  controls wrap in reading order, giving the model name its preferred width first.
   Reasoning and ordinary approval use one icon target each. Long model names
   can use multiple lines and high-risk approval stays explicit. The send action
   stays beside the last configuration row.
