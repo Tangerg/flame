@@ -997,6 +997,41 @@ body:has([data-slot="notification-toast"])
   );
 }
 
+[data-slot="reading-list"]:has(> .transcript-edges) {
+  position: relative;
+}
+
+[data-slot="reading-list"]:has(> .transcript-edges) > .transcript-edges:focus-visible,
+.agent-dock-row
+  :is(
+    .agent-conversation-pane,
+    .agent-context-dock,
+    [data-slot="workspace-view-body"]
+  )[data-focus-inset]:focus-visible {
+  outline: none;
+}
+
+/* Draw on the surface so a scrolling mask or the Dock header cannot clip the cue. */
+[data-slot="reading-list"]:has(> .transcript-edges:focus-visible)::after,
+.agent-dock-row
+  :is(.agent-conversation-pane, .agent-context-dock):focus-visible
+  > .agent-workspace-surface::after,
+.agent-dock-row
+  .agent-workspace-surface:has([data-slot="workspace-view-body"]:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(var(--spacing) * 4);
+  inset-inline-start: calc(var(--spacing) * 1.5);
+  block-size: var(--control-height-sm);
+  border-inline-start: 2px solid var(--color-control-edge);
+  border-radius: var(--shape-pill);
+  pointer-events: none;
+
+  @media (forced-colors: active) {
+    border-inline-start-color: Highlight;
+  }
+}
+
 .agent-composer-glass {
   --composer-ring: color-mix(in oklab, var(--color-text) 14%, transparent);
   background: var(--app-composer-surface);
