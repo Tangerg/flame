@@ -11,8 +11,9 @@ import {
   type TranscriptRailInput,
   type TranscriptRailMessage,
 } from "@flame/component-sdk";
-import { Button, formatClock, RichTooltip, RovingToolbar } from "@flame/ui";
-import { color, fontSize, leading, space } from "@flame/ui/tokens.stylex";
+import { Check, List } from "@flame/icons/react";
+import { Button, DropdownMenu, Icon } from "@flame/ui";
+import { space } from "@flame/ui/tokens.stylex";
 import { en } from "./locales/en";
 import { de } from "./locales/de";
 import { es } from "./locales/es";
@@ -24,80 +25,28 @@ import { zhTW } from "./locales/zh-TW";
 
 const catalogs = { en, de, es, fr, ja, ko, zh, "zh-TW": zhTW };
 const styles = {
-  rail: {
-    display: "flex",
-    height: "100%",
-    width: "fit-content",
-    flexDirection: "column",
-    alignItems: "flex-start",
-    justifyContent: "safe center",
-    overflowX: "hidden",
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-    scrollbarWidth: "thin",
-    paddingBlock: space.s6,
-    paddingInlineStart: space.s6,
+  trigger: {
+    alignSelf: "flex-end",
+    marginBlockStart: space.s4,
+    marginInlineEnd: space.s2,
+    pointerEvents: "auto",
   },
-  bar: {
-    borderRadius: "999px",
-    width: space.s2_5,
-    height: space.s0_5,
-    backgroundColor: color.fgFaint,
+  menu: {
+    width: "min(22rem, var(--available-width))",
   },
-  currentBar: {
-    width: space.s4,
-    height: space.s1,
-    backgroundColor: color.fg,
-  },
-  preview: {
-    display: "flex",
-    flexDirection: "column",
-    gap: space.s1_5,
-    width: "248px",
-    textAlign: "start",
-  },
-  question: {
-    display: "-webkit-box",
-    WebkitBoxOrient: "vertical",
-    WebkitLineClamp: 1,
+  label: {
+    minWidth: 0,
     overflow: "hidden",
-    color: color.fg,
-    fontSize: fontSize.uiMd,
-    fontWeight: 500,
-    lineHeight: leading.snug,
-  },
-  answer: {
-    display: "-webkit-box",
-    WebkitBoxOrient: "vertical",
-    WebkitLineClamp: 3,
-    overflow: "hidden",
-    color: color.fgMuted,
-    fontSize: fontSize.uiSm,
-    lineHeight: leading.body,
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
   },
 } satisfies Record<string, CSSProperties>;
 
 const READING_LINE = 0.35;
 const SCROLL_EDGE_TOLERANCE = 1;
-const LABEL_PREVIEW_LENGTH = 80;
 
-type Turn = { start: TranscriptRailMessage; answer?: TranscriptRailMessage };
-
-function conversationTurns(messages: readonly TranscriptRailMessage[]): Turn[] {
-  const turns: Turn[] = [];
-  for (const message of messages) {
-    const latest = turns.at(-1);
-    if (message.role === "user" || !latest) {
-      turns.push({ start: message });
-    } else if (message.role === "assistant" && !latest.answer) {
-      latest.answer = message;
-    }
-  }
-  return turns;
-}
-
-function previewText(message: TranscriptRailMessage | undefined): string {
-  for (const block of message?.text ?? []) {
+function previewText(message: TranscriptRailMessage): string {
+  for (const block of message.text) {
     const text = block
       .replace(/```[\s\S]*?```/g, " ")
       .replace(/\s+/g, " ")
@@ -164,82 +113,63 @@ function TurnRail({
   transcript: TranscriptRailInput;
   locale: string;
 }) {
-  const { messages, navigation, userLabel } = transcript;
+  const { messages, navigation } = transcript;
   const t = useTranslator(catalogs, locale);
-  const railRef = useRef<HTMLDivElement>(null);
-  const currentMarker = useRef<HTMLButtonElement>(null);
-  const turns = useMemo(() => conversationTurns(messages), [messages]);
+  const currentItem = useRef<HTMLElement>(null);
+  const turns = useMemo(
+    () =>
+      messages
+        .filter((message, index) => index === 0 || message.role === "user")
+        .map((message, index) => ({
+          id: message.id,
+          label: previewText(message) || t("message", { position: index + 1 }),
+        })),
+    [messages, t],
+  );
   const current = useCurrentTurn(
     navigation,
-    turns.map(({ start }) => start.id).join("\n"),
+    turns.map(({ id }) => id).join("\n"),
   );
-
-  useEffect(() => {
-    const rail = railRef.current;
-    const marker = currentMarker.current;
-    if (!rail || !marker || rail.matches(":hover, :focus-within")) return;
-    const visible = rail.getBoundingClientRect();
-    const item = marker.getBoundingClientRect();
-    if (item.top < visible.top) rail.scrollTop += item.top - visible.top;
-    if (item.bottom > visible.bottom)
-      rail.scrollTop += item.bottom - visible.bottom;
-  }, [current]);
 
   if (turns.length < 2) return null;
 
   return (
-    <RovingToolbar.Root
-      ref={railRef}
-      orientation="vertical"
-      aria-label={t("title")}
-      style={styles.rail}
+    <DropdownMenu.Root
+      onOpenChangeComplete={(open) => {
+        const item = currentItem.current;
+        if (!open || !item) return;
+        // Keep the keyboard's focused row visible when the menu opens from the keyboard.
+        if (item.parentElement?.querySelector('[role="menuitem"]:focus'))
+          return;
+        item.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }}
     >
-      {turns.map(({ start, answer }, index) => {
-        const active = start.id === current;
-        const stamp = formatClock(locale, start.createdAt);
-        const position = `${userLabel} ${index + 1}/${turns.length}${stamp ? ` · ${stamp}` : ""}`;
-        const question = previewText(start);
-        const snippet = [...question]
-          .slice(0, LABEL_PREVIEW_LENGTH)
-          .join("")
-          .trimEnd();
-        const label = snippet
-          ? `${snippet}${snippet.length < question.length ? "…" : ""} · ${position}`
-          : position;
-        const reply = previewText(answer);
-        return (
-          <RichTooltip
-            key={start.id}
-            side="right"
-            sideOffset={12}
-            trigger={
-              <RovingToolbar.Button
-                ref={active ? currentMarker : undefined}
-                render={<Button variant="ghost" size="icon-sm" />}
-                type="button"
-                data-focus-inset=""
-                aria-current={active ? "location" : undefined}
-                aria-label={label}
-                onClick={() => navigation.reveal(start.id)}
-              >
-                <span
-                  aria-hidden
-                  style={
-                    active
-                      ? { ...styles.bar, ...styles.currentBar }
-                      : styles.bar
-                  }
-                />
-              </RovingToolbar.Button>
-            }
-          >
-            <div style={styles.preview}>
-              <span style={styles.question}>{question || userLabel}</span>
-              {reply && <span style={styles.answer}>{reply}</span>}
-            </div>
-          </RichTooltip>
-        );
-      })}
-    </RovingToolbar.Root>
+      <DropdownMenu.Trigger
+        render={<Button variant="ghost" size="sm" style={styles.trigger} />}
+      >
+        <Icon glyph={List} size="sm" />
+        <span style={styles.label}>{t("title")}</span>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="start" sideOffset={6} style={styles.menu}>
+        {turns.map(({ id, label }) => {
+          const active = id === current;
+          return (
+            <DropdownMenu.Item
+              key={id}
+              ref={active ? currentItem : undefined}
+              aria-current={active ? "location" : undefined}
+              label={label}
+              layout="pickPlain"
+              onClick={() => navigation.reveal(id)}
+            >
+              <span dir="auto" style={styles.label}>
+                {label}
+              </span>
+              {active && <Icon glyph={Check} size="xs" />}
+            </DropdownMenu.Item>
+          );
+        })}
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
   );
 }

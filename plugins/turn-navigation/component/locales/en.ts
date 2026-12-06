@@ -1,3 +1,4 @@
 export const en = {
-  title: "Your questions",
+  title: "Jump to message",
+  message: "Message {{position}}",
 } as const;

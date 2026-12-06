@@ -1,3 +1,4 @@
 export const ja = {
-  title: "あなたの質問",
+  title: "メッセージへ移動",
+  message: "メッセージ {{position}}",
 } as const;

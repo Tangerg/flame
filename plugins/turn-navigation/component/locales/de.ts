@@ -1,3 +1,4 @@
 export const de = {
-  title: "Deine Fragen",
+  title: "Nachricht anspringen",
+  message: "Nachricht {{position}}",
 } as const;

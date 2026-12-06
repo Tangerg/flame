@@ -1,3 +1,4 @@
 export const es = {
-  title: "Tus preguntas",
+  title: "Ir a un mensaje",
+  message: "Mensaje {{position}}",
 } as const;

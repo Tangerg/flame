@@ -1,9 +1,7 @@
 # Turn navigation
 
-`flame.turn-navigation` previews turns and jumps to their starting messages.
-The installed component groups the captured text and derives its navigation
-marks from the current transcript layout. At the transcript edges the current
-mark identifies the first or latest turn. The markers use shared button targets
-and name their prompts so they can be identified before jumping. The Host owns
-the active transcript and applies each jump to the rendered Session that
-supplied the input.
+`flame.turn-navigation` lists the starting messages of the turns in the
+transcript. The menu labels each turn with its opening text and marks the
+current reading position. At the edges, the mark identifies the first or
+latest turn. The Host applies each jump to the rendered Session that supplied
+the input.
