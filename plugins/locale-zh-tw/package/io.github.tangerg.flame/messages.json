@@ -841,6 +841,8 @@
   "message.mermaid.zoomOut": "縮小圖表",
   "file.range": "第 {{start}}–{{end}} 行，共 {{total}} 行",
   "file.range.single": "第 {{line}} 行，共 {{total}} 行",
+  "file.range.noTotal": "第 {{start}}–{{end}} 行",
+  "file.range.single.noTotal": "第 {{line}} 行",
   "file.copyPath": "複製路徑",
   "file.reveal": "在 Finder 中顯示",
   "file.openFailed": "無法開啟 {{path}}。請再試一次。",

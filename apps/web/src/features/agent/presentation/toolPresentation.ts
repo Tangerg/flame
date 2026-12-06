@@ -1,7 +1,7 @@
 import { parseJSON } from "@frame/sdk/json";
 import { type Translate } from "@/lib/i18n/index";
 import { type ToolCall } from "@/features/agent/public/sessionView";
-import { fmtDuration } from "@/lib/format";
+import { fileRangeText, fmtDuration } from "@/lib/format";
 import { toolVerbId } from "@/features/agent/domain/toolFamilies";
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
 import { type BuiltinToolName } from "@/foundation/protocolValues.generated";
@@ -76,9 +76,16 @@ export function toolMetaItems(t: Translate, tool: ToolCall): ToolMetaItem[] {
     items.push({ id: "hits", label: t("tool.meta.matches", { count: tool.hits }), tone: "muted" });
   }
   if (tool.range != null) {
-    items.push({ id: "range", label: `L${tool.range.start}-${tool.range.end}`, tone: "muted" });
-  }
-  if (tool.lines != null) {
+    items.push({
+      id: "range",
+      label: fileRangeText(t, {
+        startLine: tool.range.start,
+        endLine: tool.range.end,
+        totalLines: tool.lines ?? undefined,
+      }),
+      tone: "muted",
+    });
+  } else if (tool.lines != null) {
     items.push({ id: "lines", label: t("tool.meta.lines", { count: tool.lines }), tone: "muted" });
   }
   if (tool.exitCode != null && tool.exitCode !== 0) {

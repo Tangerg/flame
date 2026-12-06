@@ -41,3 +41,17 @@ export function durationText(t: Translate, start: number, end: number | null): s
   if (end === null) return "—";
   return clockText(t, Math.round((end - start) / 1000));
 }
+
+export function fileRangeText(
+  t: Translate,
+  { startLine, endLine, totalLines }: { startLine: number; endLine: number; totalLines?: number },
+): string {
+  if (startLine === endLine) {
+    return totalLines === undefined
+      ? t("file.range.single.noTotal", { line: startLine })
+      : t("file.range.single", { line: startLine, total: totalLines });
+  }
+  return totalLines === undefined
+    ? t("file.range.noTotal", { start: startLine, end: endLine })
+    : t("file.range", { start: startLine, end: endLine, total: totalLines });
+}

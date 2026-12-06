@@ -35,7 +35,11 @@ export function toolCardModel(t: Translate, tool: ToolCall): ToolCardModel {
 }
 
 export function headlineToolMetaItem(items: readonly ToolMetaItem[]): ToolMetaItem | undefined {
-  return items.find((item) => item.tone === "negative") ?? items[items.length - 1];
+  return (
+    items.find((item) => item.tone === "negative") ??
+    items.find((item) => item.id === "range") ??
+    items[items.length - 1]
+  );
 }
 
 export function toolCardActions(

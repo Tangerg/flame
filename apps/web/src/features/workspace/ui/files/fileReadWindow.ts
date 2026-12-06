@@ -8,7 +8,7 @@ import {
   type RefObject,
   type UIEvent,
 } from "react";
-import { useT, type Translate } from "@/lib/i18n/index";
+import { type Translate } from "@/lib/i18n/index";
 import {
   isWorkspaceResolving,
   resolvedWorkspaceCwd,
@@ -318,15 +318,4 @@ function openingError(t: Translate, rejectedLine: boolean, line: number) {
         retryLabel: t("file.openFromStart"),
       }
     : { title: t("file.error.title"), sub: t("file.error.sub") };
-}
-
-// A whole file's length is already in its gutter; only a partial read needs its range named.
-export function fileRangeSummary(
-  t: ReturnType<typeof useT>,
-  data: { startLine: number; endLine: number; totalLines: number },
-): string {
-  if (data.startLine === data.endLine) {
-    return t("file.range.single", { line: data.startLine, total: data.totalLines });
-  }
-  return t("file.range", { start: data.startLine, end: data.endLine, total: data.totalLines });
 }

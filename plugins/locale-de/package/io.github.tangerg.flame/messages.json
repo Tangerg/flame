@@ -865,6 +865,8 @@
   "message.mermaid.zoomOut": "Diagramm verkleinern",
   "file.range": "Zeilen {{start}}–{{end}} von {{total}}",
   "file.range.single": "Zeile {{line}} von {{total}}",
+  "file.range.noTotal": "Zeilen {{start}}–{{end}}",
+  "file.range.single.noTotal": "Zeile {{line}}",
   "file.copyPath": "Pfad kopieren",
   "file.reveal": "Im Finder zeigen",
   "file.openFailed": "{{path}} konnte nicht geöffnet werden. Versuche es erneut.",

@@ -11,6 +11,7 @@ import {
 } from "react";
 import { fileExtension, splitFilePath } from "@/lib/path";
 import { fileKind } from "@/lib/fileKind";
+import { fileRangeText } from "@/lib/format";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { WORKSPACE_FILE_RENDERER } from "@/features/workspace/public/views";
 import { DataError, DataView, SkeletonList } from "@/ui/index";
@@ -51,11 +52,7 @@ import {
   useFileReaderInput,
   useRetiringControlFocus,
 } from "@/features/workspace/ui/files/FileReader";
-import {
-  describeFileRead,
-  fileRangeSummary,
-  useFileReadWindow,
-} from "@/features/workspace/ui/files/fileReadWindow";
+import { describeFileRead, useFileReadWindow } from "@/features/workspace/ui/files/fileReadWindow";
 
 const styles = stylex.create({
   directory: { display: "block", overflowWrap: "anywhere" },
@@ -474,7 +471,7 @@ export function FilePreview({
       }
       sub={fileSubline({
         directory,
-        range: readable && (moreBefore || moreAfter) ? fileRangeSummary(t, data) : undefined,
+        range: readable && (moreBefore || moreAfter) ? fileRangeText(t, data) : undefined,
         statusLabel,
         rejectedJump,
       })}
