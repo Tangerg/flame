@@ -4,8 +4,10 @@ export const ja: Record<string, string> = {
   "search.truncated": "記録された {{total}} 件中 {{shown}} 件",
   "output.byteRange": "バイト範囲 [{{start}}, {{end}})",
   "output.shell": "シェル {{id}}",
-  "output.incomplete":
-    "出力の記録に失敗しました。保持されたバイトは不完全です。",
+  "output.details": "出力の詳細",
+  "output.partial": "出力の途中から表示",
+  "output.running": "記録時にコマンドは実行中でした",
+  "output.incomplete": "出力の記録が不完全です。",
   "find.open": "検索",
   "find.clear": "検索をクリア",
   "find.close": "検索を閉じる",

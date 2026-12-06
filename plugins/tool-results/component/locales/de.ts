@@ -4,8 +4,10 @@ export const de: Record<string, string> = {
   "search.truncated": "{{shown}} von {{total}} erfassten Treffern",
   "output.byteRange": "Bytebereich [{{start}}, {{end}})",
   "output.shell": "Shell {{id}}",
-  "output.incomplete":
-    "Ausgabeaufzeichnung fehlgeschlagen; die erhaltenen Bytes sind unvollständig.",
+  "output.details": "Ausgabedetails",
+  "output.partial": "Späterer Ausschnitt der Ausgabe",
+  "output.running": "Der Befehl lief bei der Aufzeichnung noch",
+  "output.incomplete": "Die Ausgabe wurde unvollständig aufgezeichnet.",
   "find.open": "Suchen",
   "find.clear": "Suche löschen",
   "find.close": "Suche schließen",

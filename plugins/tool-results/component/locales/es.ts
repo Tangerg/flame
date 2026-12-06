@@ -4,8 +4,10 @@ export const es: Record<string, string> = {
   "search.truncated": "{{shown}} de {{total}} coincidencias registradas",
   "output.byteRange": "Intervalo de bytes [{{start}}, {{end}})",
   "output.shell": "Shell {{id}}",
-  "output.incomplete":
-    "Falló el registro de salida; los bytes conservados están incompletos.",
+  "output.details": "Detalles de la salida",
+  "output.partial": "Fragmento posterior de la salida",
+  "output.running": "El comando seguía en ejecución al capturar la salida",
+  "output.incomplete": "El registro de la salida está incompleto.",
   "find.open": "Buscar",
   "find.clear": "Borrar búsqueda",
   "find.close": "Cerrar búsqueda",

@@ -4,8 +4,10 @@ export const fr: Record<string, string> = {
   "search.truncated": "{{shown}} sur {{total}} résultats enregistrés",
   "output.byteRange": "Plage d’octets [{{start}}, {{end}})",
   "output.shell": "Shell {{id}}",
-  "output.incomplete":
-    "L’enregistrement de la sortie a échoué ; les octets conservés sont incomplets.",
+  "output.details": "Détails de la sortie",
+  "output.partial": "Extrait situé plus loin dans la sortie",
+  "output.running": "La commande était en cours lors de la capture",
+  "output.incomplete": "L’enregistrement de la sortie est incomplet.",
   "find.open": "Rechercher",
   "find.clear": "Effacer la recherche",
   "find.close": "Fermer la recherche",

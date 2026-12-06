@@ -23,8 +23,9 @@ projection containing the original call/Run IDs, arguments, result, status, rang
 errors. This data does not follow navigation or reread a historical producer. File
 navigation, copy, approvals and explicit mutation actions retain their existing owners.
 
-Shell captures keep their original process handle, byte range, completion status,
-continuation and recording-failure metadata beside the exact output page. The
+Shell captures show the exact output page. Its details action reveals the
+original process handle, byte range and recorded status. The reader displays
+running, partial and incomplete capture notices when applicable. The
 renderer never reads the process or joins pages. Local output expansion reveals
 only that captured page. An explicitly empty output shows a localized empty
 state without a blank code reader or empty Copy action; captured whitespace and

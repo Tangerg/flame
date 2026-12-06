@@ -1,7 +1,7 @@
 import * as token from "@flame/ui/tokens.stylex";
 import { useMemo } from "react";
 import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
-import { Metadata, RecordMeta } from "@flame/ui";
+import { Metadata } from "@flame/ui";
 import { RecordedOutput } from "./recorded-output";
 import { RecordedRows } from "./recorded-rows";
 import { resultContent, text } from "./result-content";
@@ -81,28 +81,7 @@ export function RecordedResult({ context, locale }: PluginComponentProps) {
       </table>
     );
   if (content.kind === "output")
-    return (
-      <>
-        {tool?.outputPage && (
-          <RecordMeta>
-            {t("output.byteRange", {
-              start: String(tool.outputPage.offset),
-              end: String(tool.outputPage.nextOffset),
-            })}
-            {tool.outputPage.shellId &&
-              ` · ${t("output.shell", { id: tool.outputPage.shellId })}`}
-            {tool.outputPage.status && ` · ${tool.outputPage.status}`}
-            {tool.outputPage.hasMore && ` · ${t("result.morePages")}`}
-            {tool.outputPage.dropped && ` · ${t("output.incomplete")}`}
-          </RecordMeta>
-        )}
-        {content.text === "" ? (
-          <Metadata>{t("output.empty")}</Metadata>
-        ) : (
-          <RecordedOutput text={content.text} t={t} />
-        )}
-      </>
-    );
+    return <RecordedOutput text={content.text} page={tool?.outputPage} t={t} />;
   return (
     <RecordedRows
       label={content.label}

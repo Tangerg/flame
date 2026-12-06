@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type Dispatch,
+  type ReactNode,
   type RefObject,
   type SetStateAction,
 } from "react";
@@ -17,6 +18,8 @@ import {
   CodeCaption,
   CodeFrame,
   IconButton,
+  Metadata,
+  Popover,
   copyReaderSelection,
   isImeKey,
   markReaderSource,
@@ -29,7 +32,7 @@ import {
   trackHorizontalScroll,
   useCodeWrap,
 } from "@flame/ui";
-import type { Translate } from "@flame/component-sdk";
+import type { CapturedToolResult, Translate } from "@flame/component-sdk";
 import { ansiLineStyles, ansiText, renderAnsi } from "./ansi";
 import {
   containsQuery,
@@ -180,7 +183,55 @@ function OutputCaptionActions({
   );
 }
 
-export function RecordedOutput({ text, t }: { text: string; t: Translate }) {
+type OutputPage = NonNullable<CapturedToolResult["outputPage"]>;
+
+function OutputPageDetails({ page, t }: { page: OutputPage; t: Translate }) {
+  const label = t("output.details");
+  return (
+    <Popover.Root>
+      <Popover.Trigger render={<Button variant="ghost" size="xs">{label}</Button>} />
+      <Popover.Content aria-label={label} side="top" align="end" sideOffset={4}>
+        <div style={{ display: "grid", gap: token.space.s1, padding: token.space.s2 }}>
+          <Metadata>
+            {t("output.byteRange", {
+              start: String(page.offset),
+              end: String(page.nextOffset),
+            })}
+          </Metadata>
+          {page.shellId && <Metadata>{t("output.shell", { id: page.shellId })}</Metadata>}
+          {page.status && <Metadata>{page.status}</Metadata>}
+        </div>
+      </Popover.Content>
+    </Popover.Root>
+  );
+}
+
+export function RecordedOutput({ text, page, t }: { text: string; page?: OutputPage; t: Translate }) {
+  const details = page && <OutputPageDetails page={page} t={t} />;
+  const notices = [];
+  if (page?.hasMore) notices.push(t("result.morePages"));
+  else if (page && page.offset > 0) notices.push(t("output.partial"));
+  if (page?.dropped) notices.push(t("output.incomplete"));
+  if (page?.status === "still running") notices.push(t("output.running"));
+
+  return (
+    <>
+      {notices.length > 0 && (
+        <Metadata style={{ marginBlockEnd: token.space.s1_5 }}>{notices.join(" · ")}</Metadata>
+      )}
+      {text === "" ? (
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: token.space.s1_5 }}>
+          <Metadata>{t("output.empty")}</Metadata>
+          {details}
+        </div>
+      ) : (
+        <OutputReader text={text} details={details} t={t} />
+      )}
+    </>
+  );
+}
+
+function OutputReader({ text, details, t }: { text: string; details?: ReactNode; t: Translate }) {
   const wrapped = useCodeWrap();
   const lines = useMemo(() => text.replace(/\n$/, "").split("\n"), [text]);
   const lineIndices = useMemo(
@@ -278,6 +329,7 @@ export function RecordedOutput({ text, t }: { text: string; t: Translate }) {
         code={source}
         labels={resultActions(t, t("output.copy"))}
       >
+        {details}
         <OutputCaptionActions
           t={t}
           view={view}

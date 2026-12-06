@@ -4,8 +4,10 @@ export const ko: Record<string, string> = {
   "search.truncated": "기록된 {{total}}개 중 {{shown}}개 일치",
   "output.byteRange": "바이트 범위 [{{start}}, {{end}})",
   "output.shell": "셸 {{id}}",
-  "output.incomplete":
-    "출력 기록에 실패했습니다. 보관된 바이트는 불완전합니다.",
+  "output.details": "출력 세부 정보",
+  "output.partial": "출력의 뒷부분",
+  "output.running": "기록할 때 명령이 실행 중이었습니다",
+  "output.incomplete": "출력 기록이 불완전합니다.",
   "find.open": "찾기",
   "find.clear": "검색 지우기",
   "find.close": "찾기 닫기",
