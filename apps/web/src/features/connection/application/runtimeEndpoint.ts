@@ -48,8 +48,10 @@ export function createRuntimeEndpoint(
   configuration: RuntimeEndpointConfiguration,
   trusted?: TrustedRuntimeConfiguration,
 ) {
+  const endpointInput = (input: string) => input.trim() || configuration.defaultTarget().endpoint;
+
   function validatedTarget(input: string, localToken?: string): RuntimeEndpointTarget | Rejected {
-    const trimmed = input.trim() || configuration.defaultTarget().endpoint;
+    const trimmed = endpointInput(input);
     if (localToken !== undefined && !TokenSchema.safeParse(localToken.trim()).success) {
       return { kind: "rejected", input, reason: "invalid_token" };
     }
@@ -172,6 +174,8 @@ export function createRuntimeEndpoint(
 
   return {
     currentRuntimeEndpoint: () => configuration.read().endpoint,
+    matchesCurrentRuntimeEndpoint: (input: string) =>
+      normalizeRuntimeEndpoint(endpointInput(input)) === configuration.read().endpoint,
     hasRuntimeAccessToken: () => Boolean(configuration.read().localToken),
     defaultRuntimeEndpoint: () => configuration.defaultTarget().endpoint,
     usesDefaultRuntimeConnection: () => configuration.usesHostCredential(),

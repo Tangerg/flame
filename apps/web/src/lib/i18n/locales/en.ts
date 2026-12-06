@@ -523,6 +523,8 @@ export const en = {
   "settings.connection.status.unavailable": "Unavailable",
   "settings.connection.status.timeout": "The Runtime didn’t respond in time.",
   "settings.connection.status.refresh": "Refresh",
+  "settings.connection.status.address": "Current address",
+  "settings.connection.status.details": "Connection details",
   "settings.connection.status.server": "Server",
   "settings.connection.status.protocol": "Protocol",
   "settings.connection.status.checks": "Checks",

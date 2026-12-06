@@ -329,8 +329,10 @@ limits the editor measure so labels, fields and actions stay close on wide
 windows. Search results lead with the matched setting, show its location at the
 trailing edge, and mark the opened result. An exact page name stays available
 alongside matching controls. Appearance keeps each font picker next to its size,
-with language in the same text section. Connection puts observed Runtime status
-above its endpoint fields.
+with language in the same text section. Connection shows the active Runtime
+address with its observed status above the editable endpoint. Server and protocol
+details open on demand, while failures stay visible. The token field describes
+the stored credential only when the draft resolves to its current address.
 Remote registration uses those same fields and groups its name and known ID
 beneath them. Refused edits keep their input and focus the field that needs
 correction if the person is still at the submission. Installed plugin rows keep

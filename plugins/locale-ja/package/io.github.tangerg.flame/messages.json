@@ -458,6 +458,8 @@
   "settings.connection.status.unavailable": "接続不可",
   "settings.connection.status.timeout": "Runtime が時間内に応答しませんでした。",
   "settings.connection.status.refresh": "更新",
+  "settings.connection.status.address": "現在のアドレス",
+  "settings.connection.status.details": "接続の詳細",
   "settings.connection.status.server": "サーバー",
   "settings.connection.status.protocol": "プロトコル",
   "settings.connection.status.checks": "異常な検査",

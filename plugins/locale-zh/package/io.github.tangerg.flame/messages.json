@@ -497,6 +497,8 @@
   "settings.connection.status.unavailable": "无法连接",
   "settings.connection.status.timeout": "Runtime 未能及时响应。",
   "settings.connection.status.refresh": "刷新",
+  "settings.connection.status.address": "当前地址",
+  "settings.connection.status.details": "连接详情",
   "settings.connection.status.server": "服务",
   "settings.connection.status.protocol": "协议",
   "settings.connection.status.checks": "异常检查",

@@ -466,6 +466,8 @@
   "settings.connection.status.unavailable": "無法連線",
   "settings.connection.status.timeout": "Runtime 未能及時回應。",
   "settings.connection.status.refresh": "重新整理",
+  "settings.connection.status.address": "目前位址",
+  "settings.connection.status.details": "連線詳細資料",
   "settings.connection.status.server": "服務",
   "settings.connection.status.protocol": "協定",
   "settings.connection.status.checks": "異常檢查",

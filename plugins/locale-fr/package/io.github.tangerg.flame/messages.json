@@ -476,6 +476,8 @@
   "settings.connection.status.unavailable": "Indisponible",
   "settings.connection.status.timeout": "Le Runtime n’a pas répondu à temps.",
   "settings.connection.status.refresh": "Actualiser",
+  "settings.connection.status.address": "Adresse actuelle",
+  "settings.connection.status.details": "Détails de la connexion",
   "settings.connection.status.server": "Serveur",
   "settings.connection.status.protocol": "Protocole",
   "settings.connection.status.checks": "Vérifications",
