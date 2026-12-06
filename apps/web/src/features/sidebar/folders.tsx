@@ -1,10 +1,9 @@
-import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { DataView } from "@/ui/index";
-import { SectionLabel } from "@/ui/index";
-import { IconButton, vocab } from "@flame/ui";
-import { AGENT_WORK_INDEX_EMPTY_INSET, AgentWorkIndexGroupList } from "@/ui/agent/index";
+import { vocab } from "@flame/ui";
+import { AgentWorkIndexGroupList } from "@/ui/agent/index";
+import { CollectionHeader } from "@/features/sidebar/ui/CollectionHeader";
 import { FolderRow } from "@/features/sidebar/ui/FolderRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
 import { useT } from "@/lib/i18n/index";
@@ -17,9 +16,6 @@ import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { workGroupHasRunning, workGroupWaitingCount } from "@/features/navigation/public/workIndex";
 import { definePlugin } from "@/extensions/definePlugin";
 import { space } from "@flame/ui/tokens.stylex";
-const pj = stylex.create({
-  label: { paddingLeft: space.s2, paddingRight: space.s1, paddingTop: 0, paddingBottom: space.s2 },
-});
 
 function FolderGroupNode({
   group,
@@ -78,21 +74,13 @@ function FoldersSection() {
 
   return (
     <>
-      <SectionLabel
-        className={stylex.props(pj.label).className}
-        trailing={
-          <IconButton
-            icon={iconGlyph("plus")}
-            size="xs"
-            quiet
-            aria-label={t("workIndex.action.addFolder")}
-            disabled={!actions.canCreateSessionInFolder}
-            onClick={actions.chooseSessionFolder}
-          />
-        }
-      >
-        {t("workIndex.section.folders")}
-      </SectionLabel>
+      <CollectionHeader
+        title={t("workIndex.section.folders")}
+        actionLabel={t("workIndex.action.addFolder")}
+        empty={workIndex.groups?.length === 0}
+        disabled={!actions.canCreateSessionInFolder}
+        onAction={actions.chooseSessionFolder}
+      />
       {showRead && (
         <DataView
           items={workIndex.groups}
@@ -102,23 +90,12 @@ function FoldersSection() {
           skeletonCount={3}
           skeletonVariant="compact"
           loadingLabel={t("common.loading")}
-          // Once work lives in Projects, an empty folder list is expected, not a prompt.
-          empty={
-            workIndex.projects?.length
-              ? undefined
-              : {
-                  title: t("folders.empty.title"),
-                  size: "compact",
-                  align: "start",
-                  style: AGENT_WORK_INDEX_EMPTY_INSET,
-                }
-          }
           error={{
             title: t("folders.error.title"),
             sub: t("folders.error.sub"),
             size: "compact",
             align: "start",
-            style: AGENT_WORK_INDEX_EMPTY_INSET,
+            style: { paddingInline: space.s2, paddingBlock: space.s1_5 },
           }}
         >
           {(items) => (

@@ -1,10 +1,10 @@
-import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { DataView } from "@/ui/index";
-import { SectionLabel, TextButton } from "@/ui/index";
-import { IconButton, useContentVisible, vocab } from "@flame/ui";
-import { AGENT_WORK_INDEX_EMPTY_INSET, AgentWorkIndexGroupList } from "@/ui/agent/index";
+import { TextButton } from "@/ui/index";
+import { useContentVisible, vocab } from "@flame/ui";
+import { AgentWorkIndexGroupList } from "@/ui/agent/index";
+import { CollectionHeader } from "@/features/sidebar/ui/CollectionHeader";
 import { ProjectRow } from "@/features/sidebar/ui/ProjectRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
 import { useT } from "@/lib/i18n/index";
@@ -25,7 +25,6 @@ import {
 import { definePlugin } from "@/extensions/definePlugin";
 import { space } from "@flame/ui/tokens.stylex";
 const pj = stylex.create({
-  label: { paddingLeft: space.s2, paddingRight: space.s1, paddingTop: 0, paddingBottom: space.s2 },
   archived: { paddingInline: space.s2, paddingBlock: space.s1 },
 });
 
@@ -114,21 +113,13 @@ function ProjectsSection() {
 
   return (
     <>
-      <SectionLabel
-        className={stylex.props(pj.label).className}
-        trailing={
-          <IconButton
-            icon={iconGlyph("plus")}
-            size="xs"
-            quiet
-            aria-label={t("projects.create.title")}
-            disabled={!actions.canCreateSessionInFolder}
-            onClick={() => setCreating(true)}
-          />
-        }
-      >
-        {t("workIndex.section.projects")}
-      </SectionLabel>
+      <CollectionHeader
+        title={t("workIndex.section.projects")}
+        actionLabel={t("projects.create.title")}
+        empty={active?.length === 0}
+        disabled={!actions.canCreateSessionInFolder}
+        onAction={() => setCreating(true)}
+      />
       {showRead && (
         <DataView
           items={active}
@@ -138,12 +129,6 @@ function ProjectsSection() {
           skeletonCount={2}
           skeletonVariant="compact"
           loadingLabel={t("common.loading")}
-          empty={{
-            title: t("projects.empty.title"),
-            size: "compact",
-            align: "start",
-            style: AGENT_WORK_INDEX_EMPTY_INSET,
-          }}
           error={{ title: t("projects.error.title"), size: "compact" }}
         >
           {render}
