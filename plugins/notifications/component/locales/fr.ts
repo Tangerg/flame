@@ -14,6 +14,8 @@ export const fr: Record<string, string> = {
   "notify.error.body": "L’exécution de l’agent a échoué.",
   "notify.canceled.title": "{{product}} s’est arrêté",
   "notify.canceled.body": "L’exécution de l’agent a été annulée.",
+  "notify.unconfirmed.title": "{{product}} a terminé l’exécution",
+  "notify.unconfirmed.body": "Le tour s’est terminé avec un résultat non confirmé.",
   "settings.failed":
     "Impossible de mettre à jour les paramètres de notification.",
 };

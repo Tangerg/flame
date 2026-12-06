@@ -476,7 +476,7 @@ function SubagentTranscript({
                     <RecordBody>{summary.detail}</RecordBody>
                   </div>
                 )}
-                <UnresolvedRunEffects effects={narrative.run.outcome?.unresolvedEffects} />
+                <UnresolvedRunEffects outcome={narrative.run.outcome} />
               </div>
             )}
             {rows.length === 0 && !hasRunDetails && (

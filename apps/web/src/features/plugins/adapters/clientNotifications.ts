@@ -90,6 +90,7 @@ export function createComponentSettlementSubscription(
               errorMessage: settlement.lossReason
                 ? t(`agent.loss.${settlement.lossReason}`)
                 : settlement.errorMessage,
+              ...(settlement.lossReason ? { outcomeUnconfirmed: true as const } : {}),
             }),
             signal,
           );

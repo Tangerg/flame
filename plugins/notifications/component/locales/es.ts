@@ -13,6 +13,8 @@ export const es: Record<string, string> = {
   "notify.error.body": "La ejecución del agente falló.",
   "notify.canceled.title": "{{product}} se detuvo",
   "notify.canceled.body": "La ejecución del agente se canceló.",
+  "notify.unconfirmed.title": "{{product}} terminó la ejecución",
+  "notify.unconfirmed.body": "El turno terminó con un resultado sin confirmar.",
   "settings.failed":
     "No se pudo actualizar la configuración de notificaciones.",
 };

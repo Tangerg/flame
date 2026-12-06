@@ -46,13 +46,13 @@ func (i *interactionSession) terminalFacts(tree scoperun.Log) ([]runs.ExecutorEv
 
 // Scope exits a terminated process while its Unknown Effects stay Unknown, so the
 // Run is lost unless a classified model failure already decided it.
-func (i *interactionSession) terminalFact(processID scoperun.ProcessID, termination scoperun.Termination, unknown []scoperun.EffectID, duration time.Duration) (runs.SegmentEnded, error) {
-	effects, uncertain, err := i.unresolvedEvidence(processID, unknown, unresolvedCause{cause: run.UnresolvedAtTermination})
+func (i *interactionSession) terminalFact(processID scoperun.ProcessID, termination scoperun.Termination, unknown []unresolvedExecutionEffect, duration time.Duration) (runs.SegmentEnded, error) {
+	effects, loss, err := i.unresolvedEvidence(processID, unknown, unresolvedCause{cause: run.UnresolvedAtTermination})
 	if err != nil {
 		return runs.SegmentEnded{}, err
 	}
-	if uncertain {
-		var ending run.Ending = run.Lost{Loss: run.Loss{Reason: run.LossUnresolvedEffects}}
+	if loss != "" {
+		var ending run.Ending = run.Lost{Loss: run.Loss{Reason: loss}}
 		if classified, found := i.modelFailures.lookup(processID); found && i.lifetime.execution.Err() == nil {
 			ending = run.Failed{Failure: classified}
 		}
@@ -64,7 +64,7 @@ func (i *interactionSession) terminalFact(processID scoperun.ProcessID, terminat
 	return runs.NewSegmentEnded(i.endingForProcess(processID, termination), duration), nil
 }
 
-func (i *interactionSession) retainedUnknownEffects(history scoperun.Log) ([]scoperun.EffectID, error) {
+func (i *interactionSession) retainedUnknownEffects(history scoperun.Log) ([]unresolvedExecutionEffect, error) {
 	last := make(map[scoperun.EffectID]scoperun.EffectSettled)
 	var order []scoperun.EffectID
 	for _, entry := range history.Entries {
@@ -77,19 +77,22 @@ func (i *interactionSession) retainedUnknownEffects(history scoperun.Log) ([]sco
 		}
 		last[settled.ID] = settled
 	}
-	var ids []scoperun.EffectID
+	var unknown []unresolvedExecutionEffect
 	for _, id := range order {
 		settled := last[id]
 		if settled.Outcome.Status() != scoperun.SettlementStatusUnknown {
 			continue
 		}
+		effect := unresolvedExecutionEffect{id: id}
 		if intent, found := declaredIntent(history, id); found {
 			program, _ := capturedProgram(history, id.Process)
-			if err := i.captureSettlementFailure(program, intent.Effect, settled); err != nil {
+			modelCall, err := i.captureSettlementFailure(program, intent.Effect, settled)
+			if err != nil {
 				return nil, err
 			}
+			effect.modelCall = modelCall
 		}
-		ids = append(ids, id)
+		unknown = append(unknown, effect)
 	}
-	return ids, nil
+	return unknown, nil
 }

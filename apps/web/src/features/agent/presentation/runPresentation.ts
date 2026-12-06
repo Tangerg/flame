@@ -6,9 +6,13 @@ import {
 import { type Translate } from "@/lib/i18n/index";
 import { describeErrorType } from "@/lib/rpcErrors";
 import { toolVerbId } from "@/features/agent/domain/toolFamilies";
-import { terminalSettlementStatus } from "@/features/agent/application/run/rootAttention";
-import { isAgentRunFailure } from "@/features/agent/application/view/runOutcome";
-export type AgentRunPresentationState = "running" | "waiting" | "finished" | "error" | "canceled";
+import {
+  isAgentRunFailure,
+  terminalRunPresentationState,
+  type TerminalRunPresentationState,
+} from "@/features/agent/application/view/runOutcome";
+
+export type AgentRunPresentationState = "running" | "waiting" | TerminalRunPresentationState;
 
 function describeActiveRunRefusal(t: Translate, problem: AgentProblem): string | undefined {
   if (problem.code !== "session_has_active_run") return undefined;
@@ -40,7 +44,7 @@ export function agentRunIsFinished(run: Pick<AgentRunView, "status">): boolean {
 export function agentRunPresentationState(
   run: Pick<AgentRunView, "status" | "outcome">,
 ): AgentRunPresentationState {
-  return agentRunIsFinished(run) ? terminalSettlementStatus(run.outcome) : run.status;
+  return agentRunIsFinished(run) ? terminalRunPresentationState(run.outcome) : run.status;
 }
 
 function agentRunActivityLabel(t: Translate, activity: AgentRunActivity): string {

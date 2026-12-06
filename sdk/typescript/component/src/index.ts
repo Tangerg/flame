@@ -338,6 +338,7 @@ export interface RootRunSettlement {
   readonly sessionId: string;
   readonly status: "needsInput" | "finished" | "error" | "canceled";
   readonly errorMessage: string | null;
+  readonly outcomeUnconfirmed?: true;
 }
 
 import type { NotificationAuthorization } from "./notificationAuthorization";

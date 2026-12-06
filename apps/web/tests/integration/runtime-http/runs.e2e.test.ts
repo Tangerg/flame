@@ -31,7 +31,7 @@ import { MemoryMutationStorage } from "./mutationStorage";
 
 const unconfirmedModelOutcome = {
   type: "lost",
-  loss: expect.objectContaining({ reason: "unresolvedEffects" }),
+  loss: expect.objectContaining({ reason: "unresolvedModelCall" }),
   unresolvedEffects: [
     expect.objectContaining({
       cause: "termination",

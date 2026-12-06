@@ -90,9 +90,11 @@ to automatic; repeatable per-installation commands retain `clientEffect`.
 
 Client effects also use `context.subscribeRootRunSettlements(listener)`.
 The Host supplies detached readonly `{sessionId, status, errorMessage}` facts from
-its existing root-run attention owner. The callback receives the captured signal
-and is joined by that lifetime. Unsubscription refuses late producer callbacks;
-observer failures appear in plugin diagnostics without advancing Run state.
+its root-run attention owner. On an `error` settlement, `outcomeUnconfirmed: true`
+indicates a terminal run with an unconfirmed result. The callback receives the
+captured signal and is joined by that lifetime. Unsubscription refuses late
+producer callbacks. Observer failures appear in plugin diagnostics without
+advancing Run state.
 
 `context.notifications` is the Host's system notification channel. It supplies the
 application name, cached permission snapshot and subscription, explicit refresh

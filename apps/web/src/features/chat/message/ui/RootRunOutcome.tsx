@@ -28,7 +28,6 @@ const ro = stylex.create({
     overflowWrap: "anywhere",
   },
   failure: { color: color.fgMuted },
-  mark: { color: color.negative },
   recovery: { display: "block", marginTop: space.s1 },
 });
 
@@ -41,6 +40,7 @@ export function RootRunOutcome({
 }) {
   const t = useT();
   const reasonId = useId();
+  const unconfirmed = outcome.type === "lost";
   const failure = isAgentRunFailure(outcome)
     ? describeSessionProblem(t, runFailureProblem(outcome))
     : null;
@@ -49,12 +49,16 @@ export function RootRunOutcome({
     <div data-slot="run-outcome" {...stylex.props(ro.frame)}>
       {failure && (
         <div {...stylex.props(ro.line, ro.failure, typeStep.uiSm)}>
-          <span {...stylex.props(vocab.hold, vocab.firstLine, ro.mark)}>
+          <span
+            {...stylex.props(vocab.hold, vocab.firstLine, unconfirmed ? vocab.warning : vocab.negative)}
+          >
             <Icon name="alert" size="xs" />
           </span>
           <div {...stylex.props(ro.text)}>
             <span id={reasonId}>
-              <span {...stylex.props(vocab.strong)}>{t("agent.runOutcome.failed")}</span>
+              <span {...stylex.props(vocab.strong)}>
+                {t(unconfirmed ? "agent.runOutcome.ended" : "agent.runOutcome.failed")}
+              </span>
               {failure.headline !== t("runError.unknown") && ` · ${failure.headline}`}
             </span>
             {onRestore && (
@@ -88,7 +92,7 @@ export function RootRunOutcome({
           </span>
         </div>
       )}
-      <UnresolvedRunEffects effects={outcome.unresolvedEffects} />
+      <UnresolvedRunEffects outcome={outcome} />
     </div>
   );
 }

@@ -12,8 +12,9 @@ const copy = {
   needsInput: ["notify.needsInput.title", "notify.needsInput.body"],
   error: ["notify.error.title", "notify.error.body"],
   canceled: ["notify.canceled.title", "notify.canceled.body"],
+  unconfirmed: ["notify.unconfirmed.title", "notify.unconfirmed.body"],
 } as const satisfies Record<
-  RootRunSettlement["status"],
+  RootRunSettlement["status"] | "unconfirmed",
   readonly [string, string]
 >;
 
@@ -35,7 +36,7 @@ export async function announceSettlement(
       return;
     signal.throwIfAborted();
     const t = createTranslator(catalogs, locale);
-    const [title, body] = copy[settlement.status];
+    const [title, body] = copy[settlement.outcomeUnconfirmed ? "unconfirmed" : settlement.status];
     await context.notifications.send({
       id: `run:${settlement.sessionId}`,
       sessionId: settlement.sessionId,

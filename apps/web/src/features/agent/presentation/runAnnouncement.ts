@@ -1,8 +1,11 @@
 import { type MessageKey } from "@/lib/i18n/index";
 import { type AgentRunView } from "@/features/agent/public/sessionView";
-import { type RootRunSettlement } from "@/features/agent/application/run/rootAttention";
-import { terminalSettlementStatus } from "@/features/agent/application/run/rootAttention";
-type RunAnnouncement = RootRunSettlement["status"] | "running" | null;
+import {
+  terminalRunPresentationState,
+  type TerminalRunPresentationState,
+} from "@/features/agent/application/view/runOutcome";
+
+type RunAnnouncement = TerminalRunPresentationState | "running" | "needsInput" | null;
 
 export function runAnnouncement(
   status: AgentRunView["status"] | "idle",
@@ -14,7 +17,7 @@ export function runAnnouncement(
     case "waiting":
       return "needsInput";
     case "finished":
-      return terminalSettlementStatus(outcome);
+      return terminalRunPresentationState(outcome);
     default:
       return null;
   }
@@ -26,6 +29,7 @@ const KEY: Record<Exclude<RunAnnouncement, null>, MessageKey> = {
   finished: "announce.finished",
   error: "announce.error",
   canceled: "announce.canceled",
+  unconfirmed: "announce.unconfirmed",
 };
 
 export function runAnnouncementKey(announcement: RunAnnouncement): MessageKey | null {

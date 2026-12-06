@@ -11,10 +11,10 @@ import { useMotion } from "@/lib/motion";
 import { openWorkspaceClientDiagnostics } from "@/features/workspace/public/deeplinks";
 import { showWorkspaceDock } from "@/features/workspace/public/navigation";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
-import { color, font, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { font, space, type as typeStep } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
   sans: { fontFamily: font.sans },
-  glyph: { marginTop: space.s0_5, color: color.negative },
+  glyph: { marginTop: space.s0_5 },
 });
 
 export function SessionProblemBanner() {
@@ -23,20 +23,25 @@ export function SessionProblemBanner() {
 
   const t = useT();
   const notice = useActiveSessionProblem();
+  const unconfirmed = Boolean(notice?.error.lossReason);
   const problem = notice && { ...describeSessionProblem(t, notice.error), dismiss: notice.dismiss };
 
   return (
     <AnimatePresence initial={false}>
       {problem && (
         <motion.div
-          role="alert"
+          role={unconfirmed ? undefined : "alert"}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 6, transition: disclosureExitTransition }}
           transition={disclosureTransition}
           className={stylex.props(sh.bannerCard, styles.sans, vocab.ink).className}
         >
-          <Icon name="alert" size="md" className={stylex.props(styles.glyph).className} />
+          <Icon
+            name="alert"
+            size="md"
+            className={stylex.props(styles.glyph, unconfirmed ? vocab.warning : vocab.negative).className}
+          />
           <div {...stylex.props(vocab.min)}>
             <div {...stylex.props(sh.bannerBody, vocab.strong, typeStep.uiMd)}>
               {problem.headline}

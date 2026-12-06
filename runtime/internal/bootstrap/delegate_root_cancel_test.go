@@ -109,7 +109,8 @@ func testCancelDelegatedTree(t *testing.T, confirmed bool) {
 				child.FinishedAt.After(root.FinishedAt) {
 				t.Fatalf("child %s did not finish its cancellation before the root: %+v", childRunID, child.Outcome)
 			}
-		} else if child.Outcome == nil || child.Outcome.Type != runoutcome.Lost || len(child.Outcome.UnresolvedEffects) != 1 {
+		} else if child.Outcome == nil || child.Outcome.Type != runoutcome.Lost || child.Outcome.Loss == nil ||
+			child.Outcome.Loss.Reason != protocol.LossUnresolvedModelCall || len(child.Outcome.UnresolvedEffects) != 1 {
 			t.Fatalf("child %s cancellation lost its original uncertainty: %+v", childRunID, child.Outcome)
 		}
 	}

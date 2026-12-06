@@ -1,23 +1,15 @@
 import { type LossReason } from "@/foundation/protocolValues.generated";
-import { type AgentRunView, type AgentSessionView } from "@/features/agent/public/sessionView";
-import { isAgentRunFailure, runFailureProblem } from "@/features/agent/application/view/runOutcome";
+import { type AgentSessionView } from "@/features/agent/public/sessionView";
+import {
+  isAgentRunFailure,
+  runFailureProblem,
+  terminalRunPresentationState,
+} from "@/features/agent/application/view/runOutcome";
 import type { RootRunSettlement as ComponentRootRunSettlement } from "@flame/component-sdk";
 export interface RootRunSettlement extends ComponentRootRunSettlement {
   runId: string;
   segmentId: string | null;
   lossReason?: LossReason;
-}
-
-export function terminalSettlementStatus(
-  outcome: AgentRunView["outcome"],
-): Exclude<RootRunSettlement["status"], "needsInput"> {
-  if (isAgentRunFailure(outcome)) return "error";
-  switch (outcome?.type) {
-    case "canceled":
-      return "canceled";
-    default:
-      return "finished";
-  }
 }
 
 export function projectRootRunSettlement(
@@ -38,15 +30,14 @@ export function projectRootRunSettlement(
     run.status === "running"
   )
     return null;
-  const problem =
-    run.status === "finished" && isAgentRunFailure(run.outcome)
-      ? runFailureProblem(run.outcome)
-      : null;
+  const outcome = run.status === "finished" ? run.outcome : null;
+  const problem = isAgentRunFailure(outcome) ? runFailureProblem(outcome) : null;
+  const state = terminalRunPresentationState(outcome);
   return {
     sessionId: run.sessionId,
     runId,
     segmentId,
-    status: run.status === "waiting" ? "needsInput" : terminalSettlementStatus(run.outcome),
+    status: run.status === "waiting" ? "needsInput" : state === "unconfirmed" ? "error" : state,
     errorMessage: problem?.message ?? null,
     ...(problem?.lossReason ? { lossReason: problem.lossReason } : {}),
   };

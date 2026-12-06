@@ -12,3 +12,13 @@ export function isAgentRunFailure(
 export function runFailureProblem(outcome: AgentRunFailureOutcome): AgentProblem {
   return outcome.type === "lost" ? { lossReason: outcome.loss.reason } : outcome.error;
 }
+
+export type TerminalRunPresentationState = "finished" | "error" | "canceled" | "unconfirmed";
+
+export function terminalRunPresentationState(
+  outcome: AgentRunOutcome | null | undefined,
+): TerminalRunPresentationState {
+  if (outcome?.type === "lost") return "unconfirmed";
+  if (isAgentRunFailure(outcome)) return "error";
+  return outcome?.type === "canceled" ? "canceled" : "finished";
+}

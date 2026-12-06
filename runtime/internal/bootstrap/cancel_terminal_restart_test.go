@@ -107,7 +107,8 @@ func TestCancelAndNaturalCompletionPreserveTerminalAcrossRestart(t *testing.T) {
 			if naturalWins && before.Outcome.Detail != "" {
 				t.Fatalf("cancel reason contaminated natural completion: %+v", before.Outcome)
 			}
-			if !naturalWins && (before.Outcome.Loss == nil || before.Outcome.Loss.Reason != protocol.LossUnresolvedEffects || len(before.Outcome.UnresolvedEffects) != 1) {
+			if !naturalWins && (before.Outcome.Loss == nil || before.Outcome.Loss.Reason != protocol.LossUnresolvedModelCall ||
+				len(before.Outcome.UnresolvedEffects) != 1 || before.Outcome.UnresolvedEffects[0].Cause != protocol.UnresolvedAtTermination) {
 				t.Fatalf("unconfirmed cancellation lost its original evidence: %+v", before.Outcome)
 			}
 			if err := host.Close(); err != nil {

@@ -13,5 +13,7 @@ export const en: Record<string, string> = {
   "notify.error.body": "The agent run failed.",
   "notify.canceled.title": "{{product}} stopped",
   "notify.canceled.body": "The agent run was canceled.",
+  "notify.unconfirmed.title": "{{product}} run ended",
+  "notify.unconfirmed.body": "The turn ended with an unconfirmed result.",
   "settings.failed": "Notification settings couldn’t be updated.",
 };

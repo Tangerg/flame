@@ -50,6 +50,11 @@ const STATUS_VIEW: Record<
     dotTone: "idle",
     ink: "neutral",
   },
+  unconfirmed: {
+    labelKey: "agent.runOutcome.ended",
+    dotTone: "waiting",
+    ink: "warning",
+  },
 };
 
 export function delegatedRunSummary(

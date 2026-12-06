@@ -2,7 +2,7 @@ import { tupleKey } from "@/lib/tupleKey";
 import * as stylex from "@stylexjs/stylex";
 import { useT } from "@/lib/i18n/index";
 import { useCodeActionLabels } from "@/ui/index";
-import { type AgentUnresolvedEffect } from "@/features/agent/public/sessionView";
+import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
 import {
   CodeBlock,
   Disclosure,
@@ -23,15 +23,20 @@ const styles = stylex.create({
   explanation: { margin: 0 },
 });
 
-export function UnresolvedRunEffects({ effects }: { effects?: AgentUnresolvedEffect[] }) {
+export function UnresolvedRunEffects({ outcome }: { outcome?: AgentRunOutcome | null }) {
   const t = useT();
   const codeLabels = useCodeActionLabels();
+  const effects = outcome?.unresolvedEffects;
   if (!effects?.length) return null;
+  const loss = outcome?.type === "lost" ? outcome.loss.reason : null;
+  const alreadyExplained = loss === "unresolvedEffects" || loss === "unresolvedModelCall";
   return (
     <div {...stylex.props(styles.root)}>
-      <p {...stylex.props(styles.explanation, vocab.muted, typeStep.uiSm)}>
-        {t("agent.unresolved.summary")}
-      </p>
+      {!alreadyExplained && (
+        <p {...stylex.props(styles.explanation, vocab.muted, typeStep.uiSm)}>
+          {t("agent.unresolved.summary")}
+        </p>
+      )}
       <RecordGroup variant="list">
         {effects.map((effect, index) => (
           <Disclosure
