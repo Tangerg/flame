@@ -9,6 +9,7 @@ export type {
 } from "@/features/agent/presentation/messageRenderUnits";
 export {
   approvalDecisionLabel,
+  approvalReasonLabel,
   summarizeActivity,
   toolActivityStatus,
   toolGroupNeedsAttention,

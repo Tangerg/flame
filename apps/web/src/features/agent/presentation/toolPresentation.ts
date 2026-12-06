@@ -1,5 +1,6 @@
 import { parseJSON } from "@frame/sdk/json";
 import { type Translate } from "@/lib/i18n/index";
+import { en } from "@/lib/i18n/locales/en";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { fileRangeText, fmtDuration } from "@/lib/format";
 import { toolVerbId } from "@/features/agent/domain/toolFamilies";
@@ -25,6 +26,29 @@ export function approvalDecisionLabel(
   decision: NonNullable<ToolCall["approvalDecision"]>,
 ) {
   return t(decision === "approve" ? "approval.settled.approved" : "approval.settled.declined");
+}
+
+const approvalReasonKeys = [
+  "approval.reason.nonMutating",
+  "approval.reason.workspaceWrite",
+  "approval.reason.workspaceCommand",
+  "approval.reason.networkAccess",
+  "approval.reason.outsideWorkspace",
+  "approval.reason.unknownMutation",
+  "approval.reason.catastrophicCommand",
+  "approval.reason.scriptTools",
+  "approval.reason.unknownSafety",
+] as const;
+
+// The wire carries display text, also used by historical and external requests.
+const approvalReasons = new Map<string, (typeof approvalReasonKeys)[number]>(
+  approvalReasonKeys.map((key) => [en[key], key]),
+);
+
+export function approvalReasonLabel(t: Translate, reason?: string): string {
+  const text = reason?.trim() ?? "";
+  const key = approvalReasons.get(text);
+  return key === undefined ? text : t(key);
 }
 
 const TOOL_DETAIL_KEYS: ReadonlyArray<{ key: string; kind: ToolDetail["kind"] }> = [

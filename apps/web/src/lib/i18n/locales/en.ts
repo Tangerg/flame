@@ -73,6 +73,16 @@ export const en = {
   "approval.what.search": "Run search",
   "approval.what.subagent": "Delegate to subagent",
   "approval.what.generic": "Run {{tool}}",
+  "approval.reason.nonMutating": "Reads data without changing the workspace.",
+  "approval.reason.workspaceWrite": "Modifies files in the workspace.",
+  "approval.reason.workspaceCommand": "Runs commands in the workspace.",
+  "approval.reason.networkAccess": "Accesses network resources.",
+  "approval.reason.outsideWorkspace": "Targets a path outside the workspace directory.",
+  "approval.reason.unknownMutation":
+    "Has filesystem mutation targets that could not be verified.",
+  "approval.reason.catastrophicCommand": "Runs a high-confidence catastrophic shell command.",
+  "approval.reason.scriptTools": "Lets a script call tools that need your approval.",
+  "approval.reason.unknownSafety": "Has an unknown safety classification.",
   "session.editRerun.draftRetained":
     "History was restored in the original conversation. Your current draft was kept.",
   "session.restore.files": "Working tree restored to this checkpoint.",

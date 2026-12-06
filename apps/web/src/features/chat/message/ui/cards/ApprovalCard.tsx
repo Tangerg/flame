@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
 import { prettyJSON } from "@frame/sdk/json";
 import { toolIconFor } from "@/features/agent/public/toolIcon";
-import { approvalDecisionLabel } from "@/features/agent/public/messagePresentation";
+import { approvalDecisionLabel, approvalReasonLabel } from "@/features/agent/public/messagePresentation";
 import { type ApprovalDecision } from "@/features/agent/public/hitl";
 import { type RememberScope } from "@/features/agent/public/hitl";
 import type { ContentBlock } from "@/features/agent/public/contentBlock";
@@ -119,7 +119,7 @@ export function ApprovalCard({
   });
 
   const headline = approvalHeadline(t, tool.name, tool.category);
-  const explanation = reason.trim();
+  const explanation = approvalReasonLabel(t, reason);
 
   // The receipt keeps the request's own title, so adjacent decisions stay distinguishable
   // after the card collapses and when the session is reopened.

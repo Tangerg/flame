@@ -4,6 +4,7 @@ import { type ToolCall } from "@/features/agent/public/sessionView";
 import { AgentActivityDisclosure, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
 import {
   approvalDecisionLabel,
+  approvalReasonLabel,
   type ToolMetaItem,
 } from "@/features/agent/public/messagePresentation";
 import { useT } from "@/lib/i18n/index";
@@ -62,7 +63,7 @@ export function ToolCard({
   const { controls: actions, feedback } = useToolRowActions(tool, summaryId);
   const decision = approvalRequest && tool.approvalDecision;
   const approvalLabel = decision && approvalDecisionLabel(t, decision);
-  const approvalReason = approvalRequest?.reason.trim();
+  const approvalReason = approvalReasonLabel(t, approvalRequest?.reason);
   const groupLabel = approvalLabel
     ? `${approvalLabel} · ${tool.fn}`
     : children

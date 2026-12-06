@@ -938,8 +938,9 @@ not say what can be opened.
 A pending file edit shows its target path and the captured before and after
 text above the decision actions. A patch shows its captured patch. Other
 arguments remain available to inspect, and the argument editor is available
-only for tools whose approval card supports editing them. The recorded reason
-stays visible beside the request.
+only for tools whose approval card supports editing them. When the Runtime
+provides a reason, the card localizes built-in explanations and displays custom
+explanations as recorded.
 
 A decided approval with a matching visible Tool Item becomes that tool's
 activity line at the approval's position. The summary shows the decision
