@@ -426,6 +426,7 @@
   "settings.font.ui": "界面字体",
   "settings.font.code": "代码字体",
   "settings.font.size": "界面字号",
+  "settings.font.sizeShort": "字号",
   "settings.font.smoothing": "字体平滑",
   "packages.effects.choose": "“{{name}}”使用的安装",
   "renderer.choose": "结果渲染器",

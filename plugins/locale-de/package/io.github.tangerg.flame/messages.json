@@ -396,6 +396,7 @@
   "settings.font.ui": "Oberflächenschrift",
   "settings.font.code": "Codeschrift",
   "settings.font.size": "Schriftgröße",
+  "settings.font.sizeShort": "Größe",
   "settings.font.smoothing": "Kantenglättung",
   "packages.effects.choose": "Aktive Installation für {{name}}",
   "renderer.choose": "Ergebnisdarstellung",

@@ -405,6 +405,7 @@
   "settings.font.ui": "Fuente de la interfaz",
   "settings.font.code": "Fuente del código",
   "settings.font.size": "Tamaño de la interfaz",
+  "settings.font.sizeShort": "Tamaño",
   "settings.font.smoothing": "Suavizado de fuentes",
   "packages.effects.choose": "Instalación activa de {{name}}",
   "renderer.choose": "Visor de resultados",

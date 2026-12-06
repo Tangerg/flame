@@ -12,9 +12,15 @@ import { fontStack } from "@/features/theme/kit/fontStack";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { SettingRow } from "@/ui/settings/SettingRow";
-import { face, type as typeStep } from "@flame/ui/tokens.stylex";
+import { settingStyles } from "@/ui/settings/settingStyles";
+import { color, face, type as typeStep } from "@flame/ui/tokens.stylex";
 const fsx = stylex.create({
-  trigger: { maxWidth: "280px" },
+  trigger: {
+    width: "var(--select-min-width)",
+    minWidth: "min(100%, var(--select-min-width))",
+    maxWidth: "100%",
+  },
+  sizeLabel: { color: color.fgMuted },
 });
 
 const SYSTEM = "";
@@ -79,6 +85,36 @@ const SIZE_VALUES = Array.from(
 
 const SIZE_RESET = "default";
 
+function FontSizePicker({
+  value,
+  options,
+  onChange,
+  label,
+  ref,
+}: {
+  value: number | null;
+  options: readonly { value: string; label: string }[];
+  onChange(value: number | null): void;
+  label: string;
+  ref: Ref<HTMLButtonElement>;
+}) {
+  const t = useT();
+  return (
+    <div {...stylex.props(settingStyles.inline)}>
+      <span aria-hidden="true" {...stylex.props(fsx.sizeLabel, typeStep.uiSm)}>
+        {t("settings.font.sizeShort")}
+      </span>
+      <Select
+        ref={ref}
+        value={value === null ? SIZE_RESET : String(value)}
+        options={options}
+        onValueChange={(next) => onChange(next === SIZE_RESET ? null : Number(next))}
+        label={label}
+      />
+    </div>
+  );
+}
+
 export function FontSection() {
   const t = useT();
   const uiFontField = useSettingsField<HTMLButtonElement>(APPEARANCE_FIELDS.interfaceFont);
@@ -106,14 +142,22 @@ export function FontSection() {
   return (
     <>
       <SettingRow label={uiFontField.label}>
-        <FontPicker
-          ref={uiFontField.ref}
-          label={uiFontField.label}
-          mono={false}
-          value={uiFont}
-          onChange={setUiFont}
-          defaultLabel={t("settings.font.defaultUi")}
-        />
+        <div {...stylex.props(settingStyles.lineWrap)}>
+          <FontPicker
+            ref={uiFontField.ref}
+            label={uiFontField.label}
+            mono={false}
+            value={uiFont}
+            onChange={setUiFont}
+            defaultLabel={t("settings.font.defaultUi")}
+          />
+          <FontSizePicker
+            {...fontSizeField}
+            value={fontSize}
+            options={sizeOptions}
+            onChange={setFontSize}
+          />
+        </div>
       </SettingRow>
       <SettingRow
         label={codeFontField.label}
@@ -123,32 +167,22 @@ export function FontSection() {
           </code>
         }
       >
-        <FontPicker
-          ref={codeFontField.ref}
-          label={codeFontField.label}
-          mono={true}
-          value={codeFont}
-          onChange={setCodeFont}
-          defaultLabel={t("settings.font.defaultMono")}
-        />
-      </SettingRow>
-      <SettingRow label={fontSizeField.label}>
-        <Select
-          ref={fontSizeField.ref}
-          value={fontSize === null ? SIZE_RESET : String(fontSize)}
-          options={sizeOptions}
-          onValueChange={(v) => setFontSize(v === SIZE_RESET ? null : Number(v))}
-          label={fontSizeField.label}
-        />
-      </SettingRow>
-      <SettingRow label={codeSizeField.label}>
-        <Select
-          ref={codeSizeField.ref}
-          value={codeFontSize === null ? SIZE_RESET : String(codeFontSize)}
-          options={codeSizeOptions}
-          onValueChange={(v) => setCodeFontSize(v === SIZE_RESET ? null : Number(v))}
-          label={codeSizeField.label}
-        />
+        <div {...stylex.props(settingStyles.lineWrap)}>
+          <FontPicker
+            ref={codeFontField.ref}
+            label={codeFontField.label}
+            mono={true}
+            value={codeFont}
+            onChange={setCodeFont}
+            defaultLabel={t("settings.font.defaultMono")}
+          />
+          <FontSizePicker
+            {...codeSizeField}
+            value={codeFontSize}
+            options={codeSizeOptions}
+            onChange={setCodeFontSize}
+          />
+        </div>
       </SettingRow>
       <SettingRow label={smoothingField.label}>
         <Switch

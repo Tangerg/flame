@@ -322,7 +322,9 @@ same title bar carries the category, the return to Settings navigation, and the
 window close command. A fill change marks the edge
 between them, and a raised selection marks the current category. Settings
 limits the editor measure so labels, fields and actions stay close on wide
-windows. Connection puts observed Runtime status above its endpoint fields.
+windows. Appearance keeps each font picker next to its size, with language in
+the same text section. Connection puts observed Runtime status above its
+endpoint fields.
 Remote registration uses those same fields and groups its name and known ID
 beneath them. Refused edits keep their input and focus the field that needs
 correction if the person is still at the submission. The package installation

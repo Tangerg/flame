@@ -405,6 +405,7 @@
   "settings.font.ui": "Police de l’interface",
   "settings.font.code": "Police du code",
   "settings.font.size": "Taille de l’interface",
+  "settings.font.sizeShort": "Taille",
   "settings.font.smoothing": "Lissage des polices",
   "packages.effects.choose": "Installation active pour {{name}}",
   "renderer.choose": "Rendu du résultat",

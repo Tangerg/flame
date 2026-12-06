@@ -395,6 +395,7 @@
   "settings.font.ui": "介面字型",
   "settings.font.code": "程式碼字型",
   "settings.font.size": "介面字級",
+  "settings.font.sizeShort": "字級",
   "settings.font.smoothing": "字型平滑",
   "packages.effects.choose": "「{{name}}」使用的安裝",
   "renderer.choose": "結果轉譯器",

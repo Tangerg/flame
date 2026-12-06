@@ -387,6 +387,7 @@
   "settings.font.ui": "UI フォント",
   "settings.font.code": "コードフォント",
   "settings.font.size": "UI の文字サイズ",
+  "settings.font.sizeShort": "サイズ",
   "settings.font.smoothing": "フォントスムージング",
   "packages.effects.choose": "{{name}} のアクティブなインストール",
   "renderer.choose": "結果の表示方法",

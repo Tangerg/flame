@@ -446,6 +446,7 @@ export const en = {
   "settings.font.ui": "Interface font",
   "settings.font.code": "Code font",
   "settings.font.size": "Interface size",
+  "settings.font.sizeShort": "Size",
   "settings.font.smoothing": "Font smoothing",
   "packages.effects.choose": "Active installation for {{name}}",
   "renderer.choose": "Result renderer",

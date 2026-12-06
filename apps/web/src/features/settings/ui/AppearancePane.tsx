@@ -38,6 +38,7 @@ export function AppearancePane() {
       <PanelSection title={t("settings.appearance.typography")}>
         <SettingsGroup>
           <FontSection />
+          <LanguageSection />
         </SettingsGroup>
       </PanelSection>
       <PanelSection title={t("settings.appearance.interaction")}>
@@ -45,9 +46,6 @@ export function AppearancePane() {
           <ShapeMotionSection />
         </SettingsGroup>
       </PanelSection>
-      <SettingsGroup>
-        <LanguageSection />
-      </SettingsGroup>
     </div>
   );
 }

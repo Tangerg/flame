@@ -387,6 +387,7 @@
   "settings.font.ui": "인터페이스 글꼴",
   "settings.font.code": "코드 글꼴",
   "settings.font.size": "인터페이스 크기",
+  "settings.font.sizeShort": "크기",
   "settings.font.smoothing": "글꼴 부드럽게",
   "packages.effects.choose": "{{name}} 활성 설치",
   "renderer.choose": "결과 표시 방식",
