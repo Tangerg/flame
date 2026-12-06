@@ -126,7 +126,7 @@ function ContextMenuButton() {
               icon={iconGlyph("plus")}
               iconSize={16}
               aria-label={t("composer.add")}
-              title={t("composer.add")}
+              tooltipSide="inline-start"
             />
           }
         />

@@ -37,6 +37,7 @@ function SendButton() {
       focusableWhenDisabled
       disabled={!stop || !runtimeAvailable}
       aria-label={t("composer.action.stop")}
+      tooltipSide="inline-end"
       onClick={() => {
         const restoreFocus = captureComposerFocus(composerAccess);
         if (stop?.()) restoreFocus();
@@ -54,6 +55,7 @@ function SendButton() {
       disabled={!enabled}
       aria-busy={deliveryPending || readingImages}
       aria-label={label}
+      tooltipSide="inline-end"
       onClick={submit}
       variant="primary"
       round

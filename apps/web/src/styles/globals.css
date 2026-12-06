@@ -1042,7 +1042,15 @@ body:has([data-slot="notification-toast"])
     var(--shadow-composer-depth);
 }
 
-.agent-composer-glass:focus-within,
+.agent-composer-glass:has([data-slot="composer-input"]:focus):not([data-dropping]) {
+  --composer-ring: var(--color-control-edge);
+  --composer-edge-width: 1px;
+
+  @media (forced-colors: active) {
+    outline: var(--focus-ring);
+  }
+}
+
 .agent-composer-glass[data-dropping] {
   --composer-ring: var(--color-focus-ring);
 }

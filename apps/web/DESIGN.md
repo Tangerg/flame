@@ -551,8 +551,8 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
 - Density controls navigation row heights, gaps and gutters only. Reading gutters
   and composer insets have independent static tokens. Conversation container
   queries determine reading insets, including when the dock narrows a wide window.
-- Use 24px between turns and 8px for same-run continuations. An answer that
-  follows its own activity uses 12px so the activity and reply read together.
+- Use 24px between turns, 16px from a prompt to its first response in the same
+  Run, and 8px between consecutive parts of that response.
 - The automatic dock starts at an auxiliary width and never persists a preference.
   Only user resizing stores a ratio. When the window cannot hold the dock beside
   the reading floor, the dock toggle opens the current material full width;
@@ -574,6 +574,10 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   Reasoning and ordinary approval use one icon target each. Long model names
   can use multiple lines and high-risk approval stays explicit. The send action
   stays beside the last configuration row.
+  Text editing strengthens the composer's neutral edge. Toolbar actions show
+  focus on the active control, and file drops have an accent cue. Place the
+  tooltips of the leading and trailing actions beside the toolbar to keep
+  the draft visible.
   When focus moves to the conversation, the reading budget reserves the wrapped
   toolbar and a visible editor line. A long draft scrolls inside the composer.
   Label length never controls a JavaScript layout mode.

@@ -35,6 +35,7 @@ export interface TooltipProviderProps {
 }
 
 export type TooltipActions = TooltipPrimitive.Root.Actions;
+type TooltipSide = TooltipPrimitive.Positioner.Props["side"];
 
 interface TooltipOpenBehavior {
   canOpen?: (trigger: Element) => boolean;
@@ -44,7 +45,7 @@ interface TooltipOpenBehavior {
 interface Props extends TooltipOpenBehavior {
   label?: ReactNode;
   disabled?: boolean;
-  side?: "top" | "right" | "bottom" | "left";
+  side?: TooltipSide;
   sideOffset?: number;
   delayDuration?: number;
   children: ReactElement;
@@ -54,7 +55,7 @@ interface RichTooltipProps extends TooltipOpenBehavior {
   trigger: ReactElement;
   children: ReactNode;
   disabled?: boolean;
-  side?: "top" | "right" | "bottom" | "left";
+  side?: TooltipSide;
   sideOffset?: number;
   delay?: number;
   styles?: StyleXStyles;

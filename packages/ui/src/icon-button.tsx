@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { ChevronLeft } from "@flame/icons/react";
+import type { ComponentProps } from "react";
 import type { IconSize } from "./icon-scale";
 import {
   color,
@@ -24,6 +25,7 @@ type IconButtonOwnProps = Omit<
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   iconSize?: IconSize | number;
   title?: string;
+  tooltipSide?: ComponentProps<typeof Tooltip>["side"];
   badge?: string | number;
 };
 
@@ -82,11 +84,12 @@ export function IconButton({
   className,
   styles: extra,
   title,
+  tooltipSide,
   ...props
 }: IconButtonProps) {
   const hasBadge = badge !== undefined && badge !== "" && badge !== 0;
   return (
-    <Tooltip label={title ?? props["aria-label"]}>
+    <Tooltip label={title ?? props["aria-label"]} side={tooltipSide}>
       <Button
         {...props}
         size={BOX[size]}
