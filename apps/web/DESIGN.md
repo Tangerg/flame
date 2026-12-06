@@ -503,7 +503,8 @@ selection. The header picker marks the panel on screen. The picker fits the
 built-in destinations at the default desktop size and scrolls longer lists
 beneath the search field. Groups have more space between them than between
 their options. Search matches words from the panel's name, group, and purpose
-in any order and puts exact matches first in one list.
+in any order and puts exact matches first in one list. Chinese and Japanese
+queries can join words without spaces.
 Returning from inspection preserves the directory's query and search focus.
 Selecting a panel dismisses the picker and focuses the destination.
 Dismissing the picker without a selection returns focus to its trigger.

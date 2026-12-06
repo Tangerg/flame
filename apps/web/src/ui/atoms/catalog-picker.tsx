@@ -18,6 +18,7 @@ import { dress } from "@flame/ui/button";
 import { Popover } from "@flame/ui";
 import { floatingRow } from "@flame/ui";
 import { guardComboboxEnter } from "@flame/ui";
+import { searchWithWordSegmentation } from "@/lib/i18n/searchWords";
 
 const styles = stylex.create({
   content: { display: "flex", flex: 1, minHeight: 0, flexDirection: "column", gap: space.s1 },
@@ -132,17 +133,20 @@ function rankedSearchItems(
 ) {
   const terms = query.split(/\s+/u);
   const exactQuery = terms.join(" ").toLocaleLowerCase();
-  const exact: CatalogPickerItem[] = [];
-  const partial: CatalogPickerItem[] = [];
-  for (const item of groups.flatMap((group) => group.items)) {
-    const names = [item.label, ...(item.keywords ?? [])];
-    if (names.some((name) => name.toLocaleLowerCase() === exactQuery)) {
-      exact.push(item);
-    } else if (terms.every((term) => names.some((name) => contains(name, term)))) {
-      partial.push(item);
+  const items = groups.flatMap((group) => group.items);
+  return searchWithWordSegmentation(terms, (searchTerms) => {
+    const exact: CatalogPickerItem[] = [];
+    const partial: CatalogPickerItem[] = [];
+    for (const item of items) {
+      const names = [item.label, ...(item.keywords ?? [])];
+      if (names.some((name) => name.toLocaleLowerCase() === exactQuery)) {
+        exact.push(item);
+      } else if (searchTerms.every((term) => names.some((name) => contains(name, term)))) {
+        partial.push(item);
+      }
     }
-  }
-  return [...exact, ...partial];
+    return [...exact, ...partial];
+  });
 }
 
 function useCatalogSearch(groups: CatalogPickerGroup[]) {

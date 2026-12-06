@@ -5,7 +5,8 @@ import { SkeletonList } from "@/ui/index";
 import { SettingsNavigation } from "@/features/settings/ui/SettingsNavigation";
 import { HeadingLevel, Panel, PanelHeader } from "@flame/ui";
 import { SettingsFieldFocus } from "@/features/settings/public/fieldFocus";
-import { activeLocale, labelText, localeToBcp47, type MessageKey, useT } from "@/lib/i18n/index";
+import { labelText, type MessageKey, useT } from "@/lib/i18n/index";
+import { searchWithWordSegmentation } from "@/lib/i18n/searchWords";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import {
   openWorkspaceSettingsPane,
@@ -27,7 +28,6 @@ const GROUPS: { id: string; labelKey: MessageKey }[] = [
 ];
 
 const FALLBACK_GROUP = "advanced";
-const COMPACT_WORD_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
 type SettingResult = { paneId: string; label: string; context: string; field?: MessageKey };
 type SearchSelection = {
@@ -50,17 +50,6 @@ function matchesSearchTerms(
   return (
     queryTerms.some(matchesLabel) &&
     queryTerms.every((term) => matchesLabel(term) || context.includes(term))
-  );
-}
-
-function segmentSearchTerms(terms: readonly string[]) {
-  const segmenter = new Intl.Segmenter(localeToBcp47(activeLocale()), { granularity: "word" });
-  return terms.flatMap((term) =>
-    COMPACT_WORD_SCRIPT.test(term)
-      ? Array.from(segmenter.segment(term)).flatMap(({ segment, isWordLike }) =>
-          isWordLike ? [segment] : [],
-        )
-      : [term],
   );
 }
 
@@ -130,11 +119,7 @@ export function SettingsPage() {
         return matches;
       }),
     );
-  const literalResults = normalizedQuery ? findSettings(queryTerms) : [];
-  const results =
-    literalResults.length === 0 && COMPACT_WORD_SCRIPT.test(normalizedQuery)
-      ? findSettings(segmentSearchTerms(queryTerms))
-      : literalResults;
+  const results = normalizedQuery ? searchWithWordSegmentation(queryTerms, findSettings) : [];
   const exactMatches = results.filter(({ label }) => label.toLocaleLowerCase() === normalizedQuery);
   const exactMatch = exactMatches.find(({ field }) => field !== undefined) ?? exactMatches[0];
   const displayed = exactMatch
