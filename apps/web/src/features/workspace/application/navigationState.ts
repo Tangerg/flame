@@ -92,7 +92,9 @@ export interface WorkspaceNavigationPort {
   useSettingsSourceViewId(): string | null;
   // Capture before Settings hides the source. The returned callback prepares
   // the focus handoff for a normal close of that same visit.
-  registerSettingsFocusCapture(capture: () => (() => void) | undefined): () => void;
+  registerSettingsFocusCapture(
+    capture: (origin?: HTMLElement) => (() => void) | undefined,
+  ): () => void;
   useExpandedToolIds(): Set<string>;
   useSetToolExpanded(): (id: string, expanded: boolean) => void;
   useSidebarDrawer(): WorkspaceDrawer;

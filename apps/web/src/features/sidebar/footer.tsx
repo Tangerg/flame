@@ -55,7 +55,11 @@ function SidebarFooter() {
 
   return (
     <AgentWorkIndexFooter>
-      <AgentRow icon="settings" flex="fill" onClick={actions.openSettings}>
+      <AgentRow
+        icon="settings"
+        flex="fill"
+        onClick={(event) => actions.openSettings(event.currentTarget)}
+      >
         {t("sidebar.action.settings")}
       </AgentRow>
       <Slot name="sidebar.footer.status" className={stylex.props(sf.statusLine).className} />

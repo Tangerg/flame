@@ -45,7 +45,8 @@ export interface ComposerEditor {
 export interface ComposerStatePort {
   focus(): void;
   captureFocus(): () => void;
-  captureEditorFocusReturn(target: HTMLElement): (() => boolean) | null;
+  // Without an explicit target, capture only a selection still inside the editor.
+  captureEditorFocusReturn(target?: HTMLElement): (() => boolean) | null;
   registerFocusTarget(element: HTMLElement | null): () => void;
   registerFocusPresentation(present: (focus: () => void) => void): () => void;
   useDraftKey(): string;

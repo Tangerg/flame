@@ -33,7 +33,7 @@ export interface WorkIndexActions {
   forkSession: (id: string) => void;
   deleteSession: (id: string) => void;
   toggleFavorite: (id: string, expectedRevision: number, favorite: boolean) => void;
-  openSettings: () => void;
+  openSettings: (origin: HTMLElement) => void;
 }
 
 export function createNewSession(
@@ -107,8 +107,8 @@ export function useWorkIndexActions(): WorkIndexActions {
       toggleFavorite: (id, expectedRevision, favorite) => {
         void toggleFavorite(id, expectedRevision, favorite);
       },
-      openSettings: () => {
-        openSettingsView(workspaceAccess);
+      openSettings: (origin) => {
+        openSettingsView(workspaceAccess, origin);
       },
     }),
     [

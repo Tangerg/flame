@@ -3,6 +3,6 @@ import { openWorkspaceView } from "@/features/workspace/application/navigation";
 
 export { openWorkspaceClientDiagnostics } from "@/features/workspace/application/navigation";
 
-export function openSettingsView(workspaceAccess: WorkspaceAccess): void {
-  openWorkspaceView(workspaceAccess, "settings");
+export function openSettingsView(workspaceAccess: WorkspaceAccess, origin: HTMLElement): void {
+  openWorkspaceView(workspaceAccess, "settings", origin);
 }

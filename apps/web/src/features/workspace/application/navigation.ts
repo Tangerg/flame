@@ -194,9 +194,13 @@ export function closeActiveWorkspaceView(workspaceAccess: WorkspaceAccess): bool
   return true;
 }
 
-export function openWorkspaceSettingsPane(workspaceAccess: WorkspaceAccess, pane: string): void {
+export function openWorkspaceSettingsPane(
+  workspaceAccess: WorkspaceAccess,
+  pane: string,
+  origin?: HTMLElement,
+): void {
   workspaceAccess.navigation.setSettingsPane(pane);
-  workspaceAccess.navigation.openView(WORKSPACE_SETTINGS_VIEW);
+  workspaceAccess.navigation.openView(WORKSPACE_SETTINGS_VIEW, origin);
 }
 
 export function openWorkspaceViewAtPath(

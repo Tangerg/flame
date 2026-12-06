@@ -510,6 +510,8 @@ geometry observation while hidden; it does not end a component context. Activity
 suspension would retire those contexts and composed descendants. A removed layout
 trigger hands focus to the presented region only if focus has fallen to the
 document body; explicit inspection returns and later outside focus keep priority.
+Closing Settings returns focus to its opener. When a compact reflow hides that
+opener, an interrupted Composer resumes at the retained selection in the same draft.
 
 ### Spacing rhythm
 

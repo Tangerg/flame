@@ -34,7 +34,7 @@ export function createWorkspaceNavigation(
 ) {
   const useContextDockStore = dockStore.store;
   const useCompactDrawer = create(() => ({ open: false }));
-  let settingsFocus: { capture: () => (() => void) | undefined } | undefined;
+  let settingsFocus: { capture: (origin?: HTMLElement) => (() => void) | undefined } | undefined;
   let settingsVisit: SettingsVisit | undefined;
 
   function setCompactSidebarOpen(open: boolean): void {
@@ -84,10 +84,10 @@ export function createWorkspaceNavigation(
     visit?.unsubscribe();
   }
 
-  function beginSettingsVisit({ session, view, target }: AppLocation): void {
+  function beginSettingsVisit({ session, view, target }: AppLocation, origin?: HTMLElement): void {
     retireSettingsVisit();
     const registration = settingsFocus;
-    const prepareReturn = registration?.capture();
+    const prepareReturn = registration?.capture(origin);
     settingsVisit = {
       session,
       view,
@@ -298,7 +298,7 @@ export function createWorkspaceNavigation(
       if (id === WORKSPACE_SETTINGS_VIEW) {
         const location = navigation.get();
         if (location.view === id) return;
-        beginSettingsVisit(location);
+        beginSettingsVisit(location, origin);
       } else inspectFrom(id, origin);
       navigation.go({ view: id });
     },

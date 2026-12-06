@@ -99,7 +99,19 @@ export function createComposer(
       const capturedEditor = editor;
       const capturedTarget = focusTarget;
       const source = inputScope;
-      if (capturedEditor?.element !== target || capturedTarget?.element !== target) return null;
+      if (!capturedEditor || capturedTarget?.element !== capturedEditor.element) return null;
+      const element = capturedEditor.element;
+      if (target) {
+        if (target !== element) return null;
+      } else {
+        const selection = element.ownerDocument.getSelection();
+        if (
+          !selection ||
+          !element.contains(selection.anchorNode) ||
+          !element.contains(selection.focusNode)
+        )
+          return null;
+      }
       return () =>
         !disposed &&
         inputScope === source &&

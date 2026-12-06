@@ -58,7 +58,9 @@ function SidebarActions() {
         </AgentRow>
         <AgentRow
           icon="server"
-          onClick={() => openWorkspaceSettingsPane(workspaceAccess, toolsPane)}
+          onClick={(event) =>
+            openWorkspaceSettingsPane(workspaceAccess, toolsPane, event.currentTarget)
+          }
         >
           {t("sidebar.action.tools")}
         </AgentRow>

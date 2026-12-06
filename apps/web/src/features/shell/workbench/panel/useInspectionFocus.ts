@@ -20,7 +20,7 @@ interface ReturnFocus {
 }
 
 interface SettingsReturnFocus {
-  origin: HTMLElement;
+  restore: () => boolean;
   activeElement: Element | null;
   sessionId: string;
 }
@@ -100,21 +100,38 @@ export function useInspectionFocus({
 
   useLayoutEffect(
     () =>
-      workspaceAccess.navigation.registerSettingsFocusCapture(() => {
+      workspaceAccess.navigation.registerSettingsFocusCapture((opener) => {
         // The full-pane header sits outside the Settings body but inside the workspace.
         const workspace = conversationRef.current?.closest("main");
         if (!workspace) return;
         const doc = workspace.ownerDocument;
-        const origin = doc.activeElement;
-        if (!(origin instanceof HTMLElement) || !workspace.contains(origin)) return;
+        const origin = opener ?? doc.activeElement;
+        if (
+          !(origin instanceof HTMLElement) ||
+          origin.ownerDocument !== doc ||
+          (!opener && !workspace.contains(origin))
+        )
+          return;
+        const restoreEditor = composerAccess.captureEditorFocusReturn(origin);
+        const resumeDraft =
+          opener && !restoreEditor ? composerAccess.captureEditorFocusReturn() : null;
+        const restore = () => {
+          if (!origin.closest("[aria-disabled='true']")) {
+            const restored = restoreEditor
+              ? origin.isConnected && !isConcealed(origin) && restoreEditor()
+              : handoffFocus(doc.body, origin);
+            if (restored) return true;
+          }
+          return resumeDraft?.() ?? false;
+        };
         return () => {
           const activeElement = doc.activeElement;
           if (activeElement === doc.body || workspace.contains(activeElement)) {
-            settingsReturningRef.current = { origin, activeElement, sessionId };
+            settingsReturningRef.current = { restore, activeElement, sessionId };
           }
         };
       }),
-    [workspaceAccess, sessionId],
+    [composerAccess, workspaceAccess, sessionId],
   );
 
   // Deliver before generic presentation focus. The token also retires requests
@@ -239,17 +256,9 @@ export function useInspectionFocus({
         (active &&
           active === settingsReturning.activeElement &&
           (isConcealed(active) || active.closest('[data-slot="workspace-window-header"]')))) &&
-      !settingsReturning.origin.closest("[aria-disabled='true']")
-    ) {
-      const { origin } = settingsReturning;
-      const restoreEditor = composerAccess.captureEditorFocusReturn(origin);
-      if (
-        restoreEditor
-          ? origin.isConnected && !isConcealed(origin) && restoreEditor()
-          : handoffFocus(doc.body, origin)
-      )
-        return;
-    }
+      settingsReturning.restore()
+    )
+      return;
     // A presentation change hides owned content before WebKit settles focus:
     // Settings covers the workspace, including the header outside the two panes.
     // Other full-pane routes hide the conversation and Dock. Collapsing the
@@ -277,7 +286,7 @@ export function useInspectionFocus({
     ) {
       target.focus({ preventScroll: true });
     }
-  }, [composerAccess, sessionId, fullPaneViewId, dockVisible, presentationRef]);
+  }, [sessionId, fullPaneViewId, dockVisible, presentationRef]);
 
   // Settings keeps the underlying controls mounted so its captured focus can return.
   const inspectionReturn =
