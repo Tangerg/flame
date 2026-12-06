@@ -116,6 +116,7 @@ const styles = stylex.create({
     paddingTop: space.s2,
     paddingBottom: space.s1,
   },
+  railFeedback: { display: "grid", gap: space.s1, paddingInline: space.s1 },
   rowCurrent: {
     backgroundColor: {
       default: surface.selected,
@@ -556,7 +557,7 @@ export function RailCatalogPicker({
                   ring={false}
                 />
               </div>
-              {feedback}
+              <div {...stylex.props(styles.railFeedback, styles.hideWhenEmpty)}>{feedback}</div>
               <ComboboxPrimitive.Empty
                 className={
                   stylex.props(styles.emptySplit, styles.hideWhenEmpty, type.uiSm).className

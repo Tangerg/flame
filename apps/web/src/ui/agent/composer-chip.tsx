@@ -20,7 +20,7 @@ const chipStyles = stylex.create({
     gap: { default: null, [compactComposer]: space.s1 },
     paddingInline: {
       default: null,
-      [compactComposer]: `calc(${space.s1_5} - var(--control-edge-width))`,
+      [compactComposer]: `calc(${space.s1} - var(--control-edge-width))`,
     },
   },
   iconOnly: {

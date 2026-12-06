@@ -532,16 +532,20 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
 - The composer prioritizes input, model and send. The model control shows the
   Session's model preference or the current selection recorded by Runtime. A
   choice made before creating a Session follows the draft into the new Session.
-  The model catalog supplies display names and capabilities. The picker marks the
-  current model with a check and exposes it to assistive technology. Search
-  puts an exact name or model ID before partial matches across provider groups.
+  The model catalog supplies display names and capabilities. While it loads, the
+  trigger stays available with its action label. An unlisted model keeps its
+  recorded ID, and opening the picker explains its absence from the catalog.
+  The picker marks the current listed model with a check and exposes it to
+  assistive technology. Search puts an exact name or model ID before partial
+  matches across provider groups.
   Reasoning effort appears beside the model when it offers at least two levels.
   With images in the draft, a model that cannot read them says so on its
   picker row; its other capabilities stay in the row's hint. Each image's view and
   remove actions name that image. In a narrow composer, configuration controls
-  wrap in reading order. Reasoning and ordinary approval use one icon target
-  each, while the model name can use multiple lines and high-risk approval
-  stays explicit. The send action stays beside the last configuration row.
+  wrap in reading order, giving the model name its preferred width first.
+  Reasoning and ordinary approval use one icon target each. Long model names
+  can use multiple lines and high-risk approval stays explicit. The send action
+  stays beside the last configuration row.
   Label length never controls a JavaScript layout mode.
 - While a run is going, the primary action reads **Steer**: it joins that run,
   and Stop stays a separate control.

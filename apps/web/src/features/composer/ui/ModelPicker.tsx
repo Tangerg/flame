@@ -148,7 +148,9 @@ export function ModelPicker() {
     catalog &&
     !isError &&
     !catalog.failures.some(({ provider }) => provider === selection.provider);
-  const label = selected?.label ?? selection?.modelId ?? t("composer.switchModel");
+  const switchLabel = t("composer.switchModel");
+  const resolvingLabel = selection !== undefined && !selected && isPending;
+  const label = selected?.label ?? (resolvingLabel ? undefined : selection?.modelId) ?? switchLabel;
 
   return (
     <RailCatalogPicker
@@ -158,7 +160,7 @@ export function ModelPicker() {
           ? selection.provider
           : groups[0]?.id
       }
-      label={t("composer.switchModel")}
+      label={switchLabel}
       placeholder={t("composer.model.search.placeholder")}
       emptyLabel={
         isPending
@@ -170,20 +172,27 @@ export function ModelPicker() {
               : null
       }
       feedback={
-        isError ? (
-          <SystemMessage variant="warning">{t("composer.models.error")}</SystemMessage>
-        ) : (
-          catalog?.failures.map(({ provider, error }) => (
-            <SystemMessage key={provider} variant="warning">
-              {providerDisplayName(provider)} · {failureText(error, t("composer.models.error"))}
+        <>
+          {selectionUnlisted && (
+            <SystemMessage>
+              {label} · {t("composer.model.unavailable")}
             </SystemMessage>
-          ))
-        )
+          )}
+          {isError ? (
+            <SystemMessage variant="warning">{t("composer.models.error")}</SystemMessage>
+          ) : (
+            catalog?.failures.map(({ provider, error }) => (
+              <SystemMessage key={provider} variant="warning">
+                {providerDisplayName(provider)} · {failureText(error, t("composer.models.error"))}
+              </SystemMessage>
+            ))
+          )}
+        </>
       }
       footer={({ searchMiss, clearSearch }) => {
         const clear = searchMiss && Boolean(models?.length) && !readFailed;
         return (
-          <FormActions label={t("composer.switchModel")}>
+          <FormActions label={switchLabel}>
             {emptyCatalog && (
               <Button
                 variant="soft"
@@ -225,7 +234,8 @@ export function ModelPicker() {
       }}
       trigger={
         <AgentComposerChip
-          actionLabel={t("composer.switchModel")}
+          actionLabel={switchLabel}
+          aria-busy={resolvingLabel || undefined}
           variant="soft"
           title={
             selection

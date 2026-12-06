@@ -49,8 +49,8 @@ const styles = stylex.create({
   inputOptions: {
     display: "flex",
     minWidth: 0,
-    // Keep room for the model's name before putting more controls on this row.
-    flex: { default: null, "@container composer (width < 480px)": "1 1 min(100%, 12rem)" },
+    // Wrap secondary controls when the model name needs its preferred width.
+    flex: { default: null, "@container composer (width < 480px)": "1 1 auto" },
     maxWidth: { default: "100%", "@container composer (width < 480px)": "max-content" },
     alignItems: { default: "center", "@container composer (width < 480px)": "flex-end" },
     gap: { default: space.s1_5, "@container composer (width < 480px)": space.s1 },
