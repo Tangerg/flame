@@ -16,7 +16,7 @@ import { useRecentModelsStore, type RecentModel } from "@/features/composer/adap
 import { AgentComposerChip } from "@/ui/agent/index";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
 import { useComposer } from "@/features/composer/public/composer";
-import { useComposerChoicePopup } from "@/features/composer/ui/useComposerChoicePopup";
+import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
 type Selection = NonNullable<ReturnType<typeof useSelectedModelSelection>>;
 
 function modelItemId(model: SelectableModel): string {

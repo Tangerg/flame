@@ -3,12 +3,8 @@ import { useComposer } from "@/features/composer/public/composer";
 
 const COMPOSER_SURFACE = '[data-slot="composer-root"]';
 
-export function useComposerChoicePopup() {
-  const composer = useComposer();
+export function useComposerToolbarAnchor() {
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const popupRef = useRef<HTMLDivElement>(null);
-  const restoreDraftFocus = useRef<(() => boolean) | null>(null);
-  const choseValue = useRef(false);
 
   const anchor = useCallback(() => {
     const trigger = triggerRef.current;
@@ -24,6 +20,16 @@ export function useComposerChoicePopup() {
       },
     };
   }, []);
+
+  return { anchor, triggerRef };
+}
+
+export function useComposerChoicePopup() {
+  const composer = useComposer();
+  const { anchor, triggerRef } = useComposerToolbarAnchor();
+  const popupRef = useRef<HTMLDivElement>(null);
+  const restoreDraftFocus = useRef<(() => boolean) | null>(null);
+  const choseValue = useRef(false);
 
   return {
     anchor,

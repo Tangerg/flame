@@ -8,7 +8,7 @@ import { corner, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useComposer } from "@/features/composer/public/composer";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
 import { toolbarStyles } from "@/features/composer/toolbarStyles";
-import { useComposerChoicePopup } from "@/features/composer/ui/useComposerChoicePopup";
+import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
 const styles = stylex.create({
   meter: {
     display: "inline-flex",

@@ -12,16 +12,6 @@ import { IconButton, vocab } from "@flame/ui";
 import { type IconName } from "@/ui/icons/index";
 import { space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { toolbarStyles } from "@/features/composer/toolbarStyles";
-// The trigger character ends its item, where menus show a key, so the composer needs no hint.
-const addMenu = stylex.create({
-  line: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space.s4,
-    minWidth: 0,
-  },
-});
 import { AgentComposerChip } from "@/ui/agent/index";
 import { imageFiles } from "@/features/composer/adapters/imageFiles";
 import { useSelectedModel } from "@/features/composer/public/selectedModel";
@@ -44,6 +34,24 @@ import {
 import { focusComposer } from "@/features/composer/public/focus";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
 import { ReasoningEffortPill } from "@/features/composer/ui/ReasoningEffortPill";
+import { useComposerToolbarAnchor } from "@/features/composer/ui/composerToolbarPopup";
+
+const addMenu = stylex.create({
+  line: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.s4,
+    minWidth: 0,
+  },
+  notes: {
+    display: "grid",
+    rowGap: space.s1,
+    paddingBlock: space.s1,
+    paddingInline: space.s2,
+    maxWidth: "30ch",
+  },
+});
 
 const styles = stylex.create({
   inputOptions: {
@@ -86,20 +94,24 @@ function ModelOptions() {
 function InputOptions() {
   return (
     <div {...stylex.props(styles.inputOptions)}>
-      <ContextMenuButton />
+      <AddToMessageMenu />
       <ModelOptions />
     </div>
   );
 }
 
-function ContextMenuButton() {
+function AddToMessageMenu() {
   const composerAccess = useComposer();
 
   const t = useT();
   const addImageFiles = composerAccess.useAddImageFiles();
   const inputRef = useRef<HTMLInputElement>(null);
+  const { anchor, triggerRef } = useComposerToolbarAnchor();
+  const imageNoteId = useId();
+  const commandNoteId = useId();
   const canAttach = useSelectedModel()?.acceptsInput("image") ?? false;
   const value = useComposerText();
+  const canStartCommand = value.trim() === "";
   const insertionFocus = useRef<string | null>(null);
 
   return (
@@ -123,6 +135,7 @@ function ContextMenuButton() {
         <DropdownMenu.Trigger
           render={
             <IconButton
+              ref={triggerRef}
               icon={iconGlyph("plus")}
               iconSize={16}
               aria-label={t("composer.add")}
@@ -131,8 +144,10 @@ function ContextMenuButton() {
           }
         />
         <DropdownMenu.Content
+          anchor={anchor}
+          side="top"
           align="start"
-          sideOffset={6}
+          sideOffset={8}
           finalFocus={() => {
             const inserted = insertionFocus.current;
             insertionFocus.current = null;
@@ -144,17 +159,11 @@ function ContextMenuButton() {
           <DropdownMenu.Item
             layout="glyph"
             disabled={!canAttach}
+            aria-describedby={canAttach ? undefined : imageNoteId}
             onClick={() => inputRef.current?.click()}
           >
             <Icon name="image" size="md" />
-            <span {...stylex.props(vocab.min)}>
-              <span {...stylex.props(vocab.truncate)}>{t("composer.attachImage")}</span>
-              {!canAttach && (
-                <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
-                  {t("composer.attachImage.unsupported")}
-                </span>
-              )}
-            </span>
+            <span {...stylex.props(vocab.truncate)}>{t("composer.attachImage")}</span>
           </DropdownMenu.Item>
           <DropdownMenu.Item
             layout="glyph"
@@ -172,26 +181,34 @@ function ContextMenuButton() {
           </DropdownMenu.Item>
           <DropdownMenu.Item
             layout="glyph"
-            disabled={value.trim() !== ""}
+            disabled={!canStartCommand}
+            aria-describedby={canStartCommand ? undefined : commandNoteId}
             onClick={() => {
               insertionFocus.current = startComposerSlashCommand(composerAccess);
             }}
           >
             <Icon name="command" size="md" />
-            <span {...stylex.props(vocab.min)}>
-              <span {...stylex.props(addMenu.line)}>
-                <span {...stylex.props(vocab.truncate)}>{t("composer.add.command")}</span>
-                <Kbd variant="inline" aria-hidden="true">
-                  /
-                </Kbd>
-              </span>
-              {value.trim() !== "" && (
-                <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
-                  {t("composer.add.command.startsMessage")}
-                </span>
-              )}
+            <span {...stylex.props(addMenu.line)}>
+              <span {...stylex.props(vocab.truncate)}>{t("composer.add.command")}</span>
+              <Kbd variant="inline" aria-hidden="true">
+                /
+              </Kbd>
             </span>
           </DropdownMenu.Item>
+          {(!canAttach || !canStartCommand) && (
+            <div {...stylex.props(addMenu.notes, typeStep.uiSm)}>
+              {!canAttach && (
+                <div id={imageNoteId} {...stylex.props(toolbarStyles.optionDetail)}>
+                  {t("composer.attachImage.unsupported")}
+                </div>
+              )}
+              {!canStartCommand && (
+                <div id={commandNoteId} {...stylex.props(toolbarStyles.optionDetail)}>
+                  {t("composer.add.command.startsMessage")}
+                </div>
+              )}
+            </div>
+          )}
         </DropdownMenu.Content>
       </DropdownMenu.Root>
     </>
@@ -209,6 +226,7 @@ function ApprovalModePill() {
   const agentAccess = useAgent();
 
   const t = useT();
+  const { anchor, triggerRef } = useComposerToolbarAnchor();
   const titleId = useId();
   const scopeId = useId();
   const { data: approval, isError } = useApprovalMode();
@@ -228,6 +246,7 @@ function ApprovalModePill() {
       <DropdownMenu.Trigger
         render={
           <AgentComposerChip
+            ref={triggerRef}
             type="button"
             actionLabel={t("composer.changeApprovalDefault")}
             variant={full ? "wash" : "ghost"}
@@ -240,8 +259,10 @@ function ApprovalModePill() {
         }
       />
       <DropdownMenu.Content
+        anchor={anchor}
+        side="top"
         align="start"
-        sideOffset={6}
+        sideOffset={8}
         aria-labelledby={titleId}
         aria-describedby={scopeId}
       >
