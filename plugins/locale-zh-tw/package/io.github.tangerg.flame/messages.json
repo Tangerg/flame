@@ -99,6 +99,8 @@
   "projects.home.title": "專案",
   "projects.home.missing": "這個專案已無法使用。",
   "projects.home.newSession": "新工作階段",
+  "projects.home.tools": "專案工具",
+  "projects.home.manage": "管理專案",
   "projects.home.archive": "封存",
   "projects.home.restore": "還原",
   "projects.home.instructions": "指令",

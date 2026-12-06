@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { InputDialog } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
@@ -13,10 +13,12 @@ type SaveState =
 
 export function ProjectNameDialog({
   project,
+  finalFocus,
   onClose,
   onCreated,
 }: {
   project?: ProjectSummary;
+  finalFocus?: ComponentProps<typeof InputDialog>["finalFocus"];
   onClose: () => void;
   onCreated?: (projectId: string) => void;
 }) {
@@ -61,6 +63,7 @@ export function ProjectNameDialog({
       value={name}
       busy={busy}
       dismissible={!busy}
+      finalFocus={finalFocus}
       error={error}
       onChange={
         save.kind === "editing"

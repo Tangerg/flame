@@ -99,6 +99,8 @@
   "projects.home.title": "项目",
   "projects.home.missing": "这个项目已不可用。",
   "projects.home.newSession": "新建会话",
+  "projects.home.tools": "项目工具",
+  "projects.home.manage": "管理项目",
   "projects.home.archive": "归档",
   "projects.home.restore": "恢复",
   "projects.home.instructions": "指令",

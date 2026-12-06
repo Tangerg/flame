@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { Button, FormField, ModalDialog, TextField, SystemMessage } from "@flame/ui";
 interface InputDialogProps {
   title: ReactNode;
@@ -6,6 +6,7 @@ interface InputDialogProps {
   value: string;
   busy: boolean;
   dismissible?: boolean;
+  finalFocus?: ComponentProps<typeof ModalDialog>["finalFocus"];
   error?: string | null;
   confirmLabel: string;
   cancelLabel: string;
@@ -28,6 +29,7 @@ export function InputDialog(props: InputDialogProps) {
       title={props.title}
       dismissible={props.dismissible}
       initialFocus={field}
+      finalFocus={props.finalFocus}
       onOpenChange={(open) => {
         if (!open) props.onClose();
       }}

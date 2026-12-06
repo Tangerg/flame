@@ -106,6 +106,8 @@ export const en = {
   "projects.home.title": "Project",
   "projects.home.missing": "This project is no longer available.",
   "projects.home.newSession": "New session",
+  "projects.home.tools": "Project tools",
+  "projects.home.manage": "Manage project",
   "projects.home.archive": "Archive",
   "projects.home.restore": "Restore",
   "projects.home.instructions": "Instructions",

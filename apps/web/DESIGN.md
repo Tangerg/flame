@@ -757,6 +757,9 @@ narrative line is what replaced it.
 
 ### Select values, run actions, and read records
 
+The project heading keeps New session visible. Installed project views share
+the Project tools menu. The trailing overflow holds rename and archival actions.
+
 Use Select for a field value. Use ActionMenu for commands on the current object.
 Theme and font settings use a radio menu so each value can show its own swatch or
 font specimen. Keep keyboard focus, checked state, current location, and disclosure

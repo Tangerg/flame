@@ -99,6 +99,8 @@
   "projects.home.title": "Proyecto",
   "projects.home.missing": "Este proyecto ya no está disponible.",
   "projects.home.newSession": "Nueva sesión",
+  "projects.home.tools": "Herramientas del proyecto",
+  "projects.home.manage": "Gestionar proyecto",
   "projects.home.archive": "Archivar",
   "projects.home.restore": "Restaurar",
   "projects.home.instructions": "Instrucciones",

@@ -99,6 +99,8 @@
   "projects.home.title": "프로젝트",
   "projects.home.missing": "이 프로젝트를 더 이상 사용할 수 없습니다.",
   "projects.home.newSession": "새 세션",
+  "projects.home.tools": "프로젝트 도구",
+  "projects.home.manage": "프로젝트 관리",
   "projects.home.archive": "보관",
   "projects.home.restore": "복원",
   "projects.home.instructions": "지침",

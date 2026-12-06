@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import {
   Button,
+  DropdownMenu,
   HeadingLevel,
   Panel,
   PanelSection,
@@ -10,7 +11,7 @@ import {
   vocab,
   SystemMessage,
 } from "@flame/ui";
-import { DataError } from "@/ui/index";
+import { DataError, Icon } from "@/ui/index";
 import { AgentRow } from "@/ui/agent/index";
 import { labelText, useT } from "@/lib/i18n/index";
 import { useWorkspaceViews } from "@/features/workspace/public/views";
@@ -29,8 +30,8 @@ import { ProjectNameDialog } from "@/features/projects/ui/ProjectNameDialog";
 import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 
 const styles = stylex.create({
-  header: { display: "grid", gap: space.s3 },
-  actions: { display: "flex", flexWrap: "wrap", gap: space.s2 },
+  header: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.s3 },
+  actions: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.s1 },
   instructions: { display: "grid", gap: space.s2 },
   save: { display: "flex", justifyContent: "flex-end", gap: space.s2 },
   sessions: { display: "grid", gap: space.s0_5 },
@@ -120,9 +121,13 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const [renaming, setRenaming] = useState<ProjectSummary | null>(null);
   const [draft, setDraft] = useState<{ target: ProjectCommandTarget; text: string } | null>(null);
   const [pending, setPending] = useState<"archival" | "instructions" | null>(null);
+  const toolsTrigger = useRef<HTMLButtonElement>(null);
+  const manageTrigger = useRef<HTMLButtonElement>(null);
   const instructions = useRef<HTMLTextAreaElement>(null);
   const [error, setError] = useState<string | null>(null);
   const dirty = draft !== null && draft.text.trim() !== project.instructions;
+  const toolsLabel = t("projects.home.tools");
+  const manageLabel = t("projects.home.manage");
 
   const run = async (action: NonNullable<typeof pending>, change: () => Promise<unknown>) => {
     if (pending !== null) return;
@@ -164,34 +169,59 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
               <Button variant="primary" size="sm" onClick={() => startSession(project.id)}>
                 {t("projects.home.newSession")}
               </Button>
-              {projectViews.map((view) => (
-                <Button
-                  key={view.id}
-                  variant="ghost"
-                  size="sm"
-                  onClick={(event) =>
-                    workspace.navigation.openViewInDock(view.id, event.currentTarget, project.id)
+              {projectViews.length > 0 && (
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger
+                    ref={toolsTrigger}
+                    render={<Button variant="ghost" size="sm" />}
+                  >
+                    {toolsLabel}
+                    <Icon name="chevron-down" size="xs" />
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Content align="end" sideOffset={4} aria-label={toolsLabel}>
+                    {projectViews.map((view) => (
+                      <DropdownMenu.Item
+                        key={view.id}
+                        onClick={() =>
+                          workspace.navigation.openViewInDock(
+                            view.id,
+                            toolsTrigger.current ?? undefined,
+                            project.id,
+                          )
+                        }
+                      >
+                        {labelText(view.title)}
+                      </DropdownMenu.Item>
+                    ))}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Root>
+              )}
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger
+                  ref={manageTrigger}
+                  aria-label={manageLabel}
+                  render={
+                    <Button variant="ghost" size="icon-sm" pending={pending === "archival"} />
                   }
                 >
-                  {labelText(view.title)}
-                </Button>
-              ))}
-              <Button variant="ghost" size="sm" onClick={() => setRenaming(project)}>
-                {t("projects.rename.title")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                pending={pending === "archival"}
-                disabled={pending !== null}
-                onClick={() =>
-                  void run("archival", () =>
-                    access.commands.update(project, { archived: !project.archived }),
-                  )
-                }
-              >
-                {project.archived ? t("projects.home.restore") : t("projects.home.archive")}
-              </Button>
+                  <Icon name="more" size="sm" />
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Content align="end" sideOffset={4} aria-label={manageLabel}>
+                  <DropdownMenu.Item onClick={() => setRenaming(project)}>
+                    {t("projects.rename.title")}
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    disabled={pending !== null}
+                    onClick={() =>
+                      void run("archival", () =>
+                        access.commands.update(project, { archived: !project.archived }),
+                      )
+                    }
+                  >
+                    {project.archived ? t("projects.home.restore") : t("projects.home.archive")}
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Root>
             </div>
           </header>
         }
@@ -242,7 +272,13 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
           <ProjectSessions projectId={project.id} onOpen={open} />
         </PanelSection>
       </Panel>
-      {renaming && <ProjectNameDialog project={renaming} onClose={() => setRenaming(null)} />}
+      {renaming && (
+        <ProjectNameDialog
+          project={renaming}
+          finalFocus={manageTrigger}
+          onClose={() => setRenaming(null)}
+        />
+      )}
     </HeadingLevel>
   );
 }

@@ -99,6 +99,8 @@
   "projects.home.title": "プロジェクト",
   "projects.home.missing": "このプロジェクトは利用できなくなりました。",
   "projects.home.newSession": "新規セッション",
+  "projects.home.tools": "プロジェクトツール",
+  "projects.home.manage": "プロジェクトの管理",
   "projects.home.archive": "アーカイブ",
   "projects.home.restore": "復元",
   "projects.home.instructions": "指示",
