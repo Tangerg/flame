@@ -185,8 +185,9 @@ DOM emptiness while its children are replaced. Its `cards` variant provides the 
 `Disclosure variant="row"` owns resource summaries that expand directly. Hover
 feedback belongs to its summary trigger; the expanded reading body remains
 untinted while the pointer moves through it. Header and body keep the shared row
-insets in normal content flow. An expanded row's summary and body
-are separated by existing whitespace, without an automatic separator.
+insets in normal content flow. Use `indicator="leading"` for a list with
+varying row actions so the disclosure marks share one column. Whitespace
+separates an expanded row's summary and body.
 A consumer's `data-focused` record marker uses the summary button's shared active
 state; it never tints the expanded source or its semantic change colors. A plain
 `Disclosure` summary is text with its chevron stroke on the column edge, so hover,

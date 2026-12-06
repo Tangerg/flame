@@ -94,6 +94,7 @@ export function Disclosure({
   onOpenChange,
   keepMounted,
   variant = "plain",
+  indicator = variant === "row" ? "trailing" : "leading",
   actions,
   "data-focused": focused,
   ...props
@@ -107,9 +108,18 @@ export function Disclosure({
   onOpenChange?: (open: boolean) => void;
   keepMounted?: boolean;
   variant?: "plain" | "row";
+  indicator?: "leading" | "trailing";
   actions?: ReactNode;
   "data-focused"?: boolean;
 }) {
+  const leading = indicator === "leading";
+  const chevron = (
+    <Icon
+      glyph={ChevronRight}
+      size="xs"
+      {...stylex.props(styles.glyph, leading ? styles.leadGlyph : styles.trailGlyph)}
+    />
+  );
   return (
     <CollapsiblePrimitive.Root
       open={open}
@@ -141,21 +151,9 @@ export function Disclosure({
             />
           }
         >
-          {variant === "plain" && (
-            <Icon
-              glyph={ChevronRight}
-              size="xs"
-              {...stylex.props(styles.glyph, styles.leadGlyph)}
-            />
-          )}
+          {leading && chevron}
           <span {...stylex.props(styles.title, type.uiSm)}>{title}</span>
-          {variant === "row" && (
-            <Icon
-              glyph={ChevronRight}
-              size="xs"
-              {...stylex.props(styles.glyph, styles.trailGlyph)}
-            />
-          )}
+          {!leading && chevron}
         </CollapsiblePrimitive.Trigger>
         {actions && <div {...stylex.props(styles.actions)}>{actions}</div>}
       </div>

@@ -329,9 +329,11 @@ the same text section. Connection puts observed Runtime status above its
 endpoint fields.
 Remote registration uses those same fields and groups its name and known ID
 beneath them. Refused edits keep their input and focus the field that needs
-correction if the person is still at the submission. The package installation
-receipt leads back to the exact installed row. It keeps the current filter
-when that row already matches and reveals the row when review needs a new query.
+correction if the person is still at the submission. Installed plugin rows keep
+the name, release version, and enablement together, with a leading disclosure
+and trailing actions. The package installation receipt leads back to the exact
+installed row. It keeps the current filter when that row already matches and
+reveals the row when review needs a new query.
 
 Approval choices mark the last policy read from Runtime and show an in-flight
 change on the requested row until the policy is read again. Each tool gate

@@ -21,7 +21,6 @@ import { useCodeActionLabels } from "@/ui/index";
 import { DataError, DataView, SkeletonList } from "@/ui/index";
 import {
   ActionMenu,
-  Badge,
   Button,
   Checkbox,
   CodeBlock,
@@ -35,6 +34,7 @@ import {
   ModalDialog,
   PanelSection,
   RecordGroup,
+  RecordMeta,
   RecordSummary,
   SearchField,
   TextField,
@@ -43,7 +43,7 @@ import {
   TextEditorDialog,
   useContentVisible,
 } from "@flame/ui";
-import { layout, rowInset, space } from "@flame/ui/tokens.stylex";
+import { face, layout, rowInset, space } from "@flame/ui/tokens.stylex";
 import {
   REQUIRE_ISOLATION_FIELD,
   SettingsFieldFocus,
@@ -539,13 +539,16 @@ function PackageRow({
       <Disclosure
         triggerRef={triggerRef}
         variant="row"
+        indicator="leading"
         title={
           <RecordSummary
             title={name}
             status={
-              <Badge tone={enabled ? "success" : "neutral"}>{status}</Badge>
+              <RecordMeta>
+                {identity.version && <span {...stylex.props(face.mono)}>{identity.version}</span>}
+                <span>{status}</span>
+              </RecordMeta>
             }
-            description={identity.version || undefined}
           />
         }
         label={
