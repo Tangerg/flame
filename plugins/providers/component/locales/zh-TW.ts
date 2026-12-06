@@ -1,4 +1,8 @@
 export const zhTW: Record<string, string> = {
+  "providers.connection.remove": "清除已儲存的連線",
+  "providers.connection.remove.title": "清除已儲存的連線？",
+  "providers.connection.remove.body": "Flame 會清除 {{provider}} 已儲存的基礎 URL 和 API 金鑰。",
+  "providers.connection.removed": "已清除儲存的連線設定。",
   "providers.apiKey.replace": "替換 API 金鑰…",
   "providers.apiKey.clear": "移除已儲存金鑰",
   "providers.apiKey.clear.title": "移除已儲存的金鑰？",

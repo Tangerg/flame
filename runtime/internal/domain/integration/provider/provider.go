@@ -213,6 +213,10 @@ type Patch struct {
 
 func (p Patch) Empty() bool { return p.APIKey.Empty() && p.BaseURL.Empty() }
 
+func (p Patch) ClearsConnection() bool {
+	return p.APIKey.kind == changeClear && p.BaseURL.kind == changeClear
+}
+
 func (p Patch) validate() error {
 	if p.APIKey.kind == changeSet && !p.APIKey.value.Present() {
 		return fmt.Errorf("%w: set API key", errChangeCorrupted)

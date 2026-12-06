@@ -1,4 +1,8 @@
 export const fr: Record<string, string> = {
+  "providers.connection.remove": "Supprimer la connexion enregistrée",
+  "providers.connection.remove.title": "Supprimer la connexion enregistrée ?",
+  "providers.connection.remove.body": "Flame supprimera l’URL de base et la clé API enregistrées pour {{provider}}.",
+  "providers.connection.removed": "Connexion enregistrée supprimée.",
   "providers.apiKey.replace": "Remplacer la clé API…",
   "providers.apiKey.clear": "Supprimer la clé enregistrée",
   "providers.apiKey.clear.title": "Supprimer la clé enregistrée ?",

@@ -25,8 +25,10 @@ type SettingsContext = Pick<
 
 export type Feedback =
   | { kind: "saved" }
+  | { kind: "connectionRemoved" }
   | { kind: "tested"; outcome: ProviderTestResult["outcome"] }
   | { kind: "error"; error: unknown };
+export type ConnectionRemoval = "key" | "connection";
 export type Command =
   { phase: "running" } | { phase: "unknown"; error: unknown };
 export type Read<T> =
@@ -249,14 +251,36 @@ export class ProviderSettings {
     );
   }
 
-  clearKey(context: SettingsContext, provider: string) {
+  removeSaved(
+    context: SettingsContext,
+    provider: string,
+    removal: ConnectionRemoval,
+  ) {
     this.#assert(context);
     if (this.#snapshot.probing.has(provider)) return Promise.resolve(false);
-    return this.#command(context, providerResource(provider), () =>
-      context.runtime.providers.update({
-        provider,
-        apiKey: { type: "clear" },
-      }),
+    const resource = providerResource(provider);
+    const revision = this.#snapshot.drafts.get(provider)?.revision;
+    const connection = removal === "connection";
+    const clear = { type: "clear" } as const;
+    return this.#command(
+      context,
+      resource,
+      () =>
+        context.runtime.providers.update({
+          provider,
+          apiKey: clear,
+          ...(connection ? { baseUrl: clear } : {}),
+        }),
+      connection
+        ? {
+            providerId: provider,
+            revision,
+            settle: () => {
+              if (this.#snapshot.drafts.get(provider)?.revision === revision)
+                this.#feedback(resource, { kind: "connectionRemoved" });
+            },
+          }
+        : undefined,
     );
   }
 

@@ -1,5 +1,5 @@
 import * as token from "@flame/ui/tokens.stylex";
-import { useId, useState, useSyncExternalStore } from "react";
+import { useId, useRef, useState, useSyncExternalStore } from "react";
 import type { ComponentContext, Translate } from "@flame/component-sdk";
 import type { Provider } from "@flame/runtime-client/wire";
 import {
@@ -14,7 +14,11 @@ import {
   TextField,
 } from "@flame/ui";
 import { ProviderCredentialsDraft } from "./draft";
-import { providerResource, type ProviderSettings } from "./settings";
+import {
+  providerResource,
+  type ConnectionRemoval,
+  type ProviderSettings,
+} from "./settings";
 import { EndpointField } from "./endpointField";
 import { CommandFeedback } from "./feedback";
 const mono = { fontFamily: token.font.mono } as const;
@@ -79,12 +83,27 @@ export function ProviderRow({
   const feedback = state.feedback.get(resource);
   const probing = state.probing.has(provider.id);
   const busy = Boolean(command) || probing;
-  const [confirmingClear, setConfirmingClear] = useState(false);
+  const [removal, setRemoval] = useState<{
+    open: boolean;
+    kind: ConnectionRemoval;
+  }>({
+    open: false,
+    kind: "key",
+  });
+  const keyField = useRef<HTMLInputElement>(null);
+  const cancelRemoval = useRef<HTMLButtonElement>(null);
+  const focusKeyOnClose = useRef(false);
   const feedbackId = useId();
   const dirty = draft.dirty(provider);
-  // An untouched, unconfigured row has nothing to save, test or report yet.
+  const hasStoredKey = provider.credential?.source === "stored";
+  const hasAddress = Boolean(provider.baseUrl);
   const idle =
-    !provider.configured && !dirty && !busy && feedback === undefined;
+    !provider.configured &&
+    !hasStoredKey &&
+    !hasAddress &&
+    !dirty &&
+    !busy &&
+    feedback === undefined;
   const error = draft.endpointError(provider);
   const valid = error === undefined;
   const describedBy =
@@ -93,6 +112,14 @@ export function ProviderRow({
       : undefined;
   const change = (value: ProviderCredentialsDraft) =>
     settings.edit(context, provider, value);
+  const requestRemoval = (kind: ConnectionRemoval) => {
+    focusKeyOnClose.current = false;
+    setRemoval({ open: true, kind });
+  };
+  const changeRemovalOpen = (open: boolean) =>
+    setRemoval((current) => ({ ...current, open }));
+  const removalLabel =
+    removal.kind === "connection" ? "providers.connection.remove" : "providers.apiKey.clear";
   return (
     <Disclosure
       variant="row"
@@ -107,6 +134,7 @@ export function ProviderRow({
       <FormRow>
         <FormField label={t("providers.apiKey.label")}>
           <TextField
+            ref={keyField}
             type="password"
             autoComplete="off"
             aria-label={t("providers.apiKey.aria", { provider: provider.id })}
@@ -128,18 +156,30 @@ export function ProviderRow({
       {!idle && (
         <FormActions
           label={t("providers.save")}
-          auxiliaryAction={
-            provider.credential?.source === "stored" && (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy}
-                onClick={() => setConfirmingClear(true)}
-              >
-                {t("providers.apiKey.clear")}
-              </Button>
-            )
-          }
+          auxiliaryAction={(hasStoredKey || hasAddress) && (
+            <>
+              {hasStoredKey && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => requestRemoval("key")}
+                >
+                  {t("providers.apiKey.clear")}
+                </Button>
+              )}
+              {hasAddress && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => requestRemoval("connection")}
+                >
+                  {t("providers.connection.remove")}
+                </Button>
+              )}
+            </>
+          )}
         >
           <Button
             variant="outline"
@@ -178,28 +218,32 @@ export function ProviderRow({
         />
       </div>
       <ModalDialog
-        open={confirmingClear}
-        onOpenChange={setConfirmingClear}
-        title={t("providers.apiKey.clear.title")}
-        description={t("providers.apiKey.clear.body", {
+        open={removal.open}
+        onOpenChange={changeRemovalOpen}
+        title={t(`${removalLabel}.title`)}
+        description={t(`${removalLabel}.body`, {
           provider: provider.id,
         })}
         role="alertdialog"
+        size="sm"
+        initialFocus={cancelRemoval}
+        finalFocus={() => (focusKeyOnClose.current ? (keyField.current ?? true) : true)}
         closeLabel={t("close")}
         footer={
           <>
-            <Button onClick={() => setConfirmingClear(false)}>
+            <Button ref={cancelRemoval} onClick={() => changeRemovalOpen(false)}>
               {t("cancel")}
             </Button>
             <Button
               tone="negative"
               disabled={busy}
               onClick={() => {
-                setConfirmingClear(false);
-                void settings.clearKey(context, provider.id);
+                focusKeyOnClose.current = true;
+                changeRemovalOpen(false);
+                void settings.removeSaved(context, provider.id, removal.kind);
               }}
             >
-              {t("providers.apiKey.clear")}
+              {t(removalLabel)}
             </Button>
           </>
         }

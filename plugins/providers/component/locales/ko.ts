@@ -1,4 +1,8 @@
 export const ko: Record<string, string> = {
+  "providers.connection.remove": "저장된 연결 삭제",
+  "providers.connection.remove.title": "저장된 연결을 삭제할까요?",
+  "providers.connection.remove.body": "Flame이 {{provider}}의 저장된 기본 URL과 API 키를 삭제합니다.",
+  "providers.connection.removed": "저장된 연결을 삭제했습니다.",
   "providers.apiKey.replace": "API 키 교체…",
   "providers.apiKey.clear": "저장된 키 제거",
   "providers.apiKey.clear.title": "저장된 키를 제거할까요?",

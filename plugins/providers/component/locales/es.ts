@@ -1,4 +1,8 @@
 export const es: Record<string, string> = {
+  "providers.connection.remove": "Quitar conexión guardada",
+  "providers.connection.remove.title": "¿Quitar la conexión guardada?",
+  "providers.connection.remove.body": "Flame eliminará la URL base y la clave de API guardadas para {{provider}}.",
+  "providers.connection.removed": "Se quitó la conexión guardada.",
   "providers.apiKey.replace": "Reemplazar clave de API…",
   "providers.apiKey.clear": "Quitar clave guardada",
   "providers.apiKey.clear.title": "¿Quitar la clave guardada?",

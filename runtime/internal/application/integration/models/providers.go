@@ -78,7 +78,9 @@ func (c *Coordinator) UpdateProvider(ctx context.Context, id string, patch provi
 		return fmt.Errorf("%w: provider %q has no changes", ErrProviderUpdateRequired, id)
 	}
 	if err := complete(ctx, func(tx context.Context) (ProviderSummary, error) {
-		entry, err := c.providers.Update(tx, id, patch, profile.validateEndpoint)
+		entry, err := c.providers.Update(tx, id, patch, func(entry provider.Provider) error {
+			return profile.validateEndpoint(entry, patch)
+		})
 		if err != nil {
 			return ProviderSummary{}, err
 		}
@@ -90,9 +92,9 @@ func (c *Coordinator) UpdateProvider(ctx context.Context, id string, patch provi
 	return nil
 }
 
-func (p ProviderProfile) validateEndpoint(entry provider.Provider) error {
+func (p ProviderProfile) validateEndpoint(entry provider.Provider, patch provider.Patch) error {
 	endpoint, configured := entry.BaseURL()
-	if p.Metadata.RequiresConfiguredEndpoint() && !configured {
+	if p.Metadata.RequiresConfiguredEndpoint() && !configured && !patch.ClearsConnection() {
 		return fmt.Errorf("%w: provider %q", ErrProviderBaseURLRequired, entry.ID())
 	}
 	return p.Endpoint.ValidateOverride(endpoint.String())

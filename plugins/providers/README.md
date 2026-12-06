@@ -13,6 +13,9 @@ retains only its ordinary model and provider catalogs for basic composition.
 Search matches the Runtime's provider identifiers. Credential sections for
 unconfigured providers start collapsed. Filtering retains opened sections and
 their drafts so an unrelated search cannot interrupt a configuration edit.
+Removing a saved connection commits the endpoint and API key clears in one
+command. Connection setup and admission use the selected provider's endpoint
+requirements.
 
 One explicitly constructed component source owns unsubmitted credential drafts,
 read projections and original command observations across view closes. Source or

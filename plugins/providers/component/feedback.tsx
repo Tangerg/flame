@@ -75,6 +75,8 @@ function feedbackMessage(feedback: Feedback, t: Translate) {
     return <AlertMessage>{failureText(feedback.error)}</AlertMessage>;
   if (feedback.kind === "saved")
     return <p role="status">{t("providers.saved")}</p>;
+  if (feedback.kind === "connectionRemoved")
+    return <p role="status">{t("providers.connection.removed")}</p>;
   if (feedback.outcome === "reachable")
     return <p role="status">{t("providers.connectionOk")}</p>;
   const key = {

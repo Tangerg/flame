@@ -77,6 +77,28 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
       outcome: "reachable",
     });
 
+    await fixture.client.providers.update({
+      provider: providerId,
+      baseUrl: { type: "clear" },
+      apiKey: { type: "clear" },
+    });
+    try {
+      await expect(fixture.client.providers.test(providerId)).resolves.toEqual({
+        outcome: "notConfigured",
+      });
+      await expect(fixture.client.models.list(providerId)).rejects.toMatchObject({
+        data: { type: "invalid_params" },
+      });
+    } finally {
+      await fixture.client.providers.update({
+        provider: providerId,
+        baseUrl: { type: "set", value: fixture.providerBaseUrl },
+      });
+    }
+    await expect(fixture.client.providers.test(providerId)).resolves.toEqual({
+      outcome: "reachable",
+    });
+
     await expect(
       fixture.client.models.setUtilityRole({ provider: providerId, model: "e2e-model" }),
     ).resolves.toEqual({ provider: providerId, model: "e2e-model" });

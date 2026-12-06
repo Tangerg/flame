@@ -1,4 +1,8 @@
 export const ja: Record<string, string> = {
+  "providers.connection.remove": "保存済みの接続を削除",
+  "providers.connection.remove.title": "保存済みの接続を削除しますか？",
+  "providers.connection.remove.body": "Flame は {{provider}} の保存済みベース URL と API キーを削除します。",
+  "providers.connection.removed": "保存済みの接続を削除しました。",
   "providers.apiKey.replace": "API キーを置き換え…",
   "providers.apiKey.clear": "保存済みキーを削除",
   "providers.apiKey.clear.title": "保存済みキーを削除しますか？",
