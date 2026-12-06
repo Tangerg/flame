@@ -48,6 +48,7 @@ interface ProviderGateOptions {
   failureStatus?: number;
   minimumToolResults?: number;
   requiredTool?: string;
+  textChunks?: readonly string[];
 }
 
 export interface ProviderGate extends ProviderGateOptions {
@@ -348,6 +349,7 @@ function writeChatCompletion(
   response: ServerResponse,
   body: FakeChatRequest,
   sequence: number,
+  textChunks?: readonly string[],
 ): void {
   const id = `chatcmpl-e2e-${sequence}`;
   const model = body.model ?? "e2e-model";
@@ -358,7 +360,7 @@ function writeChatCompletion(
     index === 0 ? `call-e2e-${sequence}` : `call-e2e-${sequence}-${index}`;
   const textDelta = {
     role: "assistant",
-    content: reply.text,
+    content: textChunks?.join("") ?? reply.text,
     ...(reply.annotations ? { annotations: reply.annotations } : {}),
   };
   const message =
@@ -392,11 +394,15 @@ function writeChatCompletion(
   }
 
   response.writeHead(200, { "Content-Type": "text/event-stream" });
+  const previews = textChunks?.map((content) => ({
+    choices: [{ index: 0, delta: { role: "assistant", content }, finish_reason: null }],
+  })) ?? [];
+  const remainingText = textChunks ? {} : textDelta;
   const chunks =
     tools.length > 0
       ? [
           {
-            choices: [{ index: 0, delta: textDelta, finish_reason: null }],
+            choices: [{ index: 0, delta: remainingText, finish_reason: null }],
           },
           {
             choices: [
@@ -421,13 +427,13 @@ function writeChatCompletion(
             choices: [
               {
                 index: 0,
-                delta: textDelta,
+                delta: remainingText,
                 finish_reason: finishReason,
               },
             ],
           },
         ];
-  for (const chunk of chunks) {
+  for (const chunk of [...previews, ...chunks]) {
     response.write(
       `data: ${JSON.stringify({ id, object: "chat.completion.chunk", model, ...chunk })}\n\n`,
     );
@@ -513,7 +519,8 @@ export async function startFakeProvider(
   const answerChat = async (request: IncomingMessage, response: ServerResponse) => {
     const body = await requestJson(request);
     const gate = currentGate();
-    if (gateCaptures(gate, body) && (await holdAtGate(gate, body, response))) return;
+    const captured = gateCaptures(gate, body) ? gate : undefined;
+    if (captured && (await holdAtGate(captured, body, response))) return;
     // Once captured, a failing gate keeps failing every request in its scenario.
     if (
       gate?.request !== undefined &&
@@ -523,7 +530,7 @@ export async function startFakeProvider(
       writeInjectedFailure(response, gate.failureStatus);
       return;
     }
-    writeChatCompletion(response, body, ++providerCalls);
+    writeChatCompletion(response, body, ++providerCalls, captured?.textChunks);
   };
   const provider = createHttpServer(async (request, response) => {
     try {

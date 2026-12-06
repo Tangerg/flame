@@ -51,7 +51,7 @@ class RunReplayMemory {
   }
 }
 
-export const MAXIMUM_BUFFERED_EPHEMERAL_RUN_EVENTS = 256;
+const MAXIMUM_BUFFERED_EPHEMERAL_RUN_EVENTS = 256;
 
 const MAXIMUM_UNNEGOTIATED_REPLAY_IDENTITIES = 2_048;
 const MAXIMUM_UNNEGOTIATED_REPLAY_ID_BYTES = 16 * 1024 * 1024;
@@ -78,7 +78,9 @@ class RunEventInbox {
   admit(event: RunEvent): RunEventAdmission {
     const replayable = runEventIsReplayable(event.event.type);
     if (replayable && this.replayMemory.alreadyDelivered(event.eventId)) return "duplicate";
-    if (this.channel.tryPush(event)) return "accepted";
+    // An unread preview must leave room for the committed item that replaces it.
+    const bufferLimit = replayable ? undefined : MAXIMUM_BUFFERED_EPHEMERAL_RUN_EVENTS;
+    if (this.channel.tryPush(event, bufferLimit)) return "accepted";
     return replayable ? "authoritativeOverflow" : "ephemeralDropped";
   }
 }

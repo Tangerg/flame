@@ -64,7 +64,9 @@ the Runtime's sequence numbers, including gaps between their selected topics.
 A Run stream completes when its acknowledged root Run
 and Segment publish `segment.finished`. An event matching just one of those
 identities fails the observation before delivery. The active observer can drain
-unread events through the terminal event.
+unread events through the terminal event. The inbox can discard excess live
+previews to reserve space for committed Items and the terminal event. Delivered
+events keep their stream order.
 
 Capability checks use the request's wire fields. An explicit `isolated: false`
 requires isolation because it changes the Session's isolation setting. A

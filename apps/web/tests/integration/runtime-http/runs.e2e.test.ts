@@ -645,6 +645,50 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     }
   }, 30_000);
 
+  it("delivers committed Run events when a consumer stops reading model previews", async () => {
+    const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });
+    const sessionId = asSessionId(session.id);
+    const textChunks = Array.from(
+      { length: fixture.negotiated.limits.runReplay.maxEvents + 1_024 },
+      () => "x",
+    );
+    const gate = createProviderGate("E2E_BUFFERED_PREVIEWS", { textChunks });
+    fixture.providerGate = gate;
+    const settled = Promise.withResolvers<void>();
+    const client = fixture.createRuntimeClient(async (input, init) => {
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "runs.start") {
+        init?.signal?.addEventListener("abort", () => settled.resolve(), { once: true });
+      }
+      return fetch(input, init);
+    }, "buffered-preview-client");
+    try {
+      const opening = await client.runs.start({
+        sessionId,
+        input: [{ type: "text", text: "E2E_BUFFERED_PREVIEWS stream the answer in small pieces." }],
+      });
+      await within(gate.arrived.promise, "the provider to start the preview burst");
+      gate.release.resolve();
+      await within(settled.promise, "the SDK to finish its unread Run observation");
+
+      const events = await collectRunEvents(originalOpeningEvents(opening));
+      expect(events.at(-1)?.event).toMatchObject({
+        type: "segment.finished",
+        run: { status: "finished", outcome: { type: "completed" } },
+      });
+      const answer = events.flatMap(({ event }) =>
+        event.type === "item.completed" && event.item.type === "agentMessage"
+          ? event.item.content ?? []
+          : [],
+      );
+      expect(answer).toMatchObject([{ type: "text", text: textChunks.join("") }]);
+      await fixture.client.sessions.delete(sessionId);
+    } finally {
+      gate.release.resolve();
+      fixture.providerGate = undefined;
+      await client.close();
+    }
+  }, 30_000);
+
   it("applies steering only after the in-flight model boundary", async () => {
     const gate = createProviderGate("E2E_STEER");
     fixture.providerGate = gate;

@@ -1,5 +1,5 @@
 export interface PushPullChannel<T> {
-  tryPush(value: T): boolean;
+  tryPush(value: T, bufferLimit?: number): boolean;
   push(value: T): void;
   send(value: T): Promise<boolean>;
   close(): void;
@@ -32,13 +32,13 @@ export function createPushPullChannel<T>(options: PushPullChannelOptions): PushP
   }> = [];
   let state: { kind: "open" } | ChannelTermination = { kind: "open" };
 
-  function tryPush(value: T): boolean {
+  function tryPush(value: T, bufferLimit = capacity): boolean {
     if (state.kind !== "open") return false;
     const waiter = waiters.shift();
     if (waiter) {
       waiter.resolve({ value, done: false });
       return true;
-    } else if (producers.length === 0 && buffer.length < capacity) {
+    } else if (producers.length === 0 && buffer.length < Math.min(capacity, bufferLimit)) {
       buffer.push(value);
       return true;
     }
