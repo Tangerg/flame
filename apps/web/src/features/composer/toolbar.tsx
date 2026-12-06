@@ -49,14 +49,16 @@ const styles = stylex.create({
   inputOptions: {
     display: "flex",
     minWidth: 0,
-    maxWidth: "100%",
-    alignItems: "center",
-    gap: space.s1_5,
+    // Keep room for the model's name before putting more controls on this row.
+    flex: { default: null, "@container composer (width < 480px)": "1 1 min(100%, 12rem)" },
+    maxWidth: { default: "100%", "@container composer (width < 480px)": "max-content" },
+    alignItems: { default: "center", "@container composer (width < 480px)": "flex-end" },
+    gap: { default: space.s1_5, "@container composer (width < 480px)": space.s1 },
   },
   modelOptions: {
     display: "flex",
     minWidth: 0,
-    alignItems: "center",
+    alignItems: { default: "center", "@container composer (width < 480px)": "flex-end" },
     gap: space.s0_5,
     paddingInlineEnd: { default: space.s1, "@container composer (width < 480px)": 0 },
   },
@@ -233,6 +235,7 @@ function ApprovalModePill() {
             leading={<Icon name={MODE_ICON[mode]} size="composer" full />}
             label={t("composer.approvalDefault", { mode: t(APPROVAL_MODE_LABEL_KEY[mode]) })}
             labelVisibility={full ? "always" : "wide"}
+            shrink={full ? "gives" : undefined}
           />
         }
       />

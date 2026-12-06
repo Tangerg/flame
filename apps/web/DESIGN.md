@@ -538,10 +538,11 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   Reasoning effort appears beside the model when it offers at least two levels.
   With images in the draft, a model that cannot read them says so on its
   picker row; its other capabilities stay in the row's hint. Each image's view and
-  remove actions name that image. In a narrow composer, controls wrap in their
-  reading order and the model name can use multiple lines. The send action stays
-  at the trailing edge. Normal approval labels yield while high-risk approval
-  stays explicit. Label length never controls a JavaScript layout mode.
+  remove actions name that image. In a narrow composer, configuration controls
+  wrap in reading order. Reasoning and ordinary approval use one icon target
+  each, while the model name can use multiple lines and high-risk approval
+  stays explicit. The send action stays beside the last configuration row.
+  Label length never controls a JavaScript layout mode.
 - While a run is going, the primary action reads **Steer**: it joins that run,
   and Stop stays a separate control.
 - Composer suggestions accept an option with Enter and dismiss with Escape.

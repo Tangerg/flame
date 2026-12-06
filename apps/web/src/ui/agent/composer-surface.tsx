@@ -17,9 +17,7 @@ const styles = stylex.create({
     transitionTimingFunction: motion.easeState,
   },
   footer: {
-    display: { default: "grid", "@container composer (width < 480px)": "flex" },
-    flexWrap: "wrap",
-    alignItems: { default: null, "@container composer (width < 480px)": "center" },
+    display: "grid",
     gridTemplateColumns: {
       default: "minmax(0, 1fr) auto",
       ":has([data-composer-steer])": {
@@ -28,33 +26,27 @@ const styles = stylex.create({
       },
     },
     flexShrink: 0,
-    gap: space.s1_5,
+    rowGap: space.s1_5,
+    columnGap: { default: space.s1_5, "@container composer (width < 480px)": space.s1 },
     paddingInlineEnd: "var(--composer-footer-end)",
     paddingBottom: "var(--composer-footer)",
     paddingInlineStart: "var(--composer-footer)",
   },
   controls: {
-    display: { default: "flex", "@container composer (width < 480px)": "contents" },
+    display: "flex",
     minWidth: 0,
     flexWrap: "wrap",
-    alignItems: "center",
-    gap: space.s1_5,
+    alignItems: { default: "center", "@container composer (width < 480px)": "flex-end" },
+    rowGap: space.s1_5,
+    columnGap: { default: space.s1_5, "@container composer (width < 480px)": space.s1 },
   },
   actions: {
     display: "flex",
     maxWidth: "100%",
     alignItems: "end",
-    alignSelf: { default: "end", "@container composer (width < 480px)": "center" },
+    alignSelf: "end",
     justifySelf: "end",
     justifyContent: "end",
-    marginInlineStart: { default: null, "@container composer (width < 480px)": "auto" },
-    flexBasis: {
-      default: null,
-      ":has([data-composer-steer])": {
-        default: null,
-        "@container composer (width < 480px)": "100%",
-      },
-    },
     gap: space.s1_5,
   },
 });
