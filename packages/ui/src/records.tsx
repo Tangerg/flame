@@ -421,15 +421,16 @@ export function RecordSummary({
 }
 export function RecordButton({
   children,
+  styles: extra,
   ...props
-}: Omit<ButtonProps, keyof ButtonVariants | "styles">) {
+}: Omit<ButtonProps, keyof ButtonVariants>) {
   const current = props["aria-current"];
   return (
     <Button
       {...props}
       variant="ghost"
       active={current !== undefined && current !== false && current !== "false"}
-      styles={styles.recordButton}
+      styles={[styles.recordButton, extra]}
     >
       {children}
       <Icon

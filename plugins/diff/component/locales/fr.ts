@@ -62,6 +62,7 @@ export const fr: Record<string, string> = {
   "nomatch.title": "Aucun fichier correspondant",
   "files.region": "Fichiers modifiés",
   "file.changes": "Modifications dans {{path}}",
+  "file.root": "Racine de l’espace de travail",
   "file.renamed": "Renommé depuis",
   "file.binary":
     "Le contenu binaire n’est pas affiché. Le nombre de lignes n’est pas disponible.",

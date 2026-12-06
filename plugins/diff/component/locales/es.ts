@@ -61,6 +61,7 @@ export const es: Record<string, string> = {
   "nomatch.title": "No hay archivos coincidentes",
   "files.region": "Archivos cambiados",
   "file.changes": "Cambios en {{path}}",
+  "file.root": "Raíz del espacio de trabajo",
   "file.renamed": "Renombrado desde",
   "file.binary":
     "El contenido binario no se muestra. Los recuentos de líneas no están disponibles.",

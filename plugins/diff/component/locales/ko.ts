@@ -49,6 +49,7 @@ export const ko: Record<string, string> = {
   "nomatch.title": "일치하는 파일이 없습니다",
   "files.region": "변경된 파일",
   "file.changes": "{{path}}의 변경 사항",
+  "file.root": "작업 공간 루트",
   "file.renamed": "이름 변경 전:",
   "file.binary":
     "바이너리 콘텐츠는 표시되지 않습니다. 행 수를 사용할 수 없습니다.",

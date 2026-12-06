@@ -87,9 +87,9 @@ The persistent filename and relative directory each take one line, with the
 full path available from the heading when either line is clipped. The complete
 current path and rename provenance remain selectable in the comparison details
 for text, binary and metadata-only files. The changed-file filter searches
-current and previous paths. In the overview, a rename row identifies the current
-file as its destination and shows the complete previous path with the shared
-wrapping path presentation in its status line.
+current and previous paths. Overview rows put a short directory label beside
+the filename. A rename shows its state beside the chevron and reveals its
+original path on hover or keyboard focus.
 
 Opening a changed-file row focuses its heading. A focused Previous or Next
 control keeps focus while the action remains available. At the corresponding

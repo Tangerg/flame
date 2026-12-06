@@ -54,7 +54,7 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Button, Callout, CalloutLabelsProvider, Checkbox, ContentVisibility, DiffStat, EvidenceImage, FontScaleProvider, IconButton, ImageViewport, Popover, ProgressBar, Segmented, Select, Slider, Switch, SystemMessage, TooltipProvider, useContentVisible } from '@flame/ui';
+import { Button, Callout, CalloutLabelsProvider, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FontScaleProvider, IconButton, ImageViewport, Popover, ProgressBar, Segmented, Select, Slider, Switch, SystemMessage, TooltipProvider, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { providerDisplayName } from '@flame/ui/provider-labels';
 import assert from 'node:assert/strict';
@@ -69,6 +69,14 @@ console.log(renderToStaticMarkup(createElement(CalloutLabelsProvider, {labels: {
 console.log(renderToStaticMarkup(createElement(ProgressBar, {value: 3, max: 4, label: 'Review coverage', labelVisibility: 'visible', locale: 'en'})));
 console.log(renderToStaticMarkup(createElement(Popover.Root, null, createElement(Popover.Trigger, {render: createElement(Button)}, 'Open details'), createElement(Popover.Content, {'aria-label': 'Portable details'}, 'Captured detail'))));
 console.log(renderToStaticMarkup(createElement(SystemMessage, {variant: 'warning', action: {label: 'Reload window', pending: true}}, 'Reload required')));
+const currentFile = 'work/production/current/index.ts';
+const allPaths = [currentFile, 'work/review/current/index.ts', 'README.md', 'docs/later.md', 'work/docs/later.md'];
+const files = [
+  {path: currentFile, added: 2, removed: 1},
+  {path: 'README.md', added: 1, removed: 0},
+  {path: 'docs/later.md', status: 'Renamed', added: 0, removed: 0, previous: {path: 'docs/earlier.md', label: 'Renamed from'}},
+];
+console.log(renderToStaticMarkup(createElement(TooltipProvider, null, createElement(DiffFileList, {files, allPaths, rootLabel: 'Workspace root', label: 'Changed files', onSelect() {}}))));
 const select = {value: null, options: [{value: 'review', label: 'Review'}], onValueChange() {}};
 console.log(renderToStaticMarkup(createElement(Select, {...select, label: 'Choose view'})));
 console.log(renderToStaticMarkup(createElement(Select, {...select, label: 'Choose provider for review.role', placeholder: 'Choose provider'})));
@@ -87,6 +95,11 @@ console.log(renderToStaticMarkup(createElement(FontScaleProvider, {fontSize: 18}
     assert.match(html, /宿主说明/);
     assert.match(html, /Independent Callout body/);
     assert.match(html, /Open details/);
+    assert.match(html, /data-diff-file="work\/production\/current\/index\.ts"/);
+    assert.match(html, />production\/current<\/span>/);
+    assert.match(html, />Workspace root<\/span>/);
+    assert.match(html, />docs<\/span>/);
+    assert.match(html, /<bdi dir="ltr">docs\/earlier\.md<\/bdi>/);
     assert.match(html, /Review coverage/);
     assert.match(html, /aria-valuenow="3"/);
     assert.match(html, /aria-valuemax="4"/);

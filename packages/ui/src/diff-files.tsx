@@ -9,9 +9,10 @@ import {
 import { DiffStat } from "./diff-stat";
 import { useHeadingTag } from "./heading-level";
 import { RecordButton, RecordGroup } from "./records";
-import { color, font, layout, space, type, weight } from "./tokens.stylex";
+import { color, font, layout, radius, space, type, weight } from "./tokens.stylex";
 import { Tooltip, useClampedText } from "./tooltip";
 import { vocab } from "./vocabulary";
+import { workspaceLabels } from "./workspace-labels";
 
 export interface DiffFileSummary {
   path: string;
@@ -24,7 +25,18 @@ export interface DiffFileSummary {
 }
 
 const styles = stylex.create({
-  copy: { display: "grid", gap: space.s1, flex: 1, minWidth: 0 },
+  list: { overflow: "visible" },
+  listRow: { borderRadius: radius.row },
+  listIdentity: {
+    display: "flex",
+    alignItems: "baseline",
+    alignSelf: "center",
+    gap: space.s2,
+    flex: 1,
+    minWidth: 0,
+  },
+  listDirectory: { flexShrink: 0, minWidth: 0, maxInlineSize: "42%", color: color.fgMuted },
+  listTooltip: { display: "grid", gap: space.s1 },
   identity: {
     display: "flex",
     alignItems: "baseline",
@@ -93,6 +105,7 @@ const styles = stylex.create({
 });
 
 const directoryEnd = (path: string) => path.lastIndexOf("/") + 1;
+const parentDirectory = (path: string) => path.slice(0, Math.max(0, directoryEnd(path) - 1));
 
 export function DiffFilePath({ path }: { path: string }) {
   return (
@@ -157,57 +170,125 @@ export function diffFileRow(
   ).find((row) => row.dataset.diffFile === path);
 }
 
+function DiffFileListRow({
+  file,
+  directory,
+  current,
+  onSelect,
+}: {
+  file: DiffFileSummary;
+  directory: string;
+  current: boolean;
+  onSelect: (path: string, origin: HTMLButtonElement) => void;
+}) {
+  const parent = parentDirectory(file.path);
+  const showCounts =
+    !file.binary && (!file.previous || file.added !== 0 || file.removed !== 0);
+  return (
+    <Tooltip
+      align="start"
+      label={
+        <span aria-hidden="true" {...stylex.props(styles.listTooltip)}>
+          <DiffFilePath path={file.path} />
+          {file.previous && <PreviousPath {...file.previous} />}
+        </span>
+      }
+      canOpen={(button) =>
+        Boolean(file.previous) ||
+        Boolean(parent && directory !== parent) ||
+        [...button.querySelectorAll<HTMLElement>("[data-diff-path-part]")].some(
+          (part) => part.scrollWidth > part.clientWidth,
+        )
+      }
+    >
+      <RecordButton
+        data-diff-file={file.path}
+        aria-current={current || undefined}
+        styles={styles.listRow}
+        onClick={(event) => onSelect(file.path, event.currentTarget)}
+      >
+        <span className="sr-only">
+          <bdi dir="ltr">{file.path}</bdi>
+          {file.previous && (
+            <>
+              {" "}
+              {file.previous.label}{" "}
+              <bdi dir="ltr">{file.previous.path}</bdi>
+            </>
+          )}
+        </span>
+        <span aria-hidden="true" {...stylex.props(styles.listIdentity)}>
+          <span
+            dir="ltr"
+            data-diff-path-part=""
+            {...stylex.props(styles.name, type.uiMd, vocab.truncate)}
+          >
+            {file.path.slice(directoryEnd(file.path))}
+          </span>
+          {directory && (
+            <span
+              dir={parent ? "ltr" : "auto"}
+              data-diff-path-part=""
+              {...stylex.props(styles.listDirectory, type.uiSm, vocab.truncate)}
+            >
+              {directory}
+            </span>
+          )}
+        </span>
+        {(file.status || showCounts) && (
+          <span {...stylex.props(styles.listState, styles.state, type.uiSm)}>
+            {file.status && <span>{file.status}</span>}
+            {showCounts && <DiffStat added={file.added} removed={file.removed} />}
+          </span>
+        )}
+      </RecordButton>
+    </Tooltip>
+  );
+}
+
 export function DiffFileList({
   files,
+  allPaths,
+  rootLabel,
   label,
   currentPath,
   onSelect,
   ref,
 }: {
   files: readonly DiffFileSummary[];
+  allPaths?: readonly string[];
+  rootLabel?: string;
   label: string;
   currentPath?: string | null;
   onSelect: (path: string, origin: HTMLButtonElement) => void;
   ref?: Ref<HTMLElement>;
 }) {
+  // Git paths use slash separators. A root prefix preserves literal backslashes.
+  const directories = workspaceLabels(
+    (allPaths ?? files.map(({ path }) => path)).map((path) => `/${parentDirectory(path)}`),
+  );
   return (
     <RecordGroup
       ref={ref}
       variant="list"
+      data-focus-inset=""
+      styles={styles.list}
       aria-label={label}
       hidden={!files.length}
     >
       {files.map((file) => {
-        const cut = directoryEnd(file.path);
-        const status = file.previous ? undefined : file.status;
-        const showCounts =
-          !file.binary && (!file.previous || file.added !== 0 || file.removed !== 0);
+        const parent = parentDirectory(file.path);
+        const directory = parent
+          ? (directories.get(`/${parent}`)?.replace(/^\//, "") ?? parent)
+          : rootLabel;
         return (
-          <RecordButton
+          <DiffFileListRow
             key={file.path}
-            title={file.path}
-            data-diff-file={file.path}
-            aria-current={file.path === currentPath ? "true" : undefined}
-            onClick={(event) => onSelect(file.path, event.currentTarget)}
-          >
-            <span {...stylex.props(styles.copy)}>
-              <span {...stylex.props(styles.name, type.uiMd)}>
-                {file.path.slice(cut)}
-              </span>
-              {(cut > 0 || file.previous) && (
-                <span {...stylex.props(styles.identity, styles.state, type.uiSm)}>
-                  {cut > 0 && <DiffFilePath path={file.path.slice(0, cut - 1)} />}
-                  {file.previous && <PreviousPath {...file.previous} />}
-                </span>
-              )}
-            </span>
-            {(status || showCounts) && (
-              <span {...stylex.props(styles.listState, styles.state, type.uiSm)}>
-                {status && <span>{status}</span>}
-                {showCounts && <DiffStat added={file.added} removed={file.removed} />}
-              </span>
-            )}
-          </RecordButton>
+            file={file}
+            directory={directory ?? ""}
+            current={file.path === currentPath}
+            onSelect={onSelect}
+          />
         );
       })}
     </RecordGroup>
@@ -227,7 +308,7 @@ export function DiffFileHeader({
 }) {
   const Tag = useHeadingTag();
   const cut = directoryEnd(file.path);
-  const parentPath = cut > 0 ? file.path.slice(0, cut - 1) : "";
+  const parentPath = parentDirectory(file.path);
   const heading = useRef<HTMLHeadingElement>(null);
   const directory = useRef<HTMLSpanElement>(null);
   useImperativeHandle(ref, () => heading.current!, [Tag]);

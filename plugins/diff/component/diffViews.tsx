@@ -171,6 +171,8 @@ export function DiffOverview({
       <DiffFileList
         ref={listRef}
         files={matching.map((item) => fileSummary(t, item))}
+        allPaths={files.map((item) => item.path)}
+        rootLabel={t("file.root")}
         label={t("files.region")}
         currentPath={currentPath}
         onSelect={onSelect}

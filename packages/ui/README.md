@@ -203,10 +203,13 @@ or edge, and a trailing chevron centered on the complete row, matching the
 `RecordSummary` identity mark beside wrapping copy. It accepts the native button
 ref, events and attributes; `aria-current` selects the row with the shared selected state.
 Navigation history, origin focus and the destination belong to the consumer.
-`DiffFileList` renders its files as `RecordButton` rows with the filename, complete
-directory and rename source together on the leading side. Status and line
-counts align beside the trailing chevron. A rename with zero line changes
-shows its source without a zero count pair. `DiffFileHeader` keeps the filename
+`DiffFileList` renders `RecordButton` rows with the filename and shortest
+distinct directory on the same line. Pass the complete path set so filtering
+keeps the directory label stable. The row's accessible name preserves the
+complete path and rename source, and its tooltip reveals shortened or clipped
+paths and rename provenance. Status and line counts align beside the trailing
+chevron. A rename with zero line changes shows its status alone there.
+`DiffFileHeader` keeps the filename
 to two visible lines beside state and reader actions, preserving its full heading
 text and ref. Its row aligns the filename and same-row reader actions on their
 first text baseline. Its grouped reader actions can wrap below the heading,

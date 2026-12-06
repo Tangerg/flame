@@ -5,8 +5,8 @@
       "id": "diff",
       "title": "Workspace diff",
       "localizedTitles": {
-        "zh": "工作区 diff",
-        "zh-TW": "工作區 diff",
+        "zh": "工作区差异",
+        "zh-TW": "工作區差異",
         "de": "Arbeitsbereichs-Diff",
         "fr": "Diff de l’espace de travail",
         "es": "Diff del espacio de trabajo",

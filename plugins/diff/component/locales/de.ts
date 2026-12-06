@@ -57,6 +57,7 @@ export const de: Record<string, string> = {
   "nomatch.title": "Keine übereinstimmenden Dateien",
   "files.region": "Geänderte Dateien",
   "file.changes": "Änderungen in {{path}}",
+  "file.root": "Arbeitsbereichswurzel",
   "file.renamed": "Umbenannt von",
   "file.binary":
     "Binärinhalt wird nicht angezeigt. Zeilenanzahl ist nicht verfügbar.",

@@ -53,6 +53,7 @@ export const en: Record<string, string> = {
   "nomatch.title": "No matching files",
   "files.region": "Changed files",
   "file.changes": "Changes in {{path}}",
+  "file.root": "Workspace root",
   "file.renamed": "Renamed from",
   "file.binary": "Binary content isn’t displayed. Line counts are unavailable.",
   "file.noLineChanges": "No line changes.",
