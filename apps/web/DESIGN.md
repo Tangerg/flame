@@ -490,6 +490,10 @@ focus or touch; edit and regenerate wait for the run to settle. Copy is one
 action: a message copies as its own source, Markdown for a reply and the typed
 text for a prompt. Code, table and diagram actions copy only their block, and a
 selection copies the rendered text.
+Prompt actions sit at the leading edge of the bubble when the reading column
+has room. They reveal in place on hover or focus, with their hints aligned
+away from the text. The reply can then follow the bubble directly without an
+action row between them.
 
 Authorship shows where it changes, not on every turn. A conversation's role
 headings stay for assistive technology only, so a short exchange stays compact.

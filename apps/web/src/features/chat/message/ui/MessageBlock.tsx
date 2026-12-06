@@ -221,7 +221,7 @@ function MessageActionsRow({
       {...stylex.props(
         messageStyles.actions,
         ACTIONS_VISIBILITY[visibility],
-        user ? messageStyles.actionsOutdentEnd : messageStyles.actionsOutdentStart,
+        user ? messageStyles.actionsPrompt : messageStyles.actionsOutdentStart,
       )}
     >
       <Slot name="message.actions" />
@@ -351,20 +351,37 @@ function MessageBlockInner({
 
   if (content.length === 0) return footer;
 
+  const body = <MessageContentBody user={isUser}>{content}</MessageContentBody>;
+  const actions = actionsVisibility !== "absent" && (
+    <MessageActionsRow visibility={actionsVisibility} user={isUser} />
+  );
   const messageColumn = (
     <div
       ref={columnRef}
       tabIndex={-1}
       {...focusReclaim}
-      {...stylex.props(reveal.host, messageStyles.column, isUser && messageStyles.columnUser)}
+      {...stylex.props(
+        !isUser && reveal.host,
+        messageStyles.column,
+        isUser && messageStyles.columnUser,
+      )}
     >
       <h2 className={clsx("sr-only", stylex.props(messageStyles.unselectable).className)}>
         {roleLabel}
       </h2>
-      <MessageContentBody user={isUser}>{content}</MessageContentBody>
-      {isUser && <UserInputStatus message={msg} feedback={row.inputFeedback} />}
-      {actionsVisibility !== "absent" && (
-        <MessageActionsRow visibility={actionsVisibility} user={isUser} />
+      {isUser ? (
+        <>
+          <div {...stylex.props(reveal.host, messageStyles.prompt)}>
+            {body}
+            {actions}
+          </div>
+          <UserInputStatus message={msg} feedback={row.inputFeedback} />
+        </>
+      ) : (
+        <>
+          {body}
+          {actions}
+        </>
       )}
     </div>
   );

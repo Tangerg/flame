@@ -35,28 +35,29 @@ export interface TooltipProviderProps {
 }
 
 export type TooltipActions = TooltipPrimitive.Root.Actions;
-type TooltipSide = TooltipPrimitive.Positioner.Props["side"];
+
+interface TooltipPlacement {
+  side?: TooltipPrimitive.Positioner.Props["side"];
+  align?: TooltipPrimitive.Positioner.Props["align"];
+  sideOffset?: number;
+}
 
 interface TooltipOpenBehavior {
   canOpen?: (trigger: Element) => boolean;
   actionsRef?: RefObject<TooltipActions | null>;
 }
 
-interface Props extends TooltipOpenBehavior {
+interface Props extends TooltipOpenBehavior, TooltipPlacement {
   label?: ReactNode;
   disabled?: boolean;
-  side?: TooltipSide;
-  sideOffset?: number;
   delayDuration?: number;
   children: ReactElement;
 }
 
-interface RichTooltipProps extends TooltipOpenBehavior {
+interface RichTooltipProps extends TooltipOpenBehavior, TooltipPlacement {
   trigger: ReactElement;
   children: ReactNode;
   disabled?: boolean;
-  side?: TooltipSide;
-  sideOffset?: number;
   delay?: number;
   styles?: StyleXStyles;
 }
@@ -133,6 +134,7 @@ export function TooltipProvider({ children }: TooltipProviderProps) {
 export function Tooltip({
   label,
   side,
+  align,
   sideOffset,
   delayDuration,
   disabled,
@@ -145,6 +147,7 @@ export function Tooltip({
     <RichTooltip
       trigger={children}
       side={side}
+      align={align}
       sideOffset={sideOffset}
       delay={delayDuration}
       disabled={disabled}
@@ -161,6 +164,7 @@ export function RichTooltip({
   trigger,
   children,
   side = "top",
+  align,
   sideOffset = 6,
   delay,
   disabled,
@@ -187,6 +191,7 @@ export function RichTooltip({
         <TooltipPrimitive.Positioner
           {...stylex.props(FLOATING_LAYER, tip.layer)}
           side={side}
+          align={align}
           sideOffset={sideOffset}
         >
           <TooltipPrimitive.Popup role="tooltip" {...popup}>

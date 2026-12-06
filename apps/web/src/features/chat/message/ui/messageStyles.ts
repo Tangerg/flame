@@ -8,6 +8,8 @@ export const seamStep = stylex.create({
   wide: { marginTop: space.s6 },
 });
 
+const roomForPromptActions = "@container message (min-width: 38rem)";
+
 export const messageStyles = stylex.create({
   cardClip: { overflow: "hidden" },
   cardHead: { paddingInline: space.s4, paddingTop: space.s4, paddingBottom: space.s3 },
@@ -65,7 +67,8 @@ export const messageStyles = stylex.create({
 
   body: { minWidth: 0, textWrap: "pretty", lineHeight: leading.prose, color: color.fg },
   bubble: {
-    maxWidth: "min(100%, max(70%, 32rem))",
+    gridArea: "message",
+    maxInlineSize: "min(100cqi, max(70cqi, 32rem))",
     backgroundColor: "var(--app-user-message-surface)",
     paddingInline: space.s4,
     paddingBlock: space.s2_5,
@@ -77,7 +80,21 @@ export const messageStyles = stylex.create({
     flexDirection: "column",
     gap: space.s2,
   },
-  columnUser: { alignItems: "flex-end" },
+  columnUser: {
+    alignItems: "flex-end",
+    containerType: "inline-size",
+    containerName: "message",
+  },
+  prompt: {
+    display: { default: "flex", [roomForPromptActions]: "grid" },
+    flexDirection: "column",
+    gridTemplateAreas: '"actions message"',
+    gridTemplateColumns: "minmax(min-content, auto) minmax(0, max-content)",
+    alignItems: "end",
+    justifyItems: "end",
+    maxInlineSize: "100%",
+    gap: space.s2,
+  },
   actions: {
     display: "flex",
     flexShrink: 0,
@@ -86,7 +103,19 @@ export const messageStyles = stylex.create({
     transitionTimingFunction: motion.easeState,
   },
   actionsPinned: { opacity: 1 },
-  actionsOutdentStart: { marginLeft: "calc((var(--control-height-sm) - var(--icon-sm)) / -2)" },
-  actionsOutdentEnd: { marginRight: "calc((var(--control-height-sm) - var(--icon-sm)) / -2)" },
+  actionsOutdentStart: {
+    marginInlineStart: "calc((var(--control-height-sm) - var(--icon-sm)) / -2)",
+  },
+  actionsPrompt: {
+    gridArea: "actions",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    maxInlineSize: "100%",
+    marginBlockEnd: { default: 0, [roomForPromptActions]: space.s2_5 },
+    marginInlineEnd: {
+      default: "calc((var(--control-height-sm) - var(--icon-sm)) / -2)",
+      [roomForPromptActions]: 0,
+    },
+  },
   unselectable: { userSelect: "none" },
 });

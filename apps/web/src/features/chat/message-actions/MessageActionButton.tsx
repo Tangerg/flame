@@ -22,6 +22,7 @@ export function MessageActionButton({ role, className, icon, ...props }: Message
       size="sm"
       quiet
       round={isUser}
+      tooltipAlign={isUser ? "end" : undefined}
       className={className}
     />
   );

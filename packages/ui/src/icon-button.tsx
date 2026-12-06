@@ -26,6 +26,7 @@ type IconButtonOwnProps = Omit<
   iconSize?: IconSize | number;
   title?: string;
   tooltipSide?: ComponentProps<typeof Tooltip>["side"];
+  tooltipAlign?: ComponentProps<typeof Tooltip>["align"];
   badge?: string | number;
 };
 
@@ -85,11 +86,16 @@ export function IconButton({
   styles: extra,
   title,
   tooltipSide,
+  tooltipAlign,
   ...props
 }: IconButtonProps) {
   const hasBadge = badge !== undefined && badge !== "" && badge !== 0;
   return (
-    <Tooltip label={title ?? props["aria-label"]} side={tooltipSide}>
+    <Tooltip
+      label={title ?? props["aria-label"]}
+      side={tooltipSide}
+      align={tooltipAlign}
+    >
       <Button
         {...props}
         size={BOX[size]}
