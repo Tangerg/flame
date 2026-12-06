@@ -5,6 +5,7 @@ import { color, layout, weight } from "@flame/ui/tokens.stylex";
 import { settingStyles as ss } from "@/ui/settings/settingStyles";
 
 const compact = "@container (max-width: 35rem)";
+const blockPadding = `var(--setting-row-padding, ${layout.rowPadding})`;
 const styles = stylex.create({
   row: {
     display: { default: "grid", [compact]: "flex" },
@@ -13,9 +14,9 @@ const styles = stylex.create({
     columnGap: layout.sectionGap,
     rowGap: layout.contentGap,
     paddingInline: rowInset.inline,
-    paddingBlock: layout.rowPadding,
+    paddingBlock: blockPadding,
     // Rows with a switch or slider keep the pitch of rows holding an md field.
-    minHeight: `calc(2 * ${layout.rowPadding} + max(var(--control-height-md), var(--control-target-min)))`,
+    minHeight: `calc(2 * ${blockPadding} + max(var(--control-height-md), var(--control-target-min)))`,
     minWidth: 0,
   },
   top: { alignItems: "flex-start" },

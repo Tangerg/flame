@@ -911,8 +911,10 @@ either submit action.
 Settings lists Composer shortcuts in their own group from the editor's binding
 registry. Plain Enter sends and Shift+Enter uses the editor's line break. App
 commands and fixed workspace bindings use their own registries and share the
-same search. Reviewing a conflict releases key capture so the replacement,
-record-again, and cancel buttons work with normal keyboard navigation.
+same search. The compact shortcut rows scroll beneath a pinned filter so it
+stays visible while scanning the list. Reviewing a conflict releases key
+capture so the replacement, record-again, and cancel buttons work with normal
+keyboard navigation.
 
 ## 9. Accent Usage Policy
 
