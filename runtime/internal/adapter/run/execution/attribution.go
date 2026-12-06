@@ -24,7 +24,6 @@ type modelCallSource struct {
 	effect   scoperun.EffectID
 	program  scoperun.ProgramRef
 	sequence uint64
-	steers   []scoperun.SignalID
 }
 
 func (s modelCallSource) valid() bool {
@@ -78,7 +77,7 @@ func withoutPreparationReference(messages []corechat.Message) []corechat.Message
 	return messages
 }
 
-func providerMessages(messages []corechat.Message) []corechat.Message {
+func withoutExecutionMetadata(messages []corechat.Message) []corechat.Message {
 	messages = withoutPreparationReference(messages)
 	for index := range messages {
 		delete(messages[index].Metadata, steerMetadataKey)
@@ -89,43 +88,7 @@ func providerMessages(messages []corechat.Message) []corechat.Message {
 	return messages
 }
 
-func (i *interactionSession) appliedSteers(messages []corechat.Message) ([]scoperun.SignalID, error) {
-	var result []scoperun.SignalID
-	seen := make(map[scoperun.SignalID]struct{})
-	for _, message := range messages {
-		id, found, err := message.Metadata.Decode[scoperun.SignalID](steerMetadataKey)
-		if err != nil {
-			return nil, err
-		}
-		if !found {
-			continue
-		}
-		if !id.Valid() {
-			return nil, errors.New("execution: context contains an invalid steer identity")
-		}
-		i.state.mu.Lock()
-		_, pending := i.state.pendingSteers[id]
-		i.state.mu.Unlock()
-		if !pending {
-			continue
-		}
-		if _, duplicate := seen[id]; duplicate {
-			return nil, errors.New("execution: context repeats one pending steer")
-		}
-		seen[id] = struct{}{}
-		result = append(result, id)
-	}
-	return result, nil
-}
-
-func (i *interactionSession) modelSource(ctx context.Context, request *corechat.Request) (modelCallSource, error) {
-	if request == nil {
-		return modelCallSource{}, errors.New("execution: model request is nil")
-	}
-	reference, _, err := modelPreparationReference(request.Messages)
-	if err != nil {
-		return modelCallSource{}, err
-	}
+func (i *interactionSession) modelSource(ctx context.Context, reference preparedModelReference, request *corechat.Request) (modelCallSource, error) {
 	history, err := i.committedTree(ctx, reference.Process.Root())
 	if err != nil {
 		return modelCallSource{}, err
@@ -157,12 +120,8 @@ func (i *interactionSession) modelSource(ctx context.Context, request *corechat.
 		if err != nil || !bytes.Equal(left, right) {
 			return modelCallSource{}, errors.Join(errors.New("execution: physical request differs from committed model intent"), err)
 		}
-		steers, err := i.appliedSteers(request.Messages)
-		if err != nil {
-			return modelCallSource{}, err
-		}
 		return modelCallSource{process: reference.Process, effect: pending.Request.ID(), program: owner.Program,
-			sequence: candidate.Sequence, steers: steers}, nil
+			sequence: candidate.Sequence}, nil
 	}
 	return modelCallSource{}, errors.New("execution: model call has no committed effect")
 }

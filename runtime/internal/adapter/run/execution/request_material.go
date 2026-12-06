@@ -49,7 +49,7 @@ func (t *requestMaterial) prepare(source modelCallSource, request *corechat.Requ
 		return errors.New("execution: prepared request token estimate is negative")
 	}
 	request = request.Clone()
-	request.Messages = providerMessages(request.Messages)
+	request.Messages = withoutExecutionMetadata(request.Messages)
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if prior, exists := t.byProcess[source.process]; exists {

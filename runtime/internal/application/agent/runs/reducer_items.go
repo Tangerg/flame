@@ -429,45 +429,6 @@ func (r *reducer) openUserMessage() ([]reduction, error) {
 	return []reduction{r.insertItem(item)}, nil
 }
 
-func (r *reducer) steerMessagesApplied(e SteerMessagesApplied) ([]reduction, error) {
-	if len(e.Messages) == 0 {
-		return nil, errors.New("applied steer batch is empty")
-	}
-	var out []reduction
-	for messageIndex, applied := range e.Messages {
-		message := applied.Content
-		if len(message) == 0 {
-			return nil, fmt.Errorf("applied steer message %d is empty", messageIndex)
-		}
-		for blockIndex, block := range message {
-			if err := block.Validate(); err != nil {
-				return nil, fmt.Errorf(
-					"applied steer message %d content %d: %w",
-					messageIndex, blockIndex, err,
-				)
-			}
-		}
-		if err := applied.ItemID.Validate(); err != nil {
-			return nil, fmt.Errorf("applied steer message %d Item: %w", messageIndex, err)
-		}
-		if applied.AlreadyProjected {
-			continue
-		}
-		id := applied.ItemID
-		now := r.now()
-		content := transcript.CloneContent(message)
-		item, err := transcript.NewUserMessage(r.itemIdentity(id, now), transcript.UserInputSteer, content)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, r.insertItem(item))
-	}
-	if len(out) == 0 {
-		out = append(out, reduction{Event: SegmentProgressed{Progress: Progress{Activity: ApplyingUserInputActivity{}}}})
-	}
-	return out, nil
-}
-
 func (r *reducer) planSnapshot(e PlanUpdated) []reduction {
 	snapshot := r.planState(e.State)
 	r.plan = &snapshot

@@ -8,7 +8,6 @@ import (
 
 	runinput "github.com/Tangerg/flame/runtime/internal/adapter/run/input"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -20,7 +19,7 @@ func (i *InteractionExecutor) BeginContinuation(
 	ctx context.Context,
 	ref runs.ExecutorRef,
 	answers []runs.InterruptAnswer,
-	input *runs.CommittedUserInput,
+	input *runs.ResumeInput,
 ) error {
 	session, err := i.session(ref)
 	if err != nil {
@@ -31,10 +30,6 @@ func (i *InteractionExecutor) BeginContinuation(
 		return err
 	}
 	release, err := session.prepareContinuationRelease(ctx, answers)
-	if err != nil {
-		return err
-	}
-	committedInput, err := captureCommittedResumeInput(input)
 	if err != nil {
 		return err
 	}
@@ -52,7 +47,7 @@ func (i *InteractionExecutor) BeginContinuation(
 			return err
 		}
 	}
-	session.releaseContinuation(committedInput)
+	session.releaseContinuation(input)
 	if restore {
 		session.startWorkers()
 	}
@@ -184,21 +179,6 @@ func (i *interactionSession) deliverContinuationAnswers(
 		}
 	}
 	return nil
-}
-
-func captureCommittedResumeInput(input *runs.CommittedUserInput) (*runs.CommittedUserInput, error) {
-	if input == nil {
-		return nil, nil
-	}
-	if err := input.ItemID.Validate(); err != nil {
-		return nil, fmt.Errorf("execution: committed continuation input: %w", err)
-	}
-	if _, err := runs.MaterializeUserMessage(input.Content); err != nil {
-		return nil, fmt.Errorf("execution: materialize committed continuation input: %w", err)
-	}
-	return &runs.CommittedUserInput{
-		ItemID: input.ItemID, Content: transcript.CloneContent(input.Content),
-	}, nil
 }
 
 func (i *InteractionExecutor) SubmitSteer(

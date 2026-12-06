@@ -169,9 +169,29 @@ func (r ResumeCommand) clone() ResumeCommand {
 	return r
 }
 
-type CommittedUserInput struct {
-	ItemID  identity.ItemID
-	Content []transcript.ContentBlock
+type ResumeInput struct {
+	itemID  identity.ItemID
+	content []transcript.ContentBlock
+}
+
+func NewResumeInput(itemID identity.ItemID, content []transcript.ContentBlock) (ResumeInput, error) {
+	if err := itemID.Validate(); err != nil {
+		return ResumeInput{}, err
+	}
+	if _, err := MaterializeUserMessage(content); err != nil {
+		return ResumeInput{}, err
+	}
+	return ResumeInput{itemID: itemID, content: transcript.CloneContent(content)}, nil
+}
+
+func (i ResumeInput) ItemID() identity.ItemID { return i.itemID }
+
+func (i ResumeInput) ModelMessage() (corechat.Message, error) {
+	return MaterializeUserMessage(i.content)
+}
+
+func (i ResumeInput) Content() []transcript.ContentBlock {
+	return transcript.CloneContent(i.content)
 }
 
 type ResumeResponse struct {

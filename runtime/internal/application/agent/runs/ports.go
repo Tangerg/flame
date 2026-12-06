@@ -74,7 +74,7 @@ type ExecutionContinuer interface {
 		ctx context.Context,
 		ref ExecutorRef,
 		answers []InterruptAnswer,
-		input *CommittedUserInput,
+		input *ResumeInput,
 	) error
 }
 

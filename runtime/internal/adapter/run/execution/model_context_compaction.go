@@ -276,11 +276,10 @@ type modelContextMessage struct {
 
 func normalizedModelContextMessages(messages []corechat.Message, owner string) ([]modelContextMessage, error) {
 	normalized := make([]modelContextMessage, 0, len(messages))
-	for index := range messages {
-		if err := messages[index].Validate(); err != nil {
+	for index, message := range withoutExecutionMetadata(messages) {
+		if err := message.Validate(); err != nil {
 			return nil, fmt.Errorf("execution: %s message %d: %w", owner, index, err)
 		}
-		message := messages[index].Clone()
 		if message.Role == corechat.RoleTool && len(message.Metadata) == 0 && len(normalized) > 0 &&
 			normalized[len(normalized)-1].message.Role == corechat.RoleTool &&
 			len(normalized[len(normalized)-1].message.Metadata) == 0 {

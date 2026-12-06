@@ -89,7 +89,7 @@ type interactionCheckpointState struct {
 	contextByProcess    map[scoperun.ProcessID]ModelContextTokenCalibration
 	instructions        []corechat.Message
 	pendingSteers       map[scoperun.SignalID]runs.PreparedSteer
-	pendingResumeInputs []runs.CommittedUserInput
+	pendingResumeInputs []runs.ResumeInput
 }
 
 func (i interactionCheckpointState) restoredStart(continuation runs.ExecutionContinuation) runs.RootExecutionStart {
@@ -180,14 +180,14 @@ func encodeInteractionPendingSteers(
 	return values, nil
 }
 
-func encodeInteractionResumeInputs(inputs []runs.CommittedUserInput) ([]interactionResumeInputWire, error) {
+func encodeInteractionResumeInputs(inputs []runs.ResumeInput) ([]interactionResumeInputWire, error) {
 	values := make([]interactionResumeInputWire, len(inputs))
 	for index, input := range inputs {
-		content, err := transcriptjson.CaptureInput(input.Content)
+		content, err := transcriptjson.CaptureInput(input.Content())
 		if err != nil {
-			return nil, fmt.Errorf("resume input %q: %w", input.ItemID, err)
+			return nil, fmt.Errorf("resume input %q: %w", input.ItemID(), err)
 		}
-		values[index] = interactionResumeInputWire{ItemID: input.ItemID, Content: content}
+		values[index] = interactionResumeInputWire{ItemID: input.ItemID(), Content: content}
 	}
 	return values, nil
 }
@@ -372,22 +372,19 @@ func (w interactionPendingSteerWire) decode() (runs.PreparedSteer, error) {
 	return steer, nil
 }
 
-func decodeInteractionResumeInputs(values []interactionResumeInputWire) ([]runs.CommittedUserInput, error) {
-	inputs := make([]runs.CommittedUserInput, len(values))
+func decodeInteractionResumeInputs(values []interactionResumeInputWire) ([]runs.ResumeInput, error) {
+	inputs := make([]runs.ResumeInput, len(values))
 	seen := make(map[identity.ItemID]struct{}, len(values))
 	for index, value := range values {
-		if err := value.ItemID.Validate(); err != nil {
-			return nil, fmt.Errorf("resume input %d: %w", index, err)
-		}
 		if _, duplicate := seen[value.ItemID]; duplicate {
 			return nil, fmt.Errorf("repeated Resume input %q", value.ItemID)
 		}
 		seen[value.ItemID] = struct{}{}
-		content := value.Content.Blocks()
-		if _, err := runs.MaterializeUserMessage(content); err != nil {
+		input, err := runs.NewResumeInput(value.ItemID, value.Content.Blocks())
+		if err != nil {
 			return nil, fmt.Errorf("resume input %q: %w", value.ItemID, err)
 		}
-		inputs[index] = runs.CommittedUserInput{ItemID: value.ItemID, Content: content}
+		inputs[index] = input
 	}
 	return inputs, nil
 }

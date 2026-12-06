@@ -66,7 +66,7 @@ type interactionState struct {
 	toolMetadata        map[string]toolCallMetadata
 	mu                  sync.Mutex
 	pendingSteers       map[scoperun.SignalID]runs.PreparedSteer
-	pendingResumeInputs []runs.CommittedUserInput
+	pendingResumeInputs []runs.ResumeInput
 	process             *scoperun.Handle[scoperun.Payload]
 	observer            context.Context
 	phase               interactionPhase

@@ -99,7 +99,7 @@ func (e unrestorableError) Unwrap() error { return e.cause }
 
 type acceptedResumption struct {
 	answers      []InterruptAnswer
-	input        *CommittedUserInput
+	input        *ResumeInput
 	waiting      ExecutionContinuation
 	continuation *treeContinuation
 }
@@ -146,7 +146,7 @@ func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedCont
 	return acceptedResumption{answers: answers, input: input, waiting: waiting, continuation: continuation}, nil
 }
 
-func (c *Coordinator) acceptedInput(ctx context.Context, accepted AcceptedContinuation, rootRunID identity.RunID) (*CommittedUserInput, error) {
+func (c *Coordinator) acceptedInput(ctx context.Context, accepted AcceptedContinuation, rootRunID identity.RunID) (*ResumeInput, error) {
 	if accepted.InputItemID.IsZero() {
 		return nil, nil
 	}
@@ -158,10 +158,14 @@ func (c *Coordinator) acceptedInput(ctx context.Context, accepted AcceptedContin
 		return nil, unrestorableError{errors.New("runs: accepted input Item is missing")}
 	}
 	message, isUserMessage := item.Body().(transcript.UserMessageBody)
-	if !isUserMessage || item.SessionID() != accepted.SessionID || item.RunID() != rootRunID {
+	if !isUserMessage || message.Origin != transcript.UserInputResume || item.SessionID() != accepted.SessionID || item.RunID() != rootRunID {
 		return nil, unrestorableError{errors.New("runs: accepted input Item has another kind or owner")}
 	}
-	return &CommittedUserInput{ItemID: item.ID(), Content: message.Content}, nil
+	input, err := NewResumeInput(item.ID(), message.Content)
+	if err != nil {
+		return nil, unrestorableError{err}
+	}
+	return &input, nil
 }
 
 func (c *Coordinator) retireUnrestorableAccepted(ctx context.Context, accepted AcceptedContinuation, cause error) error {

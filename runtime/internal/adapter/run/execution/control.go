@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/scope/agent/interaction"
@@ -187,54 +186,76 @@ func (i *interactionSession) removePendingSteer(signalID scoperun.SignalID) {
 func (i *interactionSession) commitAppliedInputs(
 	ctx context.Context,
 	member runs.ExecutorMember,
-	processID scoperun.ProcessID,
-	signalIDs []scoperun.SignalID,
+	prepared, late []corechat.Message,
 ) error {
-	i.state.mu.Lock()
-	var resumeInputs []runs.CommittedUserInput
-	if processID == i.rootID {
-		resumeInputs = i.state.pendingResumeInputs
+	applied, err := i.captureAppliedInputs(prepared, late)
+	if err != nil || len(applied.fact.Inputs) == 0 {
+		return err
 	}
-	messages := make([]runs.AppliedSteerMessage, 0, len(signalIDs)+len(resumeInputs))
-	seen := make(map[scoperun.SignalID]struct{}, len(signalIDs))
-	for _, signalID := range signalIDs {
-		if _, duplicate := seen[signalID]; duplicate {
-			i.state.mu.Unlock()
-			return fmt.Errorf("execution: model attribution repeats steer Signal %s", signalID)
-		}
-		seen[signalID] = struct{}{}
-		pending, found := i.state.pendingSteers[signalID]
-		if !found {
-			i.state.mu.Unlock()
-			return fmt.Errorf("execution: model attribution names unknown steer Signal %s", signalID)
-		}
-		messages = append(messages, runs.AppliedSteerMessage{
-			Content: pending.Input(),
-			ItemID:  pending.ItemID(),
-		})
-	}
-	for _, input := range resumeInputs {
-		messages = append(messages, runs.AppliedSteerMessage{
-			Content:          transcript.CloneContent(input.Content),
-			ItemID:           input.ItemID,
-			AlreadyProjected: true,
-		})
-	}
-	i.state.mu.Unlock()
-	if len(messages) == 0 {
-		return nil
-	}
-	if err := i.commitFact(ctx, member, runs.SteerMessagesApplied{Messages: messages}); err != nil {
+	if err := i.commitFact(ctx, member, applied.fact); err != nil {
 		return fmt.Errorf("execution: commit applied Interaction inputs: %w", err)
 	}
 	i.state.mu.Lock()
-	for _, signalID := range signalIDs {
-		delete(i.state.pendingSteers, signalID)
+	for signal := range applied.steers {
+		delete(i.state.pendingSteers, signal)
 	}
-	if len(resumeInputs) != 0 {
-		i.state.pendingResumeInputs = slices.Delete(i.state.pendingResumeInputs, 0, len(resumeInputs))
-	}
+	i.state.pendingResumeInputs = slices.Delete(i.state.pendingResumeInputs, 0, applied.resumeCount)
 	i.state.mu.Unlock()
+	return nil
+}
+
+type appliedInputs struct {
+	fact        runs.UserInputsApplied
+	steers      map[scoperun.SignalID]struct{}
+	resumeCount int
+}
+
+func (i *interactionSession) captureAppliedInputs(prepared, late []corechat.Message) (appliedInputs, error) {
+	i.state.mu.Lock()
+	defer i.state.mu.Unlock()
+	if len(i.state.pendingSteers) == 0 && len(i.state.pendingResumeInputs) == 0 {
+		return appliedInputs{}, nil
+	}
+	applied := appliedInputs{
+		steers:      make(map[scoperun.SignalID]struct{}),
+		resumeCount: len(i.state.pendingResumeInputs),
+	}
+	if err := applied.appendSteers(prepared, i.state.pendingSteers); err != nil {
+		return appliedInputs{}, err
+	}
+	// Scope appends steering received during preparation after the prepared context,
+	// whose final messages are the queued Resume inputs.
+	for _, input := range i.state.pendingResumeInputs {
+		applied.fact.Inputs = append(applied.fact.Inputs, input)
+	}
+	if err := applied.appendSteers(late, i.state.pendingSteers); err != nil {
+		return appliedInputs{}, err
+	}
+	return applied, nil
+}
+
+func (a *appliedInputs) appendSteers(messages []corechat.Message, pending map[scoperun.SignalID]runs.PreparedSteer) error {
+	for _, message := range messages {
+		signal, found, err := message.Metadata.Decode[scoperun.SignalID](steerMetadataKey)
+		if err != nil {
+			return err
+		}
+		if !found {
+			continue
+		}
+		if !signal.Valid() {
+			return errors.New("execution: context contains an invalid steer identity")
+		}
+		steer, queued := pending[signal]
+		if !queued {
+			continue
+		}
+		if _, duplicate := a.steers[signal]; duplicate {
+			return fmt.Errorf("execution: model request repeats pending steer Signal %s", signal)
+		}
+		a.steers[signal] = struct{}{}
+		a.fact.Inputs = append(a.fact.Inputs, steer)
+	}
 	return nil
 }
 
@@ -247,9 +268,9 @@ func (i *interactionSession) pendingResumeMessages(processID scoperun.ProcessID)
 	i.state.mu.Unlock()
 	messages := make([]corechat.Message, 0, len(inputs))
 	for _, input := range inputs {
-		message, err := runs.MaterializeUserMessage(input.Content)
+		message, err := input.ModelMessage()
 		if err != nil {
-			return nil, fmt.Errorf("execution: materialize accepted Resume input %q: %w", input.ItemID, err)
+			return nil, fmt.Errorf("execution: materialize accepted Resume input %q: %w", input.ItemID(), err)
 		}
 		messages = append(messages, message)
 	}

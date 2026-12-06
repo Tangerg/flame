@@ -176,8 +176,8 @@ func (r *reducer) reduceFact(ev ExecutionFact) (factReduction, error) {
 		return r.prepareToolCall(e)
 	case ToolResultsCommitted:
 		return r.finishToolResults(e)
-	case SteerMessagesApplied:
-		return r.applySteers(e)
+	case UserInputsApplied:
+		return r.applyUserInputs(e)
 	case PlanUpdated:
 		return factReduction{events: r.planSnapshot(e)}, nil
 	case CompactionBoundary:
@@ -206,21 +206,35 @@ func (r *reducer) streamDelta(kind string, appendDelta func(string) ([]reduction
 	return factReduction{events: appended}, nil
 }
 
-func (r *reducer) applySteers(applied SteerMessagesApplied) (factReduction, error) {
-	events, err := r.steerMessagesApplied(applied)
-	if err != nil {
-		return factReduction{}, fmt.Errorf("%w: applied steers: %w", errExecutorContract, err)
+func (r *reducer) applyUserInputs(applied UserInputsApplied) (factReduction, error) {
+	if !r.cfg.Opened.Lineage().IsRoot() || len(applied.Inputs) == 0 {
+		return factReduction{}, fmt.Errorf("%w: expected applied inputs for the root Run", errExecutorContract)
 	}
-	if !r.cfg.Opened.Lineage().IsRoot() {
-		return factReduction{events: events}, nil
-	}
-	messages := make([]corechat.Message, len(applied.Messages))
-	for index, steer := range applied.Messages {
-		message, err := MaterializeUserMessage(steer.Content)
+	var events []reduction
+	messages := make([]corechat.Message, len(applied.Inputs))
+	for index, input := range applied.Inputs {
+		var content []transcript.ContentBlock
+		switch value := input.(type) {
+		case PreparedSteer:
+			content = value.input
+			item, err := transcript.NewUserMessage(r.itemIdentity(value.ItemID(), r.now()), transcript.UserInputSteer, content)
+			if err != nil {
+				return factReduction{}, fmt.Errorf("%w: applied steer Item: %w", errExecutorContract, err)
+			}
+			events = append(events, r.insertItem(item))
+		case ResumeInput:
+			content = value.content
+		default:
+			return factReduction{}, fmt.Errorf("%w: unsupported applied input %T", errExecutorContract, input)
+		}
+		message, err := MaterializeUserMessage(content)
 		if err != nil {
-			return factReduction{}, fmt.Errorf("%w: applied steer message[%d]: %w", errExecutorContract, index, err)
+			return factReduction{}, fmt.Errorf("%w: applied user input %d: %w", errExecutorContract, index, err)
 		}
 		messages[index] = message
+	}
+	if len(events) == 0 {
+		events = append(events, reduction{Event: SegmentProgressed{Progress: Progress{Activity: ApplyingUserInputActivity{}}}})
 	}
 	return factReduction{events: events, conversationMessages: messages}, nil
 }

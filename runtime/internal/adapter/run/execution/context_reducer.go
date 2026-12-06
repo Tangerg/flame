@@ -79,10 +79,6 @@ func (i *interactionModelContextReducer) PrepareContext(
 	}
 	request = request.Clone()
 	request.Messages = withoutPreparationReference(request.Messages)
-	invocation.steers, err = i.session.appliedSteers(request.Messages)
-	if err != nil {
-		return nil, err
-	}
 	defer func() {
 		if err != nil {
 			if failure, ok := errors.AsType[*run.FailureError](err); ok && failure.Kind == run.FailureModelCallLimit {
@@ -293,11 +289,6 @@ func invocationCompaction(invocation modelCallSource, input ModelContextCompacti
 	}
 	if invocation.sequence == 1 {
 		input.ProtectedTail = len(input.Candidate)
-	} else if signals := len(invocation.steers); signals > 0 {
-		input.ProtectedTail = trailingUserMessageCount(input.Candidate)
-		if input.ProtectedTail < signals {
-			return ModelContextCompaction{}, fmt.Errorf("execution: delegated model context attributes %d steer Signals but has only %d trailing User messages", signals, input.ProtectedTail)
-		}
 	}
 	return newTransientModelContextCompaction(input)
 }

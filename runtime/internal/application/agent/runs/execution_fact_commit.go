@@ -10,7 +10,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/completion"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/samber/lo"
 )
 
@@ -82,8 +81,9 @@ func cloneExecutionFact(fact ExecutionFact) (ExecutionFact, bool) {
 			return nil, false
 		}
 		return value.WithUnresolvedEffects(value.unresolvedEffects), true
-	case SteerMessagesApplied:
-		return value.clone(), true
+	case UserInputsApplied:
+		value.Inputs = slices.Clone(value.Inputs)
+		return value, true
 	default:
 		return nil, false
 	}
@@ -107,14 +107,6 @@ func (f ModelCallFailed) clone() ModelCallFailed {
 		f.FirstOutputLatencyMillis = new(*f.FirstOutputLatencyMillis)
 	}
 	return f
-}
-
-func (s SteerMessagesApplied) clone() SteerMessagesApplied {
-	s.Messages = slices.Clone(s.Messages)
-	for index := range s.Messages {
-		s.Messages[index].Content = transcript.CloneContent(s.Messages[index].Content)
-	}
-	return s
 }
 
 func (e ExecutionFactCommit) Complete(err error) {

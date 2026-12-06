@@ -35,7 +35,7 @@ func (c *Coordinator) Resume(ctx context.Context, cmd ResumeCommand) (StartResul
 	if err != nil {
 		return StartResult{}, err
 	}
-	prepared, err := c.prepareResume(ctx, sess, parked, cmd.Responses)
+	prepared, err := c.prepareResume(ctx, sess, parked, cmd)
 	if err != nil {
 		return StartResult{}, err
 	}
@@ -67,7 +67,7 @@ func (c *Coordinator) readParkedTree(ctx context.Context, cmd ResumeCommand) (pa
 	if err := validatePendingRunTree(pending, runs); err != nil {
 		return parkedTree{}, err
 	}
-	if err := validateResumeInput(pending, runs, cmd); err != nil {
+	if err := checkResumeCapabilities(pending, runs, cmd); err != nil {
 		return parkedTree{}, err
 	}
 	return parkedTree{pending: pending, items: items, runs: runs}, nil
@@ -78,11 +78,22 @@ type preparedResume struct {
 	answers      []InterruptAnswer
 	waiting      ExecutionContinuation
 	continuation *treeContinuation
+	segmentID    identity.SegmentID
+	input        *ResumeInput
 }
 
-func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, parked parkedTree, responses []ResumeResponse) (preparedResume, error) {
+func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, parked parkedTree, cmd ResumeCommand) (preparedResume, error) {
+	segmentID := c.segments.newSegmentID()
+	var input *ResumeInput
+	if len(cmd.Input) > 0 {
+		value, err := NewResumeInput(userMessageItemID(segmentID), cmd.Input)
+		if err != nil {
+			return preparedResume{}, err
+		}
+		input = &value
+	}
 	sessionID, pending := sess.ID(), parked.pending
-	acceptance, err := prepareResumeAcceptance(sessionID, pending, parked.items, responses)
+	acceptance, err := prepareResumeAcceptance(sessionID, pending, parked.items, cmd.Responses)
 	if err != nil {
 		return preparedResume{}, err
 	}
@@ -125,7 +136,10 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 	if err != nil {
 		return preparedResume{}, err
 	}
-	return preparedResume{acceptance: acceptance, answers: answers, waiting: waiting, continuation: continuation}, nil
+	return preparedResume{
+		acceptance: acceptance, answers: answers, waiting: waiting, continuation: continuation,
+		segmentID: segmentID, input: input,
+	}, nil
 }
 
 func (c *Coordinator) openResumedSegment(
@@ -154,21 +168,20 @@ func (c *Coordinator) openResumedSegment(
 			return err
 		}
 	}
-	segmentID := c.segments.newSegmentID()
-	var committedInput *CommittedUserInput
-	if len(cmd.Input) > 0 {
-		committedInput = &CommittedUserInput{ItemID: userMessageItemID(segmentID), Content: transcript.CloneContent(cmd.Input)}
+	var input []transcript.ContentBlock
+	if prepared.input != nil {
+		input = prepared.input.Content()
 	}
 	events, err := c.segments.openSegment(ctx, segmentSpec{
 		RunID:        cmd.RunID,
-		SegmentID:    segmentID,
+		SegmentID:    prepared.segmentID,
 		SessionID:    sessionID,
 		WorkspaceCWD: sess.Workspace().Path(),
 		Isolated:     sess.Isolated(),
 		ExecutorID:   ref.ExecutorID,
 		Opening: treeResumption{
 			Continuation:          prepared.continuation,
-			Input:                 cmd.Input,
+			Input:                 input,
 			ResumeAcceptance:      &prepared.acceptance,
 			StageLiveContinuation: stageLive,
 		},
@@ -177,7 +190,7 @@ func (c *Coordinator) openResumedSegment(
 		staged:            staged,
 		DetachActivation:  true,
 		BeginExecution: func(beginCtx context.Context) error {
-			return c.continuation.BeginContinuation(beginCtx, ref, prepared.answers, committedInput)
+			return c.continuation.BeginContinuation(beginCtx, ref, prepared.answers, prepared.input)
 		},
 	})
 	if err != nil {
@@ -192,9 +205,9 @@ func (c *Coordinator) openResumedSegment(
 		}
 	}
 	c.segments.publications.publishWaitingMoved(sessionID, parked.pending.RootRunID)
-	result := StartResult{RunID: cmd.RunID, SegmentID: segmentID, Events: events}
-	if committedInput != nil {
-		result.UserItemID = committedInput.ItemID
+	result := StartResult{RunID: cmd.RunID, SegmentID: prepared.segmentID, Events: events}
+	if prepared.input != nil {
+		result.UserItemID = prepared.input.ItemID()
 	}
 	return result, nil
 }
@@ -269,18 +282,13 @@ func (c *Coordinator) claimResume(ctx context.Context, runID identity.RunID) (se
 	return sess, runAdmission, nil
 }
 
-func validateResumeInput(pending Pending, parkedRuns []run.Run, cmd ResumeCommand) error {
+func checkResumeCapabilities(pending Pending, parkedRuns []run.Run, cmd ResumeCommand) error {
 	root, ok := parkedRoot(pending.RootRunID, parkedRuns)
 	if !ok {
 		return errors.New("runs: pending interrupt set has no parked root Run")
 	}
 	if err := root.CheckResumeCapabilities(cmd.CallerCapabilities); err != nil {
 		return fmt.Errorf("runs: run %q: %w", cmd.RunID, err)
-	}
-	if len(cmd.Input) > 0 {
-		if _, err := MaterializeUserMessage(cmd.Input); err != nil {
-			return err
-		}
 	}
 	return nil
 }

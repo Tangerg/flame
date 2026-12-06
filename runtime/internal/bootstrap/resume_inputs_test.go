@@ -6,13 +6,21 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
+	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
+	"github.com/Tangerg/flame/runtime/internal/testsupport"
+	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	"github.com/Tangerg/scope/core/chat"
+	"github.com/Tangerg/scope/core/chatclient"
 )
 
 func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
@@ -21,10 +29,13 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 	const task = "ask three questions in sequence"
 	const questions = 3
 	const steer = "root guidance while the child was working"
+	const lateSteer = "root guidance while preparing the model request"
 	inputs := []string{"extra context from first answer", "extra context from second answer"}
-	expectedInputs := append([]string{steer}, inputs...)
+	expectedInputs := []string{steer, inputs[0], inputs[1], lateSteer}
 	childEntered := make(chan struct{}, 1)
 	releaseChild := make(chan struct{})
+	preparing := make(chan struct{})
+	releasePreparation := make(chan struct{})
 	model := delegateRestartModel{chat.ModelFunc(queuedInputsScript{
 		task: task, questions: questions, expectedInputs: expectedInputs,
 		childEntered: childEntered, releaseChild: releaseChild,
@@ -36,7 +47,37 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
 		},
 	})
-	host, api := openProtocolRuntime(t, model)
+	var preparationOnce sync.Once
+	admit := func(ctx context.Context, request *chat.Request) (bool, error) {
+		if slices.ContainsFunc(request.Messages, func(message chat.Message) bool {
+			return message.Role == chat.RoleUser && message.Text() == inputs[1]
+		}) {
+			preparationOnce.Do(func() { close(preparing) })
+			select {
+			case <-releasePreparation:
+			case <-ctx.Done():
+				return false, context.Cause(ctx)
+			}
+		}
+		return true, nil
+	}
+	client, err := chatclient.New(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	open := func() (*Instance, *delivery.Handler) {
+		stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: home, ValidateDirectory: persistencefixture.UnleasedDirectory})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg := protocolRuntimeConfig(t, stores, model)
+		cfg.modelProviders = queuedInputResolver{
+			staticTestChatResolver: staticTestChatResolver{client: &client, pricing: testsupport.Unpriced()},
+			admit:                  admit,
+		}
+		return buildProtocolRuntime(t, cfg, home)
+	}
+	host, api := open()
 	t.Cleanup(func() {
 		if err := host.Close(); err != nil {
 			t.Error(err)
@@ -93,7 +134,7 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 			if err := host.Close(); err != nil {
 				t.Fatal(err)
 			}
-			host, api = openProtocolRuntime(t, model)
+			host, api = open()
 		}
 		pending, err := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
 		if err != nil || len(pending.Data) != 1 || len(pending.Data[0].Interrupts) != 1 {
@@ -109,11 +150,22 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 		if index < len(inputs) {
 			request.Input = []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: inputs[index]}}
 		}
-		_, resumed, err := api.ResumeRun(ctx, request)
+		released, resumed, err := api.ResumeRun(ctx, request)
 		if err != nil {
 			t.Fatal(err)
 		}
-		waitForRunEvents(t, collectRunEvents(resumed), "answered question")
+		observed := collectRunEvents(resumed)
+		if index == questions-1 {
+			waitForSignal(t, preparing, "the resumed root to prepare its model request")
+			if _, err := api.SteerRun(ctx, protocol.SteerRunRequest{
+				RunID: started.RunID, ExpectedSegmentID: released.SegmentID,
+				Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: lateSteer}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			close(releasePreparation)
+		}
+		waitForRunEvents(t, observed, "answered question")
 	}
 	waitForProtocolRunTerminal(t, ctx, api, started.RunID)
 	finished, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
@@ -156,6 +208,20 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 	}
 }
 
+type queuedInputResolver struct {
+	staticTestChatResolver
+	admit func(context.Context, *chat.Request) (bool, error)
+}
+
+func (r queuedInputResolver) OpenChat(_ context.Context, selection flamemodel.Selection, _ modelprovider.Connection) (modeladapter.ResolvedChat, error) {
+	return modeladapter.NewResolvedChat(r.client, nil, testsupport.ModelFacts(selection), r.pricing,
+		func(context.Context) error { return nil }, r.admit)
+}
+
+func (r queuedInputResolver) RestoreChat(ctx context.Context, selection flamemodel.Selection, _ *modeladapter.ProviderCapture) (modeladapter.ResolvedChat, error) {
+	return r.OpenChat(ctx, selection, modelprovider.Connection{})
+}
+
 // queuedInputsScript is the root and child model of the queued inputs scenario:
 // the root delegates, the child asks its questions one at a time and must never
 // see root inputs, and the root then needs every queued input in order.
@@ -168,9 +234,9 @@ type queuedInputsScript struct {
 }
 
 type queuedTranscript struct {
-	child, delegateFinished bool
-	answered                int
-	received                []string
+	child, delegateFinished, goalRead bool
+	answered                          int
+	received                          []string
 }
 
 func (s queuedInputsScript) read(request *chat.Request) queuedTranscript {
@@ -191,6 +257,8 @@ func (s queuedInputsScript) read(request *chat.Request) queuedTranscript {
 				seen.answered++
 			case "delegate_task":
 				seen.delegateFinished = true
+			case "get_goal":
+				seen.goalRead = true
 			}
 		}
 	}
@@ -217,7 +285,10 @@ func (s queuedInputsScript) Call(ctx context.Context, request *chat.Request) (*c
 		if !slices.Equal(seen.received, s.expectedInputs) {
 			return nil, fmt.Errorf("root model received queued inputs %v", seen.received)
 		}
-		return completedTextResponse("The inputs arrived in order."), nil
+		if seen.goalRead {
+			return completedTextResponse("The inputs arrived in order."), nil
+		}
+		call = chat.ToolCall{ID: "read_goal_after_inputs", Name: "get_goal", Arguments: "{}"}
 	default:
 		call = chat.ToolCall{ID: "delegate_questions", Name: "delegate_task",
 			Arguments: fmt.Sprintf(`{"summary":"Three questions","instructions":%q}`, s.task)}

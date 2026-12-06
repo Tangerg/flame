@@ -25,18 +25,20 @@ type observedInteractionModel struct {
 	session  *interactionSession
 }
 
-func (o *observedInteractionModel) request(invocation modelCallSource, request *corechat.Request) (*corechat.Request, error) {
-	sent, err := o.session.material.providerRequest(invocation)
+type modelDispatch struct {
+	source       modelCallSource
+	callID       string
+	lateMessages []corechat.Message
+}
+
+func (o *observedInteractionModel) request(dispatch modelDispatch) (*corechat.Request, error) {
+	sent, err := o.session.material.providerRequest(dispatch.source)
 	if err != nil {
 		return nil, err
 	}
 	// Scope may accept steering while preparation is in flight. Those authored
 	// messages follow the preparation marker and must reach this physical call.
-	_, index, err := modelPreparationReference(request.Messages)
-	if err != nil {
-		return nil, err
-	}
-	sent.Messages = append(sent.Messages, providerMessages(request.Messages[index+1:])...)
+	sent.Messages = append(sent.Messages, withoutExecutionMetadata(dispatch.lateMessages)...)
 	if err := o.session.selectedChat.AdmitInput(sent); err != nil {
 		return nil, err
 	}
@@ -47,11 +49,12 @@ func (o *observedInteractionModel) Call(
 	ctx context.Context,
 	request *corechat.Request,
 ) (*corechat.Response, error) {
-	invocation, callID, err := o.begin(ctx, request)
+	dispatch, err := o.begin(ctx, request)
 	if err != nil {
 		return nil, err
 	}
-	sent, err := o.request(invocation, request)
+	invocation, callID := dispatch.source, dispatch.callID
+	sent, err := o.request(dispatch)
 	if err != nil {
 		return nil, o.finishFailedCall(ctx, invocation, callID, runs.ModelObservation{}, nil, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err})
 	}
@@ -82,15 +85,16 @@ func (o *observedInteractionModel) Stream(
 ) iter.Seq2[*corechat.ResponseDelta, error] {
 	return func(yield func(*corechat.ResponseDelta, error) bool) {
 		callCtx := ctx
-		invocation, callID, err := o.begin(callCtx, request)
+		dispatch, err := o.begin(callCtx, request)
 		if err != nil {
 			yield(nil, err)
 			return
 		}
+		invocation, callID := dispatch.source, dispatch.callID
 		notExecuted := func(cause error) error {
 			return o.finishFailedCall(callCtx, invocation, callID, runs.ModelObservation{}, nil, &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: cause})
 		}
-		sent, err := o.request(invocation, request)
+		sent, err := o.request(dispatch)
 		if err != nil {
 			yield(nil, notExecuted(err))
 			return
@@ -236,17 +240,20 @@ func (o *observedInteractionModel) settleFailedCall(ctx context.Context, invocat
 func (o *observedInteractionModel) begin(
 	ctx context.Context,
 	request *corechat.Request,
-) (
-	invocation modelCallSource,
-	callID string,
-	err error,
-) {
+) (_ modelDispatch, err error) {
 	if err := o.session.awaitDispatchSegment(ctx); err != nil {
-		return modelCallSource{}, "", err
+		return modelDispatch{}, err
 	}
-	invocation, err = o.session.modelSource(ctx, request)
+	if request == nil {
+		return modelDispatch{}, errors.New("execution: model request is nil")
+	}
+	reference, lastPrepared, err := modelPreparationReference(request.Messages)
 	if err != nil {
-		return modelCallSource{}, "", err
+		return modelDispatch{}, err
+	}
+	invocation, err := o.session.modelSource(ctx, reference, request)
+	if err != nil {
+		return modelDispatch{}, err
 	}
 	process := invocation.process
 	defer func() {
@@ -257,20 +264,21 @@ func (o *observedInteractionModel) begin(
 	}()
 	callIdentity, err := modelInvocationID(invocation)
 	if err != nil {
-		return modelCallSource{}, "", err
+		return modelDispatch{}, err
 	}
-	callID = callIdentity.String()
-	member := o.session.executorMember(invocation.process)
+	callID := callIdentity.String()
+	member := o.session.executorMember(process)
 	o.session.retireToolReceiptPrefix(member.MemberID)
-	if err := o.session.commitAppliedInputs(
-		ctx, member, invocation.process, invocation.steers,
-	); err != nil {
-		return modelCallSource{}, "", err
+	late := request.Messages[lastPrepared+1:]
+	if process == o.session.rootID {
+		if err := o.session.commitAppliedInputs(ctx, member, request.Messages[:lastPrepared+1], late); err != nil {
+			return modelDispatch{}, err
+		}
 	}
 	if err := o.session.commitFact(ctx, member, runs.ModelCallStarted{CallID: callID, Purpose: run.ModelConversation}); err != nil {
-		return modelCallSource{}, "", fmt.Errorf("execution: commit model call start: %w", err)
+		return modelDispatch{}, fmt.Errorf("execution: commit model call start: %w", err)
 	}
-	return invocation, callID, nil
+	return modelDispatch{source: invocation, callID: callID, lateMessages: late}, nil
 }
 
 func (o *observedInteractionModel) complete(

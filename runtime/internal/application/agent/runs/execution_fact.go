@@ -290,15 +290,16 @@ type PlanUpdated struct {
 	State plan.State
 }
 
-type AppliedSteerMessage struct {
-	Content          []transcript.ContentBlock
-	ItemID           identity.ItemID
-	AlreadyProjected bool
+type AppliedUserInput interface {
+	appliedUserInput()
 }
 
-type SteerMessagesApplied struct {
+func (PreparedSteer) appliedUserInput() {}
+func (ResumeInput) appliedUserInput()   {}
+
+type UserInputsApplied struct {
 	executionFactBase
-	Messages []AppliedSteerMessage
+	Inputs []AppliedUserInput
 }
 
 func (t ToolCallFinished) clone() ToolCallFinished {
