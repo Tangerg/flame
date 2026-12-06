@@ -30,7 +30,7 @@ The whole system reduces to five decisions. Everything below elaborates them.
    belong to the visual style, never individual call sites.
 2. **Theme-owned neutrals, one accent family, readable color in the content** — the
    neutral scale belongs to the theme and never moves with the accent, and the accent (**Flame Orange**
-   `#FB6E30` by default, user-selectable) carries headings, links, list markers, quote rules,
+   `#FB6E30` by default, user-selectable) carries links, list markers, quote rules,
    inline code, the user's own messages, chosen values, focus and primary actions.
    Every role is a step of one generated scale, so the page gains color without
    gaining hues. Primary action fill and label belong to the theme's CTA tokens.
@@ -179,7 +179,7 @@ remembered background for custom and package themes.
 | `--color-accent`, `--color-cta`                  | accent 9               | Solid fills: primary actions, checked/on controls, progress (`--color-cta-hover` is accent 10).                                                                   |
 | `--color-accent-line`                            | accent 7               | Quote rules and other accent strokes.                                                                                                                             |
 | `--color-accent-text`                            | accent 11              | Links, file references, list markers, accent-tone labels, and glyph or state marks drawn on a plane (favorite, running ring and dot, selected check, icon marks). |
-| `--color-accent-strong`                          | accent 12              | Prose headings, page titles, inline code.                                                                                                                         |
+| `--color-accent-strong`                          | accent 12              | Inline code.                                                                                                                                                     |
 | `--color-{negative,warning,success,info}`        | status 11              | Status words and icons.                                                                                                                                           |
 | `--tone-{accent,negative,warning,success,info}`  | scale 9                | The fill every `-wash` / `-badge` / `-edge` tint and callout rule mixes.                                                                                          |
 
@@ -223,13 +223,12 @@ the texture stays secondary to file and conversation text.
 
 ### Accent in content
 
-Prose headings and page titles take `accent-strong`, links and file references
-`accent-text` with a tinted underline, list markers `accent-text`, quote rules
-`accent-line`, inline code `accent-strong` on a 9% accent tint, and the user's
-messages sit on an accent tint (10% light, 18% dark). File references and inline
-code are one data voice: the mono face at the code size, so a path never reads
-larger than the code beside it. Strong text and body stay
-neutral so long reading keeps one calm ink. GitHub-style callouts take their
+Page titles and prose headings use the neutral foreground. Size, weight and
+spacing establish their hierarchy. Links, file references, and list markers
+take `accent-text`, with a tinted underline on links and references. Quote rules
+use `accent-line`, inline code uses `accent-strong` on a 9% accent tint, and the
+user's messages sit on an accent tint (10% light, 18% dark). File references and
+inline code use the mono face at the code size. GitHub-style callouts take their
 status scale: a 2px solid rule, the status wash, and a title and list markers in
 the on-tint ink (`--color-*-badge-text`). Titles read in natural case ("Note",
 "Warning"), and the body keeps the quote's paragraph rhythm.
@@ -986,7 +985,7 @@ Accent comes from one generated scale and appears only through its roles:
    every plane; the solid `--color-accent` is a fill and may be too light to stand alone
    (Flame Orange is 2.6:1 on the light canvas). Ink on an accent fill comes from the
    palette's on-fill rule for that exact fill, as the accent picker's selection check does.
-4. **Content hierarchy** — headings, links, list markers, quote rules, inline code and the user bubble (see §2 Accent in content).
+4. **Content** — links, list markers, quote rules, inline code and the user bubble (see §2 Accent in content).
 
 Accent does **not** appear as avatar backgrounds, ordinary affordance icons,
 tool-call success (use `success`), input focus rings, or decorative fills.

@@ -507,10 +507,10 @@ Both file reference labels remain selectable and retain button activation.
 Captured documents
 do not navigate: their link labels remain ordinary text, and a destination shown
 beside a label uses the muted `link-destination` slot.
-Prose color comes only from the host's accent roles: headings and inline code use
-`--color-accent-strong`, links and list markers `--color-accent-text`, quote rules
-`--color-accent-line`; body and strong text keep the neutral ink. Panel titles use
-the same heading role.
+Panel titles and prose headings use the host's neutral foreground. Size,
+weight and spacing establish their hierarchy. Inline code uses
+`--color-accent-strong`, links and list markers use `--color-accent-text`, and
+quote rules use `--color-accent-line`.
 `Callout` owns the GitHub alert presentation for every Markdown adapter: the
 marker grammar (`readCalloutMarker`), the shared remark transform (`remarkCallouts`),
 the icon per kind and the host-supplied

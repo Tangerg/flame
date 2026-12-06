@@ -142,7 +142,7 @@ const styles = stylex.create({
   title: {
     margin: 0,
     fontWeight: weight.semibold,
-    color: color.accentStrong,
+    color: color.fg,
     flexGrow: 1,
     minWidth: 0,
     overflowWrap: "anywhere",
