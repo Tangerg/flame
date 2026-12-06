@@ -464,8 +464,9 @@ or creating a runtime module request. Invalid UTF-8 is rejected. This lets an
 installed component include a self-contained worker script within its approved
 bytes. Frame verifies the captured entry
 bytes against the approved digest before evaluating them. `HOST_MODULES` names shared React,
-React DOM, JSX runtimes, SDK, Runtime-client, Frame exact JSON and UI modules;
-UI subpath imports are also external. The workbench derives its import map from
+React DOM, JSX runtimes, SDK, Runtime-client, Frame exact JSON and UI modules and
+subpaths. Pure formatting imports outside that list, such as `@flame/ui/workspace-labels`,
+are bundled with the component. The workbench derives its import map from
 that same declaration and deduplicates the Runtime-client package. Both
 `@flame/runtime-client` and `@frame/sdk/json` therefore use the actual
 Host's error constructors and exact-number codec. Source-only tests cannot prove

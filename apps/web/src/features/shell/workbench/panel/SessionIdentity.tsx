@@ -6,6 +6,7 @@ import { ContextMenu, DropdownMenu, Icon } from "@/ui/index";
 import { iconGlyph } from "@/ui/icons/index";
 import { useT } from "@/lib/i18n/index";
 import { writeToClipboard } from "@/lib/clipboard";
+import { useWorkspaceFolders } from "@/features/workspace/public/queries";
 import { IconButton, Tooltip, useClampedText, vocab } from "@flame/ui";
 import { color, face, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 const si = stylex.create({
@@ -88,7 +89,11 @@ interface CopyChoice {
 export function SessionIdentity({ sessionId, title, workspacePath, detail }: Props): ReactElement {
   const { messages } = useNotifications();
   const t = useT();
-  const workspaceName = workspacePath ? basename(workspacePath) : undefined;
+  const { data: folders } = useWorkspaceFolders();
+  const workspaceName = workspacePath
+    ? (folders?.find((folder) => folder.id === workspacePath)?.name ??
+      basename(workspacePath))
+    : undefined;
   const workspaceHint = workspacePath && (
     <span dir="ltr" {...stylex.props(si.path, face.mono)}>
       {workspacePath}

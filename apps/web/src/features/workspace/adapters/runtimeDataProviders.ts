@@ -3,8 +3,8 @@ import { DATA_PROVIDER, requiredParams, pageData } from "@/extensions/dataProvid
 import {
   type FlameClient,
   type WorkspaceFileChange as RpcFileChange,
-  type WorkspaceSummary as RpcWorkspaceSummary,
 } from "@flame/runtime-client";
+import { workspaceLabels } from "@flame/ui/workspace-labels";
 import {
   WORKSPACE_FOLDERS_KEY,
   WORKSPACE_FILES_CHANGED_KEY,
@@ -24,8 +24,16 @@ export function registerWorkspaceDataProviders(
     runtimeClient().workspaces.open(cwd ? { path: cwd } : undefined, signal);
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_FOLDERS_KEY,
-    fetcher: async (_params, signal) =>
-      (await pageData(runtimeClient().workspaces.list(signal))).map(toWorkspaceFolderSummary),
+    fetcher: async (_params, signal): Promise<WorkspaceFolderSummary[]> => {
+      const folders = await pageData(runtimeClient().workspaces.list(signal));
+      const labels = workspaceLabels(folders.map(({ workspace }) => workspace.ref.path));
+      return folders.map(({ workspace, name, sessionCount }) => ({
+        id: workspace.ref.path,
+        name: labels.get(workspace.ref.path) ?? name,
+        sessionCount,
+        ...(workspace.availability === "missing" ? { cwdMissing: true } : {}),
+      }));
+    },
   });
   ctx.add(DATA_PROVIDER, {
     key: WORKSPACE_FILES_CHANGED_KEY,
@@ -81,15 +89,6 @@ export function registerWorkspaceDataProviders(
       };
     },
   });
-}
-
-function toWorkspaceFolderSummary(summary: RpcWorkspaceSummary): WorkspaceFolderSummary {
-  return {
-    id: summary.workspace.ref.path,
-    name: summary.name,
-    sessionCount: summary.sessionCount,
-    ...(summary.workspace.availability === "missing" ? { cwdMissing: true } : {}),
-  };
 }
 
 const FILE_CHANGE: Record<RpcFileChange["status"], WorkspaceFileChangeSummary["change"]> = {

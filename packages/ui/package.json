@@ -25,6 +25,11 @@
       "stylex": "./src/globals.css",
       "default": "./dist/styles.css"
     },
+    "./workspace-labels": {
+      "stylex": "./src/workspace-labels.ts",
+      "types": "./dist/workspace-labels.d.ts",
+      "import": "./dist/workspace-labels.js"
+    },
     "./button": {
       "stylex": "./src/button.tsx",
       "types": "./dist/button.d.ts",

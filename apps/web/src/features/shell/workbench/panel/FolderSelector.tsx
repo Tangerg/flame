@@ -16,7 +16,7 @@ import { DropdownMenu } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { Button, vocab } from "@flame/ui";
 import { AgentComposerTopTraySurface } from "@/ui/agent/index";
-import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { space } from "@flame/ui/tokens.stylex";
 interface FolderMenuContentProps {
   folders: readonly WorkspaceFolderSummary[] | undefined;
   activeCwd: string | undefined;
@@ -46,13 +46,6 @@ const pl = stylex.create({
   },
   chooseLabel: { maxWidth: "240px" },
   full: { maxWidth: "100%" },
-  folderIdentity: {
-    display: "grid",
-    minWidth: 0,
-    gap: space.s0_5,
-    whiteSpace: "normal",
-    overflowWrap: "anywhere",
-  },
 });
 
 function FolderMenuContent({
@@ -65,9 +58,6 @@ function FolderMenuContent({
   align,
 }: FolderMenuContentProps) {
   const t = useT();
-  const nameCounts = new Map<string, number>();
-  for (const folder of folders ?? [])
-    nameCounts.set(folder.name, (nameCounts.get(folder.name) ?? 0) + 1);
   return (
     <DropdownMenu.Content
       side="top"
@@ -93,13 +83,8 @@ function FolderMenuContent({
             layout="pick"
           >
             <Icon name="folder" size="sm" className={stylex.props(vocab.muted).className} />
-            <span {...stylex.props(pl.folderIdentity)}>
-              <span>{folder.name}</span>
-              {nameCounts.get(folder.name)! > 1 && (
-                <span dir="ltr" {...stylex.props(face.mono, typeStep.uiXs, vocab.muted)}>
-                  {folder.id}
-                </span>
-              )}
+            <span dir="auto" {...stylex.props(vocab.truncate)}>
+              {folder.name}
             </span>
             {folder.id === activeCwd ? (
               <Icon name="check" size="xs" className={stylex.props(vocab.accent).className} />
@@ -109,7 +94,6 @@ function FolderMenuContent({
           </DropdownMenu.Item>
         ))
       )}
-      {((loading && !folders) || Boolean(folders?.length)) && <DropdownMenu.Separator />}
       <DropdownMenu.Item disabled={!canCreate} onClick={onAdd} layout="glyph">
         <Icon name="plus" size="sm" className={stylex.props(vocab.muted).className} />
         <span>{t("composer.folder.add")}</span>

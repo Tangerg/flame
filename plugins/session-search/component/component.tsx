@@ -10,6 +10,7 @@ import { Message } from "@flame/icons/react";
 import type { Session } from "@flame/runtime-client";
 import { Button, EmptyState, SearchOverlay, formatRelative } from "@flame/ui";
 import { color, font, fontSize, leading, space } from "@flame/ui/tokens.stylex";
+import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { en } from "./locales/en";
 import { de } from "./locales/de";
 import { es } from "./locales/es";
@@ -18,7 +19,6 @@ import { ja } from "./locales/ja";
 import { ko } from "./locales/ko";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
-import { workspaceLabels } from "./workspaceLabels";
 
 const catalogs = { en, de, es, fr, ja, ko, zh, "zh-TW": zhTW };
 const styles = {
