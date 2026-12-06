@@ -13,7 +13,8 @@ import {
   useTranslator,
 } from "@flame/component-sdk";
 import { ChartColumn, Refresh } from "@flame/icons/react";
-import type { UsageSummary } from "@flame/runtime-client/wire";
+import type { UsageBucket, UsageSummary } from "@flame/runtime-client/wire";
+import { providerDisplayName } from "@flame/ui/provider-labels";
 import {
   Panel,
   PanelHeader,
@@ -51,6 +52,7 @@ const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 type Formatters = {
   number: (value?: number) => string;
   cost: (amount?: number) => string;
+  observedAt: (iso: string) => string;
 };
 
 function makeFormatters(locale: string, t: Translate): Formatters {
@@ -61,6 +63,7 @@ function makeFormatters(locale: string, t: Translate): Formatters {
   });
   // Six places would round a nonzero sub-micro charge into a recorded zero.
   const tiny = new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 });
+  const observation = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   return {
     number: (value) => (value === undefined ? t("cost.notReported") : number.format(value)),
     cost: (amount) =>
@@ -69,6 +72,7 @@ function makeFormatters(locale: string, t: Translate): Formatters {
         : amount !== 0 && Math.abs(amount) < 0.000001
           ? tiny.format(amount)
           : dollars.format(amount),
+    observedAt: (iso) => observation.format(new Date(iso)),
   };
 }
 
@@ -99,14 +103,39 @@ const GROUPS = [
   "byOrigin",
   "byScope",
 ] as const;
+type Grouping = (typeof GROUPS)[number];
 
 // Bucket keys are open strings; only these Runtime classifications are relabeled.
-const CLASSIFICATIONS: Partial<
-  Record<(typeof GROUPS)[number], readonly string[]>
-> = {
+const CLASSIFICATIONS: Partial<Record<Grouping, readonly string[]>> = {
   byOrigin: ["human", "model", "automatic"],
   byScope: ["run", "session", "unattached"],
 };
+
+function bucketIdentity(
+  group: Grouping,
+  key: string,
+  t: Translate,
+): { title: string; provider?: string } {
+  if (group === "byProvider") return { title: providerDisplayName(key) };
+  if (group === "byModel") {
+    const separator = key.indexOf("/");
+    if (separator > 0 && separator < key.length - 1) {
+      return {
+        title: key.slice(separator + 1),
+        provider: providerDisplayName(key.slice(0, separator)),
+      };
+    }
+  }
+  return { title: CLASSIFICATIONS[group]?.includes(key) ? t(`bucket.${group}.${key}`) : key };
+}
+
+function bucketCost(bucket: UsageBucket, fmt: Formatters, t: Translate): string {
+  if (bucket.total.costUsd !== undefined)
+    return t("bucket.costUsd", { cost: fmt.cost(bucket.total.costUsd) });
+  if (bucket.recordedCostUsd !== undefined)
+    return t("bucket.recordedCostUsd", { cost: fmt.cost(bucket.recordedCostUsd) });
+  return t("cost.notReported");
+}
 
 function UsageReport({
   report,
@@ -125,17 +154,15 @@ function UsageReport({
   t: Translate;
   fmt: Formatters;
 }) {
-  const grouping = group as (typeof GROUPS)[number];
+  const grouping = group as Grouping;
   const buckets = report[grouping] ?? [];
-  const classifications = CLASSIFICATIONS[grouping] ?? [];
-  const label = (key: string) =>
-    classifications.includes(key) ? t(`bucket.${grouping}.${key}`) : key;
   const query = filter.trim().toLocaleLowerCase();
-  const matching = buckets.filter((bucket) =>
-    [bucket.key, label(bucket.key)].some((text) =>
-      text.toLocaleLowerCase().includes(query),
-    ),
-  );
+  const matching = buckets
+    .map((bucket) => ({ bucket, ...bucketIdentity(grouping, bucket.key, t) }))
+    .filter(({ bucket, title, provider }) =>
+      [bucket.key, title, provider].some((text) => text?.toLocaleLowerCase().includes(query)),
+    );
+  const compareSpend = matching.filter(({ bucket }) => (bucket.recordedCostUsd ?? 0) > 0).length > 1;
   // ModelUsage omits zero fields. Coverage says whether the zero has evidence.
   const implicitTokens = report.coverage.reportedCalls > 0 ? 0 : undefined;
   return (
@@ -158,20 +185,23 @@ function UsageReport({
             ],
           ]}
         />
-        <Metadata>
-          {t(
-            report.coverage.reportedCalls === report.coverage.calls &&
-              report.coverage.pricedCalls === report.coverage.calls
-              ? "overview.attempts"
-              : "overview.summary",
-            {
-              count: report.coverage.calls,
-              calls: fmt.number(report.coverage.calls),
-              reported: fmt.number(report.coverage.reportedCalls),
-              priced: fmt.number(report.coverage.pricedCalls),
-            },
-          )}
-        </Metadata>
+        <RecordMeta>
+          <span>{t("overview.observedAt", { time: fmt.observedAt(report.observedAt) })}</span>
+          <span>
+            {t(
+              report.coverage.reportedCalls === report.coverage.calls &&
+                report.coverage.pricedCalls === report.coverage.calls
+                ? "overview.attempts"
+                : "overview.summary",
+              {
+                count: report.coverage.calls,
+                calls: fmt.number(report.coverage.calls),
+                reported: fmt.number(report.coverage.reportedCalls),
+                priced: fmt.number(report.coverage.pricedCalls),
+              },
+            )}
+          </span>
+        </RecordMeta>
         <Disclosure title={t("accounting.title")}>
           <Facts
             values={[
@@ -187,11 +217,11 @@ function UsageReport({
               [t("fact.attempts"), fmt.number(report.coverage.calls)],
               [
                 t("fact.usageRecorded"),
-                `${report.coverage.reportedCalls}/${report.coverage.calls}`,
+                `${fmt.number(report.coverage.reportedCalls)}/${fmt.number(report.coverage.calls)}`,
               ],
               [
                 t("fact.pricedAttempts"),
-                `${report.coverage.pricedCalls}/${report.coverage.calls}`,
+                `${fmt.number(report.coverage.pricedCalls)}/${fmt.number(report.coverage.calls)}`,
               ],
               [t("fact.inProgress"), fmt.number(report.coverage.startedCalls)],
               [
@@ -220,19 +250,14 @@ function UsageReport({
         </div>
         {report.coverage.calls !== 0 && matching.length > 0 && (
           <RecordGroup variant="list" aria-label={t("breakdown.group")}>
-            {matching.map((bucket) => (
+            {matching.map(({ bucket, title, provider }) => (
               <ListRow key={bucket.key}>
                 <RecordHeading
-                  title={label(bucket.key)}
-                  actions={
-                    <MetricValue>
-                      {t("bucket.costUsd", {
-                        cost: fmt.cost(bucket.recordedCostUsd),
-                      })}
-                    </MetricValue>
-                  }
+                  title={title}
+                  actions={<MetricValue>{bucketCost(bucket, fmt, t)}</MetricValue>}
                   description={
                     <RecordMeta>
+                      {provider && report.byProvider.length > 1 && <span>{provider}</span>}
                       <span>
                         {t("bucket.attempts", {
                           count: bucket.coverage.calls,
@@ -264,7 +289,8 @@ function UsageReport({
                     </RecordMeta>
                   }
                 />
-                {bucket.recordedCostUsd !== undefined &&
+                {compareSpend &&
+                  bucket.recordedCostUsd !== undefined &&
                   report.recordedCostUsd !== undefined &&
                   report.recordedCostUsd > 0 && (
                     <ShareBar
@@ -278,11 +304,11 @@ function UsageReport({
                       [t("fact.knownCost"), fmt.cost(bucket.recordedCostUsd)],
                       [
                         t("fact.usagePerAttempts"),
-                        `${bucket.coverage.reportedCalls}/${bucket.coverage.calls}`,
+                        `${fmt.number(bucket.coverage.reportedCalls)}/${fmt.number(bucket.coverage.calls)}`,
                       ],
                       [
                         t("fact.pricedPerAttempts"),
-                        `${bucket.coverage.pricedCalls}/${bucket.coverage.calls}`,
+                        `${fmt.number(bucket.coverage.pricedCalls)}/${fmt.number(bucket.coverage.calls)}`,
                       ],
                       ...FIELDS.map(
                         (key) =>

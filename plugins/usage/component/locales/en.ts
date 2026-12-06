@@ -24,6 +24,7 @@ export const en: Record<string, string> = {
   "group.byOrigin": "Calling origin",
   "group.byScope": "Association",
   "overview.title": "Overview",
+  "overview.observedAt": "Runtime usage as of {{time}}",
   "overview.attempts_one": "{{calls}} model attempt",
   "overview.attempts_other": "{{calls}} model attempts",
   "overview.summary_one":
@@ -63,6 +64,7 @@ export const en: Record<string, string> = {
   "bucket.byScope.session": "Session only",
   "bucket.byScope.unattached": "Unattached",
   "bucket.costUsd": "{{cost}} USD",
+  "bucket.recordedCostUsd": "{{cost}} USD recorded",
   "bucket.attempts_one": "{{calls}} attempt",
   "bucket.attempts_other": "{{calls}} attempts",
   "bucket.knownInput_one": "{{tokens}} known input token",

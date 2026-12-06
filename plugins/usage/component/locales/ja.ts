@@ -24,6 +24,7 @@ export const ja: Record<string, string> = {
   "group.byOrigin": "呼び出し元",
   "group.byScope": "関連付け",
   "overview.title": "概要",
+  "overview.observedAt": "{{time}} 時点の Runtime 使用量",
   "overview.attempts_other": "{{calls}} 件のモデル試行",
   "overview.summary_other":
     "{{calls}} 件のモデル試行 · {{reported}} 件に使用量 · {{priced}} 件が価格確定",
@@ -60,6 +61,7 @@ export const ja: Record<string, string> = {
   "bucket.byScope.session": "セッションのみ",
   "bucket.byScope.unattached": "関連付けなし",
   "bucket.costUsd": "{{cost}} USD",
+  "bucket.recordedCostUsd": "記録済み {{cost}} USD",
   "bucket.attempts_other": "{{calls}} 件の試行",
   "bucket.knownInput_other": "{{tokens}} 既知の入力トークン",
   "bucket.input_other": "{{tokens}} 入力トークン",

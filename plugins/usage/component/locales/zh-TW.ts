@@ -24,6 +24,7 @@ export const zhTW: Record<string, string> = {
   "group.byOrigin": "呼叫來源",
   "group.byScope": "關聯",
   "overview.title": "概覽",
+  "overview.observedAt": "Runtime 用量截至 {{time}}",
   "overview.attempts_other": "{{calls}} 次模型嘗試",
   "overview.summary_other":
     "{{calls}} 次模型嘗試 · {{reported}} 次有用量 · {{priced}} 次已計價",
@@ -60,6 +61,7 @@ export const zhTW: Record<string, string> = {
   "bucket.byScope.session": "僅關聯工作階段",
   "bucket.byScope.unattached": "未關聯",
   "bucket.costUsd": "{{cost}} USD",
+  "bucket.recordedCostUsd": "已計價 {{cost}} USD",
   "bucket.attempts_other": "{{calls}} 次嘗試",
   "bucket.knownInput_other": "{{tokens}} 已知輸入權杖",
   "bucket.input_other": "{{tokens}} 輸入權杖",

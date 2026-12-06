@@ -27,6 +27,7 @@ export const de: Record<string, string> = {
   "group.byOrigin": "Aufrufquelle",
   "group.byScope": "Zuordnung",
   "overview.title": "Übersicht",
+  "overview.observedAt": "Runtime-Nutzung, Stand {{time}}",
   "overview.attempts_one": "{{calls}} Modellversuch",
   "overview.attempts_other": "{{calls}} Modellversuche",
   "overview.summary_one":
@@ -66,6 +67,7 @@ export const de: Record<string, string> = {
   "bucket.byScope.session": "Nur Sitzung",
   "bucket.byScope.unattached": "Nicht zugeordnet",
   "bucket.costUsd": "{{cost}} USD",
+  "bucket.recordedCostUsd": "{{cost}} USD erfasst",
   "bucket.attempts_one": "{{calls}} Versuch",
   "bucket.attempts_other": "{{calls}} Versuche",
   "bucket.knownInput_one": "{{tokens}} bekanntes Eingabe-Token",

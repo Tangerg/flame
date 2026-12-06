@@ -24,6 +24,7 @@ export const ko: Record<string, string> = {
   "group.byOrigin": "호출 출처",
   "group.byScope": "연결",
   "overview.title": "개요",
+  "overview.observedAt": "{{time}} 기준 Runtime 사용량",
   "overview.attempts_other": "모델 시도 {{calls}}건",
   "overview.summary_other":
     "모델 시도 {{calls}}건 · 사용량 있음 {{reported}}건 · 가격 책정 {{priced}}건",
@@ -60,6 +61,7 @@ export const ko: Record<string, string> = {
   "bucket.byScope.session": "세션만",
   "bucket.byScope.unattached": "연결 없음",
   "bucket.costUsd": "{{cost}} USD",
+  "bucket.recordedCostUsd": "기록된 비용 {{cost}} USD",
   "bucket.attempts_other": "{{calls}}건 시도",
   "bucket.knownInput_other": "{{tokens}} 알려진 입력 토큰",
   "bucket.input_other": "{{tokens}} 입력 토큰",

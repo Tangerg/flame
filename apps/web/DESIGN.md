@@ -911,7 +911,8 @@ action's scope, and reserve a danger tone for the action's consequence.
 
 ### Read quantities and evidence
 
-Place the main Stats before coverage and use Facts for accounting details.
+Place the main Stats on the reading plane before coverage and use Facts for
+accounting details. Use a share bar when the visible groups have spend to compare.
 Keep the observed period with its values and name incomplete usage and pricing
 separately. Show stable values during refresh, with feedback in their own scope.
 Keep comparison units with the column headers and align quantities at the inline

@@ -189,24 +189,27 @@ const styles = stylex.create({
     display: "flex",
     flexWrap: "wrap",
     gap: layout.contentGap,
-    paddingInline: layout.cardPadding,
-    paddingBlock: layout.cardPadding,
+    paddingBlock: space.s2,
   },
   stat: {
     flex: "1 1 max-content",
     display: "flex",
     flexDirection: "column",
-    gap: layout.controlGap,
+    gap: space.s1,
     minWidth: 0,
   },
   count: {
     minWidth: 0,
     overflowWrap: "anywhere",
     fontSize: {
-      default: "var(--fs-display-lg)",
-      "@container stats (17rem <= width < 23rem)": "var(--fs-display-sm)",
+      default: "var(--fs-display-sm)",
       "@container stats (width < 17rem)": "var(--fs-ui-md)",
     },
+    fontWeight: weight.medium,
+    fontVariantNumeric: "tabular-nums",
+  },
+  metric: {
+    color: color.fg,
     fontWeight: weight.medium,
     fontVariantNumeric: "tabular-nums",
   },
@@ -259,12 +262,12 @@ const styles = stylex.create({
     },
     "::-webkit-meter-optimum-value": {
       borderRadius: "inherit",
-      backgroundColor: color.accent,
+      backgroundColor: color.fgFaint,
       backgroundImage: "none",
     },
     "::-moz-meter-bar": {
       borderRadius: "inherit",
-      backgroundColor: color.accent,
+      backgroundColor: color.fgFaint,
       backgroundImage: "none",
     },
   },
@@ -370,9 +373,7 @@ export function ShareBar({ value, total }: { value: number; total: number }) {
   );
 }
 export function MetricValue({ children }: { children: ReactNode }) {
-  return (
-    <span {...stylex.props(styles.count, type.displayMd)}>{children}</span>
-  );
+  return <bdi {...stylex.props(styles.metric, type.uiMd)}>{children}</bdi>;
 }
 export function RecordMeta({ children }: { children: ReactNode }) {
   return <span {...stylex.props(styles.meta, type.uiSm)}>{children}</span>;
@@ -482,13 +483,13 @@ export function Stats({
   className,
   ...props
 }: { values: readonly Fact[] } & ComponentPropsWithRef<"dl">) {
-  const styled = stylex.props(CARD_SURFACE.face, styles.stats);
+  const styled = stylex.props(styles.stats);
   return (
     <dl {...props} {...styled} className={clsx(styled.className, className)}>
       {values.map(([label, value], index) => (
         <div key={index} {...stylex.props(styles.stat)}>
           <dt {...stylex.props(styles.label, type.uiSm)}>{label}</dt>
-          <dd {...stylex.props(type.displayLg, styles.count)}>
+          <dd {...stylex.props(type.displaySm, styles.count)}>
             <bdi>{value}</bdi>
           </dd>
         </div>
