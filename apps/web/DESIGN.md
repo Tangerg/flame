@@ -361,6 +361,8 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - **Single-line session rows**: title, then one trailing mark (pin, running or
   waiting state, or time). A "…" button on hover or focus opens the same actions as
   the context menu; a collapsed project reports how many of its sessions wait.
+  Navigation labels keep their beginning in view and truncate at the end.
+  Clipped session and project titles show the full title on hover or keyboard focus.
 - **Collapsed** (`⌘B`) slides the drawer fully off-canvas under the islands — there
   is no icon rail. The islands keep their gap to the window edge, and the top-row
   header widens its leading inset to clear the macOS traffic lights.

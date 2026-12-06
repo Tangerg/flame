@@ -10,7 +10,7 @@ import { type WorkFolder } from "@/features/navigation/public/workIndex";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 const pr = stylex.create({
   count: { fontVariantNumeric: "tabular-nums", lineHeight: 1, color: color.fgFaint },
-  line: { display: "inline-flex", minWidth: 0, alignItems: "center", gap: space.s1_5 },
+  line: { display: "flex", minWidth: 0, alignItems: "center", gap: space.s1_5 },
   path: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
   warn: { flexShrink: 0, color: color.warning },
   waiting: { flexShrink: 0, fontWeight: weight.medium, color: color.warning },
@@ -87,7 +87,9 @@ export function FolderRow({
       }
     >
       <span {...stylex.props(pr.line)}>
-        <span {...stylex.props(vocab.truncate)}>{folder.name}</span>
+        <span dir="auto" {...stylex.props(vocab.truncate)}>
+          {folder.name}
+        </span>
         {showPath && (
           <span id={pathId} dir="ltr" hidden>
             {folder.id}

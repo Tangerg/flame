@@ -881,42 +881,6 @@ body:has([data-slot="notification-toast"])
   mask-image: linear-gradient(to right, #000 calc(100% - var(--truncate-fade-width)), transparent);
 }
 
-@keyframes agent-overflow-reveal {
-  to {
-    transform: translateX(calc(0px - var(--agent-overflow-distance)));
-  }
-}
-
-@keyframes agent-overflow-lead {
-  to {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--truncate-fade-width));
-    mask-image: linear-gradient(to right, transparent, #000 var(--truncate-fade-width));
-  }
-}
-
-.agent-overflow-track {
-  transform: translateX(0);
-}
-.agent-overflow-label:not([data-overflowing]) {
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-.agent-row:is(:hover, :focus-visible) .agent-overflow-label[data-overflowing] {
-  animation-name: agent-overflow-lead;
-  animation-duration: 0s;
-  animation-delay: var(--dur-slow);
-  animation-fill-mode: forwards;
-}
-
-.agent-row:is(:hover, :focus-visible) .agent-overflow-track[data-overflowing] {
-  animation-name: agent-overflow-reveal;
-  animation-duration: calc(var(--agent-overflow-duration) * var(--motion-scale));
-  animation-delay: var(--dur-slow);
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
-  will-change: transform;
-}
-
 .agent-index-scroll {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);

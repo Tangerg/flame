@@ -2,7 +2,7 @@ import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { AgentRow } from "@/ui/agent/index";
 import { StatusDot } from "@/ui/atoms/status-dot";
-import { IconButton, vocab } from "@flame/ui";
+import { IconButton } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { type WorkProject } from "@/features/navigation/public/workIndex";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
@@ -39,6 +39,7 @@ export function ProjectRow({
       icon="blocks"
       active={active}
       onClick={onOpen}
+      revealOverflow
       trailing={
         <span {...stylex.props(pr.trailing)}>
           {!open && waiting > 0 && (
@@ -63,7 +64,7 @@ export function ProjectRow({
         />
       }
     >
-      <span {...stylex.props(vocab.truncate)}>{project.name}</span>
+      {project.name}
     </AgentRow>
   );
 }

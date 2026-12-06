@@ -1,13 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode, useCallback, useRef } from "react";
+import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react";
 import { clsx } from "clsx";
 import { Icon, type IconName } from "@/ui/index";
 import { reveal } from "@/ui/index";
 import { Button, type ButtonProps } from "@flame/ui";
-import { ItemHighlight, useHoverTrackItem } from "@flame/ui";
-import { Tooltip, type TooltipActions } from "@flame/ui/tooltip";
+import { ItemHighlight, useHoverTrackItem, vocab } from "@flame/ui";
+import { Tooltip, type TooltipActions, useClampedText } from "@flame/ui/tooltip";
 import { color, leading, motion, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
-import { AgentOverflowLabel, agentLabelOverflows } from "@/ui/agent/overflow-label";
 const rowStyles = stylex.create({
   base: {
     height: "auto",
@@ -135,31 +134,29 @@ function rowSkin({
 
 function AgentRowLabel({
   wrapLabel,
-  overflowText,
-  onLabelFit,
+  labelRef,
   trailing,
   actioned,
   detail,
   children,
 }: {
   wrapLabel: boolean;
-  overflowText: string | undefined;
-  onLabelFit: (viewport: HTMLSpanElement) => void;
+  labelRef?: Ref<HTMLSpanElement>;
   trailing: ReactNode;
   actioned: boolean;
   detail: ReactNode;
   children: ReactNode;
 }) {
-  const label = clsx(stylex.props(rowStyles.label).className, !wrapLabel && "truncate-fade");
-  const detailBox = stylex.props(rowStyles.detail, typeStep.uiXs);
   return (
     <span {...stylex.props(rowStyles.stack)}>
       <span {...stylex.props(rowStyles.line, detail ? rowStyles.lineStacked : rowStyles.lineAlone)}>
-        {overflowText ? (
-          <AgentOverflowLabel text={overflowText} onFit={onLabelFit} />
-        ) : (
-          <span className={label}>{children}</span>
-        )}{" "}
+        <span
+          ref={labelRef}
+          dir={typeof children === "string" ? "auto" : undefined}
+          {...stylex.props(rowStyles.label, !wrapLabel && vocab.truncate)}
+        >
+          {children}
+        </span>{" "}
         {trailing && (
           <span
             data-reveal={actioned ? "rest" : undefined}
@@ -170,9 +167,7 @@ function AgentRowLabel({
         )}
       </span>{" "}
       {detail != null && (
-        <span {...detailBox} className={clsx(detailBox.className, "truncate-fade")}>
-          {detail}
-        </span>
+        <span {...stylex.props(rowStyles.detail, typeStep.uiXs, vocab.truncate)}>{detail}</span>
       )}
     </span>
   );
@@ -196,12 +191,14 @@ export function AgentRow({
   const trackItem = useHoverTrackItem();
   const track = look === "search" ? null : trackItem;
   const overflowText = revealOverflow && typeof children === "string" ? children : undefined;
+  const labelRef = useRef<HTMLSpanElement>(null);
   const tooltipActions = useRef<TooltipActions>(null);
-  const closeTooltipOnFit = useCallback((label: HTMLSpanElement) => {
+  const clipped = useClampedText(labelRef, overflowText ?? "");
+  useLayoutEffect(() => {
     // Leaving the row can restore its width while the pointer moves into the tooltip.
-    if (label.closest(".agent-row")?.matches(":hover, :focus-visible"))
+    if (!clipped && labelRef.current?.closest(".agent-row")?.matches(":hover, :focus-visible"))
       tooltipActions.current?.close();
-  }, []);
+  }, [clipped, overflowText]);
   const button = (
     <Button
       data-focus-inset={look === "search" ? undefined : ""}
@@ -232,8 +229,7 @@ export function AgentRow({
       )}
       <AgentRowLabel
         wrapLabel={look === "search"}
-        overflowText={overflowText}
-        onLabelFit={closeTooltipOnFit}
+        labelRef={overflowText ? labelRef : undefined}
         trailing={trailing}
         actioned={Boolean(action)}
         detail={detail}
@@ -244,8 +240,16 @@ export function AgentRow({
   );
   const row = overflowText ? (
     <Tooltip
-      label={overflowText}
-      canOpen={agentLabelOverflows}
+      label={
+        <span aria-hidden="true" dir="auto">
+          {overflowText}
+        </span>
+      }
+      canOpen={() => {
+        // Revealing More can narrow the title on the first hover or focus.
+        const label = labelRef.current;
+        return label !== null && label.scrollWidth > label.clientWidth;
+      }}
       actionsRef={tooltipActions}
       side="right"
       sideOffset={8}
