@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { Suspense, useState, type ReactNode } from "react";
 import { SkeletonList } from "@/ui/index";
 import { SettingsNavigation } from "@/features/settings/ui/SettingsNavigation";
-import { Button, HeadingLevel, isImeKey, Panel, PanelHeader, SearchField } from "@flame/ui";
+import { HeadingLevel, Panel, PanelHeader } from "@flame/ui";
 import { SettingsFieldFocus } from "@/features/settings/public/fieldFocus";
 import { useT, type MessageKey, labelText } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
@@ -12,36 +12,9 @@ import {
   useWorkspaceSettingsPaneTarget,
 } from "@/features/workspace/public/navigation";
 import { useSettingsPanes } from "@/features/settings/public/panes";
-import { color, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { layout } from "@flame/ui/tokens.stylex";
 const sp = stylex.create({
   body: { display: "flex", flexDirection: "column", gap: layout.sectionGap, minWidth: 0 },
-  // The search glyph shares the category labels' leading edge.
-  searchField: { paddingInline: space.s2 },
-  result: {
-    width: "100%",
-    minWidth: 0,
-    justifyContent: "start",
-    whiteSpace: "normal",
-    minHeight: "var(--density-row-height)",
-    height: "auto",
-    textAlign: "start",
-    overflowWrap: "anywhere",
-    flexWrap: "wrap",
-    columnGap: space.s2,
-    rowGap: space.s0_5,
-  },
-  resultContext: {
-    maxInlineSize: "100%",
-    marginInlineStart: "auto",
-    color: color.fgMuted,
-    textAlign: "end",
-  },
-  empty: {
-    paddingInline: space.s2,
-    paddingBlock: space.s3,
-    color: color.fgMuted,
-    overflowWrap: "anywhere",
-  },
 });
 
 const GROUPS: { id: string; labelKey: MessageKey }[] = [
@@ -171,46 +144,21 @@ export function SettingsPage() {
           setSearchSelection(null);
           workspaceAccess.navigation.setSettingsPane(null);
         }}
-        results={
-          !normalizedQuery
-            ? undefined
-            : displayed.length
-              ? displayed.map((result) => {
-                  const id = searchEntryId(result);
-                  const current = id === selectedResult?.entryId;
-                  return (
-                    <Button
-                      key={id}
-                      size="sm"
-                      variant="ghost"
-                      shape="row"
-                      styles={sp.result}
-                      active={current}
-                      aria-current={current ? "location" : undefined}
-                      data-settings-entry={id}
-                      onClick={() => open(result)}
-                    >
-                      <span>{result.label}</span>
-                      <span {...stylex.props(sp.resultContext, typeStep.uiXs)}>{result.context}</span>
-                    </Button>
-                  );
-                })
-              : (
-                  <p role="status" {...stylex.props(sp.empty, typeStep.uiSm)}>
-                    {t("settings.search.empty", { query: query.trim() })}
-                  </p>
-                )
-        }
-        railHeader={
-          <SettingsRailHeader
-            query={query}
-            onQueryChange={resetSearch}
-            onSubmit={() => {
-              if (displayed[0]) open(displayed[0]);
-            }}
-            searchPlaceholder={t("settings.searchPlaceholder")}
-          />
-        }
+        search={{
+          value: query,
+          onValueChange: resetSearch,
+          placeholder: t("settings.searchPlaceholder"),
+          clearLabel: t("common.clearSearch"),
+          noResults: t("settings.search.empty", { query: query.trim() }),
+          results: normalizedQuery
+            ? displayed.map((result) => ({
+                id: searchEntryId(result),
+                label: result.label,
+                context: result.context,
+                open: () => open(result),
+              }))
+            : undefined,
+        }}
       />
     </SettingsFieldFocus.Provider>
   );
@@ -235,37 +183,5 @@ function SettingsPaneFrame({
         <div {...stylex.props(sp.body)}>{children}</div>
       </Panel>
     </HeadingLevel>
-  );
-}
-
-function SettingsRailHeader({
-  query,
-  onQueryChange,
-  onSubmit,
-  searchPlaceholder,
-}: {
-  query: string;
-  onQueryChange: (value: string) => void;
-  onSubmit: () => void;
-  searchPlaceholder: string;
-}) {
-  const t = useT();
-  return (
-    <SearchField
-      size="lg"
-      value={query}
-      onChange={(event) => onQueryChange(event.target.value)}
-      onClear={() => onQueryChange("")}
-      clearLabel={t("common.clearSearch")}
-      onKeyDown={(event) => {
-        if (event.key !== "Enter" || isImeKey(event.nativeEvent)) return;
-        // Focus can move during submission, before the browser handles Enter.
-        event.preventDefault();
-        onSubmit();
-      }}
-      placeholder={searchPlaceholder}
-      aria-label={searchPlaceholder}
-      styles={sp.searchField}
-    />
   );
 }

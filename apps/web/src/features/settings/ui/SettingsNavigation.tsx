@@ -21,15 +21,18 @@ import {
   type,
   weight,
 } from "@flame/ui/tokens.stylex";
+import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import {
   BackButton,
   ButtonPrimitive,
   ContentVisibility,
+  guardComboboxEnter,
   Icon,
   ItemHighlight,
   HoverTrack,
   isConcealed,
+  SearchField,
   useContentVisible,
   useHoverTrackItem,
   vocab,
@@ -46,6 +49,22 @@ interface SettingsGroup {
   id: string;
   label: ReactNode;
   items: SettingsItem[];
+}
+
+interface SettingsSearchResult {
+  id: string;
+  label: string;
+  context: string;
+  open: () => void;
+}
+
+interface SettingsSearch {
+  value: string;
+  onValueChange: (value: string) => void;
+  placeholder: string;
+  clearLabel: string;
+  noResults: string;
+  results: readonly SettingsSearchResult[] | undefined;
 }
 
 const styles = stylex.create({
@@ -81,6 +100,7 @@ const styles = stylex.create({
   },
   railInset: { paddingInline: "var(--density-navigation-gutter)" },
   header: { paddingBlock: space.s4 },
+  searchField: { paddingInline: space.s2 },
   list: {
     display: "flex",
     minHeight: 0,
@@ -104,6 +124,8 @@ const styles = stylex.create({
     backgroundColor: {
       default: "transparent",
       ":hover": "transparent",
+      ":is([data-highlighted]:hover, [data-slot='settings-rail']:focus-within [data-highlighted]):not([data-active])":
+        surface.hover,
       ":is([data-active])": surface.elevated,
       ":is([data-active]):hover": surface.elevated,
     },
@@ -127,6 +149,30 @@ const styles = stylex.create({
     minHeight: "max(40px, var(--density-row-height))",
     paddingBlock: space.s1,
     width: "100%",
+    overflowWrap: "anywhere",
+  },
+  searchEntry: {
+    display: "flex",
+    flexShrink: 0,
+    flexWrap: "wrap",
+    minWidth: 0,
+    minHeight: "var(--density-row-height)",
+    height: "auto",
+    paddingBlock: space.s1,
+    rowGap: space.s0_5,
+    overflowWrap: "anywhere",
+    cursor: "pointer",
+  },
+  resultContext: {
+    maxInlineSize: "100%",
+    marginInlineStart: "auto",
+    color: color.fgMuted,
+    textAlign: "end",
+  },
+  noResults: {
+    paddingInline: space.s2,
+    paddingBlock: space.s3,
+    color: color.fgMuted,
     overflowWrap: "anywhere",
   },
   next: { color: color.fgFaint },
@@ -190,6 +236,87 @@ function RailItem({ item, onOpen }: { item: SettingsItem; onOpen?: (id: string) 
       {highlight}
       <span {...stylex.props(vocab.truncate)}>{item.label}</span>
     </TabsPrimitive.Tab>
+  );
+}
+
+function SettingsRailSearch({
+  ariaLabel,
+  search,
+  selectedEntryId,
+  children,
+}: {
+  ariaLabel: string;
+  search: SettingsSearch;
+  selectedEntryId?: string;
+  children: ReactNode;
+}) {
+  const { results, placeholder, value, onValueChange } = search;
+  const listRef = useRef<HTMLDivElement>(null);
+  const hasMatches = results !== undefined && results.length > 0;
+
+  return (
+    <Autocomplete.Root
+      inline={hasMatches}
+      open={hasMatches}
+      mode="none"
+      items={results}
+      autoHighlight="always"
+      value={value}
+      onValueChange={onValueChange}
+      itemToStringValue={(result) => result.id}
+    >
+      <div {...stylex.props(styles.railInset, styles.header)}>
+        <Autocomplete.Input
+          onKeyDown={(event) => guardComboboxEnter(event, listRef.current)}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          render={
+            <SearchField
+              size="lg"
+              value={value}
+              onClear={() => onValueChange("")}
+              clearLabel={search.clearLabel}
+              styles={styles.searchField}
+            />
+          }
+        />
+      </div>
+      {results === undefined ? (
+        children
+      ) : hasMatches ? (
+        <Autocomplete.List
+          ref={listRef}
+          aria-label={ariaLabel}
+          {...stylex.props(styles.list, styles.railInset)}
+        >
+          {(result: SettingsSearchResult, index: number) => {
+            const current = result.id === selectedEntryId;
+            return (
+              <Autocomplete.Item
+                key={result.id}
+                value={result}
+                index={index}
+                tabIndex={-1}
+                data-settings-entry={result.id}
+                data-active={current ? "" : undefined}
+                aria-current={current ? "location" : undefined}
+                onClick={result.open}
+                {...stylex.props(styles.tab, styles.searchEntry, type.uiMd)}
+              >
+                <span>{result.label}</span>
+                <span {...stylex.props(styles.resultContext, type.uiXs)}>{result.context}</span>
+              </Autocomplete.Item>
+            );
+          }}
+        </Autocomplete.List>
+      ) : (
+        <div {...stylex.props(styles.list, styles.railInset)}>
+          <p role="status" {...stylex.props(styles.noResults, type.uiSm)}>
+            {search.noResults}
+          </p>
+        </div>
+      )}
+    </Autocomplete.Root>
   );
 }
 
@@ -257,8 +384,7 @@ export function SettingsNavigation({
   onOpen,
   returnLabel,
   onReturn,
-  railHeader,
-  results,
+  search,
 }: {
   ariaLabel: string;
   groups: SettingsGroup[];
@@ -267,8 +393,7 @@ export function SettingsNavigation({
   onOpen: (value: string) => void;
   returnLabel: string;
   onReturn: () => void;
-  railHeader: ReactNode;
-  results?: ReactNode;
+  search: SettingsSearch;
 }) {
   const items = groups.flatMap((group) => group.items);
   const frame = useRef<HTMLDivElement>(null);
@@ -280,7 +405,7 @@ export function SettingsNavigation({
   const defaultId = items[0]?.id;
   const activeId = selectedId ?? (compact ? undefined : defaultId);
   const detail = compact && selectedId !== undefined;
-  const tabbed = !compact && results === undefined;
+  const tabbed = !compact && search.results === undefined;
   const returnEntryId = selectedEntryId ?? selectedId;
   const compactFrom = useRef<string | undefined>(undefined);
   const returningFromTitle = useRef(false);
@@ -371,7 +496,7 @@ export function SettingsNavigation({
     compact ? styles.compactBody : styles.wideRail,
     detail && styles.inactive,
   );
-  const railItems = results ?? (
+  const railItems = (
     <HoverTrack>
       {groups.map((group) => (
         <div key={group.id} {...stylex.props(styles.group)}>
@@ -406,21 +531,22 @@ export function SettingsNavigation({
             titleSlot,
           )}
         <div ref={railRef} data-slot="settings-rail" inert={detail || undefined} {...rail}>
-          <div {...stylex.props(styles.railInset, styles.header)}>{railHeader}</div>
-          {!tabbed ? (
-            <nav {...stylex.props(styles.list, styles.railInset)} aria-label={ariaLabel}>
-              {railItems}
-            </nav>
-          ) : (
-            <TabsPrimitive.List
-              ref={listRef}
-              {...stylex.props(styles.list, styles.railInset)}
-              aria-label={ariaLabel}
-              activateOnFocus
-            >
-              {railItems}
-            </TabsPrimitive.List>
-          )}
+          <SettingsRailSearch ariaLabel={ariaLabel} search={search} selectedEntryId={selectedEntryId}>
+            {compact ? (
+              <nav {...stylex.props(styles.list, styles.railInset)} aria-label={ariaLabel}>
+                {railItems}
+              </nav>
+            ) : (
+              <TabsPrimitive.List
+                ref={listRef}
+                {...stylex.props(styles.list, styles.railInset)}
+                aria-label={ariaLabel}
+                activateOnFocus
+              >
+                {railItems}
+              </TabsPrimitive.List>
+            )}
+          </SettingsRailSearch>
         </div>
         {items.map((item) => (
           <RetainedPanel
