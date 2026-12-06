@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -38,6 +39,7 @@ import {
   COMMAND_PRIORITY_LOW,
   KEY_DOWN_COMMAND,
   KEY_ENTER_COMMAND,
+  KEY_ESCAPE_COMMAND,
   PASTE_COMMAND,
   SKIP_SCROLL_INTO_VIEW_TAG,
   mergeRegister,
@@ -93,6 +95,7 @@ const styles = stylex.create({
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
   },
+  menuAnchor: { visibility: { default: null, ":not([id])": "hidden" } },
   // Lexical owns the caret anchor, not the visible menu's collision geometry.
   menuHost: { position: "relative", width: 0, height: 0 },
   menu: {
@@ -117,6 +120,7 @@ const styles = stylex.create({
     backgroundColor: "transparent",
     borderWidth: 0,
   },
+  fileOption: { flexWrap: "wrap", rowGap: space.s0_5 },
   selected: { backgroundColor: surface.hover },
   fileName: { flexShrink: 0, maxWidth: "100%", overflowWrap: "anywhere" },
   optionDescription: {
@@ -131,7 +135,34 @@ const MENU_GAP = 4;
 // Lexical's anchor starts three pixels below the matched text.
 const LEXICAL_ANCHOR_GAP = 3;
 
-function MenuPlacement({ anchor, children }: { anchor: HTMLElement; children: ReactNode }) {
+// Lexical uses this ID format for keyboard-driven aria-activedescendant.
+const optionId = (index: number) => `typeahead-item-${index}`;
+
+function MenuPlacement({
+  anchor,
+  label,
+  selectedIndex,
+  children,
+}: {
+  anchor: HTMLElement;
+  label: string;
+  selectedIndex: number | null;
+  children: ReactNode;
+}) {
+  const [editor] = useLexicalComposerContext();
+  const labelId = useId();
+  useLayoutEffect(() => {
+    anchor.setAttribute("aria-labelledby", labelId);
+    return () => anchor.removeAttribute("aria-labelledby");
+  }, [anchor, labelId]);
+  useEffect(() => {
+    const root = editor.getRootElement();
+    // Selection can also move on hover or when the result list shrinks.
+    if (selectedIndex !== null && selectedIndex >= 0)
+      root?.setAttribute("aria-activedescendant", optionId(selectedIndex));
+    else root?.removeAttribute("aria-activedescendant");
+  }, [editor, selectedIndex]);
+
   const reference = useMemo(
     () => ({
       contextElement: anchor,
@@ -168,6 +199,9 @@ function MenuPlacement({ anchor, children }: { anchor: HTMLElement; children: Re
   });
   return (
     <div {...stylex.props(styles.menuHost)}>
+      <span id={labelId} hidden>
+        {label}
+      </span>
       <div
         ref={refs.setFloating}
         {...stylex.props(FLOATING_PANEL, styles.menu, typeStep.uiSm)}
@@ -187,9 +221,15 @@ class Candidate extends MenuOption {
     super(kind + ":" + label);
   }
 }
+
+function matchesSlashPrefix(command: string, query: string): boolean {
+  return command.toLowerCase().startsWith("/" + query.toLowerCase());
+}
+
 function Suggestions() {
   const t = useT();
   const [editor] = useLexicalComposerContext();
+  const commands = useSlashCommandSuggestions();
   const [match, setMatch] = useState<{ query: string; kind: "file" | "slash" } | null>(null);
   const pendingKind = useRef<"file" | "slash">("file");
   const query = match?.query ?? null;
@@ -205,19 +245,25 @@ function Suggestions() {
       ),
     [],
   );
-  const trigger = useCallback((text: string): MenuTextMatch | null => {
-    const match = /(?:^|\s)(@[^\s@]*|\/[^\s/]*)$/.exec(text);
-    if (!match) return null;
-    const token = match[1]!;
-    pendingKind.current = token.startsWith("@") ? "file" : "slash";
-    return {
-      leadOffset: text.length - token.length,
-      matchingString: token.slice(1),
-      replaceableString: token,
-    };
-  }, []);
+  const trigger = useCallback(
+    (text: string): MenuTextMatch | null => {
+      const match = /(?:^|\s)(@[^\s@]*|\/[^\s/]*)$/.exec(text);
+      if (!match) return null;
+      const token = match[1]!;
+      const query = token.slice(1);
+      const kind = token.startsWith("@") ? "file" : "slash";
+      if (kind === "slash" && !commands.some(({ command }) => matchesSlashPrefix(command, query)))
+        return null;
+      pendingKind.current = kind;
+      return {
+        leadOffset: text.length - token.length,
+        matchingString: query,
+        replaceableString: token,
+      };
+    },
+    [commands],
+  );
   const cwd = resolvedWorkspaceCwd(useActiveSessionWorkspace());
-  const commands = useSlashCommandSuggestions();
   const listing = useWorkspaceListFiles(
     query !== null && kind === "file" && cwd !== undefined
       ? { cwd, recursive: true, nameQuery: query, limit: 8 }
@@ -230,12 +276,13 @@ function Suggestions() {
         : kind === "file"
           ? (listing.data?.data ?? []).map((entry) => new Candidate("file", entry.path))
           : commands
-              .filter(({ command }) => command.toLowerCase().startsWith("/" + query.toLowerCase()))
+              .filter(({ command }) => matchesSlashPrefix(command, query))
               .map(({ command, description }) => new Candidate("slash", command, description)),
     [query, kind, listing.data, commands],
   );
   return (
     <LexicalTypeaheadMenuPlugin<Candidate>
+      anchorClassName={stylex.props(styles.menuAnchor).className}
       options={options}
       onQueryChange={setQuery}
       triggerFn={trigger}
@@ -263,17 +310,17 @@ function Suggestions() {
       ) =>
         anchor.current
           ? createPortal(
-              <MenuPlacement anchor={anchor.current}>
-                <div
-                  role="listbox"
-                  aria-label={t(
-                    kind === "file" ? "composer.mention.heading" : "composer.slash.heading",
-                  )}
-                >
+              <MenuPlacement
+                anchor={anchor.current}
+                label={t(kind === "file" ? "composer.mention.heading" : "composer.slash.heading")}
+                selectedIndex={selectedIndex}
+              >
+                <div>
                   {items.map((option, index) => (
                     <ButtonPrimitive
                       type="button"
                       role="option"
+                      id={optionId(index)}
                       aria-selected={selectedIndex === index}
                       aria-label={kind === "file" ? option.label : undefined}
                       tabIndex={-1}
@@ -282,7 +329,11 @@ function Suggestions() {
                       onMouseDown={(event) => event.preventDefault()}
                       onMouseEnter={() => setHighlightedIndex(index)}
                       onClick={() => selectOptionAndCleanUp(option)}
-                      {...stylex.props(styles.option, selectedIndex === index && styles.selected)}
+                      {...stylex.props(
+                        styles.option,
+                        kind === "file" && styles.fileOption,
+                        selectedIndex === index && styles.selected,
+                      )}
                     >
                       {kind === "file" ? (
                         <FileOption path={option.label} />
@@ -448,16 +499,20 @@ function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorPr
     };
   }, [editor, access, draftKey]);
   useEffect(() => {
-    const dispatchKeyBinding = (event: KeyboardEvent | null, command: "keyDown" | "enter") => {
+    const dispatchKeyBinding = (
+      event: KeyboardEvent | null,
+      commandKey: "Enter" | "Escape" | null,
+    ) => {
       if (!event || !visible || event.defaultPrevented || editor.isComposing() || isImeKey(event))
         return false;
 
       const key = composerKeyBindingKey(event);
-      if ((key === "Enter" ? "enter" : "keyDown") !== command) return false;
+      const editorCommandKey = key === "Enter" || key === "Escape" ? key : null;
+      if (editorCommandKey !== commandKey) return false;
 
       const binding = lookupExtensionByKey(COMPOSER_KEY_BINDING, key);
       if (!binding) return false;
-      const handled = (key === "Enter" && event.repeat) || binding.handler({ submit, event });
+      const handled = (commandKey !== null && event.repeat) || binding.handler({ submit, event });
       if (handled) event.preventDefault();
       return handled === true;
     };
@@ -465,13 +520,18 @@ function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorPr
     return mergeRegister(
       editor.registerCommand(
         KEY_DOWN_COMMAND,
-        (event) => dispatchKeyBinding(event, "keyDown"),
+        (event) => dispatchKeyBinding(event, null),
         COMMAND_PRIORITY_LOW,
       ),
-      // Let the typeahead accept its highlighted option before submitting the draft.
+      // Typeahead accepts or dismisses its menu before sending or stopping a Run.
       editor.registerCommand(
         KEY_ENTER_COMMAND,
-        (event) => dispatchKeyBinding(event, "enter"),
+        (event) => dispatchKeyBinding(event, "Enter"),
+        COMMAND_PRIORITY_BEFORE_EDITOR,
+      ),
+      editor.registerCommand(
+        KEY_ESCAPE_COMMAND,
+        (event) => dispatchKeyBinding(event, "Escape"),
         COMMAND_PRIORITY_BEFORE_EDITOR,
       ),
     );
@@ -543,6 +603,7 @@ export function ComposerEditor({ inputRef, ...commands }: EditorProps) {
           contentEditable={
             <ContentEditable
               ref={inputRef}
+              ariaAutoComplete="list"
               aria-label={t("composer.input.label")}
               aria-placeholder={placeholder}
               placeholder={() => (

@@ -544,6 +544,10 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   stays explicit. Label length never controls a JavaScript layout mode.
 - While a run is going, the primary action reads **Steer**: it joins that run,
   and Stop stays a separate control.
+- Composer suggestions accept an option with Enter and dismiss with Escape.
+  Without a suggestion menu, Enter submits and Escape stops the running reply.
+  Shift+Enter inserts a line break. Holding Escape dismisses the menu once.
+  A separate press can stop the Run.
 
 ## 5. Elevation & Depth
 
