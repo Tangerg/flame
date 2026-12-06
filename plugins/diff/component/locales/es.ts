@@ -27,8 +27,6 @@ export const es: Record<string, string> = {
     "Mostrando los cambios sin confirmar de la última lectura correcta.",
   "status.stale.base":
     "Mostrando los cambios de la rama de la última lectura correcta.",
-  "status.loaded.worktree": "Mostrando los cambios sin confirmar.",
-  "status.loaded.base": "Mostrando los cambios de la rama.",
   "navigation.label": "Navegación de archivos cambiados",
   "navigation.position": "Archivo {{position}} de {{total}}",
   "navigation.positionMatching":
@@ -75,6 +73,7 @@ export const es: Record<string, string> = {
   "file.status.renamed": "Renombrado",
   "file.status.untracked": "Sin seguimiento",
   "reader.region": "Diff desplazable de {{path}}",
+  "details.file": "Archivo",
   "details.title": "Detalles de la comparación",
   "details.emptyTree":
     "Aún no hay commits. Los cambios se comparan con un árbol vacío.",

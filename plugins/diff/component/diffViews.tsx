@@ -22,6 +22,7 @@ import {
   DiffStat,
   Disclosure,
   EmptyState,
+  Facts,
   Icon,
   IconButton,
   Metadata,
@@ -182,18 +183,15 @@ export function DiffReadFeedback({
   mode,
   loading,
   failure,
-  acceptedStatus,
   partial,
 }: {
   t: Translate;
   mode: DiffMode;
   loading: boolean;
   failure: string | undefined;
-  acceptedStatus: string | undefined;
   partial: boolean;
 }) {
-  const hasVisibleFeedback =
-    loading || failure !== undefined || acceptedStatus !== undefined || partial;
+  const hasVisibleFeedback = loading || failure !== undefined || partial;
   return (
     <div
       style={
@@ -206,9 +204,6 @@ export function DiffReadFeedback({
         <Metadata role="status">{t(`status.reading.${mode}`)}</Metadata>
       )}
       {failure !== undefined && <Metadata role="alert">{failure}</Metadata>}
-      {acceptedStatus !== undefined && (
-        <Metadata role="status">{acceptedStatus}</Metadata>
-      )}
       {partial && <Metadata role="note">{t("partial")}</Metadata>}
     </div>
   );
@@ -322,17 +317,31 @@ export function DiffScopeToolbar({
 
 export function DiffReaderToolbar({
   t,
+  file,
+  heading,
   navigation,
   failure,
   loading,
+  readable,
+  layout,
+  onLayout,
+  patchActions,
+  onCopy,
   returnsToFiles,
   onShowFiles,
   onRefresh,
 }: {
   t: Translate;
+  file: DiffFile | undefined;
+  heading: RefObject<HTMLHeadingElement | null>;
   navigation: ReactNode;
   failure: string | undefined;
   loading: boolean;
+  readable: boolean;
+  layout: DiffLayout;
+  onLayout(layout: DiffLayout): void;
+  patchActions: { copy: string; wrap: string; unwrap: string };
+  onCopy(): void;
   returnsToFiles: boolean;
   onShowFiles(): void;
   onRefresh(): void;
@@ -351,6 +360,27 @@ export function DiffReaderToolbar({
             pending={loading}
             onClick={onRefresh}
           />
+          {file && !file.binary && readable && (
+            <>
+              <Select
+                size="sm"
+                label={t("layout.label")}
+                value={layout}
+                onValueChange={(value) => onLayout(value as DiffLayout)}
+                options={[
+                  { value: "unified", label: t("layout.unified") },
+                  { value: "split", label: t("layout.split") },
+                ]}
+              />
+              <CodeWrapButton labels={patchActions} size="sm" />
+              <IconButton
+                icon={Copy}
+                size="sm"
+                aria-label={patchActions.copy}
+                onClick={onCopy}
+              />
+            </>
+          )}
         </>
       }
     >
@@ -363,58 +393,14 @@ export function DiffReaderToolbar({
         <Icon glyph={returnsToFiles ? ArrowLeft : List} size="sm" />
         {t("files.button")}
       </Button>
+      {file && (
+        <DiffFileHeader ref={heading} compact file={fileSummary(t, file)} />
+      )}
     </Toolbar>
   );
 }
 
 export type DiffLayout = "unified" | "split";
-
-// Layout, wrapping and copy apply only to a readable text patch.
-export function DiffReaderHeading({
-  t,
-  file,
-  heading,
-  readable,
-  layout,
-  onLayout,
-  patchActions,
-  onCopy,
-}: {
-  t: Translate;
-  file: DiffFile;
-  heading: RefObject<HTMLHeadingElement | null>;
-  readable: boolean;
-  layout: DiffLayout;
-  onLayout(layout: DiffLayout): void;
-  patchActions: { copy: string; wrap: string; unwrap: string };
-  onCopy(): void;
-}) {
-  return (
-    <DiffFileHeader ref={heading} file={fileSummary(t, file)}>
-      {!file.binary && readable && (
-        <>
-          <Select
-            size="sm"
-            label={t("layout.label")}
-            value={layout}
-            onValueChange={(value) => onLayout(value as DiffLayout)}
-            options={[
-              { value: "unified", label: t("layout.unified") },
-              { value: "split", label: t("layout.split") },
-            ]}
-          />
-          <CodeWrapButton labels={patchActions} size="sm" />
-          <IconButton
-            icon={Copy}
-            size="sm"
-            aria-label={patchActions.copy}
-            onClick={onCopy}
-          />
-        </>
-      )}
-    </DiffFileHeader>
-  );
-}
 
 export function DiffManifestNotices({
   t,
@@ -484,17 +470,37 @@ export function DiffFileReader({
 export function DiffDetails({
   t,
   accepted,
+  acceptedStatus,
+  file,
   root,
   timeFormat,
 }: {
   t: Translate;
   accepted: NonNullable<Read["accepted"]>;
+  acceptedStatus?: string;
+  file?: DiffFile;
   root: string;
   timeFormat: Intl.DateTimeFormat;
 }) {
   const baseline = accepted.diff.baseline;
   return (
-    <Disclosure title={t("details.title")}>
+    <Disclosure
+      title={t("details.title")}
+      actions={
+        acceptedStatus && <Metadata role="status">{acceptedStatus}</Metadata>
+      }
+    >
+      {file && (
+        <Facts
+          values={[
+            [t("details.file"), <DiffFilePath path={file.path} />],
+            [
+              t("file.renamed"),
+              file.previousPath && <DiffFilePath path={file.previousPath} />,
+            ],
+          ]}
+        />
+      )}
       <Metadata>
         {baseline.type === "emptyTree"
           ? t("details.emptyTree")

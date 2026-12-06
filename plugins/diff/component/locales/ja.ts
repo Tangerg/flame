@@ -21,8 +21,6 @@ export const ja: Record<string, string> = {
   "status.stale.worktree":
     "前回正常に読み込んだ未コミットの変更を表示しています。",
   "status.stale.base": "前回正常に読み込んだブランチの変更を表示しています。",
-  "status.loaded.worktree": "未コミットの変更を表示しています。",
-  "status.loaded.base": "ブランチの変更を表示しています。",
   "navigation.label": "変更されたファイルのナビゲーション",
   "navigation.position": "{{total}} 件中 {{position}} 件目のファイル",
   "navigation.positionMatching":
@@ -61,6 +59,7 @@ export const ja: Record<string, string> = {
   "file.status.renamed": "名前変更",
   "file.status.untracked": "未追跡",
   "reader.region": "{{path}} のスクロール可能な diff",
+  "details.file": "ファイル",
   "details.title": "比較の詳細",
   "details.emptyTree":
     "まだコミットがありません。変更は空のツリーと比較されます。",

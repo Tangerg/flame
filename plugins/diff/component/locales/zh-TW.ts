@@ -20,8 +20,6 @@ export const zhTW: Record<string, string> = {
   "status.error.base": "無法讀取分支變更：{{error}}",
   "status.stale.worktree": "顯示上次成功讀取時的未提交的變更。",
   "status.stale.base": "顯示上次成功讀取時的分支變更。",
-  "status.loaded.worktree": "顯示未提交的變更。",
-  "status.loaded.base": "顯示分支變更。",
   "navigation.label": "已變更檔案導覽",
   "navigation.position": "第 {{position}} 個檔案，共 {{total}} 個",
   "navigation.positionMatching":
@@ -59,6 +57,7 @@ export const zhTW: Record<string, string> = {
   "file.status.renamed": "已重新命名",
   "file.status.untracked": "未追蹤",
   "reader.region": "{{path}} 的可捲動 diff",
+  "details.file": "檔案",
   "details.title": "比較詳情",
   "details.emptyTree": "尚無提交。變更將與空樹進行比較。",
   "details.worktree": "相對 HEAD 的變更，包括已暫存、未暫存和未追蹤的檔案。",

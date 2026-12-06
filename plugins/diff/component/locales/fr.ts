@@ -28,8 +28,6 @@ export const fr: Record<string, string> = {
     "Affichage des modifications non validées depuis la dernière lecture réussie.",
   "status.stale.base":
     "Affichage des modifications de la branche depuis la dernière lecture réussie.",
-  "status.loaded.worktree": "Affichage des modifications non validées.",
-  "status.loaded.base": "Affichage des modifications de la branche.",
   "navigation.label": "Navigation dans les fichiers modifiés",
   "navigation.position": "Fichier {{position}} sur {{total}}",
   "navigation.positionMatching":
@@ -76,6 +74,7 @@ export const fr: Record<string, string> = {
   "file.status.renamed": "Renommé",
   "file.status.untracked": "Non suivi",
   "reader.region": "Diff défilable pour {{path}}",
+  "details.file": "Fichier",
   "details.title": "Détails de la comparaison",
   "details.emptyTree":
     "Aucun commit pour le moment. Les modifications sont comparées à un arbre vide.",

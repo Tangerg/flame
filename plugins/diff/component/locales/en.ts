@@ -23,8 +23,6 @@ export const en: Record<string, string> = {
   "status.stale.worktree":
     "Showing uncommitted changes from the last successful read.",
   "status.stale.base": "Showing branch changes from the last successful read.",
-  "status.loaded.worktree": "Showing uncommitted changes.",
-  "status.loaded.base": "Showing branch changes.",
   "navigation.label": "Changed file navigation",
   "navigation.position": "File {{position}} of {{total}}",
   "navigation.positionMatching":
@@ -66,6 +64,7 @@ export const en: Record<string, string> = {
   "file.status.renamed": "Renamed",
   "file.status.untracked": "Untracked",
   "reader.region": "Scrollable diff for {{path}}",
+  "details.file": "File",
   "details.title": "Comparison details",
   "details.emptyTree":
     "No commits yet. Changes are compared with an empty tree.",

@@ -55,16 +55,17 @@ File rows navigate to one reader. The comparison and refresh controls precede
 the filter when the accepted read includes files. A filter miss retains the
 query and Clear action. An empty accepted read presents either the comparison's
 empty state or the read-limit message according to its truncation flag.
-In the reader, the current file, position,
-previous/next commands, layout and wrap stay in the shared persistent control zone.
-That zone sits above the Diff body viewport in both Dock and full-width
-presentations. The full workspace path stays in the scrolling body. The same
-viewport owns the file overview and the reader's vertical movement, while
-Pierre owns horizontal panning within a file.
+In the reader, the filename, line totals, file navigation and patch actions
+share a persistent toolbar above the Diff body viewport in Dock and full-width
+presentations. The toolbar groups wrap at narrower widths and the filename
+truncates in place. Comparison details starts the scrolling reader with the
+accepted scope, full paths and baseline. The same viewport owns the file
+overview and the reader's vertical movement, while Pierre owns horizontal
+panning within a file.
 The localized wrap action beside the layout selector uses the shared page-wide
-code preference in unified and split layouts. The patch caption's copy action
-uses the same accepted patch.
-The file reader shows the accepted comparison above the patch. The overview
+code preference in unified and split layouts. The copy action uses the same
+accepted patch.
+The file reader shows the accepted comparison beside its details control. The overview
 shows the requested mode in its Comparison control and keeps the accepted mode
 next to it when a different comparison remains on screen. Comparison details
 holds the workspace path, the real baseline and the read time. Read time records
@@ -81,7 +82,7 @@ Reading and failure messages, the reader's accepted comparison and partial-read
 notes share a compact group in the scrolling body. When a failure leaves an
 accepted result in view, the persistent toolbar exposes the full cause on demand
 beside Refresh. Dismissing the details keeps the reader's position.
-The persistent filename takes at most two lines. The complete current path and
+The persistent filename takes one line. The complete current path and
 rename provenance remain selectable in the scrolling content for text, binary
 and metadata-only files. The changed-file filter searches current and previous
 paths. In the overview, a rename row identifies the current file as its

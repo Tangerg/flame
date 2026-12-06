@@ -23,8 +23,6 @@ export const ko: Record<string, string> = {
     "마지막으로 성공한 읽기의 커밋되지 않은 변경 사항을 표시합니다.",
   "status.stale.base":
     "마지막으로 성공한 읽기의 브랜치 변경 사항을 표시합니다.",
-  "status.loaded.worktree": "커밋되지 않은 변경 사항을 표시합니다.",
-  "status.loaded.base": "브랜치 변경 사항을 표시합니다.",
   "navigation.label": "변경된 파일 탐색",
   "navigation.position": "파일 {{position}}/{{total}}",
   "navigation.positionMatching": "일치하는 파일 {{position}}/{{total}}",
@@ -63,6 +61,7 @@ export const ko: Record<string, string> = {
   "file.status.renamed": "이름 변경됨",
   "file.status.untracked": "추적되지 않음",
   "reader.region": "{{path}}의 스크롤 가능한 diff",
+  "details.file": "파일",
   "details.title": "비교 세부 정보",
   "details.emptyTree":
     "아직 커밋이 없습니다. 변경 사항은 빈 트리와 비교됩니다.",

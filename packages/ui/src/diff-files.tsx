@@ -54,6 +54,12 @@ const styles = stylex.create({
   },
   state: { color: color.fgMuted, fontWeight: weight.regular },
   heading: { display: "grid", gap: space.s1, minWidth: 0 },
+  // Use a predictable preferred width so long filenames do not wrap the actions.
+  toolbarHeading: {
+    contain: "inline-size",
+    inlineSize: "9rem",
+    flex: "1 1 auto",
+  },
   headingLine: {
     display: "flex",
     alignItems: "center",
@@ -62,6 +68,14 @@ const styles = stylex.create({
     minWidth: 0,
   },
   headingName: { flex: "1 1 8rem" },
+  toolbarLine: { flexWrap: "nowrap" },
+  toolbarName: {
+    flex: "0 1 auto",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
+  toolbarState: { flex: "0 0 auto", maxInlineSize: "55%" },
   headingActions: {
     display: "flex",
     flexWrap: "wrap",
@@ -91,11 +105,24 @@ export function DiffFilePath({ path }: { path: string }) {
   );
 }
 
-function FileState({ file }: { file: DiffFileSummary }) {
-  const { previous } = file;
+function FileState({
+  file,
+  compact,
+}: {
+  file: DiffFileSummary;
+  compact?: boolean;
+}) {
+  const previous = compact ? undefined : file.previous;
   if (!previous && !file.status && file.binary) return null;
   return (
-    <span {...stylex.props(styles.identity, styles.state, type.uiSm)}>
+    <span
+      {...stylex.props(
+        styles.identity,
+        styles.state,
+        compact && styles.toolbarState,
+        type.uiSm,
+      )}
+    >
       {previous ? (
         <span {...stylex.props(styles.identity)}>
           <span>{previous.label}</span> <DiffFilePath path={previous.path} />
@@ -163,10 +190,12 @@ export function DiffFileList({
 
 export function DiffFileHeader({
   file,
+  compact = false,
   children,
   ref,
 }: {
   file: DiffFileSummary;
+  compact?: boolean;
   children?: ReactNode;
   ref?: Ref<HTMLHeadingElement>;
 }) {
@@ -177,31 +206,36 @@ export function DiffFileHeader({
   const truncated = useClampedText(heading, file.path, Tag);
 
   return (
-    <div {...stylex.props(styles.heading)}>
-      <div {...stylex.props(styles.headingLine)}>
+    <div {...stylex.props(styles.heading, compact && styles.toolbarHeading)}>
+      <div {...stylex.props(styles.headingLine, compact && styles.toolbarLine)}>
         <Tooltip
           label={<span dir="ltr">{file.path}</span>}
           disabled={!truncated}
         >
           <Tag
             ref={heading}
+            aria-label={compact ? file.path : undefined}
             tabIndex={truncated ? 0 : -1}
             {...stylex.props(
               styles.name,
-              styles.clamp,
-              styles.headingName,
+              compact ? styles.toolbarName : [styles.clamp, styles.headingName],
               type.uiMd,
             )}
           >
             {file.path.slice(cut)}
           </Tag>
         </Tooltip>
+        {compact && <FileState file={file} compact />}
         {children && (
           <div {...stylex.props(styles.headingActions)}>{children}</div>
         )}
       </div>
-      {cut > 0 && <DiffFilePath path={file.path.slice(0, cut - 1)} />}
-      <FileState file={file} />
+      {!compact && (
+        <>
+          {cut > 0 && <DiffFilePath path={file.path.slice(0, cut - 1)} />}
+          <FileState file={file} />
+        </>
+      )}
     </div>
   );
 }

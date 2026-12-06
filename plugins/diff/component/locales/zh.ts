@@ -20,8 +20,6 @@ export const zh: Record<string, string> = {
   "status.error.base": "无法读取分支更改：{{error}}",
   "status.stale.worktree": "显示上次成功读取时的未提交的更改。",
   "status.stale.base": "显示上次成功读取时的分支更改。",
-  "status.loaded.worktree": "显示未提交的更改。",
-  "status.loaded.base": "显示分支更改。",
   "navigation.label": "已更改文件导航",
   "navigation.position": "第 {{position}} 个文件，共 {{total}} 个",
   "navigation.positionMatching":
@@ -59,6 +57,7 @@ export const zh: Record<string, string> = {
   "file.status.renamed": "已重命名",
   "file.status.untracked": "未跟踪",
   "reader.region": "{{path}} 的可滚动 diff",
+  "details.file": "文件",
   "details.title": "比较详情",
   "details.emptyTree": "尚无提交。更改将与空树进行比较。",
   "details.worktree": "相对 HEAD 的更改，包括已暂存、未暂存和未跟踪的文件。",

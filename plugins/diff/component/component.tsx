@@ -41,7 +41,6 @@ import {
   DiffManifestNotices,
   DiffReadFeedback,
   DiffReaderNavigation,
-  DiffReaderHeading,
   DiffReaderToolbar,
   type DiffLayout,
   DiffScopeToolbar,
@@ -151,7 +150,7 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
   const acceptedStatus = accepted
     ? t(
         currentRead
-          ? `status.loaded.${accepted.query.mode}`
+          ? `comparison.${accepted.query.mode}`
           : `status.stale.${accepted.query.mode}`,
       )
     : undefined;
@@ -266,40 +265,33 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
             {showingReader ? undefined : acceptedStatus}
           </Metadata>
           {showingReader ? (
-            <>
-              <DiffReaderToolbar
-                t={t}
-                navigation={
-                  file && (
-                    <DiffReaderNavigation
-                      t={t}
-                      files={navigationFiles}
-                      index={index}
-                      filtered={Boolean(filter) && navigationFiles === matching}
-                      changes={fileChanges}
-                      onOpen={openFile}
-                    />
-                  )
-                }
-                failure={retainedFailure}
-                loading={read.loading}
-                returnsToFiles={returnsToFiles}
-                onShowFiles={showFiles}
-                onRefresh={() => void refresh()}
-              />
-              {file && (
-                <DiffReaderHeading
-                  t={t}
-                  file={file}
-                  heading={heading}
-                  readable={readableRendering !== undefined}
-                  layout={layout}
-                  onLayout={setLayout}
-                  patchActions={patchActions}
-                  onCopy={() => void copyPatch()}
-                />
-              )}
-            </>
+            <DiffReaderToolbar
+              t={t}
+              file={file}
+              heading={heading}
+              navigation={
+                file && (
+                  <DiffReaderNavigation
+                    t={t}
+                    files={navigationFiles}
+                    index={index}
+                    filtered={Boolean(filter) && navigationFiles === matching}
+                    changes={fileChanges}
+                    onOpen={openFile}
+                  />
+                )
+              }
+              failure={retainedFailure}
+              loading={read.loading}
+              readable={readableRendering !== undefined}
+              layout={layout}
+              onLayout={setLayout}
+              patchActions={patchActions}
+              onCopy={() => void copyPatch()}
+              returnsToFiles={returnsToFiles}
+              onShowFiles={showFiles}
+              onRefresh={() => void refresh()}
+            />
           ) : hasFiles ? (
             <FilterBar
               label={t("controls.label")}
@@ -331,7 +323,6 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
         mode={query.mode}
         loading={read.loading}
         failure={readFailure}
-        acceptedStatus={showingReader ? acceptedStatus : undefined}
         partial={hasFiles && truncated}
       />
       {accepted && (
@@ -356,6 +347,14 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
               />
             </div>
           )}
+          <DiffDetails
+            t={t}
+            accepted={accepted}
+            acceptedStatus={file ? acceptedStatus : undefined}
+            file={file}
+            root={workspace.ref.path}
+            timeFormat={timeFormat}
+          />
           {file && (
             <DiffFileReader
               t={t}
@@ -365,12 +364,6 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
               label={fileChanges}
             />
           )}
-          <DiffDetails
-            t={t}
-            accepted={accepted}
-            root={workspace.ref.path}
-            timeFormat={timeFormat}
-          />
         </>
       )}
     </Panel>
@@ -405,7 +398,11 @@ export function WorktreeChanges({
         {t("worktree.files", { count: summary.files })}
       </span>
       {counted && (
-        <DiffStat id={`${labelId}-totals`} added={summary.added} removed={summary.removed} />
+        <DiffStat
+          id={`${labelId}-totals`}
+          added={summary.added}
+          removed={summary.removed}
+        />
       )}
     </Button>
   );

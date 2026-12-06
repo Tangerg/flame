@@ -26,8 +26,6 @@ export const de: Record<string, string> = {
     "Zeigt nicht committete Änderungen aus dem letzten erfolgreichen Lesevorgang.",
   "status.stale.base":
     "Zeigt Branch-Änderungen aus dem letzten erfolgreichen Lesevorgang.",
-  "status.loaded.worktree": "Zeigt nicht committete Änderungen.",
-  "status.loaded.base": "Zeigt Branch-Änderungen.",
   "navigation.label": "Navigation durch geänderte Dateien",
   "navigation.position": "Datei {{position}} von {{total}}",
   "navigation.positionMatching":
@@ -71,6 +69,7 @@ export const de: Record<string, string> = {
   "file.status.renamed": "Umbenannt",
   "file.status.untracked": "Nicht verfolgt",
   "reader.region": "Scrollbarer Diff für {{path}}",
+  "details.file": "Datei",
   "details.title": "Vergleichsdetails",
   "details.emptyTree":
     "Noch keine Commits. Änderungen werden mit einem leeren Baum verglichen.",
