@@ -180,19 +180,19 @@ func resolveChildFileRoot(
 		return "", nil, nil, fmt.Errorf("observe child files: confine %q: %w", candidate.path, err)
 	}
 	if !inside {
-		directory, directoryErr := nearestExistingDirectory(filepath.Dir(candidate.path))
+		directory, directoryErr := NearestExistingDirectory(filepath.Dir(candidate.path))
 		return "", nil, []string{directory}, directoryErr
 	}
 	info, err := observed.stat()
 	if errors.Is(err, os.ErrNotExist) {
-		directory, directoryErr := nearestExistingDirectory(filepath.Dir(physical))
+		directory, directoryErr := NearestExistingDirectory(filepath.Dir(physical))
 		return "", nil, []string{directory}, directoryErr
 	}
 	if err != nil {
 		return "", nil, nil, fmt.Errorf("observe child files: inspect %q: %w", physical, err)
 	}
 	if !info.IsDir() {
-		directory, directoryErr := nearestExistingDirectory(filepath.Dir(physical))
+		directory, directoryErr := NearestExistingDirectory(filepath.Dir(physical))
 		return "", nil, []string{directory}, directoryErr
 	}
 	return physical, info, nil, nil
@@ -233,7 +233,7 @@ func scanChildFileDirectory(
 		if observed.physical == "" {
 			continue
 		}
-		directory, err := nearestExistingDirectory(filepath.Dir(observed.physical))
+		directory, err := NearestExistingDirectory(filepath.Dir(observed.physical))
 		if err != nil {
 			return childFileSnapshot{}, nil, err
 		}
@@ -280,7 +280,7 @@ func childFileLogicalParent(logical, physical string) (string, error) {
 	if logical == physical {
 		return "", nil
 	}
-	return nearestExistingDirectory(filepath.Dir(logical))
+	return NearestExistingDirectory(filepath.Dir(logical))
 }
 
 func readChildFileEntries(

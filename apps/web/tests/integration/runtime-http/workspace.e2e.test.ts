@@ -568,6 +568,52 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     });
   }, 30_000);
 
+  it("invalidates a Git comparison when its references change without file writes", async () => {
+    const root = join(fixture.root, "workspace-git-refs");
+    const branch = "review/nested";
+    const currentBase = "refs/remotes/origin/team/main";
+    const otherBase = "refs/remotes/origin/next/main";
+    await mkdir(root);
+    const git = workspaceGit(root);
+    await git("init", "--quiet", "--template=", `--initial-branch=${branch}`);
+    await writeFile(join(root, "tracked.txt"), "base\n");
+    await git("add", "--", "tracked.txt");
+    await git("commit", "--quiet", "-m", "base");
+    const base = (await git("rev-parse", "HEAD")).stdout.trim();
+    await writeFile(join(root, "tracked.txt"), "head\n");
+    await git("add", "--", "tracked.txt");
+    await git("commit", "--quiet", "-m", "head");
+    const head = (await git("rev-parse", "HEAD")).stdout.trim();
+    await git("update-ref", currentBase, base);
+    await git("update-ref", otherBase, base);
+    await git("symbolic-ref", "refs/remotes/origin/HEAD", currentBase);
+
+    const watchId = "git-refs";
+    const workspace = fixture.client.workspace({ path: root });
+    const { events } = await watchRuntimeEvents(fixture.client, {
+      topics: ["files.changed"],
+      watches: [{ watchId, workspace: { path: root } }],
+    });
+    const baseDiff = () => workspace.diff.get({ mode: "base" });
+    const resync = () => observeRuntimeEvent(events, "Git reference change", (event) =>
+      event.type === "resync" && event.watchIds?.includes(watchId) ? event : undefined,
+    );
+    await expect(baseDiff()).resolves.toMatchObject({ baseline: { commit: base } });
+
+    await git("update-ref", currentBase, head);
+    await expect(baseDiff()).resolves.toMatchObject({ baseline: { commit: head } });
+    await resync();
+    await git("symbolic-ref", "refs/remotes/origin/HEAD", otherBase);
+    await resync();
+    await expect(baseDiff()).resolves.toMatchObject({ baseline: { commit: base } });
+    await git("update-ref", otherBase, head);
+    await resync();
+    await expect(baseDiff()).resolves.toMatchObject({ baseline: { commit: head } });
+    await git("update-ref", `refs/heads/${branch}`, base);
+    await resync();
+    await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: base } });
+  }, 30_000);
+
   it("reports an unresolved Git comparison base and reads again once it exists", async () => {
     const workspaceRoot = join(fixture.root, "workspace-diff-no-base");
     const file = "tracked.txt";

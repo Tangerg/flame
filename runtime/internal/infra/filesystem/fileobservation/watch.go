@@ -209,7 +209,7 @@ func collectParentDirectories(directories map[string]struct{}, paths ...string) 
 		if path == "" {
 			continue
 		}
-		directory, err := nearestExistingDirectory(filepath.Dir(path))
+		directory, err := NearestExistingDirectory(filepath.Dir(path))
 		if err != nil {
 			return err
 		}
@@ -338,7 +338,7 @@ func (w *watch) Close() error {
 	return errors.Join(w.observerLifecycle.Close(), w.roots.Close())
 }
 
-func nearestExistingDirectory(path string) (string, error) {
+func NearestExistingDirectory(path string) (string, error) {
 	for current := filepath.Clean(path); ; current = filepath.Dir(current) {
 		info, err := os.Stat(current)
 		switch {

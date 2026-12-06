@@ -14,10 +14,13 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
 )
 
-type FileWatcher struct{ git GitWatcher }
+type FileWatcher struct {
+	lifetime context.Context
+	git      git.Workspace
+}
 
 func NewFileWatcher(lifetime context.Context, backend git.Workspace) FileWatcher {
-	return FileWatcher{git: newGitWatcher(lifetime, backend)}
+	return FileWatcher{lifetime: lifetime, git: backend}
 }
 
 func (w FileWatcher) Watch(scopes []workspaceapp.WatchScope, notify func(workspaceapp.ObservationChange), report func(error)) (io.Closer, error) {
@@ -59,7 +62,7 @@ func (w FileWatcher) Watch(scopes []workspaceapp.WatchScope, notify func(workspa
 	if err != nil {
 		return nil, fmt.Errorf("observe workspace paths: %w", err)
 	}
-	git, err := w.git.Watch(roots, func(changed []string) {
+	git, err := w.git.WatchChanges(w.lifetime, roots, func(changed []string) {
 		for _, root := range changed {
 			for _, scope := range rootScopes[root] {
 				notify(scope)
@@ -67,7 +70,7 @@ func (w FileWatcher) Watch(scopes []workspaceapp.WatchScope, notify func(workspa
 		}
 	}, report)
 	if err != nil {
-		return nil, errors.Join(err, files.Close())
+		return nil, errors.Join(vcsError(err), files.Close())
 	}
 	return fileWatch{files: files, git: git}, nil
 }

@@ -1,7 +1,6 @@
 package git
 
 import (
-	"bytes"
 	"context"
 	"strings"
 
@@ -23,12 +22,12 @@ func (w Workspace) diffBaseline(ctx context.Context, dir string, mode diff.Mode)
 		}
 		return diff.Baseline{Type: diff.BaselineMergeBase, Commit: base}, base, nil
 	}
-	head, err := w.runAllowingExitCode(ctx, dir, 1, "rev-parse", "--verify", "--quiet", "HEAD")
+	head, err := w.referenceTip(ctx, dir, "HEAD")
 	if err != nil {
 		return diff.Baseline{}, "", err
 	}
-	if commit := strings.TrimSpace(string(head)); commit != "" {
-		return diff.Baseline{Type: diff.BaselineHead, Commit: commit}, commit, nil
+	if head != "" {
+		return diff.Baseline{Type: diff.BaselineHead, Commit: head}, head, nil
 	}
 	empty, err := w.run(ctx, dir, "hash-object", "-t", "tree", "--stdin")
 	if err != nil {
@@ -38,20 +37,23 @@ func (w Workspace) diffBaseline(ctx context.Context, dir string, mode diff.Mode)
 }
 
 func (w Workspace) mergeBase(ctx context.Context, dir string) (string, error) {
-	baseTip, err := w.defaultBranchTip(ctx, dir)
+	source, err := w.defaultBranch(ctx, dir)
 	if err != nil {
 		return "", err
 	}
-	head, err := w.runAllowingExitCode(ctx, dir, 1, "rev-parse", "--verify", "--quiet", "HEAD")
+	if source.tip == "" {
+		return "", ErrNoBase
+	}
+	head, err := w.referenceTip(ctx, dir, "HEAD")
 	if err != nil {
 		return "", err
 	}
-	if len(bytes.TrimSpace(head)) == 0 {
+	if head == "" {
 		return "", ErrNoBase
 	}
 	// Status 1 means the histories have no common ancestor. Invalid objects,
 	// process failures, and cancellation retain their distinct error causes.
-	out, err := w.runAllowingExitCode(ctx, dir, 1, "merge-base", strings.TrimSpace(string(head)), baseTip)
+	out, err := w.runAllowingExitCode(ctx, dir, 1, "merge-base", head, source.tip)
 	if err != nil {
 		return "", err
 	}
@@ -62,25 +64,37 @@ func (w Workspace) mergeBase(ctx context.Context, dir string) (string, error) {
 	return base, nil
 }
 
+const remoteDefaultRef = "refs/remotes/origin/HEAD"
+
+type defaultBranchSource struct {
+	references []string
+	tip        string
+}
+
 // Full refs keep Git's short-name lookup from selecting a shadowing tag or local
 // branch.
-func (w Workspace) defaultBranchTip(ctx context.Context, dir string) (string, error) {
-	out, err := w.runAllowingExitCode(ctx, dir, 1, "symbolic-ref", "--quiet", "refs/remotes/origin/HEAD")
+func (w Workspace) defaultBranch(ctx context.Context, dir string) (defaultBranchSource, error) {
+	out, err := w.runAllowingExitCode(ctx, dir, 1, "symbolic-ref", "--quiet", remoteDefaultRef)
 	if err != nil {
-		return "", err
+		return defaultBranchSource{}, err
 	}
 	refs := []string{"refs/heads/main", "refs/heads/master"}
 	if ref := strings.TrimSpace(string(out)); strings.HasPrefix(ref, "refs/remotes/") {
 		refs = []string{ref}
 	}
 	for _, ref := range refs {
-		out, err := w.runAllowingExitCode(ctx, dir, 1, "rev-parse", "--verify", "--quiet", ref)
+		tip, err := w.referenceTip(ctx, dir, ref)
 		if err != nil {
-			return "", err
+			return defaultBranchSource{}, err
 		}
-		if tip := strings.TrimSpace(string(out)); tip != "" {
-			return tip, nil
+		if tip != "" {
+			return defaultBranchSource{references: refs, tip: tip}, nil
 		}
 	}
-	return "", ErrNoBase
+	return defaultBranchSource{references: refs}, nil
+}
+
+func (w Workspace) referenceTip(ctx context.Context, dir, ref string) (string, error) {
+	out, err := w.runAllowingExitCode(ctx, dir, 1, "rev-parse", "--verify", "--quiet", ref)
+	return strings.TrimSpace(string(out)), err
 }

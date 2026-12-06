@@ -116,30 +116,38 @@ func (o *observerLifecycle) run(reconcile func() error) {
 }
 
 func (o *observerLifecycle) replacePaths(next map[string]struct{}) error {
+	if _, err := ReplacePaths(o.fsw.registry, next); err != nil {
+		return fmt.Errorf("%s: %w", o.label, err)
+	}
+	return nil
+}
+
+func ReplacePaths(registry pathRegistry, next map[string]struct{}) (bool, error) {
 	// The backend removes watches when directories disappear. Its current
 	// registration set must drive reconciliation so recreated paths are watched.
 	watched := make(map[string]struct{})
-	for _, directory := range o.fsw.registry.WatchList() {
+	for _, directory := range registry.WatchList() {
 		watched[directory] = struct{}{}
 	}
+	added := false
 	for directory := range next {
 		if _, present := watched[directory]; present {
 			continue
 		}
-		if err := o.fsw.registry.Add(directory); err != nil {
-			return fmt.Errorf("%s: watch path %q: %w", o.label, directory, err)
+		if err := registry.Add(directory); err != nil {
+			return added, fmt.Errorf("watch path %q: %w", directory, err)
 		}
+		added = true
 	}
 	for directory := range watched {
 		if _, keep := next[directory]; keep {
 			continue
 		}
-		// stateMu keeps this watcher's descriptor alive until reconciliation has finished.
-		if err := o.fsw.registry.Remove(directory); err != nil && !retiredWatch(err) {
-			return fmt.Errorf("%s: unwatch path %q: %w", o.label, directory, err)
+		if err := registry.Remove(directory); err != nil && !retiredWatch(err) {
+			return added, fmt.Errorf("unwatch path %q: %w", directory, err)
 		}
 	}
-	return nil
+	return added, nil
 }
 
 func (o *observerLifecycle) abort(cause error) error {
