@@ -8,7 +8,14 @@ import {
 } from "@flame/component-sdk";
 import { Message } from "@flame/icons/react";
 import type { Session } from "@flame/runtime-client";
-import { Button, EmptyState, SearchOverlay, formatRelative } from "@flame/ui";
+import {
+  Button,
+  EmptyState,
+  SearchOverlay,
+  formatClock,
+  formatDay,
+  formatRelative,
+} from "@flame/ui";
 import { color, font, fontSize, leading, space } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { en } from "./locales/en";
@@ -99,11 +106,25 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
   );
   const [catalog, setCatalog] = useContextState<Catalog>(context);
   const snapshot = catalog?.snapshot;
-  const workspaces = useMemo(
-    () =>
-      workspaceLabels(snapshot?.sessions.map((session) => session.workspace.ref.path) ?? []),
-    [snapshot?.sessions],
-  );
+  const { rows, repeatedNames, workspaces } = useMemo(() => {
+    const seenNames = new Set<string>();
+    const repeatedNames = new Set<string>();
+    const rows = (snapshot?.sessions ?? []).map((session) => {
+      const title = session.title.trim() ? session.title : t("untitled");
+      const path = session.workspace.ref.path;
+      const nameKey = JSON.stringify([path, title]);
+      if (seenNames.has(nameKey)) repeatedNames.add(nameKey);
+      else seenNames.add(nameKey);
+      return {
+        id: session.id,
+        title,
+        path,
+        nameKey,
+        time: session.updatedAt || session.createdAt,
+      };
+    });
+    return { rows, repeatedNames, workspaces: workspaceLabels(rows.map(({ path }) => path)) };
+  }, [snapshot?.sessions, t]);
   const problem = openFailure
     ? { message: t("unavailable"), detail: openFailure.detail }
     : catalog?.failure
@@ -232,61 +253,68 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
           : (problemView ?? <p role="status">{t("loading")}</p>)
       }
       options={(query) => {
-        const needle = query.trim().toLowerCase();
-        const pathNeedle = needle.replaceAll("\\", "/");
-        const matches = (snapshot?.sessions ?? [])
-          .flatMap((session) => {
-            const title = session.title.trim() ? session.title : t("untitled");
-            const path = session.workspace.ref.path;
-            const titleMatch = title.toLowerCase().includes(needle);
+        const terms = query
+          .trim()
+          .toLowerCase()
+          .split(/\s+/u)
+          .map((term) => ({ title: term, path: term.replaceAll("\\", "/") }));
+        const matches = rows
+          .flatMap((row) => {
+            const title = row.title.toLowerCase();
+            const path = row.path.replaceAll("\\", "/").toLowerCase();
+            const titleMatch = terms.every((term) => title.includes(term.title));
             if (
               !titleMatch &&
-              !path.replaceAll("\\", "/").toLowerCase().includes(pathNeedle)
+              !terms.every((term) => title.includes(term.title) || path.includes(term.path))
             )
               return [];
-            return [
-              {
-                id: session.id,
-                title,
-                path,
-                time: session.updatedAt || session.createdAt,
-                pathOnly: !titleMatch,
-              },
-            ];
+            return [{ ...row, titleMatch }];
           })
           .sort(
             (first, next) =>
-              Number(first.pathOnly) - Number(next.pathOnly) ||
+              Number(next.titleMatch) - Number(first.titleMatch) ||
               next.time.localeCompare(first.time),
           )
           .slice(0, 20);
-        return matches.map(({ id, title, path, time }) => ({
-          key: id,
-          onSelect: () => {
-            if (!openSession) return;
-            const unavailable = (failure?: unknown) => {
-              if (signal.aborted) return;
-              setOpenFailure({ detail: failureText(failure, "") || undefined });
-              setOpen(true);
-            };
-            void openSession(id).then((outcome) => {
-              if (outcome === "missing") unavailable();
-            }, unavailable);
-          },
-          children: (
-            <span style={styles.label}>
-              <span style={styles.heading}>
-                <span style={styles.title}>{title}</span>
-                <span style={styles.stamp}>{formatRelative(locale, time)}</span>
-              </span>
-              {path && (
-                <span dir="ltr" title={path} style={styles.workspace}>
-                  {workspaces.get(path) ?? path}
+        return matches.map(({ id, title, path, nameKey, time }) => {
+          const day = formatDay(locale, time);
+          const clock = formatClock(locale, time, "second");
+          const exactTime = `${day} ${clock}`.trim();
+          const showExactTime = repeatedNames.has(nameKey);
+          return {
+            key: id,
+            onSelect: () => {
+              if (!openSession) return;
+              const unavailable = (failure?: unknown) => {
+                if (signal.aborted) return;
+                setOpenFailure({ detail: failureText(failure, "") || undefined });
+                setOpen(true);
+              };
+              void openSession(id).then((outcome) => {
+                if (outcome === "missing") unavailable();
+              }, unavailable);
+            },
+            children: (
+              <span style={styles.label}>
+                <span style={styles.heading}>
+                  <span style={styles.title}>{title}</span>
+                  <time
+                    dateTime={time}
+                    title={showExactTime ? undefined : exactTime}
+                    style={styles.stamp}
+                  >
+                    {showExactTime ? exactTime : formatRelative(locale, time)}
+                  </time>
                 </span>
-              )}
-            </span>
-          ),
-        }));
+                {path && (
+                  <span dir="ltr" title={path} style={styles.workspace}>
+                    {workspaces.get(path) ?? path}
+                  </span>
+                )}
+              </span>
+            ),
+          };
+        });
       }}
     />
   );
