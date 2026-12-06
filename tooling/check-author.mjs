@@ -4,17 +4,20 @@ import {
   readdir,
   readFile,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { root, run } from "./repository.mjs";
 import { proxyEnvironment } from "./go-modules.mjs";
+import { stageNode } from "./node-companion.mjs";
 import { buildShared } from "./npm-workspaces.mjs";
 const goEnv = { ...proxyEnvironment(), GOWORK: "off" };
 const scratch = await mkdtemp(join(tmpdir(), "flame-author-check-"));
+const sandbox = "/usr/bin/sandbox-exec";
 const loopbackProbe = `
 import net from "node:net";
 import { readFileSync } from "node:fs";
@@ -45,7 +48,7 @@ function isolated(policy, command, directory, env, expectedError) {
   // Pipes keep the sandbox from inheriting a repository-local redirected log
   // descriptor. Its source-read denial also applies to descriptor metadata.
   const result = spawnSync(
-    "/usr/bin/sandbox-exec",
+    sandbox,
     ["-p", policy, ...command],
     { cwd: directory, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   );
@@ -104,6 +107,20 @@ async function snapshot(directory) {
   return entries;
 }
 try {
+  if (!existsSync(sandbox))
+    throw new Error(
+      "offline author verification requires the supported macOS network sandbox",
+    );
+  const authorBin = join(scratch, "bin");
+  const node = await stageNode({
+    os: process.platform,
+    arch: process.arch === "x64" ? "amd64" : process.arch,
+    output: scratch,
+    offline: true,
+  });
+  await mkdir(authorBin);
+  // Expose the permitted Node executable without shadowing the selected npm.
+  await symlink(node, join(authorBin, "node"));
   await buildShared();
   const requirements = (directory) =>
     JSON.parse(run("go", ["mod", "edit", "-json"], directory, goEnv, true))
@@ -144,6 +161,7 @@ try {
     await mkdir(modules);
     const env = {
       ...goEnv,
+      PATH: [authorBin, goEnv.PATH].join(delimiter),
       GOPROXY: "off",
       GONOPROXY: "none",
       GOSUMDB: "off",
@@ -151,10 +169,6 @@ try {
       GOMODCACHE: modules,
       GOCACHE: cache,
     };
-    if (!existsSync("/usr/bin/sandbox-exec"))
-      throw new Error(
-        "offline author verification requires the supported macOS network sandbox",
-      );
     const policy = `(version 1) (allow default) (deny network*) (deny file-read* (subpath ${JSON.stringify(root)}))`;
     // SDK callback fixtures need local HTTP; generation and builds remain fully offline.
     const callbackPolicy = `${policy}
@@ -201,7 +215,7 @@ try {
         '#!/bin/sh\necho "Go is unavailable in the TypeScript author environment" >&2\nexit 97\n',
         { mode: 0o755 },
       );
-      env.PATH = noGo + ":" + process.env.PATH;
+      env.PATH = [noGo, env.PATH].join(delimiter);
       await verifyTypecheckEnvironments(policy, project, env);
     }
     const packagePath = join(project, "package.json");
