@@ -201,7 +201,7 @@ function SettingsPaneFrame({
     <HeadingLevel value={1}>
       <Panel
         label={title}
-        style={{ maxWidth: "48rem" }}
+        style={{ maxWidth: "48rem", marginInlineStart: 0 }}
         header={<PanelHeader title={title} description={description} />}
       >
         <div {...stylex.props(sp.body)}>{children}</div>

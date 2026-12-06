@@ -328,8 +328,9 @@ navigation and editor together below the title. In a compact detail view, the
 same title bar carries the category, the return to Settings navigation, and the
 window close command. A fill change marks the edge
 between them, and a raised selection marks the current category. Settings
-limits the editor measure so labels, fields and actions stay close on wide
-windows. Search results lead with the matched setting and show its location at
+starts the editor at the content gutter beside the navigation and limits its
+measure so labels, fields and actions stay close on wide windows.
+Search results lead with the matched setting and show its location at
 the trailing edge. A search can combine the name of a setting with its page or
 group. Arrow keys highlight a result from the search field, and Enter opens it
 and focuses the matched control when present. The opened result uses the same
