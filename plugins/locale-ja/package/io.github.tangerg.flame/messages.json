@@ -188,6 +188,7 @@
   "message.markdown.footnotes": "脚注",
   "message.markdown.backReference": "参照 {{reference}} に戻る",
   "message.image.view": "添付画像を表示",
+  "message.image.viewNumbered": "{{index}} 枚目の添付画像を表示",
   "message.image.preview": "画像プレビューを開く",
   "message.image.previewTitle": "画像プレビュー",
   "message.image.description": "画像の説明",

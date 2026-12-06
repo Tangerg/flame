@@ -188,6 +188,7 @@
   "message.markdown.footnotes": "Fußnoten",
   "message.markdown.backReference": "Zurück zu Verweis {{reference}}",
   "message.image.view": "Angehängtes Bild ansehen",
+  "message.image.viewNumbered": "Angehängtes Bild {{index}} ansehen",
   "message.image.preview": "Bildvorschau öffnen",
   "message.image.previewTitle": "Bildvorschau",
   "message.image.description": "Bildbeschreibung",

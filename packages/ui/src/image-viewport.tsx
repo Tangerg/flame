@@ -67,6 +67,11 @@ const styles = stylex.create({
     padding: space.s1,
     color: color.onMedia,
   },
+  zoomReset: {
+    fontVariantNumeric: "tabular-nums",
+    height: "var(--control-height-xl)",
+    minWidth: space.s16,
+  },
 });
 function Controls({ labels }: { labels: ImageViewportLabels }) {
   const controls = useControls();
@@ -82,7 +87,14 @@ function Controls({ labels }: { labels: ImageViewportLabels }) {
         variant="mediaTray"
         size="xl"
       />
-      <Button onClick={() => void controls.centerView(1, selectionTransition.duration === 0 ? 0 : undefined)}>{percentage}%</Button>
+      <Button
+        onClick={() => void controls.centerView(1, selectionTransition.duration === 0 ? 0 : undefined)}
+        variant="mediaTray"
+        size="lg"
+        styles={styles.zoomReset}
+      >
+        {percentage}%
+      </Button>
       <IconButton
         icon={ZoomIn}
         aria-label={labels.zoomIn}

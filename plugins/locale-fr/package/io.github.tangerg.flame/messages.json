@@ -188,6 +188,7 @@
   "message.markdown.footnotes": "Notes de bas de page",
   "message.markdown.backReference": "Retour à la référence {{reference}}",
   "message.image.view": "Voir l’image jointe",
+  "message.image.viewNumbered": "Voir l’image jointe {{index}}",
   "message.image.preview": "Ouvrir l’aperçu de l’image",
   "message.image.previewTitle": "Aperçu de l’image",
   "message.image.description": "Description de l’image",

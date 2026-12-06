@@ -195,6 +195,7 @@
   "message.markdown.footnotes": "註腳",
   "message.markdown.backReference": "返回引用 {{reference}}",
   "message.image.view": "檢視附帶的圖片",
+  "message.image.viewNumbered": "檢視第 {{index}} 張附帶圖片",
   "message.image.preview": "開啟圖片預覽",
   "message.image.previewTitle": "圖片預覽",
   "message.image.description": "圖片說明",

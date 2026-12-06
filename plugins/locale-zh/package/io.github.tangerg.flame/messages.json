@@ -197,6 +197,7 @@
   "message.markdown.footnotes": "脚注",
   "message.markdown.backReference": "返回引用 {{reference}}",
   "message.image.view": "查看附带的图片",
+  "message.image.viewNumbered": "查看第 {{index}} 张附带图片",
   "message.image.preview": "打开图片预览",
   "message.image.previewTitle": "图片预览",
   "message.image.description": "图片说明",

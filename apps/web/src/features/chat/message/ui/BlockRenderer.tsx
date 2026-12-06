@@ -94,12 +94,13 @@ function renderToolBlock(
   );
 }
 
-export function renderBlock(
+function renderBlock(
   block: ContentBlock,
   key: number,
   facts: TurnFacts,
   ctx: BlockCtx,
   inlineRenderer?: ToolResultRendererSpec,
+  imageNumber?: number,
 ) {
   switch (block.kind) {
     case "text":
@@ -111,7 +112,7 @@ export function renderBlock(
       );
 
     case "image":
-      return <ImageBlock key={key} mime={block.mime} data={block.data} blockNumber={key + 1} />;
+      return <ImageBlock key={key} mime={block.mime} data={block.data} imageNumber={imageNumber} />;
 
     case "reference":
       return <ReferenceBlock key={key} label={block.label} text={block.text} />;
@@ -161,6 +162,7 @@ function renderUnit(
   facts: TurnFacts,
   ctx: BlockCtx,
   standaloneResults?: ReadonlyMap<string, StandaloneToolResult>,
+  imageNumber?: number,
 ) {
   if (unit.kind === "wave")
     return (
@@ -191,11 +193,20 @@ function renderUnit(
   if (unit.settledTool && unit.block.kind === "approval") {
     return renderToolBlock(unit.settledTool, facts, ctx, inlineRenderer, unit.block);
   }
-  return renderBlock(unit.block, unit.index, facts, ctx, inlineRenderer);
+  return renderBlock(unit.block, unit.index, facts, ctx, inlineRenderer, imageNumber);
 }
 
 const standingTool = (name: string) =>
   lookupExtensionByKey(TOOL_STANDING_SURFACE, name) !== undefined;
+
+function imageNumbersByBlockIndex(blocks: readonly ContentBlock[]) {
+  const numbers = new Map<number, number>();
+  blocks.forEach((block, index) => {
+    if (block.kind === "image") numbers.set(index, numbers.size + 1);
+  });
+  if (numbers.size === 1) numbers.clear();
+  return numbers;
+}
 
 export function renderMessageBlocks(
   { message, facts }: Pick<TranscriptRow, "message" | "facts">,
@@ -210,7 +221,17 @@ export function renderMessageBlocks(
     retainActivity(anchor: string): void;
   },
 ) {
-  const blocks = narratedBlocks(message.blocks, facts.toolCalls, standingTool);
+  const system = message.role === "system";
+  const blocks = system
+    ? message.blocks
+    : narratedBlocks(message.blocks, facts.toolCalls, standingTool);
+  const imageNumbers = imageNumbersByBlockIndex(blocks);
+  if (system) {
+    return blocks.map((block, index) =>
+      renderBlock(block, index, facts, ctx, undefined, imageNumbers.get(index)),
+    );
+  }
+
   const standaloneResults = new Map<string, StandaloneToolResult>();
   for (const block of blocks) {
     if (block.kind !== "tool") continue;
@@ -243,6 +264,7 @@ export function renderMessageBlocks(
     });
   return units.map((unit, index) => {
     const anchor = renderUnitAnchor(message.id, unit);
+    const imageNumber = unit.kind === "block" ? imageNumbers.get(unit.index) : undefined;
     const activity =
       unit.kind === "toolGroup" ||
       (unit.kind === "block" &&
@@ -266,7 +288,7 @@ export function renderMessageBlocks(
             .className
         }
       >
-        {renderUnit(message.id, unit, facts, ctx, standaloneResults)}
+        {renderUnit(message.id, unit, facts, ctx, standaloneResults, imageNumber)}
       </motion.div>
     );
   });

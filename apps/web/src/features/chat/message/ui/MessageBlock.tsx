@@ -31,7 +31,7 @@ import { clsx } from "clsx";
 import { useT, type MessageKey } from "@/lib/i18n/index";
 import { MESSAGE_CONTENT_CLASS } from "@/features/chat/message/ui/messageContent";
 import { MessageContextMenu } from "@/features/chat/message/ui/MessageContextMenu";
-import { renderBlock, renderMessageBlocks } from "@/features/chat/message/ui/BlockRenderer";
+import { renderMessageBlocks } from "@/features/chat/message/ui/BlockRenderer";
 import {
   closestDelegatedRun,
   delegatedRunOpener,
@@ -327,17 +327,6 @@ function MessageBlockInner({
     </>
   );
 
-  if (msg.role === "system") {
-    return (
-      <MessageContext.Provider value={messageContext}>
-        <div className={MESSAGE_CONTENT_CLASS}>
-          {msg.blocks.map((block, index) => renderBlock(block, index, row.facts, ctx))}
-        </div>
-        {footer}
-      </MessageContext.Provider>
-    );
-  }
-
   const content = renderMessageBlocks(row, ctx, standaloneToolResult, answerFollows, {
     retainedActivity,
     retainActivity(anchor) {
@@ -346,6 +335,15 @@ function MessageBlockInner({
       );
     },
   });
+
+  if (msg.role === "system") {
+    return (
+      <MessageContext.Provider value={messageContext}>
+        <div className={MESSAGE_CONTENT_CLASS}>{content}</div>
+        {footer}
+      </MessageContext.Provider>
+    );
+  }
 
   const roleLabel = t(isUser ? "role.user" : "role.assistant");
 

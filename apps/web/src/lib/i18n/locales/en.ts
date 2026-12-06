@@ -215,6 +215,7 @@ export const en = {
   "message.markdown.footnotes": "Footnotes",
   "message.markdown.backReference": "Back to reference {{reference}}",
   "message.image.view": "View attached image",
+  "message.image.viewNumbered": "View attached image {{index}}",
   "message.image.preview": "Open image preview",
   "message.image.previewTitle": "Image preview",
   "message.image.description": "Image description",

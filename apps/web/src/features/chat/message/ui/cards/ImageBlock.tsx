@@ -26,16 +26,22 @@ const ib = stylex.create({
   unavailable: { marginBlock: 0 },
 });
 
-export function ImageBlock({ mime, data, blockNumber }: {
+export function ImageBlock({
+  mime,
+  data,
+  imageNumber,
+}: {
   mime: string;
   data: string;
-  blockNumber?: number;
+  imageNumber?: number;
 }) {
   const t = useT();
   const src = `data:${mime};base64,${data}`;
-  const label = blockNumber === undefined
-    ? t("message.image.previewTitle")
-    : `${t("message.image.previewTitle")} ${blockNumber}`;
+  const label = t("message.image.previewTitle");
+  const viewLabel =
+    imageNumber === undefined
+      ? t("message.image.view")
+      : t("message.image.viewNumbered", { index: imageNumber });
   const size = useMemo(() => inlineImageSize(src), [src]);
   const [failedSource, setFailedSource] = useState<string | null>(null);
   if (!isInlineImage(src) || failedSource === src)
@@ -46,7 +52,7 @@ export function ImageBlock({ mime, data, blockNumber }: {
       trigger={(previewProps) => (
         <ButtonPrimitive
           type="button"
-          aria-label={blockNumber === undefined ? t("message.image.view") : `${t("message.image.view")} ${blockNumber}`}
+          aria-label={viewLabel}
           {...previewProps}
           className={stylex.props(ib.frame).className}
         >

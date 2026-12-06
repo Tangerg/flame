@@ -188,6 +188,7 @@
   "message.markdown.footnotes": "각주",
   "message.markdown.backReference": "참조 {{reference}}(으)로 돌아가기",
   "message.image.view": "첨부 이미지 보기",
+  "message.image.viewNumbered": "{{index}}번째 첨부 이미지 보기",
   "message.image.preview": "이미지 미리보기 열기",
   "message.image.previewTitle": "이미지 미리보기",
   "message.image.description": "이미지 설명",
