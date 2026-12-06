@@ -783,9 +783,11 @@ adjacent decisions stay distinguishable in place and after a reopen. Opening it
 shows the original request.
 
 Steered input waits in the composer tray, one row per input with its receipt.
-A narrow tray puts the receipt below the text preview. Input that enters model
-context becomes a user message. Settled unapplied input appears after its Run's
-last transcript row, with the receipt and the existing message-edit action.
+A narrow tray puts the receipt below the text preview. Composer notices and
+queued input scroll above the draft within the room left by its editor and
+toolbar. Scrolling receipts leaves the run controls in place. Input that enters
+model context becomes a user message. Settled unapplied input appears after its
+Run's last transcript row, with the receipt and the existing message-edit action.
 When the original Run material is unavailable, its receipt appears at the end
 of the loaded transcript. The goal row shares the tray surface.
 

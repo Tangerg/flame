@@ -1,5 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode, type Ref, type RefObject } from "react";
+import { handoffFocus, ScrollRegion, useContentVisible } from "@flame/ui";
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
 import { JumpToBottomButton } from "@/features/shell/workbench/panel/JumpToBottomButton";
 import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
@@ -14,6 +16,7 @@ const fc = stylex.create({
     alignItems: "center",
     paddingTop: { default: null, ":has([data-slot=composer-top-tray-surface])": "1px" },
   },
+  clippedTray: { overflow: "clip" },
   overlay: {
     // Keep the reading frame steady as the Jump control appears and disappears.
     "--transcript-jump-clearance":
@@ -23,6 +26,10 @@ const fc = stylex.create({
     "--composer-floor-padding": {
       default: space.s3,
       "@container conversation (min-width: 640px)": space.s4,
+    },
+    "--composer-editor-min-height": {
+      default: null,
+      "@container (max-height: 24rem)": "var(--composer-editor-line-height)",
     },
     "--composer-resting-height":
       "calc(var(--composer-editor-min-height) + var(--composer-editor-top) + var(--composer-editor-bottom) + var(--composer-footer-height, 0px) + var(--composer-floor-padding))",
@@ -35,10 +42,7 @@ const fc = stylex.create({
     flexShrink: 0,
     zIndex: 2,
     display: "flex",
-    maxHeight: {
-      default: "var(--composer-draft-height-limit)",
-      ":has([data-slot=composer-question])": "var(--composer-available-height)",
-    },
+    maxHeight: "var(--composer-available-height)",
     flexDirection: "column",
   },
   bounded: {
@@ -48,12 +52,16 @@ const fc = stylex.create({
     flexShrink: 0,
     flexDirection: "column",
   },
-  // A capped child bounds this item's flex basis, so notices and the scrollport shrink in proportion.
   notices: {
-    pointerEvents: "auto",
-    display: "flex",
-    minHeight: 0,
-    flexDirection: "column",
+    flexShrink: 0,
+    maxHeight: "calc(var(--composer-frame-height, 100cqh) * 0.4)",
+    paddingBlock: 0,
+    scrollPaddingBlock: space.s0_5,
+  },
+  floatingNotices: {
+    maxHeight:
+      "min(calc(var(--composer-frame-height, 100cqh) * 0.4), max(var(--control-target-min), var(--composer-available-height) - var(--composer-resting-height)))",
+    overscrollBehavior: "contain",
   },
   holder: {
     pointerEvents: "auto",
@@ -63,9 +71,8 @@ const fc = stylex.create({
     flexDirection: "column",
   },
   scroll: {
-    // A collapsed question lets the editor shrink below it. An open form has
-    // its own reading viewport, with the independently scrollable draft after it.
-    display: { default: "block", ":has([data-slot=composer-question]:not([data-open]))": "flex" },
+    // Keep the open form ahead of the draft even when only one fits in the viewport.
+    display: { default: "flex", ":has([data-slot=composer-question][data-open])": "block" },
     overflowY: "auto",
     overscrollBehavior: "contain",
     // Keep the composer perimeter inside the scrollport without shifting its reading edges.
@@ -80,28 +87,59 @@ const fc = stylex.create({
     flexDirection: "column",
   },
   floatingFloor: {
+    "--composer-surface-min":
+      "max(0px, calc(min(var(--composer-resting-height), var(--composer-available-height)) - var(--composer-floor-padding)))",
     "--composer-surface-limit":
       "max(0px, calc(var(--composer-draft-height-limit) - var(--composer-floor-padding)))",
     paddingBottom: "var(--composer-floor-padding)",
   },
 });
 
-function ComposerOverlayTop() {
-  return <Slot name="composer.overlay.top" wrapper className={stylex.props(fc.tray).className} />;
-}
+function ComposerNotices({ floating, children }: { floating: boolean; children: ReactNode }) {
+  const t = useT();
+  const visible = useContentVisible();
+  const regionRef = useRef<HTMLDivElement>(null);
+  const [hasNotices, setHasNotices] = useState(false);
+  useLayoutEffect(() => {
+    const region = regionRef.current;
+    if (!region || !visible) return;
+    const measure = () => {
+      // Slot wrappers can outlive their last visible notice.
+      const present = region.clientHeight > 0;
+      if (!present)
+        handoffFocus(region, region.parentElement?.closest<HTMLElement>('[role="region"]'));
+      setHasNotices(present);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(region);
+    measure();
+    return () => observer.disconnect();
+  }, [visible]);
 
-function ComposerStack({ children }: { children: ReactNode }) {
   return (
-    <>
-      <RuntimeConnectionNotice />
-      <ComposerOverlayTop />
+    <ScrollRegion
+      ref={regionRef}
+      label={t("chat.notices")}
+      aria-hidden={!hasNotices || undefined}
+      tabIndex={hasNotices ? 0 : -1}
+      data-slot="composer-notices"
+      data-focus-inset=""
+      styles={[fc.notices, floating && fc.floatingNotices]}
+    >
       {children}
-    </>
+      <RuntimeConnectionNotice />
+      <Slot
+        name="composer.overlay.top"
+        wrapper
+        className={stylex.props(fc.tray, floating && fc.clippedTray).className}
+      />
+    </ScrollRegion>
   );
 }
 
 export function composerFocusRegion(target: Element): "editing" | "overlay" | null {
-  if (target.closest('[data-slot="composer-question"]')) return "overlay";
+  if (target.closest('[data-slot="composer-question"], [data-slot="composer-notices"]'))
+    return "overlay";
   if (target.closest('[data-slot="composer-scrollport"]')) return "editing";
   return target.closest('[data-slot="composer-overlay"]') ? "overlay" : null;
 }
@@ -128,9 +166,9 @@ export function FloatingComposer({
     >
       <div {...stylex.props(rc.gutter, fc.floor, floating && fc.floatingFloor)}>
         {floating && <JumpToBottomButton dockRef={jumpRef} />}
-        <div {...stylex.props(fc.notices)}>{notices}</div>
         <div data-slot="composer-scrollport" {...stylex.props(fc.holder, floating && fc.scroll)}>
-          <ComposerStack>{children}</ComposerStack>
+          <ComposerNotices floating={floating}>{notices}</ComposerNotices>
+          {children}
         </div>
       </div>
     </div>

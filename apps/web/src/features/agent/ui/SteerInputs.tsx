@@ -20,7 +20,13 @@ const si = stylex.create({
     rowGap: space.s1,
     minHeight: "max(calc(var(--spacing) * 6), var(--control-target-min))",
     paddingInline: space.s3,
-    paddingBlock: { default: 0, "@container conversation (max-width: 480px)": space.s1 },
+    paddingBlock: {
+      default: 0,
+      "@container conversation (max-width: 480px)": {
+        default: space.s1,
+        "@container (max-height: 24rem)": space.s0_5,
+      },
+    },
   },
   input: { display: "flex", alignItems: "center", gap: space.s1_5 },
   status: {

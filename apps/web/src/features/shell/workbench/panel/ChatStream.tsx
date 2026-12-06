@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { companion } from "@flame/brand-assets";
 import { tupleKey } from "@/lib/tupleKey";
-import { useT } from "@/lib/i18n/index";
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   useActiveConversationRows,
@@ -25,7 +24,6 @@ import { EmptyChatHeading } from "@/features/shell/workbench/panel/FolderSelecto
 import { pendingQuestionRequest } from "@/features/chat/public/message/rendering";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
-import { ScrollRegion } from "@flame/ui";
 import { useContentVisible } from "@/ui/index";
 import { useAgentShellElement } from "@/ui/agent/index";
 import {
@@ -37,11 +35,9 @@ const cst = stylex.create({
   hideWhenEmpty: { display: { default: null, ":empty": "none" } },
   notices: {
     display: { default: "flex", ":empty": "none" },
-    maxHeight: "calc(var(--composer-frame-height, 100cqh) * 0.4)",
     flexDirection: "column",
     gap: space.s2,
     marginBottom: space.s2,
-    paddingBlock: 0,
   },
   queryable: {
     containerType: "inline-size",
@@ -107,13 +103,12 @@ const cst = stylex.create({
 });
 
 const ChatBanners = memo(function ChatBanners({ sessionId }: { sessionId: string }) {
-  const t = useT();
   return (
-    <ScrollRegion label={t("chat.notices")} data-focus-inset="" styles={cst.notices}>
+    <div {...stylex.props(cst.notices)}>
       <CwdMissingBanner key={sessionId} />
       <SessionProblemBanner />
       <Slot name="chat.banner.top" />
-    </ScrollRegion>
+    </div>
   );
 });
 
@@ -161,14 +156,11 @@ export function ChatStream() {
 
     const publish = () => {
       const layoutRect = layout.getBoundingClientRect();
+      const footerHeight = composerFooter?.getBoundingClientRect().height;
       // Native hidden reflow can clamp scrolling before cleanup; retain this published frame.
       pane.style.setProperty("--composer-frame-height", `${layoutRect.height}px`);
-      if (composerFooter) {
-        pane.style.setProperty(
-          "--composer-footer-height",
-          `${composerFooter.getBoundingClientRect().height}px`,
-        );
-      }
+      if (footerHeight !== undefined)
+        pane.style.setProperty("--composer-footer-height", `${footerHeight}px`);
       const overlayRect = overlay.getBoundingClientRect();
       if (!shell) return;
       const jumpRect = jump?.getBoundingClientRect();

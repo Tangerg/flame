@@ -6,7 +6,7 @@ const styles = stylex.create({
   surface: {
     position: "relative",
     display: "flex",
-    minHeight: 0,
+    minHeight: "var(--composer-surface-min, 0px)",
     flexDirection: "column",
     containerType: "inline-size",
     containerName: "composer",
