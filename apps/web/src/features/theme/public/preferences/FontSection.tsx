@@ -159,14 +159,7 @@ export function FontSection() {
           />
         </div>
       </SettingRow>
-      <SettingRow
-        label={codeFontField.label}
-        sub={
-          <code {...stylex.props(face.mono, typeStep.code)}>
-            {'total("'}<span lang="zh-Hans">合计</span>{'", 120.50);'}
-          </code>
-        }
-      >
+      <SettingRow label={codeFontField.label}>
         <div {...stylex.props(settingStyles.lineWrap)}>
           <FontPicker
             ref={codeFontField.ref}

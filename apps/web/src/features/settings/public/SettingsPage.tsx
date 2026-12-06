@@ -1,13 +1,10 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode, type Ref } from "react";
-import { Suspense, useRef, useState } from "react";
+import { Suspense, useState, type ReactNode } from "react";
 import { SkeletonList } from "@/ui/index";
-import { TextButton } from "@/ui/index";
 import { SettingsNavigation } from "@/features/settings/ui/SettingsNavigation";
 import { Button, HeadingLevel, isImeKey, Panel, PanelHeader, SearchField } from "@flame/ui";
 import { SettingsFieldFocus } from "@/features/settings/public/fieldFocus";
-import { Icon } from "@/ui/index";
 import { useT, type MessageKey, labelText } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import {
@@ -29,24 +26,21 @@ const sp = stylex.create({
     height: "auto",
     textAlign: "start",
     overflowWrap: "anywhere",
-  },
-  trail: {
-    display: "flex",
-    alignItems: "baseline",
-    columnGap: space.s1,
-    rowGap: space.s0_5,
     flexWrap: "wrap",
-    minWidth: 0,
+    columnGap: space.s2,
+    rowGap: space.s0_5,
   },
-  category: { color: color.fgMuted },
+  resultContext: {
+    maxInlineSize: "100%",
+    marginInlineStart: "auto",
+    color: color.fgMuted,
+    textAlign: "end",
+  },
   empty: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-start",
-    gap: space.s1_5,
     paddingInline: space.s2,
     paddingBlock: space.s3,
     color: color.fgMuted,
+    overflowWrap: "anywhere",
   },
 });
 
@@ -61,12 +55,11 @@ const GROUPS: { id: string; labelKey: MessageKey }[] = [
 
 const FALLBACK_GROUP = "advanced";
 
-type FieldResult = { key: MessageKey; label: string };
-type SettingResult = { paneId: string; paneLabel: string; field?: FieldResult };
+type SettingResult = { paneId: string; label: string; context: string; field?: MessageKey };
 type SearchSelection = { paneId: string; entryId: string; pendingField?: MessageKey };
 
 function searchEntryId({ paneId, field }: SettingResult): string {
-  return field ? `${paneId}:${field.key}` : paneId;
+  return field ? `${paneId}:${field}` : paneId;
 }
 
 export function SettingsPage() {
@@ -77,7 +70,6 @@ export function SettingsPage() {
   const targetPane = useWorkspaceSettingsPaneTarget();
   const [query, setQuery] = useState("");
   const [searchSelection, setSearchSelection] = useState<SearchSelection | null>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
   const normalizedQuery = query.trim().toLocaleLowerCase();
 
   const known = new Set(GROUPS.map((g) => g.id));
@@ -111,20 +103,30 @@ export function SettingsPage() {
   })).filter((g) => g.items.length > 0);
   const allItems = grouped.flatMap((group) => group.items);
   const results = normalizedQuery
-    ? allItems.flatMap<SettingResult>((item) => {
-        const pane = { paneId: item.id, paneLabel: item.label };
-        const fields = item.fields.filter(({ label }) =>
-          label.toLocaleLowerCase().includes(normalizedQuery),
-        );
-        if (fields.length) return fields.map((field) => ({ ...pane, field }));
-        return item.terms.some((term) => term.includes(normalizedQuery)) ? [pane] : [];
-      })
+    ? grouped.flatMap((group) =>
+        group.items.flatMap((item) => {
+          const matches: SettingResult[] = item.fields
+            .filter(({ label }) => label.toLocaleLowerCase().includes(normalizedQuery))
+            .map(({ key, label }) => ({
+              paneId: item.id,
+              label,
+              context: item.label,
+              field: key,
+            }));
+          if (
+            item.label.toLocaleLowerCase() === normalizedQuery ||
+            (matches.length === 0 && item.terms.some((term) => term.includes(normalizedQuery)))
+          ) {
+            matches.unshift({ paneId: item.id, label: item.label, context: group.label });
+          }
+          return matches;
+        }),
+      )
     : [];
-  const exactField = results.find(
-    ({ field }) => field?.label.toLocaleLowerCase() === normalizedQuery,
-  );
-  const displayed = exactField
-    ? [exactField, ...results.filter((result) => result !== exactField)]
+  const exactMatches = results.filter(({ label }) => label.toLocaleLowerCase() === normalizedQuery);
+  const exactMatch = exactMatches.find(({ field }) => field !== undefined) ?? exactMatches[0];
+  const displayed = exactMatch
+    ? [exactMatch, ...results.filter((result) => result !== exactMatch)]
     : results;
   const selectedId = allItems.find((p) => p.id === targetPane)?.id;
   const selectedResult = searchSelection?.paneId === selectedId ? searchSelection : null;
@@ -136,7 +138,7 @@ export function SettingsPage() {
     setSearchSelection({
       paneId: result.paneId,
       entryId: searchEntryId(result),
-      pendingField: result.field?.key,
+      pendingField: result.field,
     });
     openWorkspaceSettingsPane(workspaceAccess, result.paneId);
   };
@@ -173,44 +175,34 @@ export function SettingsPage() {
           !normalizedQuery
             ? undefined
             : displayed.length
-              ? displayed.map((result) => (
-                  <Button
-                    key={searchEntryId(result)}
-                    size="sm"
-                    variant="ghost"
-                    styles={sp.result}
-                    data-settings-entry={searchEntryId(result)}
-                    onClick={() => open(result)}
-                  >
-                    {result.field ? (
-                      <span {...stylex.props(sp.trail)}>
-                        <span {...stylex.props(sp.category)}>{result.paneLabel}</span>
-                        <Icon name="chevron-right" size="xs" />
-                        <span>{result.field.label}</span>
-                      </span>
-                    ) : (
-                      result.paneLabel
-                    )}
-                  </Button>
-                ))
-              : (
-                  <div role="status" {...stylex.props(sp.empty, typeStep.uiSm)}>
-                    <span>{t("settings.search.empty", { query: query.trim() })}</span>
-                    <TextButton
-                      tone="accent"
-                      onClick={() => {
-                        resetSearch("");
-                        searchRef.current?.focus();
-                      }}
+              ? displayed.map((result) => {
+                  const id = searchEntryId(result);
+                  const current = id === selectedResult?.entryId;
+                  return (
+                    <Button
+                      key={id}
+                      size="sm"
+                      variant="ghost"
+                      shape="row"
+                      styles={sp.result}
+                      active={current}
+                      aria-current={current ? "location" : undefined}
+                      data-settings-entry={id}
+                      onClick={() => open(result)}
                     >
-                      {t("common.clearSearch")}
-                    </TextButton>
-                  </div>
+                      <span>{result.label}</span>
+                      <span {...stylex.props(sp.resultContext, typeStep.uiXs)}>{result.context}</span>
+                    </Button>
+                  );
+                })
+              : (
+                  <p role="status" {...stylex.props(sp.empty, typeStep.uiSm)}>
+                    {t("settings.search.empty", { query: query.trim() })}
+                  </p>
                 )
         }
         railHeader={
           <SettingsRailHeader
-            ref={searchRef}
             query={query}
             onQueryChange={resetSearch}
             onSubmit={() => {
@@ -247,13 +239,11 @@ function SettingsPaneFrame({
 }
 
 function SettingsRailHeader({
-  ref,
   query,
   onQueryChange,
   onSubmit,
   searchPlaceholder,
 }: {
-  ref: Ref<HTMLInputElement>;
   query: string;
   onQueryChange: (value: string) => void;
   onSubmit: () => void;
@@ -262,7 +252,6 @@ function SettingsRailHeader({
   const t = useT();
   return (
     <SearchField
-      ref={ref}
       size="lg"
       value={query}
       onChange={(event) => onQueryChange(event.target.value)}
