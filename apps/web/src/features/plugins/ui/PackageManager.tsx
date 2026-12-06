@@ -27,8 +27,8 @@ import {
   ContentVisibility,
   Disclosure,
   Facts,
+  FilterBar,
   FormField,
-  Hang,
   isImeKey,
   Metadata,
   ModalDialog,
@@ -62,6 +62,7 @@ import { ContributionRequirements } from "@/features/plugins/ui/ContributionRequ
 import { PointInspection } from "@/features/plugins/ui/PointInspection";
 import { PendingCommands } from "@/features/plugins/ui/PendingCommands";
 import { pointMetadata } from "@/features/plugins/adapters/pointContracts";
+import { SettingsList } from "@/ui/settings/SettingsList";
 const styles = stylex.create({
   // Warnings stay visible below a collapsed release, on the row's text edge.
   notices: {
@@ -188,6 +189,7 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   const [filter, setFilter] = useState("");
   const query = filter.trim();
   const needle = query.toLowerCase();
+  const catalogLabel = t("packages.installedTitle");
   const filterLabel = t("packages.filter.label");
   const retained = catalog.data !== undefined && catalog.data.length > 0;
   const realization = packages.useFailure();
@@ -229,44 +231,16 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
       <PanelSection
         title={
           <span ref={catalogTitle} tabIndex={-1}>
-            {t("packages.installedTitle")}
+            {catalogLabel}
           </span>
         }
-        actions={
-          <Button ref={installTrigger} variant="soft" size="sm" onClick={() => setInstallIntent("manual")}>
-            {t("packages.installTitle")}
-          </Button>
-        }
       >
-        {realization && <RealizationFailure failure={realization} />}
-        {retained && catalog.error != null && (
-          <CatalogRefreshFailure catalog={catalog} focusTarget={catalogTitle} />
-        )}
-        <DataView
-          items={catalog.data ?? []}
-          isLoading={catalog.isPending}
-          failure={retained ? undefined : catalog.error}
-          onRetry={catalog.refetch}
-          empty={{ icon: "plug", title: t("packages.empty") }}
-        >
-          {(rows) => {
-            if (!operations) return null;
-            const entries = rows.map((installation) => {
-              const { name, viewId } = packagePresentation(installation, locale);
-              const openable = viewId && workspaceViewIds.has(viewId);
-              return {
-                installation,
-                name,
-                onOpen: openable
-                  ? (origin: HTMLElement) => openWorkspaceView(workspace, viewId, origin)
-                  : undefined,
-                visible: matchesPackageFilter(needle, name, installation.selected.name),
-              };
-            });
-            const hasMatches = entries.some(({ visible }) => visible);
-            return (
-              <>
-                <Hang>
+        <SettingsList
+          controls={
+            <FilterBar
+              label={catalogLabel}
+              search={
+                retained && operations && (
                   <SearchField
                     ref={filterInput}
                     size="sm"
@@ -277,45 +251,90 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
                     clearLabel={t("packages.filter.clear")}
                     onClear={() => setFilter("")}
                   />
-                </Hang>
-                <div
-                  className={hasMatches ? "sr-only" : stylex.props(styles.filterFeedback).className}
+                )
+              }
+              actions={
+                <Button
+                  ref={installTrigger}
+                  variant="soft"
+                  size="sm"
+                  onClick={() => setInstallIntent("manual")}
                 >
-                  <Metadata role="status">
-                    {!hasMatches && t("packages.filter.empty", { query })}
-                  </Metadata>
-                  {!hasMatches && (
-                    <Button
-                      size="sm"
-                      variant="soft"
-                      onClick={() => {
-                        setFilter("");
-                        filterInput.current?.focus();
-                      }}
-                    >
-                      {t("packages.filter.clear")}
-                    </Button>
-                  )}
-                </div>
-                <RecordGroup variant="list" hidden={!hasMatches}>
-                  {entries.map(({ installation, name, onOpen, visible }) => (
-                    <ContentVisibility key={installation.id} visible={visible}>
-                      <PackageRow
-                        triggerRef={installation.id === installedId ? installedTrigger : undefined}
-                        hidden={!visible}
-                        installation={installation}
-                        name={name}
-                        onOpen={onOpen}
-                        operations={operations}
-                        refresh={catalog.refetch}
-                      />
-                    </ContentVisibility>
-                  ))}
-                </RecordGroup>
-              </>
-            );
-          }}
-        </DataView>
+                  {t("packages.installTitle")}
+                </Button>
+              }
+            />
+          }
+        >
+          {realization && <RealizationFailure failure={realization} />}
+          {retained && catalog.error != null && (
+            <CatalogRefreshFailure catalog={catalog} focusTarget={catalogTitle} />
+          )}
+          <DataView
+            items={catalog.data ?? []}
+            isLoading={catalog.isPending}
+            failure={retained ? undefined : catalog.error}
+            onRetry={catalog.refetch}
+            empty={{ icon: "plug", title: t("packages.empty") }}
+          >
+            {(rows) => {
+              if (!operations) return null;
+              const entries = rows.map((installation) => {
+                const { name, viewId } = packagePresentation(installation, locale);
+                const openable = viewId && workspaceViewIds.has(viewId);
+                return {
+                  installation,
+                  name,
+                  onOpen: openable
+                    ? (origin: HTMLElement) => openWorkspaceView(workspace, viewId, origin)
+                    : undefined,
+                  visible: matchesPackageFilter(needle, name, installation.selected.name),
+                };
+              });
+              const hasMatches = entries.some(({ visible }) => visible);
+              return (
+                <>
+                  <div
+                    className={
+                      hasMatches ? "sr-only" : stylex.props(styles.filterFeedback).className
+                    }
+                  >
+                    <Metadata role="status">
+                      {!hasMatches && t("packages.filter.empty", { query })}
+                    </Metadata>
+                    {!hasMatches && (
+                      <Button
+                        size="sm"
+                        variant="soft"
+                        onClick={() => {
+                          setFilter("");
+                          filterInput.current?.focus();
+                        }}
+                      >
+                        {t("packages.filter.clear")}
+                      </Button>
+                    )}
+                  </div>
+                  <RecordGroup variant="list" hidden={!hasMatches}>
+                    {entries.map(({ installation, name, onOpen, visible }) => (
+                      <ContentVisibility key={installation.id} visible={visible}>
+                        <PackageRow
+                          triggerRef={installation.id === installedId ? installedTrigger : undefined}
+                          hidden={!visible}
+                          installation={installation}
+                          name={name}
+                          onOpen={onOpen}
+                          operations={operations}
+                          refresh={catalog.refetch}
+                        />
+                      </ContentVisibility>
+                    ))}
+                  </RecordGroup>
+                </>
+              );
+            }}
+          </DataView>
+        </SettingsList>
       </PanelSection>
       {operations && <PendingCommands operations={operations} />}
       <Disclosure title={t("packages.advanced")} keepMounted>

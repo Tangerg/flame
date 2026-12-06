@@ -342,9 +342,10 @@ stay visible. The token field describes the stored credential only when the
 draft resolves to its current address.
 Remote registration uses those same fields and groups its name and known ID
 beneath them. Refused edits keep their input and focus the field that needs
-correction if the person is still at the submission. Installed plugin rows keep
-the name, release version, and enablement together, with a leading disclosure
-and trailing actions. The expanded row shows its package description, if
+correction if the person is still at the submission. The installed plugin list
+keeps its search and install action visible while the rows scroll. Each row
+shows the name, release version, and enablement, with a leading disclosure and
+trailing actions. The expanded row shows its package description, if
 available, and release information. The full source, digest, and manifest open
 from a second disclosure so the list stays scannable. The package installation
 receipt leads back to the exact installed row. It keeps the current filter when

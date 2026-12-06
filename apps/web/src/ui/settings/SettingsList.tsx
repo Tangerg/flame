@@ -1,0 +1,55 @@
+import * as stylex from "@stylexjs/stylex";
+import { layout, space, surface } from "@flame/ui/tokens.stylex";
+import { clsx } from "clsx";
+import { useRef, type ReactNode } from "react";
+
+const styles = stylex.create({
+  list: { display: "flex", flexDirection: "column", gap: layout.contentGap },
+  controls: {
+    position: "sticky",
+    insetBlockStart: 0,
+    zIndex: 1,
+    marginInline: `calc(-1 * ${space.s3})`,
+    paddingInline: space.s3,
+    paddingBlock: space.s2,
+    backgroundColor: surface.canvas,
+    backgroundImage: { default: null, ":is([data-paper-texture] *)": surface.texture },
+  },
+});
+
+export function SettingsList({
+  controls,
+  children,
+  className,
+}: {
+  controls: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  const pinned = useRef<HTMLDivElement>(null);
+  const listStyle = stylex.props(styles.list);
+
+  return (
+    <div
+      {...listStyle}
+      className={clsx(listStyle.className, className)}
+      onFocusCapture={({ currentTarget, target }) => {
+        const header = pinned.current;
+        // Native focus can reach a row already inside the viewport but covered by the controls.
+        if (
+          header &&
+          currentTarget.contains(target) &&
+          !header.contains(target) &&
+          target.getBoundingClientRect().top < header.getBoundingClientRect().bottom
+        ) {
+          target.scrollIntoView({ block: "center", inline: "nearest" });
+        }
+      }}
+    >
+      <div ref={pinned} {...stylex.props(styles.controls)}>
+        {controls}
+      </div>
+      {children}
+    </div>
+  );
+}

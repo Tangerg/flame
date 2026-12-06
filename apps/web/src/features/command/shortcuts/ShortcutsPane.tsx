@@ -15,7 +15,7 @@ import {
   Button,
   ButtonPrimitive,
   EmptyState,
-  Hang,
+  FilterBar,
   PanelSection,
   SearchField,
   TextField,
@@ -34,28 +34,9 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { color, layout, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 import { SettingRow } from "@/ui/settings/SettingRow";
 import { SettingsGroup } from "@/ui/settings/SettingsGroup";
+import { SettingsList } from "@/ui/settings/SettingsList";
 const sc = stylex.create({
-  pane: {
-    display: "flex",
-    flexDirection: "column",
-    gap: layout.contentGap,
-    "--setting-row-padding": space.s1,
-  },
-  toolbar: {
-    position: "sticky",
-    insetBlockStart: 0,
-    zIndex: 1,
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: layout.controlGap,
-    marginInline: `calc(-1 * ${space.s3})`,
-    paddingInline: space.s3,
-    paddingBlock: space.s2,
-    backgroundColor: surface.canvas,
-    backgroundImage: { default: null, ":is([data-paper-texture] *)": surface.texture },
-  },
-  search: { flex: "1 1 16rem", minWidth: 0 },
+  rows: { "--setting-row-padding": space.s1 },
   keys: {
     display: "inline-flex",
     flexWrap: "wrap",
@@ -296,7 +277,6 @@ export function ShortcutsPane() {
   const overrides = useShortcutOverrides((state) => state.overrides);
   const { resetAll } = useShortcutOverrides.getState();
   const visible = useContentVisible();
-  const toolbar = useRef<HTMLDivElement>(null);
   const filter = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [recording, setRecordingFor] = useState<Recording | null>(null);
@@ -388,23 +368,12 @@ export function ShortcutsPane() {
 
   const recordingActive = recording !== null;
   return (
-    <div
-      onFocusCapture={({ target }) => {
-        const header = toolbar.current;
-        // WebKit can focus a control already inside the viewport but covered by the filter.
-        if (
-          header &&
-          !header.contains(target) &&
-          target.getBoundingClientRect().top < header.getBoundingClientRect().bottom
-        ) {
-          target.scrollIntoView({ block: "center", inline: "nearest" });
-        }
-      }}
-      {...stylex.props(sc.pane)}
-    >
-      <div ref={toolbar} {...stylex.props(sc.toolbar)}>
-        <div {...stylex.props(sc.search)}>
-          <Hang>
+    <SettingsList
+      className={stylex.props(sc.rows).className}
+      controls={
+        <FilterBar
+          label={t("settings.pane.shortcuts")}
+          search={
             <SearchField
               ref={filter}
               size="lg"
@@ -416,22 +385,24 @@ export function ShortcutsPane() {
               placeholder={t("shortcuts.filter")}
               aria-label={t("shortcuts.filterAria")}
             />
-          </Hang>
-        </div>
-        {Object.keys(overrides).length > 0 && (
-          <Button
-            variant="ghost"
-            disabled={recordingActive}
-            onClick={() => {
-              focusReturn.current = { trigger: null };
-              resetAll();
-            }}
-          >
-            {t("shortcuts.resetAll")}
-          </Button>
-        )}
-      </div>
-
+          }
+          actions={
+            Object.keys(overrides).length > 0 && (
+              <Button
+                variant="ghost"
+                disabled={recordingActive}
+                onClick={() => {
+                  focusReturn.current = { trigger: null };
+                  resetAll();
+                }}
+              >
+                {t("shortcuts.resetAll")}
+              </Button>
+            )
+          }
+        />
+      }
+    >
       {shownComposer.length > 0 && (
         <PanelSection title={t("composer.input.label")}>
           <SettingsGroup>
@@ -477,6 +448,6 @@ export function ShortcutsPane() {
           <EmptyState icon={iconGlyph("search")} title={t("shortcuts.empty")} />
         </SettingsGroup>
       )}
-    </div>
+    </SettingsList>
   );
 }
