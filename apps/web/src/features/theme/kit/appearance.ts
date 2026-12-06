@@ -18,6 +18,8 @@ export const DEFAULT_APP_LAYOUT: AppLayout = "islands";
 
 export const DEFAULT_CONTRAST = 25;
 
+export const DEFAULT_CODE_FONT = "JetBrains Mono";
+
 export const DEFAULT_ACCENT = FLAME_ORANGE;
 
 export const DEFAULT_CUSTOM_THEME = { bg: "#0f1117", fg: "#e6e8ee" } as const;

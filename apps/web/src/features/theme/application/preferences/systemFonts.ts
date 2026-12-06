@@ -10,12 +10,9 @@ const CANDIDATE_UI_FONTS = [
   "Arial",
 ];
 
-export const DEFAULT_CODE_FONT = "JetBrains Mono";
-
 const CANDIDATE_CODE_FONTS = [
   "SF Mono",
   "Menlo",
-  DEFAULT_CODE_FONT,
   "Fira Code",
   "Cascadia Code",
   "Cascadia Mono",

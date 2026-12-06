@@ -336,10 +336,11 @@ Enter opens it and focuses the matched control when present. The opened result
 uses the same raised selection as the current category. An exact page name
 stays available alongside matching controls. Appearance keeps each font picker
 next to its size. A font picker shows the family first and its default state
-beside it, with previews of alternative families in the menu. Both size
-pickers lead with the effective pixel value and show its default or inherited
-state beside it. They share a column that keeps its width when the selected
-value changes. Language belongs in the same text section.
+beside it. The menu shows each family in its own typeface and lists the bundled
+code font once as the default. Both size pickers lead with the effective pixel
+value and show its default or inherited state beside it. They share a column
+that keeps its width when the selected value changes. Language belongs in the
+same text section.
 Connection shows the active Runtime address with its observed status above the
 editable endpoint. Server and protocol details open on demand, while failures
 stay visible. The token field describes the stored credential only when the

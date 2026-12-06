@@ -11,7 +11,8 @@ import {
   UI_FONT_SIZE_MIN_PX,
 } from "@flame/ui/typography";
 import { useT } from "@/lib/i18n/index";
-import { DEFAULT_CODE_FONT, systemFonts } from "@/features/theme/application/preferences/systemFonts";
+import { systemFonts } from "@/features/theme/application/preferences/systemFonts";
+import { DEFAULT_CODE_FONT } from "@/features/theme/kit/appearance";
 import { fontStack } from "@/features/theme/kit/fontStack";
 import { uiTypeLadder } from "@/features/theme/kit/typeLadder";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
@@ -48,7 +49,7 @@ const fsx = stylex.create({
   defaultStatus: { color: color.fgMuted },
 });
 
-const SYSTEM = "";
+const DEFAULT_FONT = "";
 
 function FontPicker({
   label,
@@ -66,6 +67,7 @@ function FontPicker({
   const t = useT();
   const { fonts: availability } = useTheme();
   const fonts = useMemo(() => systemFonts(availability, mono), [availability, mono]);
+  const fontKind = mono ? "mono" : "sans";
   const defaultName = mono ? DEFAULT_CODE_FONT : t("settings.font.system");
   const defaultStatus = t("settings.font.default");
 
@@ -85,12 +87,17 @@ function FontPicker({
       <DropdownMenu.Content align="start" sideOffset={4}>
         <DropdownMenu.RadioGroup value={value} onValueChange={onChange}>
           <DropdownMenu.RadioItem
-            value={SYSTEM}
+            value={DEFAULT_FONT}
             label={`${defaultName}, ${defaultStatus}`}
             layout="pickPlain"
           >
             <span {...stylex.props(fsx.defaultOption)}>
-              <span {...stylex.props(vocab.min, vocab.wrapText)}>{defaultName}</span>
+              <span
+                {...stylex.props(vocab.min, vocab.wrapText)}
+                style={{ fontFamily: fontStack(DEFAULT_FONT, fontKind) }}
+              >
+                {defaultName}
+              </span>
               <span {...stylex.props(fsx.defaultStatus, typeStep.uiXs, vocab.wrapText)}>
                 {defaultStatus}
               </span>
@@ -102,7 +109,7 @@ function FontPicker({
               key={family}
               value={family}
               label={family}
-              style={{ fontFamily: fontStack(family, mono ? "mono" : "sans") }}
+              style={{ fontFamily: fontStack(family, fontKind) }}
               layout="pickPlain"
             >
               <span {...stylex.props(vocab.min, vocab.wrapText)}>{family}</span>

@@ -6,6 +6,7 @@ import { type Paired } from "@/lib/persistedStore";
 import {
   APP_LAYOUTS,
   DEFAULT_APP_LAYOUT,
+  DEFAULT_CODE_FONT,
   defaultAppearance,
   PAPER_TEXTURES,
   UI_DENSITY_MODES,
@@ -18,6 +19,10 @@ import { CUSTOM_THEME, previewCustomTheme } from "@/features/theme/kit/customPal
 const HEX_COLOUR = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const themeColors = z.object({ bg: HEX_COLOUR, fg: HEX_COLOUR });
 
+function normalizeCodeFont(family: string): string {
+  return family === DEFAULT_CODE_FONT ? "" : family;
+}
+
 const appearancePersistSchema = z.object({
   theme: z.string(),
   visualStyle: z.string(),
@@ -27,7 +32,7 @@ const appearancePersistSchema = z.object({
   customTheme: themeColors,
   contrast: z.number(),
   uiFont: z.string(),
-  codeFont: z.string(),
+  codeFont: z.string().transform(normalizeCodeFont),
   fontSize: z.number().nullable(),
   codeFontSize: z.number().nullable(),
   fontSmoothing: z.boolean(),
@@ -62,7 +67,7 @@ export function createAppearanceStore(storage: () => Storage) {
         },
         setContrast: (contrast) => set({ contrast }),
         setUiFont: (uiFont) => set({ uiFont }),
-        setCodeFont: (codeFont) => set({ codeFont }),
+        setCodeFont: (codeFont) => set({ codeFont: normalizeCodeFont(codeFont) }),
         setFontSize: (fontSize) => set({ fontSize }),
         setCodeFontSize: (codeFontSize) => set({ codeFontSize }),
         setFontSmoothing: (fontSmoothing) => set({ fontSmoothing }),
