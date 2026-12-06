@@ -23,7 +23,7 @@ const STEPS: Readonly<
   "display-lg": { aboveProse: true, ratio: 1.714, floorPx: 0 },
 };
 
-function uiTypeLadder(basePx: number | null | undefined): UiTypeLadder {
+export function uiTypeLadder(basePx: number | null | undefined): UiTypeLadder {
   const base = normalizeUiFontSize(basePx);
   const ladder = {} as Record<UiTypeStep, number>;
   for (const step of UI_TYPE_STEPS) {

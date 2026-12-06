@@ -272,6 +272,8 @@ Prose takes one reading step above the interface text, while code retains its
 independent preference. Display steps remain above prose across the supported
 font-size range. The appearance-owned ladder supplies every size; the default
 reading step is 16 px alongside a 14 px interface.
+Appearance labels font-size choices in pixels, including the default interface
+size and the code size that follows the interface's type scale.
 
 Sizes, weights and tracking are the `--fs-*`, `--fw-*` and `--tracking-*` tokens
 in `globals.css`; `check:tokens` fails the build on a per-callsite pixel value.

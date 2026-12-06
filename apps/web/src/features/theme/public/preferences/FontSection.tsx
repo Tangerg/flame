@@ -5,10 +5,15 @@ import { DropdownMenu } from "@/ui/index";
 import { SelectTrigger } from "@/ui/index";
 import { Switch } from "@flame/ui";
 import { Select, vocab } from "@flame/ui";
-import { UI_FONT_SIZE_MAX_PX, UI_FONT_SIZE_MIN_PX } from "@flame/ui/typography";
+import {
+  UI_FONT_SIZE_DEFAULT_PX,
+  UI_FONT_SIZE_MAX_PX,
+  UI_FONT_SIZE_MIN_PX,
+} from "@flame/ui/typography";
 import { useT } from "@/lib/i18n/index";
 import { systemFonts } from "@/features/theme/application/preferences/systemFonts";
 import { fontStack } from "@/features/theme/kit/fontStack";
+import { uiTypeLadder } from "@/features/theme/kit/typeLadder";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { SettingRow } from "@/ui/settings/SettingRow";
@@ -131,12 +136,21 @@ export function FontSection() {
     useAppearanceEdit();
 
   const codeSizeOptions = [
-    { value: SIZE_RESET, label: t("settings.font.followUi") },
-    ...CODE_SIZE_VALUES.map((px) => ({ value: String(px), label: String(px) })),
+    {
+      value: SIZE_RESET,
+      label: t("settings.font.followUiSize", { size: uiTypeLadder(fontSize).code }),
+    },
+    ...CODE_SIZE_VALUES.map((size) => ({
+      value: String(size),
+      label: t("settings.font.sizeValue", { size }),
+    })),
   ];
   const sizeOptions = [
-    { value: SIZE_RESET, label: t("settings.font.default") },
-    ...SIZE_VALUES.map((px) => ({ value: String(px), label: String(px) })),
+    { value: SIZE_RESET, label: t("settings.font.defaultSize", { size: UI_FONT_SIZE_DEFAULT_PX }) },
+    ...SIZE_VALUES.map((size) => ({
+      value: String(size),
+      label: t("settings.font.sizeValue", { size }),
+    })),
   ];
 
   return (
