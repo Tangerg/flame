@@ -49,6 +49,7 @@ export const zh: Record<string, string> = {
   "providers.saved": "已保存",
   "providers.role.loadError": "无法加载此设置，当前值未知。",
   "providers.role.stale": "显示的是最后已知的值——刷新失败。",
+  "providers.role.unlisted": "当前模型未收录在目录中。",
   "providers.setup.done": "提供方已就绪。关闭设置即可返回——你的草稿仍在。",
   "providers.roles.heading": "模型角色",
   "rpcError.invalid_credentials":

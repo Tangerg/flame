@@ -60,6 +60,7 @@ export const fr: Record<string, string> = {
     "Impossible de charger ce paramètre : sa valeur actuelle est inconnue.",
   "providers.role.stale":
     "Dernière valeur connue affichée — l’actualisation a échoué.",
+  "providers.role.unlisted": "Le modèle actuel ne figure pas dans le catalogue.",
   "providers.setup.done":
     "Un fournisseur est prêt. Fermez les paramètres pour revenir : votre brouillon est toujours là.",
   "providers.roles.heading": "Rôles des modèles",

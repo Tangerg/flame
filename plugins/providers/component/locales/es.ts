@@ -60,6 +60,7 @@ export const es: Record<string, string> = {
     "No se pudo cargar este ajuste, así que su valor actual es desconocido.",
   "providers.role.stale":
     "Se muestra el último valor conocido: la actualización falló.",
+  "providers.role.unlisted": "El modelo actual no figura en el catálogo.",
   "providers.setup.done":
     "Hay un proveedor listo. Cierra Ajustes para volver: tu borrador sigue ahí.",
   "providers.roles.heading": "Funciones de modelo",

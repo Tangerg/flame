@@ -59,6 +59,7 @@ export const ja: Record<string, string> = {
     "この設定を読み込めないため、現在の値は不明です。",
   "providers.role.stale":
     "最後に取得した値を表示しています（更新に失敗しました）。",
+  "providers.role.unlisted": "現在のモデルはカタログに掲載されていません。",
   "providers.setup.done":
     "プロバイダーの準備ができました。設定を閉じると戻れます。下書きはそのままです。",
   "providers.roles.heading": "モデルの役割",

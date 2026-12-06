@@ -34,6 +34,10 @@ reading axis when the row stacks.
 Utility and embedding choices retain their trigger focus while the original
 command is pending or unconfirmed, using the shared Select's focusable-disabled
 contract. The accepted role stays visible until a known response changes it.
+Role pickers lead with the catalog model name and qualify matching names
+with their provider or model ID. A saved role missing from a successful
+catalog read keeps its exact ID as a disabled choice with an explanation.
+A role with only its current value cannot open the picker.
 Disabled interaction cannot open another choice or submit another command, and
 settlement leaves later credential editing and focus with that field.
 

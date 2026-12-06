@@ -49,6 +49,7 @@ export const zhTW: Record<string, string> = {
   "providers.saved": "已儲存",
   "providers.role.loadError": "無法載入此設定，目前的值未知。",
   "providers.role.stale": "顯示的是最後已知的值——重新整理失敗。",
+  "providers.role.unlisted": "目前的模型未收錄在目錄中。",
   "providers.setup.done": "供應商已就緒。關閉設定即可返回——你的草稿仍在。",
   "providers.roles.heading": "模型角色",
   "rpcError.invalid_credentials":

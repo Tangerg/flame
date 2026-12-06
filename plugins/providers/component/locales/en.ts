@@ -57,6 +57,7 @@ export const en: Record<string, string> = {
     "Couldn’t load this setting, so its current value is unknown.",
   "providers.role.stale":
     "Showing the last known value — refreshing it failed.",
+  "providers.role.unlisted": "The current model isn’t listed in the catalog.",
   "providers.setup.done":
     "A provider is ready. Close Settings to return — your draft is still there.",
   "providers.roles.heading": "Model roles",

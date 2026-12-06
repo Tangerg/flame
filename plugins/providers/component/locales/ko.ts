@@ -56,6 +56,7 @@ export const ko: Record<string, string> = {
     "이 설정을 불러올 수 없어 현재 값을 알 수 없습니다.",
   "providers.role.stale":
     "마지막으로 확인된 값을 표시 중입니다 — 새로 고침에 실패했습니다.",
+  "providers.role.unlisted": "현재 모델은 카탈로그에 등록되어 있지 않습니다.",
   "providers.setup.done":
     "제공자가 준비되었습니다. 설정을 닫고 돌아가면 초안이 그대로 있습니다.",
   "providers.roles.heading": "모델 역할",

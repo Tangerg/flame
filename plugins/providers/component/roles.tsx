@@ -16,6 +16,7 @@ import {
   RecordBody,
   RecordHeading,
   Select,
+  type SelectOption,
 } from "@flame/ui";
 import type { ProviderSettings, Read, RoleKind } from "./settings";
 import { CommandFeedback } from "./feedback";
@@ -30,9 +31,10 @@ const control = {
   ...column,
   "--field-hang": token.space.s3,
 } as CSSProperties;
-type Choice = { provider: string; model: string; label: string };
-const choiceKey = (value: { provider?: string; model?: string }) =>
-  JSON.stringify([value.provider ?? "", value.model ?? ""]);
+type ModelRef = { provider: string; model: string };
+type Choice = ModelRef & { label: string };
+const choiceKey = (value: ModelRef) =>
+  JSON.stringify([value.provider, value.model]);
 function modelChoice(model: Model): Choice {
   return {
     provider: model.provider,
@@ -40,11 +42,6 @@ function modelChoice(model: Model): Choice {
     label: model.displayName ?? model.id,
   };
 }
-function choiceLabel(value: Choice): string {
-  const provider = providerDisplayName(value.provider);
-  return `${value.label} · ${provider}${value.label === value.model ? "" : ` / ${value.model}`}`;
-}
-
 type Snapshot = ReturnType<ProviderSettings["getSnapshot"]>;
 
 const ROLES = {
@@ -79,33 +76,46 @@ function roleChoices(kind: RoleKind, state: Snapshot): Choice[] {
     }));
 }
 
-// The unset choice: the Runtime falls back to its configured default model.
 const DEFAULT_ROLE = "default";
 
-// A saved role that is no longer offered stays visible, disabled, under its
-// saved name rather than silently reading as unset.
 function roleOptions(
   choices: Choice[],
   unsetLabel: string,
-  saved: { provider: string; model: string } | undefined,
-) {
-  const options: { value: string; label: string; disabled?: boolean }[] = [
+  unlisted: ModelRef | undefined,
+): SelectOption[] {
+  const rows = unlisted
+    ? [...choices, { ...unlisted, label: unlisted.model }]
+    : choices;
+  const unlistedKey = unlisted && choiceKey(unlisted);
+  const showProvider = new Set(rows.map((choice) => choice.provider)).size > 1;
+  const labelKey = (choice: Choice) =>
+    JSON.stringify([choice.label, providerDisplayName(choice.provider)]);
+  const labelCounts = new Map<string, number>();
+  for (const choice of rows) {
+    const label = labelKey(choice);
+    labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+  }
+  return [
     { value: DEFAULT_ROLE, label: unsetLabel },
-    ...choices.map((choice) => ({
-      value: choiceKey(choice),
-      label: choiceLabel(choice),
-    })),
+    ...rows.map((choice) => {
+      const value = choiceKey(choice);
+      const provider = providerDisplayName(choice.provider);
+      const ambiguous = (labelCounts.get(labelKey(choice)) ?? 0) > 1;
+      const detail = [
+        showProvider ? (ambiguous ? choice.provider : provider) : undefined,
+        ambiguous && choice.model !== choice.label ? choice.model : undefined,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return {
+        value,
+        label: choice.label,
+        detail: detail || undefined,
+        title: `${provider} · ${choice.model}`,
+        disabled: value === unlistedKey,
+      };
+    }),
   ];
-  if (
-    saved &&
-    !choices.some((choice) => choiceKey(choice) === choiceKey(saved))
-  )
-    options.push({
-      value: choiceKey(saved),
-      label: choiceLabel({ ...saved, label: saved.model }),
-      disabled: true,
-    });
-  return options;
 }
 
 function RoleNotes({
@@ -113,6 +123,7 @@ function RoleNotes({
   kind,
   stale,
   unavailable,
+  catalogNotice,
   choiceCount,
   embeddingProviderCount,
 }: {
@@ -120,6 +131,7 @@ function RoleNotes({
   kind: RoleKind;
   stale: boolean;
   unavailable: boolean;
+  catalogNotice?: string;
   choiceCount: number;
   embeddingProviderCount: number;
 }) {
@@ -127,6 +139,7 @@ function RoleNotes({
     <>
       {stale && <Metadata>{t("providers.role.stale")}</Metadata>}
       {unavailable && <Metadata>{t("providers.notConfigured")}</Metadata>}
+      {catalogNotice && <Metadata>{catalogNotice}</Metadata>}
       {kind === "embedding" && choiceCount === 0 && (
         <Metadata>
           {t(
@@ -196,7 +209,12 @@ export function RoleSection({
   );
   const choices = roleChoices(kind, state);
   const value = saved ? choiceKey(saved) : DEFAULT_ROLE;
-  const options = roleOptions(choices, t(labels.unset), saved);
+  const unlisted =
+    saved && !choices.some((choice) => choiceKey(choice) === value)
+      ? saved
+      : undefined;
+  const options = roleOptions(choices, t(labels.unset), unlisted);
+  const selected = options.find((option) => option.value === value);
   const command = state.commands.get(kind);
   const feedback = state.feedback.get(kind);
   const failed = read.phase === "failed" || state.providers.phase === "failed";
@@ -212,6 +230,17 @@ export function RoleSection({
   const unavailable =
     saved !== undefined &&
     !configured.some((provider) => provider.id === saved.provider);
+  const catalogReady =
+    kind === "embedding"
+      ? state.providers.phase === "ready"
+      : state.models.phase === "ready" &&
+        !state.models.data.failures.some(
+          ({ provider }) => provider === saved?.provider,
+        );
+  const catalogNotice =
+    unlisted && !unavailable && read.phase === "ready" && catalogReady
+      ? t("providers.role.unlisted")
+      : undefined;
   return (
     <ListRow aria-busy={command?.phase === "running" || undefined}>
       <div data-focus-unit="">
@@ -224,6 +253,7 @@ export function RoleSection({
                 kind={kind}
                 stale={failed}
                 unavailable={unavailable}
+                catalogNotice={catalogNotice}
                 choiceCount={choices.length}
                 embeddingProviderCount={embeddingProviders.length}
               />
@@ -247,12 +277,14 @@ export function RoleSection({
                   aria-describedby={descriptionId}
                   value={value}
                   options={options}
-                  disabled={Boolean(command)}
+                  disabled={options.length === 1 || Boolean(command)}
                   focusableWhenDisabled
                   onValueChange={pick}
                 />
                 <span id={descriptionId} hidden>
-                  {options.find((option) => option.value === value)?.label}
+                  {[selected?.label, selected?.detail, catalogNotice]
+                    .filter(Boolean)
+                    .join(" ")}
                 </span>
                 {command?.phase === "running" && (
                   <p role="status">{t("providers.saving")}</p>

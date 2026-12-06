@@ -72,6 +72,7 @@ export interface SelectOption<T extends string = string> {
   value: T;
   label: string;
   detail?: string;
+  title?: string;
   disabled?: boolean;
 }
 
@@ -150,6 +151,7 @@ export function Select<T extends string>({
         {...(disabled && focusableWhenDisabled ? { tabIndex: 0 } : {})}
         id={id}
         aria-label={label}
+        title={selectedOption?.title}
         aria-invalid={invalid || undefined}
         data-field-control=""
         aria-describedby={describedBy}
@@ -221,6 +223,7 @@ export function Select<T extends string>({
                 key={option.value}
                 value={option.value}
                 disabled={option.disabled}
+                title={option.title}
                 {...stylex.props(MENU_SURFACE.item, styles.item)}
               >
                 <SelectPrimitive.ItemText {...stylex.props(styles.value)}>
