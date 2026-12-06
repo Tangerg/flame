@@ -16,7 +16,7 @@ import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { PlainTextPlugin } from "@lexical/react/LexicalPlainTextPlugin";
-import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
+import { createEmptyHistoryState, HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import {
@@ -29,6 +29,7 @@ import {
   $createTextNode,
   $getNodeByKey,
   $getPreviousSelection,
+  $getRoot,
   $getSelection,
   $isElementNode,
   $isRangeSelection,
@@ -39,6 +40,7 @@ import {
   COMMAND_PRIORITY_BEFORE_EDITOR,
   COMMAND_PRIORITY_LOW,
   CONTROL_OR_META,
+  HISTORY_PUSH_TAG,
   KEY_DOWN_COMMAND,
   KEY_ENTER_COMMAND,
   KEY_ESCAPE_COMMAND,
@@ -457,8 +459,17 @@ function Suggestions() {
               ? $createFileReference(option.label)
               : $createTextNode(option.label);
           selection.insertNodes([replacement]);
-          const after = $getSelection();
-          if ($isRangeSelection(after)) after.insertText(" ");
+          const suffix = option.kind === "file" ? replacement.getNextSibling() : null;
+          if (
+            $isTextNode(suffix) &&
+            suffix.isSimpleText() &&
+            /^[^\S\r\n]/.test(suffix.getTextContent())
+          ) {
+            suffix.select(1, 1);
+          } else {
+            const after = $getSelection();
+            if ($isRangeSelection(after)) after.insertText(" ");
+          }
         }
         close();
       }}
@@ -502,6 +513,28 @@ function $pointStillExists(point: PointType): boolean {
     : $isElementNode(node) && point.offset <= node.getChildrenSize();
 }
 
+function $restoreRange(range: RangeSelection | null): RangeSelection | null {
+  if (!range || !$pointStillExists(range.anchor) || !$pointStillExists(range.focus)) return null;
+  const selection = range.clone();
+  $setSelection(selection);
+  return selection;
+}
+
+function $insertFileReferenceTrigger(selection: RangeSelection): void {
+  const start = selection.isBackward() ? selection.focus : selection.anchor;
+  const node = start.getNode();
+  let before: string | undefined;
+  if (start.type === "text" && start.offset > 0) {
+    before = node.getTextContent()[start.offset - 1];
+  } else {
+    const previous = $isElementNode(node)
+      ? node.getChildAtIndex(start.offset - 1)
+      : node.getPreviousSibling();
+    before = previous?.getTextContent().at(-1);
+  }
+  selection.insertText(before && /\S/.test(before) ? " @" : "@");
+}
+
 function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorProps) {
   const [editor] = useLexicalComposerContext();
   const access = useComposer();
@@ -511,6 +544,12 @@ function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorPr
   const t = useT();
   const revision = useRef<object>({});
   const lastContent = useRef<DraftContent | null>(null);
+  const [history] = useState(createEmptyHistoryState);
+  useEffect(() => {
+    const initial = editor.getEditorState();
+    // Lexical's first update needs an existing entry to make it undoable.
+    if (history.current === null && !initial.isEmpty()) history.current = { editor, editorState: initial };
+  }, [editor, history]);
   // Return focus in the reveal commit. On hide Lexical still needs to observe
   // blur from the workspace's focus handoff before it stops listening.
   useLayoutEffect(() => {
@@ -571,20 +610,39 @@ function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorPr
           if (snapshot) {
             editor.update(
               () => {
-                if (
-                  snapshot.revision === revision.current &&
-                  $pointStillExists(snapshot.range.anchor) &&
-                  $pointStillExists(snapshot.range.focus)
-                ) {
-                  $setSelection(snapshot.range.clone());
-                  restored = true;
-                }
+                if (snapshot.revision === revision.current)
+                  restored = $restoreRange(snapshot.range) !== null;
               },
               { discrete: true, tag: SKIP_SCROLL_INTO_VIEW_TAG },
             );
           }
           if (!restored) editor.focus();
           return true;
+        },
+        captureFileReferenceInsertion: () => {
+          const capturedRevision = revision.current;
+          const range =
+            blurredSelection?.revision === capturedRevision
+              ? blurredSelection.range
+              : editor.getEditorState().read(() => {
+                  const selection = $getSelection();
+                  return $isRangeSelection(selection) ? selection.clone() : null;
+                });
+          return () => {
+            if (
+              !editor.isEditable() ||
+              editor.isComposing() ||
+              capturedRevision !== revision.current
+            )
+              return false;
+            root.focus({ preventScroll: true });
+            if (root.ownerDocument.activeElement !== root) return false;
+            editor.update(
+              () => $insertFileReferenceTrigger($restoreRange(range) ?? $getRoot().selectEnd()),
+              { discrete: true, tag: HISTORY_PUSH_TAG },
+            );
+            return true;
+          };
         },
       });
       const releaseFocus = access.registerFocusTarget(root);
@@ -673,17 +731,20 @@ function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorPr
     [editor, onAddImages, onAddPaste, acceptsImages, messages, t],
   );
   return (
-    <OnChangePlugin
-      ignoreSelectionChange
-      ignoreHistoryMergeTagChange={false}
-      onChange={(state) => {
-        const content = readContent(state);
-        if (lastContent.current?.equals(content)) return;
-        lastContent.current = content;
-        revision.current = {};
-        access.checkpoint(content);
-      }}
-    />
+    <>
+      <HistoryPlugin externalHistoryState={history} />
+      <OnChangePlugin
+        ignoreSelectionChange
+        ignoreHistoryMergeTagChange={false}
+        onChange={(state) => {
+          const content = readContent(state);
+          if (lastContent.current?.equals(content)) return;
+          lastContent.current = content;
+          revision.current = {};
+          access.checkpoint(content);
+        }}
+      />
+    </>
   );
 }
 interface EditorProps {
@@ -731,7 +792,6 @@ export function ComposerEditor({ inputRef, ...commands }: EditorProps) {
           ErrorBoundary={LexicalErrorBoundary}
         />
       </div>
-      <HistoryPlugin />
       <Commands {...commands} />
       <Suggestions />
     </LexicalComposer>

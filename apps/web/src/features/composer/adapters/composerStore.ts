@@ -36,7 +36,7 @@ export interface DraftCapture {
 interface ComposerActions {
   checkpoint(content: DraftContent): void;
   addReference(reference: ComposerReference): void;
-  startFileReference(prefix?: string): void;
+  startFileReference(prefix: string): void;
   startSlashCommand(command?: string): void;
   editLeadingSlashCommand(command: string, edit: LeadingSlashCommandEdit): boolean;
   setModel(preference: ComposerModelPreference): void;

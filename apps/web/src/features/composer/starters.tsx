@@ -5,7 +5,7 @@ import { labelText, useT } from "@/lib/i18n/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
 import { useComposer } from "@/features/composer/public/composer";
-import { startComposerFileReference, startComposerSlashCommand } from "@/features/composer/public/draft";
+import { startComposerSlashCommand } from "@/features/composer/public/draft";
 import { useSlashCommandStarters } from "@/features/composer/public/extensionPoints";
 import { focusComposer } from "@/features/composer/public/focus";
 import { useCanSendToAgent } from "@/features/agent/public/input";
@@ -61,7 +61,7 @@ function ComposerStarters() {
           size="sm"
           variant="ghost"
           onClick={() => {
-            startComposerFileReference(composerAccess, t(`composer.starters.${material}.prompt`));
+            composerAccess.startFileReference(t(`composer.starters.${material}.prompt`));
             focusComposer(composerAccess);
           }}
         >

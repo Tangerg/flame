@@ -634,6 +634,9 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   The approval menu groups tool classes with the same gate and names its
   Runtime-wide scope. Escape returns to the trigger. The add menu keeps action
   names on single rows and explains any unavailable action below the list.
+  Reference a file begins at the retained editor selection and uses the same
+  caret-anchored suggestions as typing `@`. Undo starts with the loaded draft,
+  including an empty draft.
   With images in the draft, a model that cannot read them says so on its
   picker row; its other capabilities stay in the row's hint. Each image's view and
   remove actions name that image. In a narrow composer, configuration controls

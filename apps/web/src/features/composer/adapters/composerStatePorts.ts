@@ -137,7 +137,14 @@ export function createComposer(
     startFileReference: (prefix) => {
       useComposerStore.getState().startFileReference(prefix);
       presentDraft();
-      return useComposerStore.getState().composer.draft.value;
+    },
+    captureFileReferenceInsertion: () => {
+      const target = editor;
+      const source = inputScope;
+      const { activeSessionId } = useComposerStore.getState().composer;
+      if (!target || target.draftKey !== owner.draftKey(activeSessionId)) return null;
+      const insert = target.captureFileReferenceInsertion();
+      return () => !disposed && inputScope === source && editor === target && insert();
     },
     startSlashCommand: (command) => {
       useComposerStore.getState().startSlashCommand(command);

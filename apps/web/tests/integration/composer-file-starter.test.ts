@@ -9,7 +9,6 @@ it("begins a file reference from an empty draft without replacing existing input
 
   const written = empty.withContent(DraftContent.fromText("Keep this draft"));
   expect(written.startFileReference(prefix)).toBe(written);
-  expect(written.startFileReference().value).toBe("Keep this draft @");
 
   const attachment = empty.addReference({ id: "ref", label: "Source", text: "Keep this excerpt" });
   expect(attachment.startFileReference(prefix)).toBe(attachment);

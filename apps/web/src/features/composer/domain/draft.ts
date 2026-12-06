@@ -118,10 +118,6 @@ export class DraftContent {
     ]);
   }
 
-  startFileReference(): DraftContent {
-    return this.isEmpty ? DraftContent.fromText("@") : this.trimEnd().concat(" @");
-  }
-
   startSlashCommand(command?: string): DraftContent {
     if (this.text.trim()) throw new Error("a slash command must start a blank draft");
     return DraftContent.fromText(command ? `${command} ` : "/");

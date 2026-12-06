@@ -26,11 +26,7 @@ import { rpcErrorText } from "@/lib/rpcErrors";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { definePlugin } from "@/extensions/definePlugin";
-import {
-  startComposerFileReference,
-  startComposerSlashCommand,
-  useComposerText,
-} from "@/features/composer/public/draft";
+import { startComposerSlashCommand, useComposerText } from "@/features/composer/public/draft";
 import { focusComposer } from "@/features/composer/public/focus";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
 import { ReasoningEffortPill } from "@/features/composer/ui/ReasoningEffortPill";
@@ -115,7 +111,7 @@ function AddToMessageMenu() {
   const canAttach = useSelectedModel()?.acceptsInput("image") ?? false;
   const value = useComposerText();
   const canStartCommand = value.trim() === "";
-  const insertionFocus = useRef<string | null>(null);
+  const finishInsertion = useRef<((currentValue: string) => boolean) | null>(null);
 
   return (
     <>
@@ -132,7 +128,7 @@ function AddToMessageMenu() {
       />
       <DropdownMenu.Root
         onOpenChange={(open) => {
-          if (open) insertionFocus.current = null;
+          if (open) finishInsertion.current = null;
         }}
       >
         <DropdownMenu.Trigger
@@ -152,11 +148,9 @@ function AddToMessageMenu() {
           align="start"
           sideOffset={8}
           finalFocus={() => {
-            const inserted = insertionFocus.current;
-            insertionFocus.current = null;
-            if (inserted === null) return true;
-            if (value === inserted) focusComposer(composerAccess);
-            return false;
+            const finish = finishInsertion.current;
+            finishInsertion.current = null;
+            return finish?.(value) ?? true;
           }}
         >
           <DropdownMenu.Item
@@ -171,7 +165,8 @@ function AddToMessageMenu() {
           <DropdownMenu.Item
             layout="glyph"
             onClick={() => {
-              insertionFocus.current = startComposerFileReference(composerAccess);
+              const insert = composerAccess.captureFileReferenceInsertion();
+              finishInsertion.current = insert && (() => !insert());
             }}
           >
             <Icon name="file-text" size="md" />
@@ -187,7 +182,11 @@ function AddToMessageMenu() {
             disabled={!canStartCommand}
             aria-describedby={canStartCommand ? undefined : commandNoteId}
             onClick={() => {
-              insertionFocus.current = startComposerSlashCommand(composerAccess);
+              const inserted = startComposerSlashCommand(composerAccess);
+              finishInsertion.current = (currentValue) => {
+                if (currentValue === inserted) focusComposer(composerAccess);
+                return false;
+              };
             }}
           >
             <Icon name="command" size="md" />

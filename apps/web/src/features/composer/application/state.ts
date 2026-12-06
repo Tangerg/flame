@@ -40,6 +40,7 @@ export interface ComposerEditor {
   restore(content: DraftContent): void;
   focus(): void;
   restoreFocusWithSelection(): boolean;
+  captureFileReferenceInsertion(): () => boolean;
 }
 
 export interface ComposerStatePort {
@@ -54,7 +55,8 @@ export interface ComposerStatePort {
   registerEditor(editor: ComposerEditor): () => void;
   checkpoint(content: DraftContent): void;
   useText(): string;
-  startFileReference(prefix?: string): string;
+  startFileReference(prefix: string): void;
+  captureFileReferenceInsertion(): (() => boolean) | null;
   startSlashCommand(command?: string): string;
   editLeadingSlashCommand(command: string, edit: LeadingSlashCommandEdit): boolean;
   useDraftLoading(): boolean;

@@ -150,8 +150,7 @@ export class ComposerDraft {
       : new ComposerDraft(content, this.beforeEditor, this.afterEditor);
   }
 
-  startFileReference(prefix?: string): ComposerDraft {
-    if (prefix === undefined) return this.withContent(this.content.startFileReference());
+  startFileReference(prefix: string): ComposerDraft {
     if (this.hasInput) return this;
     return this.withContent(DraftContent.fromText(`${prefix} @`));
   }
