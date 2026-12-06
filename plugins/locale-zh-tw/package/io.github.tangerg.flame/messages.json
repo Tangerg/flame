@@ -308,7 +308,6 @@
   "dataView.error.title": "載入失敗",
   "dataView.error.sub": "Runtime 未回應此請求。請檢查連線。",
   "welcome.title": "你想完成什麼？",
-  "welcome.folderTitle": "在 <folderSelect>{{folder}}</folderSelect> 中，你想完成什麼？",
   "composer.folder.choose": "選擇資料夾",
   "composer.folder.change": "變更資料夾：{{folder}}",
   "composer.folder.add": "新增資料夾…",

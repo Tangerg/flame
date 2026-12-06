@@ -28,29 +28,13 @@ const styles = stylex.create({
   },
 });
 
-export function AgentComposerTopTraySurface({
-  className,
-  children,
-  ...props
-}: ComponentPropsWithoutRef<"div">) {
-  const styled = stylex.props(styles.surface);
+// Run-scoped rows (goal, steered input) share one translucent tray tucked under the composer.
+export function AgentComposerTray({ className, ...props }: ComponentPropsWithoutRef<"div">) {
   return (
     <div
       {...props}
       data-slot="composer-top-tray-surface"
-      className={clsx(styled.className, className)}
-    >
-      {children}
-    </div>
-  );
-}
-
-// Run-scoped rows (goal, steered input) share one translucent tray tucked under the composer.
-export function AgentComposerTray({ className, ...props }: ComponentPropsWithoutRef<"div">) {
-  return (
-    <AgentComposerTopTraySurface
-      {...props}
-      className={clsx(stylex.props(styles.tray).className, className)}
+      className={clsx(stylex.props(styles.surface, styles.tray).className, className)}
     />
   );
 }

@@ -9,13 +9,15 @@ import { Slot } from "@/extensions/host/Slot";
 import { ComposerAttachments, draftImageNames } from "@/features/composer/ui/ComposerAttachments";
 import { ComposerPersistenceNotice } from "@/features/composer/ui/ComposerPersistenceNotice";
 import { ComposerFileDropCue, useComposerFileDrop } from "@/features/composer/ui/ComposerFileDrop";
-import { useCallback, useMemo, useRef, type Ref } from "react";
+import { useCallback, useMemo, useRef, type ReactNode, type Ref } from "react";
 import * as stylex from "@stylexjs/stylex";
 export function Composer({
   acceptsImages,
+  contextControl,
   footerRef,
 }: {
   acceptsImages: boolean;
+  contextControl?: ReactNode;
   footerRef?: Ref<HTMLDivElement>;
 }) {
   const t = useT();
@@ -65,6 +67,7 @@ export function Composer({
       {dropping && <ComposerFileDropCue acceptsImages={acceptsImages} />}
       <div {...stylex.props(composerStyles.editorInset)}>
         <ComposerPersistenceNotice />
+        {contextControl}
         <ComposerAttachments parts={before} {...attachmentActions} />
         {draftLoading ? (
           <SkeletonText label={t("common.loading")} />

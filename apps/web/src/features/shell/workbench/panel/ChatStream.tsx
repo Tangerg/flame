@@ -20,9 +20,10 @@ import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 import { CwdMissingBanner } from "@/features/shell/workbench/panel/CwdMissingBanner";
 import { MessageStream } from "@/features/shell/workbench/panel/MessageStream";
 import { SessionProblemBanner } from "@/features/shell/workbench/panel/SessionProblemBanner";
-import { EmptyChatHeading } from "@/features/shell/workbench/panel/FolderSelector";
+import { ComposerFolderPicker } from "@/features/shell/workbench/panel/FolderSelector";
 import { pendingQuestionRequest } from "@/features/chat/public/message/rendering";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
+import { useT } from "@/lib/i18n/index";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { useContentVisible } from "@/ui/index";
 import { useAgentShellElement } from "@/ui/agent/index";
@@ -113,6 +114,7 @@ const ChatBanners = memo(function ChatBanners({ sessionId }: { sessionId: string
 });
 
 export function ChatStream() {
+  const t = useT();
   const sessionId = useActiveSessionId();
   const rows = useActiveConversationRows();
 
@@ -244,7 +246,7 @@ export function ChatStream() {
                   {...stylex.props(cst.companion)}
                 />
                 <h2 {...stylex.props(cst.heading, typeStep.displayMd)}>
-                  <EmptyChatHeading />
+                  {t("welcome.title")}
                 </h2>
               </div>
             </div>
@@ -262,7 +264,10 @@ export function ChatStream() {
                 request={pendingQuestion}
               />
             )}
-            <ComposerSurface footerRef={setComposerFooter} />
+            <ComposerSurface
+              contextControl={!started && <ComposerFolderPicker />}
+              footerRef={setComposerFooter}
+            />
           </FloatingComposer>
           {!started && (
             <div ref={emptyFooterRef} {...stylex.props(rc.box, rc.gutter, cst.hideWhenEmpty)}>

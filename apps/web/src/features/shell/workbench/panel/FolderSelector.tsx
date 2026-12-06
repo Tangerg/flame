@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactNode } from "react";
 import { basename } from "@/lib/path";
-import { Trans, useT } from "@/lib/i18n/index";
+import { useT } from "@/lib/i18n/index";
 import {
   resolvedWorkspaceCwd,
   useActiveSessionId,
@@ -15,7 +14,6 @@ import {
 import { DropdownMenu } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { Button, vocab } from "@flame/ui";
-import { AgentComposerTopTraySurface } from "@/ui/agent/index";
 import { space } from "@flame/ui/tokens.stylex";
 interface FolderMenuContentProps {
   folders: readonly WorkspaceFolderSummary[] | undefined;
@@ -24,28 +22,16 @@ interface FolderMenuContentProps {
   canCreate: boolean;
   onSelect: (cwd: string) => void;
   onAdd: () => void;
-  align: "start" | "center";
 }
 
 const pl = stylex.create({
   menu: { width: "min(320px, calc(100vw - 32px))" },
-  tray: { display: "flex", minWidth: 0, alignItems: "center" },
-  traySurface: {
-    position: "relative",
-    top: space.s1,
-    zIndex: 0,
-    marginInline: space.s3,
-    marginBottom: "-18px",
-    width: "calc(100% - 24px)",
-    backgroundColor: "var(--app-composer-folder-tray-surface)",
-    paddingInline: space.s1_5,
-    paddingTop: space.s1_5,
-    paddingBottom: "27px",
-    backdropFilter: "none",
-    WebkitBackdropFilter: "none",
+  trigger: {
+    alignSelf: "flex-start",
+    flexShrink: 0,
+    maxWidth: "min(100%, 20rem)",
+    marginBlockEnd: space.s2,
   },
-  chooseLabel: { maxWidth: "240px" },
-  full: { maxWidth: "100%" },
 });
 
 function FolderMenuContent({
@@ -55,13 +41,12 @@ function FolderMenuContent({
   canCreate,
   onSelect,
   onAdd,
-  align,
 }: FolderMenuContentProps) {
   const t = useT();
   return (
     <DropdownMenu.Content
       side="top"
-      align={align}
+      align="start"
       sideOffset={8}
       className={stylex.props(pl.menu).className}
     >
@@ -102,96 +87,46 @@ function FolderMenuContent({
   );
 }
 
-export function ComposerFolderTray() {
+export function ComposerFolderPicker() {
   const t = useT();
-  const activeSessionId = useActiveSessionId();
+  const sessionId = useActiveSessionId();
+  const activeCwd = resolvedWorkspaceCwd(useActiveSessionWorkspace());
   const folders = useWorkspaceFolders();
   const actions = useWorkIndexActions();
-  if (activeSessionId) return null;
+  if (sessionId && !activeCwd) return null;
 
+  const folderName = activeCwd
+    ? (folders.data?.find((folder) => folder.id === activeCwd)?.name ?? basename(activeCwd))
+    : undefined;
   const opensDirectory = folders.isSuccess && folders.data.length === 0;
   const trigger = (
     <Button
       type="button"
       size="sm"
-      variant="ghost"
+      variant="soft"
       press="none"
       disabled={!actions.canCreateSessionInFolder}
+      aria-label={folderName ? t("composer.folder.change", { folder: folderName }) : undefined}
       aria-haspopup={opensDirectory ? "dialog" : undefined}
       onClick={opensDirectory ? actions.chooseSessionFolder : undefined}
-      className={stylex.props(vocab.min).className}
+      className={stylex.props(pl.trigger, vocab.min).className}
+      title={activeCwd}
     >
       <Icon name="folder" size="sm" className={stylex.props(vocab.hold).className} />
-      <span {...stylex.props(pl.chooseLabel, vocab.truncate)}>{t("composer.folder.choose")}</span>
+      <span dir="auto" {...stylex.props(vocab.truncate)}>
+        {folderName ?? t("composer.folder.choose")}
+      </span>
+      {!opensDirectory && (
+        <Icon name="chevron-down" size="xs" className={stylex.props(vocab.hold, vocab.muted).className} />
+      )}
     </Button>
   );
 
-  return (
-    <AgentComposerTopTraySurface
-      data-tray="attached"
-      className={stylex.props(pl.traySurface).className}
-    >
-      <div data-slot="folder-selector-tray" {...stylex.props(pl.tray)}>
-        {opensDirectory ? (
-          trigger
-        ) : (
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger disabled={!actions.canCreateSessionInFolder} render={trigger} />
-            <FolderMenuContent
-              folders={folders.data}
-              activeCwd={undefined}
-              loading={folders.isPending}
-              canCreate={actions.canCreateSessionInFolder}
-              onSelect={actions.startSessionInFolder}
-              onAdd={actions.chooseSessionFolder}
-              align="start"
-            />
-          </DropdownMenu.Root>
-        )}
-      </div>
-    </AgentComposerTopTraySurface>
-  );
-}
-
-function FolderNameTrigger({ folderName, children }: { folderName: string; children?: ReactNode }) {
-  const t = useT();
-  return (
-    <DropdownMenu.Trigger
-      render={
-        <Button
-          type="button"
-          variant="link"
-          aria-label={t("composer.folder.change", { folder: folderName })}
-          className={stylex.props(pl.full).className}
-        >
-          {children}
-        </Button>
-      }
-    />
-  );
-}
-
-export function EmptyChatHeading() {
-  const t = useT();
-  const actions = useWorkIndexActions();
-  const activeSessionId = useActiveSessionId();
-  const activeCwd = resolvedWorkspaceCwd(useActiveSessionWorkspace());
-  const folders = useWorkspaceFolders();
-
-  if (!activeSessionId || !activeCwd) {
-    return <>{t("welcome.title")}</>;
-  }
-
-  const folderName =
-    folders.data?.find((folder) => folder.id === activeCwd)?.name ?? basename(activeCwd);
+  if (opensDirectory) return trigger;
 
   return (
     <DropdownMenu.Root>
-      <Trans
-        i18nKey="welcome.folderTitle"
-        values={{ folder: folderName }}
-        components={{ folderSelect: <FolderNameTrigger folderName={folderName} /> }}
-      />
+      <DropdownMenu.Trigger disabled={!actions.canCreateSessionInFolder} render={trigger} />
       <FolderMenuContent
         folders={folders.data}
         activeCwd={activeCwd}
@@ -199,7 +134,6 @@ export function EmptyChatHeading() {
         canCreate={actions.canCreateSessionInFolder}
         onSelect={actions.startSessionInFolder}
         onAdd={actions.chooseSessionFolder}
-        align="center"
       />
     </DropdownMenu.Root>
   );

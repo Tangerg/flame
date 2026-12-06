@@ -316,7 +316,6 @@
   "dataView.error.title": "Échec du chargement",
   "dataView.error.sub": "Le Runtime n’a pas répondu à cette requête. Vérifiez la connexion.",
   "welcome.title": "Que souhaitez-vous faire ?",
-  "welcome.folderTitle": "Que souhaitez-vous faire dans <folderSelect>{{folder}}</folderSelect> ?",
   "composer.folder.choose": "Choisir un dossier",
   "composer.folder.change": "Changer de dossier : {{folder}}",
   "composer.folder.add": "Ajouter un dossier…",

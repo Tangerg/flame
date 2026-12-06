@@ -8,10 +8,7 @@ export {
 } from "@/ui/agent/activity-disclosure";
 export { AgentComposerChip } from "@/ui/agent/composer-chip";
 export { AgentComposerFooter, AgentComposerSurface } from "@/ui/agent/composer-surface";
-export {
-  AgentComposerTopTraySurface,
-  AgentComposerTray,
-} from "@/ui/agent/composer-top-tray-surface";
+export { AgentComposerTray } from "@/ui/agent/composer-top-tray-surface";
 export { AgentContentCard } from "@/ui/agent/content-card";
 export { AgentDockCatalog } from "@/ui/agent/dock-catalog";
 export {

@@ -13,7 +13,6 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { COMMAND } from "@/features/command/public/commands";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { WORKSPACE_SETTINGS_VIEW, openWorkspaceView } from "@/features/workspace/public/navigation";
-import { ComposerFolderTray } from "@/features/shell/workbench/panel/FolderSelector";
 function WorkbenchChat({ panel }: { panel: RefObject<ChatPanelHandle | null> }) {
   useWarmMarkdownRenderer();
   useReconcilePersistedAgentSessions();
@@ -36,11 +35,6 @@ export const workbenchChat = definePlugin({
       id: "chat",
       order: 0,
       component: InstalledWorkbenchChat,
-    });
-    contributeLayout(ctx.contributions, "composer.overlay.top", {
-      id: "folder",
-      order: -10,
-      component: ComposerFolderTray,
     });
     ctx.contributions.add(COMMAND, {
       id: "composer.focus",

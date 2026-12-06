@@ -309,7 +309,6 @@
   "dataView.error.title": "Laden fehlgeschlagen",
   "dataView.error.sub": "Die Runtime hat auf diese Anfrage nicht geantwortet. Prüfe die Verbindung.",
   "welcome.title": "Was möchtest du tun?",
-  "welcome.folderTitle": "Was möchtest du in <folderSelect>{{folder}}</folderSelect> tun?",
   "composer.folder.choose": "Ordner auswählen",
   "composer.folder.change": "Ordner wechseln: {{folder}}",
   "composer.folder.add": "Ordner hinzufügen…",

@@ -316,7 +316,6 @@
   "dataView.error.title": "No se pudo cargar",
   "dataView.error.sub": "El Runtime no respondió a esta petición. Comprueba la conexión.",
   "welcome.title": "¿Qué te gustaría hacer?",
-  "welcome.folderTitle": "¿Qué te gustaría hacer en <folderSelect>{{folder}}</folderSelect>?",
   "composer.folder.choose": "Elegir carpeta",
   "composer.folder.change": "Cambiar carpeta: {{folder}}",
   "composer.folder.add": "Añadir carpeta…",

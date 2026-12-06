@@ -302,7 +302,6 @@
   "dataView.error.title": "読み込めませんでした",
   "dataView.error.sub": "Runtime がこのリクエストに応答しませんでした。接続を確認してください。",
   "welcome.title": "何をしたいですか？",
-  "welcome.folderTitle": "<folderSelect>{{folder}}</folderSelect> で何をしたいですか？",
   "composer.folder.choose": "フォルダーを選択",
   "composer.folder.change": "フォルダーを変更：{{folder}}",
   "composer.folder.add": "フォルダーを追加…",

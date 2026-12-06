@@ -526,6 +526,11 @@ subagent's detail keeps that identity pinned above a region named after it. A
 delegated Run carries no user input of its own: its instructions are the
 delegation's arguments, so every user bubble is something the person wrote.
 
+An empty conversation keeps its welcome heading separate from controls. The
+Composer shows its folder above the editor, using the same control to choose an
+initial folder or start a Session in another one. The current folder stays
+marked in the picker and a draft without a Session follows its first folder.
+
 A new Session with a folder may offer up to two starters beneath the Composer:
 slash commands whose owners mark them usable with no prior conversation, such as
 `/goal` while a goal provider is selected and `/explain` from the coding prompts.

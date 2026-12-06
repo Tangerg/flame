@@ -331,7 +331,6 @@ export const en = {
   "dataView.error.title": "Couldn’t load",
   "dataView.error.sub": "The Runtime didn’t answer this request. Check the connection.",
   "welcome.title": "What would you like to do?",
-  "welcome.folderTitle": "What would you like to do in <folderSelect>{{folder}}</folderSelect>?",
   "composer.folder.choose": "Choose folder",
   "composer.folder.change": "Change folder: {{folder}}",
   "composer.folder.add": "Add folder…",
