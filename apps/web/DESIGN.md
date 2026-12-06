@@ -365,6 +365,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   Clipped session and project titles show the full title on hover or keyboard focus.
 - An empty Project or Folder section offers its first action in the heading.
   A populated section uses the compact add button above its rows.
+- Choosing a working folder keeps the current surface visible until the Session
+  is created. The folder dialog offers native browsing when Runtime shares the
+  desktop filesystem. When browsing is unavailable, it shows the Runtime address.
 - **Collapsed** (`⌘B`) slides the drawer fully off-canvas under the islands — there
   is no icon rail. The islands keep their gap to the window edge, and the top-row
   header widens its leading inset to clear the macOS traffic lights.

@@ -3,7 +3,7 @@ import { useRuntime } from "@/features/connection/public/runtime";
 import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
 import * as stylex from "@stylexjs/stylex";
 import { ScrollRegion } from "@flame/ui";
-import { color, face, space, type, weight } from "@flame/ui/tokens.stylex";
+import { face, type } from "@flame/ui/tokens.stylex";
 
 import { useT } from "@/lib/i18n/index";
 import { InputDialog } from "@/ui/index";
@@ -12,13 +12,10 @@ import { focusComposer } from "@/features/composer/public/focus";
 import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 
 const styles = stylex.create({
-  title: { display: "grid", gap: space.s0_5, minWidth: 0 },
   endpoint: {
-    minWidth: 0,
+    display: "block",
     maxHeight: "3lh",
     paddingBlock: 0,
-    color: color.fgMuted,
-    fontWeight: weight.regular,
     overflowWrap: "anywhere",
     textWrap: "wrap",
     userSelect: "text",
@@ -70,22 +67,23 @@ export function WorkingDirectoryDialog() {
   };
   return (
     <InputDialog
-      title={
-        // The explicit space keeps the accessible name readable; the grid ignores it visually.
-        <span {...stylex.props(styles.title)}>
-          <span>{t("session.directory.title")}</span>{" "}
+      title={t("session.directory.title")}
+      description={
+        !selection.canBrowse && (
           <ScrollRegion
             as="span"
+            dir="ltr"
             label={selection.endpoint}
             styles={[styles.endpoint, type.uiSm, face.mono]}
           >
             {selection.endpoint}
           </ScrollRegion>
-        </span>
+        )
       }
       label={t("session.directory.path")}
       value={selection.path}
       busy={selection.busy}
+      dismissible={!selection.busy}
       error={selection.error}
       onChange={(path) => directoryAccess.update(selection, { path, error: null })}
       onConfirm={() => void submit()}

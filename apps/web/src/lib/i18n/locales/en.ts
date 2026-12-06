@@ -773,8 +773,8 @@ export const en = {
   "rpcError.plugin_unavailable":
     "That plugin release failed verification — reinstall or update the plugin.",
   "session.error.create": "Couldn’t create the session. Try again.",
-  "session.directory.title": "New session",
-  "session.directory.path": "Runtime workspace directory",
+  "session.directory.title": "Choose folder",
+  "session.directory.path": "Folder path",
   "session.directory.create": "Create session",
   "session.directory.browse": "Browse this computer…",
   "session.error.chooseWorkingDirectory":

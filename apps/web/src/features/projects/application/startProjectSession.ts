@@ -7,8 +7,6 @@ import {
 import { focusComposer } from "@/features/composer/public/focus";
 import { useComposer } from "@/features/composer/public/composer";
 import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
-import { useWorkspace } from "@/features/workspace/public/workspace";
-import { selectWorkspaceChat } from "@/features/workspace/public/navigation";
 
 const EMPTY_SESSIONS: AgentSessionSummary[] = [];
 
@@ -19,10 +17,8 @@ export function useStartProjectSession(): (projectId: string) => void {
   const create = useCreateSession();
   const composer = useComposer();
   const directory = useWorkingDirectory();
-  const workspace = useWorkspace();
   return useCallback(
     (projectId) => {
-      selectWorkspaceChat(workspace);
       const latest = sessions
         .filter((session) => session.projectId === projectId)
         .reduce<AgentSessionSummary | undefined>(
@@ -41,6 +37,6 @@ export function useStartProjectSession(): (projectId: string) => void {
         if (sessionId) focusComposer(composer);
       });
     },
-    [composer, create, directory, sessions, workspace],
+    [composer, create, directory, sessions],
   );
 }

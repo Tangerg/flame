@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, type ComponentProps, type ReactNode } f
 import { Button, FormField, ModalDialog, TextField, SystemMessage } from "@flame/ui";
 interface InputDialogProps {
   title: ReactNode;
+  description?: ReactNode;
   label: string;
   value: string;
   busy: boolean;
@@ -27,6 +28,7 @@ export function InputDialog(props: InputDialogProps) {
     <ModalDialog
       open
       title={props.title}
+      description={props.description}
       dismissible={props.dismissible}
       initialFocus={field}
       finalFocus={props.finalFocus}
