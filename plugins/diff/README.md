@@ -58,8 +58,10 @@ Clear action. An empty accepted read presents either the comparison's
 empty state or the read-limit message according to its truncation flag.
 In the reader, the filename, line totals, file navigation and patch actions
 share a persistent toolbar above the Diff body viewport in Dock and full-width
-presentations. The toolbar groups wrap at narrower widths and the filename
-truncates in place. Comparison details starts the scrolling reader with the
+presentations. The file overview uses the page measure. The reader and its
+toolbar use the available pane width with the shared gutters in both layouts.
+The toolbar groups wrap at narrower widths and the filename truncates in
+place. Comparison details starts the scrolling reader with the
 accepted scope, full paths and baseline. The same viewport owns the file
 overview and the reader's vertical movement, while Pierre owns horizontal
 panning within a file.

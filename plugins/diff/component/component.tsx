@@ -217,6 +217,7 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
       bodyViewportRef={bodyViewport}
       bodyScrollKey={bodyScrollKey}
       label={t("panel.title")}
+      style={showingReader ? { maxWidth: "none" } : undefined}
       onFocusCapture={(event) => {
         lastFocus.current = event.target;
       }}
