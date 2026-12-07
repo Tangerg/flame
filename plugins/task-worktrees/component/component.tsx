@@ -15,18 +15,20 @@ import {
 } from "@flame/component-sdk";
 import {
   Button,
+  Disclosure,
   FormActions,
   FormField,
   isImeKey,
   Metadata,
   Panel,
-  PanelSection,
   PanelTitle,
   RecordBody,
   RecordGroup,
+  Select,
   TextArea,
   TextField,
 } from "@flame/ui";
+import { workspaceLabels } from "@flame/ui/workspace-labels";
 import {
   isErrorType,
   type TaskWorktree,
@@ -53,6 +55,8 @@ type Preview =
 
 type Opening = { phase: "opening" } | { phase: "failed"; error: unknown };
 
+const ALL_WORKTREES = "";
+
 export function TaskWorktrees({ context, locale }: PluginComponentProps) {
   const { runtime, signal, track } = context;
   const worktrees = runtime.workspaces.tasks;
@@ -64,14 +68,39 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
   const [setup, setSetup] = useState("");
   const [catalog, setCatalog] = useContextState<{
     tasks?: TaskWorktree[];
+    checkoutRoot?: string;
+    checkoutError?: unknown;
     error?: unknown;
   }>(context);
+  const [sourceFilter, setSourceFilter] = useContextState<string>(context);
   const [previewState, setPreview] = useContextState<Preview>(context);
   const [opening, setOpening] = useContextState<Opening>(context);
   const previewTrigger = useRef<HTMLButtonElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const presenting = previewState !== undefined;
-  const location = source ?? context.workspace?.ref.path ?? "";
+  const workspacePath = context.workspace?.ref.path;
+  const location = source ?? workspacePath ?? "";
+  const tasks = catalog?.tasks;
+  const checkoutRoot = catalog?.checkoutRoot;
+  const currentSource = checkoutRoot
+    ? (tasks?.find((task) => task.workspace.path === checkoutRoot)?.source
+        .path ?? checkoutRoot)
+    : undefined;
+  const scope = sourceFilter ?? currentSource ?? ALL_WORKTREES;
+  const sources = new Set(tasks?.map((task) => task.source.path));
+  if (currentSource) sources.add(currentSource);
+  if (scope) sources.add(scope);
+  const scopeOptions = [
+    { value: ALL_WORKTREES, label: t("allWorktrees") },
+    ...Array.from(workspaceLabels([...sources].sort()), ([path, name]) => ({
+      value: path,
+      label: path === currentSource ? t("currentSource", { name }) : name,
+      title: path,
+    })),
+  ];
+  const visibleTasks = scope
+    ? tasks?.filter((task) => task.source.path === scope)
+    : tasks;
   const commandError =
     command.phase === "failed" || command.phase === "unconfirmed"
       ? command.error
@@ -98,15 +127,28 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
       const read = new AbortController();
       previousRead = read;
       const reading = AbortSignal.any([observing, read.signal]);
-      void track(() => worktrees.list(reading)).then(
-        ({ data }) => {
-          if (!reading.aborted) setCatalog({ tasks: data });
-        },
-        (error: unknown) => {
-          if (!reading.aborted)
-            setCatalog((previous) => ({ ...previous, error }));
-        },
-      );
+      void track(async () => {
+        const [listed, checkout] = await Promise.allSettled([
+          worktrees.list(reading),
+          workspacePath
+            ? runtime.workspace({ path: workspacePath }).checkout.get(reading)
+            : Promise.resolve(undefined),
+        ]);
+        if (reading.aborted) return;
+        if (listed.status === "rejected") throw listed.reason;
+        setCatalog((previous) => ({
+          tasks: listed.value.data,
+          checkoutRoot:
+            checkout.status === "fulfilled"
+              ? checkout.value?.checkout?.root
+              : previous?.checkoutRoot,
+          checkoutError:
+            checkout.status === "rejected" ? checkout.reason : undefined,
+        }));
+      }).catch((error: unknown) => {
+        if (!reading.aborted)
+          setCatalog((previous) => ({ ...previous, error }));
+      });
     };
     void track(() =>
       watchRuntimeTopics(
@@ -120,7 +162,7 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
         setCatalog((previous) => ({ ...previous, error }));
     });
     return () => stop.abort();
-  }, [runtime, worktrees, signal, track, setCatalog]);
+  }, [runtime, worktrees, workspacePath, signal, track, setCatalog]);
 
   const showPreview = async (task: TaskWorktree) => {
     commands.clearFailure();
@@ -237,8 +279,23 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
       {command.phase === "committed" && command.operation === "apply" && (
         <p role="status">{t("applied")}</p>
       )}
+      {command.phase === "committed" && command.operation === "create" && (
+        <p role="status">{t("created")}</p>
+      )}
       {recovery}
-      <PanelSection title={t("create")}>
+      <FormField label={t("scope")}>
+        <Select
+          label={t("scope")}
+          value={scope}
+          onValueChange={setSourceFilter}
+          options={scopeOptions}
+          disabled={tasks === undefined}
+        />
+      </FormField>
+      {catalog?.checkoutError !== undefined && (
+        <Metadata role="status">{t("checkoutScopeFailed")}</Metadata>
+      )}
+      <Disclosure title={t("create")} indicator="trailing">
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -283,59 +340,75 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
             </Button>
           </FormActions>
         </form>
-      </PanelSection>
-      <PanelSection title={t("title")}>
-        {catalog?.tasks?.map((task) => (
-          <RecordGroup key={task.id}>
-            <RecordBody>
-              <code className="break-all">{task.workspace.path}</code>
-            </RecordBody>
-            <Metadata>
-              <code>{task.base}</code>
-            </Metadata>
-            {task.setup && (
-              <details>
-                <summary>
-                  {t("setup")}
-                  {task.setup.exitCode === undefined
-                    ? ""
-                    : ` · ${task.setup.exitCode}`}
-                </summary>
-                <pre className="whitespace-pre-wrap break-all">
-                  {task.setup.command}
-                  {"\n"}
-                  {task.setup.output}
-                </pre>
-              </details>
-            )}
-            <FormActions label={t("title")}>
-              <Button
-                disabled={disabled || !task.available || !context.openSession}
-                onClick={() => void open(task)}
-              >
-                {t("open")}
-              </Button>
-              <Button
-                disabled={disabled || !task.available}
-                onClick={(event) => {
-                  previewTrigger.current = event.currentTarget;
-                  void showPreview(task);
-                }}
-              >
-                {t("preview")}
-              </Button>
-              <Button
-                disabled={disabled}
-                onClick={() =>
-                  void settle("release", () => commands.release(task.id))
-                }
-              >
-                {t("release")}
-              </Button>
-            </FormActions>
-          </RecordGroup>
-        ))}
-      </PanelSection>
+      </Disclosure>
+      {visibleTasks === undefined && catalog?.error === undefined && (
+        <Metadata role="status">{t("worktreesLoading")}</Metadata>
+      )}
+      {visibleTasks?.length === 0 && catalog?.error === undefined && (
+        <Metadata role="status">
+          {t(scope ? "emptySource" : "emptyRuntime")}
+        </Metadata>
+      )}
+      {visibleTasks?.map((task) => (
+        <RecordGroup key={task.id}>
+          <RecordBody>
+            <bdi dir="ltr">
+              <code>{task.workspace.path}</code>
+            </bdi>
+          </RecordBody>
+          <Metadata>
+            {t("sourceCheckout")}{" "}
+            <bdi dir="ltr">
+              <code style={{ overflowWrap: "anywhere" }}>
+                {task.source.path}
+              </code>
+            </bdi>
+          </Metadata>
+          <Metadata>
+            <code>{task.base}</code>
+          </Metadata>
+          {task.setup && (
+            <details>
+              <summary>
+                {t("setup")}
+                {task.setup.exitCode === undefined
+                  ? ""
+                  : ` · ${task.setup.exitCode}`}
+              </summary>
+              <pre className="whitespace-pre-wrap break-all">
+                {task.setup.command}
+                {"\n"}
+                {task.setup.output}
+              </pre>
+            </details>
+          )}
+          <FormActions label={t("title")}>
+            <Button
+              disabled={disabled || !task.available || !context.openSession}
+              onClick={() => void open(task)}
+            >
+              {t("open")}
+            </Button>
+            <Button
+              disabled={disabled || !task.available}
+              onClick={(event) => {
+                previewTrigger.current = event.currentTarget;
+                void showPreview(task);
+              }}
+            >
+              {t("preview")}
+            </Button>
+            <Button
+              disabled={disabled}
+              onClick={() =>
+                void settle("release", () => commands.release(task.id))
+              }
+            >
+              {t("release")}
+            </Button>
+          </FormActions>
+        </RecordGroup>
+      ))}
     </Panel>
   );
 

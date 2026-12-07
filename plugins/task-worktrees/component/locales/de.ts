@@ -1,4 +1,13 @@
 export const de: Record<string, string> = {
+  scope: "Worktree-Bereich",
+  allWorktrees: "Alle Worktrees in dieser Runtime",
+  currentSource: "Aktuelle Quelle · {{name}}",
+  sourceCheckout: "Quell-Checkout",
+  worktreesLoading: "Aufgaben-Worktrees werden gelesen…",
+  emptyRuntime: "In dieser Runtime gibt es keine Aufgaben-Worktrees.",
+  emptySource: "Aus dieser Quelle gibt es keine Aufgaben-Worktrees.",
+  checkoutScopeFailed: "Der aktuelle Checkout konnte nicht ermittelt werden.",
+  created: "Worktree erstellt.",
   title: "Aufgaben-Worktrees",
   create: "Worktree erstellen",
   base: "Basis-Branch oder Commit",

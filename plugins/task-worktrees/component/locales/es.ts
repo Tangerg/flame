@@ -1,4 +1,13 @@
 export const es: Record<string, string> = {
+  scope: "Ámbito de los árboles de trabajo",
+  allWorktrees: "Todos los árboles de trabajo de este Runtime",
+  currentSource: "Origen actual · {{name}}",
+  sourceCheckout: "Copia de origen",
+  worktreesLoading: "Cargando árboles de trabajo…",
+  emptyRuntime: "No hay árboles de trabajo de tareas en este Runtime.",
+  emptySource: "No hay árboles de trabajo de tareas de este origen.",
+  checkoutScopeFailed: "No se pudo identificar la copia de trabajo actual.",
+  created: "Árbol de trabajo creado.",
   title: "Árboles de trabajo de tareas",
   create: "Crear árbol de trabajo",
   base: "Rama o commit de base",

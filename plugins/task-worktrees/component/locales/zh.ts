@@ -1,4 +1,13 @@
 export const zh: Record<string, string> = {
+  scope: "查询范围",
+  allWorktrees: "此 Runtime 的全部工作树",
+  currentSource: "当前来源 · {{name}}",
+  sourceCheckout: "源检出目录",
+  worktreesLoading: "正在读取任务工作树…",
+  emptyRuntime: "此 Runtime 中没有任务工作树。",
+  emptySource: "该源目录下没有任务工作树。",
+  checkoutScopeFailed: "无法识别当前检出目录。",
+  created: "已创建工作树。",
   title: "任务工作树",
   create: "创建工作树",
   base: "基线分支或提交",

@@ -1,4 +1,13 @@
 export const ko: Record<string, string> = {
+  scope: "조회 범위",
+  allWorktrees: "이 Runtime의 모든 워크트리",
+  currentSource: "현재 소스 · {{name}}",
+  sourceCheckout: "소스 체크아웃",
+  worktreesLoading: "작업 워크트리를 불러오는 중…",
+  emptyRuntime: "이 Runtime에 작업 워크트리가 없습니다.",
+  emptySource: "이 소스에서 만든 작업 워크트리가 없습니다.",
+  checkoutScopeFailed: "현재 체크아웃을 확인할 수 없습니다.",
+  created: "워크트리를 만들었습니다.",
   title: "작업용 워크트리",
   create: "워크트리 만들기",
   base: "기준 브랜치 또는 커밋",

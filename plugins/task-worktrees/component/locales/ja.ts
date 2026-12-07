@@ -1,4 +1,13 @@
 export const ja: Record<string, string> = {
+  scope: "表示範囲",
+  allWorktrees: "この Runtime のすべての作業ツリー",
+  currentSource: "現在の作成元 · {{name}}",
+  sourceCheckout: "作成元のチェックアウト",
+  worktreesLoading: "タスクの作業ツリーを読み込み中…",
+  emptyRuntime: "この Runtime にタスクの作業ツリーはありません。",
+  emptySource: "この作成元にタスクの作業ツリーはありません。",
+  checkoutScopeFailed: "現在のチェックアウトを確認できませんでした。",
+  created: "作業ツリーを作成しました。",
   title: "タスクの作業ツリー",
   create: "作業ツリーを作成",
   base: "基準ブランチまたはコミット",

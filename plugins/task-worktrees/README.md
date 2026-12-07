@@ -4,6 +4,12 @@ The workspace dock presents worktree creation, handoff preview, staging in the
 original checkout and worktree release. Open a task to continue the newest
 session in its folder or start one there.
 
+The catalog defaults to the Runtime-resolved checkout, or to the recorded
+source when the session is inside a task worktree. The scope control can show
+every worktree in the Runtime or filter by its recorded source checkout.
+Creation keeps its own source field. Each row shows the task checkout and
+its source path.
+
 Handoff shows the task checkout, destination HEAD and the files in the accepted
 preview. Open a file in the shared unified or split reader. The file list identifies
 binary changes. Staging uses the preview's digest. A rejected stale
