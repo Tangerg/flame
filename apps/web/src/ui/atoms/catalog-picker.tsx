@@ -11,7 +11,7 @@ import {
 } from "react";
 import { MENU_SURFACE, SearchField } from "@flame/ui";
 import { clsx } from "clsx";
-import { color, layout, radius, space, surface, type, weight } from "@flame/ui/tokens.stylex";
+import { color, edge, layout, radius, space, surface, type, weight } from "@flame/ui/tokens.stylex";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { Icon } from "@/ui/icons/index";
 import { dress } from "@flame/ui/button";
@@ -24,7 +24,11 @@ const styles = stylex.create({
   content: { display: "flex", flex: 1, minHeight: 0, flexDirection: "column", gap: space.s1 },
   hideWhenEmpty: { display: { default: null, ":empty": "none" } },
   // The glyph shares the option rows' text inset, so search and rows read as one column.
-  searchBox: { flexShrink: 0, paddingInline: space.s2 },
+  searchBox: {
+    flexShrink: 0,
+    paddingInline: `calc(${space.s2} - ${edge.control})`,
+    borderRadius: `var(--catalog-search-radius, ${radius.field})`,
+  },
 
   row: { cursor: "default", userSelect: "none" },
   rowText: { minWidth: 0 },
@@ -35,7 +39,7 @@ const styles = stylex.create({
   mark: { color: color.accentText },
 
   popup: {
-    "--field-radius": radius.menu,
+    "--catalog-search-radius": radius.menu,
     display: "flex",
     maxWidth: "var(--available-width)",
     flexDirection: "column",

@@ -213,4 +213,5 @@ export const layout = stylex.defineVars({
   fieldGap: "var(--layout-field-gap)",
   controlGap: "var(--layout-control-gap)",
   menuInset: "var(--layout-menu-inset)",
+  segmentInset: "var(--layout-segment-inset)",
 });

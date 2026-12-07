@@ -462,7 +462,7 @@ export function ChatPanel({ ref }: Props) {
               value={WORKSPACE_SETTINGS_VIEW}
               role="presentation"
               data-focus-inset=""
-              className={clsx("agent-workspace-surface", stylex.props(sh.paneNarrow).className)}
+              className={stylex.props(sh.paneNarrow).className}
             >
               <SettingsWindowTitleSlot.Provider value={settingsTitleSlot}>
                 <PanelHost density="page">

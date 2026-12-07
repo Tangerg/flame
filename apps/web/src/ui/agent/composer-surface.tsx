@@ -28,9 +28,8 @@ const styles = stylex.create({
     flexShrink: 0,
     rowGap: space.s1_5,
     columnGap: { default: space.s1_5, "@container composer (width < 480px)": space.s1 },
-    paddingInlineEnd: "var(--composer-footer-end)",
-    paddingBottom: "var(--composer-footer)",
-    paddingInlineStart: "var(--composer-footer)",
+    paddingInline: "var(--composer-footer)",
+    paddingBlockEnd: "var(--composer-footer)",
   },
   controls: {
     display: "flex",

@@ -160,7 +160,6 @@
   --composer-editor-start: 12px;
   --composer-editor-end: 14px;
   --composer-footer: 6px;
-  --composer-footer-end: 8px;
 
   --dur-color-base: 100ms;
   --ease-state: cubic-bezier(0.4, 0, 0.2, 1);
@@ -799,8 +798,9 @@ body:has([data-slot="notification-toast"])
   background-image: var(--surface-texture, none);
 }
 
-/* The Settings panes supply their own fills, with the window floor behind them. */
-:root[data-layout="islands"] .agent-settings-layer > .agent-workspace-surface {
+/* The Settings detail pane owns its fill and corners. */
+:root[data-layout="islands"] .agent-settings-layer > .agent-context-dock {
+  margin-block-start: var(--island-inset);
   background: transparent;
 }
 

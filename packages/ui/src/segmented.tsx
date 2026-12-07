@@ -5,6 +5,7 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx as cn } from "clsx";
 import {
   color,
+  layout,
   motion,
   radius,
   space,
@@ -34,7 +35,7 @@ const styles = stylex.create({
     alignItems: "center",
     gap: space.s0_5,
     borderRadius: radius.segmented,
-    padding: space.s0_5,
+    padding: layout.segmentInset,
     backgroundColor: surface.sunken,
     boxShadow: "var(--shadow-well)",
   },
@@ -42,7 +43,7 @@ const styles = stylex.create({
     position: "relative",
     isolation: "isolate",
     // With the root padding the whole control is one md control tall, like a Select.
-    minHeight: `calc(max(var(--control-height-md), var(--control-target-min)) - 2 * ${space.s0_5})`,
+    minHeight: `calc(max(var(--control-height-md), var(--control-target-min)) - 2 * ${layout.segmentInset})`,
     borderRadius: radius.segment,
     borderWidth: 0,
     backgroundColor: "transparent",

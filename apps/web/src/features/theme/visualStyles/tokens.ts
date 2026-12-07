@@ -20,6 +20,7 @@ type VisualStyleTokenName =
   | "layout-field-gap"
   | "layout-control-gap"
   | "layout-menu-inset"
+  | "layout-segment-inset"
   | "field-background"
   | "field-border"
   | "field-shadow"
@@ -100,6 +101,7 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "layout-field-gap": "calc(var(--spacing) * 4)",
   "layout-control-gap": "calc(var(--spacing) * 2)",
   "layout-menu-inset": "calc(var(--spacing) * 1)",
+  "layout-segment-inset": "calc(var(--spacing) * 0.5)",
   "field-background": "var(--color-sunken)",
   "field-border": "transparent",
   "field-shadow": "none",
@@ -107,11 +109,13 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "menu-item-radius": "max(0px, calc(var(--floating-panel-radius) - var(--layout-menu-inset)))",
   "button-radius": "var(--shape-bubble)",
   "field-radius": "var(--shape-xl)",
-  "segmented-radius": "var(--shape-bubble)",
-  "segment-radius": "max(0px, calc(var(--segmented-radius) - var(--spacing) * 0.5))",
+  "segmented-radius":
+    "min(var(--shape-lg), calc(max(var(--control-height-md), var(--control-target-min)) / 2))",
+  "segment-radius": "max(0px, calc(var(--segmented-radius) - var(--layout-segment-inset)))",
   "surface-card-radius": "var(--shape-bubble)",
   "row-radius": "var(--shape-lg)",
-  "floating-panel-radius": "var(--shape-bubble)",
+  "floating-panel-radius":
+    "min(var(--shape-bubble), calc(var(--layout-menu-inset) + max(var(--menu-row-height), var(--control-target-min)) / 2))",
   "floating-tip-radius": "var(--shape-md)",
   "dock-tab-radius": "var(--shape-lg)",
 
