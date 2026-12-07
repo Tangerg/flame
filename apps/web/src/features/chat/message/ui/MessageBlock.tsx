@@ -301,8 +301,9 @@ function MessageBlockInner({
   const submittedMessage = terminalRun?.submittedMessage;
   const footer = (
     <>
-      {terminalRun && (
+      {terminalRun && msg.runId && (
         <RootRunOutcome
+          runId={msg.runId}
           outcome={terminalRun.outcome}
           onRestore={
             submittedMessage && canEditMessage(submittedMessage)

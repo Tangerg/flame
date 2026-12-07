@@ -681,6 +681,7 @@ export const en = {
   "agent.runOutcome.canceled": "Canceled",
   "agent.runOutcome.failed": "Request failed",
   "agent.runOutcome.ended": "Run ended",
+  "agent.runOutcome.sourceUnavailable": "Couldn’t find the details of this run in the conversation.",
   "agent.runOutcome.details": "Runtime details",
   "agent.runOutcome.restoreMessage": "Restore original message",
   "agent.steps_one": "{{count}} step",

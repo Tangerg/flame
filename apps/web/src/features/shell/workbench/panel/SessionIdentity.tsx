@@ -1,8 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ReactElement, type ReactNode, useRef } from "react";
+import { type ReactElement, useRef } from "react";
 import { type AgentSessionSummary } from "@/features/agent/public/session";
 import { SessionActionsMenu } from "@/features/navigation/public/SessionActionsMenu";
-import { SessionEnvironment } from "@/features/shell/workbench/panel/SessionEnvironment";
 import { Tooltip, useClampedText } from "@flame/ui";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 const si = stylex.create({
@@ -10,39 +9,13 @@ const si = stylex.create({
     display: "flex",
     flex: 1,
     minWidth: 0,
-    "--session-context-max": {
-      default: "min(36%, 20rem)",
-      "@container conversation (width < 740px)": "min(20%, 6.5rem)",
-    },
-    flexDirection: { default: "row", "@container conversation (max-width: 640px)": "column" },
-    alignItems: { default: "center", "@container conversation (max-width: 640px)": "stretch" },
-    gap: { default: space.s3, "@container conversation (max-width: 640px)": 0 },
-  },
-  identity: {
-    display: "flex",
-    minWidth: 0,
-    // Reserve the context area while idle so a run cannot move the title's menu.
-    maxWidth: {
-      default: `min(36rem, calc(100% - var(--session-context-max) - ${space.s3}))`,
-      "@container conversation (max-width: 640px)": "100%",
-    },
     alignItems: "center",
     gap: space.s2,
-  },
-  context: {
-    display: { default: "flex", ":empty": "none" },
-    alignItems: "center",
-    gap: space.s3,
-    minWidth: 0,
-    maxWidth: {
-      default: "var(--session-context-max)",
-      "@container conversation (max-width: 640px)": "100%",
-    },
-    marginInlineStart: { default: "auto", "@container conversation (max-width: 640px)": 0 },
   },
   title: {
     margin: 0,
     minWidth: 0,
+    maxWidth: "36rem",
     display: { default: "block", "@container conversation (max-width: 480px)": "-webkit-box" },
     WebkitBoxOrient: "vertical",
     WebkitLineClamp: { default: null, "@container conversation (max-width: 480px)": 2 },
@@ -58,25 +31,13 @@ const si = stylex.create({
 interface Props {
   session?: AgentSessionSummary;
   title: string;
-  detail?: ReactNode;
 }
 
-export function SessionIdentity({ session, title, detail }: Props): ReactElement {
+export function SessionIdentity({ session, title }: Props): ReactElement {
   const header = (more?: ReactElement) => (
     <div {...stylex.props(si.header)}>
-      <div {...stylex.props(si.identity)}>
-        <SessionHeading title={title} />
-        {more}
-      </div>
-      <div {...stylex.props(si.context)}>
-        {detail}
-        {session?.workspace.path && (
-          <SessionEnvironment
-            path={session.workspace.path}
-            available={session.workspace.availability === "available"}
-          />
-        )}
-      </div>
+      <SessionHeading title={title} />
+      {more}
     </div>
   );
 

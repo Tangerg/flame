@@ -759,7 +759,7 @@ body:has([data-slot="notification-toast"])
   display: none;
 }
 
-@container conversation (max-width: 480px) {
+@container conversation (max-width: 640px) {
   .agent-conversation-header {
     height: auto;
     min-height: var(--surface-header-height);

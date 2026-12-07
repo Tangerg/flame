@@ -458,13 +458,12 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 
 ### Chat measure
 
-- The conversation toolbar leads with the session title and its actions.
-  A trailing area reserves space for run status and the current workspace.
-  The title menu presents compact copy commands. The folder label and the
-  working-directory copy command reveal the full path in a tooltip. The
-  copy command keeps it reachable when the folder label hides below 740px.
-  At 640px or less, run status can sit below the title. At 480px or less,
-  the title can use two lines and worktree actions take their own row.
+- The conversation toolbar leads with the session title and its menu. Run
+  status, workspace, overview and review share a trailing row with a common
+  centerline. Status names describe the latest run. A pending run opens the
+  overview, and a run with outcome details jumps to its transcript entry.
+  The folder label hides below 740px; the folder button still opens the full
+  path. At 640px or less the trailing controls sit below the title.
 - Message stream + composer both cap at **`--content-max`**, centered between the
   rails, with a `--reading-gutter` inset.
 - Paragraphs, lists and quotations cap their reading measure at `65ch` within

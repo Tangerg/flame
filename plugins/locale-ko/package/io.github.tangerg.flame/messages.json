@@ -607,6 +607,7 @@
   "agent.runOutcome.canceled": "취소됨",
   "agent.runOutcome.failed": "요청 실패",
   "agent.runOutcome.ended": "실행 종료",
+  "agent.runOutcome.sourceUnavailable": "대화에서 이 실행의 세부 정보를 찾을 수 없습니다.",
   "agent.runOutcome.details": "런타임 세부 정보",
   "agent.runOutcome.restoreMessage": "원래 메시지 복원",
   "agent.steps_other": "{{count}}단계",

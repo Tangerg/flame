@@ -17,20 +17,18 @@ export interface TranscriptReader {
   readonly atEnd: boolean;
 }
 
-export interface TranscriptInterruptReveal {
-  sessionId: string;
-  messageId: string;
-  itemId: string;
-  origin: Element | null;
-}
+type TranscriptReveal = { sessionId: string } & (
+  | { kind: "interrupt"; messageId: string; itemId: string; origin: Element | null }
+  | { kind: "runOutcome"; runId: string }
+);
 
 const TranscriptReaderContext = createContext<{
   reader: TranscriptReader | null;
   publish: Dispatch<SetStateAction<TranscriptReader | null>>;
   complete: boolean;
   requestComplete(): () => void;
-  interruptReveal: TranscriptInterruptReveal | null;
-  setInterruptReveal: Dispatch<SetStateAction<TranscriptInterruptReveal | null>>;
+  reveal: TranscriptReveal | null;
+  setReveal: Dispatch<SetStateAction<TranscriptReveal | null>>;
 } | null>(null);
 
 export function TranscriptReaderProvider({
@@ -38,10 +36,10 @@ export function TranscriptReaderProvider({
   children,
 }: PropsWithChildren<{ sessionId: string }>) {
   const [published, publish] = useState<TranscriptReader | null>(null);
-  const [interruptReveal, setInterruptReveal] = useState<TranscriptInterruptReveal | null>(null);
+  const [reveal, setReveal] = useState<TranscriptReveal | null>(null);
   const [requests, setRequests] = useState<ReadonlyMap<symbol, string>>(() => new Map());
   useLayoutEffect(() => {
-    setInterruptReveal((current) => (current?.sessionId === sessionId ? current : null));
+    setReveal((current) => (current?.sessionId === sessionId ? current : null));
   }, [sessionId]);
   const reader = published?.sessionId === sessionId ? published : null;
   const complete = [...requests.values()].includes(sessionId);
@@ -61,10 +59,10 @@ export function TranscriptReaderProvider({
       publish,
       complete,
       requestComplete,
-      interruptReveal: interruptReveal?.sessionId === sessionId ? interruptReveal : null,
-      setInterruptReveal,
+      reveal: reveal?.sessionId === sessionId ? reveal : null,
+      setReveal,
     }),
-    [reader, complete, requestComplete, interruptReveal, sessionId],
+    [reader, complete, requestComplete, reveal, sessionId],
   );
   return <TranscriptReaderContext value={value}>{children}</TranscriptReaderContext>;
 }
@@ -91,7 +89,7 @@ export function useRequestCompleteTranscript() {
   return useContext(TranscriptReaderContext)?.requestComplete;
 }
 
-export function useTranscriptInterruptReveal() {
+export function useTranscriptReveal() {
   const context = useContext(TranscriptReaderContext);
-  return [context?.interruptReveal, context?.setInterruptReveal] as const;
+  return [context?.reveal, context?.setReveal] as const;
 }

@@ -618,6 +618,7 @@
   "agent.runOutcome.canceled": "Abgebrochen",
   "agent.runOutcome.failed": "Anfrage fehlgeschlagen",
   "agent.runOutcome.ended": "Lauf beendet",
+  "agent.runOutcome.sourceUnavailable": "Die Details dieses Laufs wurden in der Unterhaltung nicht gefunden.",
   "agent.runOutcome.details": "Runtime-Details",
   "agent.runOutcome.restoreMessage": "Ursprüngliche Nachricht wiederherstellen",
   "agent.steps_one": "{{count}} Schritt",

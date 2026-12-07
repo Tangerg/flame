@@ -14,7 +14,7 @@ import { usePanelHostDensity } from "@flame/ui/panel";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { fmtTokens } from "@/lib/format";
-import { useTranscriptInterruptReveal } from "@/ui/agent/transcript-reader";
+import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { useActiveSession, useActiveSessionId } from "@/features/agent/public/session";
 import {
   useActiveConversationRows,
@@ -91,7 +91,7 @@ export function TaskOverview() {
   const diffViews = useWorkspaceViews().filter((view) => view.material === "diff");
   const changedFiles = useChangedFiles();
   const diff = diffViews.length === 1 && changedFiles?.length ? diffViews[0] : undefined;
-  const [, setInterruptReveal] = useTranscriptInterruptReveal();
+  const [, setReveal] = useTranscriptReveal();
   const fullPane = usePanelHostDensity() === "page";
   const resolveRenderer = useStandaloneToolResult();
   const evidence = useMemo(() => taskOverviewEvidence(rows), [rows]);
@@ -131,7 +131,8 @@ export function TaskOverview() {
                     openWorkspaceSubagentRun(workspace, runId, currentTarget);
                     return;
                   }
-                  setInterruptReveal?.({
+                  setReveal?.({
+                    kind: "interrupt",
                     sessionId: session.id,
                     itemId,
                     messageId,

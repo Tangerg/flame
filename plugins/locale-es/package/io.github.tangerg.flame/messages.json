@@ -629,6 +629,7 @@
   "agent.runOutcome.canceled": "Cancelado",
   "agent.runOutcome.failed": "No se completó la solicitud",
   "agent.runOutcome.ended": "Ejecución finalizada",
+  "agent.runOutcome.sourceUnavailable": "No se encontraron los detalles de esta ejecución en la conversación.",
   "agent.runOutcome.details": "Detalles del entorno de ejecución",
   "agent.runOutcome.restoreMessage": "Restaurar el mensaje original",
   "agent.steps_one": "{{count}} paso",

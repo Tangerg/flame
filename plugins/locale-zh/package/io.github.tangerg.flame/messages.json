@@ -647,6 +647,7 @@
   "agent.runOutcome.canceled": "已取消",
   "agent.runOutcome.failed": "请求失败",
   "agent.runOutcome.ended": "运行已结束",
+  "agent.runOutcome.sourceUnavailable": "无法在对话中定位这次运行的详情。",
   "agent.runOutcome.details": "运行时详情",
   "agent.runOutcome.restoreMessage": "恢复原消息",
   "agent.steps_other": "{{count}} 步",

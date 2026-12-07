@@ -32,21 +32,32 @@ const ro = stylex.create({
 });
 
 export function RootRunOutcome({
+  runId,
   outcome,
   onRestore,
 }: {
+  runId: string;
   outcome: AgentRunOutcome;
   onRestore?: (origin: HTMLElement) => void;
 }) {
   const t = useT();
   const reasonId = useId();
   const unconfirmed = outcome.type === "lost";
+  const canceled = outcome.type === "canceled";
   const failure = isAgentRunFailure(outcome)
     ? describeSessionProblem(t, runFailureProblem(outcome))
     : null;
 
   return (
-    <div data-slot="run-outcome" {...stylex.props(ro.frame)}>
+    <div
+      data-slot="run-outcome"
+      data-run-id={runId}
+      role="group"
+      tabIndex={-1}
+      aria-labelledby={failure || canceled ? reasonId : undefined}
+      aria-label={failure || canceled ? undefined : t("agent.unresolved.summary")}
+      {...stylex.props(ro.frame)}
+    >
       {failure && (
         <div {...stylex.props(ro.line, ro.failure, typeStep.uiSm)}>
           <span
@@ -81,12 +92,12 @@ export function RootRunOutcome({
           </div>
         </div>
       )}
-      {outcome.type === "canceled" && (
+      {canceled && (
         <div {...stylex.props(ro.line, typeStep.uiSm)}>
           <span {...stylex.props(vocab.hold, vocab.firstLine)}>
             <Icon name="stop" size="xs" />
           </span>
-          <span {...stylex.props(ro.text)}>
+          <span id={reasonId} {...stylex.props(ro.text)}>
             <span>{t("agent.runOutcome.canceled")}</span>
             {outcome.detail && <span>{` · ${outcome.detail}`}</span>}
           </span>

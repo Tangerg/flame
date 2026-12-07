@@ -27,8 +27,9 @@ import { ComposerContextPicker } from "@/features/shell/workbench/panel/Composer
 import {
   pendingQuestionRequest,
   revealTranscriptInterrupt,
+  revealTranscriptRunOutcome,
 } from "@/features/chat/public/message/rendering";
-import { useTranscriptInterruptReveal, useTranscriptReader } from "@/ui/agent/transcript-reader";
+import { useTranscriptReveal, useTranscriptReader } from "@/ui/agent/transcript-reader";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
@@ -157,32 +158,47 @@ export function ChatStream() {
   const visible = useContentVisible();
   const shell = useAgentShellElement();
   const { messages } = useNotifications();
-  const [interruptReveal, setInterruptReveal] = useTranscriptInterruptReveal();
+  const [reveal, setReveal] = useTranscriptReveal();
   const list = useTranscriptReader()?.list;
   const composerQuestionId = pendingQuestion?.itemId;
+  const outcomeMessageId =
+    reveal?.kind === "runOutcome"
+      ? rows.findLast((row) => row.terminalRun && row.message.runId === reveal.runId)?.message.id
+      : undefined;
 
   useEffect(() => {
-    if (!visible || !interruptReveal || !setInterruptReveal) return;
-    const { messageId, itemId, origin } = interruptReveal;
-    const complete = () =>
-      setInterruptReveal((current) => (current === interruptReveal ? null : current));
-    if (itemId === composerQuestionId && composerQuestion.current) {
-      composerQuestion.current.open(origin);
+    if (!visible || !reveal || !setReveal) return;
+    const complete = () => setReveal((current) => (current === reveal ? null : current));
+    if (
+      reveal.kind === "interrupt" &&
+      reveal.itemId === composerQuestionId &&
+      composerQuestion.current
+    ) {
+      composerQuestion.current.open(reveal.origin);
       complete();
       return;
     }
     if (!list) return;
     const attempt = new AbortController();
+    const unavailable = t(
+      reveal.kind === "interrupt"
+        ? "taskOverview.requestUnavailable"
+        : "agent.runOutcome.sourceUnavailable",
+    );
     const settle = (shown: boolean) => {
       if (attempt.signal.aborted) return;
       complete();
-      if (!shown) messages.notify("info", t("taskOverview.requestUnavailable"));
+      if (!shown) messages.notify("info", unavailable);
     };
-    void revealTranscriptInterrupt(list, messageId, itemId, attempt.signal).then(settle, () =>
-      settle(false),
-    );
+    const shown =
+      reveal.kind === "interrupt"
+        ? revealTranscriptInterrupt(list, reveal.messageId, reveal.itemId, attempt.signal)
+        : outcomeMessageId
+          ? revealTranscriptRunOutcome(list, outcomeMessageId, reveal.runId, attempt.signal)
+          : Promise.resolve(false);
+    void shown.then(settle, () => settle(false));
     return () => attempt.abort();
-  }, [visible, interruptReveal, setInterruptReveal, list, composerQuestionId, messages, t]);
+  }, [visible, reveal, setReveal, list, composerQuestionId, outcomeMessageId, messages, t]);
 
   useLayoutEffect(() => {
     if (!visible) return;

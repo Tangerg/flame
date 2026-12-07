@@ -629,6 +629,7 @@
   "agent.runOutcome.canceled": "Annulé",
   "agent.runOutcome.failed": "La demande a échoué",
   "agent.runOutcome.ended": "Exécution terminée",
+  "agent.runOutcome.sourceUnavailable": "Les détails de cette exécution sont introuvables dans la conversation.",
   "agent.runOutcome.details": "Détails de l’environnement d’exécution",
   "agent.runOutcome.restoreMessage": "Restaurer le message d’origine",
   "agent.steps_one": "{{count}} étape",
