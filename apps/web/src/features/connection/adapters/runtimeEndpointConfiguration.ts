@@ -1,14 +1,19 @@
 import { type KeyValueStore } from "@/extensions/storage";
 import { type LifetimeContext } from "dougong";
 import {
+  sameRuntimeTarget,
   type RuntimeEndpointConfiguration,
   type RuntimeEndpointTarget,
   type TrustedRuntime,
 } from "@/features/connection/application/runtimeEndpoint";
 import { normalizeRuntimeEndpoint } from "@flame/runtime-client";
 
-const STORAGE_KEY = "endpoint";
-const TRUST_KEY = "trusted-runtime";
+const STORAGE_KEY = "configuration";
+
+interface ConnectionPreferences {
+  selected?: Pick<RuntimeEndpointTarget, "endpoint" | "localToken">;
+  trusted?: TrustedRuntime;
+}
 
 function readProfile(value: unknown): TrustedRuntime | undefined {
   if (!value || typeof value !== "object") return undefined;
@@ -25,6 +30,13 @@ function readProfile(value: unknown): TrustedRuntime | undefined {
   return { endpoint, name, store };
 }
 
+function readPreferences(value: unknown): ConnectionPreferences {
+  if (!value || typeof value !== "object") return {};
+  const { endpoint, trusted } = value as { endpoint?: unknown; trusted?: unknown };
+  const selected = typeof endpoint === "string" ? normalizeRuntimeEndpoint(endpoint) : null;
+  return { selected: selected ? { endpoint: selected } : undefined, trusted: readProfile(trusted) };
+}
+
 interface EndpointBindings {
   lifetime: Pick<LifetimeContext, "defer">;
   storage: KeyValueStore;
@@ -37,80 +49,80 @@ export function bindRuntimeEndpointConfiguration(
   replaceConnection: ReplaceRuntimeEndpoint,
   bootstrap: () => RuntimeEndpointTarget,
 ) {
+  let preferences: ConnectionPreferences | null = readPreferences(ctx.storage.get(STORAGE_KEY));
+  ctx.lifetime.defer(() => {
+    preferences = null;
+  });
+
+  const current = () => {
+    if (!preferences) throw new Error("Runtime endpoint owner is retired");
+    return preferences;
+  };
   const defaultTarget = () => {
     const target = bootstrap();
     const endpoint = normalizeRuntimeEndpoint(target.endpoint);
     if (!endpoint) throw new Error("invalid bootstrap Runtime endpoint");
     return { ...target, endpoint };
   };
-  const stored = ctx.storage.get(STORAGE_KEY);
-  const restored = typeof stored === "string" ? normalizeRuntimeEndpoint(stored) : null;
-  let profile = readProfile(ctx.storage.get(TRUST_KEY));
-  type Target =
-    | { kind: "host" | "retired"; endpoint: string }
-    | ({ kind: "configured" } & RuntimeEndpointTarget);
-  let target: Target =
-    profile && restored === profile.endpoint
-      ? { kind: "configured", endpoint: profile.endpoint, expectedRuntimeStore: profile.store }
-      : { kind: "host", endpoint: restored ?? defaultTarget().endpoint };
-  ctx.lifetime.defer(() => {
-    target = { kind: "retired", endpoint: target.endpoint };
-  });
 
-  function select(next: Target) {
-    if (target.kind === "retired") throw new Error("Runtime endpoint owner is retired");
-    ctx.storage.set(STORAGE_KEY, next.endpoint);
-    replaceConnection(() => {
-      target = next;
-    });
+  function trustedStore({ selected, trusted }: ConnectionPreferences): string | undefined {
+    return selected && trusted?.endpoint === selected.endpoint ? trusted.store : undefined;
   }
-  const configuration: RuntimeEndpointConfiguration & {
-    profile(): TrustedRuntime | undefined;
-    register(profile: TrustedRuntime, target: RuntimeEndpointTarget): boolean;
-    forget(): void;
-  } = {
-    profile: () => profile,
-    register(next, target) {
-      ctx.storage.set(TRUST_KEY, next);
-      profile = next;
-      return configuration.replace(target);
+
+  function target(state: ConnectionPreferences): RuntimeEndpointTarget {
+    if (!state.selected) return defaultTarget();
+    return { ...state.selected, expectedRuntimeStore: trustedStore(state) };
+  }
+
+  function commit(next: ConnectionPreferences): boolean {
+    const before = current();
+    const changesAddress = before.selected?.endpoint !== next.selected?.endpoint;
+    const changesRegistration = before.trusted !== next.trusted;
+    const replacesConnection = changesAddress || !sameRuntimeTarget(target(before), target(next));
+    if (!replacesConnection && !changesRegistration) return false;
+
+    if (changesAddress || changesRegistration) {
+      ctx.storage.set(STORAGE_KEY, {
+        endpoint: next.selected?.endpoint ?? null,
+        trusted: next.trusted ?? null,
+      });
+    }
+    if (replacesConnection) {
+      replaceConnection(() => {
+        preferences = next;
+      });
+    } else {
+      preferences = next;
+    }
+    return replacesConnection;
+  }
+
+  return {
+    profile: () => current().trusted,
+    register(trusted, localToken) {
+      return commit({ trusted, selected: { endpoint: trusted.endpoint, localToken } });
     },
     forget() {
-      ctx.storage.remove(TRUST_KEY);
-      profile = undefined;
-    },
-    usesHostCredential: () =>
-      target.kind === "host" && target.endpoint === defaultTarget().endpoint,
-    read() {
-      const { endpoint } = target;
-      if (target.kind === "configured") {
-        return {
-          endpoint,
-          localToken: target.localToken,
-          expectedRuntimeStore: target.expectedRuntimeStore,
-        };
-      }
-      const host = target.kind === "host" ? defaultTarget() : undefined;
-      return { endpoint, localToken: host?.endpoint === endpoint ? host.localToken : undefined };
-    },
-    defaultTarget,
-    replace(next) {
-      const current = configuration.read();
-      if (
-        current.endpoint === next.endpoint &&
-        current.localToken === next.localToken &&
-        current.expectedRuntimeStore === next.expectedRuntimeStore
-      )
-        return false;
-      select({ kind: "configured", ...next });
+      const state = current();
+      if (!state.trusted) return false;
+      commit({ selected: trustedStore(state) ? undefined : state.selected });
       return true;
+    },
+    usesHostCredential: () => !current().selected,
+    read: () => target(current()),
+    defaultTarget,
+    replace({ endpoint, localToken }) {
+      const state = current();
+      const next = { ...state, selected: { endpoint, localToken } };
+      if (!state.selected && sameRuntimeTarget(defaultTarget(), target(next))) return false;
+      return commit(next);
     },
     reset() {
-      const { endpoint } = defaultTarget();
-      if (configuration.usesHostCredential()) return false;
-      select({ kind: "host", endpoint });
-      return true;
+      return commit({ trusted: current().trusted });
     },
+  } satisfies RuntimeEndpointConfiguration & {
+    profile(): TrustedRuntime | undefined;
+    register(profile: TrustedRuntime, localToken: string): boolean;
+    forget(): boolean;
   };
-  return configuration;
 }

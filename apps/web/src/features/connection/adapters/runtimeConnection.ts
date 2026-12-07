@@ -43,12 +43,12 @@ export function createRuntimeConnection(
     },
     {
       read: () => configuration?.profile(),
-      save: (profile, target) => {
+      save: (profile, localToken) => {
         assertOpen();
         if (!configuration) throw new Error("Runtime endpoint is not ready");
-        return configuration.register(profile, target);
+        return configuration.register(profile, localToken);
       },
-      forget: () => configuration?.forget(),
+      forget: () => configuration?.forget() ?? false,
       async probe(target, signal) {
         const discover = async (selected: RuntimeEndpointTarget) => {
           const client = createFlameClient(

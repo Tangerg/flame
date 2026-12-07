@@ -8,10 +8,21 @@ export interface RuntimeEndpointTarget {
   expectedRuntimeStore?: string;
 }
 
+export function sameRuntimeTarget(
+  left: RuntimeEndpointTarget,
+  right: RuntimeEndpointTarget,
+): boolean {
+  return (
+    left.endpoint === right.endpoint &&
+    left.localToken === right.localToken &&
+    left.expectedRuntimeStore === right.expectedRuntimeStore
+  );
+}
+
 export interface TrustedRuntime {
-  endpoint: string;
-  name: string;
-  store: string;
+  readonly endpoint: string;
+  readonly name: string;
+  readonly store: string;
 }
 
 export interface RuntimeEndpointConfiguration {
@@ -24,8 +35,8 @@ export interface RuntimeEndpointConfiguration {
 
 interface TrustedRuntimeConfiguration {
   read(): TrustedRuntime | undefined;
-  save(profile: TrustedRuntime, target: RuntimeEndpointTarget): boolean;
-  forget(): void;
+  save(profile: TrustedRuntime, localToken: string): boolean;
+  forget(): boolean;
   probe(target: RuntimeEndpointTarget, signal: AbortSignal): Promise<string>;
 }
 
@@ -118,22 +129,16 @@ export function createRuntimeEndpoint(
     } catch {
       return { kind: "rejected", input, reason: "trust_failed" };
     }
-    const current = configuration.read();
     if (
       !store ||
       (expected && expected !== store) ||
       (id && id !== store) ||
-      authority.endpoint !== current.endpoint ||
-      authority.localToken !== current.localToken ||
-      authority.expectedRuntimeStore !== current.expectedRuntimeStore
+      !sameRuntimeTarget(authority, configuration.read())
     ) {
       return { kind: "rejected", input, reason: "trust_failed" };
     }
     try {
-      const changed = trusted.save(
-        { endpoint: target.endpoint, name, store },
-        { ...target, expectedRuntimeStore: store },
-      );
+      const changed = trusted.save({ endpoint: target.endpoint, name, store }, target.localToken);
       return { kind: "applied", endpoint: target.endpoint, changed };
     } catch (error) {
       if (!(error instanceof PluginStorageError)) throw error;
@@ -161,9 +166,8 @@ export function createRuntimeEndpoint(
   function forgetTrustedRuntime(): RuntimeEndpointChange {
     if (!trusted) return resetRuntimeEndpoint();
     try {
-      if (configuration.read().expectedRuntimeStore) configuration.reset();
-      trusted.forget();
-      return { kind: "applied", changed: true, endpoint: configuration.read().endpoint };
+      const changed = trusted.forget();
+      return { kind: "applied", changed, endpoint: configuration.read().endpoint };
     } catch (error) {
       if (!(error instanceof PluginStorageError)) throw error;
       return {

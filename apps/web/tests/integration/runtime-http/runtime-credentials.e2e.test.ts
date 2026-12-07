@@ -9,6 +9,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { runtimeRequestMeta } from "@/app/runtimeProtocol";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { definePlugin } from "@/extensions/definePlugin";
+import { PluginStorageError } from "@/extensions/storage";
 import { createAgent } from "@/features/agent/adapters/agent";
 import { createRuntimeConnection } from "@/features/connection/adapters/runtimeConnection";
 import { bindGoalRuntime } from "@/features/goal/adapters/runtimeGoalCommandsGateway";
@@ -233,7 +234,11 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
   if (!token) throw new Error("the test Runtime has no owner token");
   const webPreferences = new Map<string, unknown>();
   const desktopPreferences = new Map<string, unknown>();
-  const connect = async (kind: "web" | "desktop", preferences: Map<string, unknown>) => {
+  const connect = async (
+    kind: "web" | "desktop",
+    preferences: Map<string, unknown>,
+    set: (key: string, value: unknown) => void = preferences.set.bind(preferences),
+  ) => {
     const connection = createRuntimeConnection(
       {
         ...createBrowserHost(),
@@ -260,7 +265,7 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
       },
       storage: {
         get: preferences.get.bind(preferences),
-        set: preferences.set.bind(preferences),
+        set,
         remove: preferences.delete.bind(preferences),
         clear: preferences.clear.bind(preferences),
         keys: () => [...preferences.keys()],
@@ -279,7 +284,13 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
     };
   };
 
-  const web = await connect("web", webPreferences);
+  let registrationSaved = false;
+  const saveOneRegistration = (key: string, value: unknown) => {
+    if (registrationSaved) throw new PluginStorageError("preferences refused another write");
+    webPreferences.set(key, value);
+    registrationSaved = true;
+  };
+  const web = await connect("web", webPreferences, saveOneRegistration);
   const desktop = await connect("desktop", desktopPreferences);
   try {
     await expect(
@@ -292,9 +303,16 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
       "",
       token,
     );
-    expect(registered.kind).toBe("applied");
-    const store = web.access.endpoint.trustedRuntime()?.store;
-    if (!store) throw new Error("registration did not capture the Runtime store");
+    expect(registered).toMatchObject({ kind: "applied", endpoint });
+    const registration = web.access.endpoint.trustedRuntime();
+    if (!registration) throw new Error("registration did not capture the Runtime store");
+    const { store } = registration;
+    expect(web.access.endpoint.forgetTrustedRuntime()).toMatchObject({
+      kind: "rejected",
+      reason: "storage_failed",
+    });
+    expect(web.access.endpoint.currentRuntimeEndpoint()).toBe(endpoint);
+    expect(web.access.endpoint.trustedRuntime()).toEqual(registration);
     expect(JSON.stringify([...webPreferences])).not.toContain(token);
     const preflight = await fetch(endpoint + HTTP_ENDPOINTS.rpc.path, {
       method: "OPTIONS",
@@ -360,7 +378,7 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
       responses: [{ itemId: original.itemId, response: { type: "approval", decision: "approve" } }],
     });
     await collectRunEvents(originalOpeningEvents(resumed));
-    const browserAgain = await connect("web", webPreferences);
+    const browserAgain = await connect("web", webPreferences, saveOneRegistration);
     try {
       expect(browserAgain.access.endpoint.applyRuntimeEndpoint(endpoint, token).kind).toBe(
         "applied",
@@ -387,6 +405,11 @@ it("reconnects Web and Desktop to the same registered Runtime and original appro
       expect(reopened.access.endpoint.applyRuntimeEndpoint(endpoint, token).kind).toBe("applied");
       const retained = await reopened.client().sessions.get(asSessionId(session.id));
       expect(retained.id).toBe(session.id);
+      expect(reopened.access.endpoint.forgetTrustedRuntime()).toMatchObject({
+        kind: "applied",
+        endpoint: reopened.access.endpoint.defaultRuntimeEndpoint(),
+      });
+      expect(reopened.access.endpoint.trustedRuntime()).toBeUndefined();
     } finally {
       await reopened.close();
     }

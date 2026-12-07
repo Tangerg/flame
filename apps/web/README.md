@@ -25,9 +25,9 @@ Follow the [repository setup](../../README.md#connect-to-a-runtime) to start
 Runtime and connect a local client. To connect a remote Runtime, use **Trust
 and connect** in Connection settings. Enter its HTTPS URL, name, and access
 token. Use the same registered Runtime ID when connecting another device.
-The client saves the name, URL, and ID. Enter the token again after restarting
-or switching away. The HTTP connection verifies that each request reaches the
-registered store.
+The client saves the selected address and registration together. Enter the
+token again after restarting or switching away. The HTTP connection verifies
+that each request reaches the registered store.
 
 ## Build and serve
 
