@@ -104,9 +104,12 @@ func (h handoffHead) branch() *string {
 
 // Switching branches can keep the current commit, so both come from one Git worktree entry.
 func (g taskGit) handoffHead(ctx context.Context, checkout string) (handoffHead, error) {
-	worktree, err := g.WorktreeAt(ctx, checkout)
+	worktree, err := g.Checkout(ctx, checkout)
 	if err != nil {
 		return handoffHead{}, errors.Join(work.ErrTaskWorktreeChanged, err)
+	}
+	if worktree == nil || worktree.Root != checkout {
+		return handoffHead{}, work.ErrTaskWorktreeChanged
 	}
 	return handoffHead{Commit: worktree.Head, Reference: worktree.Reference}, nil
 }

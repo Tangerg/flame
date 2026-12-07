@@ -790,6 +790,32 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: head } });
   }, 30_000);
 
+  it("reads and watches a primary checkout with a separate Git directory", async () => {
+    const root = join(fixture.root, "workspace-separate-checkout");
+    const metadata = join(fixture.root, "workspace-separate-metadata");
+    await mkdir(root);
+    const git = workspaceGit(root);
+    await git("init", "--quiet", "--template=", "--initial-branch=main", "--separate-git-dir", metadata);
+    await git("commit", "--quiet", "--allow-empty", "-m", "initial commit");
+    const initial = (await git("rev-parse", "HEAD")).stdout.trim();
+    const workspace = fixture.client.workspace({ path: root });
+    await expect(workspace.checkout.get()).resolves.toMatchObject({
+      checkout: { root: await realpath(root), head: initial, branch: "main", linked: false },
+    });
+
+    const watchId = "git-separate-metadata";
+    const { events } = await watchRuntimeEvents(fixture.client, {
+      topics: ["files.changed"],
+      watches: [{ watchId, workspace: { path: root } }],
+    });
+    await git("commit", "--quiet", "--allow-empty", "-m", "advance the separate Git directory");
+    const head = (await git("rev-parse", "HEAD")).stdout.trim();
+    await observeRuntimeEvent(events, "advance in the separate Git directory", (event) =>
+      event.type === "resync" && event.watchIds?.includes(watchId) ? event : undefined,
+    );
+    await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: head } });
+  }, 30_000);
+
   it("reports an unresolved Git comparison base and reads again once it exists", async () => {
     const workspaceRoot = join(fixture.root, "workspace-diff-no-base");
     const file = "tracked.txt";

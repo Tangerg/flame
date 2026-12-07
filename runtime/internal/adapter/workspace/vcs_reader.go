@@ -18,13 +18,9 @@ func (v VCS) Checkout(ctx context.Context, root string) (*workspaceapp.Checkout,
 	if err != nil || checkout == nil {
 		return nil, vcsError(err)
 	}
-	head := checkout.Head
-	if strings.Trim(head, "0") == "" {
-		head = ""
-	}
 	return &workspaceapp.Checkout{
-		Root: checkout.Root, Head: head, Branch: strings.TrimPrefix(checkout.Reference, process.BranchRefPrefix),
-		Linked: checkout.Linked,
+		Root: checkout.Root, Head: checkout.Head, Branch: strings.TrimPrefix(checkout.Reference, process.BranchRefPrefix),
+		Linked: checkout.Linked(),
 	}, nil
 }
 

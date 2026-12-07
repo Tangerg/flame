@@ -4,15 +4,21 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"os"
 	"strings"
+
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 type Checkout struct {
 	Root      string
 	Head      string
 	Reference string
-	Linked    bool
+	gitDir    string
+	commonDir string
 }
+
+func (c Checkout) Linked() bool { return c.gitDir != c.commonDir }
 
 func (w Workspace) Checkout(ctx context.Context, dir string) (*Checkout, error) {
 	repository, err := w.IsRepo(ctx, dir)
@@ -23,28 +29,38 @@ func (w Workspace) Checkout(ctx context.Context, dir string) (*Checkout, error) 
 	if err != nil {
 		return nil, err
 	}
-	return w.WorktreeAt(ctx, strings.TrimSuffix(string(root), "\n"))
+	return w.worktreeAt(ctx, strings.TrimSuffix(string(root), "\n"))
 }
 
-func (w Workspace) WorktreeAt(ctx context.Context, root string) (*Checkout, error) {
+func (w Workspace) worktreeAt(ctx context.Context, root string) (*Checkout, error) {
+	gitDir, commonDir, err := w.gitDirectoriesOf(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	// Git resolves the HEAD target and object together for each worktree.
 	raw, err := w.run(ctx, root, "worktree", "list", "--porcelain", "-z")
 	if err != nil {
 		return nil, err
 	}
-	// Git lists the primary worktree first, even when invoked in a linked checkout.
-	linked := false
+	checkout := &Checkout{Root: root, gitDir: gitDir, commonDir: commonDir}
+	// The first entry owns the common Git directory. Its listed path can be
+	// the metadata directory when the primary checkout stores Git separately.
+	primary := true
+	linked := checkout.Linked()
 	for entry := range bytes.SplitSeq(raw, []byte{0, 0}) {
 		path, fields, _ := bytes.Cut(entry, []byte{0})
-		if string(path) != "worktree "+root {
-			linked = true
+		selected := primary && !linked || !primary && linked && string(path) == "worktree "+root
+		primary = false
+		if !selected {
 			continue
 		}
-		checkout := &Checkout{Root: root, Linked: linked}
 		for field := range bytes.SplitSeq(fields, []byte{0}) {
 			name, value, _ := strings.Cut(string(field), " ")
 			switch name {
 			case "HEAD":
-				checkout.Head = value
+				if strings.Trim(value, "0") != "" {
+					checkout.Head = value
+				}
 			case "branch":
 				checkout.Reference = value
 			}
@@ -52,4 +68,33 @@ func (w Workspace) WorktreeAt(ctx context.Context, root string) (*Checkout, erro
 		return checkout, nil
 	}
 	return nil, fmt.Errorf("git: %q is missing from the worktree list", root)
+}
+
+func (w Workspace) gitDirectoriesOf(ctx context.Context, root string) (gitDir, commonDir string, err error) {
+	gitDirOutput, err := w.run(ctx, root, "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return "", "", err
+	}
+	commonDirOutput, err := w.run(ctx, root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return "", "", err
+	}
+	gitDir, err = filesystem.ResolvePath("", strings.TrimSuffix(string(gitDirOutput), "\n"))
+	if err != nil {
+		return "", "", fmt.Errorf("resolve git directory: %w", err)
+	}
+	commonDir, err = filesystem.ResolvePath("", strings.TrimSuffix(string(commonDirOutput), "\n"))
+	if err != nil {
+		return "", "", fmt.Errorf("resolve common git directory: %w", err)
+	}
+	for _, directory := range []string{gitDir, commonDir} {
+		info, err := os.Stat(directory)
+		if err != nil {
+			return "", "", fmt.Errorf("stat git directory: %w", err)
+		}
+		if !info.IsDir() {
+			return "", "", fmt.Errorf("git directory %q is not a directory", directory)
+		}
+	}
+	return gitDir, commonDir, nil
 }

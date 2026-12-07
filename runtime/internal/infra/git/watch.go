@@ -15,7 +15,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/fileobservation"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
-	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/fsnotify/fsnotify"
 )
 
@@ -79,37 +78,6 @@ func (g Workspace) watchedWorkspaces(lifetime context.Context, roots []string) (
 		workspaces = append(workspaces, watchedWorkspace{root: root, observed: observed})
 	}
 	return workspaces, nil
-}
-
-func (g Workspace) gitDirectoriesOf(ctx context.Context, root string) (gitDir, commonDir string, err error) {
-	gitDirOutput, err := g.run(ctx, root, "rev-parse", "--absolute-git-dir")
-	if err != nil {
-		return "", "", err
-	}
-	gitDir = strings.TrimSuffix(string(gitDirOutput), "\n")
-	commonDirOutput, err := g.run(ctx, root, "rev-parse", "--path-format=absolute", "--git-common-dir")
-	if err != nil {
-		return "", "", err
-	}
-	commonDir = strings.TrimSuffix(string(commonDirOutput), "\n")
-	gitDir, err = filesystem.ResolvePath("", gitDir)
-	if err != nil {
-		return "", "", fmt.Errorf("resolve git directory: %w", err)
-	}
-	commonDir, err = filesystem.ResolvePath("", commonDir)
-	if err != nil {
-		return "", "", fmt.Errorf("resolve common git directory: %w", err)
-	}
-	for _, directory := range []string{gitDir, commonDir} {
-		info, err := os.Stat(directory)
-		if err != nil {
-			return "", "", fmt.Errorf("stat git directory: %w", err)
-		}
-		if !info.IsDir() {
-			return "", "", fmt.Errorf("git directory %q is not a directory", directory)
-		}
-	}
-	return gitDir, commonDir, nil
 }
 
 type gitWatch struct {
@@ -284,35 +252,18 @@ const (
 func (w Workspace) observeComparison(lifetime context.Context, root string) (comparisonObservation, error) {
 	ctx, cancel := context.WithTimeout(lifetime, gitObservationTimeout)
 	defer cancel()
-	repository, err := w.IsRepo(ctx, root)
+	checkout, err := w.Checkout(ctx, root)
 	if err != nil {
 		return comparisonObservation{}, err
 	}
-	if !repository {
+	if checkout == nil {
 		directories, err := watchDiscoveryDirectories(root, "")
 		return comparisonObservation{directories: directories}, err
 	}
-	worktree, err := w.run(ctx, root, "rev-parse", "--show-toplevel")
+	directories, err := watchDiscoveryDirectories(root, checkout.Root)
 	if err != nil {
 		return comparisonObservation{}, err
 	}
-	directories, err := watchDiscoveryDirectories(root, strings.TrimSuffix(string(worktree), "\n"))
-	if err != nil {
-		return comparisonObservation{}, err
-	}
-	gitDir, commonDir, err := w.gitDirectoriesOf(ctx, root)
-	if err != nil {
-		return comparisonObservation{}, err
-	}
-	head, err := w.referenceTip(ctx, root, "HEAD")
-	if err != nil {
-		return comparisonObservation{}, err
-	}
-	symbolic, err := w.runAllowingExitCode(ctx, root, 1, "symbolic-ref", "--quiet", "HEAD")
-	if err != nil {
-		return comparisonObservation{}, err
-	}
-	headRef := strings.TrimSpace(string(symbolic))
 	base, err := w.defaultBranch(ctx, root)
 	if err != nil {
 		return comparisonObservation{}, err
@@ -322,7 +273,7 @@ func (w Workspace) observeComparison(lifetime context.Context, root string) (com
 		return comparisonObservation{}, err
 	}
 
-	metadata, err := w.referenceWatchDirectories(ctx, root, gitDir, commonDir, append(base.referenceRoots, "HEAD"))
+	metadata, err := w.referenceWatchDirectories(ctx, root, checkout.gitDir, checkout.commonDir, append(base.referenceRoots, "HEAD"))
 	if err != nil {
 		return comparisonObservation{}, err
 	}
@@ -330,7 +281,9 @@ func (w Workspace) observeComparison(lifetime context.Context, root string) (com
 		directories[directory] = watchDirectoryContents
 	}
 	return comparisonObservation{
-		state:       comparisonState{gitDir: gitDir, head: head, headRef: headRef, baseTip: base.tip, staged: sha256.Sum256(index)},
+		state: comparisonState{
+			gitDir: checkout.gitDir, head: checkout.Head, headRef: checkout.Reference, baseTip: base.tip, staged: sha256.Sum256(index),
+		},
 		directories: directories,
 	}, nil
 }
