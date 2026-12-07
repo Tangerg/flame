@@ -515,6 +515,11 @@ An opened or restored Dock reader can fill the available work area and returns
 beside the conversation when the split fits again. The toolbar's explicit
 full-width action opens a main view that stays full width until it is closed.
 
+Mod+W closes the focused conversation, Dock tab, full-width view, or Settings.
+Focus in the Dock directory closes the directory. The command menu captures the
+same target before moving focus into search. Open menus and dialogs use their
+own dismissal behavior, including Escape and their visible close controls.
+
 The empty Dock presents a named panel directory with a persistent search field
 above its scrolling results. Opening it with the Dock button or shortcut focuses
 that search field. Escape clears the query, then returns to the opener when the

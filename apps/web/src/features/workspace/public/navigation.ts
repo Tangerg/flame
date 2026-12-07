@@ -2,7 +2,6 @@ export {
   WORKSPACE_DOCK_CATALOG,
   useWorkspaceSubagentRunId,
   openWorkspaceSubagentRun,
-  closeActiveWorkspaceDockView,
   closeActiveWorkspaceView,
   collapseWorkspaceDock,
   closeWorkspaceView,

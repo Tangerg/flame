@@ -680,7 +680,7 @@
   "command.toggleDock": "Alternar espacio derecho",
   "command.toggleTheme": "Alternar tema oscuro/claro",
   "command.newSession": "Nueva sesión",
-  "command.closeFocused": "Cerrar panel o sesión",
+  "command.closeFocused": "Cerrar el panel o la sesión con foco",
   "command.focusComposer": "Enfocar compositor",
   "command.historyBack": "Atrás",
   "command.historyForward": "Adelante",

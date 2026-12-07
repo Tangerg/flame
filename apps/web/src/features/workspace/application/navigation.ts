@@ -155,14 +155,6 @@ export function openWorkspaceViewInDock(
   workspaceAccess.navigation.openView(id, { origin, placement: "dock" });
 }
 
-export function closeActiveWorkspaceDockView(workspaceAccess: WorkspaceAccess): boolean {
-  const activeViewId = workspaceAccess.navigation.dock().activeViewId;
-  if (!activeViewId) return false;
-  if (activeViewId === WORKSPACE_DOCK_CATALOG) workspaceAccess.navigation.collapseDock();
-  else workspaceAccess.navigation.closeDockView(activeViewId);
-  return true;
-}
-
 export function collapseWorkspaceDock(workspaceAccess: WorkspaceAccess): void {
   workspaceAccess.navigation.collapseDock();
 }

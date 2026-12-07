@@ -77,6 +77,7 @@ export function ConversationPane({
       tabIndex={-1}
       role="region"
       aria-label={t("shell.region.conversation")}
+      data-workbench-close="conversation"
       data-focus-inset=""
       className={clsx(
         "agent-conversation-pane",

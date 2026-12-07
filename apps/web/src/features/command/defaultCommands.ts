@@ -5,15 +5,20 @@ import { type ComposerAccess } from "@/features/composer/public/composer";
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
 import { type WorkingDirectoryAccess } from "@/features/navigation/public/workingDirectory";
 import { PROJECT_HOME_VIEW, type ProjectsAccess } from "@/features/projects/public/projects";
-import { type Navigator } from "@/lib/navigation";
-import { COMMAND, type CommandSpec } from "@/features/command/public/commands";
+import { sameLocation, type Navigator } from "@/lib/navigation";
+import {
+  COMMAND,
+  type CommandMenuAction,
+  type CommandSpec,
+} from "@/features/command/public/commands";
 import { toggleThemeScheme } from "@/features/theme/public/scheme";
+import { handoffFocus, isConcealed } from "@flame/ui";
 
 import {
-  closeActiveWorkspaceDockView,
-  closeActiveWorkspaceView,
+  closeWorkspaceView,
   toggleWorkspaceDock,
   toggleWorkspaceSidebar,
+  WORKSPACE_DOCK_CATALOG,
 } from "@/features/workspace/public/navigation";
 import { definePlugin } from "@/extensions/definePlugin";
 
@@ -25,7 +30,7 @@ interface DefaultCommandRuns {
   toggleDock: CommandRun;
   toggleTheme: CommandRun;
   newChat: CommandRun;
-  closeFocused: CommandRun;
+  prepareClose: () => CommandMenuAction | null;
   historyBack: CommandRun;
   historyForward: CommandRun;
   previousSession: CommandRun;
@@ -62,7 +67,8 @@ function defaultStaticCommands(runs: DefaultCommandRuns): CommandSpec[] {
       id: "workspace.close-focused",
       label: "command.closeFocused",
       combo: "Mod+W",
-      run: runs.closeFocused,
+      run: () => runs.prepareClose()?.(),
+      prepareForMenu: runs.prepareClose,
     },
     {
       id: "history.back",
@@ -91,10 +97,51 @@ function defaultStaticCommands(runs: DefaultCommandRuns): CommandSpec[] {
   ];
 }
 
-function closeFocusedSurface(agentAccess: AgentAccess, workspaceAccess: WorkspaceAccess): void {
-  if (closeActiveWorkspaceView(workspaceAccess)) return;
-  if (closeActiveWorkspaceDockView(workspaceAccess)) return;
-  agentAccess.closeActiveAgentSession();
+function prepareFocusedClose(
+  agentAccess: AgentAccess,
+  workspaceAccess: WorkspaceAccess,
+  navigation: Navigator,
+): CommandMenuAction | null {
+  const origin = document.activeElement;
+  if (
+    !(origin instanceof HTMLElement) ||
+    isConcealed(origin) ||
+    origin.closest('[role="dialog"], [role="alertdialog"], [role="menu"]')
+  )
+    return null;
+
+  const surface = origin.closest<HTMLElement>("[data-workbench-close]");
+  if (!surface) return null;
+  const expanded = origin.closest('[aria-haspopup][aria-expanded="true"]');
+  const controlledId = expanded?.getAttribute("aria-controls");
+  if (expanded && !surface.contains(controlledId ? document.getElementById(controlledId) : null))
+    return null;
+  const location = navigation.get();
+  const { session, view, dock } = location;
+  const workspace = workspaceAccess.navigation;
+  let close: () => void;
+  if (surface.dataset.workbenchClose === "conversation") {
+    if (!session) return null;
+    close = () => agentAccess.closeActiveAgentSession();
+  } else if (view) {
+    close = () => closeWorkspaceView(workspaceAccess, view);
+  } else {
+    if (!dock) return null;
+    const tab = origin.closest<HTMLElement>("[data-dock-tab-row]")?.dataset.dockTabRow ?? dock;
+    close = () => {
+      if (tab === WORKSPACE_DOCK_CATALOG) workspace.collapseDock();
+      else if (workspace.dock().tabs.some(({ viewId }) => viewId === tab)) {
+        handoffFocus(origin, surface);
+        workspace.closeDockView(tab);
+      }
+    };
+  }
+
+  // The command menu runs after dismissal. Apply its captured action only to the original page.
+  return () => {
+    if (origin.isConnected && !isConcealed(origin) && sameLocation(location, navigation.get()))
+      close();
+  };
 }
 
 export const defaultCommands = (
@@ -123,7 +170,7 @@ export const defaultCommands = (
           workspaceAccess.navigation.closeCompactSidebar();
           createNewSession(agentAccess, composerAccess, runtimeAccess, directoryAccess, projectId);
         },
-        closeFocused: closeFocusedSurface.bind(null, agentAccess, workspaceAccess),
+        prepareClose: () => prepareFocusedClose(agentAccess, workspaceAccess, navigation),
         historyBack: () => navigation.back(),
         historyForward: () => navigation.forward(),
         previousSession: () => agentAccess.stepActiveAgentSession(-1),

@@ -42,7 +42,12 @@ export function WorkspaceWindowHeader({
 }) {
   const t = useT();
   return (
-    <AgentSurfaceHeader corner="window" data-slot="workspace-window-header" onKeyDown={onKeyDown}>
+    <AgentSurfaceHeader
+      corner="window"
+      data-slot="workspace-window-header"
+      data-workbench-close="view"
+      onKeyDown={onKeyDown}
+    >
       {exit.kind === "return" && <ReturnButton label={exit.label} onReturn={exit.onReturn} />}
       {titleSlotRef && (
         <div

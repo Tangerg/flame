@@ -680,7 +680,7 @@
   "command.toggleDock": "Basculer l’espace de droite",
   "command.toggleTheme": "Basculer le thème sombre/clair",
   "command.newSession": "Nouvelle session",
-  "command.closeFocused": "Fermer le panneau ou la session",
+  "command.closeFocused": "Fermer le panneau ou la session ayant le focus",
   "command.focusComposer": "Focus sur le compositeur",
   "command.historyBack": "Retour",
   "command.historyForward": "Suivant",

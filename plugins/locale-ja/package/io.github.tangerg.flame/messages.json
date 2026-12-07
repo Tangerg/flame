@@ -656,7 +656,7 @@
   "command.toggleDock": "右ワークスペースを切り替え",
   "command.toggleTheme": "ダーク/ライトテーマを切り替え",
   "command.newSession": "新規セッション",
-  "command.closeFocused": "パネルまたはセッションを閉じる",
+  "command.closeFocused": "フォーカス中のパネルやセッションを閉じる",
   "command.focusComposer": "コンポーザーにフォーカス",
   "command.historyBack": "戻る",
   "command.historyForward": "進む",

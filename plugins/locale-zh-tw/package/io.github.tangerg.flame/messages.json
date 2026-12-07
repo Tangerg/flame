@@ -676,7 +676,7 @@
   "command.toggleDock": "切換右側工作區",
   "command.toggleTheme": "切換深色/淺色主題",
   "command.newSession": "新工作階段",
-  "command.closeFocused": "關閉面板或工作階段",
+  "command.closeFocused": "關閉焦點所在的面板或工作階段",
   "command.focusComposer": "聚焦輸入框",
   "command.historyBack": "上一頁",
   "command.historyForward": "下一頁",

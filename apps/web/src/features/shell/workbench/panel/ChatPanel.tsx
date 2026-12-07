@@ -358,6 +358,9 @@ export function ChatPanel({ ref }: Props) {
                               : t("dock.tabs.label"),
                           })}
                       data-focus-inset=""
+                      data-workbench-close={
+                        presentation === "main" || dockVisible ? "view" : undefined
+                      }
                       onKeyDown={onMaterialKeyDown}
                     >
                       {dockChromeVisible && presentedViewId !== null && (
@@ -417,6 +420,7 @@ export function ChatPanel({ ref }: Props) {
             ref={settingsLayerRef}
             inert={!settingsOpen}
             aria-hidden={!settingsOpen || undefined}
+            data-workbench-close="view"
             className={clsx(
               "agent-settings-layer",
               stylex.props(styles.settingsLayer, !settingsOpen && paneStyles.inactiveView)

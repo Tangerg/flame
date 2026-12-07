@@ -668,7 +668,7 @@
   "command.toggleDock": "Rechten Arbeitsbereich umschalten",
   "command.toggleTheme": "Dunkles/helles Design umschalten",
   "command.newSession": "Neue Sitzung",
-  "command.closeFocused": "Panel oder Sitzung schließen",
+  "command.closeFocused": "Fokussiertes Panel oder Sitzung schließen",
   "command.focusComposer": "Editor fokussieren",
   "command.historyBack": "Zurück",
   "command.historyForward": "Vorwärts",

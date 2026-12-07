@@ -761,7 +761,7 @@ export const en = {
   "command.toggleDock": "Toggle right workspace",
   "command.toggleTheme": "Toggle dark/light theme",
   "command.newSession": "New session",
-  "command.closeFocused": "Close panel or session",
+  "command.closeFocused": "Close focused panel or session",
   "command.focusComposer": "Focus composer",
   "command.historyBack": "Go back",
   "command.historyForward": "Go forward",

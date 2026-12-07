@@ -656,7 +656,7 @@
   "command.toggleDock": "오른쪽 작업 영역 전환",
   "command.toggleTheme": "다크/라이트 테마 전환",
   "command.newSession": "새 세션",
-  "command.closeFocused": "패널 또는 세션 닫기",
+  "command.closeFocused": "포커스된 패널 또는 세션 닫기",
   "command.focusComposer": "컴포저에 포커스",
   "command.historyBack": "뒤로 가기",
   "command.historyForward": "앞으로 가기",
