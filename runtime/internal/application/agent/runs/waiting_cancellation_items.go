@@ -6,7 +6,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
@@ -28,14 +27,8 @@ func (c *Cancellations) loadWaitingCancellationItems(ctx context.Context, plan *
 		return fmt.Errorf("runs: waiting cancellation: %w", err)
 	}
 	plan.items = itemsByID
-	targetRunIDs := cancellationTargetRunIDs(plan.targetSubtree)
-	for _, request := range interrupts {
-		if _, targeted := targetRunIDs[request.RunID]; targeted {
-			plan.targetInterruptItems = append(plan.targetInterruptItems, itemsByID[request.ItemID])
-		}
-	}
 	for _, continuation := range plan.pending.Continuations {
-		if _, targeted := targetRunIDs[continuation.RunID]; !targeted {
+		if _, survives := plan.survivingRuns[continuation.RunID]; survives {
 			continue
 		}
 		for _, drained := range continuation.DrainedTools {
@@ -43,7 +36,15 @@ func (c *Cancellations) loadWaitingCancellationItems(ctx context.Context, plan *
 			if err != nil {
 				return fmt.Errorf("runs: waiting cancellation: %w", err)
 			}
-			plan.targetDrainedItems = append(plan.targetDrainedItems, item)
+			plan.canceledTools = append(plan.canceledTools, item)
+		}
+	}
+	for _, request := range interrupts {
+		if _, survives := plan.survivingRuns[request.RunID]; !survives {
+			item := itemsByID[request.ItemID]
+			if item.Kind() == transcript.ToolCall {
+				plan.canceledTools = append(plan.canceledTools, item)
+			}
 		}
 	}
 	return nil
@@ -62,14 +63,6 @@ func pendingItems(ctx context.Context, items ItemProjection, pending Pending) (m
 		itemsByID[itemID] = item
 	}
 	return itemsByID, nil
-}
-
-func cancellationTargetRunIDs(subtree []rundomain.Run) map[identity.RunID]struct{} {
-	targetRunIDs := make(map[identity.RunID]struct{}, len(subtree))
-	for _, member := range subtree {
-		targetRunIDs[member.ID()] = struct{}{}
-	}
-	return targetRunIDs
 }
 
 func validateWaitingCancellationSpawningItem(plan waitingCancellationPlan, item transcript.Item) error {

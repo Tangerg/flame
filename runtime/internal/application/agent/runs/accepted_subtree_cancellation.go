@@ -71,7 +71,7 @@ func (a AcceptedSubtreeCancellation) Validate() error {
 
 func (w WaitingSubtreeCancellationCommit) AcceptedCancellation() AcceptedSubtreeCancellation {
 	accepted := AcceptedSubtreeCancellation{
-		SessionID: w.state.SessionID, Pending: w.ExpectedPending(), TargetRunID: w.state.TargetRunID,
+		SessionID: w.SessionID(), Pending: w.ExpectedPending(), TargetRunID: w.TargetRunID(),
 	}
 	if w.state.Resume != nil {
 		for _, replacement := range w.state.Resume.Runs {

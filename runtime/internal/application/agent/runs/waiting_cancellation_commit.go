@@ -17,30 +17,19 @@ type WaitingSubtreeCancellationCommit struct {
 }
 
 type waitingSubtreeCancellationState struct {
-	CommitID         CommitID
-	RootRunID        identity.RunID
-	TargetRunID      identity.RunID
-	SessionID        identity.SessionID
-	ParkedRuns       []rundomain.Run
-	ExpectedPending  Pending
-	RemainingPending *Pending
-	Checkpoint       ExecutorCheckpoint
-	TerminalRuns     []rundomain.Replacement
-	TerminalItems    []transcript.Replacement
-	Resume           *rundomain.TreeResumeDraft
-	OpeningEvents    []EventCommit
+	CommitID      CommitID
+	partition     waitingCancellationTree
+	Checkpoint    ExecutorCheckpoint
+	TerminalRuns  []rundomain.Replacement
+	TerminalItems []transcript.Replacement
+	Resume        *rundomain.TreeResumeDraft
+	OpeningEvents []EventCommit
 }
 
 func newWaitingSubtreeCancellationCommit(
 	state waitingSubtreeCancellationState,
 ) (WaitingSubtreeCancellationCommit, error) {
-	state.ExpectedPending = state.ExpectedPending.Clone()
-	if state.RemainingPending != nil {
-		remaining := state.RemainingPending.Clone()
-		state.RemainingPending = &remaining
-	}
 	state.Checkpoint = state.Checkpoint.Clone()
-	state.ParkedRuns = slices.Clone(state.ParkedRuns)
 	state.TerminalRuns = slices.Clone(state.TerminalRuns)
 	state.TerminalItems = slices.Clone(state.TerminalItems)
 	if state.Resume != nil {
@@ -59,39 +48,42 @@ func (w WaitingSubtreeCancellationCommit) CommitID() CommitID {
 	return w.state.CommitID
 }
 
-func (w WaitingSubtreeCancellationCommit) RootRunID() identity.RunID { return w.state.RootRunID }
+func (w WaitingSubtreeCancellationCommit) RootRunID() identity.RunID {
+	return w.state.partition.root.ID()
+}
 
-func (w WaitingSubtreeCancellationCommit) TargetRunID() identity.RunID { return w.state.TargetRunID }
+func (w WaitingSubtreeCancellationCommit) TargetRunID() identity.RunID {
+	return w.state.partition.target.ID()
+}
 
-func (w WaitingSubtreeCancellationCommit) SessionID() identity.SessionID { return w.state.SessionID }
+func (w WaitingSubtreeCancellationCommit) SessionID() identity.SessionID {
+	return w.state.partition.root.SessionID()
+}
 
 func (w WaitingSubtreeCancellationCommit) ParkedRuns() []rundomain.Run {
-	return slices.Clone(w.state.ParkedRuns)
+	return slices.Clone(w.state.partition.parkedRuns)
 }
 
-func (w WaitingSubtreeCancellationCommit) RootRun() rundomain.Run {
-	root, _ := w.state.parkedRun(w.state.RootRunID)
-	return root
-}
-
-func (c waitingSubtreeCancellationState) parkedRun(runID identity.RunID) (rundomain.Run, bool) {
-	for _, value := range c.ParkedRuns {
-		if value.ID() == runID {
-			return value, true
-		}
+func (w WaitingSubtreeCancellationCommit) ResultRoot() rundomain.Run {
+	if resume := w.state.Resume; resume != nil {
+		return resume.Runs[len(resume.Runs)-1].State()
 	}
-	return rundomain.Run{}, false
+	return w.state.partition.root
 }
 
 func (w WaitingSubtreeCancellationCommit) ExpectedPending() Pending {
-	return w.state.ExpectedPending.Clone()
+	return w.state.partition.pending.Clone()
 }
 
 func (w WaitingSubtreeCancellationCommit) RemainingPending() (Pending, bool) {
-	if w.state.RemainingPending == nil {
+	tree := w.state.partition
+	if !tree.staysWaiting() {
 		return Pending{}, false
 	}
-	return w.state.RemainingPending.Clone(), true
+	pending := tree.pending
+	pending.Continuations = tree.survivingContinuations
+	pending.Interrupts = tree.survivingInterrupts
+	return pending.Clone(), true
 }
 
 func (w WaitingSubtreeCancellationCommit) Checkpoint() ExecutorCheckpoint {
@@ -106,11 +98,11 @@ func (w WaitingSubtreeCancellationCommit) TerminalItems() []transcript.Replaceme
 	return slices.Clone(w.state.TerminalItems)
 }
 
-func (w WaitingSubtreeCancellationCommit) Resume() (rundomain.TreeResumeDraft, bool) {
+func (w WaitingSubtreeCancellationCommit) ResumedRuns() []rundomain.Replacement {
 	if w.state.Resume == nil {
-		return rundomain.TreeResumeDraft{}, false
+		return nil
 	}
-	return cloneOpeningResume(*w.state.Resume), true
+	return slices.Clone(w.state.Resume.Runs)
 }
 
 func (w WaitingSubtreeCancellationCommit) OpeningEvents() []EventCommit {
@@ -123,160 +115,55 @@ type WaitingSubtreeCancellationResult struct {
 }
 
 type waitingCancellationValidation struct {
-	commit              waitingSubtreeCancellationState
-	continuationByRunID map[identity.RunID]Continuation
-	canceledRunIDs      []identity.RunID
-	canceledMemberIDs   map[string]struct{}
-	survivingRunIDs     []identity.RunID
-	terminalRunIDs      map[identity.RunID]struct{}
-	finishedAtByRunID   map[identity.RunID]time.Time
+	commit            waitingSubtreeCancellationState
+	finishedAtByRunID map[identity.RunID]time.Time
 }
 
 func (w WaitingSubtreeCancellationCommit) Validate() error {
-	validation, err := newWaitingCancellationValidation(w)
-	if err != nil {
-		return err
+	c := w.state
+	if err := c.CommitID.Validate(); err != nil {
+		return fmt.Errorf("runs: waiting cancellation: %w", err)
 	}
+	if err := c.Checkpoint.ValidateOwnership(c.partition.pending.Root().MemberID, c.partition.root.SessionID()); err != nil {
+		return fmt.Errorf("runs: waiting cancellation checkpoint ownership: %w", err)
+	}
+	validation := waitingCancellationValidation{commit: c, finishedAtByRunID: make(map[identity.RunID]time.Time, len(c.TerminalRuns))}
 	if err := validation.validateTerminalRuns(); err != nil {
 		return err
 	}
 	if err := validation.validateTerminalItems(); err != nil {
 		return err
 	}
-	if err := validation.validateDisposition(); err != nil {
-		return err
-	}
-	if err := validation.validateOpeningEvents(); err != nil {
-		return err
-	}
-	return nil
-}
-
-func newWaitingCancellationValidation(
-	c WaitingSubtreeCancellationCommit,
-) (waitingCancellationValidation, error) {
-	state := c.state
-	if err := validateWaitingCancellationBoundary(state); err != nil {
-		return waitingCancellationValidation{}, err
-	}
-	if err := validateWaitingCancellationDispositionEnvelope(state); err != nil {
-		return waitingCancellationValidation{}, err
-	}
-	topology, err := buildWaitingCancellationTopology(state)
-	if err != nil {
-		return waitingCancellationValidation{}, err
-	}
-	return waitingCancellationValidation{
-		commit:              state,
-		continuationByRunID: topology.continuationByRunID,
-		canceledRunIDs:      topology.canceledRunIDs,
-		canceledMemberIDs:   topology.canceledMemberIDs,
-		survivingRunIDs:     topology.survivingRunIDs,
-		terminalRunIDs:      make(map[identity.RunID]struct{}, len(state.TerminalRuns)),
-		finishedAtByRunID:   make(map[identity.RunID]time.Time, len(state.TerminalRuns)),
-	}, nil
-}
-
-func validateWaitingCancellationBoundary(c waitingSubtreeCancellationState) error {
-	if err := c.CommitID.Validate(); err != nil {
-		return fmt.Errorf("runs: waiting cancellation: %w", err)
-	}
-	if err := c.RootRunID.Validate(); err != nil {
-		return fmt.Errorf("runs: waiting cancellation root: %w", err)
-	}
-	if err := c.TargetRunID.Validate(); err != nil {
-		return fmt.Errorf("runs: waiting cancellation target: %w", err)
-	}
-	if err := c.SessionID.Validate(); err != nil {
-		return fmt.Errorf("runs: waiting cancellation: %w", err)
-	}
-	if err := c.ExpectedPending.ValidateForRoot(c.RootRunID); err != nil {
-		return fmt.Errorf("runs: waiting cancellation expected Pending: %w", err)
-	}
-	if err := validatePendingRunTree(c.ExpectedPending, c.ParkedRuns); err != nil {
-		return fmt.Errorf("runs: waiting cancellation: %w", err)
-	}
-	rootContinuation := c.ExpectedPending.Root()
-	if err := c.Checkpoint.ValidateOwnership(rootContinuation.MemberID, c.SessionID); err != nil {
-		return fmt.Errorf("runs: waiting cancellation checkpoint ownership: %w", err)
-	}
-	return nil
-}
-
-func validateWaitingCancellationDispositionEnvelope(c waitingSubtreeCancellationState) error {
-	if (c.RemainingPending == nil) == (c.Resume == nil) {
-		return errors.New("runs: waiting cancellation requires exactly one surviving disposition")
-	}
-	if c.RemainingPending == nil {
-		if err := c.Resume.ValidateForTree(c.SessionID, c.RootRunID); err != nil {
-			return fmt.Errorf("runs: waiting cancellation Resume: %w", err)
+	if c.partition.staysWaiting() {
+		if c.Resume != nil || len(c.OpeningEvents) != 0 {
+			return errors.New("runs: cancellation with surviving input requests cannot open Segments")
 		}
 		return nil
 	}
-	if err := c.RemainingPending.ValidateForRoot(c.RootRunID); err != nil {
-		return fmt.Errorf("runs: waiting cancellation reduced Pending: %w", err)
+	if c.Resume == nil {
+		return errors.New("runs: cancellation of the last input request requires a resumed tree")
 	}
-	if len(c.OpeningEvents) != 0 {
-		return errors.New("runs: waiting cancellation still parked carries opening events")
+	if err := c.Resume.ValidateForTree(c.partition.root.SessionID(), c.partition.root.ID()); err != nil {
+		return fmt.Errorf("runs: waiting cancellation Resume: %w", err)
 	}
-	return nil
-}
-
-type waitingCancellationTopology struct {
-	continuationByRunID map[identity.RunID]Continuation
-	canceledRunIDs      []identity.RunID
-	canceledMemberIDs   map[string]struct{}
-	survivingRunIDs     []identity.RunID
-}
-
-func buildWaitingCancellationTopology(
-	c waitingSubtreeCancellationState,
-) (waitingCancellationTopology, error) {
-	members := make([]rundomain.TreeMember, 0, len(c.ExpectedPending.Continuations))
-	continuationByRunID := make(map[identity.RunID]Continuation, len(c.ExpectedPending.Continuations))
-	for _, continuation := range c.ExpectedPending.Continuations {
-		parked, found := c.parkedRun(continuation.RunID)
-		if !found {
-			return waitingCancellationTopology{}, fmt.Errorf("runs: waiting cancellation continuation Run %q is not parked", continuation.RunID)
-		}
-		members = append(members, rundomain.TreeMember{RunID: continuation.RunID, Lineage: parked.Lineage()})
-		continuationByRunID[continuation.RunID] = continuation
+	if len(c.Resume.Runs) != len(c.partition.survivingContinuations) {
+		return errors.New("runs: resumed cancellation must cover all surviving Runs")
 	}
-	tree, err := rundomain.NewTree(c.RootRunID, members)
-	if err != nil {
-		return waitingCancellationTopology{}, fmt.Errorf("runs: waiting cancellation tree: %w", err)
-	}
-	canceledRunIDs, found := tree.SubtreePostorder(c.TargetRunID)
-	if !found || c.TargetRunID == c.RootRunID {
-		return waitingCancellationTopology{}, errors.New("runs: waiting cancellation target is not a child in the pending tree")
-	}
-	canceledRunSet := make(map[identity.RunID]struct{}, len(canceledRunIDs))
-	canceledMemberIDs := make(map[string]struct{}, len(canceledRunIDs))
-	for _, runID := range canceledRunIDs {
-		canceledRunSet[runID] = struct{}{}
-		canceledMemberIDs[continuationByRunID[runID].MemberID] = struct{}{}
-	}
-	var survivingRunIDs []identity.RunID
-	for _, runID := range tree.Postorder() {
-		if _, canceled := canceledRunSet[runID]; !canceled {
-			survivingRunIDs = append(survivingRunIDs, runID)
+	for index, member := range c.partition.survivingContinuations {
+		if c.Resume.Runs[index].State().ID() != member.RunID {
+			return fmt.Errorf("runs: cancellation resume[%d] must open surviving Run %q", index, member.RunID)
 		}
 	}
-	return waitingCancellationTopology{
-		continuationByRunID: continuationByRunID,
-		canceledRunIDs:      canceledRunIDs,
-		canceledMemberIDs:   canceledMemberIDs,
-		survivingRunIDs:     survivingRunIDs,
-	}, nil
+	return validation.validateOpeningEvents()
 }
 
 func (w *waitingCancellationValidation) validateTerminalRuns() error {
 	c := w.commit
-	if len(c.TerminalRuns) != len(w.canceledRunIDs) {
+	if len(c.TerminalRuns) != len(c.partition.targetSubtree) {
 		return fmt.Errorf(
 			"runs: waiting cancellation has %d terminal Runs, target subtree requires %d",
 			len(c.TerminalRuns),
-			len(w.canceledRunIDs),
+			len(c.partition.targetSubtree),
 		)
 	}
 	for index, replacement := range c.TerminalRuns {
@@ -285,38 +172,34 @@ func (w *waitingCancellationValidation) validateTerminalRuns() error {
 		}
 		expected := replacement.Expected()
 		run := replacement.State()
-		expectedRunID := w.canceledRunIDs[index]
-		parked, _ := c.parkedRun(expectedRunID)
+		parked := c.partition.targetSubtree[index]
+		expectedRunID := parked.ID()
 		switch {
 		case run.ID() != expectedRunID:
 			return fmt.Errorf("runs: waiting cancellation Run[%d] is %q, want %q", index, run.ID(), expectedRunID)
-		case run.SessionID() != c.SessionID:
+		case run.SessionID() != c.partition.root.SessionID():
 			return fmt.Errorf("runs: waiting cancellation Run[%d] Session mismatch", index)
 		case !expected.Equal(parked):
 			return fmt.Errorf("runs: waiting cancellation Run[%d] does not replace its parked Run", index)
 		case !run.Canceled():
 			return fmt.Errorf("runs: waiting cancellation Run[%d] is not canceled", index)
 		}
-		if _, duplicate := w.terminalRunIDs[run.ID()]; duplicate {
-			return fmt.Errorf("runs: waiting cancellation repeats Run %q", run.ID())
-		}
-		w.terminalRunIDs[run.ID()] = struct{}{}
 		w.finishedAtByRunID[run.ID()] = run.FinishedAt()
 	}
 	return nil
 }
 
 func (w *waitingCancellationValidation) canceledToolOwners() (map[identity.ItemID]identity.RunID, error) {
-	pending := w.commit.ExpectedPending
+	tree := w.commit.partition
+	pending := tree.pending
 	owners := make(map[identity.ItemID]identity.RunID)
 	for _, request := range pending.Interrupts {
-		continuation, _ := continuationForMember(pending.Continuations, request.MemberID)
-		if _, terminal := w.terminalRunIDs[continuation.RunID]; terminal && request.Type() == rundomain.InterruptApproval {
-			owners[request.ItemID] = continuation.RunID
+		if id, canceled := tree.canceledMembers[request.MemberID]; canceled && request.Type() == rundomain.InterruptApproval {
+			owners[request.ItemID] = id
 		}
 	}
 	for _, continuation := range pending.Continuations {
-		if _, terminal := w.terminalRunIDs[continuation.RunID]; !terminal {
+		if _, canceled := tree.canceledMembers[continuation.MemberID]; !canceled {
 			continue
 		}
 		for _, drained := range continuation.DrainedTools {
@@ -342,7 +225,7 @@ func (w *waitingCancellationValidation) validateTerminalItems() error {
 	for index, replacement := range c.TerminalItems {
 		expectedItem := replacement.Expected()
 		ownerRunID, expected := expectedByItemID[expectedItem.ID()]
-		if !expected || expectedItem.SessionID() != c.SessionID ||
+		if !expected || expectedItem.SessionID() != c.partition.root.SessionID() ||
 			expectedItem.RunID() != ownerRunID || expectedItem.Status() != transcript.ItemRunning {
 			return fmt.Errorf("runs: waiting cancellation terminal Item[%d] is outside canceled Tools", index)
 		}
@@ -378,83 +261,8 @@ func validateAbandonedToolReplacement(replacement transcript.Replacement, finish
 	return nil
 }
 
-func (w *waitingCancellationValidation) validateDisposition() error {
-	dispositionRunIDs, err := w.validateDispositionAndCollectRunIDs()
-	if err != nil {
-		return err
-	}
-	if !slices.Equal(dispositionRunIDs, w.survivingRunIDs) {
-		return fmt.Errorf("runs: waiting cancellation disposition Runs %v, want %v", dispositionRunIDs, w.survivingRunIDs)
-	}
-	if w.commit.RemainingPending == nil {
-		return nil
-	}
-	return w.validateSurvivingContinuations()
-}
-
-func (w *waitingCancellationValidation) validateDispositionAndCollectRunIDs() ([]identity.RunID, error) {
-	if w.commit.RemainingPending != nil {
-		return w.validateReducedPendingAndCollectRunIDs()
-	}
-	for _, binding := range w.commit.ExpectedPending.Interrupts {
-		if _, canceled := w.canceledMemberIDs[binding.MemberID]; !canceled {
-			return nil, fmt.Errorf(
-				"runs: waiting cancellation resumes while input request %q survives",
-				binding.RequestID,
-			)
-		}
-	}
-	runIDs := make([]identity.RunID, 0, len(w.commit.Resume.Runs))
-	for _, draft := range w.commit.Resume.Runs {
-		runIDs = append(runIDs, draft.State().ID())
-	}
-	return runIDs, nil
-}
-
-func (w *waitingCancellationValidation) validateReducedPendingAndCollectRunIDs() ([]identity.RunID, error) {
-	c := w.commit
-	var survivingRequestIndexes []int
-	for index, binding := range c.ExpectedPending.Interrupts {
-		if _, canceled := w.canceledMemberIDs[binding.MemberID]; !canceled {
-			survivingRequestIndexes = append(survivingRequestIndexes, index)
-		}
-	}
-	if len(c.RemainingPending.Interrupts) != len(survivingRequestIndexes) {
-		return nil, errors.New("runs: waiting cancellation reduced Pending has the wrong input-request set")
-	}
-	for index, expectedIndex := range survivingRequestIndexes {
-		if !c.RemainingPending.Interrupts[index].Equal(c.ExpectedPending.Interrupts[expectedIndex]) {
-			return nil, fmt.Errorf("runs: waiting cancellation changed surviving input request[%d]", index)
-		}
-	}
-	if c.RemainingPending.ExecutorID != c.ExpectedPending.ExecutorID ||
-		!c.RemainingPending.CreatedAt.Equal(c.ExpectedPending.CreatedAt) {
-		return nil, errors.New("runs: waiting cancellation changed immutable Pending facts")
-	}
-	runIDs := make([]identity.RunID, 0, len(c.RemainingPending.Continuations))
-	for _, continuation := range c.RemainingPending.Continuations {
-		runIDs = append(runIDs, continuation.RunID)
-	}
-	return runIDs, nil
-}
-
-func (w *waitingCancellationValidation) validateSurvivingContinuations() error {
-	c := w.commit
-	for _, actual := range c.RemainingPending.Continuations {
-		expected := w.continuationByRunID[actual.RunID]
-		if !actual.Equal(expected) {
-			return fmt.Errorf("runs: waiting cancellation changed continuation for Run %q", actual.RunID)
-		}
-	}
-	return nil
-}
-
 func (w *waitingCancellationValidation) validateOpeningEvents() error {
 	c := w.commit
-	surviving := make(map[identity.RunID]struct{}, len(w.survivingRunIDs))
-	for _, runID := range w.survivingRunIDs {
-		surviving[runID] = struct{}{}
-	}
 	for index, event := range c.OpeningEvents {
 		if !event.CommitID.IsZero() {
 			return fmt.Errorf("runs: waiting cancellation opening event[%d] carries a top-level event commit identity", index)
@@ -465,19 +273,12 @@ func (w *waitingCancellationValidation) validateOpeningEvents() error {
 		if err := validateOpeningProjection(event); err != nil {
 			return fmt.Errorf("runs: waiting cancellation opening event[%d]: %w", index, err)
 		}
-		if event.SessionID != c.SessionID || len(event.Items) == 0 || len(event.ConversationMessages) != 0 {
+		if event.SessionID != c.partition.root.SessionID() || len(event.Items) == 0 || len(event.ConversationMessages) != 0 {
 			return fmt.Errorf("runs: waiting cancellation opening event[%d] is not item-only", index)
 		}
-		if _, exists := surviving[event.RunID]; !exists {
+		if _, exists := c.partition.survivingRuns[event.RunID]; !exists {
 			return fmt.Errorf("runs: waiting cancellation opening event[%d] names removed Run %q", index, event.RunID)
 		}
 	}
 	return nil
-}
-
-func parkedTreeSessionID(parked []rundomain.Run, rootRunID identity.RunID) identity.SessionID {
-	if root, found := parkedRoot(rootRunID, parked); found {
-		return root.SessionID()
-	}
-	return identity.SessionID{}
 }

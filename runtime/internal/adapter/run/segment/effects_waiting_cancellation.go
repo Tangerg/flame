@@ -28,23 +28,18 @@ func (e *Effects) CommitWaitingSubtreeCancellation(
 		if err := e.persistWaitingCancellationProjection(ctx, commit); err != nil {
 			return err
 		}
-		terminalByID, err := e.terminalizeWaitingCancellationRuns(ctx, commit.TerminalRuns(), commit.TargetRunID(), runs.CancellationKey(receipt))
+		target, err := e.terminalizeWaitingCancellationRuns(ctx, commit.TerminalRuns(), commit.TargetRunID(), runs.CancellationKey(receipt))
 		if err != nil {
 			return err
 		}
-		target, targetFound := terminalByID[commit.TargetRunID()]
-		if !targetFound {
-			return fmt.Errorf("segment: target Run %q was not terminalized", commit.TargetRunID())
-		}
-
-		root := commit.RootRun()
-		if err := e.persistWaitingCancellationDisposition(ctx, commit, &root); err != nil {
+		if err := e.persistWaitingCancellationDisposition(ctx, commit); err != nil {
 			return err
 		}
 		accepted := commit.AcceptedCancellation()
 		if err := e.acceptedContinuations.PutSubtreeCancellation(ctx, accepted); err != nil {
 			return err
 		}
+		root := commit.ResultRoot()
 		result = runs.WaitingSubtreeCancellationResult{TargetRun: target, RootRun: root}
 		ref := runs.ExecutorRef{SessionID: accepted.SessionID, ExecutorID: accepted.Pending.ExecutorID}
 		if _, err := runs.StageCancellation(ctx, receipt, ref, func(context.Context) (runs.CancelResult, error) {
@@ -134,8 +129,8 @@ func (e *Effects) terminalizeWaitingCancellationRuns(
 	ctx context.Context,
 	planned []run.Replacement,
 	targetRunID identity.RunID, winningCancellationKey string,
-) (map[identity.RunID]run.Run, error) {
-	terminalByID := make(map[identity.RunID]run.Run, len(planned))
+) (run.Run, error) {
+	var target run.Run
 	for _, replacement := range planned {
 		runID := replacement.State().ID()
 		finalReplacement := replacement
@@ -144,28 +139,24 @@ func (e *Effects) terminalizeWaitingCancellationRuns(
 			finalReplacement, err = replacement.WithMessageMark(mark)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("segment: finalize canceled Run %q: %w", runID, err)
+			return run.Run{}, fmt.Errorf("segment: finalize canceled Run %q: %w", runID, err)
 		}
 		key := ""
 		if runID == targetRunID {
 			key = winningCancellationKey
+			target = finalReplacement.State()
 		}
 		if err := e.runState.Terminalize(ctx, finalReplacement, key); err != nil {
-			return nil, fmt.Errorf("segment: terminalize canceled Run %q: %w", runID, err)
+			return run.Run{}, fmt.Errorf("segment: terminalize canceled Run %q: %w", runID, err)
 		}
-		terminalByID[runID] = finalReplacement.State()
 	}
-	return terminalByID, nil
+	return target, nil
 }
 
 func (e *Effects) persistWaitingCancellationDisposition(
 	ctx context.Context,
 	commit runs.WaitingSubtreeCancellationCommit,
-	root *run.Run,
 ) error {
-	if root == nil {
-		return errors.New("segment: waiting cancellation root projection is required")
-	}
 	if remaining, stillWaiting := commit.RemainingPending(); stillWaiting {
 		if err := e.interrupts.Open(ctx, remaining); err != nil {
 			return fmt.Errorf(
@@ -181,17 +172,10 @@ func (e *Effects) persistWaitingCancellationDisposition(
 		}
 		return nil
 	}
-	resume, resuming := commit.Resume()
-	if !resuming {
-		return errors.New("segment: waiting cancellation has no surviving disposition")
-	}
-	for _, replacement := range resume.Runs {
+	for _, replacement := range commit.ResumedRuns() {
 		resumed := replacement.State()
 		if err := e.runState.Resume(ctx, replacement); err != nil {
 			return fmt.Errorf("segment: resume surviving Run %q: %w", resumed.ID(), err)
-		}
-		if resumed.ID() == commit.RootRunID() {
-			*root = resumed
 		}
 	}
 	for _, event := range commit.OpeningEvents() {
@@ -203,44 +187,22 @@ func (e *Effects) persistWaitingCancellationDisposition(
 			)
 		}
 	}
-	segmentID, err := waitingCancellationRootSegmentID(commit)
-	if err != nil {
-		return err
-	}
 	if err := e.runState.RecordRunCommit(
-		ctx, commit.SessionID(), commit.RootRunID(), segmentID, commit.CommitID(),
+		ctx, commit.SessionID(), commit.RootRunID(), commit.ResultRoot().ActiveSegmentID(), commit.CommitID(),
 	); err != nil {
 		return fmt.Errorf("segment: record resumed waiting cancellation commit receipt: %w", err)
 	}
 	return nil
 }
 
-func waitingCancellationRootSegmentID(commit runs.WaitingSubtreeCancellationCommit) (identity.SegmentID, error) {
-	if _, stillWaiting := commit.RemainingPending(); stillWaiting {
-		return identity.SegmentID{}, nil
-	}
-	resume, resuming := commit.Resume()
-	if !resuming {
-		return identity.SegmentID{}, errors.New("segment: waiting cancellation has no surviving disposition")
-	}
-	if resume.RootRunID() != commit.RootRunID() {
-		return identity.SegmentID{}, errors.New("segment: waiting cancellation resume has no root Run")
-	}
-	return resume.Runs[len(resume.Runs)-1].State().ActiveSegmentID(), nil
-}
-
 func (e *Effects) reconcileWaitingCancellation(ctx context.Context, commit runs.WaitingSubtreeCancellationCommit) (bool, error) {
-	segmentID, err := waitingCancellationRootSegmentID(commit)
-	if err != nil {
-		return false, err
-	}
 	reconcileCtx, cancel := context.WithTimeout(
 		context.WithoutCancel(ctx),
 		runCommitReconciliationTimeout,
 	)
 	defer cancel()
 	settled, err := e.runState.RunCommitCommitted(
-		reconcileCtx, commit.SessionID(), commit.RootRunID(), segmentID, commit.CommitID(),
+		reconcileCtx, commit.SessionID(), commit.RootRunID(), commit.ResultRoot().ActiveSegmentID(), commit.CommitID(),
 	)
 	if err != nil {
 		return false, fmt.Errorf(

@@ -81,7 +81,7 @@ func (c *Cancellations) cancelWaitingChild(
 	if err != nil {
 		return CancelResult{}, err
 	}
-	if transformation.remaining != nil {
+	if plan.staysWaiting() {
 		return c.commitWaitingChildCancellation(cleanupCtx, plan, transformation, prepared, cmd.Receipt)
 	}
 	return c.resumeAfterWaitingChildCancellation(
@@ -101,9 +101,6 @@ func (c *Cancellations) waitingChildCancellationContinuation(
 	plan waitingCancellationPlan,
 ) (ExecutionContinuation, error) {
 	rootContinuation := plan.pending.Root()
-	if rootContinuation.RunID.IsZero() {
-		return ExecutionContinuation{}, errors.New("runs: waiting subtree Pending has no root continuation")
-	}
 	checkpoint, err := c.checkpoints.ReadWaitingCheckpoint(ctx, rootContinuation.MemberID)
 	if err != nil {
 		if !errors.Is(err, ErrExecutorStateLost) && !errors.Is(err, ErrExecutorCheckpointNotFound) {
@@ -125,7 +122,7 @@ func (c *Cancellations) waitingChildCancellationContinuation(
 		}
 		return ExecutionContinuation{}, fmt.Errorf("%w: %w", ErrRunNotFound, err)
 	}
-	return waitingContinuationFromPending(plan.pending, checkpoint, plan.tree, sess)
+	return waitingContinuationFromPending(plan.pending, checkpoint, plan.parkedRuns, sess)
 }
 
 func (c *Cancellations) commitWaitingChildCancellation(
@@ -135,7 +132,7 @@ func (c *Cancellations) commitWaitingChildCancellation(
 	change waitingSubtreeChange,
 	receipt CancellationReceipt,
 ) (CancelResult, error) {
-	durable, err := transformation.durableCommit(plan.pending, newRunCommitID())
+	durable, err := newWaitingSubtreeCancellationCommit(transformation.commitState(plan.waitingCancellationTree, newRunCommitID()))
 	if err != nil {
 		return CancelResult{}, err
 	}
@@ -153,7 +150,7 @@ func (c *Cancellations) commitWaitingChildCancellation(
 	if err := c.acceptedSubtreeCancellations.DeleteSubtreeCancellation(ctx, plan.root.ID(), plan.target.ID()); err != nil {
 		return CancelResult{}, &CancellationSettlementError{Cause: err}
 	}
-	c.publishWaitingChildCancellation(plan, transformation)
+	c.publishWaitingChildCancellation(plan)
 	return CancelResult{Run: result.TargetRun, RootRun: &result.RootRun}, nil
 }
 
@@ -182,9 +179,9 @@ func (c *Cancellations) resumeAfterWaitingChildCancellation(
 			if admitting || !resuming {
 				return errors.New("runs: waiting child continuation produced an invalid opening disposition")
 			}
-			durable, durableErr := transformation.resumedDurableCommit(
-				plan.pending, opening.CommitID(), resume, opening.Events(),
-			)
+			state := transformation.commitState(plan.waitingCancellationTree, opening.CommitID())
+			state.Resume, state.OpeningEvents = &resume, opening.Events()
+			durable, durableErr := newWaitingSubtreeCancellationCommit(state)
 			if durableErr != nil {
 				return durableErr
 			}
@@ -223,15 +220,14 @@ func (c *Cancellations) resumeAfterWaitingChildCancellation(
 	if err := c.acceptedSubtreeCancellations.DeleteSubtreeCancellation(ctx, plan.root.ID(), plan.target.ID()); err != nil {
 		return CancelResult{}, &CancellationSettlementError{Cause: err}
 	}
-	c.publishWaitingChildCancellation(plan, transformation)
+	c.publishWaitingChildCancellation(plan)
 	return CancelResult{Run: committed.TargetRun, RootRun: &committed.RootRun}, nil
 }
 
 func (c *Cancellations) publishWaitingChildCancellation(
 	plan waitingCancellationPlan,
-	transformation waitingCancellationTransformation,
 ) {
-	affected := make([]identity.RunID, 0, len(transformation.canceledRunIDs)+len(plan.survivingRuns)+2)
+	affected := make([]identity.RunID, 0, len(plan.targetSubtree)+len(plan.survivingRuns)+2)
 	seen := make(map[identity.RunID]struct{}, cap(affected))
 	appendRunID := func(runID identity.RunID) {
 		if runID.IsZero() {
@@ -243,12 +239,12 @@ func (c *Cancellations) publishWaitingChildCancellation(
 		seen[runID] = struct{}{}
 		affected = append(affected, runID)
 	}
-	for _, runID := range transformation.canceledRunIDs {
-		appendRunID(runID)
+	for _, member := range plan.targetSubtree {
+		appendRunID(member.ID())
 	}
 	appendRunID(plan.target.Lineage().ParentRunID())
-	if transformation.remaining == nil {
-		for _, continuation := range transformation.continuation.continuations {
+	if !plan.staysWaiting() {
+		for _, continuation := range plan.survivingContinuations {
 			appendRunID(continuation.RunID)
 		}
 	}
