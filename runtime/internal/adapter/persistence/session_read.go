@@ -33,8 +33,12 @@ func (s *SessionStore) ListPage(ctx context.Context, read session.CatalogRead) (
 			args = append(args, search, search)
 		}
 		if prefix, present := filter.IDPrefix(); present {
-			predicates = append(predicates, `instr(id, ?) = 1`)
-			args = append(args, prefix)
+			predicate, err := s.catalogPrefix(ctx, prefix, read.Limit())
+			if err != nil {
+				return nil, err
+			}
+			predicates = append(predicates, predicate)
+			args = append(args, prefix, prefix)
 		}
 		if workspacePath, present := filter.WorkspacePath(); present {
 			predicates = append(predicates, `workspace_path = ?`)
@@ -74,6 +78,24 @@ func (s *SessionStore) ListPage(ctx context.Context, read session.CatalogRead) (
 		}
 		return out, nil
 	})
+}
+
+func (s *SessionStore) catalogPrefix(ctx context.Context, prefix string, limit int) (string, error) {
+	// No valid UTF-8 suffix reaches 0xff under the ID's binary collation.
+	const bounds = ` BETWEEN ? AND (? || X'ff')`
+	var spansPages bool
+	err := s.db.connection(ctx).QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM sessions WHERE id`+bounds+` LIMIT 1 OFFSET ?)`,
+		prefix, prefix, limit).Scan(&spansPages)
+	if err != nil {
+		return "", fmt.Errorf("sqlite: seek Session identity prefix: %w", err)
+	}
+	if spansPages {
+		// Unary + keeps SQLite on the ordered catalog index, so a common prefix
+		// can stop at the page boundary instead of sorting every matching ID.
+		return "+id" + bounds, nil
+	}
+	return "id" + bounds, nil
 }
 
 func (s *SessionStore) WorkspaceUsage(ctx context.Context) ([]workspace.SessionUsage, error) {
