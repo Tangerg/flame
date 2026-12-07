@@ -66,19 +66,22 @@ function Reference({
   return (
     <Button
       onClick={() =>
-        handoff.hand({
-          label: `${t("comments.title")} · ${label}`,
-          text: [
-            ...selectionPreamble(document),
-            `Comment thread: ${thread.id}`,
-            `Anchored to revision ${thread.anchor.revision}${thread.anchor.object ? `, object ${thread.anchor.object}` : ""}`,
-            ...(thread.anchor.quote
-              ? [`Quoted then: ${JSON.stringify(thread.anchor.quote)}`]
-              : []),
-            `Comment: ${thread.messages[0]!.body}`,
-            "Read the thread with the Deliverables threads tool, make the change it asks for, and answer with reply naming the revision that addresses it.",
-          ].join("\n"),
-        })
+        handoff.hand(
+          {
+            label: `${t("comments.title")} · ${label}`,
+            text: [
+              ...selectionPreamble(document),
+              `Comment thread: ${thread.id}`,
+              `Anchored to revision ${thread.anchor.revision}${thread.anchor.object ? `, object ${thread.anchor.object}` : ""}`,
+              ...(thread.anchor.quote
+                ? [`Quoted then: ${JSON.stringify(thread.anchor.quote)}`]
+                : []),
+              `Comment: ${thread.messages[0]!.body}`,
+              "Read the thread with the Deliverables threads tool, make the change it asks for, and answer with reply naming the revision that addresses it.",
+            ].join("\n"),
+          },
+          { document: document.document.id, revision: thread.anchor.revision, object: thread.anchor.object },
+        )
       }
     >
       {handoff.label}

@@ -216,7 +216,11 @@ function SheetActions({
         <Button
           disabled={dirty}
           onClick={() =>
-            handoff.hand(selectionReference(document, sheet, range))
+            handoff.hand(selectionReference(document, sheet, range), {
+              document: document.document.id,
+              revision: document.revision.id,
+              object: cellId(sheet.id, refOf(range.start)),
+            })
           }
         >
           {handoff.label}

@@ -183,6 +183,8 @@
   "composer.textAttachment.remove": "移除文本块",
   "composer.reference.review": "查看引用",
   "composer.reference.remove": "移除引用",
+  "reference.openSource": "打开原材料",
+  "reference.copy": "复制引用",
   "composer.mention.heading": "文件",
   "composer.mention.root": "工作区根目录",
   "composer.slash.heading": "命令",

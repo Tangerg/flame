@@ -4,6 +4,7 @@ import { AgentActivityDisclosure } from "@/ui/agent/index";
 import { iconGlyph } from "@/ui/icons/index";
 import { Disclosure, RecordSummary } from "@flame/ui";
 import { face, leading, type as typeStep } from "@flame/ui/tokens.stylex";
+import { ViewReferenceBody } from "@/features/workspace/public/ViewReferenceBody";
 const rb = stylex.create({
   text: {
     maxWidth: "640px",
@@ -31,7 +32,9 @@ export function ReferenceBlock({
         variant="row"
         title={<RecordSummary icon={iconGlyph("crosshair")} title={<bdi>{label}</bdi>} size="sm" />}
       >
-        <div {...content}>{text}</div>
+        <div {...content}>
+          <ViewReferenceBody text={text} />
+        </div>
       </Disclosure>
     );
   }
@@ -46,7 +49,7 @@ export function ReferenceBlock({
       onOpenChange={setOpen}
       contentClassName={content.className}
     >
-      {text}
+      <ViewReferenceBody text={text} />
     </AgentActivityDisclosure>
   );
 }

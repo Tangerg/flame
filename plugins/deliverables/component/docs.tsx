@@ -312,7 +312,11 @@ export function DocumentStudio({
                   onSelect={select}
                   onInsert={insertAfter}
                   onHand={(block) =>
-                    handoff.hand(blockReference(live.document, block))
+                    handoff.hand(blockReference(live.document, block), {
+                      document: live.document.document.id,
+                      revision: live.document.revision.id,
+                      object: block.id,
+                    })
                   }
                   handLabel={handoff.label}
                   t={t}

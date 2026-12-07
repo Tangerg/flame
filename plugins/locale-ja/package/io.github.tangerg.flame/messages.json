@@ -704,6 +704,8 @@
   "composer.textAttachment.remove": "テキストブロックを削除",
   "composer.reference.review": "参照を確認",
   "composer.reference.remove": "参照を削除",
+  "reference.openSource": "元の資料を開く",
+  "reference.copy": "参照をコピー",
   "composer.mention.heading": "ファイル",
   "composer.mention.root": "ワークスペース直下",
   "composer.drop.files": "ここにファイルをドロップ · 対応する画像を添付します",

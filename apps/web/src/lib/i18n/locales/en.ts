@@ -200,6 +200,8 @@ export const en = {
   "composer.textAttachment.remove": "Remove text block",
   "composer.reference.review": "Review reference",
   "composer.reference.remove": "Remove reference",
+  "reference.openSource": "Open original",
+  "reference.copy": "Copy reference",
   "composer.mention.heading": "Files",
   "composer.mention.root": "Workspace root",
   "composer.drop.files": "Drop files here · supported images will be attached",

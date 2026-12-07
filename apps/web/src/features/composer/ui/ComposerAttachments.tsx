@@ -20,6 +20,7 @@ import { IconButton } from "@flame/ui";
 import { useT, type Translate } from "@/lib/i18n/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { face, type as typeStep } from "@flame/ui/tokens.stylex";
+import { ViewReferenceBody } from "@/features/workspace/public/ViewReferenceBody";
 
 const textPreviewSegmenter = new Intl.Segmenter();
 const TEXT_PREVIEW_GRAPHEMES = 64;
@@ -216,8 +217,7 @@ function ImageThumb({
   );
 }
 
-// Opening a reference shows exactly what the model will receive; only removing
-// it changes the draft, because its producer owns what it points at.
+// The producer owns the captured reference. Only removing it edits the draft.
 function ReferenceChip({
   reference,
   onRemove,
@@ -227,6 +227,7 @@ function ReferenceChip({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const openSource = useRef<(() => void) | null>(null);
   return (
     <>
       <Chip
@@ -242,11 +243,23 @@ function ReferenceChip({
       <ModalDialog
         open={open}
         onOpenChange={setOpen}
+        onOpenChangeComplete={(opened) => {
+          if (opened) return;
+          const navigate = openSource.current;
+          openSource.current = null;
+          navigate?.();
+        }}
         title={reference.label}
         closeLabel={t("common.close")}
         bodyStyles={[composerStyles.referenceText, face.mono, typeStep.code]}
       >
-        {reference.text}
+        <ViewReferenceBody
+          text={reference.text}
+          onNavigate={(navigate) => {
+            openSource.current = navigate;
+            setOpen(false);
+          }}
+        />
       </ModalDialog>
     </>
   );

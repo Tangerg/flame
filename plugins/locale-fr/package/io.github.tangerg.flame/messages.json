@@ -732,6 +732,8 @@
   "composer.textAttachment.remove": "Supprimer le bloc de texte",
   "composer.reference.review": "Relire la référence",
   "composer.reference.remove": "Supprimer la référence",
+  "reference.openSource": "Ouvrir l’original",
+  "reference.copy": "Copier la référence",
   "composer.mention.heading": "Fichiers",
   "composer.mention.root": "Racine de l’espace de travail",
   "composer.drop.files": "Déposez les fichiers ici · les images compatibles seront jointes",

@@ -77,7 +77,11 @@ function SelectionActions({
         disabled={!saved || (element !== undefined && !original)}
         onClick={() => {
           if (saved)
-            handoff.hand(selectionReference(live.document, saved, original, t));
+            handoff.hand(selectionReference(live.document, saved, original, t), {
+              document: live.document.document.id,
+              revision: live.document.revision.id,
+              object: original?.id ?? saved.id,
+            });
         }}
       >
         {handoff.label}

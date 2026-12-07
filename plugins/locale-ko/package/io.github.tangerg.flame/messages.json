@@ -704,6 +704,8 @@
   "composer.textAttachment.remove": "텍스트 블록 제거",
   "composer.reference.review": "참조 검토",
   "composer.reference.remove": "참조 제거",
+  "reference.openSource": "원본 열기",
+  "reference.copy": "참조 복사",
   "composer.mention.heading": "파일",
   "composer.mention.root": "작업 공간 최상위",
   "composer.drop.files": "여기에 파일을 놓으세요 · 지원되는 이미지가 첨부됩니다",

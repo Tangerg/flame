@@ -12,6 +12,7 @@ import {
   type ComposerReference,
   type Translate,
 } from "@flame/component-sdk";
+import { withViewSource } from "@flame/component-sdk/view-reference";
 import {
   Badge,
   Button,
@@ -541,12 +542,14 @@ export function useHandoff(state: LiveState, t: Translate) {
   return {
     label: t(composer ? "handoff.add" : "handoff.copy"),
     clear: () => setHandoff(undefined),
-    hand: (reference: ComposerReference) => {
+    hand: (reference: ComposerReference, target: ViewTarget & { revision: string }) => {
+      const href = state.context.views?.reference(DELIVERABLES_VIEW, encodeTarget(target));
+      const captured = href ? { ...reference, text: withViewSource(reference.text, href) } : reference;
       if (composer) {
-        setHandoff(composer.addReference(reference) ? "handed" : "stale");
+        setHandoff(composer.addReference(captured) ? "handed" : "stale");
         return;
       }
-      void copyText(reference.text).then((done) =>
+      void copyText(captured.text).then((done) =>
         setHandoff(done ? "copied" : "failed"),
       );
     },

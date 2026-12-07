@@ -181,6 +181,8 @@
   "composer.textAttachment.remove": "移除文字區塊",
   "composer.reference.review": "檢視引用",
   "composer.reference.remove": "移除引用",
+  "reference.openSource": "開啟原始資料",
+  "reference.copy": "複製引用",
   "composer.mention.heading": "檔案",
   "composer.mention.root": "工作區根目錄",
   "composer.slash.heading": "命令",

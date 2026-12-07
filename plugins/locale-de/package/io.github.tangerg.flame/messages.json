@@ -718,6 +718,8 @@
   "composer.textAttachment.remove": "Textblock entfernen",
   "composer.reference.review": "Verweis prüfen",
   "composer.reference.remove": "Verweis entfernen",
+  "reference.openSource": "Original öffnen",
+  "reference.copy": "Verweis kopieren",
   "composer.mention.heading": "Dateien",
   "composer.mention.root": "Stammordner des Arbeitsbereichs",
   "composer.drop.files": "Dateien hier ablegen · unterstützte Bilder werden angehängt",

@@ -23,9 +23,12 @@ message, stored and exported as sent, refused anywhere but user input, and
 rendered for the model between a frame that names its label, so the model can
 tell what the user pointed at from what the user wrote.
 
-## Not yet
+## Returning to sources
 
-A reference carries no structured target. Opening its object again, or reporting
-that the object changed or was deleted, needs a domain to resolve the target; that
-arrives with its first consumer, the pull-request review, which also supplies
-commit-pinned code lines. Local diff lines are not quotable until then.
+The Deliverables producer includes a view link in the reference text. The link
+names the saved revision and position. Flame opens that target through the
+original installed view, and copying the reference retains the link. Runtime
+continues to store the text as sent.
+
+Other readers need a domain to resolve their targets and report when a source
+has changed or been deleted. Local diff lines need a comparison-pinned source.
