@@ -66,6 +66,7 @@ import {
 } from "@/features/shell/workbench/panel/ConversationPane";
 import { DockHeader, WorkspaceViewPicker } from "@/features/shell/workbench/panel/DockHeader";
 import { WorkspaceViewStack } from "@/features/shell/workbench/panel/WorkspaceViewStack";
+import { TaskOverviewAction } from "@/features/shell/workbench/panel/TaskOverview";
 import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
 
 export interface ChatPanelHandle {
@@ -175,6 +176,7 @@ function useDockTabs(
 
 export function ChatPanel({ ref }: Props) {
   const pickerRef = useRef<HTMLButtonElement>(null);
+  const summaryTriggerRef = useRef<HTMLButtonElement>(null);
   const composerAccess = useComposer();
   const workspaceAccess = useWorkspace();
 
@@ -364,6 +366,7 @@ export function ChatPanel({ ref }: Props) {
                           tabs={dockTabs}
                           groups={catalog}
                           openViewIds={openViewIds}
+                          summaryTriggerRef={summaryTriggerRef}
                           returnAction={materialReturn}
                         />
                       )}
@@ -388,14 +391,21 @@ export function ChatPanel({ ref }: Props) {
               </Panel>
             </Group>
             {dockToggleShown && (
-              <AgentDockToggle
-                open={dockVisible}
-                onToggle={(origin) =>
-                  toggleWorkspaceDock(workspaceAccess, origin, dockAvailable ? "dock" : "when-narrow")
-                }
-                showLabel={dockAvailable ? t("dock.action.show") : t("dock.action.openFull")}
-                hideLabel={t("dock.action.hide")}
-              />
+              <div className="agent-dock-control">
+                <TaskOverviewAction ref={summaryTriggerRef} />
+                <AgentDockToggle
+                  open={dockVisible}
+                  onToggle={(origin) =>
+                    toggleWorkspaceDock(
+                      workspaceAccess,
+                      origin,
+                      dockAvailable ? "dock" : "when-narrow",
+                    )
+                  }
+                  showLabel={dockAvailable ? t("dock.action.show") : t("dock.action.openFull")}
+                  hideLabel={t("dock.action.hide")}
+                />
+              </div>
             )}
           </AgentDockRow>
         </div>

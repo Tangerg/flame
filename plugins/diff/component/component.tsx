@@ -1,5 +1,6 @@
 import { summarizeWorkingTreeChanges } from "./workingTreeChanges";
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { FileDiff } from "@flame/icons/react";
 import {
   type PluginComponentProps,
   type WorkspaceChangesActionInput,
@@ -7,12 +8,13 @@ import {
   useTranslator,
 } from "@flame/component-sdk";
 import {
-  Button,
   DiffStat,
   isImeKey,
   Metadata,
   Panel,
   PanelHeader,
+  RecordButton,
+  RecordSummary,
   SearchField,
   useCopy,
 } from "@flame/ui";
@@ -371,7 +373,6 @@ export function WorktreeChanges({
   locale,
   input,
 }: PluginComponentProps<WorkspaceChangesActionInput>) {
-  const labelId = useId();
   const t = useTranslator(CATALOGS, locale);
   const summary = summarizeWorkingTreeChanges(input?.changes);
   if (!input || !summary) return null;
@@ -379,27 +380,15 @@ export function WorktreeChanges({
     (summary.added !== undefined && summary.added !== 0) ||
     (summary.removed !== undefined && summary.removed !== 0);
   return (
-    <Button
-      size="sm"
-      chip
+    <RecordButton
       title={t("worktree.open", { count: summary.files })}
-      aria-labelledby={`${labelId} ${labelId}-files${counted ? ` ${labelId}-totals` : ""}`}
       onClick={(event) => {
         context.signal.throwIfAborted();
         input.openView(event.currentTarget);
       }}
     >
-      <span id={labelId}>{t("worktree.review")}</span>
-      <span id={`${labelId}-files`} className={counted ? "sr-only" : undefined}>
-        {t("worktree.files", { count: summary.files })}
-      </span>
-      {counted && (
-        <DiffStat
-          id={`${labelId}-totals`}
-          added={summary.added}
-          removed={summary.removed}
-        />
-      )}
-    </Button>
+      <RecordSummary icon={FileDiff} title={t("worktree.files", { count: summary.files })} />
+      {counted && <DiffStat added={summary.added} removed={summary.removed} />}
+    </RecordButton>
   );
 }

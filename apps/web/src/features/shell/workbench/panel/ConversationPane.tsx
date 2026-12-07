@@ -16,12 +16,10 @@ import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 import { space } from "@flame/ui/tokens.stylex";
 import { RunAnnouncer } from "@/features/shell/workbench/panel/RunAnnouncer";
 import { RunStatus } from "@/features/shell/workbench/panel/RunStatus";
-import { SessionEnvironment } from "@/features/shell/workbench/panel/SessionEnvironment";
 import { SessionIdentity } from "@/features/shell/workbench/panel/SessionIdentity";
 import { WorkspaceWindowHeader } from "@/features/shell/workbench/panel/WorkspaceWindowHeader";
 import { useT } from "@/lib/i18n/index";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
-import { TaskOverviewAction } from "./TaskOverview";
 
 function ConversationContent({ ready, sessionId }: { ready: boolean; sessionId: string }) {
   const t = useT();
@@ -36,17 +34,7 @@ function ConversationContent({ ready, sessionId }: { ready: boolean; sessionId: 
               session={session}
               title={sessionId ? sessionDisplayTitle(t, session?.title) : t("session.draft")}
             />
-            <div className="agent-conversation-actions">
-              {session && <RunStatus sessionId={session.id} />}
-              {session?.workspace.path && (
-                <SessionEnvironment
-                  path={session.workspace.path}
-                  available={session.workspace.availability === "available"}
-                />
-              )}
-              {sessionId && <TaskOverviewAction />}
-              <Slot name="chat.header.meta" />
-            </div>
+            {session && <RunStatus sessionId={session.id} />}
           </>
         )}
       </AgentSurfaceHeader>

@@ -1,9 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { useMemo, useState } from "react";
+import { iconGlyph } from "@/ui/icons/index";
 import { useT } from "@/lib/i18n/index";
 import { ImagePreviewGallery } from "@/features/chat/message/ui/ImagePreviewGallery";
-import { ImageNotice, ButtonPrimitive } from "@flame/ui";
+import { ImageNotice, ButtonPrimitive, RecordButton, RecordSummary } from "@flame/ui";
 import { inlineImageSize, isInlineImage } from "@/lib/inlineImage";
 import { radius } from "@flame/ui/tokens.stylex";
 const ib = stylex.create({
@@ -39,10 +40,12 @@ export function ImageBlock({
   mime,
   data,
   imageNumber,
+  record,
 }: {
   mime: string;
   data: string;
   imageNumber?: number;
+  record?: boolean;
 }) {
   const t = useT();
   const src = `data:${mime};base64,${data}`;
@@ -58,24 +61,30 @@ export function ImageBlock({
   return (
     <ImagePreviewGallery
       item={{ src, alt: label, width: size?.width, height: size?.height }}
-      trigger={(previewProps) => (
-        <ButtonPrimitive
-          type="button"
-          aria-label={viewLabel}
-          {...previewProps}
-          className={stylex.props(ib.frame).className}
-        >
-          <img
-            src={src}
-            alt={label}
-            width={size?.width}
-            height={size?.height}
-            decoding="async"
-            onError={() => setFailedSource(src)}
-            className={clsx("media-edge", stylex.props(ib.image).className)}
-          />
-        </ButtonPrimitive>
-      )}
+      trigger={(previewProps) =>
+        record ? (
+          <RecordButton {...previewProps}>
+            <RecordSummary icon={iconGlyph("file-image")} title={viewLabel} size="sm" />
+          </RecordButton>
+        ) : (
+          <ButtonPrimitive
+            type="button"
+            aria-label={viewLabel}
+            {...previewProps}
+            className={stylex.props(ib.frame).className}
+          >
+            <img
+              src={src}
+              alt={label}
+              width={size?.width}
+              height={size?.height}
+              decoding="async"
+              onError={() => setFailedSource(src)}
+              className={clsx("media-edge", stylex.props(ib.image).className)}
+            />
+          </ButtonPrimitive>
+        )
+      }
     />
   );
 }

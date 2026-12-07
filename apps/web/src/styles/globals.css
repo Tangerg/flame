@@ -282,7 +282,8 @@ html.theme-dark {
   --color-on-media: #ffffff;
   --window-sidebar-start: max(var(--reading-gutter), var(--window-controls-gutter));
   --window-sidebar-control-span: calc(var(--control-height-sm) + var(--spacing) * 2.5);
-  --dock-control-span: calc(var(--control-height-sm) + var(--spacing) * 2.5);
+  --dock-control-size: var(--control-height-sm);
+  --dock-control-span: calc(var(--dock-control-size) * 2 + var(--spacing) * 3.5);
   --dock-content-edge: calc(var(--layout-compact-gutter) + var(--focus-inset-edge));
   --dock-tab-inset: calc(var(--spacing) * 2);
   --notification-gutter: 1rem;
@@ -301,7 +302,7 @@ html.theme-dark {
 @media (pointer: coarse) {
   :root {
     --window-sidebar-control-span: calc(var(--touch-target) + 10px);
-    --dock-control-span: calc(var(--touch-target) + 10px);
+    --dock-control-size: var(--touch-target);
   }
 }
 
@@ -387,6 +388,7 @@ body:has([data-slot="notification-toast"])
   display: flex;
   height: var(--surface-header-height);
   align-items: center;
+  gap: var(--spacing);
   -webkit-app-region: no-drag;
   --wails-draggable: no-drag;
 }
@@ -749,17 +751,6 @@ body:has([data-slot="notification-toast"])
   );
 }
 
-.agent-conversation-actions {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: inherit;
-}
-
-.agent-conversation-actions:empty {
-  display: none;
-}
-
 @container conversation (max-width: 640px) {
   .agent-conversation-header {
     height: auto;
@@ -769,10 +760,6 @@ body:has([data-slot="notification-toast"])
     justify-content: center;
     row-gap: var(--spacing);
     padding-block: var(--spacing);
-  }
-
-  .agent-conversation-actions {
-    flex-wrap: wrap;
   }
 }
 

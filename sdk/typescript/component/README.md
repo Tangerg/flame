@@ -23,9 +23,9 @@ The English `title` owns the fallback. The installed catalogue can label and
 search an entry before it evaluates JavaScript.
 
 A `workspaceChangesAction` in workspace scope targets an exact workspace-view
-ID from the same release. Its input contains the captured file changes and a
-lifetime-bound `openView` operation. A workspace view may declare a
-`toolCategory` to expose its own action on matching recorded tool calls.
+ID from the same release. It appears in the session summary and receives the
+captured file changes and a lifetime-bound `openView` operation. A workspace
+view may declare a `toolCategory` to expose its own action on matching recorded tool calls.
 Withdrawing the release withdraws those controls and their observations.
 
 State that must survive a view close uses `defineComponent(source => View)`. The

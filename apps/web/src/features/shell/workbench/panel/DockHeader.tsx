@@ -21,6 +21,7 @@ import {
 import { type ContextDockDestinationGroup } from "@/features/workspace/public/contextDockCatalog";
 import { useT, labelText } from "@/lib/i18n/index";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
+import { TASK_OVERVIEW_ID } from "./TaskOverview";
 
 const styles = stylex.create({
   catalogTitle: {
@@ -144,12 +145,14 @@ export function DockHeader({
   tabs,
   groups,
   openViewIds,
+  summaryTriggerRef,
   returnAction,
 }: {
   activeViewId: string;
   tabs: AgentDockTab[];
   groups: ContextDockDestinationGroup[];
   openViewIds: ReadonlySet<string>;
+  summaryTriggerRef: RefObject<HTMLButtonElement | null>;
   returnAction?: { label: string; onReturn: () => void };
 }) {
   const workspaceAccess = useWorkspace();
@@ -158,6 +161,7 @@ export function DockHeader({
   const pickerRef = useRef<HTMLButtonElement>(null);
   const expandRef = useRef<HTMLButtonElement>(null);
   const showingCatalog = activeViewId === WORKSPACE_DOCK_CATALOG;
+  const showingSummary = activeViewId === TASK_OVERVIEW_ID;
   return (
     <AgentSurfaceHeader divider={false}>
       {showingCatalog && (
@@ -168,7 +172,7 @@ export function DockHeader({
       <AgentDockTabs
         tabs={showingCatalog ? [] : tabs}
         ariaLabel={t("dock.tabs.label")}
-        fallbackFocus={expandRef}
+        fallbackFocus={showingSummary ? summaryTriggerRef : expandRef}
         reorder={{
           onMove: (id, toIndex) => {
             const result = workspaceAccess.navigation.reorderDockView(id, toIndex);
@@ -180,23 +184,29 @@ export function DockHeader({
           moveRightLabel: t("dock.tabs.moveRight"),
         }}
       />
-      {returnAction && <ReturnButton label={returnAction.label} onReturn={returnAction.onReturn} />}
-      {!showingCatalog && (
-        <WorkspaceViewPicker
-          triggerRef={pickerRef}
-          groups={groups}
-          openViewIds={openViewIds}
-          activeViewId={activeViewId}
-          onSelect={openWorkspaceViewInDock.bind(null, workspaceAccess)}
-        />
+      {!showingSummary && (
+        <>
+          {returnAction && (
+            <ReturnButton label={returnAction.label} onReturn={returnAction.onReturn} />
+          )}
+          {!showingCatalog && (
+            <WorkspaceViewPicker
+              triggerRef={pickerRef}
+              groups={groups}
+              openViewIds={openViewIds}
+              activeViewId={activeViewId}
+              onSelect={openWorkspaceViewInDock.bind(null, workspaceAccess)}
+            />
+          )}
+          <IconButton
+            ref={expandRef}
+            icon={iconGlyph("maximize")}
+            size="sm"
+            aria-label={t("dock.action.expand")}
+            onClick={() => showWorkspaceDock(workspaceAccess, "main")}
+          />
+        </>
       )}
-      <IconButton
-        ref={expandRef}
-        icon={iconGlyph("maximize")}
-        size="sm"
-        aria-label={t("dock.action.expand")}
-        onClick={() => showWorkspaceDock(workspaceAccess, "main")}
-      />
     </AgentSurfaceHeader>
   );
 }

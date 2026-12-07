@@ -44,16 +44,14 @@ export function AgentDockToggle({
   hideLabel: string;
 }) {
   return (
-    <div className="agent-dock-control">
-      <IconButton
-        icon={iconGlyph("panel-r")}
-        hoverIcon={iconGlyph(open ? "x" : undefined)}
-        size="sm"
-        aria-expanded={open}
-        aria-label={open ? hideLabel : showLabel}
-        onClick={(event) => onToggle(event.currentTarget)}
-      />
-    </div>
+    <IconButton
+      icon={iconGlyph("panel-r")}
+      hoverIcon={iconGlyph(open ? "x" : undefined)}
+      size="sm"
+      aria-expanded={open}
+      aria-label={open ? hideLabel : showLabel}
+      onClick={(event) => onToggle(event.currentTarget)}
+    />
   );
 }
 

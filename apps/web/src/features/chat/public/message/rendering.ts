@@ -1,5 +1,7 @@
 export { MessageTranscript } from "@/features/chat/message/ui/MessageTranscript";
 export { QuestionCard } from "@/features/chat/message/ui/cards/QuestionCard";
+export { ImageBlock } from "@/features/chat/message/ui/cards/ImageBlock";
+export { ReferenceBlock } from "@/features/chat/message/ui/cards/ReferenceBlock";
 export { type BlockCtx } from "@/features/chat/message/ui/blockContext";
 export { MESSAGE_CONTENT_SELECTOR } from "@/features/chat/message/ui/messageContent";
 export { isMermaidDiagramText } from "@/features/chat/message/ui/markdown/MermaidBlock";

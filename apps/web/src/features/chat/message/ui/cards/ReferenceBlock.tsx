@@ -1,6 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { AgentActivityDisclosure } from "@/ui/agent/index";
+import { iconGlyph } from "@/ui/icons/index";
+import { Disclosure, RecordSummary } from "@flame/ui";
 import { face, leading, type as typeStep } from "@flame/ui/tokens.stylex";
 const rb = stylex.create({
   text: {
@@ -12,8 +14,27 @@ const rb = stylex.create({
   },
 });
 
-export function ReferenceBlock({ label, text }: { label: string; text: string }) {
+export function ReferenceBlock({
+  label,
+  text,
+  record,
+}: {
+  label: string;
+  text: string;
+  record?: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  const content = stylex.props(rb.text, face.mono, typeStep.code);
+  if (record) {
+    return (
+      <Disclosure
+        variant="row"
+        title={<RecordSummary icon={iconGlyph("crosshair")} title={<bdi>{label}</bdi>} size="sm" />}
+      >
+        <div {...content}>{text}</div>
+      </Disclosure>
+    );
+  }
   return (
     <AgentActivityDisclosure
       data-message-reference=""
@@ -23,7 +44,7 @@ export function ReferenceBlock({ label, text }: { label: string; text: string })
       revealClippedLabel
       open={open}
       onOpenChange={setOpen}
-      contentClassName={stylex.props(rb.text, face.mono, typeStep.code).className}
+      contentClassName={content.className}
     >
       {text}
     </AgentActivityDisclosure>

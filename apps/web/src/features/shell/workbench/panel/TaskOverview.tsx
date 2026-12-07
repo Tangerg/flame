@@ -1,19 +1,24 @@
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type Ref } from "react";
 import {
   Button,
+  Disclosure,
+  IconButton,
   Panel,
   PanelSection,
   RecordBody,
   RecordButton,
   RecordGroup,
   RecordSummary,
+  Tooltip,
   vocab,
 } from "@flame/ui";
 import { usePanelHostDensity } from "@flame/ui/panel";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { fmtTokens } from "@/lib/format";
+import { iconGlyph } from "@/ui/icons/index";
+import { Slot } from "@/extensions/host/Slot";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { useActiveSession } from "@/features/agent/public/session";
 import {
@@ -22,30 +27,44 @@ import {
 } from "@/features/agent/public/conversation";
 import { useActiveSessionPlan } from "@/features/agent/public/sessionMaterial";
 import { useContextUsage } from "@/features/chat/public/contextUsage";
-import { approvalHeadline } from "@/features/chat/public/message/rendering";
+import {
+  approvalHeadline,
+  ImageBlock,
+  ReferenceBlock,
+} from "@/features/chat/public/message/rendering";
 import { delegatedRunSummary } from "@/features/chat/public/message/subagents";
 import { InlineToolResult, useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
 import { useActiveGoalMaterial } from "@/features/goal/public/goals";
-import { useChangedFiles } from "@/features/workspace/public/queries";
-import { useWorkspaceViews } from "@/features/workspace/public/views";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import {
   collapseWorkspaceDock,
   openWorkspaceSubagentRun,
-  openWorkspaceViewAtPath,
   openWorkspaceViewInDock,
   selectWorkspaceChat,
   useWorkspaceDock,
 } from "@/features/workspace/public/navigation";
 import { EnvironmentDetails } from "./SessionEnvironment";
-import { taskOverviewEvidence } from "./taskOverviewEvidence";
+import { taskOverviewEvidence, type TaskSource } from "./taskOverviewEvidence";
 import { useHistoryLoading } from "./historyLoading";
 
 export const TASK_OVERVIEW_ID = "task-overview";
 
 const RESULT_BATCH = 3;
 
+function sourceRow({ id, block, imageNumber }: TaskSource) {
+  return block.kind === "image" ? (
+    <ImageBlock key={id} mime={block.mime} data={block.data} imageNumber={imageNumber} record />
+  ) : (
+    <ReferenceBlock key={id} label={block.label} text={block.text} record />
+  );
+}
+
 const styles = stylex.create({
+  summary: {
+    "--layout-section-gap": space.s4,
+    "--layout-row-padding": space.s2,
+    "--disclosure-row-padding": space.s1,
+  },
   steps: { listStyle: "none", padding: 0, margin: 0, display: "grid", gap: space.s2 },
   leadingAction: { "--ghost-hang": 1 },
   step: {
@@ -58,22 +77,27 @@ const styles = stylex.create({
   text: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
 
-export function TaskOverviewAction() {
+export function TaskOverviewAction({ ref }: { ref: Ref<HTMLButtonElement> }) {
   const t = useT();
   const workspace = useWorkspace();
   const dock = useWorkspaceDock();
-  const open = dock.activeViewId === TASK_OVERVIEW_ID;
+  const open = dock.open && dock.activeViewId === TASK_OVERVIEW_ID;
+  const label = t("taskOverview.title");
   return (
-    <Button
-      size="sm"
-      aria-expanded={open}
-      onClick={(event) => {
-        if (open) collapseWorkspaceDock(workspace);
-        else openWorkspaceViewInDock(workspace, TASK_OVERVIEW_ID, event.currentTarget);
-      }}
-    >
-      {t("taskOverview.title")}
-    </Button>
+    <Tooltip label={label} side="bottom">
+      <IconButton
+        ref={ref}
+        icon={iconGlyph("list")}
+        size="sm"
+        active={open}
+        aria-label={label}
+        aria-expanded={open}
+        onClick={(event) => {
+          if (open) collapseWorkspaceDock(workspace);
+          else openWorkspaceViewInDock(workspace, TASK_OVERVIEW_ID, event.currentTarget);
+        }}
+      />
+    </Tooltip>
   );
 }
 
@@ -87,9 +111,6 @@ export function TaskOverview() {
   const plan = useActiveSessionPlan();
   const goal = useActiveGoalMaterial().value;
   const context = useContextUsage();
-  const diffViews = useWorkspaceViews().filter((view) => view.material === "diff");
-  const changedFiles = useChangedFiles();
-  const diff = diffViews.length === 1 && changedFiles?.length ? diffViews[0] : undefined;
   const [, setReveal] = useTranscriptReveal();
   const fullPane = usePanelHostDensity() === "page";
   const resolveRenderer = useStandaloneToolResult();
@@ -110,15 +131,15 @@ export function TaskOverview() {
     evidence.awaiting.length ||
     goal ||
     steps.length ||
+    evidence.sources.length ||
     outputs.length ||
-    diff ||
     before ||
     evidence.running.length ||
     folder?.path ||
     context;
 
   return (
-    <Panel label={t("taskOverview.title")}>
+    <Panel label={t("taskOverview.title")} className={stylex.props(styles.summary).className}>
       {evidence.awaiting.length > 0 && session && (
         <PanelSection title={t("taskOverview.awaiting")}>
           <RecordGroup variant="list">
@@ -154,6 +175,26 @@ export function TaskOverview() {
           </RecordGroup>
         </PanelSection>
       )}
+      {folder?.path && (
+        <PanelSection title={t("session.environment.label")}>
+          <EnvironmentDetails path={folder.path} available={folder.availability === "available"} />
+        </PanelSection>
+      )}
+      <Slot name="session.summary.changes" />
+      {evidence.sources.length > 0 && (
+        <PanelSection title={t("taskOverview.sources")}>
+          <RecordGroup variant="list">
+            {evidence.sources.slice(0, RESULT_BATCH).map(sourceRow)}
+          </RecordGroup>
+          {evidence.sources.length > RESULT_BATCH && (
+            <Disclosure title={t("taskOverview.moreSources")}>
+              <RecordGroup variant="list">
+                {evidence.sources.slice(RESULT_BATCH).map(sourceRow)}
+              </RecordGroup>
+            </Disclosure>
+          )}
+        </PanelSection>
+      )}
       {(goal || steps.length > 0) && (
         <PanelSection title={t("taskOverview.plan")}>
           {goal && (
@@ -175,7 +216,7 @@ export function TaskOverview() {
           )}
         </PanelSection>
       )}
-      {(outputs.length > 0 || diff || before) && (
+      {(outputs.length > 0 || before) && (
         <PanelSection title={t("taskOverview.results")}>
           {outputs.slice(0, resultLimit).map(({ tool, renderer }) => (
             <InlineToolResult key={tool.id} tool={tool} renderer={renderer} />
@@ -188,17 +229,6 @@ export function TaskOverview() {
             >
               {t("taskOverview.moreResults")}
             </Button>
-          )}
-          {diff && (
-            <RecordGroup variant="list">
-              <RecordButton
-                onClick={({ currentTarget }) =>
-                  openWorkspaceViewAtPath(workspace, diff.id, "", currentTarget)
-                }
-              >
-                <RecordSummary title={t("taskOverview.changes")} />
-              </RecordButton>
-            </RecordGroup>
           )}
           {before && (
             <>
@@ -242,11 +272,6 @@ export function TaskOverview() {
               </RecordButton>
             ))}
           </RecordGroup>
-        </PanelSection>
-      )}
-      {folder?.path && (
-        <PanelSection title={t("session.environment.label")}>
-          <EnvironmentDetails path={folder.path} available={folder.availability === "available"} />
         </PanelSection>
       )}
       {context && (

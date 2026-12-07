@@ -1,6 +1,5 @@
 export const en: Record<string, string> = {
   "worktree.open": "Review working tree changes ({{count}})",
-  "worktree.review": "Review changes",
   "worktree.files_one": "{{count}} file",
   "worktree.files_other": "{{count}} files",
   "panel.title": "Workspace diff",

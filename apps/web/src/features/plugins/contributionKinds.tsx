@@ -280,7 +280,7 @@ function contributePlacedComponent(
       contributeLayout(lifetime, "message.actions", { id, order: 15, component: PlacedComponent });
       return;
     case "workspaceChangesAction":
-      contributeLayout(lifetime, "chat.header.meta", { id, component: PlacedComponent });
+      contributeLayout(lifetime, "session.summary.changes", { id, component: PlacedComponent });
       return;
     case "sharedClientEffect":
       lifetime.add(

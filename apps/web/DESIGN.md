@@ -425,13 +425,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   A selected session expands its group when it first appears in the index.
   The list's Show more control stays after the recent sessions. The additional
   rows follow it in tab order, and the current session remains visible on collapse.
-- The sidebar, folder picker, conversation header, and Session search use the
+- The sidebar, folder picker, and Session search use the
   shortest distinct directory suffix from the loaded catalog. Folder choices
   stay on one line and preserve the complete path for inspection and use.
-- In the conversation header, the folder control opens the execution directory,
-  connected Runtime and current Git checkout. Its icon remains visible beside
-  the Dock when the conversation has room for only the control. Git details are
-  read when the control opens, including the branch or detached commit.
 - Choosing a working folder keeps the current surface visible until the Session
   is created. The folder dialog offers native browsing when Runtime shares the
   desktop filesystem. When browsing is unavailable, it shows the Runtime address.
@@ -458,12 +454,15 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 
 ### Chat measure
 
-- The conversation toolbar leads with the session title and its menu. Run
-  status, workspace, overview and review share a trailing row with a common
-  centerline. Status names describe the latest run. A pending run opens the
-  overview, and a run with outcome details jumps to its transcript entry.
-  The folder label hides below 740px; the folder button still opens the full
-  path. At 640px or less the trailing controls sit below the title.
+- The conversation toolbar shows the session title, its menu and the latest
+  run status. A pending run opens the summary and a run with outcome details
+  jumps to its transcript entry.
+- The summary control sits beside the Dock toggle and opens and closes the
+  summary. Material navigation controls belong to the readers. The summary
+  shows the captured working directory, connected Runtime, checkout, changes and
+  available source material in the Dock. Change rows open their contributed
+  review view. Source rows open captured references and images. Reading the
+  summary uses the existing session and workspace facts.
 - Message stream + composer both cap at **`--content-max`**, centered between the
   rails, with a `--reading-gutter` inset.
 - Paragraphs, lists and quotations cap their reading measure at `65ch` within
