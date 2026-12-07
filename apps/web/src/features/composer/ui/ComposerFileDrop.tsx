@@ -5,7 +5,6 @@ import { type ExternalDragPayload } from "@atlaskit/pragmatic-drag-and-drop/adap
 import { containsFiles } from "@atlaskit/pragmatic-drag-and-drop/utils/contains-files";
 import { getFiles } from "@atlaskit/pragmatic-drag-and-drop/utils/get-files";
 import { preventUnhandled } from "@atlaskit/pragmatic-drag-and-drop/utils/prevent-unhandled";
-import { imageFiles } from "@/features/composer/adapters/imageFiles";
 import { type ComposerImageIntake } from "@/features/composer/application/state";
 import { useComposer } from "@/features/composer/public/composer";
 import { useContentVisible, Icon } from "@/ui/index";
@@ -46,6 +45,7 @@ export function useComposerFileDrop(
       },
       onDrop() {
         if (phase === "retired") return;
+        observed = null;
         setDragging(false);
         preventUnhandled.stop();
       },
@@ -56,13 +56,29 @@ export function useComposerFileDrop(
       canDrop: (args) => current() && observed === args.source && containsFiles(args),
       onDrop({ source, location }) {
         if (!current() || !observed || location.current.dropTargets[0]?.element !== element) return;
-        const files = imageFiles(getFiles({ source }));
-        if (files.length) deliver(files, intake);
+        deliver(getFiles({ source }), intake);
       },
     });
+    const view = element.ownerDocument.defaultView;
+    // Wails resets the file drop effect after the adapter's capture listeners.
+    // Restore it in the bubble phase for this Composer's accepted drag only.
+    const preserveFileDrop = (event: DragEvent) => {
+      if (
+        observed &&
+        current() &&
+        event.target instanceof Node &&
+        element.contains(event.target) &&
+        event.dataTransfer?.types.includes("Files")
+      )
+        event.dataTransfer.dropEffect = "copy";
+    };
+    view?.addEventListener("dragenter", preserveFileDrop);
+    view?.addEventListener("dragover", preserveFileDrop);
     return () => {
       phase = "retired";
       setDragging(false);
+      view?.removeEventListener("dragenter", preserveFileDrop);
+      view?.removeEventListener("dragover", preserveFileDrop);
       stopTarget();
       stopMonitor();
       preventUnhandled.stop();

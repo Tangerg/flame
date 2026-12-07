@@ -41,6 +41,10 @@ export async function fileToInputImage(
   return { mime: file.type, data };
 }
 
+export function isImageFile(file: File): boolean {
+  return file.type.startsWith("image/");
+}
+
 export function imageFiles(list: FileList | readonly File[] | null | undefined): File[] {
-  return list ? Array.from(list).filter((f) => f.type.startsWith("image/")) : [];
+  return list ? Array.from(list).filter(isImageFile) : [];
 }

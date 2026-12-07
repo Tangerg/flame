@@ -4,7 +4,9 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { AgentComposerFooter, AgentComposerSurface } from "@/ui/agent/index";
 import { SkeletonText } from "@/ui/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
-import { useT } from "@/lib/i18n/index";
+import { useLocale, useT } from "@/lib/i18n/index";
+import { isImageFile } from "@/features/composer/adapters/imageFiles";
+import { type ComposerImageIntake } from "@/features/composer/application/state";
 import { Slot } from "@/extensions/host/Slot";
 import { ComposerAttachments, draftAttachmentNames } from "@/features/composer/ui/ComposerAttachments";
 import { ComposerPersistenceNotice } from "@/features/composer/ui/ComposerPersistenceNotice";
@@ -21,6 +23,7 @@ export function Composer({
   footerRef?: Ref<HTMLDivElement>;
 }) {
   const t = useT();
+  const locale = useLocale();
   const surfaceRef = useRef<HTMLDivElement>(null);
   const composer = useComposer();
   const draftKey = composer.useDraftKey();
@@ -51,15 +54,35 @@ export function Composer({
     onMoveTextToEditor: composer.useMoveTextToEditor(),
   };
   const { messages } = useNotifications();
-  const handleDrop = (
-    files: File[],
-    intake: import("@/features/composer/application/state").ComposerImageIntake,
-  ) => {
-    if (!acceptsImages) {
-      messages.notify("error", t("composer.attachImage.unsupported"));
+  const handleDrop = (files: File[], intake: ComposerImageIntake) => {
+    if (files.length === 0) {
+      messages.notify("warn", t("composer.drop.unreadable"), { source: "composer" });
       return;
     }
-    intake.addFiles(files);
+    const images: File[] = [];
+    const otherFiles: File[] = [];
+    for (const file of files) {
+      (isImageFile(file) ? images : otherFiles).push(file);
+    }
+    if (acceptsImages && images.length > 0) intake.addFiles(images);
+    if (otherFiles.length === 0 && acceptsImages) return;
+
+    const list = new Intl.ListFormat(locale);
+    const names = (items: File[]) => list.format(items.map((file) => file.name));
+    const details: string[] = [];
+    if (otherFiles.length > 0)
+      details.push(t("composer.drop.unsupportedType", { files: names(otherFiles) }));
+    if (images.length > 0) {
+      details.push(
+        t(acceptsImages ? "composer.drop.reading" : "composer.drop.unsupportedModel", {
+          files: names(images),
+        }),
+      );
+    }
+    messages.notify("warn", t("composer.drop.skipped"), {
+      description: details.join("\n"),
+      source: "composer",
+    });
   };
   const { ref: bindDrop, dragging: dropping } = useComposerFileDrop(acceptsImages, handleDrop);
   const bindSurface = useCallback(
