@@ -28,6 +28,15 @@ const styles = stylex.create({
     gap: space.s1,
   },
   path: { minWidth: 0 },
+  inline: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: space.s3,
+    rowGap: space.s0_5,
+    margin: 0,
+  },
+  fact: { display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: space.s1, minWidth: 0 },
 });
 
 function EnvironmentFact({
@@ -50,29 +59,98 @@ function EnvironmentFact({
   );
 }
 
-export function EnvironmentDetails({ path, available }: { path: string; available: boolean }) {
-  const t = useT();
+function useSessionEnvironment(path?: string) {
   const runtime = useRuntime();
-  const workspace = useWorkspace();
-  const { messages } = useNotifications();
   const connection = useSyncExternalStore(
     runtime.connection.subscribeConnection,
     runtime.connection.connectionGeneration,
   );
-  const canOpen = available && connection !== null && workspace.local.available();
-  const { feedback, run } = useAsyncFeedback(canOpen ? path : undefined);
   const endpoint = connection?.endpoint;
   const profile = runtime.endpoint.trustedRuntime();
+  const name = profile?.endpoint === endpoint ? profile?.name : undefined;
   const canReadGit = useRuntimeCapability("git");
   const visible = useContentVisible();
-  const request = canReadGit && visible && available && connection ? { path, connection } : undefined;
+  const request = canReadGit && visible && path && connection ? { path, connection } : undefined;
   const git = useWorkspaceCheckout(request);
-  const checkout = request && git.isSuccess && !git.isFetching ? git.data : undefined;
+  const reading = request && (git.isPending || git.isFetching);
+  const checkout = request && git.isSuccess && !reading ? git.data : undefined;
+  const checkoutStatus = reading
+    ? "common.loading"
+    : request && git.isError
+      ? "session.environment.gitUnavailable"
+      : undefined;
+  const checkoutLabel = checkout?.linked
+    ? "session.environment.worktree"
+    : "session.environment.branch";
+  return { runtime, connection, endpoint, name, checkout, checkoutStatus, checkoutLabel } as const;
+}
+
+export function ComposerEnvironment({ path }: { path?: string }) {
+  const t = useT();
+  const { endpoint, name, checkout, checkoutStatus, checkoutLabel } = useSessionEnvironment(path);
+  return (
+    <dl {...stylex.props(styles.inline, typeStep.uiXs)}>
+      <div {...stylex.props(styles.fact)}>
+        <dt {...stylex.props(vocab.muted)}>Runtime</dt>
+        <dd {...stylex.props(styles.value)}>
+          {endpoint ? (
+            <>
+              {name && (
+                <>
+                  <bdi>{name}</bdi>
+                  {" · "}
+                </>
+              )}
+              <bdi dir="ltr">{endpoint}</bdi>
+            </>
+          ) : (
+            t("settings.connection.status.unavailable")
+          )}
+        </dd>
+      </div>
+      {(checkout || checkoutStatus) && (
+        <div {...stylex.props(styles.fact)}>
+          <dt {...stylex.props(vocab.muted)}>{t(checkoutLabel)}</dt>
+          <dd {...stylex.props(styles.value)}>
+            {checkout ? (
+              checkout.branch ? (
+                <bdi>{checkout.branch}</bdi>
+              ) : (
+                <>
+                  {t("session.environment.detached")}
+                  {checkout.head && (
+                    <>
+                      {" "}
+                      <bdi dir="ltr">{checkout.head}</bdi>
+                    </>
+                  )}
+                </>
+              )
+            ) : checkoutStatus ? (
+              <span role="status">{t(checkoutStatus)}</span>
+            ) : null}
+          </dd>
+        </div>
+      )}
+    </dl>
+  );
+}
+
+export function EnvironmentDetails({ path, available }: { path: string; available: boolean }) {
+  const t = useT();
+  const { runtime, connection, endpoint, name, checkout, checkoutStatus, checkoutLabel } =
+    useSessionEnvironment(available ? path : undefined);
+  const workspace = useWorkspace();
+  const { messages } = useNotifications();
+  const canOpen = available && connection !== null && workspace.local.available();
+  const { feedback, run } = useAsyncFeedback(canOpen ? path : undefined);
   return (
     <dl {...stylex.props(styles.details, typeStep.uiSm)}>
       <EnvironmentFact icon="folder" label={t("session.environment.directory")}>
         <div {...stylex.props(styles.directory)}>
-          <code dir="ltr" {...stylex.props(face.mono, styles.path)}>{path}</code>
+          <code dir="ltr" {...stylex.props(face.mono, styles.path)}>
+            {path}
+          </code>
           {canOpen && (
             <IconButton
               icon={iconGlyph("folder-open")}
@@ -97,7 +175,7 @@ export function EnvironmentDetails({ path, available }: { path: string; availabl
       <EnvironmentFact icon="server" label="Runtime">
         {endpoint ? (
           <>
-            {profile?.endpoint === endpoint && <div dir="auto">{profile.name}</div>}
+            {name && <div dir="auto">{name}</div>}
             <code dir="ltr" {...stylex.props(face.mono)}>
               {endpoint}
             </code>
@@ -108,12 +186,7 @@ export function EnvironmentDetails({ path, available }: { path: string; availabl
       </EnvironmentFact>
       {checkout && (
         <>
-          <EnvironmentFact
-            icon="fork"
-            label={t(
-              checkout.linked ? "session.environment.worktree" : "session.environment.branch",
-            )}
-          >
+          <EnvironmentFact icon="fork" label={t(checkoutLabel)}>
             {checkout.branch ? (
               <code dir="ltr" {...stylex.props(face.mono)}>
                 {checkout.branch}
@@ -140,15 +213,9 @@ export function EnvironmentDetails({ path, available }: { path: string; availabl
           )}
         </>
       )}
-      {request && (git.isPending || git.isFetching || git.isError) && (
-        <EnvironmentFact icon="fork" label={t("session.environment.branch")}>
-          <span role="status">
-            {t(
-              git.isPending || git.isFetching
-                ? "common.loading"
-                : "session.environment.gitUnavailable",
-            )}
-          </span>
+      {checkoutStatus && (
+        <EnvironmentFact icon="fork" label={t(checkoutLabel)}>
+          <span role="status">{t(checkoutStatus)}</span>
         </EnvironmentFact>
       )}
     </dl>

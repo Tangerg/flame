@@ -38,6 +38,9 @@ export function WorkingDirectoryDialog() {
   if (!selection) return null;
   const { target } = selection;
   const project = projects.data?.find(({ id }) => id === target.projectId);
+  const projectName = target.projectId
+    ? (project?.name ?? t(projects.isPending ? "common.loading" : "projects.unknown"))
+    : t("projects.move.none");
   const browse = async () => {
     const current = directoryAccess.selection();
     if (current?.owner !== selection.owner || current.busy) return;
@@ -92,7 +95,7 @@ export function WorkingDirectoryDialog() {
       title={t("session.directory.title")}
       description={
         <>
-          {project && <span dir="auto">{project.name}</span>}
+          <span dir="auto">{projectName}</span>
           <ScrollRegion
             as="span"
             dir="ltr"

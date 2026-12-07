@@ -141,8 +141,7 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     available && open
       ? matchSessions(catalog, term).map((session) => {
           const project =
-            session.project ??
-            t(session.projectId ? "workbenchSearch.unknownProject" : "projects.move.none");
+            session.project ?? t(session.projectId ? "projects.unknown" : "projects.move.none");
           const exactTime =
             `${formatDay(locale, session.time)} ${formatClock(locale, session.time, "second")}`.trim();
           return {

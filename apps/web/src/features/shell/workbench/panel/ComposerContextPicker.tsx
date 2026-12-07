@@ -1,6 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
-import { basename } from "@/lib/path";
 import { useT } from "@/lib/i18n/index";
 import {
   type AgentSessionSummary,
@@ -21,6 +20,7 @@ import { DropdownMenu } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { Button, vocab } from "@flame/ui";
 import { space, type } from "@flame/ui/tokens.stylex";
+import { ComposerEnvironment } from "./SessionEnvironment";
 interface FolderMenuContentProps {
   folders: readonly WorkspaceFolderSummary[] | undefined;
   activeCwd: string | undefined;
@@ -31,12 +31,12 @@ interface FolderMenuContentProps {
 }
 
 const pl = stylex.create({
+  context: { display: "grid", gap: space.s1, marginBlockEnd: space.s2 },
   controls: {
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
     gap: space.s1,
-    marginBlockEnd: space.s2,
   },
   menu: { width: "min(320px, calc(100vw - 32px))" },
   choice: {
@@ -49,9 +49,12 @@ const pl = stylex.create({
   unavailable: { flexShrink: 0, maxWidth: "75%" },
   trigger: {
     alignSelf: "flex-start",
-    flexShrink: 0,
+    maxWidth: "100%",
+  },
+  project: {
     maxWidth: "min(100%, 20rem)",
   },
+  path: { minWidth: 0, textAlign: "start", overflowWrap: "anywhere" },
 });
 
 function FolderMenuContent({
@@ -118,13 +121,24 @@ function FolderMenuContent({
 }
 
 export function ComposerContextPicker() {
+  const t = useT();
   const sessionId = useActiveSessionId();
   const session = useActiveSession();
   if (sessionId && !session) return null;
   return (
-    <div key={sessionId} {...stylex.props(pl.controls)}>
-      <ComposerFolderPicker session={session} />
-      {session && <ComposerProjectPicker session={session} />}
+    <div
+      key={sessionId}
+      role="group"
+      aria-label={t("session.environment.label")}
+      {...stylex.props(pl.context)}
+    >
+      <div {...stylex.props(pl.controls)}>
+        <ComposerFolderPicker session={session} />
+        {session && <ComposerProjectPicker session={session} />}
+      </div>
+      <ComposerEnvironment
+        path={session?.workspace.availability === "available" ? session.workspace.path : undefined}
+      />
     </div>
   );
 }
@@ -165,9 +179,6 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
     }
   };
 
-  const folderName = activeCwd
-    ? (folders.data?.find((folder) => folder.id === activeCwd)?.name ?? basename(activeCwd))
-    : undefined;
   const opensDirectory = folders.isSuccess && folders.data.length === 0;
   const trigger = (
     <Button
@@ -177,16 +188,19 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
       press="none"
       disabled={!canChange}
       pending={busy}
-      aria-label={folderName ? t("composer.folder.change", { folder: folderName }) : undefined}
+      aria-label={activeCwd ? t("composer.folder.change", { folder: activeCwd }) : undefined}
       aria-haspopup={opensDirectory ? "dialog" : undefined}
       onClick={opensDirectory ? chooseFolder : undefined}
       className={stylex.props(pl.trigger, vocab.min).className}
-      title={activeCwd}
     >
       <Icon name="folder" size="sm" className={stylex.props(vocab.hold).className} />
-      <span dir="auto" {...stylex.props(vocab.truncate)}>
-        {folderName ?? t("composer.folder.choose")}
-      </span>
+      {activeCwd ? (
+        <bdi dir="ltr" {...stylex.props(pl.path)}>
+          {activeCwd}
+        </bdi>
+      ) : (
+        <span>{t("composer.folder.choose")}</span>
+      )}
       {!opensDirectory && (
         <Icon
           name="chevron-down"
@@ -222,7 +236,7 @@ function ComposerProjectPicker({ session }: { session: AgentSessionSummary }) {
   const [moving, setMoving] = useState(false);
   const project = projects.data?.find((candidate) => candidate.id === session.projectId);
   const name = session.projectId
-    ? (project?.name ?? t("projects.home.title"))
+    ? (project?.name ?? t(projects.isPending ? "common.loading" : "projects.unknown"))
     : t("projects.move.none");
 
   return (
@@ -233,10 +247,11 @@ function ComposerProjectPicker({ session }: { session: AgentSessionSummary }) {
         size="sm"
         variant="soft"
         press="none"
+        aria-label={t("composer.project.change", { project: name })}
         aria-haspopup="dialog"
         disabled={!canChange}
         title={t("projects.move.title")}
-        className={stylex.props(pl.trigger, vocab.min).className}
+        className={stylex.props(pl.trigger, pl.project, vocab.min).className}
         onClick={() => setMoving(true)}
       >
         <Icon name="blocks" size="sm" className={stylex.props(vocab.hold).className} />

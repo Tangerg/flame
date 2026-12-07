@@ -650,13 +650,18 @@ subagent's detail keeps that identity pinned above a region named after it. A
 delegated Run carries no user input of its own: its instructions are the
 delegation's arguments, so every user bubble is something the person wrote.
 
-An empty conversation keeps its welcome heading separate from controls. The
-Composer shows its folder above the editor, using the same control to choose an
-initial folder or start a Session in another one. The current folder stays
-marked in the picker and a draft without a Session follows its first folder.
-List available folders first and explain any missing folder in its row. Keep
-past Sessions reachable from the sidebar. New session opens the folder dialog
-when the current Session's folder is missing.
+An empty conversation keeps its welcome heading separate from controls. Above
+the editor, the Composer displays the working path and Project as controls and
+the connected Runtime and Git checkout as environment details. Both details
+come from the same connection and folder used by the Session overview. The
+folder control chooses an initial folder or changes the current Session's working
+directory. Moving a Session to a Project keeps its working directory. The current
+folder stays marked in the picker and a draft without a Session follows its first
+folder. List available folders first and explain any missing folder in its row.
+
+New session on the Project home uses that Project, including the sidebar and
+keyboard actions. It opens the folder dialog when the target has no available
+folder. The folder dialog names the Project and the Runtime that owns the path.
 
 A new Session with a folder may offer up to two starters beneath the Composer:
 slash commands whose owners mark them usable with no prior conversation, such as
