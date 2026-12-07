@@ -198,10 +198,10 @@ func TestHeadlessBinaryReportsEachSignalOnceWithItsExitStatus(t *testing.T) {
 func requireHeadlessSignalExit(t *testing.T, binary string, signal os.Signal, status int, diagnostic string) {
 	t.Helper()
 	provider, ready := runtimefixture.HoldModelCall(t)
-	endpoint := startTestRuntime(t, provider)
+	hosted := startTestRuntime(t, provider)
 	var diagnostics bytes.Buffer
-	command := exec.CommandContext(t.Context(), binary, "--workspace", t.TempDir(), "run", "--json", "--approve-all", "wait for signal")
-	command.Env = terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": endpoint})
+	command := exec.CommandContext(t.Context(), binary, "--workspace", hosted.workspace, "run", "--json", "--approve-all", "wait for signal")
+	command.Env = terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.endpoint})
 	command.Stdout = io.Discard
 	command.Stderr = &diagnostics
 	if err := command.Start(); err != nil {
@@ -265,10 +265,17 @@ func terminalTestEnvironment(t *testing.T, overrides map[string]string) []string
 	return environment
 }
 
-func startTestRuntime(t *testing.T, providerURL string) string {
+type hostedTestRuntime struct {
+	endpoint  string
+	workspace string
+}
+
+func startTestRuntime(t *testing.T, providerURL string) hostedTestRuntime {
 	t.Helper()
-	return runtimefixture.StartService(t, t.TempDir(), terminalTestEnvironment(t, map[string]string{
+	workspace := t.TempDir()
+	endpoint := runtimefixture.StartService(t, workspace, terminalTestEnvironment(t, map[string]string{
 		"FLAME_PROVIDER": "deepseek", "FLAME_MODEL": "deepseek-flash",
 		"FLAME_APIKEY": "test-key", "FLAME_BASEURL": providerURL,
 	}))
+	return hostedTestRuntime{endpoint: endpoint, workspace: workspace}
 }

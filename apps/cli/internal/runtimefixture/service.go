@@ -59,6 +59,8 @@ func StartService(t *testing.T, workspace string, environment []string) string {
 		case <-done:
 			if result != nil {
 				t.Errorf("Runtime exited: %v\n%s", result, &diagnostics)
+			} else if t.Failed() {
+				t.Logf("Runtime diagnostics:\n%s", &diagnostics)
 			}
 		case <-time.After(15 * time.Second):
 			_ = cmd.Process.Kill()

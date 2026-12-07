@@ -35,7 +35,7 @@ func TestInteractiveBinaryReturnsTheTerminalIntact(t *testing.T) {
 		t.Skip("no pty on this platform")
 	}
 	binary := standaloneBinary(t)
-	endpoint := startTestRuntime(t, "http://127.0.0.1:1")
+	hosted := startTestRuntime(t, "http://127.0.0.1:1")
 
 	for _, test := range []terminalModeCase{
 		{
@@ -58,13 +58,13 @@ func TestInteractiveBinaryReturnsTheTerminalIntact(t *testing.T) {
 			mouse: true, keyboardMode: false,
 		},
 	} {
-		t.Run(test.name, func(t *testing.T) { requireTerminalModeLifecycle(t, binary, endpoint, test) })
+		t.Run(test.name, func(t *testing.T) { requireTerminalModeLifecycle(t, binary, hosted, test) })
 	}
 }
 
-func requireTerminalModeLifecycle(t *testing.T, binary, endpoint string, test terminalModeCase) {
+func requireTerminalModeLifecycle(t *testing.T, binary string, hosted hostedTestRuntime, test terminalModeCase) {
 	t.Helper()
-	session := startTerminalPTY(t, binary, endpoint, ptytest.Size{Cols: 80, Rows: 24}, test.environment, test.args...)
+	session := startTerminalPTY(t, binary, hosted, ptytest.Size{Cols: 80, Rows: 24}, test.environment, test.args...)
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	if _, err := io.WriteString(session, "\x11"); err != nil {
 		t.Fatal(err)
@@ -101,7 +101,7 @@ func TestInteractiveBinaryPreservesSubmittedInputSequences(t *testing.T) {
 		t.Skip("no pty on this platform")
 	}
 	binary := standaloneBinary(t)
-	endpoint := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
 	size := ptytest.Size{Cols: 100, Rows: 30}
 
 	for _, test := range []submittedInputCase{
@@ -151,7 +151,7 @@ func TestInteractiveBinaryPreservesSubmittedInputSequences(t *testing.T) {
 			want:  []string{"paste-body末"},
 		},
 	} {
-		t.Run(test.name, func(t *testing.T) { requireSubmittedInputSequence(t, binary, endpoint, size, test) })
+		t.Run(test.name, func(t *testing.T) { requireSubmittedInputSequence(t, binary, hosted, size, test) })
 	}
 }
 
@@ -253,9 +253,9 @@ func TestProductionTerminalRetainsUnsentIndentationAcrossRestart(t *testing.T) {
 	}
 }
 
-func requireSubmittedInputSequence(t *testing.T, binary, endpoint string, size ptytest.Size, test submittedInputCase) {
+func requireSubmittedInputSequence(t *testing.T, binary string, hosted hostedTestRuntime, size ptytest.Size, test submittedInputCase) {
 	t.Helper()
-	session := startTerminalPTY(t, binary, endpoint, size, nil, "--mouse=false", "--notifications=false")
+	session := startTerminalPTY(t, binary, hosted, size, nil, "--mouse=false", "--notifications=false")
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	if written, writeStringErr := io.WriteString(session, test.input); writeStringErr != nil || written != len(test.input) {
 		t.Fatalf("write input = (%d, %v), want %d bytes", written, writeStringErr, len(test.input))
@@ -279,8 +279,8 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 		t.Skip("no pty on this platform")
 	}
 	binary := standaloneBinary(t)
-	endpoint := startModelRuntime(t, runtimefixture.ServeDelegatedApproval)
-	session := startTerminalPTY(t, binary, endpoint, ptytest.Size{Cols: 96, Rows: 24}, nil, "--mouse=false", "--notifications=false")
+	hosted := startModelRuntime(t, runtimefixture.ServeDelegatedApproval)
+	session := startTerminalPTY(t, binary, hosted, ptytest.Size{Cols: 96, Rows: 24}, nil, "--mouse=false", "--notifications=false")
 
 	waitForVisibleTerminalText(t, session, "Ask flame")
 	if _, err := io.WriteString(session, runtimefixture.ChildApprovalProbe+"\r"); err != nil {
@@ -308,7 +308,7 @@ func TestInteractiveBinarySurvivesResizeAndApprovalRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitForVisibleTerminalText(t, session, "child complete", "enter send", "↑800", "↓400")
-	snapshot := readPTYSession(t, observePTYRuntime(t, endpoint))
+	snapshot := readPTYSession(t, observePTYRuntime(t, hosted.endpoint))
 	if len(snapshot.Runs) != 1 || snapshot.Runs[0].Usage.CostUSD == nil || *snapshot.Runs[0].Usage.CostUSD <= 0 {
 		t.Fatalf("missing Run cost in %v", snapshot.Runs)
 	}
@@ -333,10 +333,10 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	}
 	size := ptytest.Size{Cols: 96, Rows: 28}
 	binary := standaloneBinary(t)
-	endpoint := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
-	session := startTerminalPTY(t, binary, endpoint, size, nil)
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, binary, hosted, size, nil)
 
-	connection := observePTYRuntime(t, endpoint)
+	connection := observePTYRuntime(t, hosted.endpoint)
 	pending := stagePTYReview(t, session, connection, "exercise interrupt review", true)
 
 	minimal := ptytest.Size{Cols: 1, Rows: 1}
@@ -390,7 +390,7 @@ func TestInteractiveTerminalCompletesMixedInterruptReviewThroughPTY(t *testing.T
 	if !edited || !answered {
 		t.Fatalf("persisted edited shell = %v, reviewed question answers = %v", edited, answered)
 	}
-	env := terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": endpoint})
+	env := terminalTestEnvironment(t, map[string]string{"FLAME_CLI_RUNTIME_ENDPOINT": hosted.endpoint})
 	rules := decodeCommandJSON[protocol.ListApprovalRulesResult](t, runTestBinary(t, binary, env, "approvals", "ls", "--session", snapshot.Session.ID, "--json"), "approval rules")
 	if len(rules.Rules) != 1 || rules.Rules[0].Scope != protocol.ApprovalRuleScopeWorkspace || rules.Rules[0].Subject.Value != "printf edited" {
 		t.Fatalf("remembered shell scope and subject = %+v", rules.Rules)
@@ -404,10 +404,10 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 	}
 	size := ptytest.Size{Cols: 96, Rows: 28}
 	binary := standaloneBinary(t)
-	endpoint := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
-	session := startTerminalPTY(t, binary, endpoint, size, nil)
+	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	session := startTerminalPTY(t, binary, hosted, size, nil)
 
-	connection := observePTYRuntime(t, endpoint)
+	connection := observePTYRuntime(t, hosted.endpoint)
 	pending := stagePTYReview(t, session, connection, "cancel interrupt review", false)
 	writeTerminalInput(t, session, "\x1b[B\x1b[B\r")
 	waitForVisibleTerminalText(t, session, "canceled", "enter send")
@@ -491,20 +491,20 @@ func stagePTYReview(t *testing.T, session *ptytest.Session, connection *runtimeb
 	return pending
 }
 
-func startModelRuntime(t *testing.T, handler http.HandlerFunc) string {
+func startModelRuntime(t *testing.T, handler http.HandlerFunc) hostedTestRuntime {
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	return startTestRuntime(t, server.URL)
 }
 
-func startTerminalPTY(t *testing.T, binary, endpoint string, size ptytest.Size, environment map[string]string, flags ...string) *ptytest.Session {
+func startTerminalPTY(t *testing.T, binary string, hosted hostedTestRuntime, size ptytest.Size, environment map[string]string, flags ...string) *ptytest.Session {
 	t.Helper()
 	if environment == nil {
 		environment = map[string]string{"TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8"}
 	}
-	env := append(terminalTestEnvironment(t, environment), "FLAME_CLI_RUNTIME_ENDPOINT="+endpoint)
-	session, err := ptytest.Start(t.Context(), ptytest.Config{Size: size, Env: env}, binary, append([]string{"--workspace", t.TempDir()}, flags...)...)
+	env := append(terminalTestEnvironment(t, environment), "FLAME_CLI_RUNTIME_ENDPOINT="+hosted.endpoint)
+	session, err := ptytest.Start(t.Context(), ptytest.Config{Size: size, Env: env}, binary, append([]string{"--workspace", hosted.workspace}, flags...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
