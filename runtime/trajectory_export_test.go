@@ -128,8 +128,14 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for i, subject := range []annotation.Subject{{RunID: root.ID()}, {ItemID: testsupport.MustItemID("item_export_child")}, {SessionID: testsupport.MustSessionID(ses.ID), RunID: testsupport.MustRunID("run_already_removed")}, {}} {
-		content, _ := framevalue.EncodeJSON(map[string]string{"text": "retained observation"})
+	content := testsupport.Must(framevalue.EncodeJSON(map[string]string{"text": "retained observation"}))
+	for i, subject := range []annotation.Subject{
+		{RunID: root.ID()},
+		{ItemID: childItemID.ItemID},
+		{SessionID: root.SessionID(), RunID: testsupport.MustRunID("run_already_removed")},
+		{SessionID: child.SessionID(), RunID: child.ID(), ItemID: childItemID.ItemID},
+		{},
+	} {
 		entry := annotation.Entry{CommandID: fmt.Sprintf("note-%d", i), Source: extension.AnnotationSource{ContributionSource: extension.ContributionSource{InstallationID: "f630f241-28b4-4fba-89bb-ddac2710a683", Release: framevalue.Hash([]byte("original release")).String(), Contribution: "notes"}, ContractReference: "test.notes.v1"}, Subject: subject, Content: content, CreatedAt: at}
 		if err := db.Annotations.Append(t.Context(), entry); err != nil {
 			t.Fatal(err)
@@ -169,9 +175,14 @@ func TestExportTrajectoryReopensCompleteEvidenceThroughBinding(t *testing.T) {
 	trajectory := exported.Trajectory
 	if trajectory.SchemaVersion != protocol.SessionTrajectoryVersion || trajectory.Session.ID != ses.ID ||
 		len(trajectory.Runs) != 2 || len(trajectory.Items) != 2 || len(trajectory.ModelInvocations) != 102 ||
-		len(trajectory.ToolAttempts) != 2 || len(trajectory.Messages) != 1 || len(trajectory.Annotations) != 4 {
+		len(trajectory.ToolAttempts) != 2 || len(trajectory.Messages) != 1 || len(trajectory.Annotations) != 5 {
 		t.Fatalf("incomplete exported evidence: runs=%d items=%d models=%d tools=%d messages=%d feedback=%d",
 			len(trajectory.Runs), len(trajectory.Items), len(trajectory.ModelInvocations), len(trajectory.ToolAttempts), len(trajectory.Messages), len(trajectory.Annotations))
+	}
+	for i, want := range []string{"note-0", "note-1", "note-2", "note-3"} {
+		if got := trajectory.Annotations[i].CommandID; got != want {
+			t.Fatalf("annotation %d = %q, want %q", i, got, want)
+		}
 	}
 	for _, captured := range trajectory.Runs {
 		if captured.Provider != ses.Provider || captured.Model != ses.Model || captured.ReasoningEffort != ses.ReasoningEffort {

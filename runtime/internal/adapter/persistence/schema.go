@@ -669,6 +669,9 @@ func currentSchema() []string {
 			content TEXT NOT NULL CHECK(json_valid(content)),
 			created_at_ns INTEGER NOT NULL
 		)`,
+		`CREATE INDEX IF NOT EXISTS idx_session_annotations_session ON session_annotations(session_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_session_annotations_run ON session_annotations(run_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_session_annotations_item ON session_annotations(item_id)`,
 	}
 
 	return stmts
