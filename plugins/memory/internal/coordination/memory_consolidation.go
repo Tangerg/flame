@@ -140,7 +140,18 @@ func (m *MemoryConsolidator) currentMemory(ctx context.Context, project string) 
 	if err != nil {
 		return "", nil, err
 	}
-	slices.SortFunc(items, compareActiveItems)
+	slices.SortFunc(items, func(a, b agentmemory.Item) int {
+		if a.Pinned() != b.Pinned() {
+			if a.Pinned() {
+				return -1
+			}
+			return 1
+		}
+		if order := b.UpdatedAt().Compare(a.UpdatedAt()); order != 0 {
+			return order
+		}
+		return strings.Compare(b.ID().String(), a.ID().String())
+	})
 	var b strings.Builder
 	var observed []agentmemory.Item
 	for _, item := range items {

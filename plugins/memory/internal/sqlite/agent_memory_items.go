@@ -242,54 +242,6 @@ func (a *AgentMemoryStore) SearchCorpus(ctx context.Context, project string) ([]
 	return result, err
 }
 
-func (a *AgentMemoryStore) List(ctx context.Context, scope agentmemory.Scope, project string) ([]agentmemory.Item, error) {
-	token, err := memoryPartition(scope, project)
-	if err != nil {
-		return nil, err
-	}
-	return a.listItems(ctx,
-		`SELECT `+agentMemoryItemColumns+`
-		 FROM agent_memory_items
-		 WHERE scope = ? AND project = ? AND status IN ('active','pending')
-		 LIMIT ?`,
-		"agent memory", agentmemory.MaxVisiblePerTarget, token, project)
-}
-
-func (a *AgentMemoryStore) listItems(
-	ctx context.Context,
-	query string,
-	operation string,
-	maximum int,
-	args ...any,
-) ([]agentmemory.Item, error) {
-	var result []agentmemory.Item
-	err := a.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		args = append(args, maximum+1)
-		rows, err := a.db.Executor(ctx).QueryContext(ctx, query, args...)
-		if err != nil {
-			return fmt.Errorf("sqlite: list %s: %w", operation, err)
-		}
-		defer func() { _ = rows.Close() }()
-		var items []agentmemory.Item
-		for rows.Next() {
-			item, err := scanItem(rows)
-			if err != nil {
-				return err
-			}
-			items = append(items, item)
-		}
-		if err := rows.Err(); err != nil {
-			return fmt.Errorf("sqlite: iterate %s: %w", operation, err)
-		}
-		if len(items) > maximum {
-			return fmt.Errorf("sqlite: %s target exceeds its complete-list bound of %d", operation, maximum)
-		}
-		result = items
-		return nil
-	})
-	return result, err
-}
-
 func (a *AgentMemoryStore) Get(ctx context.Context, id agentmemory.ItemID) (agentmemory.Item, bool, error) {
 	var storedItem agentmemory.Item
 	var foundItem bool
@@ -322,7 +274,7 @@ func (a *AgentMemoryStore) countVisibleItems(
 		var count int
 		if err := a.db.Executor(ctx).QueryRowContext(ctx, `
 		SELECT count(*) FROM agent_memory_items
-		WHERE scope = ? AND project = ? AND status IN ('active','pending')`,
+		WHERE `+visibleMemoryTarget,
 			token, project).Scan(&count); err != nil {
 			return fmt.Errorf("sqlite: count visible agent memory items: %w", err)
 		}

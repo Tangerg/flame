@@ -199,7 +199,9 @@ the ordinary ESM component against the exact generated capability.
 Management pages publish Capacity as a projection of MaxVisiblePerTarget, enforced
 by the generated schema const. The existing private owner alone defines target
 capacity and management page width. Input Limit and output Rows bounds derive from
-MaxManagementPageItems; omitting Limit uses that owner's default. Complete collectors
+MaxManagementPageItems. Omitting Limit uses that owner's default. The SQLite owner
+reads one indexed page in pending-first, pinned-first, newest-first order, breaking
+time ties by descending item ID. Both management surfaces share its cursor. Complete collectors
 must retain the captured binding/capacity, reject drift/cumulative overflow and never
 return partial success on continuation failure. Core exports no Memory capacity.
 

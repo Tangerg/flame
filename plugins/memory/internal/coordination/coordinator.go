@@ -8,6 +8,7 @@ import (
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	"github.com/Tangerg/flame/plugins/memory/internal/management"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/samber/lo"
 )
 
@@ -21,7 +22,7 @@ type RootResolver interface {
 
 type Store interface {
 	Get(ctx context.Context, id agentmemory.ItemID) (agentmemory.Item, bool, error)
-	List(ctx context.Context, scope agentmemory.Scope, project string) ([]agentmemory.Item, error)
+	ListPage(ctx context.Context, scope agentmemory.Scope, project, cursor string, limit pagination.RequestedLimit) (pagination.Page[agentmemory.Item], error)
 	PrepareReview(ctx context.Context, id agentmemory.ItemID, expectedRevision uint64, decision agentmemory.ReviewDecision, now time.Time) (management.Mutation, error)
 	PrepareUpdate(ctx context.Context, id agentmemory.ItemID, expectedRevision uint64, content *agentmemory.Content, pinned *bool, now time.Time) (management.Mutation, error)
 	PrepareDelete(ctx context.Context, id agentmemory.ItemID, expectedRevision uint64) (management.Mutation, error)

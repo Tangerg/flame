@@ -107,7 +107,7 @@ func TestMemoryMutationToolsRequireTheObservedExactRevision(t *testing.T) {
 func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testing.T) {
 	project := t.TempDir()
 	path := filepath.Join(t.TempDir(), "memory.db")
-	store, session, closeBackend := connectMemoryBackend(t, path)
+	_, session, closeBackend := connectMemoryBackend(t, path)
 	add, addInput := callMemoryModelTool(t, session, project, "add", "add_memory", addMemoryArgs{Scope: agentmemory.ScopeProject, Content: "original memory marker"})
 	original := memoryToolValue[memoryView](t, add)
 	if original.ID == "" || original.Revision != 1 || original.Status != agentmemory.StatusActive {
@@ -138,9 +138,9 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 	}
 	remove, removeInput := callMemoryModelTool(t, session, project, "delete", "delete_memory", memoryItemArgs{Scope: original.Scope, ID: original.ID, ExpectedRevision: human.Revision})
 	memoryToolValue[rpc.Ack](t, remove)
-	items, err := store.List(t.Context(), agentmemory.ScopeProject, original.Project)
-	if err != nil || len(items) != 0 {
-		t.Fatalf("model removal did not reach the owner: %+v, %v", items, err)
+	remaining, _ := callMemoryModelTool(t, session, project, "after-delete", listMemoriesTool, listMemoryArgs{Scope: original.Scope})
+	if page := memoryToolValue[memoryPage](t, remaining); len(page.Memories) != 0 || page.NextCursor != "" {
+		t.Fatalf("deleted memory still visible: %+v", page)
 	}
 	type proof struct {
 		id, method string
@@ -199,6 +199,30 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 	page := memoryToolValue[memoryPage](t, listed)
 	if len(page.Memories) != 2 {
 		t.Fatalf("pending proposals are not manageable: %+v", page)
+	}
+	addedActive, _ := callMemoryModelTool(t, session, project, "active", addMemoryTool, addMemoryArgs{Scope: agentmemory.ScopeProject, Content: "user-authored fact"})
+	active := memoryToolValue[memoryView](t, addedActive)
+	pinned, _ := callMemoryModelTool(t, session, project, "pin-active", updateMemoryTool, updateMemoryArgs{
+		Item: memoryItemArgs{Scope: active.Scope, ID: active.ID, ExpectedRevision: active.Revision}, Pinned: new(true),
+	})
+	memoryToolValue[memoryView](t, pinned)
+	if page.Memories[0].ID <= page.Memories[1].ID {
+		t.Fatal("simultaneous proposals must break their timestamp tie by descending ID")
+	}
+	first, _ := callMemoryModelTool(t, session, project, "first", listMemoriesTool, listMemoryArgs{Scope: active.Scope, Limit: new(1)})
+	firstPage := memoryToolValue[memoryPage](t, first)
+	if len(firstPage.Memories) != 1 || firstPage.Memories[0].ID != page.Memories[0].ID || firstPage.NextCursor == "" {
+		t.Fatalf("first pending proposal: %+v", firstPage)
+	}
+	second, err := callMemoryCapability[rpc.ListInput, rpc.Page](t.Context(), session, memoryContract(t), "memory", rpc.List, "", rpc.ListInput{
+		Scope: active.Scope, CWD: project, Limit: new(1), Cursor: firstPage.NextCursor,
+	}, sdk.ParamsBase{})
+	if err != nil || len(second.Rows) != 1 || second.Rows[0].ID.String() != page.Memories[1].ID || second.NextCursor == "" {
+		t.Fatalf("capability continuation of the model page: %+v, %v", second, err)
+	}
+	last, _ := callMemoryModelTool(t, session, project, "last", listMemoriesTool, listMemoryArgs{Scope: active.Scope, Limit: new(1), Cursor: second.NextCursor})
+	if lastPage := memoryToolValue[memoryPage](t, last); len(lastPage.Memories) != 1 || lastPage.Memories[0].ID != active.ID || lastPage.NextCursor != "" {
+		t.Fatalf("pinned active memory after pending proposals: %+v", lastPage)
 	}
 	for _, item := range page.Memories {
 		decision := agentmemory.ReviewApprove

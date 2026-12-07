@@ -69,8 +69,8 @@ func Open(ctx context.Context, path string) (sqlite.Database, error) {
 			agentmemory.StatusRejected,
 			exactint.Maximum,
 		),
-		`CREATE INDEX IF NOT EXISTS idx_agent_memory_items_scope
-			ON agent_memory_items(scope, project)`,
+		`CREATE INDEX IF NOT EXISTS idx_agent_memory_items_management
+			ON agent_memory_items(scope, project, ` + managementOrder + `)`,
 		`CREATE TABLE IF NOT EXISTS agent_memory_state (
 			project    TEXT    PRIMARY KEY,
 			watermark  INTEGER NOT NULL DEFAULT 0,
