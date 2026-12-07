@@ -53,7 +53,7 @@ import {
   type RangeSelection,
   type TextNode,
 } from "lexical";
-import { isImeKey, useContentVisible, Button, ButtonPrimitive } from "@flame/ui";
+import { isImeKey, useContentVisible, Button, ButtonPrimitive, MENU_SURFACE } from "@flame/ui";
 import { FLOATING_PANEL } from "@flame/ui/floating-surface";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useComposer } from "@/features/composer/public/composer";
@@ -113,12 +113,12 @@ const styles = stylex.create({
   menu: {
     zIndex: "var(--layer-floating)",
     overflow: "auto",
+    overscrollBehavior: "contain",
     boxSizing: "border-box",
     width: "max-content",
     minWidth: "min(14rem, var(--composer-menu-width, 90vw))",
     maxWidth: "min(30rem, 90vw, var(--composer-menu-width, 90vw))",
     maxHeight: "min(18rem, var(--composer-menu-height, 100dvh))",
-    padding: space.s1,
   },
   fileMenu: { width: "min(22rem, 90vw, var(--composer-menu-width, 90vw))" },
   option: {
@@ -128,7 +128,7 @@ const styles = stylex.create({
     width: "100%",
     textAlign: "start",
     padding: space.s2,
-    borderRadius: radius.sm,
+    borderRadius: radius.menu,
     color: color.fg,
     backgroundColor: "transparent",
     borderWidth: 0,
@@ -255,6 +255,7 @@ function MenuPlacement({
         ref={refs.setFloating}
         {...stylex.props(
           FLOATING_PANEL,
+          MENU_SURFACE.content,
           styles.menu,
           kind === "file" && styles.fileMenu,
           typeStep.uiSm,

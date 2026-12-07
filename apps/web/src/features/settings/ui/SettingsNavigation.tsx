@@ -119,7 +119,7 @@ const styles = stylex.create({
     height: "var(--density-row-height)",
     alignItems: "center",
     columnGap: "var(--density-row-gap)",
-    borderRadius: radius.row,
+    borderRadius: radius.field,
     borderWidth: 0,
     position: "relative",
     isolation: "isolate",
@@ -179,7 +179,7 @@ const styles = stylex.create({
   },
   next: { color: color.fgFaint },
   highlight: {
-    borderRadius: radius.row,
+    borderRadius: "inherit",
     opacity: { default: 1, ":is([data-active] *)": 0 },
   },
   page: {

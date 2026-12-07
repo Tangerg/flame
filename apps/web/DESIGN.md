@@ -830,8 +830,9 @@ multiplies through.
 
 Components consume semantic roles. The visual style maps those roles to the
 shape ladder; resizing a field does not choose another radius. Card padding,
-page gutters and grouping use the shared layout tokens. Nested menu corners
-are derived from their panel and inset rather than authored independently.
+page gutters and grouping use the shared layout tokens. Rows and search fields
+inset from a popup edge use the panel radius minus the shared menu inset.
+The Settings rail uses the field radius for its search and navigation fills.
 
 Segmented tracks take the compact navigation step so Default and Soft keep a
 visible difference on their short items. A radius larger than half an item's

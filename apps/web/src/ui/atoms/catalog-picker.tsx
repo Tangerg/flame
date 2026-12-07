@@ -9,9 +9,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { SearchField } from "@flame/ui";
+import { MENU_SURFACE, SearchField } from "@flame/ui";
 import { clsx } from "clsx";
-import { color, space, surface, type, weight } from "@flame/ui/tokens.stylex";
+import { color, layout, radius, space, surface, type, weight } from "@flame/ui/tokens.stylex";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { Icon } from "@/ui/icons/index";
 import { dress } from "@flame/ui/button";
@@ -34,23 +34,20 @@ const styles = stylex.create({
   caption: { flexShrink: 0, color: color.fgFaint },
   mark: { color: color.accentText },
 
-  stackedPopup: {
+  popup: {
+    "--field-radius": radius.menu,
     display: "flex",
+    maxWidth: "var(--available-width)",
+    flexDirection: "column",
+    overflow: "hidden",
+  },
+  stackedPopup: {
     maxHeight: "min(480px, var(--available-height))",
     width: "300px",
-    maxWidth: "var(--available-width)",
-    flexDirection: "column",
-    overflow: "hidden",
-    padding: space.s1,
   },
   rankedPopup: {
-    display: "flex",
     width: "400px",
-    maxWidth: "var(--available-width)",
     maxHeight: "min(320px, var(--available-height))",
-    flexDirection: "column",
-    overflow: "hidden",
-    padding: space.s1,
   },
   empty: {
     paddingInline: space.s2,
@@ -63,7 +60,7 @@ const styles = stylex.create({
     flex: 1,
     overflowY: "auto",
     overscrollBehavior: "contain",
-    scrollPaddingBlock: space.s1,
+    scrollPaddingBlock: layout.menuInset,
   },
   hideWhenListEmpty: { display: { default: null, ":is([data-empty])": "none" } },
   groupedList: {
@@ -397,7 +394,10 @@ export function CatalogPicker({
         align={align}
         side={side}
         sideOffset={6}
-        className={clsx(stylex.props(styles.stackedPopup).className, contentClassName)}
+        className={clsx(
+          stylex.props(MENU_SURFACE.content, styles.popup, styles.stackedPopup).className,
+          contentClassName,
+        )}
       >
         <CatalogList
           groups={groups}
@@ -488,7 +488,10 @@ export function RankedCatalogPicker({
         align={align}
         side={side}
         sideOffset={8}
-        className={clsx(stylex.props(styles.rankedPopup).className, contentClassName)}
+        className={clsx(
+          stylex.props(MENU_SURFACE.content, styles.popup, styles.rankedPopup).className,
+          contentClassName,
+        )}
       >
         <ComboboxPrimitive.Root<CatalogPickerItem>
           items={items}

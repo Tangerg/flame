@@ -7,7 +7,8 @@ import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Search } from "@flame/icons/react";
 import { Icon } from "./font-scale";
 import { MODAL_SCRIM, modalPanel } from "./floating-surface";
-import { color, edge, space, surface } from "./tokens.stylex";
+import { MENU_SURFACE } from "./control-surface";
+import { color, edge, layout, space, surface } from "./tokens.stylex";
 import { floatingRow } from "./option-row";
 import { guardComboboxEnter } from "./combobox-enter";
 import { TextField } from "./text-field";
@@ -26,7 +27,7 @@ const styles = stylex.create({
     borderBottomWidth: edge.control,
     borderBottomStyle: "solid",
     borderBottomColor: surface.lineSoft,
-    paddingInline: "calc(var(--spacing) * 3.5)",
+    paddingInline: `calc(${layout.menuInset} + ${space.s2})`,
     paddingBlock: space.s2_5,
     color: color.fgMuted,
     flexShrink: 0,
@@ -36,8 +37,7 @@ const styles = stylex.create({
     minHeight: 0,
     maxHeight: "calc(var(--spacing) * 80)",
     overflowY: "auto",
-    padding: space.s1_5,
-    scrollPaddingBlock: space.s1_5,
+    overscrollBehavior: "contain",
   },
 });
 
@@ -270,7 +270,7 @@ function SearchOverlayContent({
             {...stylex.props(styles.input)}
           />
         </div>
-        <div ref={viewportRef} {...stylex.props(styles.list)}>
+        <div ref={viewportRef} {...stylex.props(MENU_SURFACE.content, styles.list)}>
           {notice}
           <Autocomplete.List aria-label={label} hidden={feedback != null}>
             {(option: SearchOption, index: number) => (
