@@ -227,13 +227,10 @@ export interface ClientCommandInvocation {
   pickTextFile(accept: string): Promise<string | null>;
 }
 
-export type ClientCommandIntent = "searchSessions";
-
 export interface ClientCommand {
   readonly id: string;
   readonly label: string;
   readonly combo?: string;
-  readonly intent?: ClientCommandIntent;
   run(
     invocation: ClientCommandInvocation,
   ): void | string | Promise<void | string>;

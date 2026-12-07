@@ -11,8 +11,7 @@ import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigatio
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
 import { useCommandCombo } from "@/features/command/public/shortcutOverrides";
-import { useCommandMenuStore } from "@/features/command/menu/application/commandMenuState";
-import { WORKBENCH_SEARCH_COMMAND } from "@/features/command/menu/public/commandMenu";
+import { openWorkbenchSearch, WORKBENCH_SEARCH_COMMAND } from "@/features/command/public/commandMenu";
 import { space } from "@flame/ui/tokens.stylex";
 const sb = stylex.create({
   stack: { display: "flex", flexDirection: "column", gap: space.s2 },
@@ -31,7 +30,7 @@ function SidebarActions() {
         icon="search"
         onClick={() => {
           workspaceAccess.navigation.closeCompactSidebar();
-          useCommandMenuStore.getState().setOpen(true, "workbench");
+          openWorkbenchSearch();
         }}
         aria-haspopup="dialog"
         aria-keyshortcuts={shortcut && !("code" in shortcut) ? formatHotkey(shortcut) : undefined}

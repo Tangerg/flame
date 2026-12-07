@@ -96,6 +96,7 @@ export function Composer({
     <AgentComposerSurface
       ref={bindSurface}
       data-slot="composer-root"
+      data-surface-pending={draftLoading ? "" : undefined}
       data-dropping={dropping ? "" : undefined}
       className={stylex.props(composerStyles.surface).className}
     >

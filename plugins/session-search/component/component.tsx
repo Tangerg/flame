@@ -131,8 +131,6 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
       registerCommand({
         id: "find",
         label: t("command"),
-        combo: "Mod+K",
-        intent: "searchSessions",
         run: () => setOpen((visible) => !visible),
       }),
     [registerCommand, t],

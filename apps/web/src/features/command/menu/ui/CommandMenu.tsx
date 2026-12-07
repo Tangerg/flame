@@ -16,7 +16,7 @@ import { useCommandMenuStore } from "@/features/command/menu/application/command
 import {
   COMMAND_MENU_COMMAND,
   WORKBENCH_SEARCH_COMMAND,
-} from "@/features/command/menu/public/commandMenu";
+} from "@/features/command/public/commandMenu";
 import { leading } from "@flame/ui/tokens.stylex";
 import { useWorkbenchSearch } from "./useWorkbenchSearch";
 const cmd = stylex.create({

@@ -19,6 +19,7 @@ import {
   type AgentSessionSummary,
 } from "@/features/agent/public/session";
 import commandMenu from "@/features/command/menu/index";
+import shortcuts from "@/features/command/shortcuts/index";
 import { useCommandMenuStore } from "@/features/command/menu/application/commandMenuState";
 import { defaultCommands } from "@/features/command/defaultCommands";
 import { sidebarActivity } from "@/features/sidebar/index";
@@ -288,6 +289,7 @@ export async function installVisualShellFixture(
     flameDark(visual.theme.access.preference),
     ...builtinVisualStyles,
     sessionSearchPlugin(runtimeClient(), overlay === "finder"),
+    shortcuts(visual.workspace.access),
     defaultCommands(
       visual.agent.access,
       visual.composer.access,

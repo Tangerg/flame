@@ -62,7 +62,7 @@ renderer selector. The Host mounts it for the admitted release independently of
 Session navigation. It receives no implied active Session or workspace snapshot.
 The Trajectory package uses this lifetime for its import and export commands.
 
-Client effects (including shared client effects) use `context.registerCommand({id, label, combo?, intent?, run})`.
+Client effects (including shared client effects) use `context.registerCommand({id, label, combo?, run})`.
 It contributes an actual command
 and optional shortcut through the Host's existing command catalog. IDs are local
 to the installed component; the Host namespaces their persistent shortcut identity
@@ -76,10 +76,8 @@ Components can request a fresh history projection when opening a rewritten
 Session with `openSession(id, { refreshHistory: true })`. Accepted work is joined; withdrawal refuses new dispatches and
 ends the captured signal. Failures retain their cause and appear in the command's
 notification and plugin diagnostics while its source remains current.
-Commands with the `searchSessions` intent appear by name in the workbench
-palette. The host assigns the default Mod+K binding to Search workbench.
-Plugin commands with this intent can declare another chord or receive a binding
-in Keyboard shortcuts.
+Search workbench owns the default Mod+K binding. Users can assign a shortcut to
+any installed command in Keyboard shortcuts.
 
 Client effects can register a `ComposerSlashHint` with the command text and
 its description. The hint contributes to Composer completion for the lifetime

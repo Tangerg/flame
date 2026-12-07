@@ -545,13 +545,11 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
             return;
           }
           const pending = rootElement.querySelector("[data-surface-pending]");
-          const restoringDrafts =
-            visualClient.composer.store.getState().persistenceState.status === "loading";
-          if (container!.firstElementChild && !pending && !restoringDrafts) resolve();
+          if (container!.firstElementChild && !pending) resolve();
           else if (performance.now() > expiry)
             reject(
               new Error(
-                "fixture surfaces or draft storage did not settle before the readiness deadline",
+                "fixture surfaces did not settle before the readiness deadline",
               ),
             );
           else requestAnimationFrame(check);

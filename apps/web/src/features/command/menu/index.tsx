@@ -5,8 +5,7 @@ import { useCommandMenuStore } from "@/features/command/menu/application/command
 import {
   COMMAND_MENU_COMMAND,
   WORKBENCH_SEARCH_COMMAND,
-  WORKBENCH_SEARCH_COMBO,
-} from "@/features/command/menu/public/commandMenu";
+} from "@/features/command/public/commandMenu";
 import { CommandMenu } from "@/features/command/menu/ui/CommandMenu";
 export default definePlugin({
   name: "flame.builtin.command-menu",
@@ -25,7 +24,7 @@ export default definePlugin({
     ctx.contributions.add(COMMAND, {
       id: WORKBENCH_SEARCH_COMMAND,
       label: "workbenchSearch.title",
-      combo: WORKBENCH_SEARCH_COMBO,
+      combo: "Mod+K",
       run: () => useCommandMenuStore.getState().toggle("workbench"),
     });
   },
