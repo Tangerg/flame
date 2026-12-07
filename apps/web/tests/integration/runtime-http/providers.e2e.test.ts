@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   RpcError,
   asRunId,
@@ -15,32 +15,31 @@ import { collectRunEvents, originalOpeningEvents, within } from "./observation";
 import { useRuntimeFixture } from "./fixture";
 
 describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: providers", () => {
-  const fixture = useRuntimeFixture("providers", { packages: ["providers"] });
+  let catalogFailure: AbortSignal | undefined;
+  const fixture = useRuntimeFixture("providers", {
+    packages: ["providers"],
+    modelCatalogUnavailable: () => catalogFailure?.aborted === false,
+  });
 
-  it("keeps working models selectable when another configured catalog fails, then recovers on refresh", async () => {
-    const client = fixture.client;
-    await client.providers.update({
+  beforeAll(async () => {
+    await fixture.client.providers.update({
       provider: "anthropic",
       apiKey: { type: "set", value: "catalog-test-key" },
     });
+  });
+
+  it("keeps working models selectable when another configured catalog fails, then recovers on refresh", async ({ signal }) => {
+    const client = fixture.client;
     const compatible = "openai-compatible";
+    catalogFailure = signal;
     try {
-      await client.providers.update({
-        provider: compatible,
-        baseUrl: { type: "set", value: new URL("/missing-catalog/v1", fixture.baseUrl).href },
-        apiKey: { type: "set", value: "missing-catalog-test-key" },
-      });
-      const partial = await readModelCatalog(client);
+      const partial = await readModelCatalog(client, signal);
       expect(partial.models.some((model) => model.provider === "anthropic")).toBe(true);
       expect(partial.failures.map(({ provider }) => provider)).toEqual([compatible]);
     } finally {
-      await client.providers.update({
-        provider: compatible,
-        baseUrl: { type: "set", value: fixture.providerBaseUrl },
-        apiKey: { type: "clear" },
-      });
+      catalogFailure = undefined;
     }
-    const recovered = await readModelCatalog(client);
+    const recovered = await readModelCatalog(client, signal);
     expect(recovered.failures).toEqual([]);
     expect(recovered.models).toContainEqual(
       expect.objectContaining({ provider: compatible, id: "e2e-model" }),

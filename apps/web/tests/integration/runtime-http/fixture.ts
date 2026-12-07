@@ -98,11 +98,13 @@ export function useRuntimeFixture(
     packages,
     isolationUnavailable: defaultIsolationUnavailable = false,
     instructions,
+    modelCatalogUnavailable,
     withLocalToken = false,
   }: {
     packages?: readonly string[];
     instructions?: string;
     isolationUnavailable?: boolean;
+    modelCatalogUnavailable?: () => boolean;
     withLocalToken?: boolean;
   } = {},
 ) {
@@ -441,7 +443,7 @@ export function useRuntimeFixture(
       join(managedSkillDirectory, "SKILL.md"),
       `---\nname: ${managedSkillName}\ndescription: Exercise the real Runtime skill lifecycle.\n---\n\nRun the Runtime HTTP E2E suite.\n`,
     );
-    provider = await startFakeProvider(() => providerGate);
+    provider = await startFakeProvider(() => providerGate, modelCatalogUnavailable);
     providerBaseUrl = provider.baseUrl;
 
     await startRunnerProcess(readyBefore);

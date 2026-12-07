@@ -455,8 +455,6 @@ export interface FakeProvider {
   close(): Promise<void>;
 }
 
-// Each request reads the current gate, so a test can install or clear one
-// while the Runtime keeps its provider connection.
 function writeModels(response: ServerResponse) {
   response.writeHead(200, { "Content-Type": "application/json" });
   response.end(JSON.stringify({ object: "list", data: [{ id: "e2e-model", object: "model" }] }));
@@ -514,6 +512,7 @@ async function holdAtGate(gate: ProviderGate, body: FakeChatRequest, response: S
 
 export async function startFakeProvider(
   currentGate: () => ProviderGate | undefined,
+  modelCatalogUnavailable?: () => boolean,
 ): Promise<FakeProvider> {
   let providerCalls = 0;
   const answerChat = async (request: IncomingMessage, response: ServerResponse) => {
@@ -534,8 +533,10 @@ export async function startFakeProvider(
   };
   const provider = createHttpServer(async (request, response) => {
     try {
-      if (request.method === "GET" && request.url?.endsWith("/models")) writeModels(response);
-      else if (request.method === "POST" && request.url?.endsWith("/embeddings"))
+      if (request.method === "GET" && request.url?.endsWith("/models")) {
+        if (modelCatalogUnavailable?.()) writeInjectedFailure(response, 404);
+        else writeModels(response);
+      } else if (request.method === "POST" && request.url?.endsWith("/embeddings"))
         await writeEmbeddings(request, response);
       else if (request.method === "POST" && request.url?.endsWith("/chat/completions"))
         await answerChat(request, response);
