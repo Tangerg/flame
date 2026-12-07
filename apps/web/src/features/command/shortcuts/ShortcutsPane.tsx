@@ -1,4 +1,4 @@
-import { iconGlyph } from "@/ui/icons/index";
+import { Icon, iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import {
   type RefObject,
@@ -9,11 +9,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { Kbd } from "@/ui/index";
-import { TextButton } from "@/ui/index";
+import { Kbd, TextButton } from "@/ui/index";
 import {
   Button,
-  ButtonPrimitive,
   EmptyState,
   FilterBar,
   PanelSection,
@@ -23,7 +21,12 @@ import {
   useContentVisible,
 } from "@flame/ui";
 import { useT, labelText, type MessageKey } from "@/lib/i18n/index";
-import { normalizeHotkey, areHotkeysEqual, formatForDisplay } from "@tanstack/hotkeys";
+import {
+  MODIFIER_ALIASES,
+  normalizeHotkey,
+  areHotkeysEqual,
+  formatForDisplay,
+} from "@tanstack/hotkeys";
 import { useHotkeyRecorder } from "@tanstack/react-hotkeys";
 import { SHORTCUT } from "@/features/command/public/commands";
 import {
@@ -32,14 +35,13 @@ import {
 } from "@/features/command/public/shortcutOverrides";
 import { COMPOSER_KEY_BINDING } from "@/features/composer/public/extensionPoints";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
-import { color, layout, radius, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, layout, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { SettingRow } from "@/ui/settings/SettingRow";
 import { SettingsGroup } from "@/ui/settings/SettingsGroup";
 const sc = stylex.create({
   rows: { "--setting-row-padding": space.s1 },
   keys: {
     display: "inline-flex",
-    flexWrap: "wrap",
     alignItems: "center",
     gap: space.s1,
   },
@@ -51,16 +53,9 @@ const sc = stylex.create({
   },
   alternative: { display: "inline-flex", alignItems: "center", gap: space.s2 },
   alternativeLead: { color: color.fgMuted },
-  // The keys are the row's Change control; its fill bleeds so they keep the trailing edge.
   change: {
-    display: "inline-flex",
-    padding: space.s1,
-    margin: `calc(-1 * ${space.s1})`,
-    borderRadius: radius.sm,
-    backgroundColor: {
-      default: "transparent",
-      ":hover:not(:disabled)": { "@media (hover: hover)": surface.hover },
-    },
+    marginInlineEnd: "calc(-1 * var(--button-inset))",
+    whiteSpace: "nowrap",
   },
   recorder: { width: "12em", maxWidth: "100%" },
   warn: { color: color.warning },
@@ -78,14 +73,38 @@ type Recording =
   | { commandId: string; conflict: null }
   | { commandId: string; conflict: { combo: string; with: Row } };
 
-function Keys({ combo }: { combo: string }) {
+function Keys({ combo, id }: { combo: string; id?: string }) {
+  const normalized = normalizeHotkey(combo);
   return (
-    <span {...stylex.props(sc.keys)}>
-      {formatForDisplay(normalizeHotkey(combo), { parts: true }).map((part, index) => (
-        <Kbd key={index}>{part}</Kbd>
-      ))}
+    <span id={id}>
+      <span className="sr-only">{formatForDisplay(normalized, { useSymbols: false })}</span>
+      <span aria-hidden="true" {...stylex.props(sc.keys)}>
+        {formatForDisplay(normalized, { parts: true }).map((part, index) => (
+          <Kbd key={index}>{part}</Kbd>
+        ))}
+      </span>
     </span>
   );
+}
+
+const modifierNames = new Map(
+  Object.entries(MODIFIER_ALIASES).map(([name, modifier]) => [
+    name.toLowerCase(),
+    modifier.toLowerCase(),
+  ]),
+);
+
+function shortcutSearchText(value: string) {
+  const text = value.normalize("NFKC").trim().toLowerCase();
+  const parts = text.split(/[+\s]+/u).filter(Boolean);
+  // A trailing plus can name the key itself, as in Mod++.
+  if (/(?:^|[+\s])\+$/u.test(text)) parts.push("+");
+  const key = parts.pop() ?? "";
+  const modifiers = parts.map((part) => modifierNames.get(part));
+  const prefix = modifiers.every((part) => part !== undefined)
+    ? modifiers.sort().join("")
+    : parts.join("");
+  return prefix + (modifierNames.get(key) ?? key);
 }
 
 function conflictingShortcut(rows: readonly Row[], commandId: string, combo: string) {
@@ -195,32 +214,21 @@ function ShortcutRow({
               {t("shortcuts.reset")}
             </TextButton>
           )}
-          {!mine &&
-            (row.combo ? (
-              <ButtonPrimitive
-                ref={change}
-                disabled={locked}
-                aria-label={t("shortcuts.editAria", { action: row.label })}
-                aria-describedby={keysId}
-                onClick={beginRecording}
-                {...stylex.props(sc.change)}
-              >
-                <span id={keysId}>
-                  <Keys combo={row.combo} />
-                </span>
-              </ButtonPrimitive>
-            ) : (
-              <TextButton
-                ref={change}
-                tone="muted"
-                size="sm"
-                disabled={locked}
-                aria-label={t("shortcuts.editAria", { action: row.label })}
-                onClick={beginRecording}
-              >
-                {t("shortcuts.edit")}
-              </TextButton>
-            ))}
+          {!mine && (
+            <Button
+              ref={change}
+              variant="ghost"
+              size="sm"
+              disabled={locked}
+              aria-label={t("shortcuts.editAria", { action: row.label })}
+              aria-describedby={row.combo ? keysId : undefined}
+              onClick={beginRecording}
+              styles={sc.change}
+            >
+              {row.combo && <Keys combo={row.combo} id={keysId} />}
+              <Icon name={row.combo ? "edit" : "plus"} size="sm" />
+            </Button>
+          )}
           {mine && (
             <TextField
               ref={recordingInput}
@@ -343,12 +351,15 @@ export function ShortcutsPane() {
   const { shown, shownComposer } = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return { shown: rows, shownComposer: composerRows };
-    // Displayed keys render as separate caps, so spaced and compact spellings both match.
-    const compact = (value: string) => value.toLowerCase().replace(/\s+/g, "");
-    const keys = compact(q);
-    const matchesCombo = (combo: string) =>
-      compact(combo).includes(keys) ||
-      compact(formatForDisplay(normalizeHotkey(combo))).includes(keys);
+    const keys = shortcutSearchText(q);
+    const matchesCombo = (combo: string) => {
+      const normalized = normalizeHotkey(combo);
+      return [
+        combo,
+        formatForDisplay(normalized),
+        formatForDisplay(normalized, { useSymbols: false }),
+      ].some((text) => shortcutSearchText(text).includes(keys));
+    };
     const matchesLabel = (label: string) => label.toLowerCase().includes(q);
     return {
       shown: rows.filter(

@@ -990,7 +990,6 @@ export const en = {
   "composer.starters.compare.prompt": "Compare the entries in",
   "composer.starters.verify": "Verify a source",
   "composer.starters.verify.prompt": "Verify the claims using",
-  "shortcuts.edit": "Change",
   "shortcuts.editAria": "Change the shortcut for {{action}}",
   "shortcuts.reset": "Reset",
   "shortcuts.resetAll": "Reset all",

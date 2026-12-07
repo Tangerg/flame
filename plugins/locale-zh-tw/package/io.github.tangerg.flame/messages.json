@@ -906,7 +906,6 @@
   "composer.starters.compare.prompt": "請比較這份表格中的資料：",
   "composer.starters.verify": "查證資料",
   "composer.starters.verify.prompt": "請根據這份資料查證其中的說法：",
-  "shortcuts.edit": "變更",
   "shortcuts.editAria": "變更「{{action}}」的快速鍵",
   "shortcuts.reset": "重設",
   "shortcuts.resetAll": "全部重設",

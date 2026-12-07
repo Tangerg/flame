@@ -960,7 +960,6 @@
   "composer.starters.compare.prompt": "Comparez les données de ce tableau :",
   "composer.starters.verify": "Vérifier une source",
   "composer.starters.verify.prompt": "Vérifiez les affirmations à l’aide de cette source :",
-  "shortcuts.edit": "Modifier",
   "shortcuts.editAria": "Modifier le raccourci de {{action}}",
   "shortcuts.reset": "Réinitialiser",
   "shortcuts.resetAll": "Tout réinitialiser",

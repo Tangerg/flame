@@ -906,7 +906,6 @@
   "composer.starters.compare.prompt": "请比较这份表格里的数据：",
   "composer.starters.verify": "核实资料",
   "composer.starters.verify.prompt": "请根据这份资料核实其中的说法：",
-  "shortcuts.edit": "更改",
   "shortcuts.editAria": "更改“{{action}}”的快捷键",
   "shortcuts.reset": "重置",
   "shortcuts.resetAll": "全部重置",

@@ -933,7 +933,6 @@
   "composer.starters.compare.prompt": "Vergleiche die Einträge in dieser Tabelle:",
   "composer.starters.verify": "Eine Quelle prüfen",
   "composer.starters.verify.prompt": "Prüfe die Aussagen anhand dieser Quelle:",
-  "shortcuts.edit": "Ändern",
   "shortcuts.editAria": "Tastenkürzel für {{action}} ändern",
   "shortcuts.reset": "Zurücksetzen",
   "shortcuts.resetAll": "Alle zurücksetzen",
