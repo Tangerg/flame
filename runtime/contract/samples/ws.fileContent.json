@@ -1,4 +1,8 @@
 {
   "content": "package main\n\nfunc main() {}\n",
-  "totalLines": 3
+  "totalLines": 3,
+  "version": {
+    "path": "/Users/dev/project/main.go",
+    "sha256": "55a60bb97151b2b4b680462447ce60ec34511b14fa10d77440c97b9777101566"
+  }
 }
