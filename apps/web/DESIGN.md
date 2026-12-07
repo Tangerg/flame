@@ -858,7 +858,14 @@ perimeters share an even inset, the inner radius subtracts the padding and any
 outer border width from the outer radius. Popup rows and search fields take the
 panel radius minus the shared menu inset. The panel radius is capped at the
 inset plus half the shortest menu row's height so the row can keep that curve.
-The Settings rail uses the field radius for its search and navigation fills.
+The Settings rail caps the shared field radius at half a navigation row's
+height so its taller search field and shorter navigation fills show the same
+curve. The conversation, Dock, and Settings detail use one island radius.
+
+Composer corner actions subtract the footer inset from the Composer radius and
+follow its curve. The even footer inset grows when the preferred corner would
+outgrow a control. The editor and transcript retain their alignment as that
+inset changes.
 
 Segmented tracks take the compact navigation step so Default and Soft keep a
 visible difference on their short items. The track radius is capped at half the

@@ -84,6 +84,7 @@ const styles = stylex.create({
   },
   compactBody: { gridColumn: 1, gridRow: 1 },
   rail: {
+    "--settings-rail-radius": `min(${radius.field}, calc(var(--density-row-height) / 2))`,
     display: "flex",
     minHeight: 0,
     minWidth: 0,
@@ -102,7 +103,7 @@ const styles = stylex.create({
   },
   railInset: { paddingInline: "var(--density-navigation-gutter)" },
   header: { paddingBlock: space.s4 },
-  searchField: { paddingInline: space.s2 },
+  searchField: { paddingInline: space.s2, borderRadius: "var(--settings-rail-radius)" },
   list: {
     display: "flex",
     minHeight: 0,
@@ -119,7 +120,7 @@ const styles = stylex.create({
     height: "var(--density-row-height)",
     alignItems: "center",
     columnGap: "var(--density-row-gap)",
-    borderRadius: radius.field,
+    borderRadius: "var(--settings-rail-radius)",
     borderWidth: 0,
     position: "relative",
     isolation: "isolate",

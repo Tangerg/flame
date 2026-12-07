@@ -11,6 +11,7 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { captureComposerFocus } from "@/features/composer/public/focus";
 import { composerActionLayout } from "@/features/composer/application/composerActionLayout";
 import { useSubmitComposer } from "@/features/composer/ui/useSubmitComposer";
+import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useCanSendToAgent } from "@/features/agent/public/input";
 import { useActiveSessionId } from "@/features/agent/public/session";
@@ -47,7 +48,8 @@ function SendButton() {
         if (stop?.()) restoreFocus();
       }}
       variant={primary ? "primary" : "ghost"}
-      round
+      press={primary ? "nudge" : "scale"}
+      styles={composerStyles.cornerAction}
     />
   );
 
@@ -63,7 +65,8 @@ function SendButton() {
       tooltipSide="inline-end"
       onClick={submit}
       variant="primary"
-      round
+      press="nudge"
+      styles={composerStyles.cornerAction}
     />
   );
 
@@ -72,7 +75,8 @@ function SendButton() {
     <Button
       variant="primary"
       size="md"
-      round
+      press="nudge"
+      styles={composerStyles.cornerAction}
       data-composer-steer=""
       focusableWhenDisabled
       disabled={!canSend}

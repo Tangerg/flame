@@ -148,6 +148,12 @@
     calc(var(--shape-composer) - var(--composer-editor-start))
   );
   --composer-control-height: 28px;
+  /* A corner action can only keep a radius up to half of its width. */
+  --composer-footer: max(
+    calc(var(--spacing) * 1.5),
+    calc(var(--shape-composer) - var(--composer-control-height) / 2)
+  );
+  --composer-action-radius: max(0px, calc(var(--shape-composer) - var(--composer-footer)));
   --control-mark-size: 18px;
 
   --nested-row-indent: calc(var(--spacing) * 2 + var(--icon-md) + var(--density-row-gap));
@@ -157,9 +163,8 @@
   --composer-editor-bottom: 8px;
   --composer-editor-line-height: calc(var(--fs-prose) * var(--leading-body));
   --composer-editor-min-height: calc(var(--composer-editor-line-height) * 1.5);
-  --composer-editor-start: 12px;
-  --composer-editor-end: 14px;
-  --composer-footer: 6px;
+  --composer-editor-start: calc(var(--composer-footer) + var(--spacing) * 1.5);
+  --composer-editor-end: calc(var(--composer-footer) + var(--spacing) * 2);
 
   --dur-color-base: 100ms;
   --ease-state: cubic-bezier(0.4, 0, 0.2, 1);

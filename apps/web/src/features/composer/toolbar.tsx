@@ -15,6 +15,7 @@ import { toolbarStyles } from "@/features/composer/toolbarStyles";
 import { AgentComposerChip } from "@/ui/agent/index";
 import { imageFiles } from "@/features/composer/adapters/imageFiles";
 import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDelivery";
+import { composerStyles } from "@/features/composer/ui/composerStyles";
 import {
   APPROVAL_MODE_LABEL_KEY,
   describeApprovalMode,
@@ -139,6 +140,7 @@ function AddToMessageMenu() {
               iconSize={16}
               aria-label={t("composer.add")}
               tooltipSide="inline-start"
+              styles={composerStyles.cornerAction}
             />
           }
         />
