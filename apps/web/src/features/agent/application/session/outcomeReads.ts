@@ -1,4 +1,3 @@
-import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import {
   type AgentSessionChildFailure,
   type AgentSessionRootOutcome,
@@ -18,14 +17,6 @@ export function isRunOutcomeRead(
     (read.runId === outcome.runId || Date.parse(read.finishedAt) > Date.parse(outcome.finishedAt));
 }
 
-export function useRunOutcomeReads(): RunOutcomeReads {
-  return useAgentDependencies().state.useRunOutcomeReads();
-}
-
-export function useMarkRunOutcomeRead() {
-  return useAgentDependencies().state.markRunOutcomeRead;
-}
-
 export function unreadChildFailures(
   session: AgentSessionSummary,
   reads: ChildFailureReads,
@@ -35,12 +26,4 @@ export function unreadChildFailures(
   return session.childFailures.filter(({ rootRunId, runId }) =>
     read?.rootRunId !== rootRunId || !read.runIds.includes(runId),
   );
-}
-
-export function useChildFailureReads(): ChildFailureReads {
-  return useAgentDependencies().state.useChildFailureReads();
-}
-
-export function useMarkChildFailureRead() {
-  return useAgentDependencies().state.markChildFailureRead;
 }

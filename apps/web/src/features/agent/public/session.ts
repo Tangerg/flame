@@ -22,14 +22,16 @@ export {
 } from "@/features/agent/application/session/sessionQueries";
 export {
   isRunOutcomeRead,
-  useMarkRunOutcomeRead,
-  useRunOutcomeReads,
   unreadChildFailures,
-  useChildFailureReads,
-  useMarkChildFailureRead,
   type ChildFailureReads,
   type RunOutcomeReads,
 } from "@/features/agent/application/session/outcomeReads";
+export {
+  useMarkRunOutcomeRead,
+  useRunOutcomeReads,
+  useChildFailureReads,
+  useMarkChildFailureRead,
+} from "@/features/agent/application/session/useOutcomeReads";
 export { sessionDisplayTitle } from "@/features/agent/presentation/sessionTitle";
 export { useDeleteSession } from "@/features/agent/application/session/deleteSession";
 export { useToggleFavorite } from "@/features/agent/application/session/favoriteSession";
