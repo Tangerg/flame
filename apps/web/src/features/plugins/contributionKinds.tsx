@@ -51,11 +51,11 @@ const fileReader = { defaultPlacement: "dock", group: "files" } satisfies DockPl
 const environmentPanel = { defaultPlacement: "main", group: "environment" } satisfies DockPlacement;
 
 const materialDockPlacement = new Map<string, DockPlacement>([
-  ["diff", fileReader],
-  ["document", { defaultPlacement: "dock", group: "outputs" }],
+  ["diff", { ...fileReader, minInlineSize: 600 }],
+  ["document", { defaultPlacement: "dock", group: "outputs", minInlineSize: 560 }],
   ["diagnostics", environmentPanel],
   ["usage", environmentPanel],
-  ["usage-live", environmentPanel],
+  ["usage-live", { defaultPlacement: "dock", group: "environment" }],
 ]);
 
 const installedWorkspaceViews = new Map<string, Pick<WorkspaceViewSpec, "dock" | "fileBrowser">>([

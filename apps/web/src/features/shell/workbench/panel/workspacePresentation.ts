@@ -102,23 +102,20 @@ function dockPlacement({
 export function workspacePresentation({
   activeSessionId,
   dock,
-  activeMainView,
-  settingsSourceViewId,
+  workspaceMainViewId,
+  settingsOpen,
   inspection,
   dockFits,
   conversationReady,
 }: {
   activeSessionId: string;
   dock: WorkspaceDock;
-  activeMainView: string | null;
-  settingsSourceViewId: string | null;
+  workspaceMainViewId: string | null;
+  settingsOpen: boolean;
   inspection: WorkspaceInspection;
   dockFits: boolean | null;
   conversationReady: boolean;
 }) {
-  const settingsOpen = activeMainView === WORKSPACE_SETTINGS_VIEW;
-  // Settings covers the source presentation while its layout stays in place.
-  const workspaceMainViewId = settingsOpen ? settingsSourceViewId : activeMainView;
   const { hasDockOwner, fullPaneViewId, dockVisible } = dockPlacement({
     activeSessionId,
     dock,
@@ -134,7 +131,6 @@ export function workspacePresentation({
   // Views mount once a conversation, a main view or an open dock can show them.
   const viewsReady = conversationReady || workspaceMainViewId !== null || dock.open;
   return {
-    settingsOpen,
     settingsMounted,
     hasDockOwner,
     dockVisible,

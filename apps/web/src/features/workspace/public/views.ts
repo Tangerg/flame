@@ -34,6 +34,7 @@ export interface WorkspaceViewSpec {
   order?: number;
   dock?: {
     defaultPlacement: "dock" | "main";
+    minInlineSize?: number;
     group?: ContextDockGroupId;
   };
   fileBrowser?: true;

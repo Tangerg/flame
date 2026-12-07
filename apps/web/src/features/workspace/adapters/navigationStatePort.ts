@@ -157,7 +157,7 @@ export function createWorkspaceNavigation(
     };
   }
 
-  type DockArrival = "alone" | "beside" | "reading";
+  type DockArrival = "open" | "switch";
   type ViewTarget = Partial<Pick<AppLocation, "target" | "source" | "subagent">>;
 
   function inspectFrom(
@@ -212,14 +212,13 @@ export function createWorkspaceNavigation(
   ): void {
     inspectFrom(id, origin, { target: target.target ?? undefined });
     // A Session owns its Dock tabs. Without one, the view opens in the main pane.
-    if (arrival !== "beside" && navigation.get().session === "") {
+    if (arrival === "open" && navigation.get().session === "") {
       navigation.go({ view: id, dock: null, ...target });
       return;
     }
-    const reading = arrival === "reading" || (arrival === "alone" && origin !== undefined);
-    useContextDockStore.setState({ readingDockViewId: reading ? id : null });
+    useContextDockStore.setState({ readingDockViewId: id });
     useContextDockStore.getState().adoptDockLocation(id);
-    navigation.go(arrival === "beside" ? { dock: id } : { view: null, dock: id, ...target });
+    navigation.go(arrival === "switch" ? { dock: id } : { view: null, dock: id, ...target });
   }
 
   function openView(
@@ -252,7 +251,7 @@ export function createWorkspaceNavigation(
       origin && shown === "dock" && target !== undefined && markedDockViewId(origin) !== id;
     const opener = shown === undefined || newTarget || reopeningFromOutside ? origin : undefined;
     if (requested === "dock" && (dock || id === WORKSPACE_DOCK_CATALOG)) {
-      showDockView(id, "reading", opener, targetPatch);
+      showDockView(id, "open", opener, targetPatch);
       return;
     }
     inspectFrom(id, opener, { target });
@@ -262,7 +261,7 @@ export function createWorkspaceNavigation(
   function closeDockView(id: string): void {
     const state = useContextDockStore.getState();
     const next = state.closeDockTab(id);
-    if (navigation.get().dock === id) showDockView(next ?? WORKSPACE_DOCK_CATALOG, "beside");
+    if (navigation.get().dock === id) showDockView(next ?? WORKSPACE_DOCK_CATALOG, "switch");
   }
 
   const shownTarget = (id: string, location: AppLocation) =>
@@ -387,18 +386,18 @@ export function createWorkspaceNavigation(
     },
     selectDockView: (id) => {
       if (useContextDockStore.getState().dockTabs.some(({ viewId }) => viewId === id))
-        showDockView(id, "beside");
+        showDockView(id, "switch");
     },
     closeDockView,
     closeOtherDockViews: (id) => {
       const state = useContextDockStore.getState();
       if (!state.dockTabs.some(({ viewId }) => viewId === id)) return;
       state.closeOtherDockTabs(id);
-      showDockView(id, "beside");
+      showDockView(id, "switch");
     },
     closeAllDockViews: () => {
       useContextDockStore.getState().closeAllDockTabs();
-      showDockView(WORKSPACE_DOCK_CATALOG, "beside");
+      showDockView(WORKSPACE_DOCK_CATALOG, "switch");
     },
     reorderDockView: (id, toIndex) => useContextDockStore.getState().reorderDockTab(id, toIndex),
     collapseDock,
@@ -409,7 +408,7 @@ export function createWorkspaceNavigation(
       if (presentation === "main") {
         inspectFrom(target, origin);
         navigation.go({ view: target });
-      } else showDockView(target, presentation === "when-narrow" ? "reading" : "alone", origin);
+      } else showDockView(target, "open", origin);
     },
     closeView: (id) => {
       const location = navigation.get();

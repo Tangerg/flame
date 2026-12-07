@@ -530,9 +530,15 @@ keyboard anchor; file-to-tree navigation keeps its separate meaning. Returning
 reveals the anchor if resizing moved it out of view. Background file updates
 retain their existing outside-focus guard. Resuming an unchanged subagent reader
 does not replay its initial focus handoff.
-An opened or restored Dock reader can fill the available work area and returns
-beside the conversation when the split fits again. The toolbar's explicit
-full-width action opens a main view that stays full width until it is closed.
+An opened Dock reader fills the available work area when its content minimum
+and the conversation reading floor cannot fit together. It returns beside the
+conversation when space allows. The host reserves 560px for document editing
+and 600px for the diff reader. Compact panels such as live usage share the
+320px Dock minimum. Archived usage reports open in the main pane by default.
+The toolbar's full-width action keeps the reader in the main pane until the
+user closes it or moves it back to the Dock. Reader toolbars wrap their groups
+within the pane. Comparison details, workbook changes, and comments stay in
+their respective disclosures.
 
 Mod+W closes the focused conversation, Dock tab, full-width view, or Settings.
 Focus in the Dock directory closes the directory. The command menu captures the

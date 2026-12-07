@@ -110,7 +110,7 @@ const styles = stylex.create({
 
 // Capacity commits can resize body portals and start ancestor observers, so the row
 // publishes its allocation from animation frames before ResizeObserver delivery.
-function useDockAllocation() {
+function useDockAllocation(contentMinimum: number | undefined) {
   const [allocation, setAllocation] = useState<number | null>();
   const dockRowRef = useCallback((row: HTMLDivElement | null) => {
     if (!row) return;
@@ -119,6 +119,7 @@ function useDockAllocation() {
       fitDockAllocation(
         row.getBoundingClientRect().width,
         Number.parseFloat(view.getComputedStyle(row).columnGap),
+        contentMinimum,
       );
     let current = measure();
     let frame = 0;
@@ -144,7 +145,7 @@ function useDockAllocation() {
       retired = true;
       view.cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [contentMinimum]);
   return [allocation, dockRowRef] as const;
 }
 
@@ -195,11 +196,18 @@ export function ChatPanel({ ref }: Props) {
   const conversationReady = runtimeReady || activeSession != null;
   const t = useT();
   const inspection = useWorkspaceInspection();
-  const [dockAllocation, dockRowRef] = useDockAllocation();
+  const settingsOpen = activeMainView === WORKSPACE_SETTINGS_VIEW;
+  // Settings covers the source presentation while its layout stays in place.
+  const workspaceMainViewId = settingsOpen ? settingsSourceViewId : activeMainView;
+  const viewsById = new Map(views.map((view) => [view.id, view]));
+  const materialViewId = workspaceMainViewId ?? dock.activeViewId;
+  const contentMinimum = materialViewId !== null
+    ? viewsById.get(materialViewId)?.dock?.minInlineSize
+    : undefined;
+  const [dockAllocation, dockRowRef] = useDockAllocation(contentMinimum);
   const dockAvailable = typeof dockAllocation === "number";
 
   const {
-    settingsOpen,
     settingsMounted,
     hasDockOwner,
     dockVisible,
@@ -218,8 +226,8 @@ export function ChatPanel({ ref }: Props) {
   } = workspacePresentation({
     activeSessionId,
     dock,
-    activeMainView,
-    settingsSourceViewId,
+    workspaceMainViewId,
+    settingsOpen,
     inspection,
     dockFits: dockAllocation === undefined ? null : dockAvailable,
     conversationReady,
@@ -251,7 +259,6 @@ export function ChatPanel({ ref }: Props) {
   );
   useImperativeHandle(ref, () => ({ focusComposer: requestComposerFocus }));
 
-  const viewsById = new Map(views.map((view) => [view.id, view]));
   const issues = new Map<string, InstalledViewIssue>();
   const issueForView = useInstalledViewIssues();
   for (const id of mountedViewIds) {
