@@ -57,7 +57,7 @@ func newObserverLifecycle(label string, fail func(error)) (*observerLifecycle, e
 	}, nil
 }
 
-func (o *observerLifecycle) run(reconcile func() (bool, error)) {
+func (o *observerLifecycle) run(reconcile func(map[string]struct{}) ([]string, error)) {
 	defer close(o.exited)
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -76,16 +76,23 @@ func (o *observerLifecycle) run(reconcile func() (bool, error)) {
 			due = timer.C
 		}
 	}
-	// The baseline was sampled before its registrations were installed.
+	// A nil set requires a full sample. The baseline preceded registration.
+	var pending map[string]struct{}
 	schedule()
 	for {
 		select {
 		case <-o.done:
 			return
-		case _, ok := <-o.fsw.events:
+		case event, ok := <-o.fsw.events:
 			if !ok {
 				o.fail(errors.New("filesystem observation event channel closed"))
 				return
+			}
+			path := registrationPath(event)
+			if path == "" {
+				pending = nil
+			} else if pending != nil {
+				pending[path] = struct{}{}
 			}
 			schedule()
 		case err, ok := <-o.fsw.errors:
@@ -97,6 +104,7 @@ func (o *observerLifecycle) run(reconcile func() (bool, error)) {
 				o.fail(fmt.Errorf("filesystem observation failed: %w", err))
 				return
 			}
+			pending = nil
 			schedule()
 		case <-due:
 			due = nil
@@ -105,24 +113,28 @@ func (o *observerLifecycle) run(reconcile func() (bool, error)) {
 				return
 			default:
 			}
-			added, err := reconcile()
+			added, err := reconcile(pending)
 			if err != nil {
 				o.fail(err)
 				return
 			}
-			if added {
+			pending = make(map[string]struct{}, len(added))
+			for _, path := range added {
+				pending[path] = struct{}{}
+			}
+			if len(pending) != 0 {
 				schedule()
 			}
 		}
 	}
 }
 
-func (o *observerLifecycle) replacePaths(next map[string]struct{}) (bool, error) {
+func (o *observerLifecycle) replacePaths(next map[string]struct{}) ([]string, error) {
 	added, err := ReplacePaths(o.fsw.registry, next)
 	if err != nil {
-		return false, fmt.Errorf("%s: %w", o.label, err)
+		return nil, fmt.Errorf("%s: %w", o.label, err)
 	}
-	return len(added) > 0, nil
+	return added, nil
 }
 
 func ReplacePaths(registry pathRegistry, next map[string]struct{}) ([]string, error) {

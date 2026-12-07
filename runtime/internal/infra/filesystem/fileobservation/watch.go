@@ -24,28 +24,21 @@ func Watch(targets []Target, notify func([]string), fail func(error)) (io.Closer
 	if notify == nil {
 		return nil, errors.New("observe files: change notifier is required")
 	}
-	canonical, err := canonicalTargets(targets)
+	canonical, err := canonicalTargetSet(targets, canonicalTarget)
 	if err != nil {
 		return nil, err
 	}
-	if len(canonical) == 0 {
-		return nopWatch{}, nil
+	sources := make([]snapshotSource[fingerprint], 0, len(canonical))
+	for _, candidate := range canonical {
+		sources = append(sources, snapshotSource[fingerprint]{
+			key:      candidate.key,
+			boundary: candidate.physicalBoundary,
+			read: func(roots *observationRoots, paths map[string]struct{}) (fingerprint, error) {
+				return fingerprintOf(candidate, roots, paths)
+			},
+		})
 	}
-	watcher, err := startObservation("observe files", canonical, func(candidate target) string {
-		return candidate.physicalBoundary
-	}, fail, func(lifecycle *observerLifecycle, roots *observationRoots) *watch {
-		return &watch{
-			observerLifecycle: lifecycle,
-			targets:           canonical,
-			notify:            notify,
-			fingerprints:      make([]fingerprint, len(canonical)),
-			roots:             roots,
-		}
-	})
-	if err != nil {
-		return nil, err
-	}
-	return watcher, nil
+	return startObservation("observe files", sources, func(left, right fingerprint) bool { return left == right }, notify, fail)
 }
 
 type target struct {
@@ -54,46 +47,6 @@ type target struct {
 	physicalBoundary string
 	maxBytes         int64
 	maxEntries       int
-}
-
-// The initial pass gives later filesystem events a baseline without publishing it.
-type reconcilePass int
-
-const (
-	baselinePass reconcilePass = iota
-	observedPass
-)
-
-type baselineWatch interface {
-	observe(reconcilePass) (bool, error)
-}
-
-func startObservation[T any, W baselineWatch](
-	label string,
-	canonical []T,
-	boundary func(T) string,
-	fail func(error),
-	assemble func(*observerLifecycle, *observationRoots) W,
-) (W, error) {
-	var zero W
-	boundaries := make([]string, len(canonical))
-	for index, candidate := range canonical {
-		boundaries[index] = boundary(candidate)
-	}
-	roots, err := openObservationRoots(boundaries)
-	if err != nil {
-		return zero, fmt.Errorf("%s: %w", label, err)
-	}
-	lifecycle, err := newObserverLifecycle(label, fail)
-	if err != nil {
-		return zero, errors.Join(err, roots.Close())
-	}
-	w := assemble(lifecycle, roots)
-	if _, err := w.observe(baselinePass); err != nil {
-		return zero, errors.Join(lifecycle.abort(err), roots.Close())
-	}
-	go lifecycle.run(func() (bool, error) { return w.observe(observedPass) })
-	return w, nil
 }
 
 func canonicalTargetSet[In any, Out comparable](targets []In, one func(int, In) (Out, error)) ([]Out, error) {
@@ -111,10 +64,6 @@ func canonicalTargetSet[In any, Out comparable](targets []In, one func(int, In) 
 		out = append(out, canonical)
 	}
 	return out, nil
-}
-
-func canonicalTargets(targets []Target) ([]target, error) {
-	return canonicalTargetSet(targets, canonicalTarget)
 }
 
 func canonicalTarget(index int, candidate Target) (target, error) {
@@ -138,40 +87,6 @@ func canonicalTarget(index int, candidate Target) (target, error) {
 		key: candidate.Key, path: filepath.Clean(candidate.Path),
 		physicalBoundary: boundary, maxBytes: candidate.MaxBytes, maxEntries: candidate.MaxEntries,
 	}, nil
-}
-
-type watch struct {
-	*observerLifecycle
-	targets []target
-	notify  func([]string)
-	roots   *observationRoots
-
-	fingerprints []fingerprint
-}
-
-func (w *watch) observe(pass reconcilePass) (bool, error) {
-	paths := make(map[string]struct{})
-	next := make([]fingerprint, len(w.targets))
-	changedKeys := make([]string, 0, len(w.targets))
-	for index, candidate := range w.targets {
-		observed, err := fingerprintOf(candidate, w.roots, paths)
-		if err != nil {
-			return false, err
-		}
-		next[index] = observed
-		if pass == observedPass && next[index] != w.fingerprints[index] && !slices.Contains(changedKeys, candidate.key) {
-			changedKeys = append(changedKeys, candidate.key)
-		}
-	}
-	added, err := w.replacePaths(paths)
-	if err != nil {
-		return false, err
-	}
-	w.fingerprints = next
-	if len(changedKeys) > 0 {
-		w.notify(changedKeys)
-	}
-	return added, nil
 }
 
 func fingerprintOf(candidate target, roots *observationRoots, paths map[string]struct{}) (fingerprint, error) {
@@ -241,10 +156,6 @@ func fingerprintDirectory(encoder *fingerprintEncoder, observed observedName, ph
 		paths[metadataWatchPath(filepath.Join(physical, entry.Name()), info.Mode())] = struct{}{}
 	}
 	return nil
-}
-
-func (w *watch) Close() error {
-	return errors.Join(w.observerLifecycle.Close(), w.roots.Close())
 }
 
 func NearestExistingDirectory(path string) (string, error) {

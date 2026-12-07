@@ -23,28 +23,20 @@ func WatchChildFiles(targets []ChildFileTarget, notify func(), fail func(error))
 	if notify == nil {
 		return nil, errors.New("observe child files: change notifier is required")
 	}
-	canonical, err := canonicalChildFileTargets(targets)
+	canonical, err := canonicalTargetSet(targets, canonicalChildFileTarget)
 	if err != nil {
 		return nil, err
 	}
-	if len(canonical) == 0 {
-		return nopWatch{}, nil
+	sources := make([]snapshotSource[childFileSnapshot], 0, len(canonical))
+	for _, candidate := range canonical {
+		sources = append(sources, snapshotSource[childFileSnapshot]{
+			boundary: candidate.physicalBoundary,
+			read: func(roots *observationRoots, paths map[string]struct{}) (childFileSnapshot, error) {
+				return scanChildFiles(candidate, roots, paths)
+			},
+		})
 	}
-	watcher, err := startObservation("observe child files", canonical, func(candidate childFileTarget) string {
-		return candidate.physicalBoundary
-	}, fail, func(lifecycle *observerLifecycle, roots *observationRoots) *childFileWatch {
-		return &childFileWatch{
-			observerLifecycle: lifecycle,
-			targets:           canonical,
-			notify:            notify,
-			baselines:         make([]childFileSnapshot, len(canonical)),
-			roots:             roots,
-		}
-	})
-	if err != nil {
-		return nil, err
-	}
-	return watcher, nil
+	return startObservation("observe child files", sources, childFileSnapshot.equal, func([]string) { notify() }, fail)
 }
 
 type childFileTarget struct {
@@ -53,10 +45,6 @@ type childFileTarget struct {
 	fileName         string
 	maxEntries       int
 	maxBytes         int64
-}
-
-func canonicalChildFileTargets(targets []ChildFileTarget) ([]childFileTarget, error) {
-	return canonicalTargetSet(targets, canonicalChildFileTarget)
 }
 
 func canonicalChildFileTarget(index int, candidate ChildFileTarget) (childFileTarget, error) {
@@ -85,37 +73,6 @@ func canonicalChildFileTarget(index int, candidate ChildFileTarget) (childFileTa
 type childFileSnapshot struct {
 	files    map[string]fingerprint
 	overflow bool
-}
-
-type childFileWatch struct {
-	*observerLifecycle
-	targets   []childFileTarget
-	notify    func()
-	baselines []childFileSnapshot
-	roots     *observationRoots
-}
-
-func (t *childFileWatch) observe(pass reconcilePass) (bool, error) {
-	paths := make(map[string]struct{})
-	next := make([]childFileSnapshot, len(t.targets))
-	var changed bool
-	for index, candidate := range t.targets {
-		state, err := scanChildFiles(candidate, t.roots, paths)
-		if err != nil {
-			return false, err
-		}
-		next[index] = state
-		changed = changed || pass == observedPass && !state.equal(t.baselines[index])
-	}
-	added, err := t.replacePaths(paths)
-	if err != nil {
-		return false, err
-	}
-	t.baselines = next
-	if changed {
-		t.notify()
-	}
-	return added, nil
 }
 
 func scanChildFiles(candidate childFileTarget, roots *observationRoots, paths map[string]struct{}) (childFileSnapshot, error) {
@@ -275,10 +232,6 @@ func fingerprintChildFile(
 		return fingerprint{}, fmt.Errorf("observe child files: read %q: %w", logical, err)
 	}
 	return encoder.sum(), nil
-}
-
-func (t *childFileWatch) Close() error {
-	return errors.Join(t.observerLifecycle.Close(), t.roots.Close())
 }
 
 func (s childFileSnapshot) equal(other childFileSnapshot) bool {

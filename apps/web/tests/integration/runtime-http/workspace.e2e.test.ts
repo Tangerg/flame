@@ -23,7 +23,7 @@ import {
   updateInstalledMemory,
 } from "./memoryOperations";
 import { execFile } from "node:child_process";
-import { mkdir, readFile, realpath, rename, stat, symlink, unlink, writeFile } from "node:fs/promises";
+import { link, mkdir, readFile, realpath, rename, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setInterval as interval } from "node:timers/promises";
 import { promisify } from "node:util";
@@ -529,6 +529,35 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       lifetime.abort();
       await churn;
     }
+  }, 30_000);
+
+  it("publishes both watched names of an edited hard-linked file", async () => {
+    const root = join(fixture.root, "workspace-file-aliases");
+    for (const directory of ["first", "second", "other"]) {
+      await mkdir(join(root, directory), { recursive: true });
+    }
+    const paths = ["first/file.txt", "second/file.txt"];
+    const other = "other/file.txt";
+    await writeFile(join(root, paths[0]), "before\n");
+    await link(join(root, paths[0]), join(root, paths[1]));
+    await writeFile(join(root, other), "unrelated\n");
+    const watchId = "hard-linked-files";
+    const { events } = await watchRuntimeEvents(fixture.client, {
+      topics: ["files.changed"],
+      watches: [{ watchId, workspace: { path: root }, paths: [...paths, other] }],
+    });
+
+    const pending = new Set(paths);
+    const changed = observeRuntimeEvent(events, "both hard-linked paths changed", (event) => {
+      if (event.type !== "files.changed" || event.watchId !== watchId) return;
+      for (const path of event.paths) {
+        expect(paths).toContain(path);
+        pending.delete(path);
+      }
+      if (pending.size === 0) return event;
+    });
+    await writeFile(join(root, paths[0]), "after\n");
+    await changed;
   }, 30_000);
 
   it("ends a file subscription when its workspace directory is replaced", async () => {

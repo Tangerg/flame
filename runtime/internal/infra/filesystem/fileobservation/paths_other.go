@@ -16,6 +16,10 @@ func metadataWatchPath(path string, mode os.FileMode) string {
 	return path
 }
 
+// An inotify hint can arrive under a different registered name for the same
+// inode. The portable watcher does not report the complete registration set.
+func registrationPath(fsnotify.Event) string { return "" }
+
 func newPathObservation() (pathObservation, error) {
 	watcher, err := fsnotify.NewWatcher()
 	if err != nil {

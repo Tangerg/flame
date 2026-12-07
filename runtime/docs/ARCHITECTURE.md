@@ -394,9 +394,11 @@ workspace file observers register the path dependencies supplied by the same
 resolution used to read their snapshots. Parent directories keep missing paths
 and intermediate symbolic links observable. Bounded observations register content
 dependencies inside the selected boundary and track its containing directory to
-detect replacement. An added registration or lost kernel event schedules a
-fresh sample. A failed file sample ends the subscription. Git observation
-retains its last successful comparison snapshot across read failures and retries
+detect replacement. A named kqueue registration resamples the snapshots that
+depend on it. Added registrations resample their dependents to cover the gap
+before registration. A hint without registration identity or a lost kernel
+event resamples the full observation. A failed sample ends the subscription.
+Git observation retains its last successful comparison snapshot across read failures and retries
 with bounded exponential backoff. Persistent failure or a terminated backend
 ends the subscription explicitly. Workspace invalidations retain the original
 workspace and requested path.

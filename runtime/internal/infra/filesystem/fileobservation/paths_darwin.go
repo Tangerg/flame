@@ -25,15 +25,16 @@ func (b *pathBinding) close() error {
 }
 
 type pathHints struct {
-	mu        sync.Mutex
-	queue     int
-	paths     map[string]*pathBinding
-	events    chan fsnotify.Event
-	errors    chan error
-	done      chan struct{}
-	exited    chan struct{}
-	closeOnce sync.Once
-	closeErr  error
+	mu              sync.Mutex
+	queue           int
+	paths           map[string]*pathBinding
+	pathsByIdentity map[*byte]string
+	events          chan fsnotify.Event
+	errors          chan error
+	done            chan struct{}
+	exited          chan struct{}
+	closeOnce       sync.Once
+	closeErr        error
 }
 
 func newPathObservation() (pathObservation, error) {
@@ -47,9 +48,13 @@ func newPathObservation() (pathObservation, error) {
 		return pathObservation{}, errors.Join(err, unix.Close(queue))
 	}
 	hints := &pathHints{
-		queue: queue, paths: make(map[string]*pathBinding),
-		events: make(chan fsnotify.Event), errors: make(chan error),
-		done: make(chan struct{}), exited: make(chan struct{}),
+		queue:           queue,
+		paths:           make(map[string]*pathBinding),
+		pathsByIdentity: make(map[*byte]string),
+		events:          make(chan fsnotify.Event),
+		errors:          make(chan error),
+		done:            make(chan struct{}),
+		exited:          make(chan struct{}),
 	}
 	go hints.run()
 	return pathObservation{registry: hints, events: hints.events, errors: hints.errors}, nil
@@ -77,10 +82,13 @@ func (d *pathHints) Add(path string) error {
 		return errors.Join(err, binding.close())
 	}
 	d.paths[path] = binding
+	d.pathsByIdentity[binding.identity] = path
 	return nil
 }
 
 func metadataWatchPath(path string, _ os.FileMode) string { return path }
+
+func registrationPath(event fsnotify.Event) string { return event.Name }
 
 func (d *pathHints) Remove(path string) error {
 	d.mu.Lock()
@@ -89,8 +97,7 @@ func (d *pathHints) Remove(path string) error {
 	if !present {
 		return fsnotify.ErrNonExistentWatch
 	}
-	delete(d.paths, path)
-	return binding.close()
+	return d.removeLocked(path, binding)
 }
 
 func (d *pathHints) WatchList() []string {
@@ -138,29 +145,36 @@ func (d *pathHints) handle(event unix.Kevent_t) bool {
 	if event.Filter == unix.EVFILT_USER {
 		return true
 	}
-	if event.Fflags&(unix.NOTE_DELETE|unix.NOTE_RENAME|unix.NOTE_REVOKE) != 0 {
-		if err := d.forget(event.Udata); err != nil && !d.report(err) {
-			return false
-		}
+	retired := event.Fflags&(unix.NOTE_DELETE|unix.NOTE_RENAME|unix.NOTE_REVOKE) != 0
+	path, err := d.pathForHint(event.Udata, retired)
+	if err != nil && !d.report(err) {
+		return false
+	}
+	if path == "" {
+		return true
 	}
 	select {
-	case d.events <- fsnotify.Event{Op: fsnotify.Write}:
+	case d.events <- fsnotify.Event{Name: path}:
 		return true
 	case <-d.done:
 		return false
 	}
 }
 
-func (d *pathHints) forget(identity *byte) error {
+func (d *pathHints) pathForHint(identity *byte, retired bool) (string, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	for path, binding := range d.paths {
-		if binding.identity == identity {
-			delete(d.paths, path)
-			return binding.close()
-		}
+	path, present := d.pathsByIdentity[identity]
+	if present && retired {
+		return path, d.removeLocked(path, d.paths[path])
 	}
-	return nil
+	return path, nil
+}
+
+func (d *pathHints) removeLocked(path string, binding *pathBinding) error {
+	delete(d.paths, path)
+	delete(d.pathsByIdentity, binding.identity)
+	return binding.close()
 }
 
 func (d *pathHints) report(err error) bool {
@@ -193,8 +207,7 @@ func (d *pathHints) Close() error {
 		var errs []error
 		errs = append(errs, wakeErr)
 		for path, binding := range d.paths {
-			errs = append(errs, binding.close())
-			delete(d.paths, path)
+			errs = append(errs, d.removeLocked(path, binding))
 		}
 		d.closeErr = errors.Join(append(errs, unix.Close(d.queue))...)
 	})
