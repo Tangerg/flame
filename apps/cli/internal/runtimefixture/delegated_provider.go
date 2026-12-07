@@ -10,6 +10,7 @@ import (
 )
 
 const (
+	MaintenanceReply      = "maintenance complete"
 	probePromptTokens     = 400
 	probeCompletionTokens = 200
 )
@@ -24,7 +25,7 @@ func serveModelTurn(w http.ResponseWriter, r *http.Request, choose func(modelReq
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	turn := modelTurn{content: "maintenance complete"}
+	turn := modelTurn{content: MaintenanceReply}
 	if len(request.Tools) > 0 {
 		var scripted bool
 		turn, scripted = choose(request)

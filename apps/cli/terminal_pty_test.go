@@ -402,21 +402,19 @@ func TestInteractiveTerminalCanStartANewRunAfterCancelingInterruptReview(t *test
 	if !ptytest.Supported() {
 		t.Skip("no pty on this platform")
 	}
-	size := ptytest.Size{Cols: 96, Rows: 28}
 	binary := standaloneBinary(t)
 	hosted := startModelRuntime(t, runtimefixture.ServeInteractiveModel)
+	title := "Reviewed elsewhere"
+	size := ptytest.Size{Cols: len(hosted.workspace) + max(len(title), len(runtimefixture.MaintenanceReply)) + 48, Rows: 28}
 	session := startTerminalPTY(t, binary, hosted, size, nil)
 
 	connection := observePTYRuntime(t, hosted.endpoint)
 	pending := stagePTYReview(t, session, connection, "cancel interrupt review", false)
 	writeTerminalInput(t, session, "\x1b[B\x1b[B\r")
-	waitForVisibleTerminalText(t, session, "canceled", "enter send")
+	// The parked Run can finish naming the Session after cancellation is visible.
+	waitForVisibleTerminalText(t, session, "canceled", "enter send", runtimefixture.MaintenanceReply)
 
 	ended := readPTYSession(t, connection).Session
-	title := "Reviewed elsewhere"
-	if err := session.Resize(ptytest.Size{Cols: len(ended.Workspace.Path) + len(title) + 48, Rows: size.Rows}); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := connection.UpdateSession(t.Context(), conversation.UpdateSession{
 		SessionID: ended.ID, ExpectedRevision: ended.Revision, Title: &title,
 	}); err != nil {
