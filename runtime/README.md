@@ -193,8 +193,11 @@ This evidence export has its own format and is for inspection or evaluation.
 
 ## Workspace and installed Tools
 
-Workspace observations use the Session's stored reference. Task worktrees
-bind Git writes and receipts to the captured checkout and exact command key.
+Workspace observations use the Session's stored reference.
+`workspaces.list` counts current Session bindings by their stored path and
+orders those paths by their most recent Session update.
+
+Task worktrees bind Git writes and receipts to the captured checkout and exact command key.
 Handoff requires a current preview of the original branch and commit.
 See [Task worktrees](../plugins/task-worktrees/README.md) and
 [workspace ownership](docs/ARCHITECTURE.md#composition-and-lifecycle).

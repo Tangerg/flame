@@ -92,3 +92,41 @@ func TestSessionWorkspaceBindingRemainsStableAcrossDirectoryAliases(t *testing.T
 		t.Errorf("resolving the same path as a new selection = %+v; want %+v", resolved.Ref, second.Workspace.Ref)
 	}
 }
+
+func TestWorkspaceCatalogFollowsCurrentSessionBindings(t *testing.T) {
+	r := poMCPOpen(t, testRuntimeConfig(t))
+	first := protocol.WorkspaceRef{Path: t.TempDir()}
+	second := protocol.WorkspaceRef{Path: t.TempDir()}
+	create := func(workspace protocol.WorkspaceRef, key string) *protocol.Session {
+		t.Helper()
+		return r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Workspace: &workspace}, key).(*protocol.Session)
+	}
+	older := create(first, "workspace-older")
+	other := create(second, "workspace-other")
+	newer := create(first, "workspace-newer")
+	assertSummaries := func(latest, previous *protocol.Session) {
+		t.Helper()
+		catalog, err := r.api.ListWorkspaces(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(catalog.Data) != 2 {
+			t.Fatalf("workspace catalog has %d entries; want two", len(catalog.Data))
+		}
+		for i, want := range []struct {
+			session *protocol.Session
+			count   int
+		}{{latest, 2}, {previous, 1}} {
+			got := catalog.Data[i]
+			if got.Workspace.Ref != want.session.Workspace.Ref || got.SessionCount != want.count ||
+				got.LastActiveAt == nil || !got.LastActiveAt.Equal(want.session.UpdatedAt) {
+				t.Fatalf("workspace catalog entry %d = %+v; want %q with %d Sessions at %s", i, got, want.session.Workspace.Ref.Path, want.count, want.session.UpdatedAt)
+			}
+		}
+	}
+	assertSummaries(newer, other)
+	moved := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{
+		SessionID: newer.ID, ExpectedRevision: newer.Revision, Workspace: &second,
+	}, "workspace-move-session").(*protocol.Session)
+	assertSummaries(moved, older)
+}

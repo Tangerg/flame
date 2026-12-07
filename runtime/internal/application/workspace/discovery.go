@@ -1,11 +1,9 @@
 package workspace
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
@@ -14,13 +12,20 @@ import (
 
 type Discovery struct {
 	scope     *Scope
-	sessions  sessionLister
+	sessions  sessionUsageReader
 	locations workspaceLocations
 	agentDocs agentDocFinder
 }
 
-type sessionLister interface {
-	List(ctx context.Context) ([]session.Session, error)
+type sessionUsageReader interface {
+	// Discovery presents this order directly. Equal activity times use stored path order.
+	WorkspaceUsage(ctx context.Context) ([]SessionUsage, error)
+}
+
+type SessionUsage struct {
+	Workspace    session.Workspace
+	SessionCount int
+	LastActiveAt time.Time
 }
 
 type workspaceLocations interface {
@@ -28,13 +33,13 @@ type workspaceLocations interface {
 	Resolve(path string) (Info, error)
 }
 
-func NewDiscovery(scope *Scope, sessions sessionLister, locations workspaceLocations, agentDocs agentDocFinder) (*Discovery, error) {
+func NewDiscovery(scope *Scope, sessions sessionUsageReader, locations workspaceLocations, agentDocs agentDocFinder) (*Discovery, error) {
 	for _, required := range []struct {
 		name  string
 		value any
 	}{
 		{name: "scope", value: scope},
-		{name: "session catalog", value: sessions},
+		{name: "session usage reader", value: sessions},
 		{name: "workspace locations", value: locations},
 		{name: "agent document finder", value: agentDocs},
 	} {
@@ -60,43 +65,25 @@ func (d *Discovery) Resolve(path string) (Info, error) {
 }
 
 func (d *Discovery) Workspaces(ctx context.Context) ([]Summary, error) {
-	sessions, err := d.sessions.List(ctx)
+	usage, err := d.sessions.WorkspaceUsage(ctx)
 	if err != nil {
 		return nil, err
 	}
-	byPath := make(map[string]*Summary)
-	for _, value := range sessions {
-		path := value.Workspace().Path()
-		workspace := byPath[path]
-		if workspace == nil {
-			inspection, err := d.locations.Inspect(path)
-			if err != nil {
-				return nil, err
-			}
-			workspace = &Summary{
-				Workspace: Info{Path: path, DirectoryInspection: inspection},
-				Name:      filepath.Base(path),
-			}
-			byPath[path] = workspace
+	workspaces := make([]Summary, 0, len(usage))
+	for _, value := range usage {
+		path := value.Workspace.Path()
+		inspection, err := d.locations.Inspect(path)
+		if err != nil {
+			return nil, err
 		}
-		workspace.SessionCount++
-		if value.UpdatedAt().After(workspace.LastActiveAt) {
-			workspace.LastActiveAt = value.UpdatedAt()
-		}
+		workspaces = append(workspaces, Summary{
+			Workspace:    Info{Path: path, DirectoryInspection: inspection},
+			Name:         filepath.Base(path),
+			SessionCount: value.SessionCount,
+			LastActiveAt: value.LastActiveAt,
+		})
 	}
-	workspaces := make([]Summary, 0, len(byPath))
-	for _, workspace := range byPath {
-		workspaces = append(workspaces, *workspace)
-	}
-	slices.SortFunc(workspaces, compareWorkspaceSummaries)
 	return workspaces, nil
-}
-
-func compareWorkspaceSummaries(a, b Summary) int {
-	if order := b.LastActiveAt.Compare(a.LastActiveAt); order != 0 {
-		return order
-	}
-	return cmp.Compare(a.Workspace.Path, b.Workspace.Path)
 }
 
 type AgentDoc struct {
