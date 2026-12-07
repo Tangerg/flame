@@ -1,5 +1,7 @@
-import { useId, useLayoutEffect, useRef, type ChangeEvent, type ComponentProps } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ChangeEvent, type ComponentProps } from "react";
 import * as stylex from "@stylexjs/stylex";
+import { parseJSON } from "@frame/sdk/json";
+import { checkRequest, RpcProtocolError } from "@flame/runtime-client";
 import { validateWire } from "@flame/runtime-client/validation";
 import type {
   ConfigurePluginRequest,
@@ -21,7 +23,7 @@ import {
   isImeKey,
 } from "@flame/ui";
 import { color, layout, type } from "@flame/ui/tokens.stylex";
-import { useT } from "@/lib/i18n/index";
+import { useT, type Translate } from "@/lib/i18n/index";
 
 const styles = stylex.create({
   sections: { gap: layout.sectionGap },
@@ -37,7 +39,7 @@ const styles = stylex.create({
     columnGap: layout.contentGap,
   },
   multiline: { maxHeight: "6lh" },
-  fieldError: { gridColumn: "1 / -1", color: color.negative },
+  fieldError: { gridColumn: "1 / -1", color: color.negative, overflowWrap: "anywhere" },
   toggle: {
     display: "flex",
     alignItems: "center",
@@ -47,29 +49,101 @@ const styles = stylex.create({
   },
 });
 
+type ConfigurationChanges = Pick<
+  ConfigurePluginRequest,
+  "valueChanges" | "serverChanges" | "skillChanges"
+>;
+
+type ConfigurationDraft =
+  | { kind: "form"; changes: ConfigurationChanges }
+  | { kind: "json"; source: string };
+
 export type PackageConfigurationEdit = {
   installation: PluginInstallation;
   runtime: string;
-  values: ReadonlyMap<string, PluginValueChange>;
-  servers: ReadonlyMap<string, PluginComponentChange>;
-  skills: ReadonlyMap<string, PluginComponentChange>;
+  draft: ConfigurationDraft;
 };
+
+const emptyChanges: ConfigurationChanges = {
+  valueChanges: {},
+  serverChanges: {},
+  skillChanges: {},
+};
+
+function configureRequest(
+  installation: PluginInstallation,
+  changes: ConfigurationChanges,
+): ConfigurePluginRequest {
+  return { ...changes, installationId: installation.id, digest: installation.selected.digest };
+}
+
+function readJsonChanges(
+  t: Translate,
+  installation: PluginInstallation,
+  source: string,
+): { request: ConfigurePluginRequest } | { error: string } {
+  let value: unknown;
+  try {
+    value = parseJSON(source);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    return { error: t("packages.configuration.jsonObject") };
+  }
+  if (value === null || typeof value !== "object" || Array.isArray(value))
+    return { error: t("packages.configuration.jsonObject") };
+
+  const invalidField = (field: string, reason = t("packages.configuration.declaredField")) => ({
+    error: t("packages.configuration.jsonField", { field, reason }),
+  });
+  const unexpected = Object.keys(value).find((field) => !Object.hasOwn(emptyChanges, field));
+  if (unexpected !== undefined) return invalidField(unexpected);
+
+  let request: ConfigurePluginRequest;
+  try {
+    request = checkRequest("plugins.configure", {
+      ...emptyChanges,
+      ...value,
+      installationId: installation.id,
+      digest: installation.selected.digest,
+    });
+  } catch (error) {
+    if (!(error instanceof RpcProtocolError)) throw error;
+    const violation = error.violations[0]!;
+    return invalidField(violation.path.replace(/^plugins[.]configure[.]params[.]/, ""), violation.detail);
+  }
+
+  const release = installation.selected;
+  const declarations = [
+    ["valueChanges", release.inputs.map(({ id }) => id)],
+    ["serverChanges", release.servers.map(({ name }) => name)],
+    ["skillChanges", release.skills.map(({ name }) => name)],
+  ] as const;
+  for (const [group, names] of declarations) {
+    const unknown = Object.keys(request[group]).find((name) => !names.includes(name));
+    if (unknown !== undefined) return invalidField(group + "." + unknown);
+  }
+  return { request };
+}
 
 export function packageConfigurationEdit(
   installation: PluginInstallation,
   runtime: string,
 ): PackageConfigurationEdit {
-  return { installation, runtime, values: new Map(), servers: new Map(), skills: new Map() };
+  return { installation, runtime, draft: { kind: "form", changes: emptyChanges } };
+}
+
+function getChange<T>(changes: Readonly<Record<string, T>>, name: string): T | undefined {
+  return Object.hasOwn(changes, name) ? changes[name] : undefined;
 }
 
 function updateDraft<T>(
-  changes: ReadonlyMap<string, T>,
+  changes: Readonly<Record<string, T>>,
   name: string,
   change?: T,
-): ReadonlyMap<string, T> {
-  const next = new Map(changes);
-  if (change === undefined) next.delete(name);
-  else next.set(name, change);
+): Record<string, T> {
+  if (change !== undefined) return { ...changes, [name]: change };
+  const next = { ...changes };
+  delete next[name];
   return next;
 }
 
@@ -95,17 +169,65 @@ export function PackageConfigurationDialog({
   const t = useT();
   const body = useRef<HTMLDivElement>(null);
   const errorMessage = useRef<HTMLDivElement>(null);
+  const jsonField = useRef<HTMLTextAreaElement>(null);
+  const jsonErrorId = useId();
+  const [jsonError, setJsonError] = useState("");
+  const draft = edit?.draft;
+  const mode = draft?.kind;
+  const previousMode = useRef(mode);
+  const form = draft?.kind === "form" ? draft.changes : undefined;
+  const json = draft?.kind === "json" ? draft : undefined;
+  const installation = edit?.installation;
+  const release = installation?.selected;
+  const initialFocus = () =>
+    body.current?.querySelector<HTMLElement>("[data-field-control], [role='switch']");
+  useLayoutEffect(() => {
+    if (mode && previousMode.current && previousMode.current !== mode) initialFocus()?.focus();
+    previousMode.current = mode;
+  }, [mode]);
+  useLayoutEffect(() => {
+    if (jsonError) jsonField.current?.focus();
+  }, [jsonError]);
   useLayoutEffect(() => {
     if (error) errorMessage.current?.scrollIntoView({ block: "nearest" });
   }, [error]);
+
   const invalidInputs = new Set<string>();
-  for (const [name, change] of edit?.values ?? []) {
+  for (const [name, change] of Object.entries(form?.valueChanges ?? {})) {
     if (validateWire("PluginValueChange", change, "request").length > 0) invalidInputs.add(name);
   }
-  const canSave = !!edit && invalidInputs.size === 0 &&
-    edit.values.size + edit.servers.size + edit.skills.size > 0;
-  const installation = edit?.installation;
-  const release = installation?.selected;
+  const formChanged = !!form && Object.values(form).some((group) => Object.keys(group).length > 0);
+
+  function readCurrentJson() {
+    if (!edit || !json) return;
+    const result = readJsonChanges(t, edit.installation, json.source);
+    if ("request" in result) return result.request;
+    if (result.error === jsonError) jsonField.current?.focus();
+    setJsonError(result.error);
+  }
+
+  function switchEditor() {
+    if (!edit) return;
+    if (form) {
+      setJsonError("");
+      onChange({
+        ...edit,
+        draft: { kind: "json", source: JSON.stringify(form, null, 2) },
+      });
+      return;
+    }
+    const request = readCurrentJson();
+    if (request) {
+      setJsonError("");
+      const { valueChanges, serverChanges, skillChanges } = request;
+      changeForm({ valueChanges, serverChanges, skillChanges });
+    }
+  }
+
+  function changeForm(changes: ConfigurationChanges) {
+    if (edit) onChange({ ...edit, draft: { kind: "form", changes } });
+  }
+
   return (
     <ModalDialog
       open={edit !== undefined}
@@ -118,33 +240,42 @@ export function PackageConfigurationDialog({
       dismissible={!busy}
       bodyRef={body}
       bodyStyles={styles.sections}
-      initialFocus={() =>
-        body.current?.querySelector<HTMLElement>("[data-field-control], [role='switch']")
-      }
+      initialFocus={initialFocus}
       finalFocus={finalFocus}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!canSave || busy) return;
-        onSave({
-          installationId: edit.installation.id,
-          digest: edit.installation.selected.digest,
-          valueChanges: Object.fromEntries(edit.values),
-          serverChanges: Object.fromEntries(edit.servers),
-          skillChanges: Object.fromEntries(edit.skills),
-        });
+        if (!edit || busy) return;
+        if (json) {
+          const request = readCurrentJson();
+          if (request) onSave(request);
+          return;
+        }
+        if (!formChanged || !form) return;
+        if (invalidInputs.size > 0) {
+          body.current?.querySelector<HTMLElement>("[data-field-control][aria-invalid='true']")?.focus();
+          return;
+        }
+        onSave(configureRequest(edit.installation, form));
       }}
+      auxiliaryAction={
+        edit && (
+          <Button type="button" disabled={busy} onClick={switchEditor}>
+            {t(json ? "packages.configuration.backToForm" : "packages.configuration.advancedJson")}
+          </Button>
+        )
+      }
       footer={
         <>
           <Button type="button" disabled={busy} onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" variant="primary" disabled={!canSave} pending={busy}>
-            {busy ? t("packages.loading") : t("packages.save")}
+          <Button type="submit" variant="primary" disabled={!json && !formChanged} pending={busy}>
+            {t("packages.save")}
           </Button>
         </>
       }
     >
-      {edit && installation && release && (
+      {form && installation && release && (
         <>
           {release.inputs.length > 0 && (
             <FormSection title={t("packages.configuration.parameters")}>
@@ -153,12 +284,12 @@ export function PackageConfigurationDialog({
                   key={input.id}
                   input={input}
                   initial={installation.inputStates[input.id]}
-                  change={edit.values.get(input.id)}
+                  change={getChange(form.valueChanges, input.id)}
                   busy={busy}
                   invalid={invalidInputs.has(input.id)}
-                  onChange={(change) => onChange({
-                    ...edit,
-                    values: updateDraft(edit.values, input.id, change),
+                  onChange={(change) => changeForm({
+                    ...form,
+                    valueChanges: updateDraft(form.valueChanges, input.id, change),
                   })}
                 />
               ))}
@@ -168,23 +299,46 @@ export function PackageConfigurationDialog({
             title={t("packages.configuration.servers")}
             components={release.servers}
             disabledNames={installation.disabledServers}
-            changes={edit.servers}
+            changes={form.serverChanges}
             busy={busy}
-            onChange={(servers) => onChange({ ...edit, servers })}
+            onChange={(serverChanges) => changeForm({ ...form, serverChanges })}
           />
           <ComponentSwitches
             title={t("tools.family.skills")}
             components={release.skills}
             disabledNames={installation.disabledSkills}
-            changes={edit.skills}
+            changes={form.skillChanges}
             busy={busy}
-            onChange={(skills) => onChange({ ...edit, skills })}
+            onChange={(skillChanges) => changeForm({ ...form, skillChanges })}
           />
-          {error && (
-            <SystemMessage ref={errorMessage} variant="error">{error}</SystemMessage>
-          )}
         </>
       )}
+      {edit && json && (
+        <div {...stylex.props(styles.input)}>
+          <FormField label={t("packages.configuration.jsonChanges")}>
+            <TextArea
+              ref={jsonField}
+              name="configurationChanges"
+              font="mono"
+              rows={12}
+              value={json.source}
+              invalid={!!jsonError}
+              aria-describedby={jsonError ? jsonErrorId : undefined}
+              pending={busy}
+              onChange={(event) => {
+                setJsonError("");
+                onChange({ ...edit, draft: { kind: "json", source: event.target.value } });
+              }}
+            />
+          </FormField>
+          {jsonError && (
+            <span id={jsonErrorId} {...stylex.props(styles.fieldError, type.uiSm)}>
+              {jsonError}
+            </span>
+          )}
+        </div>
+      )}
+      {error && <SystemMessage ref={errorMessage} variant="error">{error}</SystemMessage>}
     </ModalDialog>
   );
 }
@@ -281,16 +435,16 @@ function ComponentSwitches({
   title: string;
   components: readonly { name: string }[];
   disabledNames: readonly string[];
-  changes: ReadonlyMap<string, PluginComponentChange>;
+  changes: Readonly<Record<string, PluginComponentChange>>;
   busy: boolean;
-  onChange(changes: ReadonlyMap<string, PluginComponentChange>): void;
+  onChange(changes: Readonly<Record<string, PluginComponentChange>>): void;
 }) {
   if (components.length === 0) return null;
   return (
     <FormSection title={title}>
       {components.map(({ name }) => {
         const enabled = !disabledNames.includes(name);
-        const change = changes.get(name);
+        const change = getChange(changes, name);
         return (
           <div key={name} {...stylex.props(styles.toggle, type.uiMd)}>
             <span>{name}</span>

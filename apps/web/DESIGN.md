@@ -371,8 +371,10 @@ receipt leads back to the exact installed row. It keeps the current filter when
 that row already matches and reveals the row when review needs a new query.
 Plugin configuration presents the selected release's declared inputs, servers,
 and skills. Saved secrets show their presence and offer replacement or removal.
-The dialog names the Runtime that owns the installation. Save applies edits to
-the release opened for review and returns focus to its Configure action. A new
+The dialog names the Runtime that owns the installation. Advanced JSON edits
+the pending changes from the same draft. Returning to the form validates the
+changed fields against the captured release and focuses the form. Save applies
+edits to that release and returns focus to the installed row’s actions. A new
 Runtime connection retires the previous connection's open plugin editor.
 
 Provider setup leads with the directory. Once a provider is configured, its
