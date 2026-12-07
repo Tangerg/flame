@@ -1,4 +1,6 @@
 export const zhTW: Record<string, string> = {
+  "panel.projectTitle": "專案排程",
+  "panel.chooseProject": "從專案頁開啟排程。",
   "panel.title": "排程",
   "controls.label": "排程控制項",
   "search.label": "搜尋此頁",
@@ -67,6 +69,7 @@ export const zhTW: Record<string, string> = {
   "empty.page.title": "本頁沒有排程",
   untitled: "未命名排程",
   "actions.more": "{{name}} 的更多操作",
+  "action.openLastSession": "開啟上次對話",
   "action.runNow": "立即執行",
   "action.edit": "編輯",
   "action.enable": "啟用",

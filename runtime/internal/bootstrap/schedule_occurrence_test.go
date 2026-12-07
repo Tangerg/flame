@@ -206,6 +206,10 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 	if len(page.Data) != 1 || page.Data[0].Id != saved.Id || page.Data[0].LastRunAt == nil || page.Data[0].NextRunAt == nil {
 		t.Fatalf("schedule did not retain its firing acceptance: %+v", page)
 	}
+	result := page.Data[0].LatestRun
+	if result == nil || result.RunId != runID || result.SessionId != sessionID {
+		t.Fatalf("catalog result does not identify the accepted cron occurrence: %+v", result)
+	}
 	if next, err := time.Parse(time.RFC3339Nano, string(*page.Data[0].NextRunAt)); err != nil || !next.After(due) {
 		t.Fatalf("schedule did not advance past its accepted occurrence: %v, %v", next, err)
 	}

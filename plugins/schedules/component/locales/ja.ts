@@ -1,4 +1,6 @@
 export const ja: Record<string, string> = {
+  "panel.projectTitle": "プロジェクトのスケジュール",
+  "panel.chooseProject": "プロジェクトからスケジュールを開いてください。",
   "panel.title": "スケジュール",
   "controls.label": "スケジュールのコントロール",
   "search.label": "このページを検索",
@@ -71,6 +73,7 @@ export const ja: Record<string, string> = {
   "empty.page.title": "このページにスケジュールはありません",
   untitled: "無題のスケジュール",
   "actions.more": "{{name}} のその他の操作",
+  "action.openLastSession": "前回の会話を開く",
   "action.runNow": "今すぐ実行",
   "action.edit": "編集",
   "action.enable": "有効化",

@@ -13,7 +13,7 @@ import {
 import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
 import { METHODS } from "../../../../../plugins/schedules/component/methods";
 import { bindScheduleOperations } from "../../../../../plugins/schedules/component/scheduleCommands";
-import { type RunReference } from "../../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
+import { type RunNowV2Output as RunReference } from "../../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
 import { useRuntimeFixture } from "./fixture";
 import { within } from "./observation";
 
@@ -146,6 +146,9 @@ describe("Schedules commands over Runtime HTTP", () => {
       });
       const runs = await fixture.client.runs.list({ sessionId });
       expect(runs.data.map(({ id }) => id)).toEqual([receipt.runId]);
+      const catalog = await second.query(METHODS.list, { cursor: "" });
+      const current = catalog.rows.find(({ id }) => id === schedule.id);
+      expect(current?.latestRun).toEqual(receipt);
     } finally {
       stop();
       originalLifetime.abort();
@@ -155,6 +158,51 @@ describe("Schedules commands over Runtime HTTP", () => {
       await client.close();
     }
   }, 30_000);
+
+  it("keeps project schedule pages inside their original project", async () => {
+    const project = await fixture.client.projects.create({ name: "Scheduled project" });
+    const other = await fixture.client.projects.create({ name: "Independent project" });
+    const lifetime = new AbortController();
+    try {
+      const schedules = bindView(fixture.client, lifetime.signal);
+      const created: string[] = [];
+      for (const [index, projectId] of [project.id, other.id, project.id].entries()) {
+        const schedule = await schedules.submit(METHODS.create, {
+          projectId,
+          title: "Project schedule " + index,
+          instructions: "Describe this project.",
+          cwd: fixture.root,
+          cron: "0 0 1 1 *",
+          timeZone: "UTC",
+          enabled: false,
+          modelSelection: { provider: "", model: "", reasoningEffort: "" },
+        });
+        if (!schedule) throw new Error("the Schedule was not saved");
+        created.push(schedule.id);
+      }
+      const first = await schedules.query(METHODS.list, {
+        cursor: "",
+        projectId: project.id,
+        limit: 1,
+      });
+      expect(first.rows).toHaveLength(1);
+      expect(first.nextCursor).not.toBe("");
+      await expect(schedules.query(METHODS.list, {
+        cursor: first.nextCursor,
+        projectId: other.id,
+      })).rejects.toThrow();
+      const second = await schedules.query(METHODS.list, {
+        cursor: first.nextCursor,
+        projectId: project.id,
+      });
+      expect(new Set([...first.rows, ...second.rows].map(({ id }) => id))).toEqual(
+        new Set([created[0], created[2]]),
+      );
+      expect(second.nextCursor).toBe("");
+    } finally {
+      lifetime.abort();
+    }
+  }, 15_000);
 
   it("retires a captured Schedule command before its first HTTP delivery", async () => {
     const pendingDelivery = Promise.withResolvers<{

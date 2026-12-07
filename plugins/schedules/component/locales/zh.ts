@@ -1,4 +1,6 @@
 export const zh: Record<string, string> = {
+  "panel.projectTitle": "项目定时任务",
+  "panel.chooseProject": "从项目页打开定时任务。",
   "panel.title": "定时任务",
   "controls.label": "定时任务控件",
   "search.label": "搜索此页",
@@ -67,6 +69,7 @@ export const zh: Record<string, string> = {
   "empty.page.title": "本页没有定时任务",
   untitled: "未命名定时任务",
   "actions.more": "{{name}} 的更多操作",
+  "action.openLastSession": "打开上次会话",
   "action.runNow": "立即运行",
   "action.edit": "编辑",
   "action.enable": "启用",

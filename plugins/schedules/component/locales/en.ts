@@ -1,4 +1,6 @@
 export const en: Record<string, string> = {
+  "panel.projectTitle": "Project schedules",
+  "panel.chooseProject": "Open schedules from a project.",
   "panel.title": "Schedules",
   "controls.label": "Schedule controls",
   "search.label": "Search this page",
@@ -72,6 +74,7 @@ export const en: Record<string, string> = {
   "empty.page.title": "No schedules on this page",
   untitled: "Untitled schedule",
   "actions.more": "More actions for {{name}}",
+  "action.openLastSession": "Open last conversation",
   "action.runNow": "Run now",
   "action.edit": "Edit",
   "action.enable": "Enable",

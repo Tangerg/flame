@@ -85,6 +85,8 @@ export function ScheduleRow({
   editSchedule,
   toggleEnabled,
   confirmDeletion,
+  openSession,
+  signal,
 }: Pick<
   ScheduleState,
   | "t"
@@ -96,7 +98,7 @@ export function ScheduleRow({
   | "editSchedule"
   | "toggleEnabled"
   | "confirmDeletion"
-> & { item: Schedule }) {
+> & { item: Schedule; openSession: ComponentContext["openSession"]; signal: AbortSignal }) {
   const title = item.title || t("untitled");
   const nextRunAt = item.nextRunAt;
   const { provider, model, reasoningEffort } = item.modelSelection;
@@ -177,6 +179,18 @@ export function ScheduleRow({
             [t("fact.created"), dateTime.format(new Date(item.createdAt))],
           ]}
         />
+        {item.latestRun && openSession && (
+          <OpenScheduledConversation
+            key={item.latestRun.runId}
+            sessionId={item.latestRun.sessionId}
+            open={openSession}
+            signal={signal}
+            t={t}
+            label={t("action.openLastSession")}
+            variant="ghost"
+            size="sm"
+          />
+        )}
       </Disclosure>
     </ListRow>
   );
@@ -249,18 +263,25 @@ function OpenScheduledConversation({
   open,
   signal,
   t,
+  label = t("notice.openSession"),
+  variant = "soft",
+  size,
 }: {
   sessionId: string;
   open: NonNullable<ComponentContext["openSession"]>;
   signal: AbortSignal;
   t: ScheduleState["t"];
+  label?: string;
+  variant?: "soft" | "ghost";
+  size?: "sm";
 }) {
   const [pending, startOpening] = useTransition();
   const [problem, setProblem] = useState<string>();
   return (
     <>
       <Button
-        variant="soft"
+        variant={variant}
+        size={size}
         pending={pending}
         onClick={() => {
           setProblem(undefined);
@@ -274,7 +295,7 @@ function OpenScheduledConversation({
           });
         }}
       >
-        {t("notice.openSession")}
+        {label}
       </Button>
       {problem && <p role="alert">{problem}</p>}
     </>

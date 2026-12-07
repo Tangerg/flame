@@ -1,4 +1,6 @@
 export const ko: Record<string, string> = {
+  "panel.projectTitle": "프로젝트 스케줄",
+  "panel.chooseProject": "프로젝트에서 스케줄을 여세요.",
   "panel.title": "스케줄",
   "controls.label": "스케줄 컨트롤",
   "search.label": "이 페이지 검색",
@@ -71,6 +73,7 @@ export const ko: Record<string, string> = {
   "empty.page.title": "이 페이지에 스케줄이 없습니다",
   untitled: "제목 없는 스케줄",
   "actions.more": "{{name}}에 대한 추가 작업",
+  "action.openLastSession": "마지막 대화 열기",
   "action.runNow": "지금 실행",
   "action.edit": "편집",
   "action.enable": "사용",

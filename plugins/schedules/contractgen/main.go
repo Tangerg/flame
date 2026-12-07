@@ -14,7 +14,7 @@ import (
 func main() { plugincontract.Publish(define) }
 
 func define() (*plugincontract.Capability, error) {
-	listMethod, err := pluginmcp.NewMethod[wire.ListInput, wire.Page](frame.MethodConfig{Name: wire.List, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List current schedule definitions and revisions."})
+	listMethod, err := pluginmcp.NewMethod[wire.ListInput, wire.Page](frame.MethodConfig{Name: wire.List, Kind: frame.Query, Target: extension.ScopeInstallation, Description: "List schedule definitions and their latest accepted Runs, optionally for a Project."})
 	if err != nil {
 		return nil, err
 	}

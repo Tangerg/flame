@@ -1,4 +1,6 @@
 export const es: Record<string, string> = {
+  "panel.projectTitle": "Programaciones del proyecto",
+  "panel.chooseProject": "Abre las programaciones desde un proyecto.",
   "panel.title": "Programaciones",
   "controls.label": "Controles de programación",
   "search.label": "Buscar en esta página",
@@ -76,6 +78,7 @@ export const es: Record<string, string> = {
   "empty.page.title": "No hay programaciones en esta página",
   untitled: "Programación sin título",
   "actions.more": "Más acciones para {{name}}",
+  "action.openLastSession": "Abrir última conversación",
   "action.runNow": "Ejecutar ahora",
   "action.edit": "Editar",
   "action.enable": "Activar",

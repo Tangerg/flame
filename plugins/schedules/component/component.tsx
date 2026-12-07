@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   CommandActivity,
   defineComponent,
@@ -13,6 +14,7 @@ import {
 } from "@flame/ui";
 import {
   useSchedules,
+  useScheduleTranslation,
   enabled,
   type ScheduleState,
   UNFILTERED,
@@ -76,17 +78,38 @@ function CatalogSummary({
   );
 }
 
-export const Schedules = defineComponent((source) => {
-  const observation = new CommandActivity<Command>(source.signal);
-  return (props) => <SchedulesPanel {...props} observation={observation} />;
-});
+type SchedulePanelProps = PluginComponentProps & { observation: CommandActivity<Command> };
+
+function defineScheduleCatalog(projectScoped: boolean) {
+  return defineComponent((source) => {
+    const observation = new CommandActivity<Command>(source.signal);
+    return (props) =>
+      projectScoped
+        ? <ProjectCatalog {...props} observation={observation} />
+        : <SchedulesPanel {...props} observation={observation} />;
+  });
+}
+
+export const Schedules = defineScheduleCatalog(false);
+export const ProjectSchedules = defineScheduleCatalog(true);
+
+function ProjectCatalog(props: SchedulePanelProps) {
+  const { context, locale } = props;
+  const t = useScheduleTranslation(locale);
+  const [projectId, setProjectId] = useState<string>();
+  useEffect(() => context.views?.subscribeTarget(setProjectId), [context.views]);
+  return projectId
+    ? <SchedulesPanel key={projectId} {...props} projectId={projectId} />
+    : <p role="status">{t("panel.chooseProject")}</p>;
+}
 
 function SchedulesPanel({
   context,
   locale,
   observation,
-}: PluginComponentProps & { observation: CommandActivity<Command> }) {
-  const schedules = useSchedules(context, locale, observation);
+  projectId,
+}: SchedulePanelProps & { projectId?: string }) {
+  const schedules = useSchedules(context, locale, observation, projectId);
   const {
     t,
     notice,
@@ -110,6 +133,7 @@ function SchedulesPanel({
   } = schedules;
   const cursors = read.accepted?.cursors ?? [];
   const paginated = Boolean(cursors.length) || Boolean(page?.nextCursor);
+  const title = t(projectId ? "panel.projectTitle" : "panel.title");
   const feedback = (notice || command || pending) && (
     <ScheduleFeedback
       t={t}
@@ -125,8 +149,8 @@ function SchedulesPanel({
 
   return (
     <Panel
-      label={t("panel.title")}
-      header={<PanelHeader title={t("panel.title")} />}
+      label={title}
+      header={<PanelHeader title={title} />}
       controls={<ScheduleControls {...schedules} />}
     >
       <ScheduleReadStatus read={read} liveError={liveError} t={t} />
@@ -172,7 +196,13 @@ function SchedulesPanel({
             />
           )}
           {matching.map((item) => (
-            <ScheduleRow key={item.id} {...schedules} item={item} />
+            <ScheduleRow
+              key={item.id}
+              {...schedules}
+              item={item}
+              openSession={context.openSession}
+              signal={context.signal}
+            />
           ))}
         </RecordGroup>
         {paginated && (

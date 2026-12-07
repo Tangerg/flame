@@ -233,10 +233,20 @@ func TestScheduleComponentUsesOwnBackendAndWithdrawalPreservesPrivateData(t *tes
 	r := poMCPOpen(t, cfg)
 	source := filepath.Join(firstPartyPackages, "schedules")
 	installed := r.installAndInspect(source, "install-schedules")
-	if len(installed.Selected.Diagnostics) != 0 || len(installed.Selected.Components) != 1 || installed.Selected.Components[0].Contribution != "schedules-provider" {
+	components := installed.Selected.Components
+	global := slices.IndexFunc(components, func(value protocol.PluginClientComponent) bool {
+		return value.ID == "schedules"
+	})
+	project := slices.IndexFunc(components, func(value protocol.PluginClientComponent) bool {
+		return value.ID == "project-schedules"
+	})
+	if len(installed.Selected.Diagnostics) != 0 || len(components) != 2 ||
+		global < 0 || project < 0 || components[global].Contribution != "schedules-provider" ||
+		components[project].Placement != "projectView" ||
+		components[project].Contribution != components[global].Contribution {
 		t.Fatalf("schedule admission: %+v", installed.Selected)
 	}
-	component := installed.Selected.Components[0]
+	component := components[global]
 	resource := protocol.ReadPluginResourceRequest{PluginReleaseRef: protocol.PluginReleaseRef{InstallationID: installed.ID, Digest: installed.Selected.Digest}, ComponentID: component.ID, Path: component.Entry}
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-schedules")
 	r.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{Role: "schedules", InstallationID: installed.ID, Contribution: "schedules-provider"}, "select-schedules")

@@ -24,7 +24,7 @@ import (
 
 type store interface {
 	scheduling.ManagementStore
-	ListPage(context.Context, string, pagination.RequestedLimit) (pagination.Page[schedule.Schedule], error)
+	ListPage(ctx context.Context, projectID, cursor string, limit pagination.RequestedLimit) (pagination.Page[scheduling.CatalogEntry], error)
 	scheduling.WorkerStore
 	scheduling.ManualQueue
 	scheduling.DispatchStore
@@ -102,13 +102,16 @@ func listSchedules(ctx context.Context, store store, input wire.ListInput) (wire
 	if err != nil {
 		return wire.Page{}, err
 	}
-	page, err := store.ListPage(ctx, input.Cursor, limit)
+	page, err := store.ListPage(ctx, input.ProjectID, input.Cursor, limit)
 	if err != nil {
 		return wire.Page{}, err
 	}
-	rows := make([]schedule.Snapshot, len(page.Rows))
+	rows := make([]wire.CatalogEntry, len(page.Rows))
 	for i, value := range page.Rows {
-		rows[i] = value.Snapshot()
+		rows[i] = wire.CatalogEntry{
+			CatalogDefinition: wire.CatalogDefinition(value.Definition.Snapshot()),
+			LatestRun:         value.LatestRun,
+		}
 	}
 	return wire.Page{Rows: rows, NextCursor: page.NextCursor}, nil
 }

@@ -1,4 +1,6 @@
 export const de: Record<string, string> = {
+  "panel.projectTitle": "Projektzeitpläne",
+  "panel.chooseProject": "Öffnen Sie die Zeitpläne über ein Projekt.",
   "panel.title": "Zeitpläne",
   "controls.label": "Zeitplan-Steuerung",
   "search.label": "Diese Seite durchsuchen",
@@ -73,6 +75,7 @@ export const de: Record<string, string> = {
   "empty.page.title": "Keine Zeitpläne auf dieser Seite",
   untitled: "Unbenannter Zeitplan",
   "actions.more": "Weitere Aktionen für {{name}}",
+  "action.openLastSession": "Letztes Gespräch öffnen",
   "action.runNow": "Jetzt ausführen",
   "action.edit": "Bearbeiten",
   "action.enable": "Aktivieren",

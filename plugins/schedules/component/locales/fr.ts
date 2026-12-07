@@ -1,4 +1,6 @@
 export const fr: Record<string, string> = {
+  "panel.projectTitle": "Planifications du projet",
+  "panel.chooseProject": "Ouvrez les planifications depuis un projet.",
   "panel.title": "Planifications",
   "controls.label": "Contrôles de planification",
   "search.label": "Rechercher dans cette page",
@@ -75,6 +77,7 @@ export const fr: Record<string, string> = {
   "empty.page.title": "Aucune planification sur cette page",
   untitled: "Planification sans titre",
   "actions.more": "Plus d’actions pour {{name}}",
+  "action.openLastSession": "Ouvrir la dernière conversation",
   "action.runNow": "Exécuter maintenant",
   "action.edit": "Modifier",
   "action.enable": "Activer",

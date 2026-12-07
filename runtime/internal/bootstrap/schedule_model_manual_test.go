@@ -73,7 +73,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 			t.Fatal(err)
 		}
 	}
-	var accepted testsupport.SchedulesRunReference
+	var accepted testsupport.SchedulesRunNowV2OutputSchedulingRunReference
 	if lost {
 		select {
 		case committed := <-opening:

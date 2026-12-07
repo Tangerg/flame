@@ -148,6 +148,12 @@ ID and revision in its reply, so replay settles the original deletion.
 
 Definition pages are ordered by creation millisecond and schedule ID, both descending. The catalog index uses the same pair as its cursor, including when the last returned definition has since been deleted.
 
+Project Home opens a catalog filtered to that Project. Its continuation is bound
+to the same Project and new definitions there use that Project. The Resources
+entry opens the full catalog. Both catalogs resolve the latest accepted firing
+to its original Session and Run, using the existing cron and manual captures.
+The link remains available after closing the catalog or restarting Runtime.
+
 The typed operations and model tools return the same definition snapshot. Create and update return it directly. Lists return `rows` and `nextCursor`. Snapshots preserve storage milliseconds, group the model choice under `modelSelection`, and include `nextRunAt` only while enabled. Delete returns `id` and `revision`. A recovered tool result has the same shape and values as the live result.
 
 Metadata edits retain `NextRunAt` and `LastRunAt`, including an already-due

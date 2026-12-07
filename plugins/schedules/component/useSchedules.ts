@@ -86,6 +86,10 @@ type RetainedTask = {
   label: string;
 };
 
+export function useScheduleTranslation(locale: string) {
+  return useTranslator(CATALOGS, locale);
+}
+
 function targetsExistingSchedule(task: ScheduleTask): boolean {
   return task.kind === "delete" || task.edit.basis !== undefined;
 }
@@ -94,8 +98,9 @@ export function useSchedules(
   context: ComponentContext,
   locale: string,
   observation: CommandActivity<Command>,
+  projectId?: string,
 ) {
-  const t = useTranslator(CATALOGS, locale);
+  const t = useScheduleTranslation(locale);
   const dateTime = useMemo(
     () =>
       new Intl.DateTimeFormat(locale, {
@@ -108,10 +113,10 @@ export function useSchedules(
   const catalog = useMemo(
     () =>
       new ScheduleCatalog(
-        (cursor, signal) => operations.query(METHODS.list, { cursor }, signal),
+        (cursor, signal) => operations.query(METHODS.list, { cursor, projectId }, signal),
         context.signal,
       ),
-    [context.signal, operations],
+    [context.signal, operations, projectId],
   );
   const read = useSyncExternalStore(catalog.subscribe, catalog.snapshot);
   const { refresh, openPage } = catalog;
@@ -356,6 +361,7 @@ export function useSchedules(
     setTask((current) => (current === owned ? undefined : current));
   }
   function add(opener: HTMLElement, template?: (typeof templates)[number]) {
+    const canUseCurrentFolder = projectId === undefined || context.project?.id === projectId;
     beginTask(opener, {
       kind: "edit",
       edit: {
@@ -366,8 +372,8 @@ export function useSchedules(
             : "",
           cron: template?.cron ?? "",
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          cwd: context.workspace?.ref.path ?? "",
-          projectId: context.project?.id,
+          cwd: canUseCurrentFolder ? (context.workspace?.ref.path ?? "") : "",
+          projectId: projectId ?? context.project?.id,
           modelSelection: selection(),
           enabled: true,
         },
@@ -516,6 +522,7 @@ export function useSchedules(
       : DEFAULT_CHOICE;
   return {
     t,
+    projectScoped: projectId !== undefined,
     dateTime,
     notice,
     feedbackElement,

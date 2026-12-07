@@ -70,7 +70,7 @@ func TestExecutableCLIPluginCommandCallsTheHostWithoutAPage(t *testing.T) {
 	request := scheduleRunRequest(r, saved.Id)
 	key := "cli_" + strings.Repeat("9", 32)
 	original := call(request, key)
-	var handle testsupport.SchedulesRunReference
+	var handle testsupport.SchedulesRunNowV2OutputSchedulingRunReference
 	if err := json.Unmarshal([]byte(original), &handle, json.RejectUnknownMembers(true)); err != nil || handle.SessionId == "" || handle.RunId == "" {
 		t.Fatalf("backend callback did not return an accepted Core Run: %s, %v", original, err)
 	}

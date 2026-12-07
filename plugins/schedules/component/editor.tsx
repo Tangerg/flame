@@ -79,6 +79,7 @@ export function ScheduleEditor({
   cancelTask,
   save,
   patch,
+  projectScoped,
   selectedKey,
   models,
   selectedModel,
@@ -94,6 +95,7 @@ export function ScheduleEditor({
   | "cancelTask"
   | "save"
   | "patch"
+  | "projectScoped"
   | "selectedKey"
   | "models"
   | "selectedModel"
@@ -177,13 +179,15 @@ export function ScheduleEditor({
             />
           </FormField>
         </FormRow>
-        <FormField label={t("field.project")}>
-          <TextField
-            value={draft.projectId ?? ""}
-            disabled={busy}
-            onChange={(event) => patch("projectId", event.target.value)}
-          />
-        </FormField>
+        {!projectScoped && (
+          <FormField label={t("field.project")}>
+            <TextField
+              value={draft.projectId ?? ""}
+              disabled={busy}
+              onChange={(event) => patch("projectId", event.target.value)}
+            />
+          </FormField>
+        )}
         <FormField label={t("field.workspace")}>
           <TextField
             size="lg"

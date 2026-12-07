@@ -28,6 +28,24 @@
       "export": "Schedules",
       "contribution": "schedules-provider",
       "material": "schedules"
+    },
+    {
+      "id": "project-schedules",
+      "title": "Project schedules",
+      "localizedTitles": {
+        "de": "Projektzeitpläne",
+        "es": "Programaciones del proyecto",
+        "fr": "Planifications du projet",
+        "ja": "プロジェクトのスケジュール",
+        "ko": "프로젝트 스케줄",
+        "zh": "项目定时任务",
+        "zh-TW": "專案排程"
+      },
+      "scope": "client",
+      "placement": "projectView",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "ProjectSchedules",
+      "contribution": "schedules-provider"
     }
   ],
   "terminalViews": [

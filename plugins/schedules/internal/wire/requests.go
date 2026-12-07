@@ -2,6 +2,7 @@ package wire
 
 import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
+	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
@@ -27,13 +28,23 @@ type UpdateInput struct {
 }
 
 type ListInput struct {
-	Cursor string `json:"cursor"`
-	Limit  *int   `json:"limit,omitzero"`
+	Cursor    string `json:"cursor"`
+	Limit     *int   `json:"limit,omitzero"`
+	ProjectID string `json:"projectId,omitempty"`
+}
+
+// A catalog record extends the definition fields with run evidence. Embedding
+// Snapshot itself would promote its standalone JSON codec and drop the evidence.
+type CatalogDefinition schedule.Snapshot
+
+type CatalogEntry struct {
+	CatalogDefinition
+	LatestRun *scheduling.RunReference `json:"latestRun,omitzero"`
 }
 
 type Page struct {
-	Rows       []schedule.Snapshot `json:"rows"`
-	NextCursor string              `json:"nextCursor"`
+	Rows       []CatalogEntry `json:"rows"`
+	NextCursor string         `json:"nextCursor"`
 }
 
 type ItemInput struct {
