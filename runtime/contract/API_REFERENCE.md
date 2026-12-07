@@ -691,6 +691,15 @@ TypeScript validator from this single registry projection.
 | `UpdateProjectRequest` | `name` | `nonEmpty` |
 | `SessionProjectChange` | `projectId` | `identity` |
 | `SessionProjectChange` | `projectId` | `maxLength(256)` |
+| `SetProjectBackgroundPolicyRequest` | `projectId` | `nonEmpty` |
+| `SetProjectBackgroundPolicyRequest` | `projectId` | `identity` |
+| `SetProjectBackgroundPolicyRequest` | `projectId` | `maxLength(256)` |
+| `ProjectBackgroundPolicy` | `revision` | `nonNegative` |
+| `ProjectBackgroundPolicy` | `revision` | `maximum(9007199254740991)` |
+| `ProjectBackgroundPolicy` | `maxActive` | `minimum(1)` |
+| `ProjectBackgroundPolicy` | `maxActive` | `maximum(32)` |
+| `ProjectBackgroundPolicy` | `maxDailyRuns` | `minimum(1)` |
+| `ProjectBackgroundPolicy` | `maxDailyRuns` | `maximum(1000)` |
 | `SessionTrajectory` | `schemaVersion` | `minimum(4)` |
 | `SessionTrajectory` | `schemaVersion` | `maximum(4)` |
 | `ArtifactSession` | `id` | `nonEmpty` |

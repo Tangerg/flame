@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
+	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -54,13 +55,13 @@ const resultPublicationResultsColumn = "model_results TEXT CHECK (model_results 
 func currentSchema() []string {
 	firstExactInteger := exactint.First().Value()
 	stmts := []string{
-		`CREATE TABLE IF NOT EXISTS project_background_policy (
+		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS project_background_policy (
 			project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
 			revision INTEGER NOT NULL CHECK (revision > 0),
 			paused INTEGER NOT NULL CHECK (paused IN (0, 1)),
-			max_active INTEGER NOT NULL CHECK (max_active BETWEEN 1 AND 32),
-			max_daily_runs INTEGER NOT NULL CHECK (max_daily_runs BETWEEN 1 AND 1000)
-		)`,
+			max_active INTEGER NOT NULL CHECK (max_active BETWEEN %[1]d AND %[2]d),
+			max_daily_runs INTEGER NOT NULL CHECK (max_daily_runs BETWEEN %[1]d AND %[3]d)
+		)`, project.MinBackgroundRuns, project.MaxActiveBackgroundRuns, project.MaxDailyBackgroundRuns),
 		`CREATE TABLE IF NOT EXISTS project_background_runs (
 			run_id TEXT PRIMARY KEY,
 			project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,

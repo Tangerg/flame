@@ -229,6 +229,16 @@ func (g GetProjectRequest) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (s SetProjectBackgroundPolicyRequest) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("projectId", s.ProjectID),
+		identity("projectId", s.ProjectID),
+		maxLength("projectId", s.ProjectID, 256),
+	)
+	return violations
+}
+
 func (l ListProjectsRequest) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("limit") {
@@ -3505,6 +3515,19 @@ func (p Project) validateWire(object wireObject) []FieldError {
 		textPattern("name", p.Name, "\\S"),
 		positiveNumber("revision", p.Revision),
 		maximumNumber("revision", p.Revision, 9007199254740991),
+	)
+	return violations
+}
+
+func (p ProjectBackgroundPolicy) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonNegativeNumber("revision", p.Revision),
+		maximumNumber("revision", p.Revision, 9007199254740991),
+		minimumNumber("maxActive", p.MaxActive, 1),
+		maximumNumber("maxActive", p.MaxActive, 32),
+		minimumNumber("maxDailyRuns", p.MaxDailyRuns, 1),
+		maximumNumber("maxDailyRuns", p.MaxDailyRuns, 1000),
 	)
 	return violations
 }

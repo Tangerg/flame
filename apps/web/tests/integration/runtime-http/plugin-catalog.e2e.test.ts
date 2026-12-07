@@ -83,12 +83,30 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
 
     const { id } = await fixture.client.projects.create({ name: "Independent background policy" });
     const { policy } = await fixture.client.projects.background.get(id);
-    const paused = { ...policy, paused: true };
+    expect(policy).toEqual({ revision: 0, paused: false, maxActive: 2, maxDailyRuns: 20 });
+    const rejected = await fixture.postRPC(
+      "projects.background.setPolicy",
+      { projectId: id, policy: { ...policy, maxActive: 33, maxDailyRuns: 1001 } },
+      { [HTTP_HEADERS.idempotencyKey]: crypto.randomUUID() },
+    );
+    expect(await rejected.json()).toMatchObject({
+      error: {
+        data: {
+          problem: {
+            type: "invalid_params",
+            errors: [{ field: "policy.maxActive" }, { field: "policy.maxDailyRuns" }],
+          },
+        },
+      },
+    });
+    await expect(fixture.client.projects.background.get(id)).resolves.toMatchObject({ policy });
+
+    const paused = { ...policy, paused: true, maxActive: 32, maxDailyRuns: 1000 };
     const saved = await fixture.client.projects.background.setPolicy({
       projectId: id,
       policy: paused,
     });
-    expect(saved).toMatchObject({ paused: true, revision: policy.revision + 1 });
+    expect(saved).toEqual({ ...paused, revision: policy.revision + 1 });
     await fixture.client.plugins.setEnablement({ installationId: panel.id, enabled: false });
     try {
       expect(

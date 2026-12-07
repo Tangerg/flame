@@ -31,7 +31,7 @@ func (r *RunStore) RecordProjectBackground(ctx context.Context, draft run.Draft,
 		if err != nil {
 			return err
 		}
-		if archived || policy.Paused || active >= policy.MaxActive || admitted >= policy.MaxDailyRuns {
+		if archived || !policy.AllowsRun(active, admitted) {
 			return project.ErrBackgroundCapacity
 		}
 		_, err = db.ExecContext(ctx, `INSERT INTO project_background_runs
@@ -46,7 +46,7 @@ func (r *RunStore) RecordProjectBackground(ctx context.Context, draft run.Draft,
 }
 
 func backgroundAvailability(ctx context.Context, db sqlite.Executor, id identity.ProjectID, now time.Time) (project.BackgroundPolicy, int, int, error) {
-	policy := project.BackgroundPolicy{MaxActive: 2, MaxDailyRuns: 20}
+	policy := project.DefaultBackgroundPolicy()
 	err := db.QueryRowContext(ctx, `SELECT revision, paused, max_active, max_daily_runs
 		FROM project_background_policy WHERE project_id = ?`, id).
 		Scan(&policy.Revision, &policy.Paused, &policy.MaxActive, &policy.MaxDailyRuns)

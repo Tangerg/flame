@@ -79,12 +79,8 @@ func (s *Handler) setProjectBackground(ctx context.Context, in protocol.SetProje
 	if err != nil {
 		return err
 	}
-	value := project.BackgroundPolicy(in.Policy)
-	if err := value.Validate(); err != nil {
-		return wireProjectErr(err)
-	}
 	return reply(ctx, func(tx context.Context) (*protocol.ProjectBackgroundPolicy, error) {
-		next, err := s.projectBackground.SetBackground(tx, id, value)
+		next, err := s.projectBackground.SetBackground(tx, id, project.BackgroundPolicy(in.Policy))
 		if err != nil {
 			return nil, wireProjectErr(err)
 		}

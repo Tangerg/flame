@@ -1594,7 +1594,10 @@
           "name": "projectId",
           "required": true,
           "schema": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "pattern": "^[^\\p{C}\\p{Z}]*$"
           }
         },
         {

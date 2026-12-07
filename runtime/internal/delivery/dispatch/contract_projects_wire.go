@@ -1,6 +1,9 @@
 package dispatch
 
-import "github.com/Tangerg/flame/sdk/go/protocol"
+import (
+	"github.com/Tangerg/flame/runtime/internal/domain/project"
+	"github.com/Tangerg/flame/sdk/go/protocol"
+)
 
 func registerProjectUnions(s *Shapes) {
 	s.union(UnionSpec{
@@ -35,5 +38,19 @@ func registerProjectValues(s *Shapes) {
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.SessionProjectChange](), Constraints: resourceIdentity("projectId"),
+	})
+	s.valueConstraint(FieldConstraintSpec{
+		GoType: typeOf[protocol.SetProjectBackgroundPolicyRequest](), Constraints: requiredResourceIdentity("projectId"),
+	})
+	s.valueConstraint(FieldConstraintSpec{
+		GoType: typeOf[protocol.ProjectBackgroundPolicy](),
+		Constraints: []FieldConstraint{
+			{Field: "revision", Kind: ConstraintNonNegative},
+			{Field: "revision", Kind: ConstraintMaximum, Limit: protocol.MaximumExactJSONInteger},
+			{Field: "maxActive", Kind: ConstraintMinimum, Limit: project.MinBackgroundRuns},
+			{Field: "maxActive", Kind: ConstraintMaximum, Limit: project.MaxActiveBackgroundRuns},
+			{Field: "maxDailyRuns", Kind: ConstraintMinimum, Limit: project.MinBackgroundRuns},
+			{Field: "maxDailyRuns", Kind: ConstraintMaximum, Limit: project.MaxDailyBackgroundRuns},
+		},
 	})
 }

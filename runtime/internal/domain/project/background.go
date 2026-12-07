@@ -6,11 +6,18 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Tangerg/flame/sdk/go/exactint"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
 var ErrBackgroundCapacity = errors.New("project background work is paused or its admission limit was reached")
+
+const (
+	MinBackgroundRuns       = 1
+	MaxActiveBackgroundRuns = 32
+	MaxDailyBackgroundRuns  = 1000
+)
 
 type BackgroundPolicy struct {
 	Revision     int64
@@ -19,12 +26,21 @@ type BackgroundPolicy struct {
 	MaxDailyRuns int
 }
 
+func DefaultBackgroundPolicy() BackgroundPolicy {
+	return BackgroundPolicy{MaxActive: 2, MaxDailyRuns: 20}
+}
+
 func (p BackgroundPolicy) Validate() error {
-	if p.Revision < 0 || p.Revision >= 1<<53-1 || p.MaxActive < 1 || p.MaxActive > 32 ||
-		p.MaxDailyRuns < 1 || p.MaxDailyRuns > 1000 {
+	if p.Revision < 0 || p.Revision >= exactint.Maximum ||
+		p.MaxActive < MinBackgroundRuns || p.MaxActive > MaxActiveBackgroundRuns ||
+		p.MaxDailyRuns < MinBackgroundRuns || p.MaxDailyRuns > MaxDailyBackgroundRuns {
 		return ErrInvalid
 	}
 	return nil
+}
+
+func (p BackgroundPolicy) AllowsRun(active, admittedToday int) bool {
+	return !p.Paused && active < p.MaxActive && admittedToday < p.MaxDailyRuns
 }
 
 type BackgroundEvent struct {
