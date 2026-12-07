@@ -87,10 +87,10 @@ export function useWorkspaceFileFocus(): WorkspaceFileFocusSnapshot {
   return workspaceAccess.navigation.useFileFocus();
 }
 
-export function useWorkspaceFileViewer(): WorkspaceFileViewer | null {
+export function useWorkspaceFileViewer(folderVisitId?: string): WorkspaceFileViewer | null {
   const workspaceAccess = useWorkspace();
 
-  return workspaceAccess.navigation.useFileViewer();
+  return workspaceAccess.navigation.useFileViewer(folderVisitId);
 }
 
 export function useWorkspaceSettingsPaneTarget(): string | null {
@@ -225,8 +225,8 @@ export function openWorkspaceFile(
   return workspaceAccess.navigation.openFile(path, line, { origin });
 }
 
-export function closeWorkspaceFile(workspaceAccess: WorkspaceAccess): void {
-  workspaceAccess.navigation.closeFile();
+export function closeWorkspaceFile(workspaceAccess: WorkspaceAccess, folderVisitId?: string): void {
+  workspaceAccess.navigation.closeFile(folderVisitId);
 }
 
 export function useWorkspaceSubagentRunId(): string | null {

@@ -15,6 +15,7 @@ export function captureWorkspaceFiles(
   cwd: string,
   signal: AbortSignal,
   track: ComponentContext["track"],
+  folderVisitId?: string,
 ): CapturedWorkspaceFiles {
   return Object.freeze({
     useDirectory(path: string, visible: boolean) {
@@ -36,16 +37,17 @@ export function captureWorkspaceFiles(
       const gitEnabled = useRuntimeCapability("git");
       return useWorkspaceFileChanges(gitEnabled && !signal.aborted ? { cwd } : undefined).data;
     },
-    useNavigation: workspace.navigation.useViewMemory,
+    useNavigation: () => workspace.navigation.useViewMemory(folderVisitId),
     setExpandedDirs(expandedDirs: readonly string[]) {
       signal.throwIfAborted();
-      workspace.navigation.remember({ expandedDirs });
+      workspace.navigation.remember({ expandedDirs }, folderVisitId);
     },
     open(path: string, origin: HTMLElement, restoreFocus?: () => boolean) {
       signal.throwIfAborted();
       workspace.navigation.openFile(path, undefined, {
         origin,
         restoreOrigin: restoreFocus && (() => !signal.aborted && restoreFocus()),
+        folderVisitId,
       });
     },
     reveal: workspace.local.available()

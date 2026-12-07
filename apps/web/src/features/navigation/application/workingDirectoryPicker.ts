@@ -1,5 +1,6 @@
 type DirectoryTarget =
   | { kind: "create"; projectId?: string }
+  | { kind: "inspect"; projectId: string; browserId: string; origin: HTMLElement }
   | { kind: "relocate"; projectId?: string; sessionId: string; revision: number };
 
 export interface DirectorySelection {

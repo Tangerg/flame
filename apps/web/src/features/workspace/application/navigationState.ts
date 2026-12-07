@@ -13,6 +13,14 @@ interface WorkspaceFileOpen {
   origin?: HTMLElement;
   restoreOrigin?: () => boolean;
   expectedSha256?: string;
+  folderVisitId?: string;
+}
+
+export interface WorkspaceFolderVisit {
+  readonly id: string;
+  readonly browserId: string;
+  readonly cwd: string;
+  readonly projectId: string;
 }
 
 export type WorkspaceFileMode = "source" | "rendered";
@@ -65,7 +73,7 @@ export type WorkspaceChatPresentation = "preserve-dock" | "hide-dock";
 
 export interface WorkspaceViewOpen {
   origin?: HTMLElement;
-  target?: string;
+  target?: string | null;
   source?: string | null;
   placement?: "main" | "dock";
 }
@@ -107,9 +115,11 @@ export interface WorkspaceNavigationPort {
   useFileFocus(): WorkspaceFileFocusSnapshot;
   useSubagentRunId(): string | null;
   openSubagentRun(runId: string | null, origin?: HTMLElement): void;
-  useFileViewer(): WorkspaceFileViewer | null;
-  useViewMemory(): WorkspaceViewMemory;
-  remember(change: Partial<WorkspaceViewMemory>): void;
+  useFileViewer(folderVisitId?: string): WorkspaceFileViewer | null;
+  useViewMemory(folderVisitId?: string): WorkspaceViewMemory;
+  remember(change: Partial<WorkspaceViewMemory>, folderVisitId?: string): void;
+  openFolder(browserId: string, cwd: string, projectId: string, origin: HTMLElement): boolean;
+  useFolderVisit(): WorkspaceFolderVisit | "expired" | null;
   useSettingsPaneTarget(): string | null;
   useSettingsSourceViewId(): string | null;
   // Capture before Settings hides the source. The returned callback prepares
@@ -156,6 +166,7 @@ export interface WorkspaceNavigationPort {
   updateFileViewer(
     intent: WorkspaceFileIntent,
     update: (viewer: WorkspaceFileViewer) => WorkspaceFileViewer,
+    folderVisitId?: string,
   ): void;
-  closeFile(): void;
+  closeFile(folderVisitId?: string): void;
 }

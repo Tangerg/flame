@@ -990,6 +990,11 @@ reveals its reply or tool result. Installed Project tools link to their own
 views. New session stays beside the project name, and Manage project holds the
 instructions editor, rename, and archival actions.
 
+Browse files opens the installed file tree for the directory explicitly chosen
+on Project Home. The full-width header shows that directory and offers to start
+a session there in the same Project. File reads and their navigation are scoped
+to the visit until the user creates a session.
+
 Use Select for a field value. Use ActionMenu for commands on the current object.
 Theme and font settings use a radio menu so each value can show its own swatch or
 font specimen. Keep keyboard focus, checked state, current location, and disclosure

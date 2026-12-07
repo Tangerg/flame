@@ -13,6 +13,7 @@ import { InputDialog } from "@/ui/index";
 import { useCreateSession, useRelocateSession } from "@/features/agent/public/session";
 import { focusComposer } from "@/features/composer/public/focus";
 import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
+import { useWorkspace } from "@/features/workspace/public/workspace";
 
 const styles = stylex.create({
   endpoint: {
@@ -29,6 +30,7 @@ export function WorkingDirectoryDialog() {
   const composerAccess = useComposer();
   const runtimeAccess = useRuntime();
   const directoryAccess = useWorkingDirectory();
+  const { navigation } = useWorkspace();
 
   const t = useT();
   const create = useCreateSession();
@@ -37,6 +39,7 @@ export function WorkingDirectoryDialog() {
   const selection = directoryAccess.useSelection();
   if (!selection) return null;
   const { target } = selection;
+  const inspecting = target.kind === "inspect";
   const project = projects.data?.find(({ id }) => id === target.projectId);
   const projectName = target.projectId
     ? (project?.name ?? t(projects.isPending ? "common.loading" : "projects.unknown"))
@@ -65,6 +68,16 @@ export function WorkingDirectoryDialog() {
       current.busy
     )
       return;
+    if (target.kind === "inspect") {
+      if (navigation.openFolder(target.browserId, current.path, target.projectId, target.origin)) {
+        directoryAccess.update(selection, null);
+      } else {
+        directoryAccess.update(selection, {
+          error: { kind: "request", message: t("workspace.view.unavailable.title") },
+        });
+      }
+      return;
+    }
     directoryAccess.update(selection, { busy: true, error: null });
     try {
       const completed =
@@ -110,13 +123,22 @@ export function WorkingDirectoryDialog() {
       value={selection.path}
       busy={selection.busy}
       dismissible={!selection.busy}
+      finalFocus={
+        inspecting
+          ? () => (navigation.activeViewId() === target.browserId ? false : target.origin)
+          : undefined
+      }
       error={selection.error?.kind === "request" ? selection.error.message : undefined}
       fieldError={selection.error?.kind === "path" ? selection.error.message : undefined}
       onChange={(path) => directoryAccess.update(selection, { path, error: null })}
       onConfirm={() => void submit()}
       onClose={() => directoryAccess.update(selection, null)}
       confirmLabel={t(
-        target.kind === "relocate" ? "session.directory.use" : "session.directory.create",
+        inspecting
+          ? "projects.home.browseFiles"
+          : target.kind === "relocate"
+            ? "session.directory.use"
+            : "session.directory.create",
       )}
       cancelLabel={t("common.cancel")}
       browse={

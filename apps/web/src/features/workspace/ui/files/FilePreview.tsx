@@ -296,11 +296,13 @@ function FileReadNotice({
 export function FilePreview({
   workspace,
   viewer,
+  folderVisitId,
   navigation,
   fileActions,
 }: {
   workspace: ActiveSessionWorkspaceSelection;
   viewer: WorkspaceFileViewer;
+  folderVisitId?: string;
   navigation?: ReactNode;
   fileActions: LocalFileActions;
 }) {
@@ -349,6 +351,7 @@ export function FilePreview({
     openFromStart,
   } = useFileReadWindow(workspace, viewer, scrollPort, {
     visible,
+    folderVisitId,
     rendererAvailable: renderer !== undefined,
     readingBody,
     sourceBody,

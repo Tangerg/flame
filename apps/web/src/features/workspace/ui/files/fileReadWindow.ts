@@ -73,11 +73,13 @@ export function useFileReadWindow(
   scrollPort: RefObject<HTMLDivElement | null>,
   {
     visible,
+    folderVisitId,
     rendererAvailable,
     readingBody,
     sourceBody,
   }: {
     visible: boolean;
+    folderVisitId?: string;
     rendererAvailable: boolean;
     readingBody: RefObject<HTMLDivElement | null>;
     sourceBody: RefObject<HTMLDivElement | null>;
@@ -123,10 +125,14 @@ export function useFileReadWindow(
   useLayoutEffect(() => {
     if (!transitionFor || (transition && (!visible || acceptedData === undefined))) return;
     if (transition) {
-      navigation.updateFileViewer(intent, (current) => applyReadChange(current, transition.change));
+      navigation.updateFileViewer(
+        intent,
+        (current) => applyReadChange(current, transition.change),
+        folderVisitId,
+      );
     }
     setTransitionFor((current) => (current === transitionFor ? undefined : current));
-  }, [acceptedData, intent, navigation, transition, transitionFor, visible]);
+  }, [acceptedData, folderVisitId, intent, navigation, transition, transitionFor, visible]);
 
   const arrival = displayedViewer.page ?? displayedViewer.intent;
   const placeLine = displayedViewer.page === undefined && displayedViewer.intent.line > 0;
@@ -226,8 +232,10 @@ export function useFileReadWindow(
     awaitingPrevious: previousRequest !== undefined,
     displayedViewer,
     setDisplayedMode: (mode: WorkspaceFileMode) =>
-      navigation.updateFileViewer(intent, (current) =>
-        current.mode === mode ? current : { ...current, mode },
+      navigation.updateFileViewer(
+        intent,
+        (current) => current.mode === mode ? current : { ...current, mode },
+        folderVisitId,
       ),
     requestPending,
     retainedPending,

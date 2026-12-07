@@ -9,6 +9,7 @@ import {
   type WorkspaceDockTab,
   type WorkspaceFileIntent,
   type WorkspaceFileViewer,
+  type WorkspaceFolderVisit,
   type WorkspaceInspection,
   type WorkspaceViewMemory,
 } from "@/features/workspace/application/navigationState";
@@ -47,7 +48,7 @@ const contextDockPersistSchema = z.object({
 
 type PersistedDockScope = z.infer<typeof persistedDockScopeSchema>;
 
-const EMPTY_MEMORY: WorkspaceViewMemory = {
+export const EMPTY_MEMORY: WorkspaceViewMemory = {
   expandedDirs: [],
   lastFilePath: null,
 };
@@ -77,17 +78,25 @@ export class WorkspaceFileFocus {
   }
 }
 
-interface ContextDockSessionScope {
+interface FileReadingScope {
+  fileViewer: WorkspaceFileViewer | null;
+  memory: WorkspaceViewMemory;
+}
+
+interface FolderReadingScope extends FileReadingScope {
+  visit: WorkspaceFolderVisit;
+}
+
+interface ContextDockSessionScope extends FileReadingScope {
   dockTabs: readonly WorkspaceDockTab[];
   dockAddresses: ReadonlyMap<string, DockViewAddress>;
   lastViewId: string | null;
   fileFocus: WorkspaceFileFocus;
-  fileViewer: WorkspaceFileViewer | null;
   expandedToolIds: Set<string>;
-  memory: WorkspaceViewMemory;
 }
 
 interface ContextDockState extends ContextDockSessionScope {
+  folderReading: FolderReadingScope | null;
   inspection: WorkspaceInspection | null;
   readingDockViewId: string | null;
   activeSessionScopeId: string | null;
@@ -102,12 +111,14 @@ interface ContextDockActions {
   reorderDockTab: (id: string, toIndex: number) => DockTabPosition | null;
   dockTabToShow: (defaultViewId: string) => string;
   focusFile: (path: string) => void;
-  setFileViewer: (viewer: WorkspaceFileViewer | null) => void;
+  setFolderVisit: (visit: WorkspaceFolderVisit | null) => void;
+  setFileViewer: (viewer: WorkspaceFileViewer | null, folderVisitId?: string) => void;
   updateFileViewer: (
     intent: WorkspaceFileIntent,
     update: (viewer: WorkspaceFileViewer) => WorkspaceFileViewer,
+    folderVisitId?: string,
   ) => void;
-  remember: (change: Partial<WorkspaceViewMemory>) => void;
+  remember: (change: Partial<WorkspaceViewMemory>, folderVisitId?: string) => void;
   setToolExpanded: (id: string, expanded: boolean) => void;
   activateSessionScope: (sessionId: string | null) => string | null;
   forgetSessionScopes: (openSessionIds: readonly string[]) => void;
@@ -127,12 +138,34 @@ function emptySessionScope(): ContextDockSessionScope {
 
 function emptyDockState(): ContextDockState {
   return {
+    folderReading: null,
     inspection: null,
     readingDockViewId: null,
     activeSessionScopeId: null,
     sessionScopes: new Map(),
     ...emptySessionScope(),
   };
+}
+
+export function fileReadingScope(
+  state: ContextDockState,
+  folderVisitId?: string,
+): FileReadingScope | undefined {
+  if (folderVisitId === undefined) return state;
+  const folder = state.folderReading;
+  return folder?.visit.id === folderVisitId ? folder : undefined;
+}
+
+function updateReadingScope(
+  state: ContextDockState,
+  folderVisitId: string | undefined,
+  change: (scope: FileReadingScope) => Partial<FileReadingScope> | undefined,
+): Partial<ContextDockState> {
+  const scope = fileReadingScope(state, folderVisitId);
+  const patch = scope && change(scope);
+  if (!patch) return state;
+  const folder = state.folderReading;
+  return folder && folderVisitId ? { folderReading: { ...folder, ...patch } } : patch;
 }
 
 export function createContextDockStore() {
@@ -269,32 +302,31 @@ export function createContextDockStore() {
           set((state) => ({
             fileFocus: state.fileFocus.moveTo(path),
           })),
-        setFileViewer: (fileViewer) =>
-          set((state) =>
-            fileViewer
-              ? {
-                  fileViewer:
-                    state.fileViewer?.intent === fileViewer.intent ? state.fileViewer : fileViewer,
-                  memory: {
-                    ...state.memory,
-                    lastFilePath: fileViewer.intent.path,
-                    expandedDirs: [
-                      ...new Set([
-                        ...state.memory.expandedDirs,
-                        ...ancestorsOf(fileViewer.intent.path),
-                      ]),
-                    ],
-                  },
-                }
-              : { fileViewer: null },
-          ),
-        updateFileViewer: (intent, update) => {
-          const { fileViewer } = get();
-          if (fileViewer?.intent !== intent) return;
-          const next = update(fileViewer);
-          if (next !== fileViewer) set({ fileViewer: next });
-        },
-        remember: (change) => set((state) => ({ memory: { ...state.memory, ...change } })),
+        setFolderVisit: (visit) =>
+          set({ folderReading: visit ? { visit, fileViewer: null, memory: EMPTY_MEMORY } : null }),
+        setFileViewer: (fileViewer, folderVisitId) =>
+          set((state) => updateReadingScope(state, folderVisitId, (scope) => {
+            if (!fileViewer) return { fileViewer: null };
+            const path = fileViewer.intent.path;
+            return {
+              fileViewer:
+                scope.fileViewer?.intent === fileViewer.intent ? scope.fileViewer : fileViewer,
+              memory: {
+                lastFilePath: path,
+                expandedDirs: [...new Set([...scope.memory.expandedDirs, ...ancestorsOf(path)])],
+              },
+            };
+          })),
+        updateFileViewer: (intent, update, folderVisitId) =>
+          set((state) => updateReadingScope(state, folderVisitId, ({ fileViewer }) => {
+            if (fileViewer?.intent !== intent) return undefined;
+            const next = update(fileViewer);
+            return next === fileViewer ? undefined : { fileViewer: next };
+          })),
+        remember: (change, folderVisitId) =>
+          set((state) => updateReadingScope(state, folderVisitId, ({ memory }) => ({
+            memory: { ...memory, ...change },
+          }))),
         setToolExpanded: (id, expanded) => {
           const next = new Set(get().expandedToolIds);
           if (expanded) next.add(id);
@@ -359,6 +391,7 @@ export function createContextDockStore() {
 
   function activate(runtimeStore: string | null): boolean {
     if (!persistence.activate(runtimeStore, useContextDockStore)) return false;
+    useContextDockStore.getState().setFolderVisit(null);
     useContextDockStore.getState().activateSessionScope(null);
     return true;
   }

@@ -2,14 +2,16 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { Activity, useId, useLayoutEffect, useRef, useState } from "react";
 import { PanelHost } from "@flame/ui/panel";
-import { handoffFocus } from "@flame/ui";
+import { EmptyState, handoffFocus } from "@flame/ui";
 import { layout } from "@flame/ui/tokens.stylex";
 import { ContentVisibility } from "@/ui/index";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import {
   FileBrowserContext,
+  WorkspaceFolderContext,
   fileBrowserCompanionAttribute,
   type FileBrowserControls,
+  type WorkspaceFolderVisit,
 } from "@/features/workspace/public/fileBrowser";
 import { type ContextDockDestinationGroup } from "@/features/workspace/public/contextDockCatalog";
 import { type InstalledViewIssue } from "@/features/plugins/public/views";
@@ -35,7 +37,17 @@ const styles = stylex.create({
     gap: layout.compactGutter,
   },
   column: { position: "relative", inset: "auto", minWidth: 0, minHeight: 0 },
+  empty: { padding: layout.compactGutter },
 });
+
+function ExpiredFolder() {
+  const t = useT();
+  return (
+    <div {...stylex.props(styles.empty)}>
+      <EmptyState align="start" title={t("workspace.view.folderExpired")} />
+    </div>
+  );
+}
 
 export function WorkspaceViewStack({
   presentation,
@@ -51,6 +63,7 @@ export function WorkspaceViewStack({
   viewTitle,
   issues,
   openViewIds,
+  folderVisit,
 }: {
   presentation: "main" | "dock";
   shown: boolean;
@@ -65,13 +78,20 @@ export function WorkspaceViewStack({
   viewTitle: (id: string) => string;
   issues: ReadonlyMap<string, InstalledViewIssue>;
   openViewIds: ReadonlySet<string>;
+  folderVisit: WorkspaceFolderVisit | "expired" | null;
 }) {
   const t = useT();
   const workspace = useWorkspace();
   const main = presentation === "main";
   const mainViewId = main ? presentedViewId : null;
-  const browserViewId = [...viewsById.values()].find((view) => view.fileBrowser)?.id;
-  const readingFile = browserViewId !== undefined && shown && presentedViewId === "file";
+  const scopedFolder = folderVisit !== "expired" && main ? folderVisit : null;
+  const expiredFolder = main && folderVisit === "expired";
+  const preferredBrowserId = scopedFolder?.browserId;
+  const browserViewId = preferredBrowserId
+    ? (viewsById.has(preferredBrowserId) ? preferredBrowserId : undefined)
+    : [...viewsById.values()].find((view) => view.fileBrowser)?.id;
+  const readingFile =
+    browserViewId !== undefined && shown && presentedViewId === "file" && !expiredFolder;
   const stack = useRef<HTMLDivElement>(null);
   const browser = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -109,7 +129,11 @@ export function WorkspaceViewStack({
                 origin.focus({ preventScroll: true });
               setBrowserCollapsed((collapsed) => !collapsed);
             } else {
-              workspace.navigation.openView(browserViewId, { origin, placement: presentation });
+              workspace.navigation.openView(browserViewId, {
+                origin,
+                placement: presentation,
+                target: scopedFolder?.id,
+              });
             }
           },
         }
@@ -144,6 +168,8 @@ export function WorkspaceViewStack({
       {viewIds.map((viewId) => {
         const isBrowser = viewId === browserViewId;
         const companion = split && isBrowser;
+        const folderAtView =
+          viewId === scopedFolder?.browserId || viewId === "file" ? scopedFolder : null;
         const column = split && (isBrowser || viewId === "file");
         const visible = companion || (viewId === presentedViewId && shown);
         return (
@@ -161,21 +187,28 @@ export function WorkspaceViewStack({
             <ContentVisibility visible={visible} fallbackFocus={presentationRef}>
               <PanelHost density={main && !companion ? "page" : "compact"}>
                 <FileBrowserContext value={viewId === "file" ? fileBrowser : null}>
-                  <WorkspaceViewBody
-                    ref={viewId === mainViewId ? mainViewRef : undefined}
-                    viewId={viewId}
-                    component={viewsById.get(viewId)?.component}
-                    title={viewTitle(viewId)}
-                    issue={issues.get(viewId)}
-                    presentation={companion ? "companion" : presentation}
-                    onClose={(origin) => {
-                      const navigation = workspace.navigation;
-                      handoffFocus(origin, presentationRef.current);
-                      if (navigation.activeViewId() === viewId) navigation.closeView(viewId);
-                      if (navigation.dock().tabs.some((tab) => tab.viewId === viewId))
-                        navigation.closeDockView(viewId);
-                    }}
-                  />
+                  <WorkspaceFolderContext value={folderAtView}>
+                    <WorkspaceViewBody
+                      ref={viewId === mainViewId ? mainViewRef : undefined}
+                      viewId={viewId}
+                      component={
+                        expiredFolder && viewId === mainViewId
+                          ? ExpiredFolder
+                          : viewsById.get(viewId)?.component
+                      }
+                      title={viewTitle(viewId)}
+                      issue={issues.get(viewId)}
+                      presentation={companion ? "companion" : presentation}
+                      onClose={(origin) => {
+                        const navigation = workspace.navigation;
+                        handoffFocus(origin, presentationRef.current);
+                        if (navigation.activeViewId() === viewId) navigation.closeView(viewId);
+                        if (folderAtView === null &&
+                          navigation.dock().tabs.some((tab) => tab.viewId === viewId))
+                          navigation.closeDockView(viewId);
+                      }}
+                    />
+                  </WorkspaceFolderContext>
                 </FileBrowserContext>
               </PanelHost>
             </ContentVisibility>

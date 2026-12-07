@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { Group, Panel } from "react-resizable-panels";
+import { Button } from "@flame/ui";
 import { PanelHost } from "@flame/ui/panel";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useComposer } from "@/features/composer/public/composer";
@@ -70,6 +71,8 @@ import { DockHeader, WorkspaceViewPicker } from "@/features/shell/workbench/pane
 import { WorkspaceViewStack } from "@/features/shell/workbench/panel/WorkspaceViewStack";
 import { TaskOverviewAction } from "@/features/shell/workbench/panel/TaskOverview";
 import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
+import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
+import { type WorkspaceFolderVisit } from "@/features/workspace/public/fileBrowser";
 
 export interface ChatPanelHandle {
   focusComposer(): void;
@@ -177,11 +180,28 @@ function useDockTabs(
   });
 }
 
+function StartFolderSession({ folder }: { folder: WorkspaceFolderVisit }) {
+  const t = useT();
+  const { canCreateSession, startSessionInFolder } = useWorkIndexActions();
+  return (
+    <Button
+      variant="soft"
+      size="sm"
+      disabled={!canCreateSession}
+      onClick={() => startSessionInFolder(folder.cwd, folder.projectId)}
+    >
+      {t("projects.home.startInFolder")}
+    </Button>
+  );
+}
+
 export function ChatPanel({ ref }: Props) {
   const pickerRef = useRef<HTMLButtonElement>(null);
   const summaryTriggerRef = useRef<HTMLButtonElement>(null);
   const composerAccess = useComposer();
   const workspaceAccess = useWorkspace();
+  const folderVisit = workspaceAccess.navigation.useFolderVisit();
+  const folder = folderVisit === "expired" ? null : folderVisit;
 
   const activeMainView = useActiveWorkspaceViewId();
   const settingsSourceViewId = workspaceAccess.navigation.useSettingsSourceViewId();
@@ -309,8 +329,9 @@ export function ChatPanel({ ref }: Props) {
           {fullPaneViewId !== null && (
             <FullPaneHeader
               viewId={fullPaneViewId}
-              title={panelTitle(fullPaneViewId)}
+              title={folder?.cwd ?? panelTitle(fullPaneViewId)}
               dockAvailable={
+                folderVisit === null &&
                 hasDockOwner &&
                 dockAvailable &&
                 (fullPaneViewId === WORKSPACE_DOCK_CATALOG ||
@@ -318,21 +339,21 @@ export function ChatPanel({ ref }: Props) {
               }
               returnAction={materialReturn}
               onKeyDown={onMaterialKeyDown}
-              picker={
-                fullPanePickable(fullPaneViewId, hasDockOwner, viewsById) && (
-                  <WorkspaceViewPicker
-                    triggerRef={pickerRef}
-                    key={activeSessionId}
-                    groups={catalog}
-                    openViewIds={openViewIds}
-                    activeViewId={fullPaneViewId}
-                    onSelect={(id, origin) =>
-                      workspaceAccess.navigation.openView(id, { origin, placement: "main" })
-                    }
-                  />
-                )
-              }
-            />
+            >
+              {folder && <StartFolderSession folder={folder} />}
+              {folderVisit === null && fullPanePickable(fullPaneViewId, hasDockOwner, viewsById) && (
+                <WorkspaceViewPicker
+                  triggerRef={pickerRef}
+                  key={activeSessionId}
+                  groups={catalog}
+                  openViewIds={openViewIds}
+                  activeViewId={fullPaneViewId}
+                  onSelect={(id, origin) =>
+                    workspaceAccess.navigation.openView(id, { origin, placement: "main" })
+                  }
+                />
+              )}
+            </FullPaneHeader>
           )}
           <AgentDockRow ref={dockRowRef} open={dockVisible} presentation={presentation}>
             <Group
@@ -411,6 +432,7 @@ export function ChatPanel({ ref }: Props) {
                         viewTitle={panelTitle}
                         issues={issues}
                         openViewIds={openViewIds}
+                        folderVisit={folderVisit}
                       />
                     </AgentContextDock>
                   </SessionOwnedWorkspaceState>
@@ -455,7 +477,6 @@ export function ChatPanel({ ref }: Props) {
               title={t("settings.title")}
               titleSlotRef={setSettingsTitleSlot}
               dockAvailable={false}
-              picker={null}
             />
             <AgentContextDock
               key={activeSessionId}

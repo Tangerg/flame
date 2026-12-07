@@ -14,7 +14,7 @@ import {
   useWorkspaceFileViewer,
   useWorkspaceInspection,
 } from "@/features/workspace/public/navigation";
-import { FileBrowserContext } from "@/features/workspace/public/fileBrowser";
+import { FileBrowserContext, WorkspaceFolderContext } from "@/features/workspace/public/fileBrowser";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import { type LocalFileActions } from "@/features/workspace/ui/files/LocalFileFeedback";
 import { FilePreview } from "@/features/workspace/ui/files/FilePreview";
@@ -36,14 +36,16 @@ export function FileWorkspace() {
 
   const t = useT();
   const { feedback, run, reset } = useAsyncFeedback();
-  const viewer = useWorkspaceFileViewer();
+  const folder = use(WorkspaceFolderContext);
+  const viewer = useWorkspaceFileViewer(folder?.id);
   const path = viewer?.intent.path;
   const inspection = useWorkspaceInspection();
   const inspecting = inspection?.viewId === "file";
   const browser = use(FileBrowserContext);
   const backToBrowser = inspecting && inspectionSourceViewId(inspection.returnSource) === browser?.viewId;
   const browse = browser && (browser.disclosure !== undefined || !backToBrowser);
-  const workspace = useActiveSessionWorkspace();
+  const sessionWorkspace = useActiveSessionWorkspace();
+  const workspace = folder ? { status: "ready" as const, cwd: folder.cwd } : sessionWorkspace;
   const panelRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const fileActions: LocalFileActions = {
@@ -85,6 +87,7 @@ export function FileWorkspace() {
         ])}
         workspace={workspace}
         viewer={viewer}
+        folderVisitId={folder?.id}
         navigation={browse ? (
           <IconButton
             ref={browser.trigger}
@@ -101,7 +104,7 @@ export function FileWorkspace() {
             ref={backRef}
             aria-label={t("dock.tabs.close", { title: t("workspace.view.title.filePreview") })}
             data-chrome-focus=""
-            onClick={() => closeWorkspaceFile(workspaceAccess)}
+            onClick={() => closeWorkspaceFile(workspaceAccess, folder?.id)}
           />
         ) : undefined}
         fileActions={fileActions}

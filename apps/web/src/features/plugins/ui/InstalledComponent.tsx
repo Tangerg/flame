@@ -3,6 +3,7 @@ import { reportPluginError } from "@/extensions/errors";
 import {
   Component,
   Suspense,
+  use,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -36,6 +37,7 @@ import {
   type SaveFileRequest,
 } from "@flame/component-sdk";
 import { useOptionalWorkspace, type WorkspaceAccess } from "@/features/workspace/public/workspace";
+import { WorkspaceFolderContext } from "@/features/workspace/public/fileBrowser";
 import {
   captureWorkspaceFiles,
   observeWorkspaceDiffReads,
@@ -364,6 +366,7 @@ class ComponentInstance {
               workspace.ref.path,
               signal,
               track,
+              this.sources.folderVisitId,
             )
           : undefined,
       project: this.sources.project ? Object.freeze({ ...this.sources.project }) : undefined,
@@ -562,6 +565,7 @@ export function RenderingComponent(
     lifetime,
     resources,
     workspace,
+    folderVisitId,
     project,
     sessionId,
     file,
@@ -583,6 +587,7 @@ export function RenderingComponent(
         lifetime,
         resources,
         workspace,
+        folderVisitId,
         project,
         sessionId,
         file,
@@ -612,6 +617,7 @@ export function RenderingComponent(
       lifetime,
       resources,
       workspace,
+      folderVisitId,
       project,
       sessionId,
       file,
@@ -677,6 +683,7 @@ type ComponentSources = Pick<
   | "placement"
 > & {
   workspace?: WorkspaceContext;
+  folderVisitId?: string;
   workspaceAccess: WorkspaceAccess | null;
   project?: CapturedProject;
   sessionId?: string;
@@ -702,15 +709,24 @@ function WorkspaceComponent(props: InstalledComponentProps) {
   const selection = useActiveSessionWorkspace();
   const focus = useWorkspaceFileFocus();
   const active = useActiveSessionProject();
-  const cwd = resolvedWorkspaceCwd(selection);
+  const folder = use(WorkspaceFolderContext);
+  const folderVisitId = folder?.id;
+  const cwd = folder?.cwd ?? resolvedWorkspaceCwd(selection);
+  const focusPath = folder ? "" : focus.path;
+  const focusRevision = folder ? 0n : focus.revision;
   const workspace = useMemo(
     () =>
       cwd
-        ? { ref: { path: cwd }, focus: { path: focus.path, revision: focus.revision } }
+        ? {
+            ref: { path: cwd },
+            focus: folderVisitId === undefined
+              ? { path: focusPath, revision: focusRevision }
+              : undefined,
+          }
         : undefined,
-    [cwd, focus.path, focus.revision],
+    [cwd, focusPath, focusRevision, folderVisitId],
   );
-  if (!workspace || active.pending)
+  if (!workspace || (!folder && active.pending))
     return (
       <p role="status">
         {isWorkspaceResolving(selection) || active.pending
@@ -721,17 +737,22 @@ function WorkspaceComponent(props: InstalledComponentProps) {
   // A workspace action must remain a return target when opening a new file focus.
   const changesAction = props.placement === "workspaceChangesAction";
   const key =
-    changesAction
+    folderVisitId ??
+    (changesAction
       ? tupleKey(workspace.ref.path, sessionId ?? "")
-      : tupleKey(workspace.ref.path, workspace.focus.revision.toString(), workspace.focus.path);
+      : tupleKey(workspace.ref.path, focus.revision.toString(), focus.path));
+  const project = folder ? undefined : active.project;
   return (
     <RenderingComponent
-      key={tupleKey(key, active.project?.id ?? "")}
+      key={tupleKey(key, project?.id ?? "")}
       {...props}
       workspace={workspace}
-      project={active.project}
-      sessionId={changesAction || props.placement === "workspaceView" ? sessionId ?? undefined : undefined}
-      composer={composer}
+      folderVisitId={folderVisitId}
+      project={project}
+      sessionId={!folder && (changesAction || props.placement === "workspaceView")
+        ? sessionId || undefined
+        : undefined}
+      composer={folder ? undefined : composer}
     />
   );
 }

@@ -101,7 +101,7 @@ export function FullPaneHeader({
   returnAction,
   onKeyDown,
   dockAvailable,
-  picker,
+  children,
 }: {
   viewId: string;
   title: string;
@@ -109,7 +109,7 @@ export function FullPaneHeader({
   returnAction?: { label: string; onReturn: () => void };
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
   dockAvailable: boolean;
-  picker: ReactNode;
+  children?: ReactNode;
 }) {
   const workspaceAccess = useWorkspace();
   return (
@@ -126,7 +126,7 @@ export function FullPaneHeader({
       }
       onKeyDown={onKeyDown}
     >
-      {picker}
+      {children}
     </WorkspaceWindowHeader>
   );
 }

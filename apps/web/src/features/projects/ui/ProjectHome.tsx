@@ -13,11 +13,13 @@ import { DataError, Icon } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
+import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
 import { useProjectsAccess } from "@/features/projects/application/projectsContext";
 import { useProjectHomeTarget } from "@/features/projects/application/projectHome";
 import { useProjects, type ProjectSummary } from "@/features/projects/application/projectQueries";
 import { ProjectNameDialog } from "@/features/projects/ui/ProjectNameDialog";
 import { ProjectOverview } from "@/features/projects/ui/ProjectOverview";
+import { useWorkspaceViews } from "@/features/workspace/public/views";
 import { space } from "@flame/ui/tokens.stylex";
 
 const styles = stylex.create({
@@ -60,6 +62,8 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const t = useT();
   const access = useProjectsAccess();
   const actions = useWorkIndexActions();
+  const directory = useWorkingDirectory();
+  const browser = useWorkspaceViews().find((view) => view.fileBrowser);
   const [edit, setEdit] = useState<ProjectEdit | null>(null);
   const [pending, setPending] = useState<ProjectAction | null>(null);
   const manageTrigger = useRef<HTMLButtonElement>(null);
@@ -109,6 +113,24 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
               >
                 {t("projects.home.newSession")}
               </Button>
+              {browser && (
+                <Button
+                  variant="soft"
+                  size="sm"
+                  disabled={!actions.canCreateSession}
+                  aria-haspopup="dialog"
+                  onClick={({ currentTarget }) =>
+                    directory.open({
+                      kind: "inspect",
+                      projectId: project.id,
+                      browserId: browser.id,
+                      origin: currentTarget,
+                    })
+                  }
+                >
+                  {t("projects.home.browseFiles")}
+                </Button>
+              )}
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger
                   ref={manageTrigger}
