@@ -57,13 +57,12 @@ export function MoveToProjectDialog({
       <p dir="ltr" {...stylex.props(styles.folder, typeStep.uiSm)}>
         {session.workspacePath}
       </p>
-      <div role="listbox" aria-label={t("projects.move.title")} {...stylex.props(styles.list)}>
+      <div {...stylex.props(styles.list)}>
         {choices.map((project) => (
           <AgentRow
             key={project.id}
             ref={project.id === session.projectId ? current : undefined}
-            role="option"
-            aria-selected={project.id === session.projectId}
+            aria-current={project.id === session.projectId || undefined}
             icon="blocks"
             disabled={busy}
             onClick={() => void choose(project.id)}
@@ -78,8 +77,7 @@ export function MoveToProjectDialog({
         ))}
         <AgentRow
           ref={session.projectId ? undefined : current}
-          role="option"
-          aria-selected={!session.projectId}
+          aria-current={!session.projectId || undefined}
           icon="x"
           disabled={busy}
           onClick={() => void choose(null)}

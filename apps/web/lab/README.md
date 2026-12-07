@@ -91,7 +91,7 @@ integration. The normal Web check builds the production bundle independently.
 | --- | --- | --- |
 | Separate selection from commands | Foundation `select` and `action-menu` | [Usage periods](../../../plugins/usage/component/component.tsx), [package actions](../src/features/plugins/ui/PackageManager.tsx) |
 | Read or open a record | Foundation `records`, Business `business-navigation` | [Saved reports](../../../plugins/usagereports/component/views.tsx) |
-| Confirm changes and return focus | Foundation `modal-dialog` | [Project rename](../src/features/projects/ui/ProjectNameDialog.tsx), [Session delete](../src/features/sidebar/ui/SessionRow.tsx) |
+| Confirm changes and return focus | Foundation `modal-dialog` | [Project rename](../src/features/projects/ui/ProjectNameDialog.tsx), [Session delete](../src/features/navigation/public/SessionActionsMenu.tsx) |
 | Inspect exact values and sources | Business `business-sales` and `business-quote-sources` | [Sales](../../../plugins/analysis/component/result.tsx), [Quote sources](../../../plugins/knowledgebase/component/quoteReview.tsx) |
 | Handle waiting input and streaming changes | Agent `question` and `long-content` fixtures | [Conversation blocks](../src/features/chat/message/ui/BlockRenderer.tsx) |
 | Inspect captured file and installed report reads | Workspace `dock-review` and `dock-usage-reports` | [Diff](../../../plugins/diff/README.md), [Saved usage reports](../../../plugins/usagereports/README.md) |

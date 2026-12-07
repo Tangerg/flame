@@ -31,9 +31,8 @@ function ConversationContent({ ready, sessionId }: { ready: boolean; sessionId: 
         {ready && (
           <>
             <SessionIdentity
-              sessionId={sessionId}
+              session={session?.id === sessionId ? session : undefined}
               title={sessionId ? sessionDisplayTitle(t, session?.title) : t("session.draft")}
-              workspacePath={session?.workspace.path}
               detail={<RunStatus />}
             />
             <Slot name="chat.header.meta" wrapper />

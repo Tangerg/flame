@@ -550,6 +550,7 @@
   "session.identity.copyCwd": "複製工作目錄",
   "session.identity.copiedCwd": "已複製工作目錄",
   "session.identity.copyId": "複製工作階段 ID",
+  "session.identity.copyDetails": "複製工作階段資訊",
   "session.identity.copiedId": "已複製工作階段 ID",
   "session.status.waiting": "等你處理",
   "agent.loss.restart": "執行期間 Runtime 已停止，因此未儲存此次執行的結果。",

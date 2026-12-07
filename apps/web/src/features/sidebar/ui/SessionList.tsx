@@ -49,9 +49,6 @@ export function SessionList({
       indented={indented}
       showTime={showTime}
       onSelect={actions.selectSession}
-      onFork={actions.forkSession}
-      onDelete={actions.deleteSession}
-      onToggleFavorite={actions.toggleFavorite}
     />
   );
 

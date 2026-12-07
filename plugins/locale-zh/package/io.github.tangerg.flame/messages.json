@@ -581,6 +581,7 @@
   "session.identity.copyCwd": "复制工作目录",
   "session.identity.copiedCwd": "已复制工作目录",
   "session.identity.copyId": "复制会话 ID",
+  "session.identity.copyDetails": "复制会话信息",
   "session.identity.copiedId": "已复制会话 ID",
   "session.status.waiting": "等你处理",
   "agent.loss.restart": "运行期间 Runtime 已停止，因此未保存此次运行的结果。",

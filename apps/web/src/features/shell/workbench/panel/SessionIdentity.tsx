@@ -1,13 +1,11 @@
-import { useNotifications } from "@/features/notifications/public/notifier";
 import * as stylex from "@stylexjs/stylex";
 import { type ReactElement, type ReactNode, useRef } from "react";
+import { type AgentSessionSummary } from "@/features/agent/public/session";
+import { SessionActionsMenu } from "@/features/navigation/public/SessionActionsMenu";
 import { basename } from "@/lib/path";
-import { ContextMenu, DropdownMenu, Icon } from "@/ui/index";
-import { iconGlyph } from "@/ui/icons/index";
-import { useT } from "@/lib/i18n/index";
-import { writeToClipboard } from "@/lib/clipboard";
+import { Icon } from "@/ui/index";
 import { useWorkspaceFolders } from "@/features/workspace/public/queries";
-import { IconButton, Tooltip, useClampedText, vocab } from "@flame/ui";
+import { Tooltip, useClampedText, vocab } from "@flame/ui";
 import { color, face, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 const si = stylex.create({
   header: {
@@ -73,23 +71,14 @@ const si = stylex.create({
 });
 
 interface Props {
-  sessionId: string;
+  session?: AgentSessionSummary;
   title: string;
-  workspacePath?: string;
   detail?: ReactNode;
 }
 
-interface CopyChoice {
-  id: string;
-  label: string;
-  hint?: ReactNode;
-  copy: () => void;
-}
-
-export function SessionIdentity({ sessionId, title, workspacePath, detail }: Props): ReactElement {
-  const { messages } = useNotifications();
-  const t = useT();
+export function SessionIdentity({ session, title, detail }: Props): ReactElement {
   const { data: folders } = useWorkspaceFolders();
+  const workspacePath = session?.workspace.path;
   const workspaceName = workspacePath
     ? (folders?.find((folder) => folder.id === workspacePath)?.name ??
       basename(workspacePath))
@@ -99,54 +88,11 @@ export function SessionIdentity({ sessionId, title, workspacePath, detail }: Pro
       {workspacePath}
     </span>
   );
-  const copies: CopyChoice[] = [
-    ...(workspacePath
-      ? [
-          {
-            id: "cwd",
-            label: t("session.identity.copyCwd"),
-            hint: workspaceHint,
-            copy: () =>
-              void writeToClipboard(messages.show, workspacePath, {
-                successLabel: t("session.identity.copiedCwd"),
-              }),
-          },
-        ]
-      : []),
-    ...(sessionId !== ""
-      ? [
-          {
-            id: "id",
-            label: t("session.identity.copyId"),
-            copy: () =>
-              void writeToClipboard(messages.show, sessionId, {
-                successLabel: t("session.identity.copiedId"),
-              }),
-          },
-        ]
-      : []),
-  ];
-
-  const header = (
+  const header = (more?: ReactElement) => (
     <div {...stylex.props(si.header)}>
       <div {...stylex.props(si.identity)}>
         <SessionHeading title={title} />
-        {copies.length > 0 && (
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger
-              render={
-                <IconButton
-                  icon={iconGlyph("more")}
-                  size="sm"
-                  aria-label={t("session.row.more", { title })}
-                />
-              }
-            />
-            <DropdownMenu.Content align="start" sideOffset={4} aria-label={title}>
-              <CopyMenuItems Item={DropdownMenu.Item} copies={copies} />
-            </DropdownMenu.Content>
-          </DropdownMenu.Root>
-        )}
+        {more}
       </div>
       <div {...stylex.props(si.context)}>
         {detail}
@@ -167,33 +113,15 @@ export function SessionIdentity({ sessionId, title, workspacePath, detail }: Pro
     </div>
   );
 
-  if (copies.length === 0) return header;
-  // Session ID keys both menus so an open menu retires with its Session instead of
-  // retargeting its copy actions to the next one.
+  if (!session) return header();
+  // A different Session retires both open menus and unfinished dialogs.
   return (
-    <ContextMenu.Root key={sessionId}>
-      <ContextMenu.Trigger render={header} />
-      <ContextMenu.Content aria-label={title}>
-        <CopyMenuItems Item={ContextMenu.Item} copies={copies} />
-      </ContextMenu.Content>
-    </ContextMenu.Root>
+    <SessionActionsMenu
+      key={session.id}
+      session={{ ...session, workspacePath: session.workspace.path }}
+      renderTarget={header}
+    />
   );
-}
-
-function CopyMenuItems({
-  Item,
-  copies,
-}: {
-  Item: typeof ContextMenu.Item | typeof DropdownMenu.Item;
-  copies: readonly CopyChoice[];
-}) {
-  return copies.map(({ id, label, hint, copy }) => (
-    <Tooltip key={id} label={hint} side="inline-end" align="start">
-      <Item label={label} onClick={copy}>
-        {label}
-      </Item>
-    </Tooltip>
-  ));
 }
 
 function SessionHeading({ title }: { title: string }) {

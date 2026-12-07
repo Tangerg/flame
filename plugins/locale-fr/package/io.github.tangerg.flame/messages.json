@@ -563,6 +563,7 @@
   "session.identity.copyCwd": "Copier le répertoire de travail",
   "session.identity.copiedCwd": "Répertoire de travail copié",
   "session.identity.copyId": "Copier l’ID de session",
+  "session.identity.copyDetails": "Copier les détails de la session",
   "session.identity.copiedId": "ID de session copié",
   "session.status.waiting": "Entrée requise",
   "agent.loss.restart": "Le Runtime s’est arrêté pendant que cette exécution était active, son résultat n’a donc pas été enregistré.",

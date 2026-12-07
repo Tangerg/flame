@@ -8,9 +8,6 @@ import {
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useMemo } from "react";
 import { useCreateSession } from "@/features/agent/public/session";
-import { useDeleteSession } from "@/features/agent/public/session";
-import { useForkSession } from "@/features/agent/public/session";
-import { useToggleFavorite } from "@/features/agent/public/session";
 import { focusComposer } from "@/features/composer/public/focus";
 import { openSettingsView } from "@/features/workspace/public/deeplinks";
 import {
@@ -24,9 +21,6 @@ export interface WorkIndexActions {
   chooseSessionFolder: () => void;
   startSessionInFolder: (cwd: string) => void;
   selectSession: (id: string) => void;
-  forkSession: (id: string) => void;
-  deleteSession: (id: string) => void;
-  toggleFavorite: (id: string, expectedRevision: number, favorite: boolean) => void;
   openSettings: (origin: HTMLElement) => void;
 }
 
@@ -52,9 +46,6 @@ export function useWorkIndexActions(): WorkIndexActions {
 
   const create = useCreateSession();
   const runtimeAvailable = useRuntimeCommandsAvailable();
-  const remove = useDeleteSession();
-  const fork = useForkSession();
-  const toggleFavorite = useToggleFavorite();
 
   return useMemo(
     () => ({
@@ -80,25 +71,13 @@ export function useWorkIndexActions(): WorkIndexActions {
         workspaceAccess.navigation.closeCompactSidebar();
         agentAccess.selectAgentSession(id);
       },
-      forkSession: (id) => {
-        void fork(id);
-      },
-      deleteSession: (id) => {
-        void remove(id);
-      },
-      toggleFavorite: (id, expectedRevision, favorite) => {
-        void toggleFavorite(id, expectedRevision, favorite);
-      },
       openSettings: (origin) => {
         openSettingsView(workspaceAccess, origin);
       },
     }),
     [
       create,
-      fork,
-      remove,
       runtimeAvailable,
-      toggleFavorite,
       agentAccess,
       composerAccess,
       workspaceAccess,

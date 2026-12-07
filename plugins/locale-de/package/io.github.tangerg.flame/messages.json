@@ -552,6 +552,7 @@
   "session.identity.copyCwd": "Arbeitsverzeichnis kopieren",
   "session.identity.copiedCwd": "Arbeitsverzeichnis kopiert",
   "session.identity.copyId": "Sitzungs-ID kopieren",
+  "session.identity.copyDetails": "Sitzungsdetails kopieren",
   "session.identity.copiedId": "Sitzungs-ID kopiert",
   "session.status.waiting": "Eingabe erforderlich",
   "agent.loss.restart": "Die Runtime wurde beendet, während dieser Lauf aktiv war, daher wurde sein Ergebnis nicht gespeichert.",

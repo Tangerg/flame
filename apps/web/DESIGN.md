@@ -404,8 +404,10 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   existing pin. Switching views preserves the grouped disclosure state. The
   footer keeps Settings, notifications, and appearance in reach at the bottom.
 - **Single-line session rows**: title, then one trailing mark (pin, running or
-  waiting state, or time). A "…" button on hover or focus opens the same actions as
-  the context menu; a collapsed project reports how many of its sessions wait.
+  waiting state, or time). A "…" button on hover or focus opens the same
+  Session actions as the context menu and conversation title. Copy actions
+  sit in a submenu. Each menu and its dialogs belong to the selected Session
+  identity. A collapsed project reports how many of its sessions wait.
   Navigation labels keep their beginning in view and truncate at the end.
   Clipped session and project titles show the full title on hover or keyboard focus.
 - An empty Project or Folder section offers its first action in the heading.
@@ -413,7 +415,8 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - Each project and folder row keeps its new-session button visible beside the
   name. A Project's name always opens its home. The chevron in the leading
   icon slot controls the Session list. Moving a Session to a Project shows
-  the working folder that it keeps.
+  the working folder that it keeps. The dialog focuses the current project
+  and exposes every destination as a button.
   A selected session expands its group when it first appears in the index.
   The list's Show more control stays after the recent sessions. The additional
   rows follow it in tab order, and the current session remains visible on collapse.

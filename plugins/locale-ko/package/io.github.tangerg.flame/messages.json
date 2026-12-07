@@ -541,6 +541,7 @@
   "session.identity.copyCwd": "작업 디렉터리 복사",
   "session.identity.copiedCwd": "작업 디렉터리를 복사했습니다",
   "session.identity.copyId": "세션 ID 복사",
+  "session.identity.copyDetails": "세션 정보 복사",
   "session.identity.copiedId": "세션 ID를 복사했습니다",
   "session.status.waiting": "입력 필요",
   "agent.loss.restart": "이 실행이 진행 중일 때 Runtime이 중지되어 결과가 저장되지 않았습니다.",

@@ -608,6 +608,7 @@ export const en = {
   "session.identity.copyCwd": "Copy working directory",
   "session.identity.copiedCwd": "Working directory copied",
   "session.identity.copyId": "Copy session ID",
+  "session.identity.copyDetails": "Copy session details",
   "session.identity.copiedId": "Session ID copied",
   "session.status.waiting": "Needs input",
   "agent.loss.restart":

@@ -541,6 +541,7 @@
   "session.identity.copyCwd": "作業ディレクトリをコピー",
   "session.identity.copiedCwd": "作業ディレクトリをコピーしました",
   "session.identity.copyId": "セッション ID をコピー",
+  "session.identity.copyDetails": "セッション情報をコピー",
   "session.identity.copiedId": "セッション ID をコピーしました",
   "session.status.waiting": "入力待ち",
   "agent.loss.restart": "この実行中に Runtime が停止したため、結果は保存されていません。",
