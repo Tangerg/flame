@@ -1,14 +1,12 @@
 package bootstrap
 
 import (
-	"context"
 	json "encoding/json/v2"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
@@ -62,12 +60,8 @@ func TestAcceptedChildCancellationSurvivesLossOfItsCapturedDeployment(t *testing
 	runner := testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 
 	path := filepath.Join(t.TempDir(), "original-cancellation.json")
-	crashCtx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	child := exec.CommandContext(crashCtx, os.Args[0], "-test.run=^TestWaitingChildCancellationRecoveryHelper$")
-	child.Env = testsupport.CrashHelperEnvironment(t, waitingChildCutEnv+"="+waitingChildBeforeControl, waitingChildMarkerEnv+"="+path,
+	output, err := runCrashHelper(t, "TestWaitingChildCancellationRecoveryHelper", waitingChildCutEnv+"="+waitingChildBeforeControl, waitingChildMarkerEnv+"="+path,
 		waitingChildMCPEnv+"="+upstream.url, acceptedCrashMCPRunnerEnv+"="+runnerDir)
-	output, err := child.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("cancellation did not commit before the native control: %v\n%s", err, output)
 	}

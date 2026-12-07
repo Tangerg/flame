@@ -8,11 +8,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/skills"
 	modernsqlite "modernc.org/sqlite"
@@ -194,11 +192,7 @@ func crashSkillMove(t *testing.T, method delivery.Name, point string) (source, d
 		source, destination = destination, source
 	}
 	writeSkillMoveFixture(t, source, skillMoveCrashResource)
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestSkillMoveCrashHelper$")
-	command.Env = testsupport.CrashHelperEnvironment(t, skillMoveCrashVariable+"="+method.String(), skillMoveCutVariable+"="+point)
-	output, err := command.CombinedOutput()
+	output, err := runCrashHelper(t, "TestSkillMoveCrashHelper", skillMoveCrashVariable+"="+method.String(), skillMoveCutVariable+"="+point)
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("abrupt exit: %v\n%s", err, output)
 	}

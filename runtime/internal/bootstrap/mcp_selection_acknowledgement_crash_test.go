@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -68,10 +67,7 @@ func TestMCPConnectorSelectionAcknowledgementChild(t *testing.T) {
 func TestMCPConnectorSelectionAndAcknowledgementCommitTogether(t *testing.T) {
 	home, runnerDir := disttest.TempDirectory(t), disttest.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
-	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestMCPConnectorSelectionAcknowledgementChild$", "-test.timeout=35s")
-	child.Env = testsupport.CrashHelperEnvironment(t, selectionAckHome+"="+home, selectionAckRunner+"="+runnerDir)
-	child.WaitDelay = 3 * time.Second
-	output, err := child.CombinedOutput()
+	output, err := runCrashHelper(t, "TestMCPConnectorSelectionAcknowledgementChild", selectionAckHome+"="+home, selectionAckRunner+"="+runnerDir)
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("selection child did not exit at the receipt: %v\n%s", err, output)
 	}

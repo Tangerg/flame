@@ -13,7 +13,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	"github.com/Tangerg/scope/core/chat"
@@ -150,11 +149,7 @@ func TestSteerAcceptanceCrashHelper(t *testing.T) {
 func TestSteerAcceptanceSurvivesCommitBeforeResponseCrash(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
 	for _, phase := range []steerCrashStep{steerCommitCrash, steerColdQuery} {
-		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-		command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestSteerAcceptanceCrashHelper$")
-		command.Env = testsupport.CrashHelperEnvironment(t, "FLAME_TEST_STEER_CRASH="+string(phase))
-		output, err := command.CombinedOutput()
-		cancel()
+		output, err := runCrashHelper(t, "TestSteerAcceptanceCrashHelper", "FLAME_TEST_STEER_CRASH="+string(phase))
 		if phase == steerCommitCrash {
 			var exit *exec.ExitError
 			if !errors.As(err, &exit) || exit.ExitCode() != commandCrashExit {

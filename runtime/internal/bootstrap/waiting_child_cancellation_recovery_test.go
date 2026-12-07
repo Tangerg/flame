@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -211,11 +210,7 @@ func testReleasedChildCancellation(t *testing.T, cut string) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	path := filepath.Join(t.TempDir(), "released-child-cancellation.json")
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	child := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestWaitingChildCancellationRecoveryHelper$")
-	child.Env = testsupport.CrashHelperEnvironment(t, waitingChildCutEnv+"="+cut, waitingChildMarkerEnv+"="+path)
-	out, err := child.CombinedOutput()
+	out, err := runCrashHelper(t, "TestWaitingChildCancellationRecoveryHelper", waitingChildCutEnv+"="+cut, waitingChildMarkerEnv+"="+path)
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("cancellation did not release the parent: %v\n%s", err, out)
 	}
@@ -262,11 +257,7 @@ func testWaitingChildCancellationRecovery(t *testing.T, cut string) {
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	path := filepath.Join(t.TempDir(), "waiting-child-cancellation.json")
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	child := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestWaitingChildCancellationRecoveryHelper$")
-	child.Env = testsupport.CrashHelperEnvironment(t, waitingChildCutEnv+"="+cut, waitingChildMarkerEnv+"="+path)
-	out, err := child.CombinedOutput()
+	out, err := runCrashHelper(t, "TestWaitingChildCancellationRecoveryHelper", waitingChildCutEnv+"="+cut, waitingChildMarkerEnv+"="+path)
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("cancellation did not reach the %s cut: %v\n%s", cut, err, out)
 	}

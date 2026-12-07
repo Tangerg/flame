@@ -359,7 +359,7 @@ func runCancellationFixture(t *testing.T) bool {
 	if os.Getenv(fixture) == t.Name() {
 		return true
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer cancel()
 	child := exec.CommandContext(ctx, os.Args[0], "-test.run=^"+regexp.QuoteMeta(t.Name())+"$", "-test.v")
 	child.Env = append(os.Environ(), fixture+"="+t.Name())

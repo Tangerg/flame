@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -90,10 +89,7 @@ func TestCrashDuringExternalAuthorizationRestoresUnconfirmedReceipt(t *testing.T
 		}
 	}))
 	defer func() { close(release); remote.Close() }()
-	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestExternalAuthorizationCrashChild$", "-test.timeout=30s")
-	child.Env = testsupport.CrashHelperEnvironment(t, externalAuthorizationCrashHome+"="+data, externalAuthorizationCrashEndpoint+"="+remote.URL, externalAuthorizationCrashRunner+"="+runnerDir)
-	child.WaitDelay = 3 * time.Second
-	log, err := child.CombinedOutput()
+	log, err := runCrashHelper(t, "TestExternalAuthorizationCrashChild", externalAuthorizationCrashHome+"="+data, externalAuthorizationCrashEndpoint+"="+remote.URL, externalAuthorizationCrashRunner+"="+runnerDir)
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("child did not stop after durable admission: %v: %s", err, log)

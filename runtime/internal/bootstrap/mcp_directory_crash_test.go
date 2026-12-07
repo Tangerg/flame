@@ -7,7 +7,6 @@ import (
 	"os/exec"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -53,11 +52,8 @@ func TestMCPDirectoryRecoversTheOriginalDirectoryReceiptAfterAbruptExit(t *testi
 	runnerDir := disttest.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	remote := poMCPRemote(t, "record")
-	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestExternalDirectoryCrashChild$", "-test.timeout=30s")
-	child.Env = testsupport.CrashHelperEnvironment(t, directoryCrashHome+"="+home,
+	output, err := runCrashHelper(t, "TestExternalDirectoryCrashChild", directoryCrashHome+"="+home,
 		directoryCrashRunner+"="+runnerDir, directoryCrashEndpoint+"="+remote)
-	child.WaitDelay = 3 * time.Second
-	output, err := child.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("child did not stop after connector acceptance: %v\n%s", err, output)
 	}

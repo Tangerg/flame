@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
-	"time"
 )
 
 func TestDataDirectoryLeaseProcess(t *testing.T) {
@@ -35,7 +34,7 @@ func TestDataDirectoryLeaseExcludesOtherProcessesUntilOwnerExit(t *testing.T) {
 	if err := os.Symlink(path, alias); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), lifecycleWaitBudget(t))
 	defer cancel()
 	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestDataDirectoryLeaseProcess$")
 	command.Env = append(os.Environ(), "FLAME_TEST_DIRECTORY_LEASE="+path)

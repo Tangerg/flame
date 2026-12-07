@@ -11,12 +11,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
@@ -93,20 +91,12 @@ func TestWaitingChildCancellationReceiptCrashHelper(t *testing.T) {
 		t.Fatalf("expected at least one waiting sibling: %+v, %v", pending, err)
 	}
 	canceledRunID := pending.Data[0].Interrupts[0].RunID
-	watching, stopWatching := context.WithTimeout(ctx, lifecycleWaitBudget(t))
-	defer stopWatching()
-	_, changes, err := api.SubscribeRuntime(watching, protocol.RuntimeSubscribeRequest{
-		Topics: []protocol.RuntimeTopic{protocol.TopicInterruptsChanged},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
 	endpoint, err := delivery.NewEndpoint(api, delivery.EndpointConfig{
 		Lifetime: t.Context(),
 		IdempotencyStore: waitingChildReceiptCrashStore{
 			ReplayStore: stores.Idempotency, path: path,
 			awaitSurvivor: func() protocol.Interrupt {
-				return awaitSurvivingSibling(t, watching, api, opening.RunID, canceledRunID, changes)
+				return awaitSurvivingSibling(t, ctx, api, opening.RunID, canceledRunID)
 			},
 		},
 		ValidateStorage: stores.ValidateDirectory,
@@ -126,8 +116,16 @@ func TestWaitingChildCancellationReceiptCrashHelper(t *testing.T) {
 	t.Fatalf("waiting child cancellation did not reach its receipt cut: %v (%v)", result.Failure, errors.Unwrap(result.Failure))
 }
 
-func awaitSurvivingSibling(t *testing.T, ctx context.Context, api *delivery.Handler, rootRunID, canceledRunID string, changes iter.Seq2[protocol.RuntimeEvent, error]) protocol.Interrupt {
+func awaitSurvivingSibling(t *testing.T, ctx context.Context, api *delivery.Handler, rootRunID, canceledRunID string) protocol.Interrupt {
 	t.Helper()
+	ctx, cancel := context.WithTimeout(ctx, lifecycleWaitBudget(t))
+	defer cancel()
+	_, changes, err := api.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{
+		Topics: []protocol.RuntimeTopic{protocol.TopicInterruptsChanged},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	next, stop := iter.Pull2(changes)
 	defer stop()
 	for {
@@ -143,7 +141,7 @@ func awaitSurvivingSibling(t *testing.T, ctx context.Context, api *delivery.Hand
 		}
 		_, err, ok := next()
 		if err != nil || !ok {
-			t.Fatalf("the surviving sibling did not commit its question before the receipt cut: %+v, %v, %v", pending, err, ctx.Err())
+			t.Fatalf("the surviving sibling did not commit its question after cancellation: %+v, %v, %v", pending, err, ctx.Err())
 		}
 	}
 }
@@ -151,11 +149,7 @@ func awaitSurvivingSibling(t *testing.T, ctx context.Context, api *delivery.Hand
 func TestWaitingChildCancellationRecoversOriginalAcknowledgement(t *testing.T) {
 	t.Setenv("FLAME_HOME", t.TempDir())
 	path := filepath.Join(t.TempDir(), "original-child-cancel-outcome.json")
-	crashCtx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	child := exec.CommandContext(crashCtx, os.Args[0], "-test.run=^TestWaitingChildCancellationReceiptCrashHelper$")
-	child.Env = testsupport.CrashHelperEnvironment(t, waitingChildReceiptEnv+"="+path)
-	output, err := child.CombinedOutput()
+	output, err := runCrashHelper(t, "TestWaitingChildCancellationReceiptCrashHelper", waitingChildReceiptEnv+"="+path)
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("waiting child cancellation did not reach its receipt cut: %v\n%s", err, output)
 	}

@@ -151,7 +151,10 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 	if before := activity(); before.Admitted != 1 || len(before.Recent) != 1 || before.Recent[0].RunID != accepted.RunID {
 		t.Fatalf("the dropped opening did not leave one original admission: %+v", before)
 	}
-	waitForIssueRun(t, r, accepted.RunID)
+	finished := waitForProtocolRunTerminal(t, t.Context(), r.api, accepted.RunID)
+	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
+		t.Fatalf("the original accepted Run did not complete: %+v", finished)
+	}
 	if pending := wait("41", "queued"); pending.RunId != nil {
 		t.Fatal("the fixture did not withhold the private acceptance before restart")
 	}
@@ -313,24 +316,6 @@ func rotateIssueCredential(r *poMCPRuntime, installation *protocol.PluginInstall
 		InstallationID: installation.ID, Digest: installation.Selected.Digest,
 		ValueChanges: map[string]protocol.PluginValueChange{"token": {Type: protocol.PluginValueSet, Value: new(githubRotatedIssueToken)}},
 	}, "rotate-issue-credential")
-}
-
-func waitForIssueRun(t *testing.T, r *poMCPRuntime, id string) {
-	t.Helper()
-	deadline := time.Now().Add(20 * time.Second)
-	for {
-		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: id}, "").(*protocol.RunRef)
-		if run.Status == protocol.RunStatusFinished {
-			if run.Outcome == nil || run.Outcome.Type != runoutcome.Completed {
-				t.Fatalf("the original accepted Run did not complete: %+v", run.Outcome)
-			}
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the original accepted Run did not finish: %+v", run)
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
 }
 
 func decodeIssueDelivery[T any](t *testing.T, response *protocol.CallPluginResponse) T {

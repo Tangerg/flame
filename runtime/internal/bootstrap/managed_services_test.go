@@ -163,17 +163,7 @@ func TestScheduleManualCommandReplaysAcceptedRunAcrossDisableAndRestart(t *testi
 	request := scheduleRunRequest(r, saved.Id)
 	accepted := readScheduleRun(r, request, "manual")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-schedules")
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		current := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: accepted.RunId}, "").(*protocol.RunRef)
-		if current.Status == protocol.RunStatusFinished {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("accepted Run did not survive backend withdrawal: %+v", current)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitForProtocolRunTerminal(t, t.Context(), r.api, accepted.RunId)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "reenable-schedules")
 	r.poMCPTools(server, ready)
 	replay := readScheduleRun(r, request, "manual")
@@ -430,17 +420,7 @@ func TestScheduleRunNowReplyLossRetainsAcceptanceAfterRestartAndSessionDeletion(
 		t.Fatalf("manual acceptance did not commit before response loss: %v", err)
 	}
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
-	deadline := time.Now().Add(lifecycleWaitBudget(t))
-	for {
-		current := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: accepted.RunId}, "").(*protocol.RunRef)
-		if current.Status == protocol.RunStatusFinished {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("accepted Run did not survive withdrawal: %+v", current)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	waitForProtocolRunTerminal(t, t.Context(), r.api, accepted.RunId)
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.must(delivery.SessionsDelete, protocol.DeleteSessionRequest{SessionID: accepted.SessionId}, "delete-accepted")
 	r = reopenPluginRuntime(t, r, &cfg)

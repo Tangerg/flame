@@ -285,11 +285,8 @@ func crashMCPAuthorization(t *testing.T, childTest string) (home, runnerDir stri
 	home, runnerDir = disttest.TempDirectory(t), disttest.TempDirectory(t)
 	testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
 	remote := poMCPRemote(t, "record")
-	child := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^"+childTest+"$", "-test.timeout=35s")
-	child.Env = testsupport.CrashHelperEnvironment(t, authorizationAckCrashHome+"="+home,
+	output, err := runCrashHelper(t, childTest, authorizationAckCrashHome+"="+home,
 		authorizationAckCrashRunner+"="+runnerDir, authorizationAckCrashRemote+"="+remote)
-	child.WaitDelay = 3 * time.Second
-	output, err := child.CombinedOutput()
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("authorization child did not exit at its failure point: %v\n%s", err, output)
 	}

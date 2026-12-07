@@ -6,14 +6,12 @@ import (
 	"os"
 	"os/exec"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -137,11 +135,7 @@ func TestEmbeddingRoleAndItsReceiptSurviveAbruptProcessExit(t *testing.T) {
 		t.Run(string(phase), func(t *testing.T) {
 			home := disttest.TempDirectory(t)
 			t.Setenv("FLAME_HOME", home)
-			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-			defer cancel()
-			command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestEmbeddingRoleCrashHelper$")
-			command.Env = testsupport.CrashHelperEnvironment(t, embeddingRoleCrashVariable+"="+string(phase))
-			output, err := command.CombinedOutput()
+			output, err := runCrashHelper(t, "TestEmbeddingRoleCrashHelper", embeddingRoleCrashVariable+"="+string(phase))
 			if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 				t.Fatalf("abrupt exit: %v\n%s", err, output)
 			}

@@ -1,7 +1,6 @@
 package bootstrap
 
 import (
-	"context"
 	"database/sql/driver"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
@@ -10,10 +9,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	modernsqlite "modernc.org/sqlite"
 )
@@ -146,11 +143,7 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 	if err := os.WriteFile(path, input, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	crashCtx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	child := exec.CommandContext(crashCtx, os.Args[0], "-test.run=^TestSessionMutationAcknowledgementCrashHelper$")
-	child.Env = testsupport.CrashHelperEnvironment(t, "FLAME_TEST_SESSION_MUTATION_ACK_CUT="+cut, "FLAME_TEST_SESSION_MUTATION_ACK_INPUT="+path)
-	output, err := child.CombinedOutput()
+	output, err := runCrashHelper(t, "TestSessionMutationAcknowledgementCrashHelper", "FLAME_TEST_SESSION_MUTATION_ACK_CUT="+cut, "FLAME_TEST_SESSION_MUTATION_ACK_INPUT="+path)
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("session mutation did not reach the receipt cut: %v\n%s", err, output)
 	}

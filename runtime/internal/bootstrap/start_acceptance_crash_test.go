@@ -8,13 +8,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -89,11 +87,7 @@ func TestStartAcceptanceSurvivesCommitBeforeResponseCrash(t *testing.T) {
 	t.Setenv("FLAME_HOME", home)
 	invoke := func(phase string) error {
 		t.Helper()
-		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-		defer cancel()
-		command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestStartAcceptanceCrashHelper$")
-		command.Env = testsupport.CrashHelperEnvironment(t, "FLAME_TEST_START_CRASH="+phase)
-		output, err := command.CombinedOutput()
+		output, err := runCrashHelper(t, "TestStartAcceptanceCrashHelper", "FLAME_TEST_START_CRASH="+phase)
 		if phase == "query" && err != nil {
 			t.Fatalf("fresh Runtime query: %v\n%s", err, output)
 		}

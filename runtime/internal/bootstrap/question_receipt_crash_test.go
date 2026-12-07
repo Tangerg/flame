@@ -10,11 +10,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
-	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
 	"github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -162,11 +160,7 @@ func TestParallelQuestionsSurvivePartialAndCompleteAnswerDeliveryCrash(t *testin
 		t.Run(strconv.Itoa(count), func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("FLAME_HOME", home)
-			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-			defer cancel()
-			command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestAcceptedQuestionReceiptCrashHelper$")
-			command.Env = testsupport.CrashHelperEnvironment(t, "FLAME_TEST_ACCEPTED_QUESTION_RECEIPTS="+strconv.Itoa(count))
-			output, err := command.CombinedOutput()
+			output, err := runCrashHelper(t, "TestAcceptedQuestionReceiptCrashHelper", "FLAME_TEST_ACCEPTED_QUESTION_RECEIPTS="+strconv.Itoa(count))
 			var exit *exec.ExitError
 			if !errors.As(err, &exit) || exit.ExitCode() != commandCrashExit {
 				t.Fatalf("question receipt crash = %v\n%s", err, output)

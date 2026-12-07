@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -103,17 +102,15 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			home, runnerDir := disttest.TempDirectory(t), disttest.TempDirectory(t)
 			testsupport.StartRecoveryRunner(t, testsupport.CurrentDistribution(t), runnerDir)
-			command := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestSkillReviewCrashChild$", "-test.timeout=35s")
-			command.Env = testsupport.CrashHelperEnvironment(t, skillReviewCrashHome+"="+home,
-				skillReviewCrashRunner+"="+runnerDir, skillReviewCrashMethod+"="+test.method.String())
+			env := []string{skillReviewCrashHome + "=" + home,
+				skillReviewCrashRunner + "=" + runnerDir, skillReviewCrashMethod + "=" + test.method.String()}
 			if test.conflict {
-				command.Env = append(command.Env, skillReviewConflict+"=1")
+				env = append(env, skillReviewConflict+"=1")
 			}
 			if test.beforeConfirmation {
-				command.Env = append(command.Env, skillReviewConfirmCut+"=1")
+				env = append(env, skillReviewConfirmCut+"=1")
 			}
-			command.WaitDelay = 3 * time.Second
-			output, err := command.CombinedOutput()
+			output, err := runCrashHelper(t, "TestSkillReviewCrashChild", env...)
 			if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 				t.Fatalf("review process did not stop before its acknowledgement: %v\n%s", err, output)
 			}

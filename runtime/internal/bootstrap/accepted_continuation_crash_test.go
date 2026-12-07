@@ -11,7 +11,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
@@ -336,12 +335,8 @@ func acceptedCrashStores(t *testing.T, phase acceptedCrashPoint, environment ...
 	t.Helper()
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	command := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestAcceptedContinuationCrashHelper$")
-	command.Env = testsupport.CrashHelperEnvironment(t, "FLAME_TEST_ACCEPTED_CRASH="+string(phase))
-	command.Env = append(command.Env, environment...)
-	output, err := command.CombinedOutput()
+	env := append([]string{"FLAME_TEST_ACCEPTED_CRASH=" + string(phase)}, environment...)
+	output, err := runCrashHelper(t, "TestAcceptedContinuationCrashHelper", env...)
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("crash: %v\n%s", err, output)

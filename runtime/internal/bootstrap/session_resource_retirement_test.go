@@ -418,9 +418,7 @@ func TestCommittedResourceRetirementCrashRecovery(t *testing.T) {
 	for _, cut := range []string{"commit", "checkpoints", "sandbox", "completion"} {
 		t.Run(cut, func(t *testing.T) {
 			root := t.TempDir()
-			child := exec.Command(os.Args[0], "-test.run=^TestCommittedResourceRetirementCrashRecovery$", "-test.count=1")
-			child.Env = append(os.Environ(), "FLAME_RETIREMENT_CRASH_CUT="+cut, "FLAME_RETIREMENT_CRASH_ROOT="+root)
-			output, err := child.CombinedOutput()
+			output, err := runCrashHelper(t, "TestCommittedResourceRetirementCrashRecovery", "FLAME_RETIREMENT_CRASH_CUT="+cut, "FLAME_RETIREMENT_CRASH_ROOT="+root)
 			var exited *exec.ExitError
 			if errors.As(err, &exited) && exited.ExitCode() == 78 {
 				t.Skip("host has no sandbox backend")

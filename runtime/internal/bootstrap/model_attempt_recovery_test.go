@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
@@ -111,11 +110,7 @@ func crashModelAttempt(t *testing.T, point modelCrashPoint) (string, runs.OpenMo
 	home := t.TempDir()
 	t.Setenv("FLAME_HOME", home)
 	cutPath := filepath.Join(t.TempDir(), "session")
-	crashCtx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
-	defer cancel()
-	child := exec.CommandContext(crashCtx, os.Args[0], "-test.run=^TestOpenModelAttemptCrashHelper$")
-	child.Env = testsupport.CrashHelperEnvironment(t, modelAttemptCrashPathEnv+"="+cutPath, modelAttemptCrashPointEnv+"="+string(point))
-	out, err := child.CombinedOutput()
+	out, err := runCrashHelper(t, "TestOpenModelAttemptCrashHelper", modelAttemptCrashPathEnv+"="+cutPath, modelAttemptCrashPointEnv+"="+string(point))
 	if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != commandCrashExit {
 		t.Fatalf("the model did not reach the intended hard exit: %v\n%s", err, out)
 	}

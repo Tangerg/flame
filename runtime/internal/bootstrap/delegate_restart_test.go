@@ -184,24 +184,26 @@ func testProtocolSiblingRestart(t *testing.T, delegateCalls []chat.ToolCall, can
 	}
 }
 
-func waitForProtocolRunTerminal(t *testing.T, ctx context.Context, api *delivery.Handler, runID string) {
+func waitForProtocolRunTerminal(t *testing.T, ctx context.Context, api *delivery.Handler, runID string) *protocol.RunRef {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, lifecycleWaitBudget(t))
 	defer cancel()
-	ticker := time.NewTicker(10 * time.Millisecond)
-	defer ticker.Stop()
+	_, changes, err := api.SubscribeRuntime(ctx, protocol.RuntimeSubscribeRequest{Topics: []protocol.RuntimeTopic{protocol.TopicRunsChanged}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, stop := iter.Pull2(changes)
+	defer stop()
 	for {
 		value, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: runID})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if value.Status == protocol.RunStatusFinished {
-			return
+			return value
 		}
-		select {
-		case <-ticker.C:
-		case <-ctx.Done():
-			t.Fatal("continued Run did not reach its terminal state")
+		if _, err, ok := next(); !ok || err != nil {
+			t.Fatalf("Run %s did not finish before observation ended: %v (last status %s)", runID, err, value.Status)
 		}
 	}
 }
@@ -388,30 +390,11 @@ func TestProtocolCancelsOneWaitingSiblingAndAnswersTheOther(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	var survivorRunID, survivorItemID string
-	deadline := time.Now().Add(lifecycleWaitBudget(t))
-	for survivorRunID == "" {
-		released, listErr := api.ListInterrupts(ctx, protocol.ListInterruptsRequest{RootRunID: started.RunID})
-		if listErr != nil {
-			t.Fatal(listErr)
-		}
-		if len(released.Data) == 1 && len(released.Data[0].Interrupts) == 1 {
-			survivorRunID = released.Data[0].Interrupts[0].RunID
-			survivorItemID = released.Data[0].Interrupts[0].ItemID
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("frozen sibling was not released into its own barrier: %+v", released)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	if survivorRunID == canceledRunID {
-		t.Fatalf("canceled sibling %s raised another question", canceledRunID)
-	}
+	survivor := awaitSurvivingSibling(t, ctx, api, started.RunID, canceledRunID)
 	_, resumed, err := api.ResumeRun(ctx, protocol.ResumeRunRequest{
 		RunID: started.RunID,
 		Responses: []protocol.InterruptResponse{{
-			ItemID:   survivorItemID,
+			ItemID:   survivor.ItemID,
 			Response: protocol.InterruptResponseValue{Type: protocol.InterruptResponseAnswer, Answers: [][]string{{"Yes"}}},
 		}},
 	})
