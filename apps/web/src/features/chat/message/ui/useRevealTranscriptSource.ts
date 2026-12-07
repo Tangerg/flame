@@ -4,7 +4,12 @@ import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useT } from "@/lib/i18n/index";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
-import { revealTranscriptSource, transcriptSourceMessageId } from "./revealTranscriptTarget";
+import {
+  revealTranscriptRunResult,
+  revealTranscriptSource,
+  transcriptRunResultMessageId,
+  transcriptSourceMessageId,
+} from "./revealTranscriptTarget";
 
 interface EarlierHistory {
   cursor: string | null;
@@ -27,10 +32,13 @@ export function useRevealTranscriptSource({
   const t = useT();
   const { messages } = useNotifications();
   const [reveal, setReveal] = useTranscriptReveal();
-  const request = reveal?.kind === "quote" && reveal.source.childRunId === childRunId
-    ? reveal
-    : undefined;
-  const messageId = request && transcriptSourceMessageId(rows, request.source);
+  const quote =
+    reveal?.kind === "quote" && reveal.source.childRunId === childRunId ? reveal : undefined;
+  const result = reveal?.kind === "runResult" && childRunId === undefined ? reveal : undefined;
+  const request = quote ?? result;
+  const messageId = quote
+    ? transcriptSourceMessageId(rows, quote.source)
+    : result && transcriptRunResultMessageId(rows, result.runId);
   const cursor = history?.cursor;
   const status = history?.status;
   const load = history?.load;
@@ -45,16 +53,33 @@ export function useRevealTranscriptSource({
     const settle = (shown: boolean) => {
       if (attempt.signal.aborted) return;
       setReveal((current) => (current === request ? null : current));
-      if (!shown) messages.notify("info", t("reference.sourceUnavailable"));
+      if (!shown)
+        messages.notify(
+          "info",
+          t(result ? "agent.runOutcome.sourceUnavailable" : "reference.sourceUnavailable"),
+        );
     };
-    if (messageId)
-      void revealTranscriptSource(list, messageId, request.source, attempt.signal).then(
-        settle,
-        () => settle(false),
-      );
-    else settle(false);
+    if (messageId) {
+      const shown = quote
+        ? revealTranscriptSource(list, messageId, quote.source, attempt.signal)
+        : revealTranscriptRunResult(list, messageId, attempt.signal);
+      void shown.then(settle, () => settle(false));
+    } else settle(false);
     return () => attempt.abort();
-  }, [visible, request, setReveal, list, messageId, cursor, status, load, messages, t]);
+  }, [
+    visible,
+    request,
+    quote,
+    result,
+    setReveal,
+    list,
+    messageId,
+    cursor,
+    status,
+    load,
+    messages,
+    t,
+  ]);
 
-  return request?.source.kind === "tool" && messageId ? request.source.itemId : undefined;
+  return quote?.source.kind === "tool" && messageId ? quote.source.itemId : undefined;
 }

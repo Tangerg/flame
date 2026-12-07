@@ -19,6 +19,7 @@ export {
   useWorkIndexActions,
   type WorkIndexActions,
 } from "@/features/navigation/application/workIndexActions";
+export { useWorkAttention } from "@/features/navigation/application/workAttention";
 export { useWorkIndex } from "@/features/navigation/application/useWorkIndex";
 export type {
   WorkGroup,

@@ -118,6 +118,7 @@
   "projects.home.instructions": "指令",
   "projects.home.instructionsDescription": "本项目的会话在准备后续模型请求时会读取这些说明。",
   "projects.home.save": "保存",
+  "projects.home.recentResults": "最近结果",
   "projects.home.sessions": "会话",
   "projects.home.noSessions": "还没有会话。",
   "session.action.moveToProject": "移到项目…",

@@ -18,6 +18,7 @@ export {
   useAgentSessions,
   useAgentSessionSummary,
   type AgentSessionSummary,
+  type AgentSessionRootOutcome,
   type AgentSessionChildFailure,
 } from "@/features/agent/application/session/sessionQueries";
 export {

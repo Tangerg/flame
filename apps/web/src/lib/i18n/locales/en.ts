@@ -126,6 +126,7 @@ export const en = {
   "projects.home.instructions": "Instructions",
   "projects.home.instructionsDescription": "Sessions in this project use these instructions when preparing future model requests.",
   "projects.home.save": "Save",
+  "projects.home.recentResults": "Recent results",
   "projects.home.sessions": "Sessions",
   "projects.home.noSessions": "No sessions yet.",
   "session.action.moveToProject": "Move to project…",

@@ -970,9 +970,12 @@ narrative line is what replaced it.
 
 ### Select values, run actions, and read records
 
-Project Home puts the session list below its heading and keeps New session
-visible. Installed views share the Project tools menu. Manage project opens
-the instructions editor and holds the rename and archival actions.
+Project Home puts pending requests, active sessions, and recent results on one
+reading edge below the project name. Pending rows open the exact request or
+deliverable. A result row opens the latest completed run for that session and
+reveals its reply or tool result. Installed Project tools link to their own
+views. New session stays beside the project name, and Manage project holds the
+instructions editor, rename, and archival actions.
 
 Use Select for a field value. Use ActionMenu for commands on the current object.
 Theme and font settings use a radio menu so each value can show its own swatch or

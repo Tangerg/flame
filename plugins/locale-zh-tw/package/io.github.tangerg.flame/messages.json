@@ -118,6 +118,7 @@
   "projects.home.instructions": "指令",
   "projects.home.instructionsDescription": "此專案的工作階段在準備後續模型請求時會讀取這些說明。",
   "projects.home.save": "儲存",
+  "projects.home.recentResults": "近期結果",
   "projects.home.sessions": "工作階段",
   "projects.home.noSessions": "還沒有工作階段。",
   "session.action.moveToProject": "移至專案…",

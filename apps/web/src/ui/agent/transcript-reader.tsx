@@ -24,7 +24,7 @@ type TranscriptReveal = { sessionId: string } & (
       itemId: string;
       childRunId: string | null;
     }
-  | { kind: "runOutcome"; runId: string }
+  | { kind: "runOutcome" | "runResult"; runId: string }
   | { kind: "childFailure"; runId: string }
   | { kind: "quote"; source: TranscriptSource }
 );

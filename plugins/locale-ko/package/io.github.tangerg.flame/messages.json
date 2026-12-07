@@ -118,6 +118,7 @@
   "projects.home.instructions": "지침",
   "projects.home.instructionsDescription": "이 프로젝트의 세션에서는 이후 모델 요청을 준비할 때 이 지침을 사용합니다.",
   "projects.home.save": "저장",
+  "projects.home.recentResults": "최근 결과",
   "projects.home.sessions": "세션",
   "projects.home.noSessions": "아직 세션이 없습니다.",
   "session.action.moveToProject": "프로젝트로 이동…",

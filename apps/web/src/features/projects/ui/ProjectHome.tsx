@@ -5,34 +5,24 @@ import {
   DropdownMenu,
   HeadingLevel,
   Panel,
-  PanelSection,
   PanelTitle,
   TextEditorDialog,
-  vocab,
   SystemMessage,
 } from "@flame/ui";
 import { DataError, Icon } from "@/ui/index";
-import { AgentRow } from "@/ui/agent/index";
-import { labelText, useT } from "@/lib/i18n/index";
-import { useWorkspaceViews } from "@/features/workspace/public/views";
-import { formatRelative } from "@/lib/i18n/relativeTime";
+import { useT } from "@/lib/i18n/index";
 import { rpcErrorText } from "@/lib/rpcErrors";
-import { useAgent } from "@/features/agent/public/agent";
-import { sessionDisplayTitle, useAgentSessions } from "@/features/agent/public/session";
-import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
-import { selectWorkspaceChat } from "@/features/workspace/public/navigation";
 import { useProjectsAccess } from "@/features/projects/application/projectsContext";
 import { useProjectHomeTarget } from "@/features/projects/application/projectHome";
 import { useProjects, type ProjectSummary } from "@/features/projects/application/projectQueries";
 import { ProjectNameDialog } from "@/features/projects/ui/ProjectNameDialog";
-import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { ProjectOverview } from "@/features/projects/ui/ProjectOverview";
+import { space } from "@flame/ui/tokens.stylex";
 
 const styles = stylex.create({
   header: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.s3 },
   actions: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.s1 },
-  sessions: { display: "grid", gap: space.s0_5 },
-  stamp: { color: color.fgFaint, fontVariantNumeric: "tabular-nums" },
 });
 
 type ProjectEdit =
@@ -66,69 +56,17 @@ export function ProjectHome() {
   return <LoadedProjectHome key={project.id} project={project} />;
 }
 
-function ProjectSessions({
-  projectId,
-  onOpen,
-}: {
-  projectId: string;
-  onOpen: (sessionId: string) => void;
-}) {
-  const t = useT();
-  const sessions = useAgentSessions();
-  const members = (sessions.data ?? [])
-    .filter((session) => session.projectId === projectId)
-    .sort((a, b) => (a.time === b.time ? 0 : a.time < b.time ? 1 : -1));
-  if (members.length === 0) {
-    if (sessions.isError) {
-      return (
-        <DataError
-          failure={sessions.error}
-          size="compact"
-          onRetry={() => void sessions.refetch()}
-        />
-      );
-    }
-    if (sessions.isPending || sessions.isFetching) {
-      return <p role="status">{t("common.loading")}</p>;
-    }
-    return <p {...stylex.props(vocab.muted, typeStep.uiSm)}>{t("projects.home.noSessions")}</p>;
-  }
-  return (
-    <div {...stylex.props(styles.sessions)}>
-      {members.map((session) => (
-        <AgentRow
-          key={session.id}
-          icon="chat"
-          onClick={() => onOpen(session.id)}
-          trailing={
-            <span {...stylex.props(styles.stamp, typeStep.uiXs)}>
-              {formatRelative(session.time)}
-            </span>
-          }
-        >
-          {sessionDisplayTitle(t, session.title)}
-        </AgentRow>
-      ))}
-    </div>
-  );
-}
-
 function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const t = useT();
   const access = useProjectsAccess();
-  const agent = useAgent();
-  const workspace = useWorkspace();
-  const projectViews = useWorkspaceViews().filter((view) => view.projectView);
   const actions = useWorkIndexActions();
   const [edit, setEdit] = useState<ProjectEdit | null>(null);
   const [pending, setPending] = useState<ProjectAction | null>(null);
-  const toolsTrigger = useRef<HTMLButtonElement>(null);
   const manageTrigger = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState<{ action: ProjectAction; message: string } | null>(null);
   const instructions = edit?.kind === "instructions" ? edit : null;
   const dirty =
     instructions !== null && instructions.text.trim() !== instructions.project.instructions.trim();
-  const toolsLabel = t("projects.home.tools");
   const manageLabel = t("projects.home.manage");
   const saveLabel = t("projects.home.save");
 
@@ -153,11 +91,6 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
       setEdit((current) => (current === instructions ? null : current));
     });
   };
-  const open = (sessionId: string) => {
-    agent.selectAgentSession(sessionId);
-    selectWorkspaceChat(workspace);
-  };
-
   return (
     <HeadingLevel value={1}>
       <Panel
@@ -176,32 +109,6 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
               >
                 {t("projects.home.newSession")}
               </Button>
-              {projectViews.length > 0 && (
-                <DropdownMenu.Root>
-                  <DropdownMenu.Trigger
-                    ref={toolsTrigger}
-                    render={<Button variant="ghost" size="sm" />}
-                  >
-                    {toolsLabel}
-                    <Icon name="chevron-down" size="xs" />
-                  </DropdownMenu.Trigger>
-                  <DropdownMenu.Content align="end" sideOffset={4} aria-label={toolsLabel}>
-                    {projectViews.map((view) => (
-                      <DropdownMenu.Item
-                        key={view.id}
-                        onClick={() =>
-                          workspace.navigation.openView(view.id, {
-                            origin: toolsTrigger.current ?? undefined,
-                            target: project.id,
-                          })
-                        }
-                      >
-                        {labelText(view.title)}
-                      </DropdownMenu.Item>
-                    ))}
-                  </DropdownMenu.Content>
-                </DropdownMenu.Root>
-              )}
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger
                   ref={manageTrigger}
@@ -247,9 +154,7 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
         {error?.action === "archival" && (
           <SystemMessage variant="error">{error.message}</SystemMessage>
         )}
-        <PanelSection title={t("projects.home.sessions")}>
-          <ProjectSessions projectId={project.id} onOpen={open} />
-        </PanelSection>
+        <ProjectOverview projectId={project.id} />
       </Panel>
       {edit?.kind === "name" && (
         <ProjectNameDialog

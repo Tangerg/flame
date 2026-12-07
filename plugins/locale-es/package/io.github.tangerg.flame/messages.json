@@ -118,6 +118,7 @@
   "projects.home.instructions": "Instrucciones",
   "projects.home.instructionsDescription": "Las sesiones de este proyecto usan estas instrucciones al preparar futuras solicitudes al modelo.",
   "projects.home.save": "Guardar",
+  "projects.home.recentResults": "Resultados recientes",
   "projects.home.sessions": "Sesiones",
   "projects.home.noSessions": "Aún no hay sesiones.",
   "session.action.moveToProject": "Mover a un proyecto…",

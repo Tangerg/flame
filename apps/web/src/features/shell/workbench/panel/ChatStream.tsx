@@ -205,7 +205,10 @@ export function ChatStream() {
   }, [visible, atEnd, root, sessionId, rows, markRunOutcomeRead]);
 
   useEffect(() => {
-    if (!visible || !reveal || !setReveal || reveal.kind === "childFailure" || reveal.kind === "quote") return;
+    if (
+      !visible || !reveal || !setReveal ||
+      (reveal.kind !== "interrupt" && reveal.kind !== "runOutcome")
+    ) return;
     if (reveal.kind === "interrupt" && !interruptMessageId) return;
     const isCurrentOutcome =
       reveal.kind === "runOutcome" && root.runId === reveal.runId && root.status === "finished";

@@ -47,6 +47,28 @@ export function revealTranscriptRunOutcome(
   );
 }
 
+export function transcriptRunResultMessageId(rows: readonly TranscriptRow[], runId: string) {
+  return rows.findLast(
+    ({ message }) =>
+      message.runId === runId &&
+      message.role === "assistant" &&
+      message.blocks.some((block) => block.kind === "text" || block.kind === "tool"),
+  )?.message.id;
+}
+
+export function revealTranscriptRunResult(
+  list: ReadingListHandle,
+  messageId: string,
+  signal: AbortSignal,
+) {
+  return revealTranscriptTarget(
+    list,
+    messageId,
+    `[data-transcript-message-id="${CSS.escape(messageId)}"]`,
+    signal,
+  );
+}
+
 export function transcriptSourceMessageId(
   rows: readonly TranscriptRow[],
   { kind, itemId }: TranscriptSource,
@@ -66,9 +88,10 @@ export function revealTranscriptSource(
   signal: AbortSignal,
 ) {
   const id = CSS.escape(source.itemId);
-  const selector = source.kind === "tool"
-    ? `[${TRANSCRIPT_TOOL_ITEM}="${id}"] [data-slot="agent-activity-trigger"]`
-    : `[${TRANSCRIPT_MESSAGE_ITEM}="${id}"]`;
+  const selector =
+    source.kind === "tool"
+      ? `[${TRANSCRIPT_TOOL_ITEM}="${id}"] [data-slot="agent-activity-trigger"]`
+      : `[${TRANSCRIPT_MESSAGE_ITEM}="${id}"]`;
   return revealTranscriptTarget(
     list,
     messageId,

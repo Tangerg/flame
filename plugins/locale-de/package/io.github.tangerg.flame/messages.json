@@ -118,6 +118,7 @@
   "projects.home.instructions": "Anweisungen",
   "projects.home.instructionsDescription": "Sitzungen in diesem Projekt verwenden diese Anweisungen beim Vorbereiten künftiger Modellanfragen.",
   "projects.home.save": "Speichern",
+  "projects.home.recentResults": "Neueste Ergebnisse",
   "projects.home.sessions": "Sitzungen",
   "projects.home.noSessions": "Noch keine Sitzungen.",
   "session.action.moveToProject": "In Projekt verschieben…",

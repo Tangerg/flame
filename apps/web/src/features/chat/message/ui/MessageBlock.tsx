@@ -370,6 +370,7 @@ function MessageBlockInner({
     <div
       ref={columnRef}
       tabIndex={-1}
+      data-transcript-message-id={msg.id}
       {...transcriptSourceScope(sessionId, ctx.childRunId)}
       {...focusReclaim}
       {...stylex.props(
