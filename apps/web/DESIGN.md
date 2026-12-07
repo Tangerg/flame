@@ -557,6 +557,9 @@ Selecting a panel dismisses the picker and focuses the destination.
 Dismissing the picker without a selection returns focus to its trigger.
 Moving a full workspace view beside the conversation uses this same inspection
 and return contract.
+Adding a reference from a full-width material brings back the Composer and
+keeps the original material in the Session's Dock. The Dock shows it beside
+the conversation when it fits and retains it for reopening when it does not.
 
 Prose uses one paragraph gap, unitless heading leading and a visible gap between
 every heading and its following content. Deeper heading levels retain the body

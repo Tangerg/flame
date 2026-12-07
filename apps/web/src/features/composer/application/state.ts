@@ -19,6 +19,7 @@ export interface ComposerSubmission {
 
 export type ComposerDraftRecovery = (input: InputBlock[]) => boolean;
 export type RequestDraftReplacementConfirmation = (replace: () => boolean) => void;
+export type ComposerFocusPresentation = (focus: () => void, source?: "reference") => void;
 
 export type ComposerPersistenceState =
   | { status: "saved" }
@@ -49,7 +50,7 @@ export interface ComposerStatePort {
   // Without an explicit target, capture only a selection still inside the editor.
   captureEditorFocusReturn(target?: HTMLElement): (() => boolean) | null;
   registerFocusTarget(element: HTMLElement | null): () => void;
-  registerFocusPresentation(present: (focus: () => void) => void): () => void;
+  registerFocusPresentation(present: ComposerFocusPresentation): () => void;
   useDraftKey(): string;
   initialContent(): DraftContent;
   registerEditor(editor: ComposerEditor): () => void;

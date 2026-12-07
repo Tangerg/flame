@@ -242,6 +242,7 @@ export function ChatPanel({ ref }: Props) {
     workspaceFullPaneViewId: fullPaneViewId,
     dockViewId: dock.activeViewId,
     workspaceDockVisible: dockVisible,
+    dockAvailable,
   });
   useLayoutEffect(
     () => registerComposerFocusPresentation(composerAccess, requestComposerFocus),

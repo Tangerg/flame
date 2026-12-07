@@ -61,10 +61,8 @@ function narrowDockView(
   dock: WorkspaceDock,
   dockOpen: boolean,
   dockFits: boolean | null,
-  inspection: WorkspaceInspection,
 ): string | null {
-  const reading = dock.reading || inspection?.viewId === dock.activeViewId;
-  return dockOpen && dockFits === false && reading ? dock.activeViewId : null;
+  return dockOpen && dockFits === false && dock.reading ? dock.activeViewId : null;
 }
 
 function dockTabValue(presentedViewId: string | null): string | null {
@@ -82,19 +80,17 @@ function dockPlacement({
   activeSessionId,
   dock,
   activeMainView,
-  inspection,
   dockFits,
 }: {
   activeSessionId: string;
   dock: WorkspaceDock;
   activeMainView: string | null;
-  inspection: WorkspaceInspection;
   dockFits: boolean | null;
 }) {
   const hasDockOwner = activeSessionId !== "";
   const showingCatalog = dock.activeViewId === WORKSPACE_DOCK_CATALOG;
   const dockOpen = hasDockOwner && dock.open && (showingCatalog || dock.tabs.length > 0);
-  const fullPaneViewId = activeMainView ?? narrowDockView(dock, dockOpen, dockFits, inspection);
+  const fullPaneViewId = activeMainView ?? narrowDockView(dock, dockOpen, dockFits);
   return {
     hasDockOwner,
     fullPaneViewId,
@@ -127,7 +123,6 @@ export function workspacePresentation({
     activeSessionId,
     dock,
     activeMainView: workspaceMainViewId,
-    inspection,
     dockFits,
   });
   const main = fullPaneViewId !== null;

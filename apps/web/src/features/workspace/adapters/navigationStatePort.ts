@@ -119,6 +119,16 @@ export function createWorkspaceNavigation(
     navigation.go(presentation === "hide-dock" ? { view: null, dock: null } : { view: null });
   }
 
+  function resumeChatFromMaterial(showDock: boolean): boolean {
+    const { session, view, dock } = navigation.get();
+    const reader = view ?? dock;
+    if (!session || !reader || !lookupExtensionByKey(WORKSPACE_VIEW, reader)?.dock) return false;
+    useContextDockStore.setState({ readingDockViewId: null });
+    useContextDockStore.getState().adoptDockLocation(reader);
+    navigation.go({ view: null, dock: showDock ? reader : null });
+    return true;
+  }
+
   function collapseDock(): void {
     const { inspection } = useContextDockStore.getState();
     const closingCatalog =
@@ -192,7 +202,8 @@ export function createWorkspaceNavigation(
       navigation.go({ view: id, dock: null, ...target });
       return;
     }
-    useContextDockStore.setState({ readingDockViewId: arrival === "reading" ? id : null });
+    const reading = arrival === "reading" || (arrival === "alone" && origin !== undefined);
+    useContextDockStore.setState({ readingDockViewId: reading ? id : null });
     useContextDockStore.getState().adoptDockLocation(id);
     navigation.go(arrival === "beside" ? { dock: id } : { view: null, dock: id, ...target });
   }
@@ -331,6 +342,7 @@ export function createWorkspaceNavigation(
     },
     closeCompactSidebar: () => setCompactSidebarOpen(false),
     selectChat,
+    resumeChatFromMaterial,
     openView,
     subscribeViewTarget: (id, listener) => {
       const current = shownTarget(id, navigation.get());

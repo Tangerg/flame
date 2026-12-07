@@ -3,6 +3,7 @@ import { type AgentSessions } from "@/features/agent/public/services";
 import { followRuntimeGeneration, type RuntimeStream } from "@/features/connection/public/services";
 import {
   type ComposerEditor,
+  type ComposerFocusPresentation,
   type ComposerStatePort,
   type RequestDraftReplacementConfirmation,
 } from "@/features/composer/application/state";
@@ -35,7 +36,7 @@ export function createComposer(
   let focusTarget: {
     element: HTMLElement | null;
   } | null = null;
-  let focusPresentation: { present: (focus: () => void) => void } | null = null;
+  let focusPresentation: { present: ComposerFocusPresentation } | null = null;
   const focus = () => {
     const target = focusTarget;
     if (!target?.element) return;
@@ -43,12 +44,12 @@ export function createComposer(
     element.focus();
     if (editor?.element === element) editor.focus();
   };
-  const presentFocus = (deliver: () => void) => {
+  const presentFocus: ComposerFocusPresentation = (deliver, source) => {
     const target = focusTarget;
     const focusOriginalTarget = () => {
       if (focusTarget === target) deliver();
     };
-    if (focusPresentation) focusPresentation.present(focusOriginalTarget);
+    if (focusPresentation) focusPresentation.present(focusOriginalTarget, source);
     else focusOriginalTarget();
   };
   // Draft transitions run once in the domain; a mounted editor then shows their result.
@@ -231,7 +232,7 @@ export function createComposer(
       return (reference) => {
         if (disposed || source !== inputScope) return false;
         useComposerStore.getState().addReference(reference);
-        presentFocus(() => focus());
+        presentFocus(focus, "reference");
         return true;
       };
     },

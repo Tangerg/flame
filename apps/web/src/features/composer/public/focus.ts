@@ -1,4 +1,5 @@
 import { type ComposerAccess } from "@/features/composer/public/composer";
+import { type ComposerFocusPresentation } from "@/features/composer/application/state";
 
 export function focusComposer(composerAccess: ComposerAccess): void {
   composerAccess.focus();
@@ -10,7 +11,7 @@ export function captureComposerFocus(composerAccess: ComposerAccess): () => void
 
 export function registerComposerFocusPresentation(
   composerAccess: ComposerAccess,
-  present: (focus: () => void) => void,
+  present: ComposerFocusPresentation,
 ): () => void {
   return composerAccess.registerFocusPresentation(present);
 }

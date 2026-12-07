@@ -64,6 +64,7 @@ export function useInspectionFocus({
   workspaceFullPaneViewId,
   dockViewId,
   workspaceDockVisible,
+  dockAvailable,
 }: {
   sessionId: string;
   inspection: WorkspaceInspection | null;
@@ -71,6 +72,7 @@ export function useInspectionFocus({
   workspaceFullPaneViewId: string | null;
   dockViewId: string | null;
   workspaceDockVisible: boolean;
+  dockAvailable: boolean;
 }) {
   const composerAccess = useComposer();
   const workspaceAccess = useWorkspace();
@@ -310,7 +312,10 @@ export function useInspectionFocus({
           },
         }
       : undefined;
-  const requestComposerFocus = (focus = focusComposerTarget.bind(null, composerAccess)) => {
+  const requestComposerFocus = (
+    focus = focusComposerTarget.bind(null, composerAccess),
+    source?: "reference",
+  ) => {
     const conversation = conversationRef.current;
     if (!conversation) return;
     const doc = conversation.ownerDocument;
@@ -320,16 +325,22 @@ export function useInspectionFocus({
       focus();
       return;
     }
+    const origin = doc.activeElement;
+    if (
+      source !== "reference" ||
+      !workspaceAccess.navigation.resumeChatFromMaterial(dockAvailable)
+    ) {
+      selectWorkspaceChat(workspaceAccess, fullDock ? "hide-dock" : "preserve-dock");
+    }
     const request: ComposerRequest = {
       completion: Symbol(),
       sessionId,
-      origin: doc.activeElement,
+      origin,
       inspection,
-      dockViewId: fullDock ? null : dockViewId,
+      dockViewId: workspaceAccess.navigation.dock().activeViewId,
       focus,
     };
     composerRequest.current = request;
-    selectWorkspaceChat(workspaceAccess, fullDock ? "hide-dock" : "preserve-dock");
     setComposerRender(request.completion);
   };
   const leaveMaterial =
