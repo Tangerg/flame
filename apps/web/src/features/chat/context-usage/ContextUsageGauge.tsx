@@ -29,8 +29,7 @@ const cu = stylex.create({
   panel: { width: "calc(var(--spacing) * 38)" },
 });
 
-export function ContextUsageGauge() {
-  const t = useT();
+export function useContextUsage() {
   const currentRun = useCurrentRootMaterial();
   const activeSessionId = useActiveSessionId();
   const { data: sessions } = useAgentSessions();
@@ -40,10 +39,15 @@ export function ContextUsageGauge() {
   const servedModel = catalog?.models.find(
     (model) => model.provider === servedSelection?.provider && model.id === servedSelection?.model,
   );
-  const readout = contextUsageReadout(
+  return contextUsageReadout(
     currentRun.contextTokens ?? undefined,
     servedModel?.tokenLimits?.contextWindow,
   );
+}
+
+export function ContextUsageGauge() {
+  const t = useT();
+  const readout = useContextUsage();
   if (!readout) return null;
 
   const label = t("context.usage.aria", { percent: readout.percent });

@@ -4,4 +4,8 @@ import { type AgentProjectionMaterial } from "@/features/agent/application/sessi
 export function useAgentSessionSharedMaterial<T>(path: string): AgentProjectionMaterial<T> {
   return useAgentDependencies().view.useSharedMaterial<T>(path);
 }
+
+export function useActiveSessionPlan() {
+  return useAgentDependencies().view.usePlan();
+}
 export type { AgentProjectionMaterial } from "@/features/agent/application/session/sessionAccess";

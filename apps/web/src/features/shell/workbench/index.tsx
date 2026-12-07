@@ -5,6 +5,7 @@ import { useWarmMarkdownRenderer } from "@/features/chat/public/message/renderin
 import { SettingsPage } from "@/features/settings/public/SettingsPage";
 import { SidebarPanel } from "@/features/sidebar/public/SidebarPanel";
 import {
+  useActiveSessionId,
   useObserveActiveSession,
   useReconcilePersistedAgentSessions,
 } from "@/features/agent/public/session";
@@ -13,11 +14,19 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { COMMAND } from "@/features/command/public/commands";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { WORKSPACE_SETTINGS_VIEW, openWorkspaceView } from "@/features/workspace/public/navigation";
+import { TranscriptReaderProvider } from "@/ui/agent/transcript-reader";
+import { TASK_OVERVIEW_ID, TaskOverview } from "./panel/TaskOverview";
+
 function WorkbenchChat({ panel }: { panel: RefObject<ChatPanelHandle | null> }) {
   useWarmMarkdownRenderer();
   useReconcilePersistedAgentSessions();
   useObserveActiveSession();
-  return <ChatPanel ref={panel} />;
+  const sessionId = useActiveSessionId();
+  return (
+    <TranscriptReaderProvider sessionId={sessionId}>
+      <ChatPanel ref={panel} />
+    </TranscriptReaderProvider>
+  );
 }
 
 function WorkbenchSidebar() {
@@ -35,6 +44,13 @@ export const workbenchChat = definePlugin({
       id: "chat",
       order: 0,
       component: InstalledWorkbenchChat,
+    });
+    ctx.contributions.add(WORKSPACE_VIEW, {
+      id: TASK_OVERVIEW_ID,
+      title: "taskOverview.title",
+      order: 0,
+      dock: "session",
+      component: TaskOverview,
     });
     ctx.contributions.add(COMMAND, {
       id: "composer.focus",

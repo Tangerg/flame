@@ -2,8 +2,14 @@ import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNod
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import { type GoalAccess } from "@/features/goal/application/goalAccess";
 import { GOAL_COMMAND_SCOPE, type GoalCommands } from "@/features/goal/application/goalCommands";
+import { useAgentSessionSharedMaterial } from "@/features/agent/public/sessionMaterial";
+import { GOAL_MATERIAL, type GoalMaterial } from "@/features/goal/application/goalReadModel";
 
 const GoalContext = createContext<GoalAccess | null>(null);
+
+export function useActiveGoalMaterial() {
+  return useAgentSessionSharedMaterial<GoalMaterial>(GOAL_MATERIAL);
+}
 
 export function GoalProvider({ value, children }: { value: GoalAccess; children: ReactNode }) {
   return <GoalContext value={value}>{children}</GoalContext>;

@@ -17,11 +17,20 @@ export interface TranscriptReader {
   readonly atEnd: boolean;
 }
 
+export interface TranscriptInterruptReveal {
+  sessionId: string;
+  messageId: string;
+  itemId: string;
+  origin: Element | null;
+}
+
 const TranscriptReaderContext = createContext<{
   reader: TranscriptReader | null;
   publish: Dispatch<SetStateAction<TranscriptReader | null>>;
   complete: boolean;
   requestComplete(): () => void;
+  interruptReveal: TranscriptInterruptReveal | null;
+  setInterruptReveal: Dispatch<SetStateAction<TranscriptInterruptReveal | null>>;
 } | null>(null);
 
 export function TranscriptReaderProvider({
@@ -29,7 +38,11 @@ export function TranscriptReaderProvider({
   children,
 }: PropsWithChildren<{ sessionId: string }>) {
   const [published, publish] = useState<TranscriptReader | null>(null);
+  const [interruptReveal, setInterruptReveal] = useState<TranscriptInterruptReveal | null>(null);
   const [requests, setRequests] = useState<ReadonlyMap<symbol, string>>(() => new Map());
+  useLayoutEffect(() => {
+    setInterruptReveal((current) => (current?.sessionId === sessionId ? current : null));
+  }, [sessionId]);
   const reader = published?.sessionId === sessionId ? published : null;
   const complete = [...requests.values()].includes(sessionId);
   const requestComplete = useCallback(() => {
@@ -43,8 +56,15 @@ export function TranscriptReaderProvider({
       });
   }, [sessionId]);
   const value = useMemo(
-    () => ({ reader, publish, complete, requestComplete }),
-    [reader, complete, requestComplete],
+    () => ({
+      reader,
+      publish,
+      complete,
+      requestComplete,
+      interruptReveal: interruptReveal?.sessionId === sessionId ? interruptReveal : null,
+      setInterruptReveal,
+    }),
+    [reader, complete, requestComplete, interruptReveal, sessionId],
   );
   return <TranscriptReaderContext value={value}>{children}</TranscriptReaderContext>;
 }
@@ -69,4 +89,9 @@ export function useCompleteTranscriptRequired(): boolean {
 
 export function useRequestCompleteTranscript() {
   return useContext(TranscriptReaderContext)?.requestComplete;
+}
+
+export function useTranscriptInterruptReveal() {
+  const context = useContext(TranscriptReaderContext);
+  return [context?.interruptReveal, context?.setInterruptReveal] as const;
 }

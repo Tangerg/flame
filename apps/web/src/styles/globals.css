@@ -748,14 +748,14 @@ body:has([data-slot="notification-toast"])
   );
 }
 
-.agent-conversation-header > [data-slot="chat.header.meta"] {
+.agent-conversation-actions {
   display: flex;
   align-items: center;
   flex-shrink: 0;
   gap: inherit;
 }
 
-.agent-conversation-header > [data-slot="chat.header.meta"]:empty {
+.agent-conversation-actions:empty {
   display: none;
 }
 
@@ -770,7 +770,7 @@ body:has([data-slot="notification-toast"])
     padding-block: var(--spacing);
   }
 
-  .agent-conversation-header > [data-slot="chat.header.meta"] {
+  .agent-conversation-actions {
     flex-wrap: wrap;
   }
 }

@@ -179,7 +179,9 @@ export function ApprovalCard({
       role="group"
       aria-labelledby={promptId}
       aria-describedby={path || explanation ? descriptionId : undefined}
+      tabIndex={-1}
       data-slot="approval-surface"
+      data-chrome-focus=""
       className={stylex.props(ms.cardClip).className}
     >
       <div {...stylex.props(ms.cardHead)}>

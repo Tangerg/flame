@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useSyncExternalStore } from "react";
-import { Button, Popover, Tooltip, vocab } from "@flame/ui";
+import { Button, Popover, Tooltip, useContentVisible, vocab } from "@flame/ui";
 import { color, face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { useRuntime } from "@/features/connection/public/runtime";
@@ -60,7 +60,7 @@ export function SessionEnvironment({ path, available }: { path: string; availabl
   );
 }
 
-function EnvironmentDetails({ path, available }: { path: string; available: boolean }) {
+export function EnvironmentDetails({ path, available }: { path: string; available: boolean }) {
   const t = useT();
   const runtime = useRuntime();
   const connection = useSyncExternalStore(
@@ -70,7 +70,8 @@ function EnvironmentDetails({ path, available }: { path: string; available: bool
   const endpoint = connection?.endpoint;
   const profile = runtime.endpoint.trustedRuntime();
   const canReadGit = useRuntimeCapability("git");
-  const request = canReadGit && available && connection ? { path, connection } : undefined;
+  const visible = useContentVisible();
+  const request = canReadGit && visible && available && connection ? { path, connection } : undefined;
   const git = useWorkspaceCheckout(request);
   const checkout = request && git.isSuccess && !git.isFetching ? git.data : undefined;
   const valueStyle = stylex.props(styles.value);

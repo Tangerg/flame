@@ -11,7 +11,6 @@ import {
 } from "@/features/workspace/public/navigation";
 import { Slot } from "@/extensions/host/Slot";
 import { ChatStream } from "@/features/shell/workbench/panel/ChatStream";
-import { TranscriptReaderProvider } from "@/ui/agent/transcript-reader";
 import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 import { space } from "@flame/ui/tokens.stylex";
@@ -21,6 +20,7 @@ import { SessionIdentity } from "@/features/shell/workbench/panel/SessionIdentit
 import { WorkspaceWindowHeader } from "@/features/shell/workbench/panel/WorkspaceWindowHeader";
 import { useT } from "@/lib/i18n/index";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
+import { TaskOverviewAction } from "./TaskOverview";
 
 function ConversationContent({ ready, sessionId }: { ready: boolean; sessionId: string }) {
   const t = useT();
@@ -35,17 +35,18 @@ function ConversationContent({ ready, sessionId }: { ready: boolean; sessionId: 
               title={sessionId ? sessionDisplayTitle(t, session?.title) : t("session.draft")}
               detail={<RunStatus />}
             />
-            <Slot name="chat.header.meta" wrapper />
+            <div className="agent-conversation-actions">
+              {sessionId && <TaskOverviewAction />}
+              <Slot name="chat.header.meta" />
+            </div>
           </>
         )}
       </AgentSurfaceHeader>
       <div className={clsx("agent-workspace-surface", stylex.props(sh.paneNarrow).className)}>
         {ready ? (
           <>
-            <TranscriptReaderProvider sessionId={sessionId}>
-              <Slot name="chat.search" className={stylex.props(rc.box, rc.gutter).className} />
-              <ChatStream />
-            </TranscriptReaderProvider>
+            <Slot name="chat.search" className={stylex.props(rc.box, rc.gutter).className} />
+            <ChatStream />
             <RunAnnouncer />
           </>
         ) : (

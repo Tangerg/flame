@@ -21,6 +21,7 @@ export function createAgentState(
     getCurrentSessionView,
     useAgentAction,
     useCurrentRootRun,
+    usePlan,
     useCurrentRootRunning,
     subscribeAnySessionRunning,
     useHasPrecedingRootRun,
@@ -164,6 +165,7 @@ export function createAgentState(
 
   const view: AgentSessionViewPort = {
     useCurrentRootRun,
+    usePlan,
     useCurrentRootRunning,
     subscribeAnySessionRunning,
     useHasPrecedingRootRun,

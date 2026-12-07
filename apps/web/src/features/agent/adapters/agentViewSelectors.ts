@@ -177,6 +177,7 @@ export function createAgentViewSelectors(
   return {
     useAgentOpeningCommands,
     useCurrentRootRun,
+    usePlan: () => useActiveAgentView((view) => view.plan),
     useCurrentRootRunning,
     subscribeAnySessionRunning,
     useHasPrecedingRootRun,

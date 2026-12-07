@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Button, handoffFocus, isImeKey } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { QuestionCard, type PendingQuestionRequest } from "@/features/chat/public/message/rendering";
@@ -24,17 +24,24 @@ const styles = stylex.create({
   openCard: { display: "flex", minHeight: 0, flexDirection: "column", marginBlockStart: space.s2 },
 });
 
+export interface ComposerQuestionHandle {
+  open(origin: Element | null): void;
+}
+
 export function ComposerQuestion({
   sessionId,
   request,
+  ref,
 }: {
   sessionId: string;
   request: PendingQuestionRequest;
+  ref?: Ref<ComposerQuestionHandle>;
 }) {
   const t = useT();
   const cardId = useId();
   const [opening, setOpening] = useState<{ origin: Element | null } | null>(null);
   const open = opening !== null;
+  useImperativeHandle(ref, () => ({ open: (origin) => setOpening({ origin }) }), []);
   const toggle = useRef<HTMLButtonElement>(null);
   const retainFocus = useCallback((source: HTMLDivElement | null) => {
     if (!source) return;

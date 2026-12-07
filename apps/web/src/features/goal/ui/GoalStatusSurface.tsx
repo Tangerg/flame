@@ -2,7 +2,6 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { useGoalAuthorAvailable } from "@/features/plugins/public/workflows";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
-import { useAgentSessionSharedMaterial } from "@/features/agent/public/sessionMaterial";
 import { tupleKey } from "@/lib/tupleKey";
 import * as stylex from "@stylexjs/stylex";
 import { wasGenerationRetired } from "@/lib/asyncOwnership";
@@ -18,7 +17,7 @@ import { useElapsedMillis } from "@/lib/useElapsedMillis";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import { useComposer } from "@/features/composer/public/composer";
 import { focusComposer } from "@/features/composer/public/focus";
-import { useGoalCommands } from "@/features/goal/public/goals";
+import { useActiveGoalMaterial, useGoalCommands } from "@/features/goal/public/goals";
 import { GoalEditorTarget } from "@/features/goal/public/editorTarget";
 import {
   GOAL_STATUS_I18N,
@@ -26,11 +25,9 @@ import {
   goalCreatedAtMillis,
 } from "@/features/goal/ui/goalStatusPresentation";
 import {
-  GOAL_MATERIAL,
   goalCanChangeStatus,
   goalCanEdit,
   goalIsActive,
-  type GoalMaterial,
   type GoalReadModel,
 } from "@/features/goal/application/goalReadModel";
 import { GOAL_RUNTIME_FEATURE } from "@/features/goal/application/goalCommands";
@@ -106,7 +103,7 @@ const gs = stylex.create({
 });
 
 export function GoalStatusSurface() {
-  const material = useAgentSessionSharedMaterial<GoalMaterial>(GOAL_MATERIAL);
+  const material = useActiveGoalMaterial();
   const goal = material.value;
   const authorAvailable = useGoalAuthorAvailable(goal?.author);
   const capability = useRuntimeCapability(GOAL_RUNTIME_FEATURE);

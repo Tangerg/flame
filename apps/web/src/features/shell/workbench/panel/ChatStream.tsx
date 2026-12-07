@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { companion } from "@flame/brand-assets";
 import { tupleKey } from "@/lib/tupleKey";
-import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   useActiveConversationRows,
   useEarlierHistoryCursor,
@@ -13,7 +13,10 @@ import {
   useSetWorkspaceToolExpanded,
 } from "@/features/workspace/public/navigation";
 import { ChatErrorBoundary } from "@/features/shell/workbench/panel/ChatErrorBoundary";
-import { ComposerQuestion } from "@/features/shell/workbench/panel/ComposerQuestion";
+import {
+  ComposerQuestion,
+  type ComposerQuestionHandle,
+} from "@/features/shell/workbench/panel/ComposerQuestion";
 import { ComposerSurface } from "@/features/shell/workbench/panel/ComposerSurface";
 import { FloatingComposer } from "@/features/shell/workbench/panel/FloatingComposer";
 import { readingColumn as rc } from "@/features/chat/public/message/rendering";
@@ -21,7 +24,12 @@ import { CwdMissingBanner } from "@/features/shell/workbench/panel/CwdMissingBan
 import { MessageStream } from "@/features/shell/workbench/panel/MessageStream";
 import { SessionProblemBanner } from "@/features/shell/workbench/panel/SessionProblemBanner";
 import { ComposerContextPicker } from "@/features/shell/workbench/panel/ComposerContextPicker";
-import { pendingQuestionRequest } from "@/features/chat/public/message/rendering";
+import {
+  pendingQuestionRequest,
+  revealTranscriptInterrupt,
+} from "@/features/chat/public/message/rendering";
+import { useTranscriptInterruptReveal, useTranscriptReader } from "@/ui/agent/transcript-reader";
+import { useNotifications } from "@/features/notifications/public/notifier";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
@@ -144,9 +152,37 @@ export function ChatStream() {
   const emptyHeadingRef = useRef<HTMLDivElement>(null);
   const emptyFooterRef = useRef<HTMLDivElement>(null);
   const [composerFooter, setComposerFooter] = useState<HTMLDivElement | null>(null);
+  const composerQuestion = useRef<ComposerQuestionHandle>(null);
 
   const visible = useContentVisible();
   const shell = useAgentShellElement();
+  const { messages } = useNotifications();
+  const [interruptReveal, setInterruptReveal] = useTranscriptInterruptReveal();
+  const list = useTranscriptReader()?.list;
+  const composerQuestionId = pendingQuestion?.itemId;
+
+  useEffect(() => {
+    if (!visible || !interruptReveal || !setInterruptReveal) return;
+    const { messageId, itemId, origin } = interruptReveal;
+    const complete = () =>
+      setInterruptReveal((current) => (current === interruptReveal ? null : current));
+    if (itemId === composerQuestionId && composerQuestion.current) {
+      composerQuestion.current.open(origin);
+      complete();
+      return;
+    }
+    if (!list) return;
+    const attempt = new AbortController();
+    const settle = (shown: boolean) => {
+      if (attempt.signal.aborted) return;
+      complete();
+      if (!shown) messages.notify("info", t("taskOverview.requestUnavailable"));
+    };
+    void revealTranscriptInterrupt(list, messageId, itemId, attempt.signal).then(settle, () =>
+      settle(false),
+    );
+    return () => attempt.abort();
+  }, [visible, interruptReveal, setInterruptReveal, list, composerQuestionId, messages, t]);
 
   useLayoutEffect(() => {
     if (!visible) return;
@@ -259,6 +295,7 @@ export function ChatStream() {
           >
             {pendingQuestion && (
               <ComposerQuestion
+                ref={composerQuestion}
                 key={tupleKey(sessionId, pendingQuestion.resumeRunId, pendingQuestion.itemId)}
                 sessionId={sessionId}
                 request={pendingQuestion}

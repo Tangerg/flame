@@ -5,17 +5,15 @@ import {
   type TranscriptReader,
 } from "@/ui/agent/transcript-reader";
 import { readingColumn, type BlockCtx } from "@/features/chat/public/message/rendering";
-import {
-  useLoadEarlierSessionHistory,
-  type TranscriptRow,
-} from "@/features/agent/public/conversation";
+import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { useComposer } from "@/features/composer/public/composer";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { useIsCurrentRootRunning } from "@/features/agent/public/run";
 import { MessageTranscript } from "@/features/chat/public/message/rendering";
 import { space } from "@flame/ui/tokens.stylex";
 import { Button, handoffFocus } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
+import { useHistoryLoading } from "./useHistoryLoading";
 
 const ms = stylex.create({
   start: { paddingBlockStart: space.s4 },
@@ -33,50 +31,6 @@ interface Props {
   ctx: BlockCtx;
   sessionId: string;
   hasEarlier: boolean;
-}
-
-function useHistoryLoading(sessionId: string, requestedComplete: boolean) {
-  const loadPage = useLoadEarlierSessionHistory(sessionId);
-  const current = useRef<AbortController | null>(null);
-  const [status, setStatus] = useState<"idle" | "loading" | "failed">("idle");
-  const load = useCallback(
-    (complete: boolean) => {
-      if (current.current) return;
-      const attempt = new AbortController();
-      current.current = attempt;
-      setStatus("loading");
-      const read = async () => {
-        while (await loadPage(attempt.signal)) {
-          if (!complete || attempt.signal.aborted) break;
-        }
-      };
-      const settle = (next: "idle" | "failed") => {
-        if (current.current !== attempt) return;
-        current.current = null;
-        setStatus(attempt.signal.aborted ? "idle" : next);
-      };
-      void read().then(
-        () => settle("idle"),
-        () => settle("failed"),
-      );
-      return attempt;
-    },
-    [loadPage],
-  );
-
-  useEffect(() => {
-    if (!requestedComplete) return;
-    const attempt = load(true);
-    return () => attempt?.abort();
-  }, [requestedComplete, load]);
-  useEffect(
-    () => () => {
-      current.current?.abort();
-      current.current = null;
-    },
-    [],
-  );
-  return { status, load };
 }
 
 export function MessageStream({ rows, ctx, sessionId, hasEarlier }: Props) {

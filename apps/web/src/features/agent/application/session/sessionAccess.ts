@@ -103,6 +103,7 @@ export interface AgentProjectionMaterial<T> {
 export interface AgentSessionViewPort {
   subscribeRootRunSettlements(onSettled: (settlement: RootRunSettlement) => void): () => void;
   useCurrentRootRun(): AgentRunView | null;
+  usePlan(): AgentSessionView["plan"];
   useCurrentRootRunning(): boolean;
   subscribeAnySessionRunning(onChange: (running: boolean) => void): () => void;
   useHasPrecedingRootRun(runId: string | null): boolean;
