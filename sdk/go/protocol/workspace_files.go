@@ -34,13 +34,18 @@ type ReadFileRequest struct {
 }
 
 type FileContent struct {
-	Content       string `json:"content"`
-	TotalLines    int    `json:"totalLines"`
-	Truncated     bool   `json:"truncated,omitzero"`
-	StartLine     int    `json:"startLine,omitzero"`
-	EndLine       int    `json:"endLine,omitzero"`
-	CanonicalPath string `json:"canonicalPath,omitempty"`
-	SHA256        string `json:"sha256,omitempty"`
+	Content    string      `json:"content"`
+	TotalLines int         `json:"totalLines"`
+	Truncated  bool        `json:"truncated,omitzero"`
+	StartLine  int         `json:"startLine,omitzero"`
+	EndLine    int         `json:"endLine,omitzero"`
+	Version    FileVersion `json:"version"`
+}
+
+// FileVersion identifies the resolved file and all its bytes, including those outside a line window.
+type FileVersion struct {
+	Path   string `json:"path"`
+	SHA256 string `json:"sha256"`
 }
 
 //flame:enum

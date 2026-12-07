@@ -406,13 +406,11 @@ export function FilePreview({
       ? { ...paging, failed: pageError !== undefined }
       : undefined;
   const quotedVersion = displayedViewer.intent.expectedSha256;
-  const versionNotice = quotedVersion && shown && data && !isFetching && error == null
-    ? !data.version
-      ? t("file.quote.versionUnavailable")
-      : data.version.sha256 !== quotedVersion || data.version.path !== displayedViewer.intent.path
-        ? t("file.quote.versionChanged")
-        : undefined
-    : undefined;
+  const versionNotice =
+    quotedVersion && shown && data && !isFetching && error == null &&
+    (data.version.sha256 !== quotedVersion || data.version.path !== displayedViewer.intent.path)
+      ? t("file.quote.versionChanged")
+      : undefined;
 
   return (
     <WorkspaceViewLayout

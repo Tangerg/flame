@@ -5,6 +5,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/protocol"
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func registerDiffUnions(s *Shapes) {
@@ -87,6 +88,13 @@ func registerWorkspaceConditions(s *Shapes) {
 
 func registerWorkspaceValues(s *Shapes) {
 	nonEmpty[protocol.WorkspaceRef](s, "path")
+	s.valueConstraint(FieldConstraintSpec{
+		GoType: typeOf[protocol.FileVersion](),
+		Constraints: []FieldConstraint{
+			{Field: "path", Kind: ConstraintPattern, Value: `^(/|[A-Za-z]:[/\\]|\\\\)[^\x00]*$`},
+			{Field: "sha256", Kind: ConstraintPattern, Value: framevalue.DigestPattern()},
+		},
+	})
 	nonEmpty[protocol.WorkspaceInfo](s, "repositoryRoot")
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.WorkspaceCheckout](),

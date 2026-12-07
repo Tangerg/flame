@@ -33,7 +33,7 @@ import { visualComponentProps } from "./installedComponentProps";
 import { visualFileRenderers } from "./visualFileRenderers";
 import { Gallery } from "../../../../plugins/icon-gallery/component/component";
 import { Diagnostics } from "../../../../plugins/diagnostics/component/component";
-import { type Diff, type GetDiffRequest } from "@flame/runtime-client/wire";
+import { PROBLEM_CODES, type Diff, type GetDiffRequest } from "@flame/runtime-client/wire";
 import { Usage } from "../../../../plugins/usage/component/component";
 import { Memory } from "../../../../plugins/memory/component/component";
 import { createElement } from "react";
@@ -149,21 +149,16 @@ const UsageReports = Object.values(
     { eager: true },
   ),
 )[0]!.UsageReports;
-const RESIZER_SOURCE: WorkspaceFileContent = {
-  startLine: 1,
-  totalLines: 8,
-  endLine: 8,
-  content: [
-    "const onKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {",
-    '  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;',
-    "  const row = railRef.current?.parentElement;",
-    "  if (!row) return;",
-    "  const currentWidth = readDockWidth(row);",
-    "  const nextWidth = clampDockWidth(currentWidth + delta, row.clientWidth);",
-    "  row.style.setProperty(DOCK_WIDTH_PROPERTY, `${nextWidth}px`);",
-    "}, [setWidth]);",
-  ].join("\n"),
-};
+const RESIZER_CONTENT = [
+  "const onKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {",
+  '  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;',
+  "  const row = railRef.current?.parentElement;",
+  "  if (!row) return;",
+  "  const currentWidth = readDockWidth(row);",
+  "  const nextWidth = clampDockWidth(currentWidth + delta, row.clientWidth);",
+  "  row.style.setProperty(DOCK_WIDTH_PROPERTY, `${nextWidth}px`);",
+  "}, [setWidth]);",
+].join("\n");
 
 const README_CONTENT = [
   "# Workspace notes",
@@ -192,26 +187,47 @@ const README_CONTENT = [
   "| Schedules | Create and inspect |",
 ].join("\n");
 
-const README_SOURCE: WorkspaceFileContent = {
-  content: README_CONTENT,
-  startLine: 1,
-  totalLines: README_CONTENT.split("\n").length,
-  endLine: README_CONTENT.split("\n").length,
-};
-
 const LINE_WINDOW_PATH = "line-window.txt";
 const LINE_WINDOW_CONTENT = Array.from(
   { length: 360 },
   (_, index) => `Source line ${String(index + 1).padStart(3, "0")} in the workspace file.`,
 ).join("\n");
-const LINE_WINDOW_ENTRY: WorkspaceFileEntry = {
-  path: LINE_WINDOW_PATH,
-  name: LINE_WINDOW_PATH,
-  type: "file",
-  sizeBytes: new TextEncoder().encode(LINE_WINDOW_CONTENT).byteLength,
-};
+const visualFileContents = new Map([
+  [ACTIVE_DIFF_FILE, RESIZER_CONTENT],
+  ["go.mod", "module example.com/visual\n"],
+  ["empty.txt", ""],
+  ["apps/web/package.json", webPackageContent],
+  ["README.md", README_CONTENT],
+  ["reading-guide.md", LONG_RESPONSE_MARKDOWN],
+  ["reading-blocks.md", READING_BLOCKS_MARKDOWN],
+  ["reading-callouts.md", CALLOUT_MARKDOWN],
+  [LINE_WINDOW_PATH, LINE_WINDOW_CONTENT],
+]);
 
-function visualFileRange(request: WorkspaceReadFileQuery, content: string): WorkspaceFileContent {
+function visualFileText(path: string): string {
+  const content = visualFileContents.get(path);
+  if (content !== undefined) return content;
+  throw new RpcError({
+    code: PROBLEM_CODES.workspace_file_not_found,
+    message: `Visual workspace file is missing: ${path}`,
+    data: { type: "workspace_file_not_found" },
+  });
+}
+
+function visualFileEntry(path: string): WorkspaceFileEntry {
+  return {
+    path,
+    name: splitFilePath(path).name,
+    type: "file",
+    sizeBytes: new TextEncoder().encode(visualFileText(path)).byteLength,
+  };
+}
+
+async function visualFileRange(
+  request: WorkspaceReadFileQuery,
+  path: string,
+  content: string,
+): Promise<WorkspaceFileContent> {
   const lines = content.split("\n");
   const startLine = request.startLine ?? 1;
   const endLine = Math.min(request.endLine ?? lines.length, lines.length);
@@ -222,7 +238,10 @@ function visualFileRange(request: WorkspaceReadFileQuery, content: string): Work
       data: { type: "invalid_params" },
     });
   }
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(content));
+  const sha256 = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
   return {
+    version: { path, sha256 },
     content: lines.slice(startLine - 1, endLine).join("\n"),
     startLine,
     endLine,
@@ -230,39 +249,11 @@ function visualFileRange(request: WorkspaceReadFileQuery, content: string): Work
   };
 }
 
-const WEB_PACKAGE_SOURCE: WorkspaceFileContent = {
-  content: webPackageContent,
-  startLine: 1,
-  totalLines: webPackageContent.split("\n").length,
-  endLine: webPackageContent.split("\n").length,
-};
-
 const UNSUPPORTED_IMAGE: WorkspaceFileEntry = {
   path: "review-image.png",
   name: "review-image.png",
   type: "file",
   sizeBytes: 8_192,
-};
-
-const READING_GUIDE_SOURCE: WorkspaceFileContent = {
-  content: LONG_RESPONSE_MARKDOWN,
-  startLine: 1,
-  totalLines: LONG_RESPONSE_MARKDOWN.split("\n").length,
-  endLine: LONG_RESPONSE_MARKDOWN.split("\n").length,
-};
-
-const READING_BLOCKS_SOURCE: WorkspaceFileContent = {
-  content: READING_BLOCKS_MARKDOWN,
-  startLine: 1,
-  totalLines: READING_BLOCKS_MARKDOWN.split("\n").length,
-  endLine: READING_BLOCKS_MARKDOWN.split("\n").length,
-};
-
-const READING_CALLOUTS_SOURCE: WorkspaceFileContent = {
-  content: CALLOUT_MARKDOWN,
-  startLine: 1,
-  totalLines: CALLOUT_MARKDOWN.split("\n").length,
-  endLine: CALLOUT_MARKDOWN.split("\n").length,
 };
 
 function publishedComponent(
@@ -730,38 +721,16 @@ function workspaceDataPlugin(
               const page = visualDirectoryState(directoryState, directoryPhase, request, signal);
               if (page) return page;
             }
-            return visualFilePage([
-              {
-                path: ACTIVE_DIFF_FILE,
-                name: splitFilePath(ACTIVE_DIFF_FILE).name,
-                type: "file",
-                sizeBytes: 2048,
-              },
-            ] satisfies WorkspaceFileEntry[]);
+            return visualFilePage([visualFileEntry(ACTIVE_DIFF_FILE)]);
           }
           return visualFilePage([
             { path: VISUAL_DIRECTORY_PATH, name: VISUAL_DIRECTORY_PATH, type: "dir" },
-            { path: "go.mod", name: "go.mod", type: "file", sizeBytes: 4_096 },
-            { path: "README.md", name: "README.md", type: "file", sizeBytes: 2_048 },
-            ...(state === "dock-files" ? [LINE_WINDOW_ENTRY] : []),
-            {
-              path: "reading-guide.md",
-              name: "reading-guide.md",
-              type: "file",
-              sizeBytes: new TextEncoder().encode(LONG_RESPONSE_MARKDOWN).byteLength,
-            },
-            {
-              path: "reading-blocks.md",
-              name: "reading-blocks.md",
-              type: "file",
-              sizeBytes: new TextEncoder().encode(READING_BLOCKS_MARKDOWN).byteLength,
-            },
-            {
-              path: "reading-callouts.md",
-              name: "reading-callouts.md",
-              type: "file",
-              sizeBytes: new TextEncoder().encode(CALLOUT_MARKDOWN).byteLength,
-            },
+            visualFileEntry("go.mod"),
+            visualFileEntry("README.md"),
+            ...(state === "dock-files" ? [visualFileEntry(LINE_WINDOW_PATH)] : []),
+            visualFileEntry("reading-guide.md"),
+            visualFileEntry("reading-blocks.md"),
+            visualFileEntry("reading-callouts.md"),
             ...(state === "dock-file-unsupported" ? [UNSUPPORTED_IMAGE] : []),
           ] satisfies WorkspaceFileEntry[]);
         },
@@ -771,11 +740,9 @@ function workspaceDataPlugin(
         key: WORKSPACE_READ_FILE_KEY,
         fetcher: async (params) => {
           const request = params as WorkspaceReadFileQuery;
-          const { path } = request;
-          if (state === "dock-files") {
-            if (path === LINE_WINDOW_PATH) return visualFileRange(request, LINE_WINDOW_CONTENT);
-            if (path === "README.md") return visualFileRange(request, README_CONTENT);
-          }
+          const prefix = (request.cwd ?? VISUAL_WORKSPACE_PATH) + "/";
+          const fullPath = request.path.startsWith("/") ? request.path : prefix + request.path;
+          const path = fullPath.startsWith(prefix) ? fullPath.slice(prefix.length) : fullPath;
           if (state === "dock-file-error" && path === "README.md") {
             throw new Error("visual fixture could not read README.md");
           }
@@ -786,12 +753,7 @@ function workspaceDataPlugin(
               data: { type: "unsupported_mime" },
             });
           }
-          if (path === "apps/web/package.json") return WEB_PACKAGE_SOURCE;
-          if (path === "README.md") return README_SOURCE;
-          if (path === "reading-guide.md") return READING_GUIDE_SOURCE;
-          if (path === "reading-blocks.md") return READING_BLOCKS_SOURCE;
-          if (path === "reading-callouts.md") return READING_CALLOUTS_SOURCE;
-          return RESIZER_SOURCE;
+          return visualFileRange(request, fullPath, visualFileText(path));
         },
       });
     },

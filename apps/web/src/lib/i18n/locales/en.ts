@@ -204,7 +204,6 @@ export const en = {
   "reference.openFile": "Go to source file",
   "reference.fileVersion": "Quoted file version {{version}}",
   "file.quote.versionChanged": "This file has changed since it was quoted. The reader shows its current contents.",
-  "file.quote.versionUnavailable": "The Runtime couldn’t verify the quoted file version.",
   "reference.openMessage": "Go to source message",
   "reference.openToolOutput": "Go to tool output",
   "reference.sourceUnavailable": "Couldn’t find the source of this reference.",

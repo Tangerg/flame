@@ -7,10 +7,8 @@ import {
 import { Button, Metadata, copyText } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { useNotifications } from "@/features/notifications/public/notifier";
-import { useWorkspace } from "@/features/workspace/public/workspace";
+import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
 import { useT } from "@/lib/i18n/index";
-import { useAgent } from "@/features/agent/public/agent";
-import { useOpenTranscriptSource } from "@/features/chat/public/message/rendering";
 import { readTranscriptSource, type TranscriptSource } from "@/ui/agent/transcript-source";
 import { readFileReference, type FileReference } from "@/features/workspace/public/fileReference";
 
@@ -39,22 +37,11 @@ function SourceActions({
   text: string;
   onNavigate?: (open: () => void) => void;
 }) {
-  const workspace = useWorkspace();
-  const { navigation } = workspace;
-  const agent = useAgent();
-  const openTranscriptSource = useOpenTranscriptSource();
+  const openSource = useOpenReferenceSource();
   const { messages } = useNotifications();
   const t = useT();
   const label = t("kind" in source ? sourceLabel[source.kind] : "reference.openSource");
 
-  const openFileSource = async (target: FileReference, origin?: HTMLElement) => {
-    if (target.sessionId && agent.getActiveSessionId() !== target.sessionId) {
-      const opened = await agent.openExistingAgentSession(target.sessionId, new AbortController().signal);
-      if (opened === "missing") messages.notify("info", t("reference.sourceUnavailable"));
-      if (opened !== "opened") return;
-    }
-    navigation.openFile(target.path, target.startLine, { origin, expectedSha256: target.sha256 });
-  };
   return (
     <div {...stylex.props(styles.actions)}>
       <Button
@@ -62,16 +49,7 @@ function SourceActions({
         variant="ghost"
         onClick={(event) => {
           const origin = onNavigate ? undefined : event.currentTarget;
-          const open = () => {
-            if ("kind" in source) {
-              const open = source.kind === "file" ? openFileSource(source, origin) : openTranscriptSource(source, origin);
-              void open.catch(() =>
-                messages.notify("error", t("reference.sourceUnavailable")),
-              );
-            } else {
-              navigation.openView(source.view, { target: source.target, origin, source: source.source ?? null });
-            }
-          };
+          const open = () => void openSource(source, origin);
           if (onNavigate) onNavigate(open);
           else open();
         }}

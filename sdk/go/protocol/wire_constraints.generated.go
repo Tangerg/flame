@@ -3865,6 +3865,15 @@ func (w WorkspaceRef) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (f FileVersion) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		textPattern("path", f.Path, "^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\x00]*$"),
+		textPattern("sha256", f.SHA256, "^[0-9a-f]{64}$"),
+	)
+	return violations
+}
+
 func (w WorkspaceInfo) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	if object.present("repositoryRoot") {

@@ -5,7 +5,7 @@
 > method the Runtime does not serve. The adjacent JSON artifacts are the
 > machine-readable contract; this file is its mechanical human-readable index.
 
-Protocol `2026-12-06.1` · 124 methods
+Protocol `2026-12-07.1` · 124 methods
 
 ## Methods
 
@@ -977,6 +977,8 @@ TypeScript validator from this single registry projection.
 | `PlanStep` | `id` | `nonEmpty` |
 | `PlanStep` | `description` | `pattern("\\S")` |
 | `WorkspaceRef` | `path` | `nonEmpty` |
+| `FileVersion` | `path` | `pattern("^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\x00]*$")` |
+| `FileVersion` | `sha256` | `pattern("^[0-9a-f]{64}$")` |
 | `WorkspaceInfo` | `repositoryRoot` | `nonEmpty` |
 | `WorkspaceCheckout` | `root` | `nonEmpty` |
 | `WorkspaceCheckout` | `branch` | `nonEmpty` |

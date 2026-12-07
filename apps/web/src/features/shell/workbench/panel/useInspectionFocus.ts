@@ -3,7 +3,7 @@ import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { handoffFocus, isConcealed, isImeKey } from "@flame/ui";
 import { focusComposer as focusComposerTarget } from "@/features/composer/public/focus";
-import { useOpenTranscriptSource } from "@/features/chat/public/message/rendering";
+import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
 import { readTranscriptSource } from "@/ui/agent/transcript-source";
 import {
   collapseWorkspaceDock,
@@ -81,8 +81,8 @@ export function useInspectionFocus({
   const sourceLink = workspaceAccess.navigation.useMaterialLinkSource();
   const sourceURL = sourceLink ? URL.parse(sourceLink) : null;
   const taskSource = sourceURL && readTranscriptSource(sourceURL);
-  const openTranscriptSource = useOpenTranscriptSource();
-  const returnToTaskSource = taskSource ? () => void openTranscriptSource(taskSource) : undefined;
+  const openSource = useOpenReferenceSource();
+  const returnToTaskSource = taskSource ? () => void openSource(taskSource) : undefined;
   const settingsOpen = mainViewId === WORKSPACE_SETTINGS_VIEW;
   const fullPaneViewId = settingsOpen ? WORKSPACE_SETTINGS_VIEW : workspaceFullPaneViewId;
   const dockVisible = !settingsOpen && workspaceDockVisible;

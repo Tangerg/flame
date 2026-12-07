@@ -102,6 +102,7 @@ export type WireTypeName =
   | "FileListCoverage"
   | "FileListPage"
   | "FileStatus"
+  | "FileVersion"
   | "ForgetApprovalRuleRequest"
   | "ForkSessionRequest"
   | "ForkWorktreeConfirmation"
@@ -1290,14 +1291,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["detail", "field"]),
   FileContent: allOf([
     object({
-      canonicalPath: text(),
       content: text(),
       endLine: allOf([integer(), minimum("1")]),
-      sha256: text(),
       startLine: allOf([integer(), minimum("1")]),
       totalLines: allOf([integer(), minimum("1")]),
       truncated: flag(),
-    }, ["content", "totalLines"]),
+      version: ref(() => CHECKS.FileVersion),
+    }, ["content", "totalLines", "version"]),
     ifThen(
       fields({}, ["startLine"]),
       fields({}, ["endLine"]),
@@ -1432,6 +1432,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     nextCursor: allOf([text(), maxLength(65536)]),
   }, ["coverage", "data"]),
   FileStatus: enumOf(["added", "modified", "deleted", "renamed", "untracked"]),
+  FileVersion: object({
+    path: allOf([text(), pattern("^(/|[A-Za-z]:[/\\\\]|\\\\\\\\)[^\\x00]*$")]),
+    sha256: allOf([text(), pattern("^[0-9a-f]{64}$")]),
+  }, ["path", "sha256"]),
   ForgetApprovalRuleRequest: object({
     expectedDecision: ref(() => CHECKS.ApprovalRuleDecision),
     id: allOf([text(), minLength(1)]),

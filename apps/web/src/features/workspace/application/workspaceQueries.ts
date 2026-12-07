@@ -1,8 +1,7 @@
 import { type FileEntryType } from "@/foundation/protocolValues.generated";
-import { type WorkspaceCheckout } from "@flame/runtime-client/wire";
+import { type FileContent, type WorkspaceCheckout } from "@flame/runtime-client/wire";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { replaceCachedRead } from "@/lib/queryClient";
-import { type FileVersion } from "@/features/workspace/public/fileReference";
 import {
   createDataQuery,
   createPagedDataQuery,
@@ -64,13 +63,9 @@ export interface WorkspaceReadFileQuery {
   fromEnd?: boolean;
 }
 
-export interface WorkspaceFileContent {
-  content: string;
+export interface WorkspaceFileContent extends FileContent {
   startLine: number;
   endLine: number;
-  totalLines: number;
-  truncated?: boolean;
-  version?: FileVersion;
 }
 
 export const WORKSPACE_FOLDERS_KEY = "folders";

@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-12-06.1";
+export const PROTOCOL_VERSION = "2026-12-07.1";
 
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 35;
@@ -655,13 +655,12 @@ export interface FieldError {
 }
 
 export interface FileContent {
-  canonicalPath?: string;
   content: string;
   endLine?: number;
-  sha256?: string;
   startLine?: number;
   totalLines: number;
   truncated?: boolean;
+  version: FileVersion;
 }
 
 export interface FileDiff {
@@ -698,6 +697,11 @@ export interface FileListPage {
 }
 
 export type FileStatus = "added" | "modified" | "deleted" | "renamed" | "untracked";
+
+export interface FileVersion {
+  path: string;
+  sha256: string;
+}
 
 export interface ForgetApprovalRuleRequest {
   expectedDecision?: ApprovalRuleDecision;

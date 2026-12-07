@@ -9,8 +9,10 @@ import {
   type FlameClient,
 } from "@flame/runtime-client";
 import { HTTP_HEADERS, RPC_HTTP, type TaskWorktree } from "@flame/runtime-client/wire";
+import { validateMethodResult } from "@flame/runtime-client/validation";
 import type { WireMethodName } from "@flame/runtime-client/methods";
 import { WORKSPACE_READ_FILE_KEY } from "@/features/workspace/public/queries";
+import { fileReferenceHref, readFileReference } from "@/features/workspace/public/fileReference";
 import { queryClient } from "@/lib/queryClient";
 import { TaskWorktreeCommands } from "../../../../../plugins/task-worktrees/component/commands";
 import { parseVisualDiff } from "../../../../../plugins/diff/component/visualDiff";
@@ -647,22 +649,38 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const reader = fixture.client.workspace({ path: root }).files;
     const originalWindow = await reader.read({ path: alias, startLine: 2, endLine: 2 });
     expect(originalWindow).toMatchObject({
-      canonicalPath: await realpath(file),
-      sha256: createHash("sha256").update(original).digest("hex"),
+      version: { path: await realpath(file), sha256: createHash("sha256").update(original).digest("hex") },
       content: "quoted line",
       startLine: 2,
       endLine: 2,
     });
-    await expect(reader.read({ path: "notes.txt" })).resolves.toMatchObject({
-      canonicalPath: originalWindow.canonicalPath,
-      sha256: originalWindow.sha256,
-    });
+    const { version, ...withoutVersion } = originalWindow;
+    await expect(reader.read({ path: "notes.txt" })).resolves.toMatchObject({ version });
+    const reference = { kind: "file", ...version, startLine: 2, endLine: 2 } as const;
+    const address = new URL(fileReferenceHref(reference));
+    expect(readFileReference(address)).toMatchObject(reference);
+    address.searchParams.delete("sha256");
+    expect(readFileReference(address)).toBeUndefined();
+    for (const [field, response] of [
+      ["version", withoutVersion],
+      ["version.path", { ...withoutVersion, version: { sha256: version.sha256 } }],
+      ["version.path", { ...withoutVersion, version: { ...version, path: "notes.txt" } }],
+      ["version.sha256", { ...withoutVersion, version: { path: version.path } }],
+      ["version.sha256", { ...withoutVersion, version: { ...version, sha256: "bad digest" } }],
+    ] as const) {
+      expect(validateMethodResult("workspace.files.read", response).map((v) => v.path))
+        .toContain(`workspace.files.read.result.${field}`);
+    }
 
     await writeFile(file, updated);
     await expect(reader.read({ path: alias, startLine: 2, endLine: 2 })).resolves.toMatchObject({
-      canonicalPath: originalWindow.canonicalPath,
       content: originalWindow.content,
-      sha256: createHash("sha256").update(updated).digest("hex"),
+      version: { path: version.path, sha256: createHash("sha256").update(updated).digest("hex") },
+    });
+    await writeFile(file, "");
+    await expect(reader.read({ path: alias })).resolves.toMatchObject({
+      content: "",
+      version: { path: version.path, sha256: createHash("sha256").update("").digest("hex") },
     });
   });
 

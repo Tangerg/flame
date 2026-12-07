@@ -1,9 +1,7 @@
-export interface FileVersion {
-  readonly path: string;
-  readonly sha256: string;
-}
+import { type FileVersion } from "@flame/runtime-client/wire";
+import { validateWire } from "@flame/runtime-client/validation";
 
-export interface FileReference extends FileVersion {
+export interface FileReference extends Readonly<FileVersion> {
   readonly kind: "file";
   readonly sessionId?: string;
   readonly startLine: number;
@@ -14,21 +12,25 @@ const PATH = "data-quote-file-path";
 const VERSION = "data-quote-file-version";
 const SESSION = "data-quote-file-session";
 
-export function fileReferenceProps(version?: FileVersion, sessionId?: string) {
-  return version ? { [PATH]: version.path, [VERSION]: version.sha256, [SESSION]: sessionId } : {};
+export function fileReferenceProps(version: FileVersion, sessionId?: string) {
+  return { [PATH]: version.path, [VERSION]: version.sha256, [SESSION]: sessionId };
+}
+
+function readVersion(path: string | null, sha256: string | null): FileVersion | undefined {
+  if (path === null || sha256 === null) return;
+  const version = { path, sha256 };
+  if (validateWire("FileVersion", version).length === 0) return version;
 }
 
 export function capturedFileReference(
   reader: HTMLElement,
   [startLine, endLine]: [number, number],
 ): FileReference | undefined {
-  const path = reader.getAttribute(PATH);
-  const sha256 = reader.getAttribute(VERSION);
-  if (!path || !sha256) return;
+  const version = readVersion(reader.getAttribute(PATH), reader.getAttribute(VERSION));
+  if (!version) return;
   return {
     kind: "file",
-    path,
-    sha256,
+    ...version,
     sessionId: reader.getAttribute(SESSION) || undefined,
     startLine,
     endLine,
@@ -56,17 +58,12 @@ export function readFileReference(link: URL): FileReference | undefined {
     link.hash
   )
     return;
-  const path = link.searchParams.get("path");
-  const sha256 = link.searchParams.get("sha256");
+  const version = readVersion(link.searchParams.get("path"), link.searchParams.get("sha256"));
   const start = link.searchParams.get("start");
   const end = link.searchParams.get("end");
   const sessionId = link.searchParams.get("session") || undefined;
   if (
-    !path ||
-    !/^(?:\/|[a-z]:[/\\]|\\\\)/i.test(path) ||
-    path.includes("\0") ||
-    !sha256 ||
-    !/^[a-f0-9]{64}$/u.test(sha256) ||
+    !version ||
     !start ||
     !/^[1-9]\d*$/u.test(start) ||
     !end ||
@@ -78,5 +75,5 @@ export function readFileReference(link: URL): FileReference | undefined {
   const endLine = Number(end);
   if (!Number.isSafeInteger(startLine) || !Number.isSafeInteger(endLine) || endLine < startLine)
     return;
-  return { kind: "file", path, sha256, sessionId, startLine, endLine };
+  return { kind: "file", ...version, sessionId, startLine, endLine };
 }

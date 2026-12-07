@@ -81,20 +81,13 @@ export function registerWorkspaceDataProviders(
       );
       const resources = await workspace(cwd, signal);
       // Runtime clamps this request to its own maximum, which admits a complete legal line.
-      const r = await resources.files.read({ ...query, maxBytes: Number.MAX_SAFE_INTEGER }, signal);
-      if (r.startLine === undefined || r.endLine === undefined) {
+      const { startLine, endLine, ...file } = await resources.files.read(
+        { ...query, maxBytes: Number.MAX_SAFE_INTEGER }, signal,
+      );
+      if (startLine === undefined || endLine === undefined) {
         throw new Error("workspace file read omitted its served line window");
       }
-      return {
-        content: r.content,
-        startLine: r.startLine,
-        endLine: r.endLine,
-        totalLines: r.totalLines,
-        truncated: r.truncated,
-        version: r.canonicalPath && r.sha256
-          ? { path: r.canonicalPath, sha256: r.sha256 }
-          : undefined,
-      };
+      return { ...file, startLine, endLine };
     },
   });
 }
