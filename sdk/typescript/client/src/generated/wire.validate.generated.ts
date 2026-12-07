@@ -178,7 +178,6 @@ export type WireTypeName =
   | "ListOfProvider"
   | "ListOfSessionShell"
   | "ListOfSkillProposal"
-  | "ListOfTaskWorktree"
   | "ListOfToolSpec"
   | "ListOfWorkspaceFileChange"
   | "ListOfWorkspaceSummary"
@@ -448,6 +447,8 @@ export type WireTypeName =
   | "SuppressibleRunEventType"
   | "Target"
   | "TaskWorktree"
+  | "TaskWorktreeCatalog"
+  | "TaskWorktreeCatalogRequest"
   | "TaskWorktreeRequest"
   | "TerminalActionTarget"
   | "TerminalBindingSource"
@@ -2212,9 +2213,6 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["data"], true),
   ListOfSkillProposal: object({
     data: array(ref(() => CHECKS.SkillProposal)),
-  }, ["data"], true),
-  ListOfTaskWorktree: object({
-    data: array(ref(() => CHECKS.TaskWorktree)),
   }, ["data"], true),
   ListOfToolSpec: object({
     data: array(ref(() => CHECKS.ToolSpec)),
@@ -5102,6 +5100,15 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     source: ref(() => CHECKS.WorkspaceRef),
     workspace: ref(() => CHECKS.WorkspaceRef),
   }, ["available", "base", "id", "source", "workspace"]),
+  TaskWorktreeCatalog: object({
+    source: ref(() => CHECKS.WorkspaceRef),
+    sources: array(ref(() => CHECKS.WorkspaceRef)),
+    tasks: array(ref(() => CHECKS.TaskWorktree)),
+  }, ["sources", "tasks"]),
+  TaskWorktreeCatalogRequest: object({
+    source: ref(() => CHECKS.WorkspaceRef),
+    workspace: ref(() => CHECKS.WorkspaceRef),
+  }, []),
   TaskWorktreeRequest: object({
     id: text(),
   }, ["id"]),
@@ -5469,7 +5476,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "plan.get": ref(() => CHECKS.GetPlanRequest),
   "items.list": ref(() => CHECKS.ListItemsRequest),
   "workspaces.tasks.create": ref(() => CHECKS.CreateTaskWorktreeRequest),
-  "workspaces.tasks.list": object({}, []),
+  "workspaces.tasks.list": ref(() => CHECKS.TaskWorktreeCatalogRequest),
   "workspaces.tasks.handoff.preview": ref(() => CHECKS.TaskWorktreeRequest),
   "workspaces.tasks.handoff.apply": ref(() => CHECKS.ApplyWorktreeHandoffRequest),
   "workspaces.tasks.release": ref(() => CHECKS.TaskWorktreeRequest),
@@ -5603,7 +5610,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "plan.get": ref(() => CHECKS.Plan),
   "items.list": ref(() => CHECKS.ListItemsResponse),
   "workspaces.tasks.create": ref(() => CHECKS.TaskWorktree),
-  "workspaces.tasks.list": ref(() => CHECKS.ListOfTaskWorktree),
+  "workspaces.tasks.list": ref(() => CHECKS.TaskWorktreeCatalog),
   "workspaces.tasks.handoff.preview": ref(() => CHECKS.WorktreeHandoff),
   "workspaces.tasks.handoff.apply": ref(() => CHECKS.WorktreeHandoff),
   "workspaces.tasks.release": object({}, []),

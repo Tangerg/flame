@@ -6,7 +6,6 @@ export const es: Record<string, string> = {
   worktreesLoading: "Cargando árboles de trabajo…",
   emptyRuntime: "No hay árboles de trabajo de tareas en este Runtime.",
   emptySource: "No hay árboles de trabajo de tareas de este origen.",
-  checkoutScopeFailed: "No se pudo identificar la copia de trabajo actual.",
   created: "Árbol de trabajo creado.",
   title: "Árboles de trabajo de tareas",
   create: "Crear árbol de trabajo",

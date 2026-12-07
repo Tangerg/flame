@@ -49,7 +49,7 @@ Protocol `2026-12-06.1` · 124 methods
 | `plan.get` | query | unary | none | none | none | — | `plan` | `session_not_found`, `capability_not_negotiated` |
 | `items.list` | query | unary | none | none | cursor | — | `childRuns` | `session_not_found`, `run_not_found`, `capability_not_negotiated` |
 | `workspaces.tasks.create` | command | unary | requiredReplayResponse | none | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `capability_not_negotiated` |
-| `workspaces.tasks.list` | query | unary | none | none | none | — | `git` | `capability_not_negotiated` |
+| `workspaces.tasks.list` | query | unary | none | none | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `capability_not_negotiated` |
 | `workspaces.tasks.handoff.preview` | query | unary | none | none | none | — | `git` | `workspace_unavailable`, `revision_conflict`, `capability_not_negotiated` |
 | `workspaces.tasks.handoff.apply` | command | unary | requiredReplayResponse | none | none | — | `git` | `workspace_unavailable`, `session_busy`, `revision_conflict`, `capability_not_negotiated` |
 | `workspaces.tasks.release` | command | unary | requiredReplayResponse | none | none | — | `git` | `workspace_unavailable`, `session_busy`, `revision_conflict`, `capability_not_negotiated` |

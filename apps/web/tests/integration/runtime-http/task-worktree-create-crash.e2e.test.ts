@@ -95,8 +95,8 @@ describe("task worktree creation after Runtime exit", () => {
 
     await fixture.startRuntimeProcess();
 
-    const listed = await fixture.client.workspaces.tasks.list();
-    const created = listed.data.filter((task) => task.workspace.path === checkout);
+    const listed = await fixture.client.workspaces.tasks.list({});
+    const created = listed.tasks.filter((task) => task.workspace.path === checkout);
     expect(created).toEqual([
       expect.objectContaining({ workspace: { path: checkout }, base, available: true }),
     ]);

@@ -30,11 +30,14 @@ func registerTaskWorktrees(registry *Registry) {
 		Result: reflect.TypeFor[*protocol.TaskWorktree](),
 		Errors: []string{unavailable, protocol.ErrVcsUnavailable.Error()},
 	}, (*Handler).replayCreateTaskWorktree)
-	registry.query(MethodMeta{Name: TaskWorktreesList, GoName: "ListTaskWorktrees", CapabilityRules: git},
+	registry.query(MethodMeta{
+		Name: TaskWorktreesList, GoName: "ListTaskWorktrees", CapabilityRules: git,
+		Errors: []string{unavailable, protocol.ErrVcsUnavailable.Error()},
+	},
 		func(service interface {
-			ListTaskWorktrees(context.Context) (*protocol.List[protocol.TaskWorktree], error)
-		}, ctx context.Context, _ struct{}) (*protocol.List[protocol.TaskWorktree], error) {
-			return service.ListTaskWorktrees(ctx)
+			ListTaskWorktrees(context.Context, protocol.TaskWorktreeCatalogRequest) (*protocol.TaskWorktreeCatalog, error)
+		}, ctx context.Context, in protocol.TaskWorktreeCatalogRequest) (*protocol.TaskWorktreeCatalog, error) {
+			return service.ListTaskWorktrees(ctx, in)
 		})
 	registry.query(MethodMeta{Name: TaskWorktreesPreview, GoName: "PreviewWorktreeHandoff", CapabilityRules: git, Errors: readErrors},
 		func(service interface {
@@ -97,16 +100,32 @@ func (s *Handler) replayCreateTaskWorktree(ctx context.Context, in protocol.Crea
 	return result
 }
 
-func (s *Handler) ListTaskWorktrees(ctx context.Context) (*protocol.List[protocol.TaskWorktree], error) {
-	tasks, err := s.taskWorktrees.List(ctx)
+func (s *Handler) ListTaskWorktrees(ctx context.Context, in protocol.TaskWorktreeCatalogRequest) (*protocol.TaskWorktreeCatalog, error) {
+	var scope workspace.TaskWorktreeCatalogScope
+	if in.Workspace != nil {
+		scope.Workspace = &in.Workspace.Path
+	}
+	if in.Source != nil {
+		scope.Source = &in.Source.Path
+	}
+	catalog, err := s.taskWorktrees.List(ctx, scope)
 	if err != nil {
 		return nil, taskWorktreeError(err)
 	}
-	out := make([]protocol.TaskWorktree, 0, len(tasks))
-	for _, task := range tasks {
-		out = append(out, presentTaskWorktree(task))
+	out := &protocol.TaskWorktreeCatalog{
+		Tasks:   make([]protocol.TaskWorktree, 0, len(catalog.Tasks)),
+		Sources: make([]protocol.WorkspaceRef, 0, len(catalog.Sources)),
 	}
-	return protocol.NewList(out), nil
+	if catalog.Source != "" {
+		out.Source = &protocol.WorkspaceRef{Path: catalog.Source}
+	}
+	for _, source := range catalog.Sources {
+		out.Sources = append(out.Sources, protocol.WorkspaceRef{Path: source})
+	}
+	for _, task := range catalog.Tasks {
+		out.Tasks = append(out.Tasks, presentTaskWorktree(task))
+	}
+	return out, nil
 }
 
 func (s *Handler) PreviewWorktreeHandoff(ctx context.Context, in protocol.TaskWorktreeRequest) (*protocol.WorktreeHandoff, error) {
@@ -153,7 +172,7 @@ func taskWorktreeError(err error) error {
 		return protocol.NewFailure(protocol.ErrSessionBusy, err.Error(), err)
 	case errors.Is(err, workspace.ErrTaskWorktreeChanged):
 		return protocol.NewFailure(protocol.ErrRevisionConflict, err.Error(), err)
-	case errors.Is(err, workspace.ErrTaskWorktreeInput), errors.Is(err, workspace.ErrWorktreePatchEncoding):
+	case errors.Is(err, workspace.ErrTaskWorktreeInput), errors.Is(err, workspace.ErrTaskWorktreeScope), errors.Is(err, workspace.ErrWorktreePatchEncoding):
 		return protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
 	default:
 		return wireWorkspaceError(err)

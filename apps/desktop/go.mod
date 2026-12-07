@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/Tangerg/flame/packages/local-runtime v0.1.23-dev.20261207.t7a274f278a25
-	github.com/Tangerg/flame/sdk/go v0.1.171-dev.20261207.t9fc001abffb6
+	github.com/Tangerg/flame/sdk/go v0.1.172-dev.20261207.t316d75086cca
 	github.com/Tangerg/scope/httpguard v0.67.0
 	github.com/wailsapp/wails/v3 v3.1.0
 	golang.org/x/sys v0.50.0

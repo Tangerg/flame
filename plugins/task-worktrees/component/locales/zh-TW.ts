@@ -6,7 +6,6 @@ export const zhTW: Record<string, string> = {
   worktreesLoading: "正在讀取任務工作樹…",
   emptyRuntime: "此 Runtime 中沒有任務工作樹。",
   emptySource: "此來源目錄下沒有任務工作樹。",
-  checkoutScopeFailed: "無法辨識目前的檢出目錄。",
   created: "已建立工作樹。",
   title: "任務工作樹",
   create: "建立工作樹",

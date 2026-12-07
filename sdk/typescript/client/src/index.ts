@@ -44,6 +44,8 @@ export type {
   Session,
   WorkspaceSummary,
   TaskWorktree,
+  TaskWorktreeCatalog,
+  TaskWorktreeCatalogRequest,
   WorktreeHandoff,
   SessionArtifact,
   SessionTrajectory,

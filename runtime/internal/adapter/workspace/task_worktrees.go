@@ -7,8 +7,11 @@ import (
 	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	work "github.com/Tangerg/flame/runtime/internal/application/workspace"
@@ -68,13 +71,12 @@ func (b *TaskWorktrees) CheckoutPath(id string) (string, error) {
 }
 
 func (b *TaskWorktrees) resolveTaskSource(ctx context.Context, path string) (string, string, error) {
-	source, err := b.git.value(ctx, path, "rev-parse", "--show-toplevel")
+	source, err := b.git.WorktreeRoot(ctx, path)
 	if err != nil {
 		return "", "", errors.Join(work.ErrVCSUnavailable, err)
 	}
-	source, err = (filesystem.DirectoryResolver{}).ResolveExistingDir(source)
-	if err != nil {
-		return "", "", err
+	if source == "" {
+		return "", "", work.ErrVCSUnavailable
 	}
 	if _, inside := relativeInTree(source, b.root); inside {
 		return "", "", fmt.Errorf("%w: task storage must be outside the source checkout", work.ErrTaskWorktreeInput)
@@ -91,37 +93,80 @@ func newTaskID() (string, error) {
 	return hex.EncodeToString(key[:]), nil
 }
 
-func (b *TaskWorktrees) List(ctx context.Context) ([]work.TaskWorktree, error) {
-	entries, err := os.ReadDir(b.root)
+func (b *TaskWorktrees) List(ctx context.Context, scope work.TaskWorktreeCatalogScope) (work.TaskWorktreeCatalog, error) {
+	var catalog work.TaskWorktreeCatalog
+	var checkoutRoot string
+	if scope.Workspace != nil {
+		root, err := b.git.WorktreeRoot(ctx, *scope.Workspace)
+		if err != nil {
+			return catalog, err
+		}
+		checkoutRoot = root
+	}
+	records, err := b.taskRecords(ctx)
+	if err != nil {
+		return catalog, err
+	}
+	catalog.Source = checkoutRoot
+	if scope.Source != nil {
+		catalog.Source = *scope.Source
+	}
+	sources := make(map[string]struct{})
+	for _, record := range records {
+		sources[record.Source] = struct{}{}
+		if b.checkoutPath(record.ID) == checkoutRoot {
+			catalog.Source = record.Source
+		}
+	}
+	catalog.Sources = slices.Sorted(maps.Keys(sources))
+	for _, record := range records {
+		if catalog.Source != "" && record.Source != catalog.Source {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return work.TaskWorktreeCatalog{}, err
+		}
+		task, err := b.checkout(record).Inspect(ctx)
+		if err != nil {
+			return work.TaskWorktreeCatalog{}, err
+		}
+		catalog.Tasks = append(catalog.Tasks, task)
+	}
+	return catalog, nil
+}
+
+func (b *TaskWorktrees) taskRecords(ctx context.Context) ([]taskRecord, error) {
+	root, err := os.OpenRoot(b.root)
 	if errors.Is(err, os.ErrNotExist) {
-		return []work.TaskWorktree{}, nil
+		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	tasks := make([]work.TaskWorktree, 0, len(entries))
+	defer root.Close()
+	entries, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		return nil, err
+	}
+	records := make([]taskRecord, 0, len(entries))
 	for _, entry := range entries {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
 		id, record := strings.CutSuffix(entry.Name(), taskRecordSuffix)
-		if entry.IsDir() || !record {
+		if entry.IsDir() || !record || !isTaskID(id) {
 			continue
 		}
-		checkout, err := b.openCheckout(id)
+		task, err := readTaskRecord(root, id)
 		if errors.Is(err, work.ErrTaskWorktreeNotFound) {
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		task, err := checkout.Inspect(ctx)
-		if err != nil {
-			return nil, err
-		}
-		tasks = append(tasks, task)
+		records = append(records, task)
 	}
-	return tasks, nil
+	return records, nil
 }
 
 func (b *TaskWorktrees) OpenCheckout(id string) (work.TaskCheckout, error) {
@@ -133,9 +178,8 @@ func (b *TaskWorktrees) OpenCheckout(id string) (work.TaskCheckout, error) {
 }
 
 func (b *TaskWorktrees) openCheckout(id string) (*taskCheckout, error) {
-	path, err := b.CheckoutPath(id)
-	if err != nil {
-		return nil, err
+	if !isTaskID(id) {
+		return nil, work.ErrTaskWorktreeNotFound
 	}
 	root, err := os.OpenRoot(b.root)
 	if errors.Is(err, os.ErrNotExist) {
@@ -145,22 +189,34 @@ func (b *TaskWorktrees) openCheckout(id string) (*taskCheckout, error) {
 		return nil, err
 	}
 	defer root.Close()
-	file, err := root.Open(taskRecordName(id))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, work.ErrTaskWorktreeNotFound
-	}
+	record, err := readTaskRecord(root, id)
 	if err != nil {
 		return nil, err
+	}
+	return b.checkout(record), nil
+}
+
+func readTaskRecord(root *os.Root, id string) (taskRecord, error) {
+	file, err := root.Open(taskRecordName(id))
+	if errors.Is(err, os.ErrNotExist) {
+		return taskRecord{}, work.ErrTaskWorktreeNotFound
+	}
+	if err != nil {
+		return taskRecord{}, err
 	}
 	defer file.Close()
 	record := taskRecord{ID: id}
 	if err := json.UnmarshalRead(file, &record, json.RejectUnknownMembers(true)); err != nil {
-		return nil, fmt.Errorf("workspace: decode task worktree record: %w", err)
+		return taskRecord{}, fmt.Errorf("workspace: decode task worktree record: %w", err)
 	}
 	if !filepath.IsAbs(record.Source) || !filepath.IsAbs(record.CommonDir) || !validTaskSHA(record.Base) {
-		return nil, errors.New("workspace: invalid task worktree record")
+		return taskRecord{}, errors.New("workspace: invalid task worktree record")
 	}
-	return &taskCheckout{path: path, record: record, writer: b.taskWriter, git: b.git}, nil
+	return record, nil
+}
+
+func (b *TaskWorktrees) checkout(record taskRecord) *taskCheckout {
+	return &taskCheckout{path: b.checkoutPath(record.ID), record: record, writer: b.taskWriter, git: b.git}
 }
 
 func (t *taskCheckout) SourcePath() string { return t.record.Source }

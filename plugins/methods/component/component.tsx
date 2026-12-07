@@ -180,13 +180,13 @@ function MethodBoard({
       const request = AbortSignal.any([pending.signal, signal]);
       void Promise.all([
         ops.query(board, { projectId: project }, request),
-        context.runtime.workspaces.tasks.list(request),
+        context.runtime.workspaces.tasks.list({}, request),
         id ? ops.query(read, { projectId: project, id }, request) : undefined,
       ]).then(
         ([view, taskTrees, execution]) => {
           if (request.aborted) return;
           setState(view);
-          setTrees(taskTrees.data.filter((tree) => tree.available));
+          setTrees(taskTrees.tasks.filter((tree) => tree.available));
           setDetail(execution);
         },
         (cause) => {

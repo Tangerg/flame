@@ -6,7 +6,6 @@ export const de: Record<string, string> = {
   worktreesLoading: "Aufgaben-Worktrees werden gelesen…",
   emptyRuntime: "In dieser Runtime gibt es keine Aufgaben-Worktrees.",
   emptySource: "Aus dieser Quelle gibt es keine Aufgaben-Worktrees.",
-  checkoutScopeFailed: "Der aktuelle Checkout konnte nicht ermittelt werden.",
   created: "Worktree erstellt.",
   title: "Aufgaben-Worktrees",
   create: "Worktree erstellen",

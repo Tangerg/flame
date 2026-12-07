@@ -3,6 +3,8 @@ package workspace
 import (
 	"context"
 	"errors"
+	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
@@ -14,6 +16,7 @@ var (
 	ErrTaskWorktreeBusy      = errors.New("workspace: a task or its destination is in use")
 	ErrTaskWorktreeChanged   = errors.New("workspace: the worktree or destination changed")
 	ErrTaskWorktreeInput     = errors.New("workspace: a valid commit or branch is required")
+	ErrTaskWorktreeScope     = errors.New("workspace: invalid task worktree catalog scope")
 	ErrWorktreePatchEncoding = errors.New("workspace: worktree patch contains invalid UTF-8 bytes")
 )
 
@@ -37,6 +40,17 @@ type TaskWorktreeSetup struct {
 	Output   string
 }
 
+type TaskWorktreeCatalogScope struct {
+	Workspace *string
+	Source    *string
+}
+
+type TaskWorktreeCatalog struct {
+	Tasks   []TaskWorktree
+	Sources []string
+	Source  string
+}
+
 type WorktreeHandoff struct {
 	Worktree TaskWorktree
 	Branch   *string
@@ -48,7 +62,7 @@ type WorktreeHandoff struct {
 type taskWorktreeBackend interface {
 	operation.ExternalWriter
 	PrepareCreate(context.Context, string, string, string) ([]byte, error)
-	List(context.Context) ([]TaskWorktree, error)
+	List(context.Context, TaskWorktreeCatalogScope) (TaskWorktreeCatalog, error)
 	CheckoutPath(string) (string, error)
 	OpenCheckout(string) (TaskCheckout, error)
 	PreviewFork(context.Context, string, string) (WorktreeFork, error)
@@ -93,8 +107,21 @@ func (w *TaskWorktrees) PrepareCreate(ctx context.Context, source, base, setup s
 	return w.backend.PrepareCreate(ctx, path, base, setup)
 }
 
-func (w *TaskWorktrees) List(ctx context.Context) ([]TaskWorktree, error) {
-	return w.backend.List(ctx)
+func (w *TaskWorktrees) List(ctx context.Context, scope TaskWorktreeCatalogScope) (TaskWorktreeCatalog, error) {
+	if scope.Workspace != nil {
+		if scope.Source != nil || *scope.Workspace == "" {
+			return TaskWorktreeCatalog{}, fmt.Errorf("%w: select one workspace or source", ErrTaskWorktreeScope)
+		}
+		root, err := w.scope.ResolveRoot(*scope.Workspace)
+		if err != nil {
+			return TaskWorktreeCatalog{}, err
+		}
+		scope.Workspace = &root
+	}
+	if scope.Source != nil && !filepath.IsAbs(*scope.Source) {
+		return TaskWorktreeCatalog{}, fmt.Errorf("%w: source must be an absolute path", ErrTaskWorktreeScope)
+	}
+	return w.backend.List(ctx, scope)
 }
 
 func (w *TaskWorktrees) Preview(ctx context.Context, id string) (WorktreeHandoff, error) {

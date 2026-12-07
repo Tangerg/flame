@@ -167,10 +167,7 @@ func (g taskGit) checkoutDirectory(ctx context.Context, checkout string) (string
 	if !info.IsDir() {
 		return "", nil
 	}
-	if repository, err := g.IsRepo(ctx, checkout); err != nil || !repository {
-		return "", err
-	}
-	top, err := g.value(ctx, checkout, "rev-parse", "--show-toplevel")
+	top, err := g.WorktreeRoot(ctx, checkout)
 	if err != nil || top != checkout {
 		return "", err
 	}

@@ -32,6 +32,8 @@ import { workspaceLabels } from "@flame/ui/workspace-labels";
 import {
   isErrorType,
   type TaskWorktree,
+  type TaskWorktreeCatalog,
+  type TaskWorktreeCatalogRequest,
   type WorktreeHandoff,
 } from "@flame/runtime-client";
 import { TaskWorktreeCommands, type TaskWorktreeMutation } from "./commands";
@@ -66,12 +68,10 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
   const [source, setSource] = useState<string>();
   const [base, setBase] = useState("HEAD");
   const [setup, setSetup] = useState("");
-  const [catalog, setCatalog] = useContextState<{
-    tasks?: TaskWorktree[];
-    checkoutRoot?: string;
-    checkoutError?: unknown;
-    error?: unknown;
-  }>(context);
+  const [catalog, setCatalog] = useContextState<
+    | { key: string; result: TaskWorktreeCatalog; error?: never }
+    | { key: string; result?: never; error: unknown }
+  >(context);
   const [sourceFilter, setSourceFilter] = useContextState<string>(context);
   const [previewState, setPreview] = useContextState<Preview>(context);
   const [opening, setOpening] = useContextState<Opening>(context);
@@ -80,14 +80,22 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
   const presenting = previewState !== undefined;
   const workspacePath = context.workspace?.ref.path;
   const location = source ?? workspacePath ?? "";
-  const tasks = catalog?.tasks;
-  const checkoutRoot = catalog?.checkoutRoot;
-  const currentSource = checkoutRoot
-    ? (tasks?.find((task) => task.workspace.path === checkoutRoot)?.source
-        .path ?? checkoutRoot)
-    : undefined;
+  const scopedWorkspace = sourceFilter === undefined ? workspacePath : undefined;
+  const request = useMemo<TaskWorktreeCatalogRequest>(() => {
+    if (scopedWorkspace) return { workspace: { path: scopedWorkspace } };
+    if (sourceFilter) return { source: { path: sourceFilter } };
+    return {};
+  }, [scopedWorkspace, sourceFilter]);
+  const requestKey = scopedWorkspace
+    ? `workspace:${scopedWorkspace}`
+    : sourceFilter
+      ? `source:${sourceFilter}`
+      : ALL_WORKTREES;
+  const matchingCatalog = catalog?.key === requestKey ? catalog : undefined;
+  const tasks = matchingCatalog?.result?.tasks;
+  const currentSource = scopedWorkspace ? matchingCatalog?.result?.source?.path : undefined;
   const scope = sourceFilter ?? currentSource ?? ALL_WORKTREES;
-  const sources = new Set(tasks?.map((task) => task.source.path));
+  const sources = new Set(catalog?.result?.sources.map(({ path }) => path));
   if (currentSource) sources.add(currentSource);
   if (scope) sources.add(scope);
   const scopeOptions = [
@@ -98,9 +106,6 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
       title: path,
     })),
   ];
-  const visibleTasks = scope
-    ? tasks?.filter((task) => task.source.path === scope)
-    : tasks;
   const commandError =
     command.phase === "failed" || command.phase === "unconfirmed"
       ? command.error
@@ -128,26 +133,10 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
       previousRead = read;
       const reading = AbortSignal.any([observing, read.signal]);
       void track(async () => {
-        const [listed, checkout] = await Promise.allSettled([
-          worktrees.list(reading),
-          workspacePath
-            ? runtime.workspace({ path: workspacePath }).checkout.get(reading)
-            : Promise.resolve(undefined),
-        ]);
-        if (reading.aborted) return;
-        if (listed.status === "rejected") throw listed.reason;
-        setCatalog((previous) => ({
-          tasks: listed.value.data,
-          checkoutRoot:
-            checkout.status === "fulfilled"
-              ? checkout.value?.checkout?.root
-              : previous?.checkoutRoot,
-          checkoutError:
-            checkout.status === "rejected" ? checkout.reason : undefined,
-        }));
+        const result = await worktrees.list(request, reading);
+        if (!reading.aborted) setCatalog({ key: requestKey, result });
       }).catch((error: unknown) => {
-        if (!reading.aborted)
-          setCatalog((previous) => ({ ...previous, error }));
+        if (!reading.aborted) setCatalog({ key: requestKey, error });
       });
     };
     void track(() =>
@@ -158,11 +147,10 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
         refresh,
       ),
     ).catch((error: unknown) => {
-      if (!observing.aborted)
-        setCatalog((previous) => ({ ...previous, error }));
+      if (!observing.aborted) setCatalog({ key: requestKey, error });
     });
     return () => stop.abort();
-  }, [runtime, worktrees, workspacePath, signal, track, setCatalog]);
+  }, [runtime, worktrees, request, requestKey, signal, track, setCatalog]);
 
   const showPreview = async (task: TaskWorktree) => {
     commands.clearFailure();
@@ -273,8 +261,8 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
       {error !== undefined && (
         <p role="alert">{failureText(error, t("failed"))}</p>
       )}
-      {catalog?.error !== undefined && (
-        <p role="alert">{failureText(catalog.error, t("failed"))}</p>
+      {matchingCatalog?.error !== undefined && (
+        <p role="alert">{failureText(matchingCatalog.error, t("failed"))}</p>
       )}
       {command.phase === "committed" && command.operation === "apply" && (
         <p role="status">{t("applied")}</p>
@@ -289,12 +277,8 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
           value={scope}
           onValueChange={setSourceFilter}
           options={scopeOptions}
-          disabled={tasks === undefined}
         />
       </FormField>
-      {catalog?.checkoutError !== undefined && (
-        <Metadata role="status">{t("checkoutScopeFailed")}</Metadata>
-      )}
       <Disclosure title={t("create")} indicator="trailing">
         <form
           onSubmit={(event) => {
@@ -341,15 +325,15 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
           </FormActions>
         </form>
       </Disclosure>
-      {visibleTasks === undefined && catalog?.error === undefined && (
+      {tasks === undefined && matchingCatalog?.error === undefined && (
         <Metadata role="status">{t("worktreesLoading")}</Metadata>
       )}
-      {visibleTasks?.length === 0 && catalog?.error === undefined && (
+      {tasks?.length === 0 && matchingCatalog?.error === undefined && (
         <Metadata role="status">
           {t(scope ? "emptySource" : "emptyRuntime")}
         </Metadata>
       )}
-      {visibleTasks?.map((task) => (
+      {tasks?.map((task) => (
         <RecordGroup key={task.id}>
           <RecordBody>
             <bdi dir="ltr">

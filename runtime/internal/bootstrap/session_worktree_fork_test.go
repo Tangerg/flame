@@ -123,8 +123,8 @@ func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.
 	if again := fork(current.Worktree, "a-second-confirmation-is-not-a-new-fork"); !errors.Is(again.Failure, protocol.ErrRevisionConflict) {
 		t.Fatalf("another command created a second Session for the preview: %+v", again)
 	}
-	worktrees := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
-	if len(worktrees.Data) != 1 || worktrees.Data[0].Workspace.Path != child.Workspace.Ref.Path || !worktrees.Data[0].Available {
+	worktrees := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
+	if len(worktrees.Tasks) != 1 || worktrees.Tasks[0].Workspace.Path != child.Workspace.Ref.Path || !worktrees.Tasks[0].Available {
 		t.Fatalf("worktree receipt replaced or leaked a checkout: %+v", worktrees)
 	}
 	if git("status", "--porcelain") != "M tracked.txt\n?? a-untracked.txt" {

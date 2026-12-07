@@ -20,16 +20,24 @@ type Checkout struct {
 
 func (c Checkout) Linked() bool { return c.gitDir != c.commonDir }
 
-func (w Workspace) Checkout(ctx context.Context, dir string) (*Checkout, error) {
+func (w Workspace) WorktreeRoot(ctx context.Context, dir string) (string, error) {
 	repository, err := w.IsRepo(ctx, dir)
 	if err != nil || !repository {
-		return nil, err
+		return "", err
 	}
 	root, err := w.run(ctx, dir, "rev-parse", "--show-toplevel")
 	if err != nil {
+		return "", err
+	}
+	return (filesystem.DirectoryResolver{}).ResolveExistingDir(strings.TrimSuffix(string(root), "\n"))
+}
+
+func (w Workspace) Checkout(ctx context.Context, dir string) (*Checkout, error) {
+	root, err := w.WorktreeRoot(ctx, dir)
+	if err != nil || root == "" {
 		return nil, err
 	}
-	return w.worktreeAt(ctx, strings.TrimSuffix(string(root), "\n"))
+	return w.worktreeAt(ctx, root)
 }
 
 func (w Workspace) worktreeAt(ctx context.Context, root string) (*Checkout, error) {

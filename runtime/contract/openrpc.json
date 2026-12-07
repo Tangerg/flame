@@ -3218,6 +3218,18 @@
       "paramStructure": "by-name",
       "params": [
         {
+          "name": "workspace",
+          "schema": {
+            "$ref": "#/components/schemas/WorkspaceRef"
+          }
+        },
+        {
+          "name": "source",
+          "schema": {
+            "$ref": "#/components/schemas/WorkspaceRef"
+          }
+        },
+        {
           "name": "_meta",
           "schema": {
             "$ref": "#/components/schemas/RequestMeta"
@@ -3227,10 +3239,18 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/ListOfTaskWorktree"
+          "$ref": "schema.json#/$defs/TaskWorktreeCatalog"
         }
       },
       "errors": [
+        {
+          "code": -32005,
+          "message": "workspace_unavailable"
+        },
+        {
+          "code": -32017,
+          "message": "vcs_unavailable"
+        },
         {
           "code": -32006,
           "message": "capability_not_negotiated"
@@ -3255,12 +3275,18 @@
         "properties": {
           "_meta": {
             "$ref": "#/components/schemas/RequestMeta"
+          },
+          "source": {
+            "$ref": "#/components/schemas/WorkspaceRef"
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/WorkspaceRef"
           }
         },
         "unevaluatedProperties": false,
         "allOf": [
           {
-            "type": "object"
+            "$ref": "schema.json#/$defs/TaskWorktreeCatalogRequest"
           }
         ]
       }

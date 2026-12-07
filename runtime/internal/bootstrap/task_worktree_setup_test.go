@@ -88,16 +88,16 @@ func TestTaskWorktreeSetupKeepsOtherTasksAvailable(t *testing.T) {
 	defer cancelList()
 	listed := make(chan protocol.OperationResult, 1)
 	setup.requests.Go(func() {
-		listed <- r.Endpoint().Invoke(listCtx, delivery.TaskWorktreesList, struct{}{}, protocol.CallMetadata{})
+		listed <- r.Endpoint().Invoke(listCtx, delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, protocol.CallMetadata{})
 	})
 	select {
 	case result := <-listed:
 		if result.Failure != nil {
 			t.Fatalf("the existing task catalog failed during setup: %v", result.Failure)
 		}
-		list := result.Value.(*protocol.List[protocol.TaskWorktree])
-		if len(list.Data) != 1 || list.Data[0].ID != existing.ID || !list.Data[0].Available {
-			t.Fatalf("the catalog published an unfinished checkout or hid the existing task: %+v", list.Data)
+		list := result.Value.(*protocol.TaskWorktreeCatalog)
+		if len(list.Tasks) != 1 || list.Tasks[0].ID != existing.ID || !list.Tasks[0].Available {
+			t.Fatalf("the catalog published an unfinished checkout or hid the existing task: %+v", list.Tasks)
 		}
 	case <-listCtx.Done():
 		t.Fatal("one checkout's unfinished setup blocked the task catalog")
@@ -127,11 +127,11 @@ func TestTaskWorktreeSetupKeepsOtherTasksAvailable(t *testing.T) {
 	if !finished.Available || finished.Setup == nil || finished.Setup.ExitCode == nil || *finished.Setup.ExitCode != 0 {
 		t.Fatalf("the finished checkout was not published with its setup outcome: %+v", finished)
 	}
-	list := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
-	if len(list.Data) != 3 || !slices.ContainsFunc(list.Data, func(task protocol.TaskWorktree) bool {
+	list := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
+	if len(list.Tasks) != 3 || !slices.ContainsFunc(list.Tasks, func(task protocol.TaskWorktree) bool {
 		return task.ID == finished.ID && task.Available && task.Setup != nil && task.Setup.ExitCode != nil && *task.Setup.ExitCode == 0
 	}) {
-		t.Fatalf("the finished checkout was missing from the catalog: %+v", list.Data)
+		t.Fatalf("the finished checkout was missing from the catalog: %+v", list.Tasks)
 	}
 }
 
@@ -151,12 +151,12 @@ func TestTaskWorktreeCreateRecoversReceiptAfterSetupCancellation(t *testing.T) {
 	setup.cancel()
 	<-setup.result
 
-	list := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
-	if len(list.Data) != 2 {
-		t.Fatalf("canceled observation lost or duplicated the checkout: %+v", list.Data)
+	list := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
+	if len(list.Tasks) != 2 {
+		t.Fatalf("canceled observation lost or duplicated the checkout: %+v", list.Tasks)
 	}
 	var published protocol.TaskWorktree
-	for _, task := range list.Data {
+	for _, task := range list.Tasks {
 		if task.ID != existing.ID {
 			published = task
 		}
@@ -177,8 +177,8 @@ func TestTaskWorktreeCreateRecoversReceiptAfterSetupCancellation(t *testing.T) {
 		recovered.Setup == nil || recovered.Setup.ExitCode != nil {
 		t.Fatalf("the original command returned a different checkout or setup outcome: %+v", recovered)
 	}
-	list = r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
-	if len(list.Data) != 2 {
-		t.Fatalf("checking the original receipt created another checkout: %+v", list.Data)
+	list = r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
+	if len(list.Tasks) != 2 {
+		t.Fatalf("checking the original receipt created another checkout: %+v", list.Tasks)
 	}
 }

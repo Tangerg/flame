@@ -35,9 +35,9 @@ func TestTaskWorktreeReleaseUsesItsOwnGitRegistration(t *testing.T) {
 	if _, err := os.Stat(parent.Workspace.Path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("parent checkout survived release: %v", err)
 	}
-	catalog := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
-	if len(catalog.Data) != 1 || catalog.Data[0].ID != child.ID || !catalog.Data[0].Available {
-		t.Fatalf("child checkout lost its registration when its source was released: %+v", catalog.Data)
+	catalog := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
+	if len(catalog.Tasks) != 1 || catalog.Tasks[0].ID != child.ID || !catalog.Tasks[0].Available {
+		t.Fatalf("child checkout lost its registration when its source was released: %+v", catalog.Tasks)
 	}
 	draft := filepath.Join(child.Workspace.Path, "draft.txt")
 	const content = "unfinished work"
@@ -91,9 +91,9 @@ func TestTaskWorktreeReleaseRemovesRegistrationWithoutCheckout(t *testing.T) {
 	if registrations := git("worktree", "list", "--porcelain"); strings.Count(registrations, "worktree ") != 1 {
 		t.Errorf("release acknowledged an existing Git registration: %s", registrations)
 	}
-	catalog := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
-	if len(catalog.Data) != 0 {
-		t.Errorf("release left the task in the catalog: %+v", catalog.Data)
+	catalog := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
+	if len(catalog.Tasks) != 0 {
+		t.Errorf("release left the task in the catalog: %+v", catalog.Tasks)
 	}
 }
 
@@ -122,9 +122,9 @@ func TestTaskWorktreeReleaseReceiptIgnoresFilesOutsideCheckout(t *testing.T) {
 	if result.Failure != nil {
 		t.Errorf("Git removed the checkout but release returned %v", result.Failure)
 	}
-	catalog := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
-	if len(catalog.Data) != 0 {
-		t.Errorf("release left a task in the catalog: %+v", catalog.Data)
+	catalog := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
+	if len(catalog.Tasks) != 0 {
+		t.Errorf("release left a task in the catalog: %+v", catalog.Tasks)
 	}
 	if got, err := os.ReadFile(metadata); err != nil || string(got) != contents {
 		t.Errorf("unrelated folder metadata = %q, %v; want %q", got, err, contents)

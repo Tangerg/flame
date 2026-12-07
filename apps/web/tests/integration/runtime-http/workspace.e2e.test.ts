@@ -242,7 +242,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         }),
         { capabilities: () => fixture.negotiated, mutationStorage: storage },
       );
-    const catalog = () => fixture.client.workspaces.tasks.list();
+    const catalog = () => fixture.client.workspaces.tasks.list({});
     const { events } = await watchRuntimeEvents(fixture.client, {
       topics: ["taskWorktrees.changed"],
     });
@@ -259,7 +259,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
         operation: "create",
       });
       await nextRuntimeEvent(events, "taskWorktrees.changed");
-      const original = (await catalog()).data;
+      const original = (await catalog()).tasks;
       expect(original).toHaveLength(1);
       const [worktree] = original;
       if (!worktree) throw new Error("the Runtime did not commit the original worktree");
@@ -279,7 +279,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       expect(commands.snapshot()).toEqual({ phase: "committed", operation: "create" });
       expect(originalKeys).toHaveLength(sent + 1);
       expect(new Set(originalKeys).size).toBe(1);
-      expect((await catalog()).data.map(({ id }) => id)).toEqual([worktree.id]);
+      expect((await catalog()).tasks.map(({ id }) => id)).toEqual([worktree.id]);
       expect(storage.size).toBe(0);
 
       await writeFile(recoveredPath, change);
@@ -293,12 +293,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       await expect(commands.release(worktree.id)).resolves.toBe(true);
       expect(commands.snapshot()).toEqual({ phase: "committed", operation: "release" });
       await nextRuntimeEvent(events, "taskWorktrees.changed");
-      expect((await catalog()).data).toEqual([]);
+      expect((await catalog()).tasks).toEqual([]);
     } finally {
       first.retire();
       restored.retire();
       await Promise.all([disconnected.close(), connected.close()]);
-      for (const worktree of (await catalog()).data) {
+      for (const worktree of (await catalog()).tasks) {
         if (recoveredPath && worktree.workspace.path === dirname(recoveredPath))
           await writeFile(recoveredPath, baseline);
         await fixture.client.workspaces.tasks.release(worktree.id);
@@ -387,7 +387,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       } finally {
         retire();
         await disconnected.close();
-        if ((await tasks.list()).data.some(({ id }) => id === task.id)) {
+        if ((await tasks.list({})).tasks.some(({ id }) => id === task.id)) {
           await writeFile(taskFile, baseline);
           await tasks.release(task.id);
         }
@@ -395,6 +395,46 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     },
     30_000,
   );
+
+  it("scopes the task worktree catalog before inspecting checkouts", async () => {
+    const source = join(fixture.root, "catalog-source");
+    const nested = join(source, "nested");
+    const otherSource = join(fixture.root, "catalog-other-source");
+    await mkdir(nested, { recursive: true });
+    await mkdir(otherSource);
+    for (const path of [source, otherSource]) {
+      const git = workspaceGit(path);
+      await git("init", "--quiet", "--template=", "--initial-branch=main");
+      await git("commit", "--quiet", "--allow-empty", "-m", "initial");
+    }
+
+    const tasks = fixture.client.workspaces.tasks;
+    const selected = await tasks.create({ source: { path: source }, base: "HEAD" });
+    const other = await tasks.create({ source: { path: otherSource }, base: "HEAD" });
+    const marker = join(other.workspace.path, ".git");
+    const originalMarker = await readFile(marker);
+    try {
+      const sources = [other.source, selected.source];
+      await expect(tasks.list({})).resolves.toMatchObject({
+        sources,
+        tasks: expect.arrayContaining([selected, other]),
+      });
+      await expect(tasks.list({ workspace: { path: nested }, source: selected.source })).rejects.toMatchObject({
+        data: { type: "invalid_params" },
+      });
+
+      await writeFile(marker, "invalid Git metadata\n");
+      await expect(tasks.list({})).rejects.toThrow();
+      const expected = { source: selected.source, sources, tasks: [selected] };
+      await expect(tasks.list({ workspace: { path: nested } })).resolves.toEqual(expected);
+      await expect(tasks.list({ workspace: selected.workspace })).resolves.toEqual(expected);
+      await expect(tasks.list({ source: selected.source })).resolves.toEqual(expected);
+    } finally {
+      await writeFile(marker, originalMarker);
+      await tasks.release(other.id);
+      await tasks.release(selected.id);
+    }
+  }, 30_000);
 
   it("reads current diagnostic tool output through the query binding", async () => {
     const workspace = { path: join(fixture.root, "diagnostic-query") };

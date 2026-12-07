@@ -46,9 +46,9 @@ func TestTaskWorktreeCatalogExcludesRefusedGitRegistrations(t *testing.T) {
 	if after := git("worktree", "list", "--porcelain"); after != before {
 		t.Fatalf("failed checkout left a Git registration: %s", after)
 	}
-	catalog := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
-	if len(catalog.Data) != 0 {
-		t.Errorf("catalog published a task Git refused to register: %+v", catalog.Data)
+	catalog := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
+	if len(catalog.Tasks) != 0 {
+		t.Errorf("catalog published a task Git refused to register: %+v", catalog.Tasks)
 	}
 
 	git("config", "--remove-section", section)
@@ -57,9 +57,9 @@ func TestTaskWorktreeCatalogExcludesRefusedGitRegistrations(t *testing.T) {
 		t.Errorf("original key after repairing the filter = %+v, %v; want the original refusal", replayed.Value, replayed.Failure)
 	}
 	created := r.must(delivery.TaskWorktreesCreate, request, "task-after-checkout-filter-repair").(*protocol.TaskWorktree)
-	catalog = r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
-	if len(catalog.Data) != 1 || !reflect.DeepEqual(catalog.Data[0], *created) {
-		t.Fatalf("catalog after successful registration = %+v; want only %+v", catalog.Data, created)
+	catalog = r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
+	if len(catalog.Tasks) != 1 || !reflect.DeepEqual(catalog.Tasks[0], *created) {
+		t.Fatalf("catalog after successful registration = %+v; want only %+v", catalog.Tasks, created)
 	}
 }
 
@@ -86,8 +86,8 @@ func TestTaskWorktreeCatalogPersistsEscapedSetupOutput(t *testing.T) {
 	}
 
 	r = reopenPluginRuntime(t, r, &cfg)
-	catalog := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
-	if len(catalog.Data) != 1 || !reflect.DeepEqual(catalog.Data[0], *created) {
+	catalog := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
+	if len(catalog.Tasks) != 1 || !reflect.DeepEqual(catalog.Tasks[0], *created) {
 		t.Fatal("cold catalog did not preserve the original setup result")
 	}
 	replayed := r.must(delivery.TaskWorktreesCreate, request, key).(*protocol.TaskWorktree)

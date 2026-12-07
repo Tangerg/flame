@@ -6,7 +6,6 @@ export const ja: Record<string, string> = {
   worktreesLoading: "タスクの作業ツリーを読み込み中…",
   emptyRuntime: "この Runtime にタスクの作業ツリーはありません。",
   emptySource: "この作成元にタスクの作業ツリーはありません。",
-  checkoutScopeFailed: "現在のチェックアウトを確認できませんでした。",
   created: "作業ツリーを作成しました。",
   title: "タスクの作業ツリー",
   create: "作業ツリーを作成",

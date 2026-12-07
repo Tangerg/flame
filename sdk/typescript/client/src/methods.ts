@@ -146,6 +146,8 @@ import type {
   ApplyWorktreeHandoffRequest,
   CreateTaskWorktreeRequest,
   TaskWorktree,
+  TaskWorktreeCatalog,
+  TaskWorktreeCatalogRequest,
   WorktreeHandoff,
   WorkspaceRef,
   WorkspaceSummary,
@@ -330,7 +332,7 @@ export interface Methods {
     list: (signal?: AbortSignal) => Promise<List<WorkspaceSummary>>;
     open: (ref?: WorkspaceRef, signal?: AbortSignal) => Promise<WorkspaceMethods>;
     tasks: {
-      list: (signal?: AbortSignal) => Promise<List<TaskWorktree>>;
+      list: (request: TaskWorktreeCatalogRequest, signal?: AbortSignal) => Promise<TaskWorktreeCatalog>;
       create: (
         request: CreateTaskWorktreeRequest,
         signal?: AbortSignal,
@@ -643,7 +645,7 @@ export function createMethods(
       list: (signal) => call("workspaces.list", {}, { signal }),
       open: openWorkspace,
       tasks: {
-        list: (signal) => call("workspaces.tasks.list", {}, { signal }),
+        list: (request, signal) => call("workspaces.tasks.list", request, { signal }),
         create: (request, signal) => call(CREATE_TASK_WORKTREE, request, { signal }),
         preview: (id, signal) => call("workspaces.tasks.handoff.preview", { id }, { signal }),
         apply: (request, signal) => call(APPLY_WORKTREE_HANDOFF, request, { signal }),

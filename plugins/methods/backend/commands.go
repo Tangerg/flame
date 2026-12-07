@@ -71,20 +71,11 @@ func (c *connector) begin(ctx context.Context, in wire.StartInput, key string) (
 	if project.Archived {
 		return plan, refuse("the project is archived")
 	}
-	trees, err := host.ListTaskWorktrees(ctx, protocol.CallOptions{})
+	preview, err := readWorktreePreview(ctx, host, in.WorktreeID)
 	if err != nil {
 		return plan, err
 	}
-	var worktree protocol.TaskWorktree
-	for _, candidate := range trees.Data {
-		if candidate.ID == in.WorktreeID && candidate.Available {
-			worktree = candidate
-			break
-		}
-	}
-	if worktree.ID == "" {
-		return plan, refuse("select an available managed worktree")
-	}
+	worktree := preview.Worktree
 	reserved, err := c.store.worktreeReserved(ctx, worktree.Workspace.Path)
 	if err != nil {
 		return plan, err
@@ -108,12 +99,7 @@ func (c *connector) begin(ctx context.Context, in wire.StartInput, key string) (
 		ID: id, WorktreeID: worktree.ID, ProjectID: in.ProjectID, Version: *version,
 		Base: worktree.Base, Workspace: worktree.Workspace.Path, State: wire.Queued,
 		Checks: []wire.Review{},
-	}, Namespace: namespace}
-	preview, err := currentWorktree(ctx, host, work)
-	if err != nil {
-		return plan, err
-	}
-	work.Before = preview.Digest
+	}, Namespace: namespace, Before: preview.Digest}
 	return pluginstorage.NewCommandPlan(work.Execution, func(ctx context.Context) error { return c.store.putExecution(ctx, work) })
 }
 
@@ -161,7 +147,18 @@ func hostClient(ctx context.Context) (*runtimeclient.Client, error) {
 }
 
 func currentWorktree(ctx context.Context, host *runtimeclient.Client, work record) (*protocol.WorktreeHandoff, error) {
-	preview, err := host.PreviewWorktreeHandoff(ctx, protocol.TaskWorktreeRequest{ID: work.WorktreeID}, protocol.CallOptions{})
+	preview, err := readWorktreePreview(ctx, host, work.WorktreeID)
+	if err != nil {
+		return nil, err
+	}
+	if preview.Worktree.Base != work.Base || preview.Worktree.Workspace.Path != work.Workspace {
+		return nil, refuse("the original managed worktree binding changed")
+	}
+	return preview, nil
+}
+
+func readWorktreePreview(ctx context.Context, host *runtimeclient.Client, id string) (*protocol.WorktreeHandoff, error) {
+	preview, err := host.PreviewWorktreeHandoff(ctx, protocol.TaskWorktreeRequest{ID: id}, protocol.CallOptions{})
 	if err != nil {
 		if errors.Is(err, protocol.ErrWorkspaceUnavailable) || errors.Is(err, protocol.ErrRevisionConflict) {
 			return nil, refuse("the captured worktree or handoff target is unavailable")
@@ -169,7 +166,7 @@ func currentWorktree(ctx context.Context, host *runtimeclient.Client, work recor
 		return nil, err
 	}
 	task := preview.Worktree
-	if !task.Available || task.ID != work.WorktreeID || task.Base != work.Base || task.Workspace.Path != work.Workspace || preview.Digest == "" {
+	if !task.Available || task.ID != id || preview.Digest == "" {
 		return nil, refuse("the original managed worktree binding changed")
 	}
 	return preview, nil

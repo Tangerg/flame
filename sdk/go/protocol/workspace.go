@@ -53,6 +53,19 @@ type TaskWorktree struct {
 	Setup     *WorktreeSetup `json:"setup,omitzero"`
 }
 
+type TaskWorktreeCatalogRequest struct {
+	// Workspace selects the source checkout for the active workspace.
+	Workspace *WorkspaceRef `json:"workspace,omitzero"`
+	// Source selects an exact source from the catalog, even after it disappears.
+	Source *WorkspaceRef `json:"source,omitzero"`
+}
+
+type TaskWorktreeCatalog struct {
+	Tasks   []TaskWorktree `json:"tasks"`
+	Sources []WorkspaceRef `json:"sources"`
+	Source  *WorkspaceRef  `json:"source,omitzero"`
+}
+
 type WorktreeSetup struct {
 	Command  string `json:"command"`
 	ExitCode *int   `json:"exitCode,omitzero"`

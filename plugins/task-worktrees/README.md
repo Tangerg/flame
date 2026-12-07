@@ -10,6 +10,11 @@ every worktree in the Runtime or filter by its recorded source checkout.
 Creation keeps its own source field. Each row shows the task checkout and
 its source path.
 
+`workspaces.tasks.list` accepts either the current `workspace` or an exact
+catalog `source`. Omit both to list all tasks. The response provides the
+recorded source choices and the source applied to the list. Runtime checks
+live checkout availability for the tasks in that selection.
+
 Handoff shows the task checkout, destination HEAD and the files in the accepted
 preview. Open a file in the shared unified or split reader. The file list identifies
 binary changes. Staging uses the preview's digest. A rejected stale

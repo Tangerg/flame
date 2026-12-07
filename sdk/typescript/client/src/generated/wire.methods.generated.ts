@@ -75,7 +75,6 @@ import type {
   ListOfProvider,
   ListOfSessionShell,
   ListOfSkillProposal,
-  ListOfTaskWorktree,
   ListOfToolSpec,
   ListOfWorkspaceFileChange,
   ListOfWorkspaceSummary,
@@ -165,6 +164,8 @@ import type {
   SubscribeRunRequest,
   SubscribeRunResponse,
   TaskWorktree,
+  TaskWorktreeCatalog,
+  TaskWorktreeCatalogRequest,
   TaskWorktreeRequest,
   TestProviderRequest,
   UpdateGoalRequest,
@@ -1710,7 +1711,7 @@ export interface WireShapes {
   "plan.get": { params: GetPlanRequest; result: Plan };
   "items.list": { params: ListItemsRequest; result: ListItemsResponse };
   "workspaces.tasks.create": { params: CreateTaskWorktreeRequest; result: TaskWorktree };
-  "workspaces.tasks.list": { params: Record<string, never>; result: ListOfTaskWorktree };
+  "workspaces.tasks.list": { params: TaskWorktreeCatalogRequest; result: TaskWorktreeCatalog };
   "workspaces.tasks.handoff.preview": { params: TaskWorktreeRequest; result: WorktreeHandoff };
   "workspaces.tasks.handoff.apply": { params: ApplyWorktreeHandoffRequest; result: WorktreeHandoff };
   "workspaces.tasks.release": { params: TaskWorktreeRequest };

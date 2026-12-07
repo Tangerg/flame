@@ -90,8 +90,8 @@ exec ${shellWord(actualWriter)} "$@"
       await expect(call()).resolves.toEqual(receipt);
       expect((await checkout("rev-parse", "HEAD")).stdout.trim()).toBe(head);
       await expect(readFile(join(task.workspace.path, name), "utf8")).resolves.toBe(contents);
-      const listed = await fixture.client.workspaces.tasks.list();
-      expect(listed.data).toContainEqual(task);
+      const listed = await fixture.client.workspaces.tasks.list({});
+      expect(listed.tasks).toContainEqual(task);
     } finally {
       await rename(actualWriter, writer);
     }

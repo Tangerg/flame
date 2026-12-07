@@ -121,8 +121,8 @@ func (r *Client) ListItems(ctx context.Context, request protocol.ListItemsReques
 func (r *Client) CreateTaskWorktree(ctx context.Context, request protocol.CreateTaskWorktreeRequest, options protocol.CommandOptions) (*protocol.TaskWorktree, error) {
 	return r.invoke[protocol.CreateTaskWorktreeRequest, *protocol.TaskWorktree](ctx, "workspaces.tasks.create", request, options.Metadata())
 }
-func (r *Client) ListTaskWorktrees(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.TaskWorktree], error) {
-	return r.invoke[struct{}, *protocol.List[protocol.TaskWorktree]](ctx, "workspaces.tasks.list", struct{}{}, options.Metadata())
+func (r *Client) ListTaskWorktrees(ctx context.Context, request protocol.TaskWorktreeCatalogRequest, options protocol.CallOptions) (*protocol.TaskWorktreeCatalog, error) {
+	return r.invoke[protocol.TaskWorktreeCatalogRequest, *protocol.TaskWorktreeCatalog](ctx, "workspaces.tasks.list", request, options.Metadata())
 }
 func (r *Client) PreviewWorktreeHandoff(ctx context.Context, request protocol.TaskWorktreeRequest, options protocol.CallOptions) (*protocol.WorktreeHandoff, error) {
 	return r.invoke[protocol.TaskWorktreeRequest, *protocol.WorktreeHandoff](ctx, "workspaces.tasks.handoff.preview", request, options.Metadata())

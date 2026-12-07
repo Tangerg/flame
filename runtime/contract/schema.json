@@ -5254,21 +5254,6 @@
         "data"
       ]
     },
-    "ListOfTaskWorktree": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/TaskWorktree"
-          }
-        }
-      },
-      "unevaluatedProperties": false,
-      "required": [
-        "data"
-      ]
-    },
     "ListOfToolSpec": {
       "type": "object",
       "properties": {
@@ -14486,6 +14471,41 @@
         "source",
         "workspace"
       ]
+    },
+    "TaskWorktreeCatalog": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/WorkspaceRef"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkspaceRef"
+          }
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TaskWorktree"
+          }
+        }
+      },
+      "required": [
+        "sources",
+        "tasks"
+      ]
+    },
+    "TaskWorktreeCatalogRequest": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/WorkspaceRef"
+        },
+        "workspace": {
+          "$ref": "#/$defs/WorkspaceRef"
+        }
+      }
     },
     "TaskWorktreeRequest": {
       "type": "object",

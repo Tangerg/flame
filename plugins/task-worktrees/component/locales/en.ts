@@ -6,7 +6,6 @@ export const en: Record<string, string> = {
   worktreesLoading: "Reading task worktrees…",
   emptyRuntime: "No task worktrees in this Runtime.",
   emptySource: "No task worktrees from this source.",
-  checkoutScopeFailed: "Could not resolve the current checkout.",
   created: "Worktree created.",
   title: "Task worktrees",
   create: "Create worktree",

@@ -6,7 +6,6 @@ export const ko: Record<string, string> = {
   worktreesLoading: "작업 워크트리를 불러오는 중…",
   emptyRuntime: "이 Runtime에 작업 워크트리가 없습니다.",
   emptySource: "이 소스에서 만든 작업 워크트리가 없습니다.",
-  checkoutScopeFailed: "현재 체크아웃을 확인할 수 없습니다.",
   created: "워크트리를 만들었습니다.",
   title: "작업용 워크트리",
   create: "워크트리 만들기",

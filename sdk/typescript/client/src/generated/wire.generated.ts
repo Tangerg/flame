@@ -1062,8 +1062,6 @@ export type ListOfSessionShell = List<SessionShell>;
 
 export type ListOfSkillProposal = List<SkillProposal>;
 
-export type ListOfTaskWorktree = List<TaskWorktree>;
-
 export type ListOfToolSpec = List<ToolSpec>;
 
 export type ListOfWorkspaceFileChange = List<WorkspaceFileChange>;
@@ -2645,6 +2643,17 @@ export interface TaskWorktree {
   setup?: WorktreeSetup;
   source: WorkspaceRef;
   workspace: WorkspaceRef;
+}
+
+export interface TaskWorktreeCatalog {
+  source?: WorkspaceRef;
+  sources: WorkspaceRef[];
+  tasks: TaskWorktree[];
+}
+
+export interface TaskWorktreeCatalogRequest {
+  source?: WorkspaceRef;
+  workspace?: WorkspaceRef;
 }
 
 export interface TaskWorktreeRequest {

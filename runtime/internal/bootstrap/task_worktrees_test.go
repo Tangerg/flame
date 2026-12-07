@@ -232,9 +232,9 @@ func TestTaskWorktreesKeepSeparateChangesAndHandoffAfterRestart(t *testing.T) {
 			t.Fatalf("the original verification did not complete: %+v", verified)
 		}
 	}
-	list := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
-	if len(list.Data) != 3 {
-		t.Fatalf("restart lost worktree custody: %+v", list.Data)
+	list := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
+	if len(list.Tasks) != 3 {
+		t.Fatalf("restart lost worktree custody: %+v", list.Tasks)
 	}
 	preview := func(task *protocol.TaskWorktree) *protocol.WorktreeHandoff {
 		t.Helper()
@@ -298,11 +298,11 @@ func TestTaskWorktreeReleasePreservesMovedRegistrationAndReplacements(t *testing
 
 	requireUnavailable := func(releaseKey string) {
 		t.Helper()
-		list := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
-		if len(list.Data) != 2 ||
-			!slices.ContainsFunc(list.Data, func(task protocol.TaskWorktree) bool { return task.ID == moved.ID && !task.Available }) ||
-			!slices.ContainsFunc(list.Data, func(task protocol.TaskWorktree) bool { return task.ID == retained.ID && task.Available }) {
-			t.Fatalf("worktree catalog lost the retained and moved entries: %+v", list.Data)
+		list := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
+		if len(list.Tasks) != 2 ||
+			!slices.ContainsFunc(list.Tasks, func(task protocol.TaskWorktree) bool { return task.ID == moved.ID && !task.Available }) ||
+			!slices.ContainsFunc(list.Tasks, func(task protocol.TaskWorktree) bool { return task.ID == retained.ID && task.Available }) {
+			t.Fatalf("worktree catalog lost the retained and moved entries: %+v", list.Tasks)
 		}
 		release := r.Endpoint().Invoke(t.Context(), delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: moved.ID},
 			protocol.CallMetadata{IdempotencyKey: releaseKey})
@@ -339,9 +339,9 @@ func TestTaskWorktreeReleasePreservesMovedRegistrationAndReplacements(t *testing
 	git("worktree", "remove", "--", moved.Workspace.Path)
 	git("worktree", "remove", "--", newPath)
 	r.must(delivery.TaskWorktreesRelease, protocol.TaskWorktreeRequest{ID: moved.ID}, "release-after-native-removal")
-	list := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
-	if len(list.Data) != 1 || list.Data[0].ID != retained.ID || !list.Data[0].Available {
-		t.Fatalf("catalog after Git removed the moved checkout = %+v", list.Data)
+	list := r.must(delivery.TaskWorktreesList, protocol.TaskWorktreeCatalogRequest{}, "").(*protocol.TaskWorktreeCatalog)
+	if len(list.Tasks) != 1 || list.Tasks[0].ID != retained.ID || !list.Tasks[0].Available {
+		t.Fatalf("catalog after Git removed the moved checkout = %+v", list.Tasks)
 	}
 }
 

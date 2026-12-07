@@ -45,7 +45,7 @@ var methodMetadata = map[string]methodMeta{
 	"plan.get":                         {Name: "plan.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Plan](), Event: nil, ResultNullable: false},
 	"items.list":                       {Name: "items.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ListItemsResponse](), Event: nil, ResultNullable: false},
 	"workspaces.tasks.create":          {Name: "workspaces.tasks.create", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.TaskWorktree](), Event: nil, ResultNullable: false},
-	"workspaces.tasks.list":            {Name: "workspaces.tasks.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.List[protocol.TaskWorktree]](), Event: nil, ResultNullable: false},
+	"workspaces.tasks.list":            {Name: "workspaces.tasks.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.TaskWorktreeCatalog](), Event: nil, ResultNullable: false},
 	"workspaces.tasks.handoff.preview": {Name: "workspaces.tasks.handoff.preview", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.WorktreeHandoff](), Event: nil, ResultNullable: false},
 	"workspaces.tasks.handoff.apply":   {Name: "workspaces.tasks.handoff.apply", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.WorktreeHandoff](), Event: nil, ResultNullable: false},
 	"workspaces.tasks.release":         {Name: "workspaces.tasks.release", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
