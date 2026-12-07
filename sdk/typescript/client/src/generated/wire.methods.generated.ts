@@ -174,6 +174,7 @@ import type {
   UsageSummary,
   UsageSummaryRequest,
   UtilityRole,
+  WorkspaceCheckoutResult,
   WorkspaceInfo,
   WorkspaceQuery,
   WorktreeHandoff,
@@ -248,6 +249,7 @@ const METHOD_NAMES = [
   "workspaces.tasks.release",
   "workspaces.resolve",
   "workspaces.list",
+  "workspace.checkout.get",
   "workspace.changes.list",
   "workspace.diff.get",
   "workspace.files.search",
@@ -390,6 +392,7 @@ const VALUE_METHOD_NAMES = [
   "workspaces.tasks.handoff.apply",
   "workspaces.resolve",
   "workspaces.list",
+  "workspace.checkout.get",
   "workspace.changes.list",
   "workspace.diff.get",
   "workspace.files.search",
@@ -776,6 +779,13 @@ export const WIRE_METHOD_POLICY = {
     pagination: "none",
   },
   "workspaces.list": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    replayCursor: "none",
+    pagination: "none",
+  },
+  "workspace.checkout.get": {
     operation: "query",
     response: "unary",
     idempotency: "none",
@@ -1483,6 +1493,9 @@ export const WIRE_CAPABILITY_POLICY: {
   "workspaces.tasks.release": [
     { requires: ["git"] },
   ],
+  "workspace.checkout.get": [
+    { requires: ["git"] },
+  ],
   "workspace.changes.list": [
     { requires: ["git"] },
   ],
@@ -1693,6 +1706,7 @@ export interface WireShapes {
   "workspaces.tasks.release": { params: TaskWorktreeRequest };
   "workspaces.resolve": { params: ResolveWorkspaceRequest; result: WorkspaceInfo };
   "workspaces.list": { params: Record<string, never>; result: PageOfWorkspaceSummary };
+  "workspace.checkout.get": { params: WorkspaceQuery; result: WorkspaceCheckoutResult };
   "workspace.changes.list": { params: WorkspaceQuery; result: PageOfWorkspaceFileChange };
   "workspace.diff.get": { params: GetDiffRequest; result: Diff };
   "workspace.files.search": { params: GrepRequest; result: GrepResult };

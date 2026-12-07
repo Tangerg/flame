@@ -3,13 +3,30 @@ package workspace
 import (
 	"context"
 	"errors"
+	"strings"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/diff"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
+	"github.com/Tangerg/flame/runtime/internal/infra/git/process"
 )
 
 type VCS struct{ Git git.Workspace }
+
+func (v VCS) Checkout(ctx context.Context, root string) (*workspaceapp.Checkout, error) {
+	checkout, err := v.Git.Checkout(ctx, root)
+	if err != nil || checkout == nil {
+		return nil, vcsError(err)
+	}
+	head := checkout.Head
+	if strings.Trim(head, "0") == "" {
+		head = ""
+	}
+	return &workspaceapp.Checkout{
+		Root: checkout.Root, Head: head, Branch: strings.TrimPrefix(checkout.Reference, process.BranchRefPrefix),
+		Linked: checkout.Linked,
+	}, nil
+}
 
 func (v VCS) Changes(ctx context.Context, root string, maxChanges int) ([]diff.Change, error) {
 	changes, err := v.Git.Changes(ctx, root, maxChanges)

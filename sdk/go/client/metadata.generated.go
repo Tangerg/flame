@@ -51,6 +51,7 @@ var methodMetadata = map[string]methodMeta{
 	"workspaces.tasks.release":         {Name: "workspaces.tasks.release", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
 	"workspaces.resolve":               {Name: "workspaces.resolve", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.WorkspaceInfo](), Event: nil, ResultNullable: false},
 	"workspaces.list":                  {Name: "workspaces.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.WorkspaceSummary]](), Event: nil, ResultNullable: false},
+	"workspace.checkout.get":           {Name: "workspace.checkout.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.WorkspaceCheckoutResult](), Event: nil, ResultNullable: false},
 	"workspace.changes.list":           {Name: "workspace.changes.list", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Page[protocol.WorkspaceFileChange]](), Event: nil, ResultNullable: false},
 	"workspace.diff.get":               {Name: "workspace.diff.get", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.Diff](), Event: nil, ResultNullable: false},
 	"workspace.files.search":           {Name: "workspace.files.search", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.GrepResult](), Event: nil, ResultNullable: false},

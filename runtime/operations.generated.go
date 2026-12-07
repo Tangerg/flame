@@ -140,6 +140,9 @@ func (r *Runtime) ResolveWorkspace(ctx context.Context, request protocol.Resolve
 func (r *Runtime) ListWorkspaces(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.WorkspaceSummary], error) {
 	return r.invoke[struct{}, *protocol.Page[protocol.WorkspaceSummary]](ctx, delivery.Name("workspaces.list"), struct{}{}, options.Metadata())
 }
+func (r *Runtime) GetWorkspaceCheckout(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.WorkspaceCheckoutResult, error) {
+	return r.invoke[protocol.WorkspaceQuery, *protocol.WorkspaceCheckoutResult](ctx, delivery.Name("workspace.checkout.get"), request, options.Metadata())
+}
 func (r *Runtime) ListWorkspaceFileChanges(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.Page[protocol.WorkspaceFileChange], error) {
 	return r.invoke[protocol.WorkspaceQuery, *protocol.Page[protocol.WorkspaceFileChange]](ctx, delivery.Name("workspace.changes.list"), request, options.Metadata())
 }

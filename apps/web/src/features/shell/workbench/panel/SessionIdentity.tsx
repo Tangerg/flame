@@ -2,11 +2,9 @@ import * as stylex from "@stylexjs/stylex";
 import { type ReactElement, type ReactNode, useRef } from "react";
 import { type AgentSessionSummary } from "@/features/agent/public/session";
 import { SessionActionsMenu } from "@/features/navigation/public/SessionActionsMenu";
-import { basename } from "@/lib/path";
-import { Icon } from "@/ui/index";
-import { useWorkspaceFolders } from "@/features/workspace/public/queries";
-import { Tooltip, useClampedText, vocab } from "@flame/ui";
-import { color, face, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { SessionEnvironment } from "@/features/shell/workbench/panel/SessionEnvironment";
+import { Tooltip, useClampedText } from "@flame/ui";
+import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 const si = stylex.create({
   header: {
     display: "flex",
@@ -42,19 +40,6 @@ const si = stylex.create({
     },
     marginInlineStart: { default: "auto", "@container conversation (max-width: 640px)": 0 },
   },
-  workspace: {
-    display: { default: "inline-flex", "@container conversation (width < 740px)": "none" },
-    alignItems: "center",
-    gap: space.s1_5,
-    minWidth: 0,
-    maxWidth: "160px",
-    color: color.fgMuted,
-  },
-  path: {
-    maxWidth: "280px",
-    whiteSpace: "pre-wrap",
-    overflowWrap: "anywhere",
-  },
   title: {
     margin: 0,
     minWidth: 0,
@@ -77,17 +62,6 @@ interface Props {
 }
 
 export function SessionIdentity({ session, title, detail }: Props): ReactElement {
-  const { data: folders } = useWorkspaceFolders();
-  const workspacePath = session?.workspace.path;
-  const workspaceName = workspacePath
-    ? (folders?.find((folder) => folder.id === workspacePath)?.name ??
-      basename(workspacePath))
-    : undefined;
-  const workspaceHint = workspacePath && (
-    <span dir="ltr" {...stylex.props(si.path, face.mono)}>
-      {workspacePath}
-    </span>
-  );
   const header = (more?: ReactElement) => (
     <div {...stylex.props(si.header)}>
       <div {...stylex.props(si.identity)}>
@@ -96,18 +70,11 @@ export function SessionIdentity({ session, title, detail }: Props): ReactElement
       </div>
       <div {...stylex.props(si.context)}>
         {detail}
-        {workspacePath && (
-          <Tooltip
-            label={workspacePath !== workspaceName ? workspaceHint : undefined}
-            side="bottom"
-          >
-            <span {...stylex.props(si.workspace, typeStep.uiSm)}>
-              <Icon name="folder" size="sm" {...stylex.props(vocab.hold)} />
-              <span dir="auto" {...stylex.props(vocab.truncate)}>
-                {workspaceName}
-              </span>
-            </span>
-          </Tooltip>
+        {session?.workspace.path && (
+          <SessionEnvironment
+            path={session.workspace.path}
+            available={session.workspace.availability === "available"}
+          />
         )}
       </div>
     </div>

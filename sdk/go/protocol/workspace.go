@@ -22,6 +22,17 @@ type WorkspaceInfo struct {
 	Availability   WorkspaceAvailability `json:"availability"`
 }
 
+type WorkspaceCheckout struct {
+	Root   string `json:"root"`
+	Head   string `json:"head,omitempty"`
+	Branch string `json:"branch,omitempty"`
+	Linked bool   `json:"linked"`
+}
+
+type WorkspaceCheckoutResult struct {
+	Checkout *WorkspaceCheckout `json:"checkout,omitzero"`
+}
+
 type WorkspaceSummary struct {
 	Workspace    WorkspaceInfo `json:"workspace"`
 	Name         string        `json:"name"`

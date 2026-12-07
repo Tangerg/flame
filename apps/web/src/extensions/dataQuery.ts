@@ -131,6 +131,7 @@ export function createDataQuery<T>(key: string): () => UseQueryResult<T> {
 }
 
 interface ParameterizedQueryOptions<P, T> {
+  staleTime?: number;
   refetchInterval?: (data: T | undefined) => number | false;
   // Keep the prior value across a key change the predicate deems continuous (a
   // widened window of the same file), so the view holds its content and scroll
@@ -195,6 +196,7 @@ export function createParameterizedDataQuery<P, T>(
     useQuery({
       ...query,
       subscribed,
+      staleTime: options?.staleTime ?? query.staleTime,
       refetchInterval: interval ? (query) => interval(query.state.data) : undefined,
     });
   if (!keep)

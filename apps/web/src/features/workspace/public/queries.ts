@@ -4,6 +4,7 @@ export {
   WORKSPACE_FOLDERS_KEY,
   WORKSPACE_READ_FILE_KEY,
   refreshWorkspaceFileChanges,
+  useWorkspaceCheckout,
   useWorkspaceDirectory,
   useWorkspaceFileChanges,
   useWorkspaceListFiles,

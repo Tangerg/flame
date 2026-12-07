@@ -89,6 +89,14 @@ func registerWorkspaceValues(s *Shapes) {
 	nonEmpty[protocol.WorkspaceRef](s, "path")
 	nonEmpty[protocol.WorkspaceInfo](s, "repositoryRoot")
 	s.valueConstraint(FieldConstraintSpec{
+		GoType: typeOf[protocol.WorkspaceCheckout](),
+		Constraints: []FieldConstraint{
+			{Field: "root", Kind: ConstraintNonEmpty},
+			{Field: "branch", Kind: ConstraintNonEmpty},
+			{Field: "head", Kind: ConstraintPattern, Value: `^([0-9a-f]{40}|[0-9a-f]{64})$`},
+		},
+	})
+	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.WorkspaceSummary](),
 		Constraints: []FieldConstraint{
 			{Field: "name", Kind: ConstraintNonEmpty},

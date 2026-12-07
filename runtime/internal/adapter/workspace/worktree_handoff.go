@@ -1,7 +1,6 @@
 package workspace
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -105,28 +104,11 @@ func (h handoffHead) branch() *string {
 
 // Switching branches can keep the current commit, so both come from one Git worktree entry.
 func (g taskGit) handoffHead(ctx context.Context, checkout string) (handoffHead, error) {
-	raw, err := g.output(ctx, checkout, "worktree", "list", "--porcelain", "-z")
+	worktree, err := g.WorktreeAt(ctx, checkout)
 	if err != nil {
 		return handoffHead{}, errors.Join(work.ErrTaskWorktreeChanged, err)
 	}
-	for entry := range bytes.SplitSeq(raw, []byte{0, 0}) {
-		path, fields, _ := bytes.Cut(entry, []byte{0})
-		if string(path) != "worktree "+checkout {
-			continue
-		}
-		var head handoffHead
-		for field := range bytes.SplitSeq(fields, []byte{0}) {
-			name, value, _ := strings.Cut(string(field), " ")
-			switch name {
-			case "HEAD":
-				head.Commit = value
-			case "branch":
-				head.Reference = value
-			}
-		}
-		return head, nil
-	}
-	return handoffHead{}, fmt.Errorf("%w: the destination is missing from Git's worktree list", work.ErrTaskWorktreeChanged)
+	return handoffHead{Commit: worktree.Head, Reference: worktree.Reference}, nil
 }
 
 func (t *taskCheckout) PrepareHandoff(ctx context.Context, digest string) (work.WorktreeHandoff, operation.ExternalExecution, error) {

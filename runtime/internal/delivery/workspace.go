@@ -9,6 +9,7 @@ import (
 const (
 	WorkspacesResolve    Name = "workspaces.resolve"
 	workspacesList       Name = "workspaces.list"
+	WorkspaceCheckoutGet Name = "workspace.checkout.get"
 	WorkspaceChangesList Name = "workspace.changes.list"
 	WorkspaceDiffGet     Name = "workspace.diff.get"
 	workspaceFilesSearch Name = "workspace.files.search"
@@ -33,6 +34,16 @@ func registerWorkspace(registry *Registry) {
 		}, ctx context.Context, _ struct{}) (*protocol.Page[protocol.WorkspaceSummary], error) {
 			return service.ListWorkspaces(ctx)
 		})
+
+	registry.query(MethodMeta{
+		Name: WorkspaceCheckoutGet, GoName: "GetWorkspaceCheckout",
+		Errors:          []string{protocol.ErrWorkspaceUnavailable.Error(), protocol.ErrVcsUnavailable.Error()},
+		CapabilityRules: requires(protocol.FeatureGit),
+	}, func(service interface {
+		GetWorkspaceCheckout(context.Context, protocol.WorkspaceQuery) (*protocol.WorkspaceCheckoutResult, error)
+	}, ctx context.Context, request protocol.WorkspaceQuery) (*protocol.WorkspaceCheckoutResult, error) {
+		return service.GetWorkspaceCheckout(ctx, request)
+	})
 
 	registry.query(MethodMeta{
 		Name: WorkspaceChangesList, GoName: "ListWorkspaceFileChanges",

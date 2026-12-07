@@ -3847,6 +3847,24 @@ func (w WorkspaceInfo) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (w WorkspaceCheckout) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("root", w.Root),
+	)
+	if object.present("branch") {
+		violations.add(
+			nonEmptyText("branch", w.Branch),
+		)
+	}
+	if object.present("head") {
+		violations.add(
+			textPattern("head", w.Head, "^([0-9a-f]{40}|[0-9a-f]{64})$"),
+		)
+	}
+	return violations
+}
+
 func (w WorkspaceSummary) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(

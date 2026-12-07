@@ -1,15 +1,14 @@
 import { type Contributor } from "@/extensions/definePlugin";
 import { DATA_PROVIDER, requiredParams, pageData } from "@/extensions/dataProvider";
-import {
-  type FlameClient,
-  type WorkspaceFileChange as RpcFileChange,
-} from "@flame/runtime-client";
+import { type FlameClient, type WorkspaceFileChange as RpcFileChange } from "@flame/runtime-client";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import {
+  WORKSPACE_CHECKOUT_KEY,
   WORKSPACE_FOLDERS_KEY,
   WORKSPACE_FILES_CHANGED_KEY,
   WORKSPACE_LIST_FILES_KEY,
   WORKSPACE_READ_FILE_KEY,
+  type WorkspaceCheckoutQuery,
   type WorkspaceFileChangesQuery,
   type WorkspaceListFilesQuery,
   type WorkspaceReadFileQuery,
@@ -33,6 +32,14 @@ export function registerWorkspaceDataProviders(
         sessionCount,
         ...(workspace.availability === "missing" ? { cwdMissing: true } : {}),
       }));
+    },
+  });
+  ctx.add(DATA_PROVIDER, {
+    key: WORKSPACE_CHECKOUT_KEY,
+    fetcher: async (params, signal) => {
+      const { path } = requiredParams<WorkspaceCheckoutQuery>(WORKSPACE_CHECKOUT_KEY, params);
+      const result = await runtimeClient().workspace({ path }).checkout.get(signal);
+      return result.checkout ?? null;
     },
   });
   ctx.add(DATA_PROVIDER, {

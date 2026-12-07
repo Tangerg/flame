@@ -26,6 +26,20 @@ var diffBaselines = wireVocabulary[diff.BaselineType, protocol.DiffBaselineType]
 	{diff.BaselineEmptyTree, protocol.DiffBaselineEmptyTree},
 }
 
+func (s *Handler) GetWorkspaceCheckout(ctx context.Context, in protocol.WorkspaceQuery) (*protocol.WorkspaceCheckoutResult, error) {
+	checkout, err := s.workspaceVCS.Checkout(ctx, in.Workspace.Path)
+	if err != nil {
+		return nil, wireWorkspaceError(err)
+	}
+	result := &protocol.WorkspaceCheckoutResult{}
+	if checkout != nil {
+		result.Checkout = &protocol.WorkspaceCheckout{
+			Root: checkout.Root, Head: checkout.Head, Branch: checkout.Branch, Linked: checkout.Linked,
+		}
+	}
+	return result, nil
+}
+
 func (s *Handler) ListWorkspaceFileChanges(ctx context.Context, in protocol.WorkspaceQuery) (*protocol.Page[protocol.WorkspaceFileChange], error) {
 	changes, err := s.workspaceVCS.Changes(ctx, in.Workspace.Path)
 	if err != nil {

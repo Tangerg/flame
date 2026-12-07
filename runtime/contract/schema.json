@@ -15425,6 +15425,38 @@
         "missing"
       ]
     },
+    "WorkspaceCheckout": {
+      "type": "object",
+      "properties": {
+        "branch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "head": {
+          "type": "string",
+          "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+        },
+        "linked": {
+          "type": "boolean"
+        },
+        "root": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "linked",
+        "root"
+      ]
+    },
+    "WorkspaceCheckoutResult": {
+      "type": "object",
+      "properties": {
+        "checkout": {
+          "$ref": "#/$defs/WorkspaceCheckout"
+        }
+      }
+    },
     "WorkspaceFileChange": {
       "type": "object",
       "properties": {

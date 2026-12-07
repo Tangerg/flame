@@ -138,6 +138,7 @@ import type {
   UsageSummaryRequest,
   UtilityRole,
   RuntimeEvent,
+  WorkspaceCheckoutResult,
   WorkspaceFileChange,
   WorkspaceInfo,
   ApplyWorktreeHandoffRequest,
@@ -174,6 +175,9 @@ import {
 
 interface WorkspaceMethods {
   readonly ref: Readonly<WorkspaceRef>;
+  checkout: {
+    get: (signal?: AbortSignal) => Promise<WorkspaceCheckoutResult>;
+  };
   changes: {
     list: (signal?: AbortSignal) => Promise<Page<WorkspaceFileChange>>;
   };
@@ -501,6 +505,9 @@ function bindWorkspace(call: WireCall, ref: WorkspaceRef): WorkspaceMethods {
 
   return {
     ref: workspace,
+    checkout: {
+      get: (signal) => call("workspace.checkout.get", { workspace }, { signal }),
+    },
     changes: {
       list: (signal) =>
         call("workspace.changes.list", { workspace }, signal ? { signal } : undefined),

@@ -5,7 +5,7 @@
 > method the Runtime does not serve. The adjacent JSON artifacts are the
 > machine-readable contract; this file is its mechanical human-readable index.
 
-Protocol `2026-12-06.1` · 122 methods
+Protocol `2026-12-06.1` · 123 methods
 
 ## Methods
 
@@ -55,6 +55,7 @@ Protocol `2026-12-06.1` · 122 methods
 | `workspaces.tasks.release` | command | unary | requiredReplayResponse | none | none | — | `git` | `workspace_unavailable`, `session_busy`, `revision_conflict`, `capability_not_negotiated` |
 | `workspaces.resolve` | query | unary | none | none | none | — | — | `workspace_unavailable` |
 | `workspaces.list` | query | unary | none | none | none | — | — | — |
+| `workspace.checkout.get` | query | unary | none | none | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `capability_not_negotiated` |
 | `workspace.changes.list` | query | unary | none | none | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `capability_not_negotiated` |
 | `workspace.diff.get` | query | unary | none | none | none | — | `git` | `workspace_unavailable`, `vcs_unavailable`, `path_outside_root`, `capability_not_negotiated` |
 | `workspace.files.search` | query | unary | none | none | none | — | — | `workspace_unavailable`, `path_outside_root` |
@@ -966,6 +967,9 @@ TypeScript validator from this single registry projection.
 | `PlanStep` | `description` | `pattern("\\S")` |
 | `WorkspaceRef` | `path` | `nonEmpty` |
 | `WorkspaceInfo` | `repositoryRoot` | `nonEmpty` |
+| `WorkspaceCheckout` | `root` | `nonEmpty` |
+| `WorkspaceCheckout` | `branch` | `nonEmpty` |
+| `WorkspaceCheckout` | `head` | `pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")` |
 | `WorkspaceSummary` | `name` | `nonEmpty` |
 | `WorkspaceSummary` | `sessionCount` | `nonNegative` |
 | `FileContent` | `totalLines` | `positive` |
@@ -1380,6 +1384,7 @@ available. Refusal is `capability_not_negotiated` — never a silent downgrade.
 | `workspaces.tasks.handoff.preview` | always | `git` |
 | `workspaces.tasks.handoff.apply` | always | `git` |
 | `workspaces.tasks.release` | always | `git` |
+| `workspace.checkout.get` | always | `git` |
 | `workspace.changes.list` | always | `git` |
 | `workspace.diff.get` | always | `git` |
 | `runtime.subscribe` | `watches` present | `fileWatch` |

@@ -2826,6 +2826,17 @@ export interface WatchSpec {
 
 export type WorkspaceAvailability = "available" | "missing";
 
+export interface WorkspaceCheckout {
+  branch?: string;
+  head?: string;
+  linked: boolean;
+  root: string;
+}
+
+export interface WorkspaceCheckoutResult {
+  checkout?: WorkspaceCheckout;
+}
+
 export interface WorkspaceFileChange {
   added?: number;
   binary?: boolean;

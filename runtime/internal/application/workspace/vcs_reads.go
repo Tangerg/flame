@@ -32,8 +32,24 @@ func NewVCS(scope *Scope, git gitReader) (*VCS, error) {
 }
 
 type gitReader interface {
+	Checkout(ctx context.Context, root string) (*Checkout, error)
 	Changes(ctx context.Context, root string, maxChanges int) ([]diff.Change, error)
 	Diff(ctx context.Context, root, path string, mode diff.Mode, format diff.Format, budget diff.Budget) (diff.Result, error)
+}
+
+type Checkout struct {
+	Root   string
+	Head   string
+	Branch string
+	Linked bool
+}
+
+func (v *VCS) Checkout(ctx context.Context, cwd string) (*Checkout, error) {
+	root, err := v.scope.ResolveRoot(cwd)
+	if err != nil {
+		return nil, err
+	}
+	return v.git.Checkout(ctx, root)
 }
 
 type DiffInput struct {

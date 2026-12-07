@@ -481,6 +481,8 @@ export type WireTypeName =
   | "VisualDiff"
   | "WatchSpec"
   | "WorkspaceAvailability"
+  | "WorkspaceCheckout"
+  | "WorkspaceCheckoutResult"
   | "WorkspaceFileChange"
   | "WorkspaceInfo"
   | "WorkspaceQuery"
@@ -5344,6 +5346,15 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     workspace: ref(() => CHECKS.WorkspaceRef),
   }, ["watchId", "workspace"]),
   WorkspaceAvailability: enumOf(["available", "missing"]),
+  WorkspaceCheckout: object({
+    branch: allOf([text(), minLength(1)]),
+    head: allOf([text(), pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")]),
+    linked: flag(),
+    root: allOf([text(), minLength(1)]),
+  }, ["linked", "root"]),
+  WorkspaceCheckoutResult: object({
+    checkout: ref(() => CHECKS.WorkspaceCheckout),
+  }, []),
   WorkspaceFileChange: allOf([
     object({
       added: allOf([integer(), minimum("0")]),
@@ -5478,6 +5489,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "workspaces.tasks.release": ref(() => CHECKS.TaskWorktreeRequest),
   "workspaces.resolve": ref(() => CHECKS.ResolveWorkspaceRequest),
   "workspaces.list": object({}, []),
+  "workspace.checkout.get": ref(() => CHECKS.WorkspaceQuery),
   "workspace.changes.list": ref(() => CHECKS.WorkspaceQuery),
   "workspace.diff.get": ref(() => CHECKS.GetDiffRequest),
   "workspace.files.search": ref(() => CHECKS.GrepRequest),
@@ -5610,6 +5622,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "workspaces.tasks.release": object({}, []),
   "workspaces.resolve": ref(() => CHECKS.WorkspaceInfo),
   "workspaces.list": ref(() => CHECKS.PageOfWorkspaceSummary),
+  "workspace.checkout.get": ref(() => CHECKS.WorkspaceCheckoutResult),
   "workspace.changes.list": ref(() => CHECKS.PageOfWorkspaceFileChange),
   "workspace.diff.get": ref(() => CHECKS.Diff),
   "workspace.files.search": ref(() => CHECKS.GrepResult),

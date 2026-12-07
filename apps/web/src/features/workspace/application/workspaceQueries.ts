@@ -1,4 +1,6 @@
 import { type FileEntryType } from "@/foundation/protocolValues.generated";
+import { type WorkspaceCheckout } from "@flame/runtime-client/wire";
+import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { replaceCachedRead } from "@/lib/queryClient";
 import {
   createDataQuery,
@@ -11,6 +13,11 @@ export interface WorkspaceFolderSummary {
   name: string;
   sessionCount: number;
   cwdMissing?: boolean;
+}
+
+export interface WorkspaceCheckoutQuery {
+  path: string;
+  connection: RuntimeConnectionGeneration;
 }
 
 export interface WorkspaceFileChange {
@@ -67,6 +74,8 @@ export interface WorkspaceFileContent {
 
 export const WORKSPACE_FOLDERS_KEY = "folders";
 
+export const WORKSPACE_CHECKOUT_KEY = "workspaceCheckout";
+
 export const WORKSPACE_FILES_CHANGED_KEY = "files-changed";
 
 export const WORKSPACE_LIST_FILES_KEY = "list-files";
@@ -74,6 +83,11 @@ export const WORKSPACE_LIST_FILES_KEY = "list-files";
 export const WORKSPACE_READ_FILE_KEY = "read-file";
 
 export const useWorkspaceFolders = createDataQuery<WorkspaceFolderSummary[]>(WORKSPACE_FOLDERS_KEY);
+
+export const useWorkspaceCheckout = createParameterizedDataQuery<
+  WorkspaceCheckoutQuery,
+  WorkspaceCheckout | null
+>(WORKSPACE_CHECKOUT_KEY, { staleTime: 0 });
 
 export const useWorkspaceFileChanges = createParameterizedDataQuery<
   WorkspaceFileChangesQuery,

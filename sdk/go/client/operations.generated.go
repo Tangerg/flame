@@ -139,6 +139,9 @@ func (r *Client) ResolveWorkspace(ctx context.Context, request protocol.ResolveW
 func (r *Client) ListWorkspaces(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.WorkspaceSummary], error) {
 	return r.invoke[struct{}, *protocol.Page[protocol.WorkspaceSummary]](ctx, "workspaces.list", struct{}{}, options.Metadata())
 }
+func (r *Client) GetWorkspaceCheckout(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.WorkspaceCheckoutResult, error) {
+	return r.invoke[protocol.WorkspaceQuery, *protocol.WorkspaceCheckoutResult](ctx, "workspace.checkout.get", request, options.Metadata())
+}
 func (r *Client) ListWorkspaceFileChanges(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.Page[protocol.WorkspaceFileChange], error) {
 	return r.invoke[protocol.WorkspaceQuery, *protocol.Page[protocol.WorkspaceFileChange]](ctx, "workspace.changes.list", request, options.Metadata())
 }
