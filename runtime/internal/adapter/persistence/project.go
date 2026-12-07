@@ -14,6 +14,8 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
+const projectCatalogOrder = "updated_at DESC, id DESC"
+
 const projectColumns = `id, name, instructions, archived, created_at, updated_at, revision`
 
 type ProjectStore struct {
@@ -88,14 +90,13 @@ func (s *ProjectStore) ListPage(ctx context.Context, read projects.CatalogRead) 
 			args = append(args, boolToInt(*read.Archived))
 		}
 		if read.After != nil {
-			updatedAt := read.After.UpdatedAt.UnixNano()
-			predicates = append(predicates, `(updated_at < ? OR (updated_at = ? AND id < ?))`)
-			args = append(args, updatedAt, updatedAt, read.After.ID)
+			predicates = append(predicates, `(updated_at, id) < (?, ?)`)
+			args = append(args, read.After.UpdatedAt.UnixNano(), read.After.ID)
 		}
 		if len(predicates) > 0 {
 			query += ` WHERE ` + strings.Join(predicates, ` AND `)
 		}
-		query += ` ORDER BY updated_at DESC, id DESC LIMIT ?`
+		query += ` ORDER BY ` + projectCatalogOrder + ` LIMIT ?`
 		args = append(args, read.Limit)
 		rows, err := s.db.connection(ctx).QueryContext(ctx, query, args...)
 		if err != nil {

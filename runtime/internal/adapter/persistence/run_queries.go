@@ -28,6 +28,7 @@ const runReadJoins = `LEFT JOIN interrupts AS i
 		        WHEN r.root_run_id = '' THEN r.run_id
 		        ELSE r.root_run_id
 		      END`
+const runCatalogOrder = "created_at DESC, run_id DESC"
 const rootRunPredicate = `root_run_id = ''`
 const nonTerminalRunPredicate = `state != '` + string(rundomain.Finished) + `'`
 const activeRootRunPredicate = nonTerminalRunPredicate + ` AND ` + rootRunPredicate
@@ -97,18 +98,14 @@ func (r *RunStore) PageRuns(ctx context.Context, sessionID identity.SessionID, s
 			args = append(args, columns...)
 		}
 		if before != nil {
-			stamp := before.CreatedAt().UnixNano()
-			conditions = append(conditions, `(r.created_at < ? OR (r.created_at = ? AND r.run_id < ?))`)
-			args = append(args, stamp, stamp, before.RunID())
+			conditions = append(conditions, `(r.created_at, r.run_id) < (?, ?)`)
+			args = append(args, before.CreatedAt().UnixNano(), before.RunID())
 		}
 		if len(conditions) > 0 {
 			query += ` WHERE ` + strings.Join(conditions, ` AND `)
 		}
-		query += ` ORDER BY r.created_at DESC, r.run_id DESC`
-		if limit > 0 {
-			query += ` LIMIT ?`
-			args = append(args, limit)
-		}
+		query += ` ORDER BY r.created_at DESC, r.run_id DESC LIMIT ?`
+		args = append(args, limit)
 		rows, err := r.db.connection(ctx).QueryContext(ctx, query, args...)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: page runs: %w", err)
@@ -275,7 +272,7 @@ func (r *RunStore) SessionRecoveryRuns(ctx context.Context, sessionID identity.S
 	const latestRootWithPredecessor = 2
 	filter := `session_id = ? AND (state != ? OR run_id IN (
 		SELECT run_id FROM runs WHERE session_id = ? AND ` + rootRunPredicate + `
-		ORDER BY created_at DESC, run_id DESC LIMIT ?
+		ORDER BY ` + runCatalogOrder + ` LIMIT ?
 	)`
 	args := []any{sessionID, rundomain.Finished, sessionID, latestRootWithPredecessor}
 	// A failure link needs its receipt even if the delegation's items precede the tail.

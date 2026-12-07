@@ -95,7 +95,9 @@ func currentSchema() []string {
 			revision     INTEGER NOT NULL CHECK (revision BETWEEN %[2]d AND %[3]d)
 		)`, firstExactInteger, firstExactInteger, exactint.Maximum, storedFalse, storedTrue),
 		`CREATE INDEX IF NOT EXISTS idx_projects_catalog
-			ON projects(archived, updated_at DESC, id DESC)`,
+			ON projects(` + projectCatalogOrder + `)`,
+		`CREATE INDEX IF NOT EXISTS idx_projects_archived_catalog
+			ON projects(archived, ` + projectCatalogOrder + `)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS sessions (
 			id          TEXT    PRIMARY KEY,
 			title       TEXT    NOT NULL,
@@ -198,10 +200,12 @@ func currentSchema() []string {
 			ON runs(session_id) WHERE ` + activeRootRunPredicate,
 		`CREATE INDEX IF NOT EXISTS idx_runs_session_non_terminal
 			ON runs(session_id, state) WHERE ` + nonTerminalRunPredicate,
+		`CREATE INDEX IF NOT EXISTS idx_runs_catalog
+			ON runs(` + runCatalogOrder + `)`,
 		`CREATE INDEX IF NOT EXISTS idx_runs_session
-			ON runs(session_id)`,
+			ON runs(session_id, ` + runCatalogOrder + `)`,
 		`CREATE INDEX IF NOT EXISTS idx_runs_session_recent_root
-			ON runs(session_id, created_at DESC, run_id DESC) WHERE ` + rootRunPredicate,
+			ON runs(session_id, ` + runCatalogOrder + `) WHERE ` + rootRunPredicate,
 		`CREATE INDEX IF NOT EXISTS idx_runs_root
 			ON runs(root_run_id) WHERE root_run_id != ''`,
 		`CREATE INDEX IF NOT EXISTS idx_runs_parent
