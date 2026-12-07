@@ -1,6 +1,6 @@
 export const es: Record<string, string> = {
   "search.partial":
-    "Búsqueda parcial: al menos {{total}} coincidencias · {{unread}} archivos sin leer · {{skipped}} omitidos",
+    "Búsqueda parcial con al menos {{total}} coincidencias · {{remaining}} rutas pendientes · {{skipped}} archivos omitidos",
   "search.truncated": "{{shown}} de {{total}} coincidencias registradas",
   "output.byteRange": "Intervalo de bytes [{{start}}, {{end}})",
   "output.shell": "Shell {{id}}",

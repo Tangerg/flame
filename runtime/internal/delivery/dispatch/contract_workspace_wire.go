@@ -120,7 +120,7 @@ func registerWorkspaceValues(s *Shapes) {
 		},
 	})
 	nonNegative[protocol.GrepResult](s, "total")
-	nonNegative[protocol.GrepCoverage](s, "scannedFiles", "skippedFiles", "remainingFiles", "sourceBytes")
+	nonNegative[protocol.GrepCoverage](s, "scannedFiles", "skippedFiles", "remainingPaths", "sourceBytes")
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.GrepMatch](),
 		Constraints: []FieldConstraint{

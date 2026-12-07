@@ -512,7 +512,7 @@ function searchContent(
       result.complete === false
         ? t("search.partial", {
             total: text(result.total),
-            unread: text(record(result.coverage).remainingFiles),
+            remaining: text(record(result.coverage).remainingPaths),
             skipped: text(record(result.coverage).skippedFiles),
           })
         : result.truncated === true

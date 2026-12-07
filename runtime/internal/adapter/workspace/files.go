@@ -218,25 +218,9 @@ func (scope fileSelection) selectedPath() string {
 }
 
 func (scope fileSelection) inspect(logical string) (workspaceapp.FileEntry, bool, error) {
-	physical := logical
-	if scope.logical != scope.physical {
-		if !scope.directory && logical == scope.logical {
-			physical = scope.physical
-		} else {
-			relative, ok := listingRelativePath(logical, scope.logical)
-			if !ok {
-				return workspaceapp.FileEntry{}, false, nil
-			}
-			physical = path.Join(scope.physical, relative)
-		}
-	}
-	info, err := scope.handle.Lstat(filepath.FromSlash(physical))
-	if errors.Is(err, os.ErrNotExist) {
-		// git ls-files includes tracked deletions.
-		return workspaceapp.FileEntry{}, false, nil
-	}
-	if err != nil {
-		return workspaceapp.FileEntry{}, false, fmt.Errorf("inspect %q: %w", logical, err)
+	_, info, err := scope.lstat(logical)
+	if info == nil || err != nil {
+		return workspaceapp.FileEntry{}, false, err
 	}
 	var kind workspaceapp.FileEntryKind
 	switch {
@@ -255,6 +239,30 @@ func (scope fileSelection) inspect(logical string) (workspaceapp.FileEntry, bool
 		SizeBytes:  info.Size(),
 		ModifiedAt: info.ModTime(),
 	}, true, nil
+}
+
+func (scope fileSelection) lstat(logical string) (string, os.FileInfo, error) {
+	physical := logical
+	if scope.logical != scope.physical {
+		if !scope.directory && logical == scope.logical {
+			physical = scope.physical
+		} else {
+			relative, ok := listingRelativePath(logical, scope.logical)
+			if !ok {
+				return "", nil, nil
+			}
+			physical = path.Join(scope.physical, relative)
+		}
+	}
+	info, err := scope.handle.Lstat(filepath.FromSlash(physical))
+	if errors.Is(err, os.ErrNotExist) {
+		// git ls-files includes tracked deletions.
+		return "", nil, nil
+	}
+	if err != nil {
+		return "", nil, fmt.Errorf("inspect %q: %w", logical, err)
+	}
+	return physical, info, nil
 }
 
 func readDirectoryEntries(root *os.Root, directory string, limit int) (_ []fs.DirEntry, err error) {

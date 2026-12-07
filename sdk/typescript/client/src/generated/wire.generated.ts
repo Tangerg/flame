@@ -799,7 +799,7 @@ export interface GoalUsage {
 }
 
 export interface GrepCoverage {
-  remainingFiles: number;
+  remainingPaths: number;
   scannedFiles: number;
   skippedFiles: number;
   sourceBytes: number;
@@ -2268,7 +2268,7 @@ export interface ScriptResult {
 export type ScriptStatus = "completed" | "failed" | "timedOut" | "callLimitExceeded" | "outputLimitExceeded" | "resultLimitExceeded" | "canceled";
 
 export interface SearchCoverage {
-  remainingFiles: number;
+  remainingPaths: number;
   scannedFiles: number;
   skippedFiles: number;
   sourceBytes: number;

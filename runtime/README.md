@@ -197,6 +197,10 @@ Workspace observations use the Session's stored reference.
 `workspaces.list` counts current Session bindings by their stored path and
 orders those paths by their most recent Session update.
 
+Workspace content search opens candidate files as needed under one captured
+root. Its `remainingPaths` coverage counts uninspected catalog paths, including
+tracked paths whose current existence has yet to be checked.
+
 Task worktrees bind Git writes and receipts to the captured checkout and exact command key.
 Handoff requires a current preview of the original branch and commit.
 See [Task worktrees](../plugins/task-worktrees/README.md) and

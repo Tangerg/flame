@@ -138,8 +138,8 @@ func workspaceSearchSummary(result workspace.SearchResult) string {
 	if result.Complete {
 		return fmt.Sprintf("%d/%d matches", len(result.Matches), result.Total)
 	}
-	return fmt.Sprintf("%d shown · at least %d matches · %d files unread · %d files skipped",
-		len(result.Matches), result.Total, result.Coverage.RemainingFiles, result.Coverage.SkippedFiles)
+	return fmt.Sprintf("%d shown · at least %d matches · %d paths left · %d files skipped",
+		len(result.Matches), result.Total, result.Coverage.RemainingPaths, result.Coverage.SkippedFiles)
 }
 
 func (w *workspaceScreens) BrowseWorkspace(argument string) error {

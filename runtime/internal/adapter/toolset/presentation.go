@@ -137,7 +137,7 @@ func presentSearchResult(result tool.Result) (tool.Result, string) {
 	if raw.Coverage != nil {
 		presentation.Coverage = &builtincontract.SearchCoverage{
 			ScannedFiles: raw.Coverage.ScannedFiles, SkippedFiles: raw.Coverage.SkippedFiles,
-			RemainingFiles: raw.Coverage.RemainingFiles, SourceBytes: raw.Coverage.SourceBytes,
+			RemainingPaths: raw.Coverage.RemainingPaths, SourceBytes: raw.Coverage.SourceBytes,
 		}
 	}
 	return projectResult(result, presentation), ""

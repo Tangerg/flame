@@ -120,7 +120,7 @@ func (s *Handler) GrepWorkspace(ctx context.Context, in protocol.GrepRequest) (*
 	}
 	return &protocol.GrepResult{Matches: matches, Total: result.Total, Complete: result.Coverage.Complete(), Coverage: protocol.GrepCoverage{
 		ScannedFiles: result.Coverage.ScannedFiles, SkippedFiles: result.Coverage.SkippedFiles,
-		RemainingFiles: result.Coverage.RemainingFiles, SourceBytes: result.Coverage.SourceBytes,
+		RemainingPaths: result.Coverage.RemainingPaths, SourceBytes: result.Coverage.SourceBytes,
 	}}, nil
 }
 

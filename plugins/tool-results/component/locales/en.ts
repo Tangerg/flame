@@ -1,6 +1,6 @@
 export const en: Record<string, string> = {
   "search.partial":
-    "Partial search: at least {{total}} matches · {{unread}} files unread · {{skipped}} files skipped",
+    "Partial search found at least {{total}} matches · {{remaining}} paths left · {{skipped}} files skipped",
   "search.truncated": "{{shown}} of {{total}} recorded matches",
   "output.byteRange": "Byte range [{{start}}, {{end}})",
   "output.shell": "Shell {{id}}",

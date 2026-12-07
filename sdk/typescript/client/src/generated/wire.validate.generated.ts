@@ -1623,11 +1623,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     steps: allOf([integer(), minimum("0")]),
   }, ["runs", "steps"]),
   GrepCoverage: object({
-    remainingFiles: allOf([integer(), minimum("0")]),
+    remainingPaths: allOf([integer(), minimum("0")]),
     scannedFiles: allOf([integer(), minimum("0")]),
     skippedFiles: allOf([integer(), minimum("0")]),
     sourceBytes: allOf([integer(), minimum("0")]),
-  }, ["remainingFiles", "scannedFiles", "skippedFiles", "sourceBytes"]),
+  }, ["remainingPaths", "scannedFiles", "skippedFiles", "sourceBytes"]),
   GrepMatch: object({
     lineNumber: allOf([integer(), minimum("1")]),
     path: allOf([text(), minLength(1)]),
@@ -4609,11 +4609,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["calls", "output", "status"]),
   ScriptStatus: enumOf(["completed", "failed", "timedOut", "callLimitExceeded", "outputLimitExceeded", "resultLimitExceeded", "canceled"]),
   SearchCoverage: object({
-    remainingFiles: integer(),
+    remainingPaths: integer(),
     scannedFiles: integer(),
     skippedFiles: integer(),
     sourceBytes: integer(),
-  }, ["remainingFiles", "scannedFiles", "skippedFiles", "sourceBytes"]),
+  }, ["remainingPaths", "scannedFiles", "skippedFiles", "sourceBytes"]),
   SearchHit: object({
     lineNumber: integer(),
     path: text(),

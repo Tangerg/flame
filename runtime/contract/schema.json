@@ -3484,7 +3484,7 @@
     "GrepCoverage": {
       "type": "object",
       "properties": {
-        "remainingFiles": {
+        "remainingPaths": {
           "type": "integer",
           "minimum": 0
         },
@@ -3502,7 +3502,7 @@
         }
       },
       "required": [
-        "remainingFiles",
+        "remainingPaths",
         "scannedFiles",
         "skippedFiles",
         "sourceBytes"
@@ -12648,7 +12648,7 @@
     "SearchCoverage": {
       "type": "object",
       "properties": {
-        "remainingFiles": {
+        "remainingPaths": {
           "type": "integer"
         },
         "scannedFiles": {
@@ -12662,7 +12662,7 @@
         }
       },
       "required": [
-        "remainingFiles",
+        "remainingPaths",
         "scannedFiles",
         "skippedFiles",
         "sourceBytes"

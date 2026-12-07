@@ -149,11 +149,11 @@ type GrepResult struct {
 type GrepCoverage struct {
 	ScannedFiles   int
 	SkippedFiles   int
-	RemainingFiles int
+	RemainingPaths int
 	SourceBytes    int64
 }
 
-func (c GrepCoverage) Complete() bool { return c.SkippedFiles == 0 && c.RemainingFiles == 0 }
+func (c GrepCoverage) Complete() bool { return c.SkippedFiles == 0 && c.RemainingPaths == 0 }
 
 const (
 	defaultFileListPageLimit = 1000

@@ -1,6 +1,6 @@
 export const zh: Record<string, string> = {
   "search.partial":
-    "部分搜索：至少 {{total}} 个匹配 · {{unread}} 个文件未读 · {{skipped}} 个文件已跳过",
+    "部分搜索找到至少 {{total}} 个匹配 · {{remaining}} 个路径待检查 · 已跳过 {{skipped}} 个文件",
   "search.truncated": "显示 {{total}} 个已记录匹配中的 {{shown}} 个",
   "output.byteRange": "字节范围 [{{start}}, {{end}})",
   "output.shell": "Shell {{id}}",

@@ -1,6 +1,6 @@
 export const ko: Record<string, string> = {
   "search.partial":
-    "부분 검색: 최소 {{total}}개 일치 · 미검색 파일 {{unread}}개 · 제외된 파일 {{skipped}}개",
+    "부분 검색에서 최소 {{total}}개 일치 · 확인할 경로 {{remaining}}개 · 건너뛴 파일 {{skipped}}개",
   "search.truncated": "기록된 {{total}}개 중 {{shown}}개 일치",
   "output.byteRange": "바이트 범위 [{{start}}, {{end}})",
   "output.shell": "셸 {{id}}",

@@ -76,7 +76,7 @@ type runtimeSearchResponse struct {
 type runtimeSearchCoverage struct {
 	ScannedFiles   int   `json:"scanned_files"`
 	SkippedFiles   int   `json:"skipped_files"`
-	RemainingFiles int   `json:"remaining_files"`
+	RemainingPaths int   `json:"remaining_paths"`
 	SourceBytes    int64 `json:"source_bytes"`
 }
 
@@ -218,7 +218,7 @@ func runtimeGrep(ctx context.Context, files workspaceadapter.FileBrowser, root s
 		Total:    result.Total,
 		Complete: result.Coverage.Complete(),
 		Coverage: runtimeSearchCoverage{ScannedFiles: result.Coverage.ScannedFiles, SkippedFiles: result.Coverage.SkippedFiles,
-			RemainingFiles: result.Coverage.RemainingFiles, SourceBytes: result.Coverage.SourceBytes},
+			RemainingPaths: result.Coverage.RemainingPaths, SourceBytes: result.Coverage.SourceBytes},
 	}
 	material := runtimeSearchFramingBytes
 	for _, match := range result.Matches {

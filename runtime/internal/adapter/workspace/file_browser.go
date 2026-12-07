@@ -79,13 +79,20 @@ func (FileBrowser) Read(ctx context.Context, root string, input workspaceapp.Fil
 	defer func() {
 		err = errors.Join(err, rootHandle.Close())
 	}()
-	relative, err := rootRelativeFilePath(root, canonicalRoot, path)
+	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return workspaceapp.FileReadResult{}, err
+		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: resolve read file %q: %w", path, err)
+	}
+	relative, err := filepath.Rel(canonicalRoot, resolved)
+	if err != nil {
+		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: relativize read file %q: %w", path, err)
+	}
+	if !filepath.IsLocal(relative) {
+		return workspaceapp.FileReadResult{}, workspaceapp.ErrPathOutsideRoot
 	}
 	file, opened, err := filesystem.OpenFileAt(
 		rootHandle,
-		filepath.FromSlash(relative),
+		relative,
 		workspaceapp.MaxFileReadSourceBytes,
 	)
 	if err != nil {
@@ -108,7 +115,7 @@ func (FileBrowser) Read(ctx context.Context, root string, input workspaceapp.Fil
 	if err != nil {
 		return workspaceapp.FileReadResult{}, scanFailure(input.Path, err)
 	}
-	if err := filesystem.VerifyAtVersion(file, opened, rootHandle, filepath.FromSlash(relative)); err != nil {
+	if err := filesystem.VerifyAtVersion(file, opened, rootHandle, relative); err != nil {
 		return workspaceapp.FileReadResult{}, fmt.Errorf("workspace: verify %s after reading: %w", input.Path, err)
 	}
 	if input.StartLine > result.TotalLines {

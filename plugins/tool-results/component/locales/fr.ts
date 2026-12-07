@@ -1,6 +1,6 @@
 export const fr: Record<string, string> = {
   "search.partial":
-    "Recherche partielle : au moins {{total}} résultats · {{unread}} fichiers non lus · {{skipped}} ignorés",
+    "Recherche partielle avec au moins {{total}} résultats · {{remaining}} chemins à vérifier · {{skipped}} fichiers ignorés",
   "search.truncated": "{{shown}} sur {{total}} résultats enregistrés",
   "output.byteRange": "Plage d’octets [{{start}}, {{end}})",
   "output.shell": "Shell {{id}}",

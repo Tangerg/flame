@@ -991,7 +991,7 @@ TypeScript validator from this single registry projection.
 | `GrepResult` | `total` | `nonNegative` |
 | `GrepCoverage` | `scannedFiles` | `nonNegative` |
 | `GrepCoverage` | `skippedFiles` | `nonNegative` |
-| `GrepCoverage` | `remainingFiles` | `nonNegative` |
+| `GrepCoverage` | `remainingPaths` | `nonNegative` |
 | `GrepCoverage` | `sourceBytes` | `nonNegative` |
 | `GrepMatch` | `path` | `nonEmpty` |
 | `GrepMatch` | `lineNumber` | `positive` |

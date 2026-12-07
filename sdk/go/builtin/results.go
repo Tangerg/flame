@@ -26,7 +26,7 @@ type SearchResult struct {
 type SearchCoverage struct {
 	ScannedFiles   int   `json:"scannedFiles"`
 	SkippedFiles   int   `json:"skippedFiles"`
-	RemainingFiles int   `json:"remainingFiles"`
+	RemainingPaths int   `json:"remainingPaths"`
 	SourceBytes    int64 `json:"sourceBytes"`
 }
 

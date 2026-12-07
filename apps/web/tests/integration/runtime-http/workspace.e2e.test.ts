@@ -1026,6 +1026,20 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       workspace.files.read({ path: "alpha.txt", startLine: 1, endLine: 2 }),
     ).resolves.toMatchObject({ content: "first\nworkspace-side-api-marker", startLine: 1 });
 
+    const searched = await fixture.postRPC("workspace.files.search", {
+      workspace: { path: workspaceRoot },
+      query: "workspace-side-api-marker",
+      limit: 1,
+    });
+    expect(searched.status).toBe(RPC_HTTP.callStatus);
+    await expect(searched.json()).resolves.toMatchObject({
+      result: {
+        complete: false,
+        coverage: { remainingPaths: 1 },
+        matches: [{ path: "alpha.txt", lineNumber: 2 }],
+      },
+    });
+
     const listed = await workspace.files.list({ recursive: true, limit: 1 }).autoPagingToArray();
     expect(listed).toEqual(
       expect.arrayContaining([

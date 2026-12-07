@@ -3924,7 +3924,7 @@ func (g GrepCoverage) validateWire(object wireObject) []FieldError {
 	violations.add(
 		nonNegativeNumber("scannedFiles", g.ScannedFiles),
 		nonNegativeNumber("skippedFiles", g.SkippedFiles),
-		nonNegativeNumber("remainingFiles", g.RemainingFiles),
+		nonNegativeNumber("remainingPaths", g.RemainingPaths),
 		nonNegativeNumber("sourceBytes", g.SourceBytes),
 	)
 	return violations
