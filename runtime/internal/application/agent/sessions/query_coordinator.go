@@ -377,15 +377,15 @@ func statusFilter(statuses []run.State) string {
 }
 
 func (c *QueryCoordinator) answerableInterruptSet(ctx context.Context, pending runs.Pending, caller run.Capabilities) (InterruptSet, error) {
-	root, found, err := c.runs.Run(ctx, pending.RootRunID)
+	root, found, err := c.runs.Run(ctx, pending.Root().RunID)
 	if err != nil {
 		return InterruptSet{}, err
 	}
 	if !found {
-		return InterruptSet{}, fmt.Errorf("sessions: pending set %q has no root Run", pending.RootRunID)
+		return InterruptSet{}, fmt.Errorf("sessions: pending set %q has no root Run", pending.Root().RunID)
 	}
 	if gap := root.Capabilities().MissingFrom(caller); !gap.IsEmpty() {
-		return InterruptSet{}, fmt.Errorf("sessions: run %q: %w", pending.RootRunID, &run.InsufficientCapabilitiesError{Missing: gap})
+		return InterruptSet{}, fmt.Errorf("sessions: run %q: %w", pending.Root().RunID, &run.InsufficientCapabilitiesError{Missing: gap})
 	}
 	set, err := c.interruptSet(ctx, pending)
 	if err != nil {
@@ -419,7 +419,7 @@ func (c *QueryCoordinator) ListPendingInterruptPage(ctx context.Context, session
 			return err
 		}
 		page, err := pagination.PageOf(rows, size, interruptPageNamespace, filters, func(pending runs.Pending) []string {
-			return []string{strconv.FormatInt(pending.CreatedAt.UnixNano(), 10), pending.RootRunID.String()}
+			return []string{strconv.FormatInt(pending.CreatedAt.UnixNano(), 10), pending.Root().RunID.String()}
 		})
 		if err != nil {
 			return err
@@ -454,7 +454,7 @@ func (c *QueryCoordinator) interruptSet(ctx context.Context, pending runs.Pendin
 	}
 	interrupts, err := pending.ProjectInterrupts(itemsByID)
 	if err != nil {
-		return InterruptSet{}, fmt.Errorf("sessions: pending set %q: %w", pending.RootRunID, err)
+		return InterruptSet{}, fmt.Errorf("sessions: pending set %q: %w", pending.Root().RunID, err)
 	}
 	return InterruptSet{Pending: pending, Interrupts: interrupts}, nil
 }

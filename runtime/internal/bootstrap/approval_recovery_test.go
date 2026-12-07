@@ -263,7 +263,7 @@ func TestProtocolPreservesUnsuccessfulApprovalResultsAcrossRestart(t *testing.T)
 				if err != nil || !found {
 					t.Fatalf("waiting handoff=%t,%v", found, err)
 				}
-				member, _ := stored.RootContinuation()
+				member := stored.Root()
 				head, found, err := stores.ExecutorCheckpoints.LoadExecutionTree(ctx, testsupport.MustSessionID(session.ID), member.MemberID)
 				if err != nil || !found {
 					t.Fatalf("paused head=%t,%v", found, err)

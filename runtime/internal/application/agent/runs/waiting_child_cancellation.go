@@ -100,8 +100,8 @@ func (c *Cancellations) waitingChildCancellationContinuation(
 	sess session.Session,
 	plan waitingCancellationPlan,
 ) (ExecutionContinuation, error) {
-	rootContinuation, ok := plan.pending.RootContinuation()
-	if !ok {
+	rootContinuation := plan.pending.Root()
+	if rootContinuation.RunID.IsZero() {
 		return ExecutionContinuation{}, errors.New("runs: waiting subtree Pending has no root continuation")
 	}
 	checkpoint, err := c.checkpoints.ReadWaitingCheckpoint(ctx, rootContinuation.MemberID)

@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/runtime/internal/testsupport/persistencefixture"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 
 	"github.com/Tangerg/scope/core/chatclient"
@@ -73,6 +75,46 @@ func reopenTestStores(t *testing.T, cfg *assemblyConfig) {
 	cfg.stores = openTestStores(t, cfg.stores.DataDirectory)
 }
 
+func TestInterruptPagesKeepExactTimeAndBreakTiesByRoot(t *testing.T) {
+	cfg := testRuntimeConfig(t)
+	ctx := t.Context()
+	base := time.Date(2026, 7, 16, 1, 0, 0, 0, time.UTC)
+	delays := []time.Duration{time.Second, time.Millisecond, 0, time.Millisecond + time.Nanosecond, time.Millisecond}
+	for i, delay := range delays {
+		sessionID := testsupport.MustSessionID(fmt.Sprintf("ses_page_%d", i))
+		owner := testsupport.Must(session.New(session.Draft{
+			ID: sessionID, Workspace: testsupport.Must(session.NewWorkspace(t.TempDir())),
+			Selection: cfg.defaultSelection, CreatedAt: base,
+		}))
+		if err := cfg.stores.Sessions.Insert(ctx, owner); err != nil {
+			t.Fatal(err)
+		}
+		id := fmt.Sprintf("run_page_%d", i)
+		if err := cfg.stores.Runs.Admit(ctx, run.Draft{
+			RunID: testsupport.MustRunID(id), SessionID: sessionID, SegmentID: testsupport.MustSegmentID("seg_page"),
+			ModelSelection: owner.Selection(), CreatedAt: base,
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if err := cfg.stores.Interrupts.Open(ctx, bootstrapPending(id, fmt.Sprintf("member_%d", i), fmt.Sprintf("item_%d", i), base.Add(delay))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var after *run.PageAnchor
+	for _, i := range []int{2, 1, 4, 3, 0} {
+		rows, err := cfg.stores.Interrupts.ListPage(ctx, identity.SessionID{}, identity.RunID{}, after, 1)
+		if err != nil || len(rows) != 1 || rows[0].Root().RunID.String() != fmt.Sprintf("run_page_%d", i) || !rows[0].CreatedAt.Equal(base.Add(delays[i])) {
+			t.Fatalf("page for index %d = %+v, %v", i, rows, err)
+		}
+		anchor := testsupport.Must(run.NewPageAnchor(rows[0].CreatedAt, rows[0].Root().RunID))
+		after = &anchor
+	}
+	rows, err := cfg.stores.Interrupts.ListPage(ctx, identity.SessionID{}, identity.RunID{}, after, 1)
+	if err != nil || len(rows) != 0 {
+		t.Fatalf("final page = %+v, %v", rows, err)
+	}
+}
+
 func TestAssemblyRecoversParkedRunWithIncompatibleDeployment(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	ctx := t.Context()
@@ -113,15 +155,7 @@ func TestAssemblyRecoversParkedRunWithIncompatibleDeployment(t *testing.T) {
 	if err := cfg.stores.Transcript.AppendItem(ctx, question); err != nil {
 		t.Fatalf("put transcript item: %v", err)
 	}
-	if err := cfg.stores.Interrupts.Open(ctx, bootstrapPending(
-		runID,
-		sessionID,
-		memberID,
-		"item_park",
-		createdAt,
-		parkedAt,
-		parkedAt,
-	)); err != nil {
+	if err := cfg.stores.Interrupts.Open(ctx, bootstrapPending(runID, memberID, "item_park", parkedAt)); err != nil {
 		t.Fatalf("open interrupt: %v", err)
 	}
 	if err := cfg.stores.ExecutorCheckpoints.SaveCheckpoint(ctx, bootstrapCheckpoint(memberID, sessionID)); err != nil {

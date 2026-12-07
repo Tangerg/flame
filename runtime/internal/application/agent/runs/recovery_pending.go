@@ -13,23 +13,23 @@ func indexRecoveryPending(values []Pending, activeRootSessions map[identity.RunI
 		if err := pending.Validate(); err != nil {
 			return nil, fmt.Errorf("runs: recovery Pending[%d]: %w", index, err)
 		}
-		if _, active := activeRootSessions[pending.RootRunID]; !active {
-			return nil, fmt.Errorf("runs: recovery Pending %q has no claimed active root", pending.RootRunID)
+		if _, active := activeRootSessions[pending.Root().RunID]; !active {
+			return nil, fmt.Errorf("runs: recovery Pending %q has no claimed active root", pending.Root().RunID)
 		}
-		if _, duplicate := byRoot[pending.RootRunID]; duplicate {
-			return nil, fmt.Errorf("runs: recovery has duplicate Pending for root Run %q", pending.RootRunID)
+		if _, duplicate := byRoot[pending.Root().RunID]; duplicate {
+			return nil, fmt.Errorf("runs: recovery has duplicate Pending for root Run %q", pending.Root().RunID)
 		}
-		root, _ := pending.RootContinuation()
+		root := pending.Root()
 		if owner, duplicate := checkpointOwners[root.MemberID]; duplicate {
 			return nil, fmt.Errorf(
 				"runs: recovery checkpoint %q is owned by interrupts %q and %q",
 				root.MemberID,
 				owner,
-				pending.RootRunID,
+				pending.Root().RunID,
 			)
 		}
-		checkpointOwners[root.MemberID] = pending.RootRunID
-		byRoot[pending.RootRunID] = pending
+		checkpointOwners[root.MemberID] = pending.Root().RunID
+		byRoot[pending.Root().RunID] = pending
 	}
 	return byRoot, nil
 }

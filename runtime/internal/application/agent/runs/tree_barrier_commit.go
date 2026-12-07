@@ -1,7 +1,6 @@
 package runs
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -47,10 +46,7 @@ func (t TreeBarrierCommit) Validate() error {
 	if err := t.pending.Validate(); err != nil {
 		return fmt.Errorf("runs: tree barrier Pending: %w", err)
 	}
-	rootContinuation, found := t.pending.RootContinuation()
-	if !found {
-		return errors.New("runs: tree barrier has no root continuation")
-	}
+	rootContinuation := t.pending.Root()
 	validator := treeBarrierValidator{
 		barrier:       t,
 		continuations: make(map[identity.RunID]Continuation, len(t.pending.Continuations)),
@@ -75,7 +71,7 @@ func (t TreeBarrierCommit) Checkpoint() ExecutorCheckpoint { return t.checkpoint
 
 func (t TreeBarrierCommit) SessionID() identity.SessionID {
 	for _, commit := range t.runs {
-		if commit.RunID == t.pending.RootRunID && commit.Run != nil {
+		if commit.RunID == t.pending.Root().RunID && commit.Run != nil {
 			return commit.Run.SessionID()
 		}
 	}

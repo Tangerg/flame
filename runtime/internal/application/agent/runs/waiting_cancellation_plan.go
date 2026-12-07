@@ -17,7 +17,6 @@ type waitingCancellationPlan struct {
 	survivingRuns        []rundomain.Run
 	pending              Pending
 	items                map[identity.ItemID]transcript.Item
-	interrupts           []transcript.Interrupt
 	targetInterruptItems []transcript.Item
 	targetDrainedItems   []transcript.Item
 }

@@ -268,7 +268,7 @@ func testAcceptedContinuationMCPStartup(t *testing.T, restoredTool string, outco
 			t.Fatalf("a different catalog let the approval produce effect %q, %v", effect, err)
 		}
 	}
-	request := acceptedResumeRequest(id, accepted[0].Pending.Bindings[0].InterruptItemID.String())
+	request := acceptedResumeRequest(id, accepted[0].Pending.Interrupts[0].ItemID.String())
 	replay := endpoint.Invoke(ctx, delivery.RunsResume, request, runCommandOptions(endpoint, acceptedCommandKey, protocol.InterruptApproval))
 	if replay.Failure != nil {
 		t.Fatalf("replay the original acceptance: %v", replay.Failure)

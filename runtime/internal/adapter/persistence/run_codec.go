@@ -251,7 +251,7 @@ func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy) (rundomain.Run, er
 		&r.Provider, &r.Model, &r.ReasoningEffort, &r.GoalIncarnationID, &r.Ending,
 		&r.Steps, &r.DurationNs, &r.Usage, &r.ContextTokens, &r.UnresolvedEffects,
 		&r.Capabilities, &r.MaxModelCalls,
-		&r.MessageMark, &r.CreatedAt, &r.FinishedAt, &r.UpdatedAt, &r.InterruptsSuspended,
+		&r.MessageMark, &r.CreatedAt, &r.FinishedAt, &r.UpdatedAt, &r.HasPending,
 	); err != nil {
 		return rundomain.Run{}, fmt.Errorf("scan run row: %w", err)
 	}
@@ -259,10 +259,8 @@ func scanRunRow(row scanRow, pendingPolicy pendingReadPolicy) (rundomain.Run, er
 	if err != nil {
 		return rundomain.Run{}, err
 	}
-	if _, parked := snapshot.Lifecycle.(rundomain.Parked); parked {
-		if err := r.validatePendingSet(pendingPolicy); err != nil {
-			return rundomain.Run{}, err
-		}
+	if _, parked := snapshot.Lifecycle.(rundomain.Parked); parked && pendingPolicy == requirePendingSet && !r.HasPending {
+		return rundomain.Run{}, fmt.Errorf("run %q is waiting with no root-owned Pending set", r.ID)
 	}
 	value, err := rundomain.Restore(snapshot)
 	if err != nil {
@@ -289,14 +287,14 @@ type runRow struct {
 	ContextTokens     int64
 	UnresolvedEffects string
 
-	MessageMark         sql.NullInt64
-	Capabilities        string
-	MaxModelCalls       int64
-	DurationNs          int64
-	CreatedAt           int64
-	FinishedAt          int64
-	UpdatedAt           int64
-	InterruptsSuspended sql.NullString
+	MessageMark   sql.NullInt64
+	Capabilities  string
+	MaxModelCalls int64
+	DurationNs    int64
+	CreatedAt     int64
+	FinishedAt    int64
+	UpdatedAt     int64
+	HasPending    bool
 }
 
 func encodeTerminalRun(value rundomain.Run) (runRow, error) {
@@ -393,19 +391,6 @@ func (r runRow) lifecycle() (rundomain.Lifecycle, error) {
 		return rundomain.ActiveSegment{ID: r.ActiveSegmentID}, nil
 	}
 	return rundomain.Parked{}, nil
-}
-
-func (r runRow) validatePendingSet(policy pendingReadPolicy) error {
-	if !r.InterruptsSuspended.Valid {
-		if policy == requirePendingSet {
-			return fmt.Errorf("run %q is waiting with no root-owned Pending set", r.ID)
-		}
-		return nil
-	}
-	if _, err := decodeInterrupts(r.InterruptsSuspended.String); err != nil {
-		return fmt.Errorf("decode run %q interrupts: %w", r.ID, err)
-	}
-	return nil
 }
 
 func decodeRunMetrics(encoded string, steps int, duration time.Duration) (rundomain.Metrics, error) {

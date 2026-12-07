@@ -13,7 +13,7 @@ import (
 type treeContinuation struct {
 	recoveredTools []RecoveredTool
 	rootRunID      identity.RunID
-	answered       []InterruptBinding
+	answered       []OpenInterrupt
 	continuations  []Continuation
 	runs           map[identity.RunID]run.Run
 	items          map[identity.ItemID]transcript.Item
@@ -21,9 +21,9 @@ type treeContinuation struct {
 
 func (t *treeContinuation) answeredQuestionsFor(runID identity.RunID) []transcript.Item {
 	var answered []transcript.Item
-	for _, binding := range t.answered {
-		item := t.items[binding.InterruptItemID]
-		if binding.ToolCallID == "" && item.RunID() == runID {
+	for _, open := range t.answered {
+		item := t.items[open.ItemID]
+		if open.Approval == nil && item.RunID() == runID {
 			answered = append(answered, item)
 		}
 	}
@@ -62,8 +62,8 @@ func treeContinuationForAnswers(
 	itemsByID map[identity.ItemID]transcript.Item,
 ) (*treeContinuation, error) {
 	continuation := &treeContinuation{
-		rootRunID:     pending.RootRunID,
-		answered:      slices.Clone(pending.Bindings),
+		rootRunID:     pending.Root().RunID,
+		answered:      slices.Clone(pending.Interrupts),
 		continuations: slices.Clone(pending.Continuations),
 		runs:          parkedRunsByID(parked),
 		items:         itemsByID,
@@ -130,11 +130,11 @@ func (t *treeContinuation) validate() error {
 			)
 		}
 	}
-	for _, binding := range t.answered {
-		runID, member := memberOwners[binding.MemberID]
-		item, found := t.items[binding.InterruptItemID]
-		if !member || !found || item.ID() != binding.InterruptItemID || item.RunID() != runID || item.SessionID() != root.SessionID() {
-			return fmt.Errorf("runs: continuation answer %q does not belong to member %q", binding.InterruptItemID, binding.MemberID)
+	for _, open := range t.answered {
+		runID, member := memberOwners[open.MemberID]
+		item, found := t.items[open.ItemID]
+		if !member || !found || item.ID() != open.ItemID || item.RunID() != runID || item.SessionID() != root.SessionID() {
+			return fmt.Errorf("runs: continuation answer %q does not belong to member %q", open.ItemID, open.MemberID)
 		}
 	}
 	return nil

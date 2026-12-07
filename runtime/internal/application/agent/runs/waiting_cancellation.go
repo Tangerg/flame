@@ -165,15 +165,11 @@ func (w waitingCancellationBuilder) build() (waitingCancellationTransformation, 
 	if err != nil {
 		return waitingCancellationTransformation{}, err
 	}
-	kept, bindings, err := w.remainingInterruptions(canceledMembers, continuations)
+	open, err := w.remainingInterruptions(canceledMembers)
 	if err != nil {
 		return waitingCancellationTransformation{}, err
 	}
-	open := make([]OpenInterrupt, len(kept))
-	for position, index := range kept {
-		open[position] = w.plan.pending.Interrupts[index]
-	}
-	remaining, err := w.remainingPending(open, bindings, continuations)
+	remaining, err := w.remainingPending(open, continuations)
 	if err != nil {
 		return waitingCancellationTransformation{}, err
 	}
@@ -200,8 +196,8 @@ func (w waitingCancellationBuilder) validate() error {
 	if w.finishedAt.IsZero() {
 		return errors.New("runs: waiting cancellation finish time is required")
 	}
-	rootContinuation, ok := w.plan.pending.RootContinuation()
-	if !ok {
+	rootContinuation := w.plan.pending.Root()
+	if rootContinuation.RunID.IsZero() {
 		return errors.New("runs: waiting cancellation Pending has no root continuation")
 	}
 	if err := w.prepared.checkpoint.ValidateOwnership(
@@ -302,88 +298,42 @@ func (w waitingCancellationBuilder) settleWaitingItems(
 	return terminalItems, continuations, nil
 }
 
-func (w waitingCancellationBuilder) remainingInterruptions(
-	canceledMembers map[string]struct{},
-	continuations []Continuation,
-) ([]int, []InterruptBinding, error) {
-	oldBindingByKey := make(map[inputRequestKey]int, len(w.plan.pending.Bindings))
-	for index, binding := range w.plan.pending.Bindings {
-		oldBindingByKey[inputRequestIdentity(binding.MemberID, binding.RequestID)] = index
-	}
-	survivingRunByMemberID := make(map[string]identity.RunID, len(continuations))
-	for _, continuation := range continuations {
-		survivingRunByMemberID[continuation.MemberID] = continuation.RunID
-	}
-	pendingInterruptions := w.prepared.pendingInterruptions
-	remainingInterrupts := make([]int, 0, len(pendingInterruptions))
-	remainingBindings := make([]InterruptBinding, 0, len(pendingInterruptions))
-	keptBindings := make(map[int]struct{}, len(pendingInterruptions))
-	for _, boundary := range pendingInterruptions {
-		if err := validateInterrupt(boundary.Interrupt); err != nil {
-			return nil, nil, fmt.Errorf(
-				"runs: prepared member %q input request %q: %w",
-				boundary.MemberID,
-				boundary.RequestID,
-				err,
-			)
-		}
-		index, exists := oldBindingByKey[inputRequestIdentity(boundary.MemberID, boundary.RequestID)]
-		if !exists {
-			return nil, nil, fmt.Errorf(
-				"runs: prepared member %q input request %q was absent from the durable pending set",
-				boundary.MemberID,
-				boundary.RequestID,
-			)
-		}
-		if _, duplicate := keptBindings[index]; duplicate {
-			return nil, nil, fmt.Errorf(
-				"runs: prepared member %q repeated input request %q",
-				boundary.MemberID,
-				boundary.RequestID,
-			)
-		}
-		binding := w.plan.pending.Bindings[index]
-		interrupt := w.plan.interrupts[index]
-		runID, survives := survivingRunByMemberID[binding.MemberID]
-		if !survives || interrupt.RunID != runID {
-			return nil, nil, fmt.Errorf(
-				"runs: prepared input request %q belongs to removed member %q",
-				binding.RequestID,
-				binding.MemberID,
-			)
-		}
-		if interrupt.Type() != boundary.Interrupt.Type() {
-			return nil, nil, fmt.Errorf(
-				"runs: prepared input request %q changed interrupt kind from %s to %s",
-				binding.RequestID,
-				interrupt.Type(),
-				boundary.Interrupt.Type(),
-			)
-		}
-		keptBindings[index] = struct{}{}
-		remainingInterrupts = append(remainingInterrupts, index)
-		remainingBindings = append(remainingBindings, binding)
-	}
-	for index, binding := range w.plan.pending.Bindings {
-		if _, kept := keptBindings[index]; kept {
+func (w waitingCancellationBuilder) remainingInterruptions(canceledMembers map[string]struct{}) ([]OpenInterrupt, error) {
+	expected := make(map[inputRequestKey]OpenInterrupt)
+	var remaining []OpenInterrupt
+	for _, open := range w.plan.pending.Interrupts {
+		if _, canceled := canceledMembers[open.MemberID]; canceled {
 			continue
 		}
-		if _, canceled := canceledMembers[binding.MemberID]; !canceled {
-			return nil, nil, fmt.Errorf(
-				"runs: prepared cancellation dropped surviving member %q input request %q",
-				binding.MemberID,
-				binding.RequestID,
-			)
-		}
+		expected[inputRequestIdentity(open.MemberID, open.RequestID)] = open
+		remaining = append(remaining, open)
 	}
-	return remainingInterrupts, remainingBindings, nil
+	// The executor confirms which requests survive. Their order belongs to the original park.
+	for _, boundary := range w.prepared.pendingInterruptions {
+		if err := validateInterrupt(boundary.Interrupt); err != nil {
+			return nil, fmt.Errorf("runs: prepared member %q input request %q: %w", boundary.MemberID, boundary.RequestID, err)
+		}
+		key := inputRequestIdentity(boundary.MemberID, boundary.RequestID)
+		open, found := expected[key]
+		if !found {
+			return nil, fmt.Errorf("runs: unexpected surviving member %q input request %q", boundary.MemberID, boundary.RequestID)
+		}
+		if open.Type() != boundary.Interrupt.Type() {
+			return nil, fmt.Errorf("runs: prepared input request %q changed interrupt kind from %s to %s", open.RequestID, open.Type(), boundary.Interrupt.Type())
+		}
+		delete(expected, key)
+	}
+	if len(expected) != 0 {
+		return nil, fmt.Errorf("runs: prepared cancellation omitted %d surviving input requests", len(expected))
+	}
+	return remaining, nil
 }
 
 func (w waitingCancellationBuilder) treeContinuation(
 	continuations []Continuation,
 ) (*treeContinuation, error) {
 	continuation := &treeContinuation{
-		rootRunID:     w.plan.pending.RootRunID,
+		rootRunID:     w.plan.pending.Root().RunID,
 		continuations: slices.Clone(continuations),
 		runs:          parkedRunsByID(w.plan.survivingRuns),
 		items:         maps.Clone(w.plan.items),
@@ -399,7 +349,6 @@ func (w waitingCancellationBuilder) treeContinuation(
 
 func (w waitingCancellationBuilder) remainingPending(
 	interrupts []OpenInterrupt,
-	bindings []InterruptBinding,
 	continuations []Continuation,
 ) (*Pending, error) {
 	if len(interrupts) == 0 {
@@ -407,7 +356,6 @@ func (w waitingCancellationBuilder) remainingPending(
 	}
 	reduced := w.plan.pending
 	reduced.Interrupts = interrupts
-	reduced.Bindings = bindings
 	reduced.Continuations = continuations
 	if err := reduced.Validate(); err != nil {
 		return nil, fmt.Errorf(
@@ -453,8 +401,8 @@ func (w waitingCancellationTransformation) resumedDurableCommit(
 
 func (w waitingCancellationTransformation) commitState(expected Pending, commitID CommitID) waitingSubtreeCancellationState {
 	return waitingSubtreeCancellationState{
-		CommitID: commitID, RootRunID: expected.RootRunID,
-		TargetRunID: w.targetRunID, SessionID: parkedTreeSessionID(w.parked, expected.RootRunID),
+		CommitID: commitID, RootRunID: expected.Root().RunID,
+		TargetRunID: w.targetRunID, SessionID: parkedTreeSessionID(w.parked, expected.Root().RunID),
 		ParkedRuns: w.parked, ExpectedPending: expected, Checkpoint: w.checkpoint,
 		TerminalRuns: w.terminalRuns, TerminalItems: w.terminalItems,
 	}

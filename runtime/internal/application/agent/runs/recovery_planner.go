@@ -55,7 +55,7 @@ func loadRecoverySnapshot(ctx context.Context, store RecoveryStore, claims *reco
 	activeRoots := claims.activeRoots()
 	return recoverySnapshot{
 		pending: slices.DeleteFunc(slices.Clone(pending), func(open Pending) bool {
-			_, ok := activeRoots[open.RootRunID]
+			_, ok := activeRoots[open.Root().RunID]
 			return !ok
 		}),
 		modelInvocations: slices.DeleteFunc(slices.Clone(modelInvocations), func(open OpenModelInvocation) bool {

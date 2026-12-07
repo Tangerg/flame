@@ -6,15 +6,12 @@ import (
 	"fmt"
 	"slices"
 	"time"
-
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
 
 type treeBarrierReduction struct {
-	route      *executorRoute
-	next       *reducer
-	batch      reductionBatch
-	interrupts []transcript.Interrupt
+	route *executorRoute
+	next  *reducer
+	batch reductionBatch
 }
 
 type treeBarrierProjection struct {
@@ -88,7 +85,6 @@ func (t treePublisher) reduceTreeBarrier(
 	}
 
 	projection := treeBarrierProjection{pending: Pending{
-		RootRunID:  routes.root.runID,
 		ExecutorID: t.rootSpec.ExecutorID,
 		CreatedAt:  boundaryAt,
 	},
@@ -97,7 +93,7 @@ func (t treePublisher) reduceTreeBarrier(
 	}
 	for _, route := range activeRoutes {
 		directInterruptions := interruptionsByMemberID[route.member.MemberID]
-		reduction, bindings, continuation, err := t.reduceInterruptedRoute(
+		reduction, open, continuation, err := t.reduceInterruptedRoute(
 			route,
 			directInterruptions,
 			boundaryAt,
@@ -105,13 +101,12 @@ func (t treePublisher) reduceTreeBarrier(
 		if err != nil {
 			return treeBarrierProjection{}, err
 		}
-		projection.pending.Interrupts = append(projection.pending.Interrupts, OpenInterruptsOf(reduction.interrupts)...)
-		projection.pending.Bindings = append(projection.pending.Bindings, bindings...)
+		projection.pending.Interrupts = append(projection.pending.Interrupts, open...)
 		projection.pending.Continuations = append(projection.pending.Continuations, continuation)
 		projection.reductions = append(projection.reductions, reduction)
 		projection.commits = append(projection.commits, *reduction.batch.parkCommit)
 	}
-	if err := projection.pending.Validate(); err != nil {
+	if err := projection.pending.ValidateForRoot(routes.root.runID); err != nil {
 		return treeBarrierProjection{}, fmt.Errorf("runs: build pending interrupt set: %w", err)
 	}
 	return projection, nil
@@ -142,7 +137,7 @@ func (t treePublisher) reduceInterruptedRoute(
 	route *executorRoute,
 	directInterruptions []MemberInterruption,
 	boundaryAt time.Time,
-) (treeBarrierReduction, []InterruptBinding, Continuation, error) {
+) (treeBarrierReduction, []OpenInterrupt, Continuation, error) {
 	next := route.reducer.clone()
 	var reduced factReduction
 	var err error
@@ -179,7 +174,7 @@ func (t treePublisher) reduceInterruptedRoute(
 			route.runID,
 		)
 	}
-	projectedInterrupts := slices.Clone(batch.events[len(batch.events)-1].Event.(SegmentFinished).Interrupts)
+	projectedInterrupts := batch.events[len(batch.events)-1].Event.(SegmentFinished).Interrupts
 	if len(projectedInterrupts) != len(directInterruptions) {
 		return treeBarrierReduction{}, nil, Continuation{}, fmt.Errorf(
 			"runs: run %q projected %d interrupts from %d input requests",
@@ -188,23 +183,24 @@ func (t treePublisher) reduceInterruptedRoute(
 			len(directInterruptions),
 		)
 	}
-	bindings := make([]InterruptBinding, len(directInterruptions))
+	open := make([]OpenInterrupt, len(directInterruptions))
 	for index, interruption := range directInterruptions {
-		bindings[index] = InterruptBinding{
-			InterruptItemID: projectedInterrupts[index].ItemID,
-			MemberID:        interruption.MemberID,
-			RequestID:       interruption.RequestID,
+		request := OpenInterrupt{
+			ItemID:   projectedInterrupts[index].ItemID,
+			MemberID: interruption.MemberID, RequestID: interruption.RequestID,
 		}
 		if approval, ok := interruption.Interrupt.(ApprovalPrompt); ok {
-			bindings[index].ToolCallID = approval.CallID
-			bindings[index].ToolRef = approval.Tool
-			bindings[index].SourceFingerprint = approval.SourceFingerprint
+			request.Approval = &ApprovalReview{
+				ToolCallID: approval.CallID, ToolRef: approval.Tool, SourceFingerprint: approval.SourceFingerprint,
+				Risk: approval.Risk, Reason: approval.Reason, Rememberable: approval.Rememberable,
+			}
 		}
+		open[index] = request
 	}
 	continuation := Continuation{
 		RunID:        route.runID,
 		MemberID:     route.member.MemberID,
 		DrainedTools: slices.Clone(next.drained),
 	}
-	return treeBarrierReduction{route: route, next: next, batch: batch, interrupts: projectedInterrupts}, bindings, continuation, nil
+	return treeBarrierReduction{route: route, next: next, batch: batch}, open, continuation, nil
 }

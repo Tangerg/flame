@@ -169,7 +169,7 @@ func (r resumeOpening) validate() error {
 	if err != nil {
 		return err
 	}
-	if r.acceptance.SessionID() != r.draft.SessionID() || r.acceptance.expected.RootRunID != rootID {
+	if r.acceptance.SessionID() != r.draft.SessionID() || r.acceptance.expected.Root().RunID != rootID {
 		return errors.New("runs: opening resume acceptance differs from the resumed tree")
 	}
 	return nil

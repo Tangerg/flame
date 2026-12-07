@@ -27,7 +27,7 @@ func (c *Cancellations) loadWaitingCancellationItems(ctx context.Context, plan *
 	if err != nil {
 		return fmt.Errorf("runs: waiting cancellation: %w", err)
 	}
-	plan.items, plan.interrupts = itemsByID, interrupts
+	plan.items = itemsByID
 	targetRunIDs := cancellationTargetRunIDs(plan.targetSubtree)
 	for _, request := range interrupts {
 		if _, targeted := targetRunIDs[request.RunID]; targeted {

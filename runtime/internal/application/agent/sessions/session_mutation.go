@@ -48,7 +48,7 @@ func (c *Coordinator) DeleteSession(ctx context.Context, sessionID identity.Sess
 			cleanupErrs := []error{c.retirer.retireCommitted(ctx, deletion.Retirement())}
 			for _, item := range pending {
 				if err := c.releaseExecution(ctx, RunExecutionBinding{
-					RunID:      item.RootRunID,
+					RunID:      item.Root().RunID,
 					SessionID:  sessionID,
 					ExecutorID: item.ExecutorID,
 				}); err != nil {

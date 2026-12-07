@@ -16,6 +16,9 @@ import (
 	wire "github.com/Tangerg/flame/sdk/go/mcpconnector"
 )
 
+// Canonical postorder places the owning Run last in every parked or accepted tree.
+const pendingRootRunSQL = `json_extract(pending, '$.continuations[#-1].runId')`
+
 func modelInvocationStatePredicate(logical []modelref.InvocationState, physical []modelref.InvocationState) string {
 	quote := func(values []string) string { return "'" + strings.Join(values, "','") + "'" }
 	left := make([]string, len(logical))
@@ -303,31 +306,17 @@ func currentSchema() []string {
 		),
 		`CREATE INDEX IF NOT EXISTS idx_child_run_start_reservations_session
 			ON child_run_start_reservations(session_id)`,
-		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS interrupts (
-			root_run_id        TEXT    PRIMARY KEY REFERENCES runs(run_id) ON DELETE CASCADE,
-			executor_id        TEXT    NOT NULL,
-			-- Derived from the root Continuation and checked again on decode. It
-			-- exists as a relational key so two pending sets cannot claim the same
-			-- executor snapshot even though the complete hand-off stays one JSON
-			-- value for atomic consume.
-			root_member_id    TEXT    NOT NULL,
-			payload            TEXT    NOT NULL,
-			continuations      TEXT    NOT NULL,
-			interrupt_bindings TEXT   NOT NULL,
-			created_at         INTEGER NOT NULL,
-			state              TEXT    NOT NULL DEFAULT '%[1]s',
-			CHECK (state IN ('%[1]s'))
+		`CREATE TABLE IF NOT EXISTS interrupts (
+			pending      TEXT NOT NULL,
+			root_run_id  TEXT GENERATED ALWAYS AS (` + pendingRootRunSQL + `) STORED NOT NULL UNIQUE REFERENCES runs(run_id) ON DELETE CASCADE,
+			root_member_id TEXT GENERATED ALWAYS AS (json_extract(pending, '$.continuations[#-1].memberId')) STORED NOT NULL UNIQUE,
+			created_at TEXT GENERATED ALWAYS AS (rtrim(json_extract(pending, '$.createdAt'), 'Z')) STORED NOT NULL
 		)`,
-			interruptStateOpen.databaseValue(),
-		),
-		`CREATE INDEX IF NOT EXISTS idx_interrupts_state
-			ON interrupts(state, created_at, root_run_id)`,
-		`CREATE UNIQUE INDEX IF NOT EXISTS idx_interrupts_root_member
-			ON interrupts(root_member_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_interrupts_order ON interrupts(created_at, root_run_id)`,
 		`CREATE TABLE IF NOT EXISTS accepted_continuations (
-			root_run_id TEXT PRIMARY KEY,
+			pending     TEXT NOT NULL,
+			root_run_id TEXT GENERATED ALWAYS AS (` + pendingRootRunSQL + `) STORED NOT NULL UNIQUE,
 			session_id  TEXT NOT NULL,
-			interrupt   TEXT NOT NULL,
 			segments    TEXT NOT NULL,
 			input_item_id TEXT NOT NULL,
 			canceled_run_id TEXT CHECK (canceled_run_id IS NULL OR input_item_id = ''),

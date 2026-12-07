@@ -14,7 +14,7 @@ import (
 func (p Pending) ValidateProjection(values []rundomain.Run, items []transcript.Item) error {
 	treeRuns := make([]rundomain.Run, 0, len(p.Continuations))
 	for _, value := range values {
-		if value.Lineage().TreeRootID(value.ID()) == p.RootRunID {
+		if value.Lineage().TreeRootID(value.ID()) == p.Root().RunID {
 			treeRuns = append(treeRuns, value)
 		}
 	}
@@ -30,7 +30,7 @@ func (p Pending) ValidateProjection(values []rundomain.Run, items []transcript.I
 	}
 	itemsByID := indexPendingItems(items)
 	if _, err := p.ProjectInterrupts(itemsByID); err != nil {
-		return fmt.Errorf("runs: validate parked Run tree %q: %w", p.RootRunID, err)
+		return fmt.Errorf("runs: validate parked Run tree %q: %w", p.Root().RunID, err)
 	}
 	interruptItems := make(map[identity.ItemID]struct{}, len(p.Interrupts))
 	for _, open := range p.Interrupts {
@@ -43,7 +43,7 @@ func (p Pending) ValidateProjection(values []rundomain.Run, items []transcript.I
 		}
 	}
 	if err := validatePendingRunningItems(
-		p.RootRunID,
+		p.Root().RunID,
 		active,
 		items,
 		interruptItems,
@@ -57,7 +57,7 @@ func (p Pending) ValidateProjection(values []rundomain.Run, items []transcript.I
 	}
 	for _, continuation := range p.Continuations {
 		if err := validatePendingContinuationTools(
-			p.RootRunID,
+			p.Root().RunID,
 			continuation,
 			itemsByID,
 			claimedItems,
@@ -70,7 +70,7 @@ func (p Pending) ValidateProjection(values []rundomain.Run, items []transcript.I
 
 func validatePendingRunTree(pending Pending, values []rundomain.Run) error {
 	if _, _, err := pending.parkedTree(values); err != nil {
-		return fmt.Errorf("runs: validate parked Run tree %q: %w", pending.RootRunID, err)
+		return fmt.Errorf("runs: validate parked Run tree %q: %w", pending.Root().RunID, err)
 	}
 	return nil
 }
@@ -83,7 +83,7 @@ func (p Pending) parkedTree(values []rundomain.Run) (rundomain.Tree, map[identit
 	if err != nil {
 		return rundomain.Tree{}, nil, err
 	}
-	root, found := all[p.RootRunID]
+	root, found := all[p.Root().RunID]
 	if !found || !root.Lineage().IsRoot() {
 		return rundomain.Tree{}, nil, errors.New("root Run is missing")
 	}
@@ -140,7 +140,7 @@ func (p Pending) continuationTree(active map[identity.RunID]rundomain.Run, root 
 		}
 		members = append(members, rundomain.TreeMember{RunID: value.ID(), Lineage: value.Lineage()})
 	}
-	tree, err := rundomain.NewTree(p.RootRunID, members)
+	tree, err := rundomain.NewTree(p.Root().RunID, members)
 	if err != nil {
 		return rundomain.Tree{}, err
 	}

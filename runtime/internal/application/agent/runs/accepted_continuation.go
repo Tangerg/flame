@@ -17,12 +17,12 @@ type AcceptedContinuation struct {
 }
 
 type AcceptedSegment struct {
-	RunID     identity.RunID
-	SegmentID identity.SegmentID
+	RunID     identity.RunID     `json:"runId"`
+	SegmentID identity.SegmentID `json:"segmentId"`
 }
 
 func NewAcceptedContinuation(sessionID identity.SessionID, pending Pending, resume run.TreeResumeDraft, inputItemID identity.ItemID) (AcceptedContinuation, error) {
-	if err := resume.ValidateForTree(sessionID, pending.RootRunID); err != nil {
+	if err := resume.ValidateForTree(sessionID, pending.Root().RunID); err != nil {
 		return AcceptedContinuation{}, err
 	}
 	accepted := AcceptedContinuation{SessionID: sessionID, Pending: pending.Clone(), InputItemID: inputItemID}
@@ -62,7 +62,7 @@ func (a AcceptedContinuation) Validate() error {
 	return nil
 }
 
-func (a AcceptedContinuation) RootRunID() identity.RunID { return a.Pending.RootRunID }
+func (a AcceptedContinuation) RootRunID() identity.RunID { return a.Pending.Root().RunID }
 
 func (a AcceptedContinuation) Clone() AcceptedContinuation {
 	a.Pending = a.Pending.Clone()

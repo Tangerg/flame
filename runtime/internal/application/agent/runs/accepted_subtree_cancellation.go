@@ -16,7 +16,7 @@ type AcceptedSubtreeCancellation struct {
 	Segments    []AcceptedSegment
 }
 
-func (a AcceptedSubtreeCancellation) RootRunID() identity.RunID { return a.Pending.RootRunID }
+func (a AcceptedSubtreeCancellation) RootRunID() identity.RunID { return a.Pending.Root().RunID }
 
 func (a AcceptedSubtreeCancellation) Disposition() WaitingSubtreeDisposition {
 	if len(a.Segments) == 0 {

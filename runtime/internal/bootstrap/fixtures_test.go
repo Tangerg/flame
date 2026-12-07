@@ -8,9 +8,7 @@ import (
 	runsapp "github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
-	questioncontract "github.com/Tangerg/flame/sdk/go/question"
 )
 
 type sessionStores struct {
@@ -20,28 +18,20 @@ type sessionStores struct {
 }
 
 func bootstrapPending(
-	runID, sessionID, memberID, itemID string,
-	runCreatedAt, itemOccurredAt, barrierCreatedAt time.Time,
+	runID, memberID, itemID string,
+	barrierCreatedAt time.Time,
 ) runsapp.Pending {
-	question := &transcript.Question{Fields: []transcript.QuestionField{{Prompt: "Continue?", Kind: questioncontract.Text}}}
 	return runsapp.Pending{
-		RootRunID:  testsupport.MustRunID(runID),
 		ExecutorID: "turn_" + runID,
-		Interrupts: runsapp.OpenInterruptsOf([]transcript.Interrupt{{
-			ItemID: testsupport.MustItemID(itemID), ItemOccurredAt: itemOccurredAt,
-			RunID:  testsupport.MustRunID(runID),
-			Prompt: *question,
-		}}),
-		Bindings: []runsapp.InterruptBinding{{
-			InterruptItemID: testsupport.MustItemID(itemID),
-			MemberID:        memberID,
-			RequestID:       "request-" + memberID,
+		Interrupts: []runsapp.OpenInterrupt{{
+			ItemID: testsupport.MustItemID(itemID), MemberID: memberID, RequestID: "request-" + memberID,
 		}},
 		Continuations: []runsapp.Continuation{{
 			RunID:    testsupport.MustRunID(runID),
 			MemberID: memberID,
 		}},
-		CreatedAt: barrierCreatedAt}
+		CreatedAt: barrierCreatedAt,
+	}
 }
 
 func bootstrapCheckpoint(rootMemberID, sessionID string) runsapp.ExecutorCheckpoint {

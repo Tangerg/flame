@@ -29,7 +29,7 @@ func validateRecoveryParkedTree(
 		return WaitingResumption{}, fmt.Errorf("runs: validate recovery Run tree %q: %w", tree.root.ID(), err)
 	}
 
-	rootContinuation, _ := pending.RootContinuation()
+	rootContinuation := pending.Root()
 	// Isolated workspaces are never snapshotted, so a restart destroys the world the
 	// tree was parked in.
 	if sess.Isolated() {

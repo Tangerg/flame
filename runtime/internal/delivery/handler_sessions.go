@@ -101,9 +101,9 @@ func (s *Handler) GetSession(ctx context.Context, id string) (*protocol.Session,
 
 func requireAnswerableInterrupts(snapshot sessions.MaterialSnapshot, caller rundomain.Capabilities) error {
 	for _, pending := range snapshot.Interrupts {
-		root, found := snapshot.Run(pending.RootRunID)
+		root, found := snapshot.Run(pending.Root().RunID)
 		if !found {
-			return fmt.Errorf("delivery: open interrupt set %q has no root Run in the snapshot", pending.RootRunID)
+			return fmt.Errorf("delivery: open interrupt set %q has no root Run in the snapshot", pending.Root().RunID)
 		}
 		if gap := root.Capabilities().MissingFrom(caller); !gap.IsEmpty() {
 			return capabilityGap(gap)
@@ -166,7 +166,7 @@ func (s *Handler) GetSessionSnapshot(ctx context.Context, in protocol.GetSession
 	}
 	for _, set := range sets {
 		out.Interrupts = append(out.Interrupts, protocol.PendingInterruptSet{
-			RootRunID:  set.Pending.RootRunID.String(),
+			RootRunID:  set.Pending.Root().RunID.String(),
 			SessionID:  set.SessionID.String(),
 			Interrupts: presentInterrupts(set.Interrupts),
 			CreatedAt:  set.Pending.CreatedAt,

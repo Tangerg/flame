@@ -10,13 +10,13 @@ import (
 )
 
 func (p Pending) ProjectInterrupts(itemsByID map[identity.ItemID]transcript.Item) ([]transcript.Interrupt, error) {
-	if err := p.Validate(); err != nil {
+	members, err := p.validatedMembers()
+	if err != nil {
 		return nil, err
 	}
 	projected := make([]transcript.Interrupt, len(p.Interrupts))
 	for index, open := range p.Interrupts {
-		binding := p.Bindings[index]
-		continuation, _ := continuationForMember(p.Continuations, binding.MemberID)
+		continuation := members[open.MemberID]
 		item, found := itemsByID[open.ItemID]
 		if !found || item.ID() != open.ItemID || item.RunID() != continuation.RunID {
 			return nil, fmt.Errorf(
@@ -56,19 +56,6 @@ func (o OpenInterrupt) project(item transcript.Item) (transcript.Interrupt, erro
 		projected.Prompt = question
 	}
 	return projected, nil
-}
-
-func OpenInterruptsOf(projected []transcript.Interrupt) []OpenInterrupt {
-	open := make([]OpenInterrupt, len(projected))
-	for index, value := range projected {
-		open[index] = OpenInterrupt{ItemID: value.ItemID}
-		if prompt, ok := value.Prompt.(transcript.Approval); ok {
-			open[index].Approval = &ApprovalReview{
-				Risk: prompt.Risk, Reason: prompt.Reason, Rememberable: prompt.Rememberable,
-			}
-		}
-	}
-	return open
 }
 
 func drainedToolItem(

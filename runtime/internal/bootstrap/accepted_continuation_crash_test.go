@@ -132,7 +132,7 @@ func TestAcceptedContinuationCrashHelper(t *testing.T) {
 		if err != nil || !found {
 			t.Fatalf("cold waiting handoff=%t,%v", found, err)
 		}
-		member, _ := stored.RootContinuation()
+		member := stored.Root()
 		waitingHead, found, err = stores.ExecutorCheckpoints.LoadExecutionTree(ctx, testsupport.MustSessionID(session.ID), member.MemberID)
 		if err != nil || !found {
 			t.Fatalf("cold waiting head=%t,%v", found, err)
@@ -283,7 +283,7 @@ func testAcceptedContinuationSurvivesRestart(t *testing.T, phase acceptedCrashPo
 	if err != nil || ack.Type != protocol.RunAcceptanceAccepted || ack.SegmentID != acceptance.SegmentID.String() || ack.UserItemID != accepted.InputItemID.String() {
 		t.Fatalf("acceptance lookup after terminal=%+v,%v", ack, err)
 	}
-	request := acceptedResumeRequest(accepted.RootRunID().String(), accepted.Pending.Bindings[0].InterruptItemID.String())
+	request := acceptedResumeRequest(accepted.RootRunID().String(), accepted.Pending.Interrupts[0].ItemID.String())
 	redelivered := endpoint.Invoke(t.Context(), delivery.RunsResume, request, runCommandOptions(endpoint, acceptedCommandKey, protocol.InterruptApproval))
 	if redelivered.Failure != nil {
 		t.Fatalf("terminal Resume redelivery=%v", redelivered.Failure)

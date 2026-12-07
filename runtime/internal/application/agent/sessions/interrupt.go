@@ -38,7 +38,7 @@ func (c *Coordinator) CommitParkedTermination(
 	if err != nil {
 		return rundomain.Run{}, err
 	}
-	messages, err := runs.TerminalConversation(ctx, c.runs, sessionID, pending.RootRunID, snapshot.Messages, ending)
+	messages, err := runs.TerminalConversation(ctx, c.runs, sessionID, pending.Root().RunID, snapshot.Messages, ending)
 	if err != nil {
 		return rundomain.Run{}, err
 	}
@@ -65,7 +65,7 @@ func (c *Coordinator) CommitParkedTermination(
 	}
 	notices := []invalidation.Notice{
 		invalidation.InSession(invalidation.Runs, sessionID, runIDs...),
-		invalidation.InSession(invalidation.Interrupts, sessionID, pending.RootRunID),
+		invalidation.InSession(invalidation.Interrupts, sessionID, pending.Root().RunID),
 		invalidation.InSession(invalidation.Sessions, sessionID),
 	}
 	if !rootRun.GoalIncarnationID().IsZero() {
@@ -85,12 +85,12 @@ func (c *Coordinator) parkedExecutions(ctx context.Context, sessionID identity.S
 		if !found {
 			continue
 		}
-		root, ok := pending.RootContinuation()
-		if !ok {
-			return nil, fmt.Errorf("sessions: parked run %q has no root continuation", pending.RootRunID)
+		root := pending.Root()
+		if root.RunID.IsZero() {
+			return nil, fmt.Errorf("sessions: parked run %q has no root continuation", pending.Root().RunID)
 		}
 		out = append(out, RunExecutionBinding{
-			RunID:            pending.RootRunID,
+			RunID:            pending.Root().RunID,
 			SessionID:        sessionID,
 			ExecutorID:       pending.ExecutorID,
 			CheckpointRootID: root.MemberID,

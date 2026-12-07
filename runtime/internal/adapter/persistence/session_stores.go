@@ -557,7 +557,7 @@ func (s *SessionStores) deleteInterrupts(ctx context.Context, sessionID identity
 		return err
 	}
 	for _, interrupt := range pending {
-		if err := s.interrupts.Delete(ctx, interrupt.RootRunID); err != nil {
+		if err := s.interrupts.Delete(ctx, interrupt.Root().RunID); err != nil {
 			return err
 		}
 	}

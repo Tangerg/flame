@@ -143,11 +143,11 @@ func TestWaitingChildCancellationRecoveryHelper(t *testing.T) {
 	}
 	waitForRunEvents(t, collectRunEvents(events), "child question")
 	pending, found, err := stores.Interrupts.Get(ctx, testsupport.MustRunID(opening.RunID))
-	if err != nil || !found || len(pending.Bindings) != 1 {
+	if err != nil || !found || len(pending.Interrupts) != 1 {
 		t.Fatalf("expected the original child question: %+v, %v", pending, err)
 	}
 	marker.RootID = opening.RunID
-	marker.ChildMember = pending.Bindings[0].MemberID
+	marker.ChildMember = pending.Interrupts[0].MemberID
 	for _, member := range pending.Continuations {
 		if member.MemberID == marker.ChildMember {
 			marker.ChildID = member.RunID.String()

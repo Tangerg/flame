@@ -120,7 +120,7 @@ func (c *Coordinator) restoreAccepted(ctx context.Context, accepted AcceptedCont
 	if err != nil {
 		return acceptedResumption{}, err
 	}
-	member, _ := accepted.Pending.RootContinuation()
+	member := accepted.Pending.Root()
 	checkpoint, err := c.checkpoints.ReadWaitingCheckpoint(ctx, member.MemberID)
 	if errors.Is(err, ErrExecutorCheckpointNotFound) || errors.Is(err, ErrInvalidExecutorCheckpoint) {
 		return acceptedResumption{}, unrestorableError{err}

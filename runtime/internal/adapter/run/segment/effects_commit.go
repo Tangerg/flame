@@ -301,7 +301,7 @@ func (e *Effects) CommitTreeBarrier(ctx context.Context, barrier runs.TreeBarrie
 		if err := e.executorCheckpoints.SaveCheckpoint(ctx, checkpoint); err != nil {
 			return fmt.Errorf("segment: persist tree barrier executor checkpoint: %w", err)
 		}
-		if err := e.acceptedContinuations.Delete(ctx, pending.RootRunID); err != nil {
+		if err := e.acceptedContinuations.Delete(ctx, pending.Root().RunID); err != nil {
 			return err
 		}
 		if err := e.openInterrupt(ctx, pending); err != nil {
@@ -309,7 +309,7 @@ func (e *Effects) CommitTreeBarrier(ctx context.Context, barrier runs.TreeBarrie
 		}
 		for _, original := range commits {
 			commit := original
-			if commit.RunID == pending.RootRunID {
+			if commit.RunID == pending.Root().RunID {
 				commit.CommitID = commitID
 			}
 			if err := e.applyCommit(ctx, commit); err != nil {
@@ -326,7 +326,7 @@ func (e *Effects) CommitTreeBarrier(ctx context.Context, barrier runs.TreeBarrie
 	}
 	var rootSegmentID identity.SegmentID
 	for _, commit := range commits {
-		if commit.RunID == pending.RootRunID {
+		if commit.RunID == pending.Root().RunID {
 			rootSegmentID = commit.SegmentID
 			break
 		}
@@ -335,7 +335,7 @@ func (e *Effects) CommitTreeBarrier(ctx context.Context, barrier runs.TreeBarrie
 		return errors.Join(err, errors.New("segment: tree barrier has no root Run commit"))
 	}
 	settled, settleErr := e.reconcileRunCommit(
-		ctx, barrier.SessionID(), pending.RootRunID, rootSegmentID, commitID,
+		ctx, barrier.SessionID(), pending.Root().RunID, rootSegmentID, commitID,
 	)
 	if settled {
 		return nil
@@ -349,7 +349,7 @@ func (e *Effects) acceptResumeAnswers(ctx context.Context, opening runs.OpeningC
 		return nil
 	}
 	expected := acceptance.Pending()
-	consumed, found, err := e.interrupts.Consume(ctx, expected.RootRunID)
+	consumed, found, err := e.interrupts.Consume(ctx, expected.Root().RunID)
 	if err != nil {
 		return fmt.Errorf("segment: consume accepted interrupt set: %w", err)
 	}

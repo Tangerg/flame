@@ -76,27 +76,27 @@ func settleResumeAnswer(item transcript.Item, prompt transcript.Prompt, response
 }
 
 func (p Pending) settledAnswers(sessionID identity.SessionID, items map[identity.ItemID]transcript.Item) ([]InterruptAnswer, error) {
-	answers := make([]InterruptAnswer, 0, len(p.Bindings))
-	for index, binding := range p.Bindings {
-		item, found := items[binding.InterruptItemID]
+	answers := make([]InterruptAnswer, 0, len(p.Interrupts))
+	for _, open := range p.Interrupts {
+		item, found := items[open.ItemID]
 		if !found {
-			return nil, fmt.Errorf("runs: accepted continuation Item %q is missing", binding.InterruptItemID)
+			return nil, fmt.Errorf("runs: accepted continuation Item %q is missing", open.ItemID)
 		}
-		member, _ := continuationForMember(p.Continuations, binding.MemberID)
-		if item.ID() != binding.InterruptItemID || item.SessionID() != sessionID || item.RunID() != member.RunID {
-			return nil, fmt.Errorf("runs: accepted continuation Item %q belongs to another owner", binding.InterruptItemID)
+		member, _ := continuationForMember(p.Continuations, open.MemberID)
+		if item.ID() != open.ItemID || item.SessionID() != sessionID || item.RunID() != member.RunID {
+			return nil, fmt.Errorf("runs: accepted continuation Item %q belongs to another owner", open.ItemID)
 		}
 		resolution, err := settledItemResolution(item)
 		if err != nil {
-			return nil, fmt.Errorf("runs: accepted continuation Item %q: %w", binding.InterruptItemID, err)
+			return nil, fmt.Errorf("runs: accepted continuation Item %q: %w", open.ItemID, err)
 		}
-		if resolution.Type() != p.Interrupts[index].Type() {
-			return nil, fmt.Errorf("runs: accepted continuation Item %q has a resolution of another kind", binding.InterruptItemID)
+		if resolution.Type() != open.Type() {
+			return nil, fmt.Errorf("runs: accepted continuation Item %q has a resolution of another kind", open.ItemID)
 		}
 		answers = append(answers, InterruptAnswer{
-			InterruptItemID: binding.InterruptItemID,
-			MemberID:        binding.MemberID,
-			RequestID:       binding.RequestID,
+			InterruptItemID: open.ItemID,
+			MemberID:        open.MemberID,
+			RequestID:       open.RequestID,
 			Resolution:      resolution,
 		})
 	}

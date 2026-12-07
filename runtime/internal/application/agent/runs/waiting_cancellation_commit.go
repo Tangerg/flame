@@ -196,10 +196,7 @@ func validateWaitingCancellationBoundary(c waitingSubtreeCancellationState) erro
 	if err := validatePendingRunTree(c.ExpectedPending, c.ParkedRuns); err != nil {
 		return fmt.Errorf("runs: waiting cancellation: %w", err)
 	}
-	rootContinuation, found := c.ExpectedPending.RootContinuation()
-	if !found {
-		return errors.New("runs: waiting cancellation expected Pending has no root continuation")
-	}
+	rootContinuation := c.ExpectedPending.Root()
 	if err := c.Checkpoint.ValidateOwnership(rootContinuation.MemberID, c.SessionID); err != nil {
 		return fmt.Errorf("runs: waiting cancellation checkpoint ownership: %w", err)
 	}
@@ -312,8 +309,8 @@ func (w *waitingCancellationValidation) validateTerminalRuns() error {
 func (w *waitingCancellationValidation) canceledToolOwners() (map[identity.ItemID]identity.RunID, error) {
 	pending := w.commit.ExpectedPending
 	owners := make(map[identity.ItemID]identity.RunID)
-	for index, request := range pending.Interrupts {
-		continuation, _ := continuationForMember(pending.Continuations, pending.Bindings[index].MemberID)
+	for _, request := range pending.Interrupts {
+		continuation, _ := continuationForMember(pending.Continuations, request.MemberID)
 		if _, terminal := w.terminalRunIDs[continuation.RunID]; terminal && request.Type() == rundomain.InterruptApproval {
 			owners[request.ItemID] = continuation.RunID
 		}
@@ -399,7 +396,7 @@ func (w *waitingCancellationValidation) validateDispositionAndCollectRunIDs() ([
 	if w.commit.RemainingPending != nil {
 		return w.validateReducedPendingAndCollectRunIDs()
 	}
-	for _, binding := range w.commit.ExpectedPending.Bindings {
+	for _, binding := range w.commit.ExpectedPending.Interrupts {
 		if _, canceled := w.canceledMemberIDs[binding.MemberID]; !canceled {
 			return nil, fmt.Errorf(
 				"runs: waiting cancellation resumes while input request %q survives",
@@ -417,17 +414,16 @@ func (w *waitingCancellationValidation) validateDispositionAndCollectRunIDs() ([
 func (w *waitingCancellationValidation) validateReducedPendingAndCollectRunIDs() ([]identity.RunID, error) {
 	c := w.commit
 	var survivingRequestIndexes []int
-	for index, binding := range c.ExpectedPending.Bindings {
+	for index, binding := range c.ExpectedPending.Interrupts {
 		if _, canceled := w.canceledMemberIDs[binding.MemberID]; !canceled {
 			survivingRequestIndexes = append(survivingRequestIndexes, index)
 		}
 	}
-	if len(c.RemainingPending.Bindings) != len(survivingRequestIndexes) {
+	if len(c.RemainingPending.Interrupts) != len(survivingRequestIndexes) {
 		return nil, errors.New("runs: waiting cancellation reduced Pending has the wrong input-request set")
 	}
 	for index, expectedIndex := range survivingRequestIndexes {
-		if c.RemainingPending.Bindings[index] != c.ExpectedPending.Bindings[expectedIndex] ||
-			!c.RemainingPending.Interrupts[index].Equal(c.ExpectedPending.Interrupts[expectedIndex]) {
+		if !c.RemainingPending.Interrupts[index].Equal(c.ExpectedPending.Interrupts[expectedIndex]) {
 			return nil, fmt.Errorf("runs: waiting cancellation changed surviving input request[%d]", index)
 		}
 	}

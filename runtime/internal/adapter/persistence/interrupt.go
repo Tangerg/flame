@@ -5,216 +5,77 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/instant"
 )
 
-type interruptState string
-
-const interruptStateOpen interruptState = "open"
-
-func (i interruptState) databaseValue() string {
-	return string(i)
-}
-
 type InterruptStore struct{ db *database }
-
-type pendingRecord struct {
-	RootRunID     identity.RunID           `json:"rootRunId"`
-	ExecutorID    string                   `json:"executorId"`
-	Interrupts    []openInterruptRecord    `json:"interrupts"`
-	Bindings      []interruptBindingRecord `json:"bindings"`
-	Continuations []continuationRecord     `json:"continuations"`
-	CreatedAt     time.Time                `json:"createdAt"`
-}
-
-type continuationRecord struct {
-	RunID        identity.RunID      `json:"runId"`
-	MemberID     string              `json:"memberId"`
-	DrainedTools []drainedToolRecord `json:"drainedTools"`
-}
-
-type interruptBindingRecord struct {
-	InterruptItemID   identity.ItemID `json:"interruptItemId"`
-	MemberID          string          `json:"memberId"`
-	RequestID         string          `json:"requestId"`
-	ToolCallID        string          `json:"toolCallId"`
-	ToolRef           string          `json:"toolRef"`
-	SourceFingerprint string          `json:"sourceFingerprint"`
-}
-
-type openInterruptRecord struct {
-	ItemID   identity.ItemID       `json:"itemId"`
-	Approval *approvalReviewRecord `json:"approval"`
-}
-
-type approvalReviewRecord struct {
-	Risk         tool.RiskLevel `json:"risk"`
-	Reason       string         `json:"reason"`
-	Rememberable bool           `json:"rememberable"`
-}
-
-type drainedToolRecord struct {
-	ItemID       identity.ItemID `json:"itemId"`
-	CallID       string          `json:"callId"`
-	SourceCallID string          `json:"sourceCallId"`
-}
-
-func (i pendingRecord) rootContinuation() (continuationRecord, bool) {
-	for _, continuation := range i.Continuations {
-		if continuation.RunID == i.RootRunID {
-			return continuation, true
-		}
-	}
-	return continuationRecord{}, false
-}
-
-func (i pendingRecord) validateStorageShape() error {
-	if err := instant.Validate(i.CreatedAt); err != nil {
-		return fmt.Errorf("creation time: %w", err)
-	}
-	if err := i.RootRunID.Validate(); err != nil {
-		return err
-	}
-	if err := runs.ValidateExecutor(i.ExecutorID); err != nil {
-		return err
-	}
-	switch {
-	case i.CreatedAt.IsZero():
-		return errors.New("creation time is required")
-	case len(i.Interrupts) == 0:
-		return errors.New("interrupt payload is required")
-	case len(i.Continuations) == 0:
-		return errors.New("continuation payload is required")
-	case len(i.Bindings) != len(i.Interrupts):
-		return errors.New("interrupt bindings do not match interrupts")
-	}
-	root, ok := i.rootContinuation()
-	if !ok {
-		return errors.New("root continuation and member ID are required")
-	}
-	if err := runs.ValidateMember(root.MemberID); err != nil {
-		return err
-	}
-	return nil
-}
-
-type drainedToolRow struct {
-	ItemID       identity.ItemID `json:"itemId"`
-	CallID       string          `json:"callId"`
-	SourceCallID string          `json:"sourceCallId,omitempty"`
-}
-type interruptPayload struct {
-	ItemID   identity.ItemID  `json:"itemId"`
-	Approval *approvalPayload `json:"approval,omitzero"`
-}
-type approvalPayload struct {
-	Risk         string `json:"risk"`
-	Reason       string `json:"reason,omitempty"`
-	Rememberable bool   `json:"rememberable,omitzero"`
-}
-type continuationRow struct {
-	RunID        identity.RunID   `json:"runId"`
-	MemberID     string           `json:"memberId"`
-	DrainedTools []drainedToolRow `json:"drainedTools,omitempty"`
-}
-type interruptBindingRow struct {
-	InterruptItemID   identity.ItemID `json:"interruptItemId"`
-	MemberID          string          `json:"memberId"`
-	RequestID         string          `json:"requestId"`
-	ToolCallID        string          `json:"toolCallId,omitempty"`
-	ToolRef           string          `json:"toolRef,omitempty"`
-	SourceFingerprint string          `json:"sourceFingerprint,omitempty"`
-}
 
 func newInterruptStore(db *database) *InterruptStore {
 	return &InterruptStore{db: db}
 }
 
-func (s *InterruptStore) insertPending(ctx context.Context, p pendingRecord) error {
+func (s *InterruptStore) Open(ctx context.Context, pending runs.Pending) error {
+	if err := pending.Validate(); err != nil {
+		return err
+	}
+	encoded, err := encodeStoredJSON(pending)
+	if err != nil {
+		return fmt.Errorf("sqlite: encode Pending: %w", err)
+	}
+	root := pending.Root()
 	return s.db.write(ctx, func(ctx context.Context) error {
-		if err := p.validateStorageShape(); err != nil {
-			return fmt.Errorf("sqlite: open interrupt: %w", err)
-		}
-		root, _ := p.rootContinuation()
-		payload, err := encodeStoredJSON(interruptPayloads(p.Interrupts))
-		if err != nil {
-			return fmt.Errorf("sqlite: encode interrupts: %w", err)
-		}
-		continuationValues := continuationRows(p.Continuations)
-		continuations, err := encodeStoredJSON(continuationValues)
-		if err != nil {
-			return fmt.Errorf("sqlite: encode interrupt continuations: %w", err)
-		}
-		bindings, err := encodeStoredJSON(interruptBindingRows(p.Bindings))
-		if err != nil {
-			return fmt.Errorf("sqlite: encode interrupt bindings: %w", err)
-		}
-		if err := s.requireTreeRuns(ctx, p); err != nil {
-			return err
-		}
-		result, err := s.db.connection(ctx).ExecContext(ctx, `INSERT INTO interrupts(root_run_id, executor_id, root_member_id, payload, continuations, interrupt_bindings, created_at, state)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, p.RootRunID, p.ExecutorID, root.MemberID, string(payload), string(continuations), string(bindings), p.CreatedAt.UnixNano(), interruptStateOpen.databaseValue())
-		if isUniqueViolation(err) {
-			return fmt.Errorf("%w: Pending root Run %q or executor root %q is already claimed", transcript.ErrIdentityConflict, p.RootRunID, root.MemberID)
-		}
-		if err != nil {
-			return fmt.Errorf("sqlite: open interrupt: %w", err)
-		}
-		changed, err := result.RowsAffected()
-		if err != nil {
-			return fmt.Errorf("sqlite: inspect opened interrupt: %w", err)
-		}
-		if changed != 1 {
-			return fmt.Errorf("%w: Pending root Run %q is already open", transcript.ErrIdentityConflict, p.RootRunID)
-		}
-		return nil
-	})
-}
-
-const interruptColumns = `root_run_id, executor_id,
-	root_member_id, payload, continuations, interrupt_bindings, created_at`
-
-func (s *InterruptStore) requireTreeRuns(ctx context.Context, p pendingRecord) error {
-	return s.db.read(ctx, func(ctx context.Context) error {
-		var members sql.NullString
-		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT (SELECT json_group_array(member.run_id)
-		           FROM runs AS member
-		          WHERE member.session_id = root.session_id
-		            AND (member.run_id = root.run_id OR member.root_run_id = root.run_id))
-		   FROM runs AS root WHERE root.run_id = ? AND root.root_run_id = ''`, p.RootRunID).Scan(&members)
+		db := s.db.connection(ctx)
+		var foreign sql.NullString
+		err := db.QueryRowContext(ctx, `SELECT (
+			SELECT c.value ->> 'runId' FROM json_each(?2, '$.continuations') AS c
+			WHERE NOT EXISTS (
+				SELECT 1 FROM runs AS member WHERE member.run_id = (c.value ->> 'runId')
+				  AND member.session_id = root.session_id
+				  AND (member.run_id = root.run_id OR member.root_run_id = root.run_id)
+			) LIMIT 1
+		) FROM runs AS root WHERE root.run_id = ?1 AND root.root_run_id = ''`, root.RunID, string(encoded)).Scan(&foreign)
 		if errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("%w: Pending root Run %q is not a root Run", transcript.ErrIdentityConflict, p.RootRunID)
+			return fmt.Errorf("%w: Pending root Run %q is not a root Run", transcript.ErrIdentityConflict, root.RunID)
 		}
 		if err != nil {
-			return fmt.Errorf("sqlite: inspect Pending root Run %q: %w", p.RootRunID, err)
+			return fmt.Errorf("sqlite: inspect Pending tree: %w", err)
 		}
-		var runIDs []identity.RunID
-		if err := decodeStoredJSON([]byte(members.String), &runIDs); err != nil {
-			return fmt.Errorf("sqlite: decode Pending tree Runs: %w", err)
+		if foreign.Valid {
+			return fmt.Errorf("%w: Pending continuation %q is not a Run of its tree", transcript.ErrIdentityConflict, foreign.String)
 		}
-		for _, continuation := range p.Continuations {
-			if !slices.Contains(runIDs, continuation.RunID) {
-				return fmt.Errorf("%w: Pending continuation %q is not a Run of its tree", transcript.ErrIdentityConflict, continuation.RunID)
-			}
+		_, err = db.ExecContext(ctx, `INSERT INTO interrupts(pending) VALUES (?)`, string(encoded))
+		if isUniqueViolation(err) {
+			return fmt.Errorf("%w: Pending root Run %q or executor root %q is already claimed", transcript.ErrIdentityConflict, root.RunID, root.MemberID)
+		}
+		if err != nil {
+			return fmt.Errorf("sqlite: open interrupt: %w", err)
 		}
 		return nil
 	})
 }
 
-func (s *InterruptStore) list(ctx context.Context, sessionID identity.SessionID, rootRunID identity.RunID, after *rundomain.PageAnchor, limit int) ([]pendingRecord, error) {
-	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]pendingRecord, error) {
-		query := `SELECT ` + interruptColumns + ` FROM interrupts`
-		args := []any{interruptStateOpen.databaseValue()}
-		conditions := []string{`state = ?`}
+func (s *InterruptStore) List(ctx context.Context, sessionID identity.SessionID) ([]runs.Pending, error) {
+	if err := validateResource("list interrupts", sessionID); err != nil {
+		return nil, err
+	}
+	return s.ListPage(ctx, sessionID, identity.RunID{}, nil, 0)
+}
+
+func (s *InterruptStore) ListOpen(ctx context.Context) ([]runs.Pending, error) {
+	return s.ListPage(ctx, identity.SessionID{}, identity.RunID{}, nil, 0)
+}
+
+func (s *InterruptStore) ListPage(ctx context.Context, sessionID identity.SessionID, rootRunID identity.RunID, after *rundomain.PageAnchor, limit int) ([]runs.Pending, error) {
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]runs.Pending, error) {
+		query := `SELECT pending FROM interrupts`
+		var conditions []string
+		var args []any
 		if !sessionID.IsZero() {
 			conditions = append(conditions, `root_run_id IN (SELECT run_id FROM runs WHERE session_id = ?)`)
 			args = append(args, sessionID)
@@ -224,9 +85,9 @@ func (s *InterruptStore) list(ctx context.Context, sessionID identity.SessionID,
 			args = append(args, rootRunID)
 		}
 		if after != nil {
-			stamp := after.CreatedAt().UnixNano()
-			conditions = append(conditions, `(created_at > ? OR (created_at = ? AND root_run_id > ?))`)
-			args = append(args, stamp, stamp, after.RunID())
+			// Dropping the UTC suffix orders shorter RFC3339 fractions before their extensions.
+			conditions = append(conditions, `(created_at, root_run_id) > (rtrim(?, 'Z'), ?)`)
+			args = append(args, after.CreatedAt().UTC().Format(time.RFC3339Nano), after.RunID())
 		}
 		if len(conditions) > 0 {
 			query += ` WHERE ` + strings.Join(conditions, ` AND `)
@@ -241,191 +102,68 @@ func (s *InterruptStore) list(ctx context.Context, sessionID identity.SessionID,
 			return nil, fmt.Errorf("sqlite: list interrupts: %w", err)
 		}
 		defer rows.Close()
-		out := make([]pendingRecord, 0)
+		var values []runs.Pending
 		for rows.Next() {
-			p, err := scanPending(rows)
+			value, err := scanPending(rows)
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, p)
+			values = append(values, value)
 		}
-		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: list interrupts: %w", err)
-		}
-		return out, nil
+		return values, rows.Err()
 	})
 }
 
-func (s *InterruptStore) loadPending(ctx context.Context, runID identity.RunID) (pendingRecord, bool, error) {
-	return scopedPair(ctx, s.db.read, func(ctx context.Context) (pendingRecord, bool, error) {
-		if err := validateResource("read interrupt", runID); err != nil {
-			return pendingRecord{}, false, err
+func (s *InterruptStore) Get(ctx context.Context, rootID identity.RunID) (runs.Pending, bool, error) {
+	return scopedPair(ctx, s.db.read, func(ctx context.Context) (runs.Pending, bool, error) {
+		if err := validateResource("read interrupt", rootID); err != nil {
+			return runs.Pending{}, false, err
 		}
-		row := s.db.connection(ctx).QueryRowContext(ctx, `SELECT `+interruptColumns+` FROM interrupts WHERE root_run_id = ? AND state = ?`, runID, interruptStateOpen.databaseValue())
-		p, err := scanPending(row)
-		if errors.Is(err, sql.ErrNoRows) {
-			return pendingRecord{}, false, nil
-		}
-		if err != nil {
-			return pendingRecord{}, false, err
-		}
-		return p, true, nil
+		return optionalPending(s.db.connection(ctx).QueryRowContext(ctx, `SELECT pending FROM interrupts WHERE root_run_id = ?`, rootID))
 	})
 }
 
-// One DELETE ... RETURNING so two concurrent resumes cannot both claim the same
-// interrupt and re-fire a non-idempotent tool.
-func (s *InterruptStore) consumePending(ctx context.Context, runID identity.RunID) (pendingRecord, bool, error) {
-	return scopedPair(ctx, s.db.write, func(ctx context.Context) (pendingRecord, bool, error) {
-		if err := runID.Validate(); err != nil {
-			return pendingRecord{}, false, fmt.Errorf("sqlite: consume interrupt: %w", err)
+// Decoding inside DELETE ... RETURNING keeps an unreadable claim available for recovery.
+func (s *InterruptStore) Consume(ctx context.Context, rootID identity.RunID) (runs.Pending, bool, error) {
+	return scopedPair(ctx, s.db.write, func(ctx context.Context) (runs.Pending, bool, error) {
+		if err := validateResource("consume interrupt", rootID); err != nil {
+			return runs.Pending{}, false, err
 		}
-		row := s.db.connection(ctx).QueryRowContext(ctx, `DELETE FROM interrupts WHERE root_run_id = ? AND state = ?
-		 RETURNING `+interruptColumns, runID, interruptStateOpen.databaseValue())
-		p, err := scanPending(row)
-		if errors.Is(err, sql.ErrNoRows) {
-			return pendingRecord{}, false, nil
-		}
-		if err != nil {
-			return pendingRecord{}, false, err
-		}
-		return p, true, nil
+		return optionalPending(s.db.connection(ctx).QueryRowContext(ctx, `DELETE FROM interrupts WHERE root_run_id = ? RETURNING pending`, rootID))
 	})
+}
+
+func optionalPending(row scanRow) (runs.Pending, bool, error) {
+	value, err := scanPending(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return runs.Pending{}, false, nil
+	}
+	return value, err == nil, err
+}
+
+func scanPending(row scanRow) (runs.Pending, error) {
+	var data []byte
+	if err := row.Scan(&data); err != nil {
+		return runs.Pending{}, fmt.Errorf("sqlite: read Pending: %w", err)
+	}
+	var pending runs.Pending
+	if err := decodeStoredJSON(data, &pending); err != nil {
+		return runs.Pending{}, fmt.Errorf("sqlite: decode Pending: %w", err)
+	}
+	if err := pending.Validate(); err != nil {
+		return runs.Pending{}, fmt.Errorf("sqlite: read Pending: %w", err)
+	}
+	return pending, nil
 }
 
 func (s *InterruptStore) Delete(ctx context.Context, runID identity.RunID) error {
 	return s.db.write(ctx, func(ctx context.Context) error {
-		if err := runID.Validate(); err != nil {
-			return fmt.Errorf("sqlite: delete interrupt: %w", err)
+		if err := validateResource("delete interrupt", runID); err != nil {
+			return err
 		}
 		if _, err := s.db.connection(ctx).ExecContext(ctx, `DELETE FROM interrupts WHERE root_run_id = ?`, runID); err != nil {
 			return fmt.Errorf("sqlite: delete interrupt: %w", err)
 		}
 		return nil
 	})
-}
-
-func scanPending(row scanRow) (pendingRecord, error) {
-	var (
-		p               pendingRecord
-		payload         string
-		rootMemberID    string
-		continuations   string
-		encodedBindings string
-		createdNs       int64
-	)
-	if err := row.Scan(&p.RootRunID, &p.ExecutorID, &rootMemberID, &payload, &continuations, &encodedBindings, &createdNs); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return pendingRecord{}, err
-		}
-		return pendingRecord{}, fmt.Errorf("sqlite: scan interrupt: %w", err)
-	}
-	var err error
-	if p.Interrupts, err = decodeInterrupts(payload); err != nil {
-		return pendingRecord{}, fmt.Errorf("sqlite: decode interrupts: %w", err)
-	}
-	var continuationValues []continuationRow
-	if decodeInterruptJSONErr := decodeStoredJSON([]byte(continuations), &continuationValues); decodeInterruptJSONErr != nil {
-		return pendingRecord{}, fmt.Errorf("sqlite: decode interrupt continuations: %w", decodeInterruptJSONErr)
-	}
-	p.Continuations = continuationsFromRows(continuationValues)
-	var bindingValues []interruptBindingRow
-	if decodeInterruptJSONErr := decodeStoredJSON([]byte(encodedBindings), &bindingValues); decodeInterruptJSONErr != nil {
-		return pendingRecord{}, fmt.Errorf("sqlite: decode input-request bindings: %w", decodeInterruptJSONErr)
-	}
-	p.Bindings = interruptBindingsFromRows(bindingValues)
-	p.CreatedAt = time.Unix(0, createdNs).UTC()
-	if err := p.validateStorageShape(); err != nil {
-		return pendingRecord{}, fmt.Errorf("sqlite: decode interrupt %q: %w", p.RootRunID, err)
-	}
-	root, _ := p.rootContinuation()
-	if root.MemberID != rootMemberID {
-		return pendingRecord{}, fmt.Errorf("sqlite: decode interrupt %q: root member index %q does not match continuation %q", p.RootRunID, rootMemberID, root.MemberID)
-	}
-	return p, nil
-}
-
-func decodeInterrupts(payload string) ([]openInterruptRecord, error) {
-	if payload == "" {
-		return nil, nil
-	}
-	var rows []interruptPayload
-	if err := decodeStoredJSON([]byte(payload), &rows); err != nil {
-		return nil, err
-	}
-	return interruptsFromPayloads(rows)
-}
-
-func drainedToolRows(tools []drainedToolRecord) []drainedToolRow {
-	rows := make([]drainedToolRow, len(tools))
-	for index, tool := range tools {
-		rows[index] = drainedToolRow(tool)
-	}
-	return rows
-}
-
-func drainedToolsFromRows(rows []drainedToolRow) []drainedToolRecord {
-	tools := make([]drainedToolRecord, len(rows))
-	for index, row := range rows {
-		tools[index] = drainedToolRecord(row)
-	}
-	return tools
-}
-
-func continuationRows(values []continuationRecord) []continuationRow {
-	rows := make([]continuationRow, len(values))
-	for index, value := range values {
-		rows[index] = continuationRow{RunID: value.RunID, MemberID: value.MemberID, DrainedTools: drainedToolRows(value.DrainedTools)}
-	}
-	return rows
-}
-
-func continuationsFromRows(rows []continuationRow) []continuationRecord {
-	values := make([]continuationRecord, len(rows))
-	for index, row := range rows {
-		values[index] = continuationRecord{RunID: row.RunID, MemberID: row.MemberID, DrainedTools: drainedToolsFromRows(row.DrainedTools)}
-	}
-	return values
-}
-
-func interruptPayloads(values []openInterruptRecord) []interruptPayload {
-	rows := make([]interruptPayload, len(values))
-	for index, value := range values {
-		rows[index] = interruptPayload{ItemID: value.ItemID}
-		if review := value.Approval; review != nil {
-			rows[index].Approval = &approvalPayload{Risk: string(review.Risk), Reason: review.Reason, Rememberable: review.Rememberable}
-		}
-	}
-	return rows
-}
-
-func interruptsFromPayloads(rows []interruptPayload) ([]openInterruptRecord, error) {
-	values := make([]openInterruptRecord, len(rows))
-	for index, row := range rows {
-		values[index] = openInterruptRecord{ItemID: row.ItemID}
-		if review := row.Approval; review != nil {
-			risk := tool.RiskLevel(review.Risk)
-			if !risk.Valid() {
-				return nil, fmt.Errorf("interrupt[%d] approval has unknown risk %q", index, review.Risk)
-			}
-			values[index].Approval = &approvalReviewRecord{Risk: risk, Reason: review.Reason, Rememberable: review.Rememberable}
-		}
-	}
-	return values, nil
-}
-
-func interruptBindingRows(values []interruptBindingRecord) []interruptBindingRow {
-	rows := make([]interruptBindingRow, len(values))
-	for index, value := range values {
-		rows[index] = interruptBindingRow(value)
-	}
-	return rows
-}
-
-func interruptBindingsFromRows(rows []interruptBindingRow) []interruptBindingRecord {
-	values := make([]interruptBindingRecord, len(rows))
-	for index, row := range rows {
-		values[index] = interruptBindingRecord(row)
-	}
-	return values
 }

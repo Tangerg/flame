@@ -252,6 +252,9 @@ and transport boundaries. Build and test independent modules from their immutabl
 pins. Use a disposable data root when validating a running distribution.
 Finish or cancel waiting executions with their original build before replacing it.
 Waiting checkpoints require their captured BuildID.
+A parked tree retains each input request with its transcript Item, executor member
+and approval details. Resume and subtree cancellation use the same captured requests
+after restart. The last continuation in tree postorder identifies the root.
 
 ## Module instructions
 

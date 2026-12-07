@@ -16,47 +16,22 @@ import (
 
 // Consumed all-or-nothing: member Runs do not own separate resume claims.
 type Pending struct {
-	RootRunID     identity.RunID
-	ExecutorID    string
-	Interrupts    []OpenInterrupt
-	Bindings      []InterruptBinding
-	Continuations []Continuation
-	CreatedAt     time.Time
+	ExecutorID string          `json:"executorId"`
+	Interrupts []OpenInterrupt `json:"interrupts"`
+	// Run continuations are in tree postorder. The last member owns the park.
+	Continuations []Continuation `json:"continuations"`
+	CreatedAt     time.Time      `json:"createdAt"`
 }
 
 type Continuation struct {
-	RunID        identity.RunID
-	MemberID     string
-	DrainedTools []DrainedTool
-}
-
-type InterruptBinding struct {
-	InterruptItemID identity.ItemID
-	MemberID        string
-	RequestID       string
-	// Edited arguments may change the replayed invocation, so neither name nor
-	// arguments can own the resumed ToolCall identity.
-	ToolCallID        string
-	ToolRef           tool.Ref
-	SourceFingerprint framevalue.Digest
-}
-
-type memberRequestIdentity struct {
-	memberID  string
-	requestID string
+	RunID        identity.RunID `json:"runId"`
+	MemberID     string         `json:"memberId"`
+	DrainedTools []DrainedTool  `json:"drainedTools,omitempty"`
 }
 
 type memberToolCallIdentity struct {
 	memberID   string
 	toolCallID string
-}
-
-type pendingBindingValidator struct {
-	pending          Pending
-	interruptsByItem map[identity.ItemID]OpenInterrupt
-	boundItems       map[identity.ItemID]struct{}
-	boundRequests    map[memberRequestIdentity]struct{}
-	boundToolCalls   map[memberToolCallIdentity]struct{}
 }
 
 type InterruptAnswer struct {
@@ -67,14 +42,20 @@ type InterruptAnswer struct {
 }
 
 type OpenInterrupt struct {
-	ItemID   identity.ItemID
-	Approval *ApprovalReview
+	ItemID    identity.ItemID `json:"itemId"`
+	MemberID  string          `json:"memberId"`
+	RequestID string          `json:"requestId"`
+	Approval  *ApprovalReview `json:"approval,omitzero"`
 }
 
 type ApprovalReview struct {
-	Risk         tool.RiskLevel
-	Reason       string
-	Rememberable bool
+	// Edited arguments do not change the identity of the original Tool call.
+	ToolCallID        string            `json:"toolCallId"`
+	ToolRef           tool.Ref          `json:"toolRef"`
+	SourceFingerprint framevalue.Digest `json:"sourceFingerprint,omitzero"`
+	Risk              tool.RiskLevel    `json:"risk"`
+	Reason            string            `json:"reason,omitempty"`
+	Rememberable      bool              `json:"rememberable,omitzero"`
 }
 
 func (o OpenInterrupt) Type() run.InterruptType {
@@ -85,13 +66,16 @@ func (o OpenInterrupt) Type() run.InterruptType {
 }
 
 type DrainedTool struct {
-	ItemID       identity.ItemID
-	CallID       string
-	SourceCallID string
+	ItemID       identity.ItemID `json:"itemId"`
+	CallID       string          `json:"callId"`
+	SourceCallID string          `json:"sourceCallId,omitempty"`
 }
 
-func (p Pending) RootContinuation() (Continuation, bool) {
-	return p.continuationForRun(p.RootRunID)
+func (p Pending) Root() Continuation {
+	if len(p.Continuations) == 0 {
+		return Continuation{}
+	}
+	return p.Continuations[len(p.Continuations)-1]
 }
 
 func (p Pending) continuationForRun(runID identity.RunID) (Continuation, bool) {
@@ -110,7 +94,6 @@ func (p Pending) Clone() Pending {
 			p.Interrupts[index].Approval = new(*p.Interrupts[index].Approval)
 		}
 	}
-	p.Bindings = slices.Clone(p.Bindings)
 	p.Continuations = slices.Clone(p.Continuations)
 	for index := range p.Continuations {
 		continuation := &p.Continuations[index]
@@ -120,17 +103,8 @@ func (p Pending) Clone() Pending {
 }
 
 func (p Pending) Validate() error {
-	if err := p.validateEnvelope(); err != nil {
-		return err
-	}
-	if err := p.validateContinuations(); err != nil {
-		return err
-	}
-	interruptsByItem, err := p.validateInterrupts()
-	if err != nil {
-		return err
-	}
-	return p.validateBindings(interruptsByItem)
+	_, err := p.validatedMembers()
+	return err
 }
 
 func (p Pending) ValidateForRoot(expectedRootRunID identity.RunID) error {
@@ -141,242 +115,95 @@ func (p Pending) ValidateForRoot(expectedRootRunID identity.RunID) error {
 }
 
 func (p Pending) requireRoot(expectedRootRunID identity.RunID) error {
-	if p.RootRunID != expectedRootRunID {
+	if p.Root().RunID != expectedRootRunID {
 		return fmt.Errorf(
 			"interrupts: pending root %q does not match requested identity %q",
-			p.RootRunID,
+			p.Root().RunID,
 			expectedRootRunID,
 		)
 	}
 	return nil
 }
 
-func (p Pending) validateEnvelope() error {
+func (p Pending) validatedMembers() (map[string]Continuation, error) {
 	if err := instant.Validate(p.CreatedAt); err != nil {
-		return fmt.Errorf("interrupts: pending creation time: %w", err)
-	}
-	if err := p.RootRunID.Validate(); err != nil {
-		return fmt.Errorf("interrupts: pending root: %w", err)
+		return nil, fmt.Errorf("interrupts: pending creation time: %w", err)
 	}
 	if err := ValidateExecutor(p.ExecutorID); err != nil {
-		return fmt.Errorf("interrupts: pending: %w", err)
+		return nil, fmt.Errorf("interrupts: pending: %w", err)
 	}
 	switch {
 	case p.CreatedAt.IsZero() || p.CreatedAt.Location() != time.UTC:
-		return errors.New("interrupts: pending creation time is required in UTC")
+		return nil, errors.New("interrupts: pending creation time is required in UTC")
 	case len(p.Interrupts) == 0:
-		return errors.New("interrupts: pending set has no interrupts")
+		return nil, errors.New("interrupts: pending set has no interrupts")
 	case len(p.Continuations) == 0:
-		return errors.New("interrupts: pending set has no continuations")
-	case len(p.Bindings) != len(p.Interrupts):
-		return fmt.Errorf(
-			"interrupts: %d input-request bindings do not match %d interrupts",
-			len(p.Bindings),
-			len(p.Interrupts),
-		)
+		return nil, errors.New("interrupts: pending set has no continuations")
 	}
-	return nil
-}
 
-func (p Pending) validateContinuations() error {
+	members := make(map[string]Continuation, len(p.Continuations))
 	runIDs := make(map[identity.RunID]struct{}, len(p.Continuations))
-	memberIDs := make(map[string]struct{}, len(p.Continuations))
-	rootCount := 0
-	for index, continuation := range p.Continuations {
-		if err := continuation.Validate(); err != nil {
-			return fmt.Errorf("interrupts: continuation[%d]: %w", index, err)
+	toolCalls := make(map[memberToolCallIdentity]struct{})
+	for index, member := range p.Continuations {
+		if err := member.Validate(); err != nil {
+			return nil, fmt.Errorf("interrupts: continuation[%d]: %w", index, err)
 		}
-		if _, duplicate := runIDs[continuation.RunID]; duplicate {
-			return fmt.Errorf("interrupts: duplicate continuation run %q", continuation.RunID)
+		if _, duplicate := members[member.MemberID]; duplicate {
+			return nil, fmt.Errorf("interrupts: duplicate continuation member %q", member.MemberID)
 		}
-		runIDs[continuation.RunID] = struct{}{}
-		if _, duplicate := memberIDs[continuation.MemberID]; duplicate {
-			return fmt.Errorf("interrupts: duplicate continuation member %q", continuation.MemberID)
+		if _, duplicate := runIDs[member.RunID]; duplicate {
+			return nil, fmt.Errorf("interrupts: duplicate continuation run %q", member.RunID)
 		}
-		memberIDs[continuation.MemberID] = struct{}{}
-		if continuation.RunID == p.RootRunID {
-			rootCount++
+		members[member.MemberID] = member
+		runIDs[member.RunID] = struct{}{}
+		for _, drained := range member.DrainedTools {
+			toolCalls[memberToolCallIdentity{member.MemberID, drained.CallID}] = struct{}{}
 		}
 	}
-	if rootCount != 1 {
-		return fmt.Errorf("interrupts: pending set has %d root continuations", rootCount)
-	}
-	return nil
-}
 
-func (p Pending) validateInterrupts() (map[identity.ItemID]OpenInterrupt, error) {
-	interruptsByItem := make(map[identity.ItemID]OpenInterrupt, len(p.Interrupts))
+	items := make(map[identity.ItemID]struct{}, len(p.Interrupts))
+	requests := make(map[inputRequestKey]struct{}, len(p.Interrupts))
 	for index, open := range p.Interrupts {
-		if err := open.validate(); err != nil {
-			return nil, fmt.Errorf("interrupts: interrupt[%d]: %w", index, err)
+		if err := open.ItemID.Validate(); err != nil {
+			return nil, fmt.Errorf("interrupts: interrupt[%d] item: %w", index, err)
 		}
-		if _, duplicate := interruptsByItem[open.ItemID]; duplicate {
+		if _, found := members[open.MemberID]; !found {
+			return nil, fmt.Errorf("interrupts: item %q names unknown member %q", open.ItemID, open.MemberID)
+		}
+		if err := validateRequest(open.RequestID); err != nil {
+			return nil, fmt.Errorf("interrupts: item %q: %w", open.ItemID, err)
+		}
+		if _, duplicate := items[open.ItemID]; duplicate {
 			return nil, fmt.Errorf("interrupts: duplicate interrupt item %q", open.ItemID)
 		}
-		interruptsByItem[open.ItemID] = open
-	}
-	return interruptsByItem, nil
-}
-
-func (o OpenInterrupt) validate() error {
-	if err := o.ItemID.Validate(); err != nil {
-		return fmt.Errorf("pending interrupt: %w", err)
-	}
-	if o.Approval != nil && !o.Approval.Risk.Valid() {
-		return fmt.Errorf("approval has unknown risk %q", o.Approval.Risk)
-	}
-	return nil
-}
-
-func (p Pending) validateBindings(interruptsByItem map[identity.ItemID]OpenInterrupt) error {
-	validator := pendingBindingValidator{
-		pending:          p,
-		interruptsByItem: interruptsByItem,
-		boundItems:       make(map[identity.ItemID]struct{}, len(p.Bindings)),
-		boundRequests:    make(map[memberRequestIdentity]struct{}, len(p.Bindings)),
-		boundToolCalls:   make(map[memberToolCallIdentity]struct{}, len(p.Bindings)),
-	}
-	for index, binding := range p.Bindings {
-		if err := validator.validate(index, binding); err != nil {
-			return err
+		request := inputRequestIdentity(open.MemberID, open.RequestID)
+		if _, duplicate := requests[request]; duplicate {
+			return nil, fmt.Errorf("interrupts: member %q repeats input request %q", open.MemberID, open.RequestID)
+		}
+		items[open.ItemID] = struct{}{}
+		requests[request] = struct{}{}
+		if approval := open.Approval; approval != nil {
+			if err := approval.validate(); err != nil {
+				return nil, fmt.Errorf("interrupts: approval item %q: %w", open.ItemID, err)
+			}
+			call := memberToolCallIdentity{open.MemberID, approval.ToolCallID}
+			if _, taken := toolCalls[call]; taken {
+				return nil, fmt.Errorf("interrupts: member %q Tool call %q is already claimed", open.MemberID, approval.ToolCallID)
+			}
+			toolCalls[call] = struct{}{}
 		}
 	}
-	return nil
+	return members, nil
 }
 
-func (v *pendingBindingValidator) validate(index int, binding InterruptBinding) error {
-	if err := binding.validateIdentities(); err != nil {
-		return fmt.Errorf("interrupts: input-request binding[%d]: %w", index, err)
+func (a ApprovalReview) validate() error {
+	if !a.Risk.Valid() {
+		return fmt.Errorf("unknown risk %q", a.Risk)
 	}
-	request, err := v.interrupt(index, binding)
-	if err != nil {
+	if err := ValidateInvocation(a.ToolCallID); err != nil {
 		return err
 	}
-	if err := v.validateInterruptTool(index, binding, request); err != nil {
-		return err
-	}
-	continuation, err := v.continuation(index, binding)
-	if err != nil {
-		return err
-	}
-	if request.Type() == run.InterruptApproval {
-		if err := validateApprovalToolState(binding, continuation); err != nil {
-			return err
-		}
-	}
-	return v.record(binding)
-}
-
-func (b InterruptBinding) validateIdentities() error {
-	if err := b.InterruptItemID.Validate(); err != nil {
-		return fmt.Errorf("interrupt item: %w", err)
-	}
-	if err := ValidateMember(b.MemberID); err != nil {
-		return err
-	}
-	if err := validateRequest(b.RequestID); err != nil {
-		return err
-	}
-	return nil
-}
-
-func (v *pendingBindingValidator) interrupt(
-	index int,
-	binding InterruptBinding,
-) (OpenInterrupt, error) {
-	request, exists := v.interruptsByItem[binding.InterruptItemID]
-	if !exists {
-		return OpenInterrupt{}, fmt.Errorf(
-			"interrupts: input-request binding[%d] names unknown item %q",
-			index,
-			binding.InterruptItemID,
-		)
-	}
-	if v.pending.Interrupts[index].ItemID != binding.InterruptItemID {
-		return OpenInterrupt{}, fmt.Errorf(
-			"interrupts: input-request binding[%d] names item %q, canonical interrupt order requires %q",
-			index,
-			binding.InterruptItemID,
-			v.pending.Interrupts[index].ItemID,
-		)
-	}
-	return request, nil
-}
-
-func (v *pendingBindingValidator) validateInterruptTool(
-	index int,
-	binding InterruptBinding,
-	request OpenInterrupt,
-) error {
-	switch request.Type() {
-	case run.InterruptApproval:
-		if err := ValidateInvocation(binding.ToolCallID); err != nil {
-			return fmt.Errorf("interrupts: input-request binding[%d]: %w", index, err)
-		}
-		key := memberToolCallIdentity{memberID: binding.MemberID, toolCallID: binding.ToolCallID}
-		if _, duplicate := v.boundToolCalls[key]; duplicate {
-			return fmt.Errorf(
-				"interrupts: member %q Tool call %q is bound more than once",
-				binding.MemberID,
-				binding.ToolCallID,
-			)
-		}
-		v.boundToolCalls[key] = struct{}{}
-	case run.InterruptQuestion:
-		if binding.ToolCallID != "" {
-			return fmt.Errorf(
-				"interrupts: question item %q carries approval Tool call %q",
-				binding.InterruptItemID,
-				binding.ToolCallID,
-			)
-		}
-	}
-	return nil
-}
-
-func (v *pendingBindingValidator) continuation(
-	index int,
-	binding InterruptBinding,
-) (Continuation, error) {
-	continuation, exists := continuationForMember(v.pending.Continuations, binding.MemberID)
-	if !exists {
-		return Continuation{}, fmt.Errorf(
-			"interrupts: input-request binding[%d] names unknown member %q",
-			index,
-			binding.MemberID,
-		)
-	}
-	return continuation, nil
-}
-
-func validateApprovalToolState(binding InterruptBinding, continuation Continuation) error {
-	for _, tool := range continuation.DrainedTools {
-		if tool.CallID == binding.ToolCallID {
-			return fmt.Errorf(
-				"interrupts: approval Tool call %q is also drained for member %q",
-				binding.ToolCallID,
-				binding.MemberID,
-			)
-		}
-	}
-	return nil
-}
-
-func (v *pendingBindingValidator) record(binding InterruptBinding) error {
-	if _, duplicate := v.boundItems[binding.InterruptItemID]; duplicate {
-		return fmt.Errorf("interrupts: item %q is bound more than once", binding.InterruptItemID)
-	}
-	v.boundItems[binding.InterruptItemID] = struct{}{}
-	key := memberRequestIdentity{memberID: binding.MemberID, requestID: binding.RequestID}
-	if _, duplicate := v.boundRequests[key]; duplicate {
-		return fmt.Errorf(
-			"interrupts: member %q input request %q is bound more than once",
-			binding.MemberID,
-			binding.RequestID,
-		)
-	}
-	v.boundRequests[key] = struct{}{}
-	return nil
+	return a.ToolRef.ValidateFingerprint(a.SourceFingerprint)
 }
 
 func (c Continuation) Validate() error {

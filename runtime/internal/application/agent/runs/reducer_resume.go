@@ -40,16 +40,16 @@ func newResumeBindingBuilder() *resumeBindingBuilder {
 
 func (r *resumeBindingBuilder) addAnsweredApprovals(continuation treeContinuation, runID identity.RunID) error {
 	for _, answer := range continuation.answered {
-		item := continuation.items[answer.InterruptItemID]
-		if answer.ToolCallID == "" || item.RunID() != runID {
+		item := continuation.items[answer.ItemID]
+		if answer.Approval == nil || item.RunID() != runID {
 			continue
 		}
 		call, ok := item.ToolCall()
 		if !ok || call.Approval == nil {
 			return fmt.Errorf("resume Tool approval %q has no accepted resolution", item.ID())
 		}
-		r.binding.drained = append(r.binding.drained, DrainedTool{ItemID: item.ID(), CallID: answer.ToolCallID})
-		r.binding.callItems[answer.ToolCallID] = item
+		r.binding.drained = append(r.binding.drained, DrainedTool{ItemID: item.ID(), CallID: answer.Approval.ToolCallID})
+		r.binding.callItems[answer.Approval.ToolCallID] = item
 	}
 	return nil
 }

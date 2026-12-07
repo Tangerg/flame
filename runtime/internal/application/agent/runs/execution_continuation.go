@@ -86,13 +86,13 @@ func waitingContinuationFromPending(
 	if err != nil {
 		return ExecutionContinuation{}, err
 	}
-	root, found := parkedRunsByID(parked)[pending.RootRunID]
+	root, found := parkedRunsByID(parked)[pending.Root().RunID]
 	if !found {
-		return ExecutionContinuation{}, fmt.Errorf("runs: waiting root Run %q is not parked", pending.RootRunID)
+		return ExecutionContinuation{}, fmt.Errorf("runs: waiting root Run %q is not parked", pending.Root().RunID)
 	}
 	return NewExecutionContinuation(ExecutionContinuation{
 		Session: sess, ExecutorID: pending.ExecutorID,
-		RootRunID: pending.RootRunID, Members: members, Checkpoint: checkpoint.Clone(),
+		RootRunID: pending.Root().RunID, Members: members, Checkpoint: checkpoint.Clone(),
 		Capabilities:      root.Capabilities(),
 		GoalIncarnationID: root.GoalIncarnationID(),
 	})

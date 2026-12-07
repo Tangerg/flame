@@ -60,7 +60,7 @@ func (c *Coordinator) readParkedTree(ctx context.Context, cmd ResumeCommand) (pa
 	if err != nil {
 		return parkedTree{}, err
 	}
-	runs, err := c.runs.Tree(ctx, pending.RootRunID)
+	runs, err := c.runs.Tree(ctx, pending.Root().RunID)
 	if err != nil {
 		return parkedTree{}, err
 	}
@@ -109,8 +109,8 @@ func (c *Coordinator) prepareResume(ctx context.Context, sess session.Session, p
 	if err != nil {
 		return preparedResume{}, fmt.Errorf("runs: prepare remembered rule candidates: %w", err)
 	}
-	rootContinuation, ok := pending.RootContinuation()
-	if !ok {
+	rootContinuation := pending.Root()
+	if rootContinuation.RunID.IsZero() {
 		return preparedResume{}, errors.New("runs: pending interrupt set has no root continuation")
 	}
 	checkpoint, err := c.checkpoints.ReadWaitingCheckpoint(ctx, rootContinuation.MemberID)
@@ -200,11 +200,11 @@ func (c *Coordinator) openResumedSegment(
 		c.segments.publications.publishApprovalsChanged()
 	}
 	for _, continuation := range parked.pending.Continuations {
-		if continuation.RunID != parked.pending.RootRunID {
+		if continuation.RunID != parked.pending.Root().RunID {
 			c.segments.publications.publishRunMoved(sessionID, continuation.RunID)
 		}
 	}
-	c.segments.publications.publishWaitingMoved(sessionID, parked.pending.RootRunID)
+	c.segments.publications.publishWaitingMoved(sessionID, parked.pending.Root().RunID)
 	result := StartResult{RunID: cmd.RunID, SegmentID: prepared.segmentID, Events: events}
 	if prepared.input != nil {
 		result.UserItemID = prepared.input.ItemID()
@@ -224,7 +224,7 @@ func rememberedRuleCandidates(
 		if resolution == nil || resolution.RememberScope == "" {
 			continue
 		}
-		binding := pending.Bindings[index]
+		open := pending.Interrupts[index]
 		effective, err := effectiveApprovalArguments(items[answer.InterruptItemID], *resolution)
 		if err != nil {
 			return nil, fmt.Errorf("item %q: %w", answer.InterruptItemID, err)
@@ -234,11 +234,11 @@ func rememberedRuleCandidates(
 				Scope:             resolution.RememberScope,
 				SessionID:         sessionID,
 				WorkspaceDir:      workspaceDir,
-				Tool:              binding.ToolRef,
-				SourceFingerprint: binding.SourceFingerprint,
+				Tool:              open.Approval.ToolRef,
+				SourceFingerprint: open.Approval.SourceFingerprint,
 				Decision:          resolution.Decision,
 			},
-			RequestID:          binding.RequestID,
+			RequestID:          open.RequestID,
 			EffectiveArguments: effective,
 		})
 	}
@@ -283,7 +283,7 @@ func (c *Coordinator) claimResume(ctx context.Context, runID identity.RunID) (se
 }
 
 func checkResumeCapabilities(pending Pending, parkedRuns []run.Run, cmd ResumeCommand) error {
-	root, ok := parkedRoot(pending.RootRunID, parkedRuns)
+	root, ok := parkedRoot(pending.Root().RunID, parkedRuns)
 	if !ok {
 		return errors.New("runs: pending interrupt set has no parked root Run")
 	}

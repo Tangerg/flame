@@ -51,7 +51,7 @@ func (m MaterialSnapshot) InterruptSets() ([]InterruptSet, error) {
 	for index, pending := range m.Interrupts {
 		interrupts, err := pending.ProjectInterrupts(itemsByID)
 		if err != nil {
-			return nil, fmt.Errorf("sessions: material snapshot interrupt %q: %w", pending.RootRunID, err)
+			return nil, fmt.Errorf("sessions: material snapshot interrupt %q: %w", pending.Root().RunID, err)
 		}
 		sets[index] = InterruptSet{SessionID: m.Session.ID(), Pending: pending, Interrupts: interrupts}
 	}

@@ -173,13 +173,13 @@ func (s *Handler) ListInterrupts(ctx context.Context, in protocol.ListInterrupts
 	out := make([]protocol.PendingInterruptSet, 0, len(page.Rows))
 	for _, set := range page.Rows {
 		presented := protocol.PendingInterruptSet{
-			RootRunID:  set.Pending.RootRunID.String(),
+			RootRunID:  set.Pending.Root().RunID.String(),
 			SessionID:  set.SessionID.String(),
 			Interrupts: presentInterrupts(set.Interrupts),
 			CreatedAt:  set.Pending.CreatedAt,
 		}
 		if err := protocol.ValidateWireTree(presented); err != nil {
-			return nil, fmt.Errorf("present pending interrupt set %q: %w", set.Pending.RootRunID, err)
+			return nil, fmt.Errorf("present pending interrupt set %q: %w", set.Pending.Root().RunID, err)
 		}
 		out = append(out, presented)
 	}
