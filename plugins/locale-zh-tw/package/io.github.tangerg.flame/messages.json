@@ -185,7 +185,6 @@
   "reference.openFile": "跳到來源檔案",
   "reference.fileVersion": "引用時的檔案版本 {{version}}",
   "file.quote.versionChanged": "檔案在引用後已變更。這裡顯示目前的檔案內容。",
-  "file.quote.versionUnavailable": "Runtime 無法核對引用時的檔案版本。",
   "reference.openMessage": "跳到原始訊息",
   "reference.openToolOutput": "跳到工具輸出",
   "reference.sourceUnavailable": "找不到這則引用的來源。",

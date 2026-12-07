@@ -737,7 +737,6 @@
   "reference.openFile": "Ir al archivo original",
   "reference.fileVersion": "Versión citada {{version}}",
   "file.quote.versionChanged": "El archivo ha cambiado desde que se citó. El lector muestra el contenido actual.",
-  "file.quote.versionUnavailable": "El entorno de ejecución no pudo verificar la versión citada.",
   "reference.openMessage": "Ir al mensaje original",
   "reference.openToolOutput": "Ir a la salida de la herramienta",
   "reference.sourceUnavailable": "No se encontró el origen de esta referencia.",
