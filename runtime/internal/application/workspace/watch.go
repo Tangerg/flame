@@ -69,10 +69,11 @@ func (w *Watch) Watch(scopes []WatchScope, notify func(ObservationChange), fail 
 			if !filepath.IsLocal(path) {
 				return nil, ErrPathOutsideRoot
 			}
-			if _, err := w.scope.paths.ResolveExistingInRoot(root, path); err != nil {
+			resolved, err := w.scope.paths.ResolveExistingInRoot(root, path)
+			if err != nil {
 				return nil, err
 			}
-			path = filepath.ToSlash(filepath.Clean(path))
+			path = filepath.ToSlash(resolved)
 			if !slices.Contains(next.Paths, path) {
 				next.Paths = append(next.Paths, path)
 			}

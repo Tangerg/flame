@@ -388,7 +388,18 @@ Bootstrap owns a nonblocking physical data-directory lease until complete teardo
 Only one Runtime may open it; multiple clients use its protocol.
 Within that lifetime, one admission Gate owns Session writers and physical working-tree reservations, SessionMutations owns Goal drive lifetimes, and one recovery coordinator serializes Run-then-Goal sweeps. Recovery checks those same live owners. No internal file-lease set or second liveness registry participates.
 
-Data-directory acquisition distinguishes contention from operational failure. Working-tree identity resolution errors remain explicit and cannot become a lexical fallback. The authored-file adapters report the first failure in each outage through Runtime logging, including when the embedding host has not configured tracing, and retry without inventing a change notification. A successful resample resumes observation and permits a later outage to be reported again. Filesystem reconciliation reads the backend's current registrations so deleted and recreated directories regain their watches. Git observation retains its last successful HEAD/index snapshot across read failures. Failed samples retry with bounded exponential backoff without requiring another filesystem event; persistent failure or a terminated backend ends the subscription explicitly. Watcher event loss schedules a fresh semantic read. Workspace path observations reuse the bounded filesystem mechanism for exact files and directory entries, preserving the originating workspace in invalidations.
+Data-directory acquisition distinguishes contention from operational failure.
+Working-tree identity resolution errors remain explicit. Authored-file and
+workspace file observers register the path dependencies supplied by the same
+resolution used to read their snapshots. Parent directories keep missing paths
+and intermediate symbolic links observable. Bounded observations register content
+dependencies inside the selected boundary and track its containing directory to
+detect replacement. An added registration or lost kernel event schedules a
+fresh sample. A failed file sample ends the subscription. Git observation
+retains its last successful comparison snapshot across read failures and retries
+with bounded exponential backoff. Persistent failure or a terminated backend
+ends the subscription explicitly. Workspace invalidations retain the original
+workspace and requested path.
 
 Background recovery reports the first consecutive sweep failure through the same logging channel and continues retrying. Schedule scanning and dispatch failures remain visible while durable pending occurrences retain their retry path. Schedule deletion removes future recurrence, while captured occurrences retain their execution ownership. Accepting an occurrence updates the Schedule display fact only while that Schedule still exists; a manual opening still requires its source Schedule. Each scanner pass admits at most 32 attempts, reserves at least half for newly due work, and advances a process-local seek cursor through pending occurrences; restart begins that scan again without changing durable execution identities. Due selection excludes Schedules with pending occurrences before applying its limit. SQL queries and domain restoration own the returned page guarantees; Application does not revalidate their identity, ordering, uniqueness, or closed values. Goal driver failures and rejected Run starts are logged with their Session and Goal incarnation identities; durable Goal pause reasons keep stable cause codes rather than diagnostic errors. These diagnostics do not require tracing configuration.
 

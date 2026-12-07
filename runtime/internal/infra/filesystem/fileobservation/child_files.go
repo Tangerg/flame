@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 type ChildFileTarget struct {
@@ -97,183 +95,123 @@ type childFileWatch struct {
 	roots     *observationRoots
 }
 
-func (t *childFileWatch) observe(pass reconcilePass) error {
-	directories := make(map[string]struct{})
+func (t *childFileWatch) observe(pass reconcilePass) (bool, error) {
+	paths := make(map[string]struct{})
 	next := make([]childFileSnapshot, len(t.targets))
 	var changed bool
 	for index, candidate := range t.targets {
-		state, watched, err := scanChildFiles(candidate, t.roots)
+		state, err := scanChildFiles(candidate, t.roots, paths)
 		if err != nil {
-			return err
-		}
-		for _, directory := range watched {
-			directories[directory] = struct{}{}
+			return false, err
 		}
 		next[index] = state
 		changed = changed || pass == observedPass && !state.equal(t.baselines[index])
 	}
-	if err := t.replacePaths(directories); err != nil {
-		return err
+	added, err := t.replacePaths(paths)
+	if err != nil {
+		return false, err
 	}
 	t.baselines = next
 	if changed {
 		t.notify()
 	}
-	return nil
+	return added, nil
 }
 
-func scanChildFiles(candidate childFileTarget, roots *observationRoots) (childFileSnapshot, []string, error) {
-	physical, info, watchedPaths, err := resolveChildFileRoot(candidate, roots)
+func scanChildFiles(candidate childFileTarget, roots *observationRoots, paths map[string]struct{}) (childFileSnapshot, error) {
+	physical, err := resolveObservationPath(candidate.path, candidate.physicalBoundary, paths)
 	if err != nil {
-		return childFileSnapshot{}, nil, err
-	}
-	if info == nil {
-		return childFileSnapshot{}, watchedPaths, nil
-	}
-	snapshot, children, err := scanChildFileDirectory(candidate, physical, info, roots)
-	if err != nil {
-		return childFileSnapshot{}, nil, err
-	}
-	watchedPaths = append(watchedPaths, children...)
-	logicalParent, err := childFileLogicalParent(candidate.path, physical)
-	if err != nil {
-		return childFileSnapshot{}, nil, err
-	}
-	if logicalParent != "" {
-		watchedPaths = append(watchedPaths, logicalParent)
-	}
-	return snapshot, watchedPaths, nil
-}
-
-func resolveChildFileRoot(
-	candidate childFileTarget,
-	roots *observationRoots,
-) (string, os.FileInfo, []string, error) {
-	physical, err := filesystem.ResolvePath("", candidate.path)
-	if err != nil {
-		return "", nil, nil, fmt.Errorf("observe child files: resolve %q: %w", candidate.path, err)
+		return childFileSnapshot{}, fmt.Errorf("observe child files: resolve %q: %w", candidate.path, err)
 	}
 	observed, inside, err := roots.access(candidate.physicalBoundary, physical)
 	if err != nil {
-		return "", nil, nil, fmt.Errorf("observe child files: confine %q: %w", candidate.path, err)
+		return childFileSnapshot{}, fmt.Errorf("observe child files: confine %q: %w", candidate.path, err)
 	}
 	if !inside {
-		directory, directoryErr := NearestExistingDirectory(filepath.Dir(candidate.path))
-		return "", nil, []string{directory}, directoryErr
+		return childFileSnapshot{}, nil
 	}
 	info, err := observed.stat()
 	if errors.Is(err, os.ErrNotExist) {
-		directory, directoryErr := NearestExistingDirectory(filepath.Dir(physical))
-		return "", nil, []string{directory}, directoryErr
+		return childFileSnapshot{}, nil
 	}
 	if err != nil {
-		return "", nil, nil, fmt.Errorf("observe child files: inspect %q: %w", physical, err)
+		return childFileSnapshot{}, fmt.Errorf("observe child files: inspect %q: %w", physical, err)
 	}
 	if !info.IsDir() {
-		directory, directoryErr := NearestExistingDirectory(filepath.Dir(physical))
-		return "", nil, []string{directory}, directoryErr
+		return childFileSnapshot{}, nil
 	}
-	return physical, info, nil, nil
+	return scanChildFileDirectory(candidate, physical, observed, info, roots, paths)
 }
 
 func scanChildFileDirectory(
 	candidate childFileTarget,
 	physical string,
+	directory observedName,
 	info os.FileInfo,
 	roots *observationRoots,
-) (childFileSnapshot, []string, error) {
-	entries, overflow, err := readChildFileEntries(
-		roots, candidate.physicalBoundary, physical, info, candidate.maxEntries,
-	)
+	paths map[string]struct{},
+) (childFileSnapshot, error) {
+	entries, overflow, err := readChildFileEntries(directory, info, candidate.maxEntries)
 	if err != nil {
-		return childFileSnapshot{}, nil, fmt.Errorf("observe child files: scan %q: %w", physical, err)
+		return childFileSnapshot{}, fmt.Errorf("observe child files: scan %q: %w", physical, err)
 	}
 	snapshot := childFileSnapshot{files: make(map[string]fingerprint), overflow: overflow}
-	watchedPaths := []string{physical}
+	paths[physical] = struct{}{}
 	if overflow {
-		return snapshot, watchedPaths, nil
+		return snapshot, nil
 	}
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
 		}
-		watchedPaths = append(watchedPaths, filepath.Join(physical, entry.Name()))
+		paths[filepath.Join(physical, entry.Name())] = struct{}{}
 		relative := filepath.Join(entry.Name(), candidate.fileName)
-		logical, observed, present, err := observeImmediateChildFile(candidate, physical, relative, roots)
+		logical, observed, present, err := observeImmediateChildFile(candidate, physical, directory.child(relative), relative, roots, paths)
 		if err != nil {
-			return childFileSnapshot{}, nil, err
+			return childFileSnapshot{}, err
 		}
 		if !present {
 			continue
 		}
-		snapshot.files[logical] = observed.fingerprint
-		watchedPaths = append(watchedPaths, observed.dependencies...)
-		if observed.physical == "" {
-			continue
-		}
-		directory, err := NearestExistingDirectory(filepath.Dir(observed.physical))
-		if err != nil {
-			return childFileSnapshot{}, nil, err
-		}
-		watchedPaths = append(watchedPaths, directory)
+		snapshot.files[logical] = observed
 	}
-	return snapshot, watchedPaths, nil
+	return snapshot, nil
 }
 
 func observeImmediateChildFile(
 	candidate childFileTarget,
 	directory string,
+	match observedName,
 	relative string,
 	roots *observationRoots,
-) (string, observedPath, bool, error) {
+	paths map[string]struct{},
+) (string, fingerprint, bool, error) {
 	path := filepath.Join(directory, relative)
-	match, inside, err := roots.access(candidate.physicalBoundary, path)
-	if err != nil {
-		return "", observedPath{}, false, fmt.Errorf("observe child files: confine %q: %w", path, err)
-	}
-	if !inside {
-		return "", observedPath{}, false, nil
-	}
 	matched, err := match.lstat()
 	if errors.Is(err, os.ErrNotExist) {
-		return "", observedPath{}, false, nil
+		return "", fingerprint{}, false, nil
 	}
 	if err != nil {
-		return "", observedPath{}, false, fmt.Errorf("observe child files: inspect %q: %w", path, err)
+		return "", fingerprint{}, false, fmt.Errorf("observe child files: inspect %q: %w", path, err)
 	}
 	if matched.IsDir() {
-		return "", observedPath{}, false, nil
+		return "", fingerprint{}, false, nil
 	}
 	logical := filepath.Join(candidate.path, relative)
 	observed, err := fingerprintChildFile(
-		logical, path, candidate.physicalBoundary, candidate.maxBytes, roots,
+		logical, path, candidate.physicalBoundary, candidate.maxBytes, roots, paths,
 	)
 	if err != nil {
-		return "", observedPath{}, false, err
+		return "", fingerprint{}, false, err
 	}
 	return logical, observed, true, nil
 }
 
-func childFileLogicalParent(logical, physical string) (string, error) {
-	if logical == physical {
-		return "", nil
-	}
-	return NearestExistingDirectory(filepath.Dir(logical))
-}
-
 func readChildFileEntries(
-	roots *observationRoots,
-	boundary, path string,
+	observed observedName,
 	info os.FileInfo,
 	maxEntries int,
 ) ([]os.DirEntry, bool, error) {
-	observed, inside, err := roots.access(boundary, path)
-	if err != nil {
-		return nil, false, err
-	}
-	if !inside {
-		return nil, false, errors.New("child file directory is outside its observation boundary")
-	}
 	directory, _, err := observed.openDirectory(info)
 	if err != nil {
 		return nil, false, err
@@ -299,66 +237,44 @@ func fingerprintChildFile(
 	logical, physical, boundary string,
 	maxBytes int64,
 	roots *observationRoots,
-) (observedPath, error) {
-	resolved, err := filesystem.ResolvePath("", physical)
+	paths map[string]struct{},
+) (fingerprint, error) {
+	resolved, err := resolveObservationPath(physical, boundary, paths)
 	if err != nil {
-		return observedPath{}, fmt.Errorf("observe child files: resolve file %q: %w", logical, err)
+		return fingerprint{}, fmt.Errorf("observe child files: resolve file %q: %w", logical, err)
 	}
-	return fingerprintResolvedChildFile(logical, resolved, boundary, maxBytes, roots)
-}
-
-func fingerprintResolvedChildFile(
-	logical, resolved, boundary string,
-	maxBytes int64,
-	roots *observationRoots,
-) (observedPath, error) {
 	observed, inside, err := roots.access(boundary, resolved)
 	if err != nil {
-		return observedPath{}, fmt.Errorf("observe child files: confine file %q: %w", logical, err)
+		return fingerprint{}, fmt.Errorf("observe child files: confine file %q: %w", logical, err)
 	}
 	if !inside {
-		return observedPath{}, nil
-	}
-	info, err := observed.stat()
-	if errors.Is(err, os.ErrNotExist) {
-		encoder := newFingerprintEncoder()
-		encoder.field(fingerprintFieldLogicalPath, logical)
-		encoder.field(fingerprintFieldPhysicalPath, resolved)
-		encoder.state(fingerprintStateMissingTarget)
-		return observedPath{fingerprint: encoder.sum(), physical: resolved}, nil
-	}
-	if err != nil {
-		return observedPath{}, fmt.Errorf("observe child files: inspect file %q: %w", logical, err)
-	}
-	if !info.Mode().IsRegular() {
-		encoder := newFingerprintEncoder()
-		encoder.field(fingerprintFieldLogicalPath, logical)
-		encoder.field(fingerprintFieldPhysicalPath, resolved)
-		encoder.fileInfo(fingerprintFieldChildInfo, info)
-		return observedPath{fingerprint: encoder.sum(), physical: resolved}, nil
-	}
-	if info.Size() > maxBytes {
-		encoder := newFingerprintEncoder()
-		encoder.field(fingerprintFieldLogicalPath, logical)
-		encoder.field(fingerprintFieldPhysicalPath, resolved)
-		encoder.fileInfo(fingerprintFieldChildInfo, info)
-		encoder.state(fingerprintStateTooLarge)
-		return observedPath{fingerprint: encoder.sum(), physical: resolved, dependencies: []string{resolved}}, nil
-	}
-	file, opened, err := observed.openFile(info, maxBytes)
-	if err != nil {
-		return observedPath{}, fmt.Errorf("observe child files: open %q: %w", logical, err)
+		return fingerprint{}, nil
 	}
 	encoder := newFingerprintEncoder()
 	encoder.field(fingerprintFieldLogicalPath, logical)
 	encoder.field(fingerprintFieldPhysicalPath, resolved)
-	copyErr := encoder.content(file, opened.Size())
-	versionErr := verifyObservedFileVersion(observed, file, opened)
-	closeErr := file.Close()
-	if copyErr != nil || versionErr != nil || closeErr != nil {
-		return observedPath{}, fmt.Errorf("observe child files: read %q: %w", logical, errors.Join(copyErr, versionErr, closeErr))
+	info, err := observed.stat()
+	if errors.Is(err, os.ErrNotExist) {
+		encoder.state(fingerprintStateMissingTarget)
+		return encoder.sum(), nil
 	}
-	return observedPath{fingerprint: encoder.sum(), physical: resolved, dependencies: []string{resolved}}, nil
+	if err != nil {
+		return fingerprint{}, fmt.Errorf("observe child files: inspect file %q: %w", logical, err)
+	}
+	if !info.Mode().IsRegular() {
+		encoder.fileInfo(fingerprintFieldChildInfo, info)
+		return encoder.sum(), nil
+	}
+	paths[resolved] = struct{}{}
+	if info.Size() > maxBytes {
+		encoder.fileInfo(fingerprintFieldChildInfo, info)
+		encoder.state(fingerprintStateTooLarge)
+		return encoder.sum(), nil
+	}
+	if err := encoder.fileContent(observed, info, maxBytes); err != nil {
+		return fingerprint{}, fmt.Errorf("observe child files: read %q: %w", logical, err)
+	}
+	return encoder.sum(), nil
 }
 
 func (t *childFileWatch) Close() error {

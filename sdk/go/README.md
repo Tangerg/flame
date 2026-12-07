@@ -33,7 +33,9 @@ including in tests and development commands.
 
 `filesystem.ResolvePath` uses the filesystem's spelling for the existing
 directory prefix on macOS. It preserves any unresolved suffix for paths used to
-prepare new files or directories.
+prepare new files or directories. `filesystem.ResolvePathWithLinkParents` also
+reports the containing directories of the links followed by that resolution,
+so observers can detect a change to an intermediate link.
 
 A macOS sandbox workspace with `RestrictReads` confines repository commands to
 their scratch copy, system tools, and explicitly named read-only toolchain paths.

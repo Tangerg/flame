@@ -31,6 +31,45 @@ func resolveObservationBoundary(index int, boundary string) (string, error) {
 	return resolved, nil
 }
 
+func resolveObservationPath(path, boundary string, dependencies map[string]struct{}) (string, error) {
+	physical, linkParents, err := filesystem.ResolvePathWithLinkParents("", path)
+	if err != nil {
+		return "", err
+	}
+	var anchor string
+	if boundary != "" {
+		anchor, err = NearestExistingDirectory(filepath.Dir(boundary))
+		if err != nil {
+			return "", err
+		}
+		dependencies[anchor] = struct{}{}
+	}
+	for _, parent := range append(linkParents, filepath.Dir(physical)) {
+		if boundary != "" {
+			inside, err := filesystem.ContainsPath(boundary, parent)
+			if err != nil {
+				return "", err
+			}
+			if !inside {
+				continue
+			}
+		}
+		current, err := NearestExistingDirectory(parent)
+		if err != nil {
+			return "", err
+		}
+		for {
+			dependencies[current] = struct{}{}
+			ancestor := filepath.Dir(current)
+			if current == anchor || ancestor == current {
+				break
+			}
+			current = ancestor
+		}
+	}
+	return physical, nil
+}
+
 func openObservationRoots(boundaries []string) (_ *observationRoots, err error) {
 	roots := &observationRoots{byBoundary: make(map[string]*os.Root)}
 	defer func() {
@@ -70,18 +109,18 @@ func (n observedName) lstat() (os.FileInfo, error) {
 	return os.Lstat(n.name)
 }
 
-func (n observedName) open() (*os.File, error) {
-	if n.root != nil {
-		return n.root.Open(n.name)
-	}
-	return os.Open(n.name)
-}
-
 func (n observedName) openFile(expected os.FileInfo, maxBytes int64) (*os.File, os.FileInfo, error) {
 	if n.root != nil {
 		return filesystem.OpenFileAtExpected(n.root, n.name, expected, maxBytes)
 	}
 	return filesystem.OpenFileExpected(n.name, expected, maxBytes)
+}
+
+func (n observedName) verifyFile(file *os.File, opened os.FileInfo) error {
+	if n.root != nil {
+		return filesystem.VerifyAtVersion(file, opened, n.root, n.name)
+	}
+	return filesystem.VerifyPathVersion(file, opened, n.name)
 }
 
 func (n observedName) openDirectory(expected os.FileInfo) (*os.File, os.FileInfo, error) {
@@ -99,17 +138,6 @@ func (r *observationRoots) access(boundary, physical string) (observedName, bool
 	if boundary == "" {
 		return observedName{name: physical}, true, nil
 	}
-	inside, err := filesystem.ContainsPath(boundary, physical)
-	if err != nil {
-		return observedName{}, false, err
-	}
-	if !inside {
-		return observedName{}, false, nil
-	}
-	name, err := filepath.Rel(boundary, physical)
-	if err != nil {
-		return observedName{}, false, err
-	}
 	root := r.byBoundary[boundary]
 	if root != nil {
 		named, err := os.Stat(boundary)
@@ -126,6 +154,14 @@ func (r *observationRoots) access(boundary, physical string) (observedName, bool
 		if !os.SameFile(named, pinned) {
 			return observedName{}, false, fmt.Errorf("observation boundary %q was replaced", boundary)
 		}
+	}
+	inside, err := filesystem.ContainsPath(boundary, physical)
+	if err != nil || !inside {
+		return observedName{}, false, err
+	}
+	name, err := filepath.Rel(boundary, physical)
+	if err != nil {
+		return observedName{}, false, err
 	}
 	if root == nil {
 		root, err = os.OpenRoot(boundary)

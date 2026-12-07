@@ -57,7 +57,7 @@ func newObserverLifecycle(label string, fail func(error)) (*observerLifecycle, e
 	}, nil
 }
 
-func (o *observerLifecycle) run(reconcile func() error) {
+func (o *observerLifecycle) run(reconcile func() (bool, error)) {
 	defer close(o.exited)
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -76,6 +76,8 @@ func (o *observerLifecycle) run(reconcile func() error) {
 			due = timer.C
 		}
 	}
+	// The baseline was sampled before its registrations were installed.
+	schedule()
 	for {
 		select {
 		case <-o.done:
@@ -103,19 +105,24 @@ func (o *observerLifecycle) run(reconcile func() error) {
 				return
 			default:
 			}
-			if err := reconcile(); err != nil {
+			added, err := reconcile()
+			if err != nil {
 				o.fail(err)
 				return
+			}
+			if added {
+				schedule()
 			}
 		}
 	}
 }
 
-func (o *observerLifecycle) replacePaths(next map[string]struct{}) error {
-	if _, err := ReplacePaths(o.fsw.registry, next); err != nil {
-		return fmt.Errorf("%s: %w", o.label, err)
+func (o *observerLifecycle) replacePaths(next map[string]struct{}) (bool, error) {
+	added, err := ReplacePaths(o.fsw.registry, next)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", o.label, err)
 	}
-	return nil
+	return added, nil
 }
 
 func ReplacePaths(registry pathRegistry, next map[string]struct{}) (bool, error) {

@@ -10,27 +10,16 @@ import (
 	"math"
 	"os"
 	"strconv"
-
-	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 type fingerprint [sha256.Size]byte
-
-type observedPath struct {
-	fingerprint  fingerprint
-	physical     string
-	dependencies []string
-}
 
 type fingerprintField string
 
 const (
 	fingerprintFieldLogicalPath  fingerprintField = "logical-path"
 	fingerprintFieldPhysicalPath fingerprintField = "physical-path"
-	fingerprintFieldLinkTarget   fingerprintField = "link-target"
 	fingerprintFieldState        fingerprintField = "state"
-	fingerprintFieldError        fingerprintField = "error"
-	fingerprintFieldLogicalInfo  fingerprintField = "logical-info"
 	fingerprintFieldPhysicalInfo fingerprintField = "physical-info"
 	fingerprintFieldChildInfo    fingerprintField = "child-file-info"
 	fingerprintFieldContent      fingerprintField = "content"
@@ -39,15 +28,12 @@ const (
 type fingerprintState string
 
 const (
-	fingerprintStateMissing         fingerprintState = "missing"
-	fingerprintStateUnresolved      fingerprintState = "unresolved"
 	fingerprintStateOutsideBoundary fingerprintState = "outside-boundary"
 	fingerprintStateMissingTarget   fingerprintState = "missing-target"
 	fingerprintStateTooLarge        fingerprintState = "too-large"
 )
 
-// Not delimiter-based: paths, link targets and error text may contain any legal
-// byte.
+// Length framing keeps arbitrary path bytes distinct from field boundaries.
 type fingerprintEncoder struct {
 	digest hash.Hash
 }
@@ -89,19 +75,14 @@ func (e *fingerprintEncoder) content(reader io.Reader, expectedSize int64) error
 	return nil
 }
 
-func verifyObservedFileVersion(target observedName, file *os.File, before os.FileInfo) error {
-	after, err := file.Stat()
+func (e *fingerprintEncoder) fileContent(target observedName, info os.FileInfo, maxBytes int64) error {
+	file, opened, err := target.openFile(info, maxBytes)
 	if err != nil {
-		return fmt.Errorf("inspect opened file after reading: %w", err)
+		return err
 	}
-	current, err := target.stat()
-	if err != nil {
-		return fmt.Errorf("inspect current file after reading: %w", err)
-	}
-	if !filesystem.SameVersion(before, after) || !filesystem.SameVersion(after, current) {
-		return errors.New("file changed while reading")
-	}
-	return nil
+	readErr := e.content(file, opened.Size())
+	verifyErr := target.verifyFile(file, opened)
+	return errors.Join(readErr, verifyErr, file.Close())
 }
 
 func (e *fingerprintEncoder) sum() fingerprint {

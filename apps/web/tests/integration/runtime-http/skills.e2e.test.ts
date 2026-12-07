@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RpcError, asSessionId } from "@flame/runtime-client";
@@ -106,6 +106,36 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: skills", () => {
       await writeFile(path, original);
       await fixture.client.skills.restore(managedSkillName);
     }
+  }, 30_000);
+
+  it("refreshes the project library when an intermediate symlink selects another source", async () => {
+    const root = join(fixture.root, "linked-skills");
+    for (const side of ["before", "after"]) {
+      const name = `${side}-skill`;
+      const directory = join(root, side, "library", name);
+      await mkdir(directory, { recursive: true });
+      await writeFile(join(directory, "SKILL.md"), `---\nname: ${name}\ndescription: Project review.\n---\n\nReview the project.\n`);
+    }
+    const selectors = join(root, "selectors");
+    await mkdir(selectors);
+    await mkdir(join(root, ".flame"));
+    await symlink("../selectors/current/library", join(root, ".flame", "skills"), "dir");
+    await symlink("../before", join(selectors, "current"), "dir");
+    await symlink("../after", join(selectors, "next"), "dir");
+
+    const { events } = await watchRuntimeEvents(fixture.client, {
+      topics: ["files.changed", "skills.changed"],
+      watches: [{ watchId: "linked-skills", workspace: { path: root } }],
+    });
+    const workspace = fixture.client.workspace({ path: root });
+    const projectNames = async () => (await workspace.skills.listDiscovered()).skills
+      .filter(({ scope }) => scope === "repository").map(({ name }) => name);
+    await expect(projectNames()).resolves.toEqual(["before-skill"]);
+
+    const changed = nextRuntimeEvent(events, "skills.changed");
+    await rename(join(selectors, "next"), join(selectors, "current"));
+    await changed;
+    await expect(projectNames()).resolves.toEqual(["after-skill"]);
   }, 30_000);
 
   it("keeps project skill precedence when the personal library changes", async () => {

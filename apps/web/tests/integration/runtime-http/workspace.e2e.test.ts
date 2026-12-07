@@ -519,6 +519,51 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     )).resolves.toMatchObject({ paths: [path] });
   }, 30_000);
 
+  it("observes a file through a retargeted intermediate symlink", async () => {
+    const root = join(fixture.root, "workspace-link-chain");
+    const selectors = join(root, "selectors");
+    for (const directory of [join(root, "before", "nested"), join(root, "after", "nested"), join(root, "pending"), selectors]) {
+      await mkdir(directory, { recursive: true });
+    }
+    await writeFile(join(root, "before", "nested", "data.txt"), "before\n");
+    await writeFile(join(root, "after", "nested", "data.txt"), "after\n");
+    await symlink("selectors/current", join(root, "view"), "dir");
+    await symlink("../before", join(selectors, "current"), "dir");
+    await symlink("../after", join(selectors, "next"), "dir");
+
+    const path = "view/nested/data.txt";
+    const watchId = "link-chain";
+    const { events } = await watchRuntimeEvents(fixture.client, {
+      topics: ["files.changed"],
+      watches: [{ watchId, workspace: { path: root }, paths: [path] }],
+    });
+    const change = () => observeRuntimeEvent(events, "change through a linked directory", (event) =>
+      event.type === "files.changed" && event.watchId === watchId ? event : undefined,
+    );
+
+    const retargeted = change();
+    await rename(join(selectors, "next"), join(selectors, "current"));
+    await expect(retargeted).resolves.toMatchObject({ paths: [path] });
+    await expect(fixture.client.workspace({ path: root }).files.read({ path }))
+      .resolves.toMatchObject({ content: "after\n" });
+
+    const edited = change();
+    await writeFile(join(root, "after", "nested", "data.txt"), "updated\n");
+    await expect(edited).resolves.toMatchObject({ paths: [path] });
+
+    await symlink("../pending", join(selectors, "next"), "dir");
+    const missing = change();
+    await rename(join(selectors, "next"), join(selectors, "current"));
+    await expect(missing).resolves.toMatchObject({ paths: [path] });
+
+    const appeared = change();
+    await mkdir(join(root, "pending", "nested"));
+    await writeFile(join(root, "pending", "nested", "data.txt"), "arrived\n");
+    await expect(appeared).resolves.toMatchObject({ paths: [path] });
+    await expect(fixture.client.workspace({ path: root }).files.read({ path }))
+      .resolves.toMatchObject({ content: "arrived\n" });
+  }, 30_000);
+
   it("keeps file-change signals scoped and reconciles them through cold reads", async () => {
     const repositoryRoot = join(fixture.root, "workspace-file-events");
     const workspaceRoot = join(repositoryRoot, "packages", "desktop");

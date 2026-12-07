@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/Tangerg/flame/sdk/go/filesystem"
 )
 
 type Target struct {
@@ -67,7 +65,7 @@ const (
 )
 
 type baselineWatch interface {
-	observe(reconcilePass) error
+	observe(reconcilePass) (bool, error)
 }
 
 func startObservation[T any, W baselineWatch](
@@ -91,10 +89,10 @@ func startObservation[T any, W baselineWatch](
 		return zero, errors.Join(err, roots.Close())
 	}
 	w := assemble(lifecycle, roots)
-	if err := w.observe(baselinePass); err != nil {
+	if _, err := w.observe(baselinePass); err != nil {
 		return zero, errors.Join(lifecycle.abort(err), roots.Close())
 	}
-	go lifecycle.run(func() error { return w.observe(observedPass) })
+	go lifecycle.run(func() (bool, error) { return w.observe(observedPass) })
 	return w, nil
 }
 
@@ -151,164 +149,98 @@ type watch struct {
 	fingerprints []fingerprint
 }
 
-func (w *watch) observe(pass reconcilePass) error {
+func (w *watch) observe(pass reconcilePass) (bool, error) {
 	paths := make(map[string]struct{})
 	next := make([]fingerprint, len(w.targets))
 	changedKeys := make([]string, 0, len(w.targets))
 	for index, candidate := range w.targets {
-		observed, err := fingerprintOf(candidate, w.roots)
+		observed, err := fingerprintOf(candidate, w.roots, paths)
 		if err != nil {
-			return err
+			return false, err
 		}
-		next[index] = observed.fingerprint
+		next[index] = observed
 		if pass == observedPass && next[index] != w.fingerprints[index] && !slices.Contains(changedKeys, candidate.key) {
 			changedKeys = append(changedKeys, candidate.key)
 		}
-		for _, path := range observed.dependencies {
-			paths[path] = struct{}{}
-		}
-		if err := collectParentDirectories(paths, candidate.path, observed.physical, candidate.physicalBoundary); err != nil {
-			return err
-		}
 	}
-	if err := w.replacePaths(paths); err != nil {
-		return err
+	added, err := w.replacePaths(paths)
+	if err != nil {
+		return false, err
 	}
 	w.fingerprints = next
 	if len(changedKeys) > 0 {
 		w.notify(changedKeys)
 	}
-	return nil
+	return added, nil
 }
 
-func collectParentDirectories(directories map[string]struct{}, paths ...string) error {
-	for _, path := range paths {
-		if path == "" {
-			continue
-		}
-		directory, err := NearestExistingDirectory(filepath.Dir(path))
-		if err != nil {
-			return err
-		}
-		directories[directory] = struct{}{}
-	}
-	return nil
-}
-
-func fingerprintOf(candidate target, roots *observationRoots) (observedPath, error) {
+func fingerprintOf(candidate target, roots *observationRoots, paths map[string]struct{}) (fingerprint, error) {
 	encoder := newFingerprintEncoder()
 	encoder.field(fingerprintFieldLogicalPath, candidate.path)
-	info, err := os.Lstat(candidate.path)
-	if errors.Is(err, os.ErrNotExist) {
-		encoder.state(fingerprintStateMissing)
-		return observedPath{fingerprint: encoder.sum()}, nil
-	}
+	physical, err := resolveObservationPath(candidate.path, candidate.physicalBoundary, paths)
 	if err != nil {
-		return observedPath{}, fmt.Errorf("observe files: inspect %q: %w", candidate.path, err)
+		return fingerprint{}, fmt.Errorf("observe files: resolve %q: %w", candidate.path, err)
 	}
-	encoder.fileInfo(fingerprintFieldLogicalInfo, info)
-	if info.Mode()&os.ModeSymlink != 0 {
-		destination, readErr := os.Readlink(candidate.path)
-		if readErr != nil {
-			return observedPath{}, fmt.Errorf("observe files: read symlink %q: %w", candidate.path, readErr)
-		}
-		encoder.field(fingerprintFieldLinkTarget, destination)
-	}
-	physical, err := filesystem.ResolvePath("", candidate.path)
-	if err != nil {
-		encoder.state(fingerprintStateUnresolved)
-		encoder.field(fingerprintFieldError, err.Error())
-		return observedPath{fingerprint: encoder.sum()}, nil
-	}
-	return fingerprintPhysicalTarget(encoder, candidate, physical, roots)
-}
-
-func fingerprintPhysicalTarget(
-	encoder *fingerprintEncoder,
-	candidate target,
-	physical string,
-	roots *observationRoots,
-) (_ observedPath, err error) {
 	observed, inside, err := roots.access(candidate.physicalBoundary, physical)
 	if err != nil {
-		return observedPath{}, fmt.Errorf("observe files: confine %q: %w", candidate.path, err)
-	}
-	if !inside {
-		encoder.state(fingerprintStateOutsideBoundary)
-		encoder.field(fingerprintFieldPhysicalPath, physical)
-		return observedPath{fingerprint: encoder.sum()}, nil
+		return fingerprint{}, fmt.Errorf("observe files: confine %q: %w", candidate.path, err)
 	}
 	encoder.field(fingerprintFieldPhysicalPath, physical)
+	if !inside {
+		encoder.state(fingerprintStateOutsideBoundary)
+		return encoder.sum(), nil
+	}
 	physicalInfo, err := observed.stat()
 	if errors.Is(err, os.ErrNotExist) {
 		encoder.state(fingerprintStateMissingTarget)
-		return observedPath{fingerprint: encoder.sum(), physical: physical}, nil
+		return encoder.sum(), nil
 	}
 	if err != nil {
-		return observedPath{}, fmt.Errorf("observe files: inspect target %q: %w", physical, err)
-	}
-	if physicalInfo.Mode().IsRegular() {
-		if err := fingerprintRegularFile(encoder, observed, candidate, physical, physicalInfo); err != nil {
-			return observedPath{}, err
-		}
-		return observedPath{fingerprint: encoder.sum(), physical: physical, dependencies: []string{physical}}, nil
+		return fingerprint{}, fmt.Errorf("observe files: inspect target %q: %w", physical, err)
 	}
 	encoder.fileInfo(fingerprintFieldPhysicalInfo, physicalInfo)
-	var dependencies []string
+	if physicalInfo.Mode().IsRegular() {
+		paths[physical] = struct{}{}
+		if physicalInfo.Size() > candidate.maxBytes {
+			encoder.state(fingerprintStateTooLarge)
+		} else if err := encoder.fileContent(observed, physicalInfo, candidate.maxBytes); err != nil {
+			return fingerprint{}, fmt.Errorf("observe files: read %q: %w", physical, err)
+		}
+		return encoder.sum(), nil
+	}
 	if physicalInfo.IsDir() && candidate.maxEntries > 0 {
-		dependencies, err = fingerprintDirectory(encoder, observed, physical, candidate.maxEntries)
-		if err != nil {
-			return observedPath{}, err
+		if err := fingerprintDirectory(encoder, observed, physical, physicalInfo, candidate.maxEntries, paths); err != nil {
+			return fingerprint{}, err
 		}
 	}
-	return observedPath{fingerprint: encoder.sum(), physical: physical, dependencies: dependencies}, nil
+	return encoder.sum(), nil
 }
 
-func fingerprintRegularFile(encoder *fingerprintEncoder, observed observedName, candidate target, physical string, info os.FileInfo) error {
-	if info.Size() > candidate.maxBytes {
-		encoder.fileInfo(fingerprintFieldPhysicalInfo, info)
-		encoder.state(fingerprintStateTooLarge)
-		return nil
-	}
-	file, opened, err := observed.openFile(info, candidate.maxBytes)
+func fingerprintDirectory(encoder *fingerprintEncoder, observed observedName, physical string, info os.FileInfo, limit int, paths map[string]struct{}) (err error) {
+	directory, _, err := observed.openDirectory(info)
 	if err != nil {
-		return fmt.Errorf("observe files: open %q: %w", physical, err)
-	}
-	encoder.fileInfo(fingerprintFieldPhysicalInfo, opened)
-	copyErr := encoder.content(file, opened.Size())
-	versionErr := verifyObservedFileVersion(observed, file, opened)
-	closeErr := file.Close()
-	if copyErr != nil || versionErr != nil || closeErr != nil {
-		return fmt.Errorf("observe files: read %q: %w", physical, errors.Join(copyErr, versionErr, closeErr))
-	}
-	return nil
-}
-
-func fingerprintDirectory(encoder *fingerprintEncoder, observed observedName, physical string, limit int) (dependencies []string, err error) {
-	directory, err := observed.open()
-	if err != nil {
-		return nil, fmt.Errorf("observe files: open directory: %w", err)
+		return fmt.Errorf("observe files: open directory: %w", err)
 	}
 	defer func() { err = errors.Join(err, directory.Close()) }()
 	entries, err := directory.ReadDir(limit + 1)
 	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("observe files: read directory: %w", err)
+		return fmt.Errorf("observe files: read directory: %w", err)
 	}
 	if len(entries) > limit {
-		return nil, fmt.Errorf("observe files: directory exceeds %d immediate entries", limit)
+		return fmt.Errorf("observe files: directory exceeds %d immediate entries", limit)
 	}
-	dependencies = []string{physical}
+	paths[physical] = struct{}{}
 	slices.SortFunc(entries, func(a, b os.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
 	for _, entry := range entries {
 		info, err := observed.child(entry.Name()).lstat()
 		if err != nil {
-			return nil, fmt.Errorf("observe files: inspect directory entry: %w", err)
+			return fmt.Errorf("observe files: inspect directory entry: %w", err)
 		}
 		encoder.field(fingerprintFieldLogicalPath, entry.Name())
 		encoder.fileInfo(fingerprintFieldChildInfo, info)
-		dependencies = append(dependencies, metadataWatchPath(filepath.Join(physical, entry.Name()), info.Mode()))
+		paths[metadataWatchPath(filepath.Join(physical, entry.Name()), info.Mode())] = struct{}{}
 	}
-	return dependencies, nil
+	return nil
 }
 
 func (w *watch) Close() error {

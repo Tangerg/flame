@@ -36,11 +36,24 @@ func absolute(root, path string) (string, error) {
 }
 
 func ResolvePath(root, path string) (string, error) {
+	return resolvePath(root, path, nil)
+}
+
+// ResolvePathWithLinkParents also reports the physical containing directory of
+// each symbolic link traversed. Replacing an entry there can redirect the path
+// without changing the final target or its containing directory.
+func ResolvePathWithLinkParents(root, path string) (string, []string, error) {
+	var parents []string
+	resolved, err := resolvePath(root, path, &parents)
+	return resolved, parents, err
+}
+
+func resolvePath(root, path string, linkParents *[]string) (string, error) {
 	abs, err := absolute(root, path)
 	if err != nil {
 		return "", err
 	}
-	resolved, directory, err := resolve(abs, 0)
+	resolved, directory, err := resolve(abs, 0, linkParents)
 	if err != nil {
 		return "", &os.PathError{Op: resolveOperation, Path: abs, Err: err}
 	}
@@ -82,7 +95,7 @@ func PathsOverlap(first, second string) (bool, error) {
 	return ContainsPath(second, first)
 }
 
-func resolve(abs string, depth int) (resolved, directory string, err error) {
+func resolve(abs string, depth int, linkParents *[]string) (resolved, directory string, err error) {
 	if depth > MaxSymlinks {
 		return "", "", syscall.ELOOP
 	}
@@ -133,12 +146,19 @@ func resolve(abs string, depth int) (resolved, directory string, err error) {
 		if err != nil {
 			return "", "", err
 		}
+		if linkParents != nil {
+			parent, err := directorySpelling(current)
+			if err != nil {
+				return "", "", err
+			}
+			*linkParents = append(*linkParents, parent)
+		}
 		// A missing component can be canceled by .. and expose an existing
 		// symlink later. Every remaining component still needs physical resolution.
 		if remaining := parts[index+1:]; len(remaining) > 0 {
 			target += separator + strings.Join(remaining, separator)
 		}
-		return resolve(target, depth+1)
+		return resolve(target, depth+1, linkParents)
 	}
 	return current, directory, nil
 }
