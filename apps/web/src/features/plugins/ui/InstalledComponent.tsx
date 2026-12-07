@@ -680,6 +680,7 @@ type ComponentSources = Pick<
 function WorkspaceComponent(props: InstalledComponentProps) {
   const t = useT();
   const composer = useComposer();
+  const sessionId = useActiveSessionId();
   const selection = useActiveSessionWorkspace();
   const focus = useWorkspaceFileFocus();
   const active = useActiveSessionProject();
@@ -710,6 +711,7 @@ function WorkspaceComponent(props: InstalledComponentProps) {
       {...props}
       workspace={workspace}
       project={active.project}
+      sessionId={props.placement === "workspaceView" ? sessionId ?? undefined : undefined}
       composer={composer}
     />
   );

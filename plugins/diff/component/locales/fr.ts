@@ -73,6 +73,7 @@ export const fr: Record<string, string> = {
   "file.status.renamed": "Renommé",
   "file.status.untracked": "Non suivi",
   "reader.region": "Diff défilable pour {{path}}",
+  "reader.updated": "Ce fichier a changé depuis votre dernière visite. La lecture reprend au début.",
   "details.file": "Fichier",
   "details.emptyTree":
     "Aucun commit pour le moment. Les modifications sont comparées à un arbre vide.",

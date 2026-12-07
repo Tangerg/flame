@@ -264,6 +264,9 @@ Session-scoped components receive `context.sessionId`, a frozen projection of th
 existing navigation owner. They call public Session operations directly. A changed
 Session remounts the instance and cancels/joins its old reads; rendering never becomes
 an owner of Session or Run transitions. Trajectory is the concrete consumer.
+Workspace views also receive the active Session ID when one owns their current
+view. The workspace remains the source of file reads. The Diff view uses the
+captured Session ID and directory to resume its reading state.
 
 Tool-result components receive `context.toolResult`, a detached frozen
 `CapturedToolResult` with the original call/Run IDs, argument/result bytes and recorded

@@ -36,6 +36,7 @@ export function diffWorkspace(captured: ComponentContext["workspace"]) {
   return {
     ref: captured.ref,
     focusPath: path.startsWith(prefix) ? path.slice(prefix.length) : path,
+    focusRevision: captured.focus.revision,
   };
 }
 

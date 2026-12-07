@@ -5,8 +5,13 @@ public SDK. Host supplies an immutable workspace reference and file-focus revisi
 Runtime owns confinement, Git baselines and read bounds. The package has no backend
 process, private application import, HTML carrier or own callable contribution.
 
-Comparison mode, file selection, layout and filters are local presentation state. A fresh
-workspace/focus instance defaults to working-tree comparison. Switching comparison
+Comparison mode, file selection, layout and filters are presentation state retained
+for the captured Session and directory during the admitted component lifetime.
+A new explicit file focus starts from the working-tree comparison. Returning to
+a Session reads Git again before restoring the position. The reader uses the
+accepted baseline and file versions to restore the old offset or indicate that
+the file changed. When the selected file is no longer in the comparison, the
+overview reports its absence. Switching comparison
 cancels the prior read. Failed reads retain the accepted snapshot and label its
 actual comparison. Renames, binary evidence and partial reads retain their canonical
 meaning. File rows and the reader heading render the canonical Runtime file status

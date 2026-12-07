@@ -59,6 +59,7 @@ export const zhTW: Record<string, string> = {
   "file.status.renamed": "已重新命名",
   "file.status.untracked": "未追蹤",
   "reader.region": "{{path}} 的可捲動 diff",
+  "reader.updated": "此檔案在離開後有更新，已從開頭開啟。",
   "details.file": "檔案",
   "details.emptyTree": "尚無提交。變更將與空樹進行比較。",
   "details.worktree": "比較已暫存、未暫存和未追蹤的內容與 HEAD，可能包含目前工作階段以外的變更。",

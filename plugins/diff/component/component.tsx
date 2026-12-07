@@ -2,6 +2,7 @@ import { summarizeWorkingTreeChanges } from "./workingTreeChanges";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Copy, FileDiff } from "@flame/icons/react";
 import {
+  defineComponent,
   type PluginComponentProps,
   type WorkspaceChangesActionInput,
   failureText,
@@ -17,6 +18,7 @@ import {
   RecordButton,
   RecordSummary,
   SearchField,
+  useContentVisible,
   useCopy,
 } from "@flame/ui";
 import { en } from "./locales/en";
@@ -29,6 +31,7 @@ import { fr } from "./locales/fr";
 import { de } from "./locales/de";
 import {
   type Query,
+  type Read,
   type Selection,
   diffWorkspace,
   fileNavigation,
@@ -50,40 +53,106 @@ import {
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
-export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
+type Workspace = ReturnType<typeof diffWorkspace>;
+
+interface DiffPosition {
+  version: string;
+  filePath: string | undefined;
+  top: number;
+}
+
+interface DiffBookmark {
+  focusRevision: bigint;
+  focusPath: string;
+  query: Query;
+  filter: string;
+  layout: DiffLayout;
+  selection: Selection;
+  overviewTop: number;
+  position: DiffPosition | undefined;
+}
+
+export const WorkspaceDiff = defineComponent((source) => {
+  const bookmarks = new Map<string, DiffBookmark>();
+  source.signal.addEventListener("abort", () => bookmarks.clear(), { once: true });
+
+  return function WorkspaceDiffView({ context, locale }) {
+    const workspace = useMemo(
+      () => diffWorkspace(context.workspace),
+      [context.workspace],
+    );
+    const scope = JSON.stringify([context.sessionId, workspace.ref.path]);
+    return (
+      <DiffPane
+        key={JSON.stringify([
+          scope,
+          workspace.focusRevision.toString(),
+          workspace.focusPath,
+        ])}
+        context={context}
+        locale={locale}
+        workspace={workspace}
+        bookmarks={bookmarks}
+        scope={scope}
+        sourceSignal={source.signal}
+      />
+    );
+  };
+});
+
+function DiffPane({
+  context,
+  locale,
+  workspace,
+  bookmarks,
+  scope,
+  sourceSignal,
+}: PluginComponentProps & {
+  workspace: Workspace;
+  bookmarks: Map<string, DiffBookmark>;
+  scope: string;
+  sourceSignal: AbortSignal;
+}) {
   const t = useTranslator(CATALOGS, locale);
-  const {
-    runtime,
-    workspace: capturedWorkspace,
-    signal: componentSignal,
-    track,
-  } = context;
-  const workspace = useMemo(
-    () => diffWorkspace(capturedWorkspace),
-    [capturedWorkspace],
+  const visible = useContentVisible();
+  const { runtime, signal: componentSignal, track } = context;
+  const [bookmark] = useState(() => {
+    const previous = bookmarks.get(scope);
+    return previous?.focusRevision === workspace.focusRevision &&
+      previous.focusPath === workspace.focusPath
+      ? previous
+      : undefined;
+  });
+  const [query, setQuery] = useState<Query>(() =>
+    bookmark?.query ?? {
+      mode: "worktree",
+      ...(workspace.focusPath ? { path: workspace.focusPath } : {}),
+    },
   );
-  const [query, setQuery] = useState<Query>(() => ({
-    mode: "worktree",
-    ...(workspace.focusPath ? { path: workspace.focusPath } : {}),
-  }));
   const timeFormat = useMemo(
     () => new Intl.DateTimeFormat(locale, { timeStyle: "medium" }),
     [locale],
   );
-  const [filter, setFilter] = useState("");
-  const [layout, setLayout] = useState<DiffLayout>("unified");
+  const [filter, setFilter] = useState(bookmark?.filter ?? "");
+  const [layout, setLayout] = useState<DiffLayout>(bookmark?.layout ?? "unified");
   const [selection, setSelection] = useState<Selection>(() =>
-    workspace.focusPath
+    bookmark?.selection ??
+    (workspace.focusPath
       ? { view: "file", path: workspace.focusPath, returnTo: "source" }
-      : { view: "files", path: null },
+      : { view: "files", path: null }),
   );
+  const [changedReader, setChangedReader] = useState<
+    { path: string; accepted: Read["accepted"] } | undefined
+  >();
 
   const bodyViewport = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
-  const overviewScroll = useRef(0);
+  const overviewScroll = useRef(bookmark?.overviewTop ?? 0);
+  const resume = useRef(bookmark?.position);
+  const position = useRef(bookmark?.position);
   const lastFocus = useRef<HTMLElement>(null);
   const pendingFocus = useRef<PendingFocus | null>(null);
 
@@ -174,6 +243,15 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
     filter,
     file?.path,
   );
+  const positionVersion =
+    accepted &&
+    JSON.stringify([
+      accepted.diff.baseline,
+      accepted.query,
+      file
+        ? [file, readableRendering?.file.prevObjectId, readableRendering?.file.newObjectId]
+        : [filter, matching, truncated],
+    ]);
 
   function filterFiles(next: string) {
     if (next === filter) return;
@@ -225,6 +303,32 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
     },
     { file, showingReader, accepted, hasFiles, selection, error: read.error },
   );
+  useLayoutEffect(() => {
+    const body = bodyViewport.current;
+    // A previous viewport position applies only after a fresh read is visible.
+    if (visible && body?.clientHeight && accepted && positionVersion !== undefined) {
+      const saved = resume.current;
+      resume.current = undefined;
+      if (saved?.version === positionVersion) {
+        body.scrollTop = saved.top;
+      } else if (saved && filePath !== undefined && saved.filePath === filePath) {
+        setChangedReader({ path: filePath, accepted });
+      }
+      position.current = { version: positionVersion, filePath, top: body.scrollTop };
+    }
+    if (!sourceSignal.aborted) {
+      bookmarks.set(scope, {
+        focusRevision: workspace.focusRevision,
+        focusPath: workspace.focusPath,
+        query,
+        filter,
+        layout,
+        selection,
+        overviewTop: overviewScroll.current,
+        position: position.current,
+      });
+    }
+  });
 
   return (
     <Panel
@@ -234,6 +338,11 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
       style={showingReader ? { maxWidth: "none" } : undefined}
       onFocusCapture={(event) => {
         lastFocus.current = event.target;
+      }}
+      onScrollCapture={(event) => {
+        const body = bodyViewport.current;
+        if (visible && event.target === body && body?.clientHeight && position.current)
+          position.current.top = body.scrollTop;
       }}
       onKeyDown={(event) => {
         if (
@@ -350,6 +459,11 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
             root={workspace.ref.path}
             timeFormat={timeFormat}
           />
+          {filePath !== undefined &&
+            changedReader?.path === filePath &&
+            changedReader.accepted === accepted && (
+              <Metadata role="status">{t("reader.updated")}</Metadata>
+            )}
           {hasFiles && (
             <div hidden={showingReader}>
               <DiffOverview
