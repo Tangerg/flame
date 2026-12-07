@@ -27,7 +27,11 @@ import {
   unresolvedSteer,
 } from "@/features/agent/adapters/runtimeSessionMaterial";
 import { type AgentCommands } from "@/features/agent/application/agentCommandOwner";
-import { readRuntimeSessionSummary } from "@/features/agent/adapters/runtimeSessionSummary";
+import {
+  readRuntimeSessionSummaries,
+  readRuntimeSessionSummary,
+  toAgentSessionSummary,
+} from "@/features/agent/adapters/runtimeSessionSummary";
 
 type RuntimeCapabilities = Pick<RuntimeAccess["capabilities"], "hasCapability">;
 type CreateSessionMutation = ReturnType<FlameClient["sessions"]["create"]>;
@@ -80,6 +84,15 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     return readRuntimeSessionSummary(this.runtimeClient(), sessionId, signal);
   }
 
+  async loadProjectWorkspace(projectId: string) {
+    const sessions = await readRuntimeSessionSummaries(this.runtimeClient(), undefined, {
+      projectId,
+    });
+    return sessions
+      .filter((session) => session.workspace.availability === "available")
+      .sort((left, right) => right.time.localeCompare(left.time))[0]?.workspace.path;
+  }
+
   async deleteSession(sessionId: string) {
     try {
       await this.runtimeClient().sessions.delete(asSessionId(sessionId));
@@ -94,11 +107,12 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     cwd,
     ...patch
   }: Parameters<AgentRuntimeGateway["updateSession"]>[0]) {
-    await this.runtimeClient().sessions.update({
+    const session = await this.runtimeClient().sessions.update({
       sessionId: asSessionId(sessionId),
       ...patch,
       ...(cwd ? { workspace: { path: cwd } } : {}),
     });
+    return toAgentSessionSummary(session);
   }
 
   previewSessionFork(sessionId: string, signal?: AbortSignal) {

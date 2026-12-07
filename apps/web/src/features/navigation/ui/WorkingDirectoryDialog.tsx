@@ -1,6 +1,7 @@
 import { useComposer } from "@/features/composer/public/composer";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
+import { useProjects } from "@/features/projects/public/projects";
 import * as stylex from "@stylexjs/stylex";
 import { ScrollRegion } from "@flame/ui";
 import { isErrorType } from "@flame/runtime-client";
@@ -9,7 +10,7 @@ import { face, type } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { describeRpcError } from "@/lib/rpcErrors";
 import { InputDialog } from "@/ui/index";
-import { useCreateSession } from "@/features/agent/public/session";
+import { useCreateSession, useRelocateSession } from "@/features/agent/public/session";
 import { focusComposer } from "@/features/composer/public/focus";
 import { runtimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 
@@ -31,8 +32,12 @@ export function WorkingDirectoryDialog() {
 
   const t = useT();
   const create = useCreateSession();
+  const relocate = useRelocateSession();
+  const projects = useProjects();
   const selection = directoryAccess.useSelection();
   if (!selection) return null;
+  const { target } = selection;
+  const project = projects.data?.find(({ id }) => id === target.projectId);
   const browse = async () => {
     const current = directoryAccess.selection();
     if (current?.owner !== selection.owner || current.busy) return;
@@ -59,20 +64,25 @@ export function WorkingDirectoryDialog() {
       return;
     directoryAccess.update(selection, { busy: true, error: null });
     try {
-      const session = await create({
-        cwd: current.path,
-        projectId: current.projectId,
-        beforeSelect: composerAccess.captureUnassignedDraftAdoption(),
-        failureTarget: "caller",
-      });
+      const completed =
+        target.kind === "relocate"
+          ? await relocate(target.sessionId, target.revision, current.path, "caller")
+          : await create({
+              cwd: current.path,
+              projectId: target.projectId,
+              beforeSelect: composerAccess.captureUnassignedDraftAdoption(),
+              failureTarget: "caller",
+            });
       // Unconfirmed requests can be recovered from the notification after the picker closes.
-      if (directoryAccess.update(selection, null) && session) focusComposer(composerAccess);
+      if (directoryAccess.update(selection, null) && completed) focusComposer(composerAccess);
     } catch (error) {
       directoryAccess.update(selection, {
         busy: false,
         error: {
           kind: isErrorType(error, "workspace_unavailable") ? "path" : "request",
-          message: describeRpcError(error) ?? t("session.error.create"),
+          message:
+            describeRpcError(error) ??
+            t(target.kind === "relocate" ? "session.error.relocate" : "session.error.create"),
         },
       });
     }
@@ -81,7 +91,8 @@ export function WorkingDirectoryDialog() {
     <InputDialog
       title={t("session.directory.title")}
       description={
-        !selection.canBrowse && (
+        <>
+          {project && <span dir="auto">{project.name}</span>}
           <ScrollRegion
             as="span"
             dir="ltr"
@@ -90,7 +101,7 @@ export function WorkingDirectoryDialog() {
           >
             {selection.endpoint}
           </ScrollRegion>
-        )
+        </>
       }
       label={t("session.directory.path")}
       value={selection.path}
@@ -101,7 +112,9 @@ export function WorkingDirectoryDialog() {
       onChange={(path) => directoryAccess.update(selection, { path, error: null })}
       onConfirm={() => void submit()}
       onClose={() => directoryAccess.update(selection, null)}
-      confirmLabel={t("session.directory.create")}
+      confirmLabel={t(
+        target.kind === "relocate" ? "session.directory.use" : "session.directory.create",
+      )}
       cancelLabel={t("common.cancel")}
       browse={
         selection.canBrowse

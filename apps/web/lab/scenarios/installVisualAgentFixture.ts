@@ -275,6 +275,11 @@ function visualAgentRuntimeGateway(
       signal?.throwIfAborted();
       return sessions.get(id) ?? null;
     },
+    loadProjectWorkspace: async (projectId) =>
+      Array.from(sessions.values()).find(
+        (session) =>
+          session.projectId === projectId && session.workspace.availability === "available",
+      )?.workspace.path,
     deleteSession: async (id) => {
       sessions.delete(id);
     },
@@ -282,14 +287,16 @@ function visualAgentRuntimeGateway(
       const session = sessions.get(sessionId);
       if (!session || session.revision !== expectedRevision)
         throw new Error("Visual Session changed");
-      sessions.set(sessionId, {
+      const updated = {
         ...session,
         revision: session.revision + 1,
         ...(title !== undefined ? { title } : {}),
         ...(favorite !== undefined ? { favorite } : {}),
         ...(cwd !== undefined ? { workspace: { ...session.workspace, path: cwd } } : {}),
         ...(project ? { projectId: project.type === "set" ? project.projectId : undefined } : {}),
-      });
+      };
+      sessions.set(sessionId, updated);
+      return updated;
     },
     previewSessionFork: async () => {
       throw new Error("The visual fixture has no repository checkout");

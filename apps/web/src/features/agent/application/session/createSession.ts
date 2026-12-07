@@ -78,31 +78,44 @@ type CreateSessionResult =
   | { kind: "needsWorkspace"; projectId?: string }
   | { kind: "notSelected" };
 
-export async function createSession(agentAccess: AgentDependencies): Promise<CreateSessionResult> {
+export async function createSession(
+  agentAccess: AgentDependencies,
+  target: Pick<CreateSessionOptions, "projectId" | "beforeSelect"> = {},
+): Promise<CreateSessionResult> {
   const sessionId = agentAccess.state.getActiveSessionId();
-  if (!sessionId) return { kind: "needsWorkspace" };
+  if (!sessionId && !target.projectId) return { kind: "needsWorkspace" };
   const owner = agentAccess.commands.current();
-  let projectId: string | undefined;
+  let projectId = target.projectId;
   try {
-    const active = await owner.settle(agentAccess.runtime.loadSessionSummary(sessionId));
-    owner.assertCurrent();
-    if (agentAccess.state.getActiveSessionId() !== sessionId) return { kind: "notSelected" };
-    if (!active) return { kind: "needsWorkspace" };
-    projectId = active.projectId;
-    if (active.workspace.availability === "missing") return { kind: "needsWorkspace", projectId };
-
-    const current = agentAccess.view.getSession(sessionId);
-    if (
-      current?.hasAuthoritativeSnapshot &&
-      current.openingCommands.length === 0 &&
-      current.view.messages.length === 0 &&
-      current.view.runsById.size === 0
-    ) {
-      return { kind: "selected", sessionId };
+    let cwd: string | undefined;
+    if (projectId) {
+      cwd = await owner.settle(agentAccess.runtime.loadProjectWorkspace(projectId));
+      owner.assertCurrent();
+      if (agentAccess.state.getActiveSessionId() !== sessionId) return { kind: "notSelected" };
+    } else {
+      const active = await owner.settle(agentAccess.runtime.loadSessionSummary(sessionId));
+      owner.assertCurrent();
+      if (agentAccess.state.getActiveSessionId() !== sessionId) return { kind: "notSelected" };
+      projectId = active?.projectId;
+      if (active?.workspace.availability === "available") {
+        cwd = active.workspace.path;
+        const current = agentAccess.view.getSession(sessionId);
+        if (
+          current?.hasAuthoritativeSnapshot &&
+          current.openingCommands.length === 0 &&
+          current.view.messages.length === 0 &&
+          current.view.runsById.size === 0
+        ) {
+          return { kind: "selected", sessionId };
+        }
+      }
     }
+
+    if (!cwd) return { kind: "needsWorkspace", projectId };
     const created = await createSessionInWorkspace(agentAccess, {
-      cwd: active.workspace.path,
+      cwd,
       projectId,
+      beforeSelect: target.beforeSelect,
       failureTarget: "caller",
     });
     return created ? { kind: "selected", sessionId: created } : { kind: "notSelected" };

@@ -67,6 +67,10 @@ export class RetirableTaskCohort {
     });
   }
 
+  hasSerialWork(identity: string): boolean {
+    return this.#queues.has(identity);
+  }
+
   retire(): void {
     if (this.#retired) return;
     this.#retired = true;

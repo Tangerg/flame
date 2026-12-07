@@ -20,7 +20,7 @@ import { readingColumn as rc } from "@/features/chat/public/message/rendering";
 import { CwdMissingBanner } from "@/features/shell/workbench/panel/CwdMissingBanner";
 import { MessageStream } from "@/features/shell/workbench/panel/MessageStream";
 import { SessionProblemBanner } from "@/features/shell/workbench/panel/SessionProblemBanner";
-import { ComposerFolderPicker } from "@/features/shell/workbench/panel/FolderSelector";
+import { ComposerContextPicker } from "@/features/shell/workbench/panel/ComposerContextPicker";
 import { pendingQuestionRequest } from "@/features/chat/public/message/rendering";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
@@ -265,7 +265,7 @@ export function ChatStream() {
               />
             )}
             <ComposerSurface
-              contextControl={!started && <ComposerFolderPicker />}
+              contextControl={!started && <ComposerContextPicker />}
               footerRef={setComposerFooter}
             />
           </FloatingComposer>

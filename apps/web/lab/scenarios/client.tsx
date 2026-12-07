@@ -21,6 +21,8 @@ import { createWorkspace } from "@/features/workspace/adapters/workspace";
 import { WorkspaceProvider } from "@/features/workspace/public/workspace";
 import { createWorkingDirectoryPicker } from "@/features/navigation/adapters/workingDirectorySelection";
 import { WorkingDirectoryProvider } from "@/features/navigation/public/workingDirectory";
+import { createProjects } from "@/features/projects";
+import { ProjectsProvider } from "@/features/projects/public/projects";
 import { ImageSaveProvider } from "@/features/chat/public/imageSave";
 import { createNotifications } from "@/features/notifications/adapters/notifications";
 import { NotificationProvider } from "@/features/notifications/public/notifier";
@@ -106,6 +108,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
     stream,
   );
   const workspace = createWorkspace(navigation, host, () => false);
+  const projects = createProjects(runtimeClient, workspace.access);
   workspace.dock.activate(VISUAL_RUNTIME_GENERATION.storeNamespace);
   const directory = createWorkingDirectoryPicker(
     async () => "/Users/visual/selected-project",
@@ -142,15 +145,17 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
                 <ComposerProvider value={composer.access}>
                   <WorkspaceProvider value={workspace.access}>
                     <WorkingDirectoryProvider value={directory.access}>
-                      <ImageSaveProvider
-                        saveImage={createImageExport(IMAGE_FILENAME_STEM, host.saveFile)}
-                      >
-                        <NotificationProvider value={notifications.access}>
-                          <InstalledPluginsProvider value={installedPlugins.access}>
-                            {children}
-                          </InstalledPluginsProvider>
-                        </NotificationProvider>
-                      </ImageSaveProvider>
+                      <ProjectsProvider value={projects.access}>
+                        <ImageSaveProvider
+                          saveImage={createImageExport(IMAGE_FILENAME_STEM, host.saveFile)}
+                        >
+                          <NotificationProvider value={notifications.access}>
+                            <InstalledPluginsProvider value={installedPlugins.access}>
+                              {children}
+                            </InstalledPluginsProvider>
+                          </NotificationProvider>
+                        </ImageSaveProvider>
+                      </ProjectsProvider>
                     </WorkingDirectoryProvider>
                   </WorkspaceProvider>
                 </ComposerProvider>
@@ -174,6 +179,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
     composer,
     workspace,
     directory,
+    projects,
     notifications,
     messages,
     installedPlugins,

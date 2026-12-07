@@ -1,11 +1,13 @@
 import { asSessionId, isErrorType, type FlameClient, type Session } from "@flame/runtime-client";
+import { type ListSessionsRequest } from "@flame/runtime-client/wire";
 import { type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
 
 export async function readRuntimeSessionSummaries(
   client: FlameClient,
   signal?: AbortSignal,
+  filter?: ListSessionsRequest,
 ): Promise<AgentSessionSummary[]> {
-  return (await client.sessions.list(undefined, signal).autoPagingToArray()).map(
+  return (await client.sessions.list(filter, signal).autoPagingToArray()).map(
     toAgentSessionSummary,
   );
 }

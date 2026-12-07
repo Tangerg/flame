@@ -1,12 +1,18 @@
 import * as stylex from "@stylexjs/stylex";
+import { useRef, useState } from "react";
 import { basename } from "@/lib/path";
 import { useT } from "@/lib/i18n/index";
 import {
-  resolvedWorkspaceCwd,
+  type AgentSessionSummary,
+  useActiveSession,
   useActiveSessionId,
-  useActiveSessionWorkspace,
+  useRelocateSession,
 } from "@/features/agent/public/session";
+import { useRuntimeCapability } from "@/features/connection/public/capabilities";
+import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
+import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
+import { MoveToProjectDialog, useProjects } from "@/features/projects/public/projects";
 import {
   useWorkspaceFolders,
   type WorkspaceFolderSummary,
@@ -19,12 +25,19 @@ interface FolderMenuContentProps {
   folders: readonly WorkspaceFolderSummary[] | undefined;
   activeCwd: string | undefined;
   loading: boolean;
-  canCreate: boolean;
+  enabled: boolean;
   onSelect: (cwd: string) => void;
   onAdd: () => void;
 }
 
 const pl = stylex.create({
+  controls: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space.s1,
+    marginBlockEnd: space.s2,
+  },
   menu: { width: "min(320px, calc(100vw - 32px))" },
   choice: {
     display: "flex",
@@ -38,7 +51,6 @@ const pl = stylex.create({
     alignSelf: "flex-start",
     flexShrink: 0,
     maxWidth: "min(100%, 20rem)",
-    marginBlockEnd: space.s2,
   },
 });
 
@@ -46,7 +58,7 @@ function FolderMenuContent({
   folders,
   activeCwd,
   loading,
-  canCreate,
+  enabled,
   onSelect,
   onAdd,
 }: FolderMenuContentProps) {
@@ -70,7 +82,7 @@ function FolderMenuContent({
         orderedFolders?.map((folder) => (
           <DropdownMenu.Item
             key={folder.id}
-            disabled={folder.cwdMissing || !canCreate}
+            disabled={folder.cwdMissing || !enabled}
             aria-current={folder.id === activeCwd ? "true" : undefined}
             onClick={() => {
               if (folder.id !== activeCwd) onSelect(folder.id);
@@ -97,7 +109,7 @@ function FolderMenuContent({
           </DropdownMenu.Item>
         ))
       )}
-      <DropdownMenu.Item disabled={!canCreate} onClick={onAdd} layout="glyph">
+      <DropdownMenu.Item disabled={!enabled} onClick={onAdd} layout="glyph">
         <Icon name="plus" size="sm" className={stylex.props(vocab.muted).className} />
         <span>{t("composer.folder.add")}</span>
       </DropdownMenu.Item>
@@ -105,13 +117,53 @@ function FolderMenuContent({
   );
 }
 
-export function ComposerFolderPicker() {
-  const t = useT();
+export function ComposerContextPicker() {
   const sessionId = useActiveSessionId();
-  const activeCwd = resolvedWorkspaceCwd(useActiveSessionWorkspace());
+  const session = useActiveSession();
+  if (sessionId && !session) return null;
+  return (
+    <div key={sessionId} {...stylex.props(pl.controls)}>
+      <ComposerFolderPicker session={session} />
+      {session && <ComposerProjectPicker session={session} />}
+    </div>
+  );
+}
+
+function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
+  const t = useT();
+  const activeCwd = session?.workspace.path;
   const folders = useWorkspaceFolders();
   const actions = useWorkIndexActions();
-  if (sessionId && !activeCwd) return null;
+  const directory = useWorkingDirectory();
+  const relocate = useRelocateSession();
+  const canRelocate = useRuntimeCapability("relocate");
+  const [busy, setBusy] = useState(false);
+  const canChange = actions.canCreateSession && (!session || canRelocate);
+  const enabled = canChange && !busy;
+  const chooseFolder = () => {
+    if (!enabled) return;
+    if (!session) actions.chooseSessionFolder();
+    else
+      directory.open({
+        kind: "relocate",
+        sessionId: session.id,
+        projectId: session.projectId,
+        revision: session.revision,
+      });
+  };
+  const selectFolder = async (cwd: string) => {
+    if (!enabled) return;
+    if (!session) {
+      actions.startSessionInFolder(cwd);
+      return;
+    }
+    setBusy(true);
+    try {
+      await relocate(session.id, session.revision, cwd);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const folderName = activeCwd
     ? (folders.data?.find((folder) => folder.id === activeCwd)?.name ?? basename(activeCwd))
@@ -123,10 +175,11 @@ export function ComposerFolderPicker() {
       size="sm"
       variant="soft"
       press="none"
-      disabled={!actions.canCreateSession}
+      disabled={!canChange}
+      pending={busy}
       aria-label={folderName ? t("composer.folder.change", { folder: folderName }) : undefined}
       aria-haspopup={opensDirectory ? "dialog" : undefined}
-      onClick={opensDirectory ? actions.chooseSessionFolder : undefined}
+      onClick={opensDirectory ? chooseFolder : undefined}
       className={stylex.props(pl.trigger, vocab.min).className}
       title={activeCwd}
     >
@@ -135,7 +188,11 @@ export function ComposerFolderPicker() {
         {folderName ?? t("composer.folder.choose")}
       </span>
       {!opensDirectory && (
-        <Icon name="chevron-down" size="xs" className={stylex.props(vocab.hold, vocab.muted).className} />
+        <Icon
+          name="chevron-down"
+          size="xs"
+          className={stylex.props(vocab.hold, vocab.muted).className}
+        />
       )}
     </Button>
   );
@@ -144,15 +201,56 @@ export function ComposerFolderPicker() {
 
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger disabled={!actions.canCreateSession} render={trigger} />
+      <DropdownMenu.Trigger disabled={!canChange} render={trigger} />
       <FolderMenuContent
         folders={folders.data}
         activeCwd={activeCwd}
         loading={folders.isPending}
-        canCreate={actions.canCreateSession}
-        onSelect={actions.startSessionInFolder}
-        onAdd={actions.chooseSessionFolder}
+        enabled={enabled}
+        onSelect={(cwd) => void selectFolder(cwd)}
+        onAdd={chooseFolder}
       />
     </DropdownMenu.Root>
+  );
+}
+
+function ComposerProjectPicker({ session }: { session: AgentSessionSummary }) {
+  const t = useT();
+  const projects = useProjects();
+  const canChange = useRuntimeCommandsAvailable();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [moving, setMoving] = useState(false);
+  const project = projects.data?.find((candidate) => candidate.id === session.projectId);
+  const name = session.projectId
+    ? (project?.name ?? t("projects.home.title"))
+    : t("projects.move.none");
+
+  return (
+    <>
+      <Button
+        ref={trigger}
+        type="button"
+        size="sm"
+        variant="soft"
+        press="none"
+        aria-haspopup="dialog"
+        disabled={!canChange}
+        title={t("projects.move.title")}
+        className={stylex.props(pl.trigger, vocab.min).className}
+        onClick={() => setMoving(true)}
+      >
+        <Icon name="blocks" size="sm" className={stylex.props(vocab.hold).className} />
+        <span dir="auto" {...stylex.props(vocab.truncate)}>
+          {name}
+        </span>
+      </Button>
+      {moving && (
+        <MoveToProjectDialog
+          session={{ ...session, workspacePath: session.workspace.path }}
+          finalFocus={trigger}
+          onClose={() => setMoving(false)}
+        />
+      )}
+    </>
   );
 }

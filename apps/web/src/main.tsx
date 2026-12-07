@@ -144,6 +144,7 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     composer,
     workspace,
     directory,
+    projects.access,
     notifications,
     installedPlugins,
     theme,

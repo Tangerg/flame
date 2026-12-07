@@ -20,7 +20,7 @@ import { rpcErrorText } from "@/lib/rpcErrors";
 import { useAgent } from "@/features/agent/public/agent";
 import { sessionDisplayTitle, useAgentSessions } from "@/features/agent/public/session";
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { useStartProjectSession } from "@/features/projects/application/startProjectSession";
+import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { selectWorkspaceChat } from "@/features/workspace/public/navigation";
 import { useProjectsAccess } from "@/features/projects/application/projectsContext";
 import { useProjectHomeTarget } from "@/features/projects/application/projectHome";
@@ -119,7 +119,7 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
   const agent = useAgent();
   const workspace = useWorkspace();
   const projectViews = useWorkspaceViews().filter((view) => view.projectView);
-  const startSession = useStartProjectSession();
+  const actions = useWorkIndexActions();
   const [edit, setEdit] = useState<ProjectEdit | null>(null);
   const [pending, setPending] = useState<ProjectAction | null>(null);
   const toolsTrigger = useRef<HTMLButtonElement>(null);
@@ -168,7 +168,12 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
           <header {...stylex.props(styles.header)}>
             <PanelTitle size="lg">{project.name}</PanelTitle>
             <div {...stylex.props(styles.actions)}>
-              <Button variant="primary" size="sm" onClick={() => startSession(project.id)}>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={!actions.canCreateSession}
+                onClick={() => actions.createSession(project.id)}
+              >
                 {t("projects.home.newSession")}
               </Button>
               {projectViews.length > 0 && (

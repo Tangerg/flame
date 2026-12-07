@@ -101,6 +101,7 @@ export type AgentSessionCreation =
 export interface AgentRuntimeGateway {
   createSession(input: { cwd: string; projectId?: string }): Promise<AgentSessionCreation>;
   loadSessionSummary(sessionId: string, signal?: AbortSignal): Promise<AgentSessionSummary | null>;
+  loadProjectWorkspace(projectId: string): Promise<string | undefined>;
   deleteSession(sessionId: string): Promise<void>;
   updateSession(input: {
     sessionId: string;
@@ -109,7 +110,7 @@ export interface AgentRuntimeGateway {
     favorite?: boolean;
     cwd?: string;
     project?: AgentSessionProjectChange;
-  }): Promise<void>;
+  }): Promise<AgentSessionSummary>;
   previewSessionFork(sessionId: string, signal?: AbortSignal): Promise<SessionForkPreview>;
   forkSession(input: {
     sessionId: string;

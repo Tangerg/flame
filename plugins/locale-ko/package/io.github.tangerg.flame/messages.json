@@ -765,6 +765,7 @@
   "session.directory.title": "폴더 선택",
   "session.directory.path": "폴더 경로",
   "session.directory.create": "세션 만들기",
+  "session.directory.use": "이 폴더 사용",
   "session.directory.browse": "이 컴퓨터 찾아보기…",
   "session.error.chooseWorkingDirectory": "폴더 선택기를 열 수 없습니다. 디렉터리를 직접 입력하세요.",
   "session.error.delete": "세션을 삭제할 수 없습니다.",

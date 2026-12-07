@@ -6,6 +6,7 @@ import {
   useWorkingDirectory,
 } from "@/features/navigation/public/workingDirectory";
 import { useWorkspace } from "@/features/workspace/public/workspace";
+import { useShownProjectHome } from "@/features/projects/public/projects";
 import { useMemo } from "react";
 import { useCreateSession } from "@/features/agent/public/session";
 import { focusComposer } from "@/features/composer/public/focus";
@@ -17,7 +18,7 @@ import {
 
 export interface WorkIndexActions {
   canCreateSession: boolean;
-  createSession: () => void;
+  createSession: (projectId?: string) => void;
   chooseSessionFolder: () => void;
   startSessionInFolder: (cwd: string) => void;
   selectSession: (id: string) => void;
@@ -29,10 +30,13 @@ export function createNewSession(
   composerAccess: ComposerAccess,
   runtimeAccess: RuntimeAccess,
   directoryAccess: WorkingDirectoryAccess,
+  projectId?: string,
 ): void {
   if (!runtimeCommandsAvailable(runtimeAccess)) return;
-  void agentAccess.createSession().then((result) => {
-    if (result.kind === "needsWorkspace") directoryAccess.open(result.projectId);
+  const beforeSelect = projectId ? composerAccess.captureUnassignedDraftAdoption() : undefined;
+  void agentAccess.createSession({ projectId, beforeSelect }).then((result) => {
+    if (result.kind === "needsWorkspace")
+      directoryAccess.open({ kind: "create", projectId: result.projectId });
     else if (result.kind === "selected") focusComposer(composerAccess);
   });
 }
@@ -43,6 +47,7 @@ export function useWorkIndexActions(): WorkIndexActions {
   const workspaceAccess = useWorkspace();
   const runtimeAccess = useRuntime();
   const directoryAccess = useWorkingDirectory();
+  const shownProjectId = useShownProjectHome();
 
   const create = useCreateSession();
   const runtimeAvailable = useRuntimeCommandsAvailable();
@@ -50,9 +55,9 @@ export function useWorkIndexActions(): WorkIndexActions {
   return useMemo(
     () => ({
       canCreateSession: runtimeAvailable,
-      createSession: () => {
+      createSession: (projectId = shownProjectId) => {
         workspaceAccess.navigation.closeCompactSidebar();
-        createNewSession(agentAccess, composerAccess, runtimeAccess, directoryAccess);
+        createNewSession(agentAccess, composerAccess, runtimeAccess, directoryAccess, projectId);
       },
       chooseSessionFolder: () => {
         if (!runtimeCommandsAvailable(runtimeAccess)) return;
@@ -83,6 +88,7 @@ export function useWorkIndexActions(): WorkIndexActions {
       workspaceAccess,
       runtimeAccess,
       directoryAccess,
+      shownProjectId,
     ],
   );
 }

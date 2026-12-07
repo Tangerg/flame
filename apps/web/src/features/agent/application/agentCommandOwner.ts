@@ -83,6 +83,10 @@ export function createAgentCommands() {
       return this.#cohort.runSerial(tupleKey("session-edit", sessionId), execute);
     }
 
+    isEditingSession(sessionId: string): boolean {
+      return this.#cohort.hasSerialWork(tupleKey("session-edit", sessionId));
+    }
+
     serializeApprovalMode<T>(execute: () => Promise<T>): Promise<T> {
       this.assertCurrent();
       return this.#cohort.runSerial("approval-mode", execute);

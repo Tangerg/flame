@@ -793,6 +793,7 @@
   "session.directory.title": "Elegir carpeta",
   "session.directory.path": "Ruta de la carpeta",
   "session.directory.create": "Crear sesión",
+  "session.directory.use": "Usar carpeta",
   "session.directory.browse": "Explorar este equipo…",
   "session.error.chooseWorkingDirectory": "No se pudo abrir el selector de carpetas. Introduce el directorio directamente.",
   "session.error.delete": "No se pudo borrar la sesión.",

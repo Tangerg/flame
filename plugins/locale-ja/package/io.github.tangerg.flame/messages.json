@@ -765,6 +765,7 @@
   "session.directory.title": "フォルダーを選択",
   "session.directory.path": "フォルダーのパス",
   "session.directory.create": "セッションを作成",
+  "session.directory.use": "このフォルダーを使用",
   "session.directory.browse": "このコンピューターを参照…",
   "session.error.chooseWorkingDirectory": "フォルダー選択を開けませんでした。ディレクトリを直接入力してください。",
   "session.error.delete": "セッションを削除できませんでした。",

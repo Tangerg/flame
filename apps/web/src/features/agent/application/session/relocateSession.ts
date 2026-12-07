@@ -9,11 +9,12 @@ export function useRelocateSession(): (
   id: string,
   expectedRevision: number,
   cwd: string,
+  failureTarget?: "notification" | "caller",
 ) => Promise<boolean> {
   const agentAccess = useAgentDependencies();
 
   return useCallback(
-    async (id, expectedRevision, cwd) => {
+    async (id, expectedRevision, cwd, failureTarget = "notification") => {
       const owner = agentAccess.commands.current();
       const runtime = agentAccess.runtime;
       try {
@@ -24,6 +25,7 @@ export function useRelocateSession(): (
         return true;
       } catch (err) {
         if (!owner.isCurrent()) return false;
+        if (failureTarget === "caller") throw err;
         reportSessionError(
           agentAccess.notifications,
           "relocate",

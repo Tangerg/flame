@@ -13,6 +13,7 @@ export function submitAgentInput(
 ): Promise<AgentInputSettlement> | null {
   const session = agentAccess.view.getSession(sessionId);
   if (!session?.send || input.length === 0 || session.openingCommands.length) return null;
+  if (agentAccess.commands.current().isEditingSession(sessionId)) return null;
   const root = selectCurrentRootRun(session.view);
   if (root?.status === "waiting") return null;
   if (root?.status === "running") {

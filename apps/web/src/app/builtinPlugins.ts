@@ -6,6 +6,7 @@ import { type InstalledPluginsOwner } from "@/features/plugins/adapters/installe
 import { type AgentOwner } from "@/features/agent/adapters/agent";
 import { type ComposerOwner } from "@/features/composer/adapters/composerStatePorts";
 import { type WorkspaceOwner } from "@/features/workspace/adapters/workspace";
+import { type ProjectsAccess } from "@/features/projects/public/projects";
 import { type createWorkingDirectoryPicker } from "@/features/navigation/adapters/workingDirectorySelection";
 import { type Navigator } from "@/lib/navigation";
 import { shellServices } from "./shellServices";
@@ -80,6 +81,7 @@ export function createBuiltinPlugins(
   composerOwner: ComposerOwner,
   workspace: WorkspaceOwner,
   directory: ReturnType<typeof createWorkingDirectoryPicker>,
+  projects: ProjectsAccess,
   notifications: NotificationOwner,
   installedPlugins: InstalledPluginsOwner,
   theme: Theme,
@@ -154,6 +156,7 @@ export function createBuiltinPlugins(
       workspaceAccess,
       runtimeAccess,
       directoryAccess,
+      projects,
       navigation,
       theme.access,
     ),

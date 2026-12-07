@@ -765,6 +765,7 @@
   "session.directory.title": "選擇資料夾",
   "session.directory.path": "資料夾路徑",
   "session.directory.create": "建立工作階段",
+  "session.directory.use": "使用此資料夾",
   "session.directory.browse": "瀏覽此電腦…",
   "session.error.chooseWorkingDirectory": "無法開啟資料夾選擇器，請直接輸入目錄。",
   "session.error.delete": "無法刪除工作階段。",

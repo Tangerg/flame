@@ -294,6 +294,7 @@ export async function installVisualShellFixture(
       visual.workspace.access,
       visual.runtime,
       visual.directory.access,
+      visual.projects.access,
       visual.navigation,
       visual.theme.access,
     ),

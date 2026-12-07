@@ -53,6 +53,16 @@ export function invalidateAgentSessions(sessionIds?: readonly string[]): void {
   });
 }
 
+export function publishAgentSessionSummary(summary: AgentSessionSummary): void {
+  queryClient.setQueryData<AgentSessionSummary | null>(
+    [AGENT_SESSION_SUMMARY_KEY, summary.id],
+    (current) => {
+      if (current === null || (current && current.revision > summary.revision)) return current;
+      return summary;
+    },
+  );
+}
+
 export function subscribeAgentSessionProjection<T>(
   project: (sessions: readonly AgentSessionSummary[] | undefined) => T,
   onChange: (projection: T) => void,

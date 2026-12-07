@@ -59,7 +59,7 @@ function SidebarActions() {
         <AgentRow
           icon="compose"
           disabled={!actions.canCreateSession}
-          onClick={actions.createSession}
+          onClick={() => actions.createSession()}
         >
           {t("sidebar.action.newSession")}
         </AgentRow>

@@ -4,6 +4,7 @@ import { type WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { type ComposerAccess } from "@/features/composer/public/composer";
 import { type RuntimeAccess } from "@/features/connection/public/runtime";
 import { type WorkingDirectoryAccess } from "@/features/navigation/public/workingDirectory";
+import { PROJECT_HOME_VIEW, type ProjectsAccess } from "@/features/projects/public/projects";
 import { type Navigator } from "@/lib/navigation";
 import { COMMAND, type CommandSpec } from "@/features/command/public/commands";
 import { toggleThemeScheme } from "@/features/theme/public/scheme";
@@ -102,6 +103,7 @@ export const defaultCommands = (
   workspaceAccess: WorkspaceAccess,
   runtimeAccess: RuntimeAccess,
   directoryAccess: WorkingDirectoryAccess,
+  projectsAccess: ProjectsAccess,
   navigation: Navigator,
   themeAccess: ThemeAccess,
 ) =>
@@ -115,13 +117,12 @@ export const defaultCommands = (
           toggleWorkspaceDock(workspaceAccess, origin instanceof HTMLElement ? origin : undefined);
         },
         toggleTheme: () => toggleThemeScheme(themeAccess),
-        newChat: createNewSession.bind(
-          null,
-          agentAccess,
-          composerAccess,
-          runtimeAccess,
-          directoryAccess,
-        ),
+        newChat: () => {
+          const projectId =
+            navigation.get().view === PROJECT_HOME_VIEW ? projectsAccess.home.current() : undefined;
+          workspaceAccess.navigation.closeCompactSidebar();
+          createNewSession(agentAccess, composerAccess, runtimeAccess, directoryAccess, projectId);
+        },
         closeFocused: closeFocusedSurface.bind(null, agentAccess, workspaceAccess),
         historyBack: () => navigation.back(),
         historyForward: () => navigation.forward(),

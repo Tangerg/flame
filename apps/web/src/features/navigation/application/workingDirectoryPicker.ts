@@ -1,3 +1,7 @@
+type DirectoryTarget =
+  | { kind: "create"; projectId?: string }
+  | { kind: "relocate"; projectId?: string; sessionId: string; revision: number };
+
 export interface DirectorySelection {
   readonly owner: object;
   readonly endpoint: string;
@@ -5,13 +9,12 @@ export interface DirectorySelection {
   readonly path: string;
   readonly busy: boolean;
   readonly error: { kind: "path" | "request"; message: string } | null;
-  // The Project the created Session joins, captured when the picker opened.
-  readonly projectId?: string;
+  readonly target: DirectoryTarget;
 }
 export type DirectorySelectionUpdate = Partial<Pick<DirectorySelection, "path" | "busy" | "error">>;
 
 export interface WorkingDirectoryAccess {
-  open(projectId?: string): void;
+  open(target?: DirectoryTarget): void;
   browse(expectedOwner: object): Promise<void>;
   useSelection(): DirectorySelection | null;
   selection(): DirectorySelection | null;

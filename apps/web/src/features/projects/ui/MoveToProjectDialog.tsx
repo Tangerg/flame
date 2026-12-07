@@ -50,6 +50,7 @@ export function MoveToProjectDialog({
       description={t("projects.move.description")}
       initialFocus={current}
       finalFocus={finalFocus}
+      dismissible={!busy}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

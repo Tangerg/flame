@@ -21,7 +21,6 @@ import {
   useProjects,
   useProjectsAccess,
   useShownProjectHome,
-  useStartProjectSession,
 } from "@/features/projects/public/projects";
 import { definePlugin } from "@/extensions/definePlugin";
 import { space } from "@flame/ui/tokens.stylex";
@@ -41,7 +40,6 @@ function ProjectGroupNode({
   activeSessionId: string;
 }) {
   const access = useProjectsAccess();
-  const startSession = useStartProjectSession();
   const [open, setOpen] = useSessionGroupDisclosure(group.sessions, activeSessionId);
   const sessionsId = useId();
   return (
@@ -56,7 +54,7 @@ function ProjectGroupNode({
         running={workGroupHasRunning(group)}
         onOpen={() => access.openHome(group.project.id)}
         onToggle={() => setOpen((value) => !value)}
-        onNewSession={() => startSession(group.project.id)}
+        onNewSession={() => actions.createSession(group.project.id)}
         canCreateSession={actions.canCreateSession}
       />
       <div id={sessionsId} hidden={!open}>

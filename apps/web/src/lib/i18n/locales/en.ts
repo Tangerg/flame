@@ -829,6 +829,7 @@ export const en = {
   "session.directory.title": "Choose folder",
   "session.directory.path": "Folder path",
   "session.directory.create": "Create session",
+  "session.directory.use": "Use folder",
   "session.directory.browse": "Browse this computer…",
   "session.error.chooseWorkingDirectory":
     "Couldn’t open the folder chooser. Enter the directory instead.",

@@ -765,6 +765,7 @@
   "session.directory.title": "选择文件夹",
   "session.directory.path": "文件夹路径",
   "session.directory.create": "创建会话",
+  "session.directory.use": "使用此文件夹",
   "session.directory.browse": "浏览此电脑…",
   "session.error.chooseWorkingDirectory": "无法打开文件夹选择器，请直接输入目录。",
   "session.error.delete": "无法删除会话。",

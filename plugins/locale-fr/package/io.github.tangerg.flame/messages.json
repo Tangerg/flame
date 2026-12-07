@@ -793,6 +793,7 @@
   "session.directory.title": "Choisir un dossier",
   "session.directory.path": "Chemin du dossier",
   "session.directory.create": "Créer la session",
+  "session.directory.use": "Utiliser ce dossier",
   "session.directory.browse": "Parcourir cet ordinateur…",
   "session.error.chooseWorkingDirectory": "Impossible d’ouvrir le sélecteur de dossiers. Saisissez plutôt le répertoire.",
   "session.error.delete": "Impossible de supprimer la session.",
