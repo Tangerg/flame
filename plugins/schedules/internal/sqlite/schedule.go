@@ -104,10 +104,9 @@ func (s *ScheduleStore) Due(ctx context.Context, now time.Time, limit int) ([]sc
 	return s.query(ctx, "list due schedules",
 		`SELECT `+scheduleColumns+`
 		 FROM schedules
-		 WHERE next_run_at IS NOT NULL AND next_run_at <= ?
-		   AND NOT EXISTS (SELECT 1 FROM schedule_firings WHERE schedule_id = schedules.id AND state = ?)
-		 ORDER BY next_run_at, id
-		 LIMIT ?`, now.UnixMilli(), firingPending, limit)
+		 WHERE next_run_at <= ?
+		   AND NOT EXISTS (SELECT 1 FROM schedule_firings WHERE schedule_id = schedules.id AND `+pendingFiring+`)
+		 ORDER BY `+dueOrder+` LIMIT ?`, now.UnixMilli(), limit)
 }
 
 func (s *ScheduleStore) Claim(ctx context.Context, claim schedule.Claim) (claimed bool, err error) {
@@ -128,10 +127,10 @@ func (s *ScheduleStore) Claim(ctx context.Context, claim schedule.Claim) (claime
 				 WHERE id = ? AND revision = ? AND next_run_at = ?
 				   AND NOT EXISTS (
 						SELECT 1 FROM schedule_firings
-						 WHERE schedule_id = schedules.id AND state = ?
+						 WHERE schedule_id = schedules.id AND `+pendingFiring+`
 				   )`,
 			state.NextRunAt().UnixMilli(), state.Revision(), state.ID(), expectedRevision,
-			snapshot.DueAt.UnixMilli(), firingPending)
+			snapshot.DueAt.UnixMilli())
 		if execContextErr != nil {
 			return fmt.Errorf("sqlite: claim schedule occurrence: %w", execContextErr)
 		}
@@ -166,13 +165,13 @@ func (s *ScheduleStore) Pending(ctx context.Context, after schedule.OccurrenceKe
 		if limit <= 0 {
 			return errors.New("sqlite: schedule pending limit must be positive")
 		}
-		query := `SELECT ` + occurrenceColumns + ` FROM schedule_firings WHERE state = ?`
-		args := []any{firingPending}
+		query := `SELECT ` + occurrenceColumns + ` FROM schedule_firings WHERE ` + pendingFiring
+		var args []any
 		if !after.DueAt().IsZero() {
 			query += ` AND (due_at, schedule_id) > (?, ?)`
 			args = append(args, after.DueAt().UnixMilli(), after.ScheduleID())
 		}
-		query += ` ORDER BY due_at, schedule_id LIMIT ?`
+		query += ` ORDER BY ` + occurrenceOrder + ` LIMIT ?`
 		args = append(args, limit)
 		rows, err := s.db.Executor(ctx).QueryContext(ctx, query, args...)
 		if err != nil {

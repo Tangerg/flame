@@ -36,7 +36,7 @@ func (s *ScheduleStore) PendingManual(ctx context.Context, afterID identity.RunI
 		if limit <= 0 || limit > schedule.MaximumDispatchBatch {
 			return errors.New("schedule: invalid manual dispatch limit")
 		}
-		rows, err := s.db.Executor(ctx).QueryContext(ctx, `SELECT run_id,captured_request_json FROM manual_firings WHERE state=? AND run_id>? ORDER BY run_id LIMIT ?`, firingPending, afterID, limit)
+		rows, err := s.db.Executor(ctx).QueryContext(ctx, `SELECT run_id,captured_request_json FROM manual_firings WHERE `+pendingFiring+` AND run_id>? ORDER BY run_id LIMIT ?`, afterID, limit)
 		if err != nil {
 			return err
 		}

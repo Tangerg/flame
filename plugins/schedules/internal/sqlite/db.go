@@ -16,6 +16,12 @@ const (
 	firingRefused  = "refused"
 )
 
+const (
+	pendingFiring   = "state = '" + firingPending + "'"
+	dueOrder        = "next_run_at, id"
+	occurrenceOrder = "due_at, schedule_id"
+)
+
 const runtimeTargetReference = `runtime_target_id INTEGER NOT NULL DEFAULT 1 REFERENCES runtime_target(id)`
 
 func Open(ctx context.Context, path string) (sqlite.Database, error) {
@@ -40,7 +46,7 @@ func Open(ctx context.Context, path string) (sqlite.Database, error) {
 		)`, firstExactInteger, firstExactInteger, exactint.Maximum),
 		`CREATE INDEX IF NOT EXISTS idx_schedules_catalog ON schedules(` + catalogOrder + `)`,
 		`CREATE INDEX IF NOT EXISTS idx_schedules_due
-			ON schedules(next_run_at)`,
+			ON schedules(` + dueOrder + `) WHERE next_run_at IS NOT NULL`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS schedule_firings (
 			`+runtimeTargetReference+`,
 			schedule_id TEXT    NOT NULL,
@@ -65,10 +71,11 @@ func Open(ctx context.Context, path string) (sqlite.Database, error) {
 		 BEGIN SELECT RAISE(ABORT,'captured invocation is immutable'); END`,
 		`CREATE TRIGGER IF NOT EXISTS immutable_manual_request BEFORE UPDATE OF run_id,captured_request_json ON manual_firings
 		 BEGIN SELECT RAISE(ABORT,'captured request is immutable'); END`,
+		`CREATE INDEX IF NOT EXISTS idx_manual_firings_pending ON manual_firings(run_id) WHERE ` + pendingFiring,
 		`CREATE INDEX IF NOT EXISTS idx_schedule_firings_pending
-			ON schedule_firings(state, due_at, schedule_id)`,
+			ON schedule_firings(` + occurrenceOrder + `) WHERE ` + pendingFiring,
 		// One pending occurrence prevents unavailable Run admission from accumulating a new firing on each cron tick.
-		fmt.Sprintf(`CREATE UNIQUE INDEX IF NOT EXISTS idx_schedule_firings_schedule_pending
-			ON schedule_firings(schedule_id) WHERE state = '%s'`, firingPending),
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_schedule_firings_schedule_pending
+			ON schedule_firings(schedule_id) WHERE ` + pendingFiring,
 	})
 }
