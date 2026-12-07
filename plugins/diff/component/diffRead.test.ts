@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { presentDiff, type Query } from "./diffRead";
+import { presentDiff, worktreeReviewProgress, type Query } from "./diffRead";
 import { parseVisualDiff } from "./visualDiff";
 
 it("copies the selected Git patch in the reader and available text patches in the overview", () => {
@@ -58,4 +58,30 @@ it("copies the selected Git patch in the reader and available text patches in th
   });
   expect(reader("Image.bin").filePatch).toBeUndefined();
   expect(reader("Legacy.txt").filePatch).toBeUndefined();
+
+  const viewed = new Map([
+    ["Notes.txt", { baseline: accepted.diff.baseline, patch: text }],
+    ["Renamed.txt", { baseline: accepted.diff.baseline, patch: rename }],
+  ]);
+  const read = { loading: false, accepted };
+  expect(worktreeReviewProgress(read, viewed)).toEqual({ remaining: 0, total: 2 });
+  const updated = {
+    ...accepted,
+    ...parseVisualDiff({
+      ...accepted.diff,
+      visual: { ...accepted.diff.visual, patch: accepted.diff.visual.patch.replace("+After", "+Other") },
+    }),
+  };
+  expect(worktreeReviewProgress({ loading: false, accepted: updated }, viewed))
+    .toEqual({ remaining: 1, total: 2 });
+  expect(worktreeReviewProgress({ loading: true, accepted }, viewed)).toBeUndefined();
+  expect(worktreeReviewProgress({ ...read, error: { cause: new Error("read failed") } }, viewed))
+    .toBeUndefined();
+  expect(worktreeReviewProgress({
+    loading: false,
+    accepted: {
+      ...accepted,
+      diff: { ...accepted.diff, visual: { ...accepted.diff.visual, truncated: true } },
+    },
+  }, viewed)).toBeUndefined();
 });

@@ -20,7 +20,11 @@ target/focus replacement retires the render instance and joins SDK I/O.
 
 The general entry starts at a changed-file overview with aggregate text counts.
 The changes row in the session summary opens that overview and provides a return
-to the summary. The Workspace diff catalogue entry opens a side preview with an
+to the summary. While visible, it reads the bounded working-tree comparison and
+reports how many previewable files remain in the current Session. A failed or
+truncated read leaves the changes row's file count and line totals available.
+The reader and summary share viewed versions for the admitted release and
+Runtime. The Workspace diff catalogue entry opens a side preview with an
 explicit full-width control. Branch changes remain available when the working
 tree is clean.
 A file-specific entry passes its normalized path to Runtime instead of searching

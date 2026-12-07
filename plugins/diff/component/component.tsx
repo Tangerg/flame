@@ -1,5 +1,5 @@
 import { summarizeWorkingTreeChanges } from "./workingTreeChanges";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Copy, FileDiff } from "@flame/icons/react";
 import {
   defineComponent,
@@ -35,12 +35,12 @@ import {
   type Query,
   type Read,
   type Selection,
-  type ViewedFiles,
   diffWorkspace,
   fileNavigation,
   presentDiff,
   reviewProgress,
   useDiffRead,
+  worktreeReviewProgress,
 } from "./diffRead";
 import { type PendingFocus, useDiffFocusRestoration } from "./diffFocus";
 import {
@@ -56,6 +56,7 @@ import {
 } from "./diffViews";
 import { DiffReview } from "./DiffReview";
 import { reviewSource, type ReviewNote } from "./reviewFeedback";
+import { captureViewedFiles, viewedFilesScope, type ViewedFileStore } from "./viewedFiles";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
@@ -81,11 +82,10 @@ interface DiffBookmark {
 export const WorkspaceDiff = defineComponent((source) => {
   const bookmarks = new Map<string, DiffBookmark>();
   const reviews = new Map<string, readonly ReviewNote[]>();
-  const viewedFiles = new Map<string, ViewedFiles>();
+  const viewedFiles = captureViewedFiles(source);
   source.signal.addEventListener("abort", () => {
     bookmarks.clear();
     reviews.clear();
-    viewedFiles.clear();
   }, { once: true });
 
   return function WorkspaceDiffView({ context, locale }) {
@@ -93,7 +93,7 @@ export const WorkspaceDiff = defineComponent((source) => {
       () => diffWorkspace(context.workspace),
       [context.workspace],
     );
-    const scope = JSON.stringify([context.sessionId, workspace.ref.path]);
+    const scope = viewedFilesScope(context.sessionId, workspace.ref.path);
     return (
       <DiffPane
         key={JSON.stringify([
@@ -127,7 +127,7 @@ function DiffPane({
   workspace: Workspace;
   bookmarks: Map<string, DiffBookmark>;
   reviews: Map<string, readonly ReviewNote[]>;
-  viewedFiles: Map<string, ViewedFiles>;
+  viewedFiles: ViewedFileStore;
   scope: string;
   sourceSignal: AbortSignal;
 }) {
@@ -154,7 +154,7 @@ function DiffPane({
   const [filter, setFilter] = useState(bookmark?.filter ?? "");
   const [layout, setLayout] = useState<DiffLayout>(bookmark?.layout ?? "unified");
   const [notes, setNotes] = useState(() => reviews.get(scope) ?? []);
-  const [viewed, setViewed] = useState<ViewedFiles>(() => viewedFiles.get(scope) ?? {});
+  const viewed = useSyncExternalStore(viewedFiles.subscribe, () => viewedFiles.read(scope));
   const [selection, setSelection] = useState<Selection>(() =>
     bookmark?.selection ??
     (workspace.focusPath
@@ -250,7 +250,7 @@ function DiffPane({
     />
   ) : null;
   const currentRead = !read.loading && !read.error && accepted?.query === query;
-  const viewedInMode = accepted && viewed[accepted.query.mode];
+  const viewedInMode = accepted && viewed?.[accepted.query.mode];
   const progress = useMemo(
     () => context.sessionId && accepted ? reviewProgress(accepted, viewedInMode) : undefined,
     [accepted, context.sessionId, viewedInMode],
@@ -262,18 +262,12 @@ function DiffPane({
       checked={fileState === "viewed"}
       onCheckedChange={(checked) => {
         if (sourceSignal.aborted || componentSignal.aborted) return;
-        const entries = new Map(viewedInMode);
-        if (checked) {
-          entries.set(file.path, { baseline: accepted.diff.baseline, patch: filePatch });
-        } else {
-          entries.delete(file.path);
-        }
-        const next = { ...viewed };
-        if (entries.size) next[accepted.query.mode] = entries;
-        else delete next[accepted.query.mode];
-        if (Object.keys(next).length) viewedFiles.set(scope, next);
-        else viewedFiles.delete(scope);
-        setViewed(next);
+        viewedFiles.update(
+          scope,
+          accepted.query.mode,
+          file.path,
+          checked ? { baseline: accepted.diff.baseline, patch: filePatch } : undefined,
+        );
       }}
     />
   ) : null;
@@ -576,14 +570,28 @@ function DiffPane({
   );
 }
 
-export function WorktreeChanges({
+export const WorktreeChanges = defineComponent((source) => {
+  const viewedFiles = captureViewedFiles(source);
+  return (props) => (
+    <WorktreeChangesRow
+      {...props}
+      input={props.input as WorkspaceChangesActionInput | undefined}
+      viewedFiles={viewedFiles}
+    />
+  );
+});
+
+function WorktreeChangesRow({
   context,
   locale,
   input,
-}: PluginComponentProps<WorkspaceChangesActionInput>) {
+  viewedFiles,
+}: PluginComponentProps<WorkspaceChangesActionInput> & { viewedFiles: ViewedFileStore }) {
   const t = useTranslator(CATALOGS, locale);
+  const visible = useContentVisible();
   const summary = summarizeWorkingTreeChanges(input?.changes);
   if (!input || !summary) return null;
+  const path = context.workspace?.ref.path;
   const counted =
     (summary.added !== undefined && summary.added !== 0) ||
     (summary.removed !== undefined && summary.removed !== 0);
@@ -595,8 +603,57 @@ export function WorktreeChanges({
         input.openView(event.currentTarget);
       }}
     >
-      <RecordSummary icon={FileDiff} title={t("worktree.files", { count: summary.files })} />
+      <RecordSummary
+        icon={FileDiff}
+        title={t("comparison.worktree")}
+        description={
+          visible && path && context.sessionId ? (
+            <WorktreeReviewStatus
+              context={context}
+              path={path}
+              viewedFiles={viewedFiles}
+              t={t}
+              fileCount={summary.files}
+            />
+          ) : t("worktree.files", { count: summary.files })
+        }
+      />
       {counted && <DiffStat added={summary.added} removed={summary.removed} />}
     </RecordButton>
+  );
+}
+
+const worktreeQuery: Query = { mode: "worktree" };
+
+function WorktreeReviewStatus({
+  context,
+  path,
+  viewedFiles,
+  t,
+  fileCount,
+}: {
+  context: PluginComponentProps["context"];
+  path: string;
+  viewedFiles: ViewedFileStore;
+  t: ReturnType<typeof useTranslator>;
+  fileCount: number;
+}) {
+  const workspace = useMemo(() => ({ ref: { path } }), [path]);
+  const scope = viewedFilesScope(context.sessionId, path);
+  const viewed = useSyncExternalStore(viewedFiles.subscribe, () => viewedFiles.read(scope));
+  const { runtime, signal, track } = context;
+  const { read, observationFailed } = useDiffRead({
+    runtime,
+    signal,
+    track,
+    workspace,
+    query: worktreeQuery,
+    visible: true,
+  });
+  const progress = observationFailed ? undefined : worktreeReviewProgress(read, viewed?.worktree);
+  return (
+    <span role="status">
+      {progress ? t("review.remaining", progress) : t("worktree.files", { count: fileCount })}
+    </span>
   );
 }

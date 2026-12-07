@@ -701,9 +701,10 @@ function WorkspaceComponent(props: InstalledComponentProps) {
       </p>
     );
   // A workspace action must remain a return target when opening a new file focus.
+  const changesAction = props.placement === "workspaceChangesAction";
   const key =
-    props.placement === "workspaceChangesAction"
-      ? workspace.ref.path
+    changesAction
+      ? tupleKey(workspace.ref.path, sessionId ?? "")
       : tupleKey(workspace.ref.path, workspace.focus.revision.toString(), workspace.focus.path);
   return (
     <RenderingComponent
@@ -711,7 +712,7 @@ function WorkspaceComponent(props: InstalledComponentProps) {
       {...props}
       workspace={workspace}
       project={active.project}
-      sessionId={props.placement === "workspaceView" ? sessionId ?? undefined : undefined}
+      sessionId={changesAction || props.placement === "workspaceView" ? sessionId ?? undefined : undefined}
       composer={composer}
     />
   );

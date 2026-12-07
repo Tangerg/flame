@@ -65,6 +65,23 @@ export function reviewProgress(
   return { states, remaining };
 }
 
+export function worktreeReviewProgress(
+  read: Read,
+  viewed: ReadonlyMap<string, FileVersion> | undefined,
+) {
+  const accepted = read.accepted;
+  if (
+    read.loading ||
+    read.error ||
+    !accepted ||
+    accepted.query.mode !== "worktree" ||
+    accepted.query.path !== undefined ||
+    accepted.diff.visual.truncated
+  ) return undefined;
+  const { states, remaining } = reviewProgress(accepted, viewed);
+  if (states.size > 0) return { total: states.size, remaining };
+}
+
 // Paths are addressed relative to the workspace root the diff reads.
 export function diffWorkspace(captured: ComponentContext["workspace"]) {
   if (!captured || !captured.focus)
@@ -145,11 +162,11 @@ export function useDiffRead({
   runtime: ComponentContext["runtime"];
   signal: AbortSignal;
   track: ComponentContext["track"];
-  workspace: ReturnType<typeof diffWorkspace>;
+  workspace: Pick<ReturnType<typeof diffWorkspace>, "ref">;
   query: Query;
   visible: boolean;
-  onAccepted(manifest: DiffFile[]): void;
-  onFailed(): void;
+  onAccepted?(manifest: DiffFile[]): void;
+  onFailed?(): void;
 }) {
   const [read, setRead] = useState<Read>({ loading: true });
   const [observationFailed, setObservationFailed] = useState(false);
@@ -173,12 +190,12 @@ export function useDiffRead({
       if (!signal.aborted) {
         const projected = parseVisualDiff(diff);
         const at = new Date().toISOString();
-        callbacks.current.onAccepted(projected.diff.visual.manifest);
+        callbacks.current.onAccepted?.(projected.diff.visual.manifest);
         setRead({ loading: false, accepted: { ...projected, query, at } });
       }
     } catch (error) {
       if (!signal.aborted) {
-        callbacks.current.onFailed();
+        callbacks.current.onFailed?.();
         setRead((previous) => ({
           ...previous,
           loading: false,
