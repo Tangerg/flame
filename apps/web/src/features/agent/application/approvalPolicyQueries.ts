@@ -1,4 +1,5 @@
 import { type ApprovalRuleDecision } from "@/foundation/protocolValues.generated";
+import { type SessionApprovalModeResult } from "@flame/runtime-client/wire";
 
 import { createDataQuery, createParameterizedDataQuery } from "@/extensions/dataQuery";
 import {
@@ -24,9 +25,16 @@ export interface ApprovalRuleSummary {
 
 export const APPROVAL_MODE_KEY = "approval-mode";
 
+export const SESSION_APPROVAL_MODE_KEY = "session-approval-mode";
+
 export const APPROVAL_RULES_KEY = "approval-rules";
 
 export const useApprovalMode = createDataQuery<ApprovalModeResult>(APPROVAL_MODE_KEY);
+
+export const useSessionApprovalMode = createParameterizedDataQuery<
+  string,
+  SessionApprovalModeResult
+>(SESSION_APPROVAL_MODE_KEY);
 
 export const useApprovalRules = createParameterizedDataQuery<
   ApprovalRulesQuery,

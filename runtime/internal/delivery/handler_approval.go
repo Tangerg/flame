@@ -24,6 +24,25 @@ func (s *Handler) GetApprovalMode(ctx context.Context) (*protocol.ApprovalModeRe
 	return approvalModeResult(mode), nil
 }
 
+func (s *Handler) GetSessionApprovalMode(ctx context.Context, in protocol.GetSessionRequest) (*protocol.SessionApprovalModeResult, error) {
+	sessionID, err := sessionParameter(in.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	m, err := s.approvals.SessionMode(ctx, sessionID)
+	if err != nil {
+		return nil, wireSessionErr(err)
+	}
+	if m == approval.ModePlan {
+		return &protocol.SessionApprovalModeResult{Mode: protocol.SessionApprovalModePlan}, nil
+	}
+	mode, ok := presentApprovalMode(m)
+	if !ok {
+		return nil, fmt.Errorf("delivery: %w: %q", approval.ErrInvalidMode, m)
+	}
+	return &protocol.SessionApprovalModeResult{Mode: protocol.SessionApprovalMode(mode)}, nil
+}
+
 func (s *Handler) SetApprovalMode(ctx context.Context, in protocol.SetApprovalModeRequest) (*protocol.ApprovalModeResult, error) {
 	if err := s.setApprovalMode(ctx, in, operation.DirectReply(new(struct{}))); err != nil {
 		return nil, err

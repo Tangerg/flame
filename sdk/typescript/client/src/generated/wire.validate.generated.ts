@@ -398,6 +398,8 @@ export type WireTypeName =
   | "ServerInfo"
   | "Session"
   | "SessionAnnotation"
+  | "SessionApprovalMode"
+  | "SessionApprovalModeResult"
   | "SessionArtifact"
   | "SessionForkPreview"
   | "SessionProjectChange"
@@ -4687,6 +4689,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     source: ref(() => CHECKS.AnnotationSource),
   }, ["commandId", "content", "createdAt", "source"]),
+  SessionApprovalMode: enumOf(["safe", "balanced", "yolo", "plan"]),
+  SessionApprovalModeResult: object({
+    mode: ref(() => CHECKS.SessionApprovalMode),
+  }, ["mode"]),
   SessionArtifact: object({
     items: array(ref(() => CHECKS.ArtifactItem)),
     messages: array(anything()),
@@ -5546,6 +5552,7 @@ const METHOD_PARAMS: Record<WireMethodName, WireCheck> = {
   "hooks.setTrust": ref(() => CHECKS.SetHookTrustRequest),
   "approval.setRule": ref(() => CHECKS.SetApprovalRuleRequest),
   "approval.getMode": object({}, []),
+  "approval.getSessionMode": ref(() => CHECKS.GetSessionRequest),
   "approval.setMode": ref(() => CHECKS.SetApprovalModeRequest),
   "approval.listRules": ref(() => CHECKS.ListApprovalRulesRequest),
   "approval.forgetRule": ref(() => CHECKS.ForgetApprovalRuleRequest),
@@ -5679,6 +5686,7 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "hooks.setTrust": object({}, []),
   "approval.setRule": object({}, []),
   "approval.getMode": ref(() => CHECKS.ApprovalModeResult),
+  "approval.getSessionMode": ref(() => CHECKS.SessionApprovalModeResult),
   "approval.setMode": ref(() => CHECKS.ApprovalModeResult),
   "approval.listRules": ref(() => CHECKS.ListApprovalRulesResult),
   "approval.forgetRule": object({}, []),

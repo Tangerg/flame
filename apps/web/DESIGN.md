@@ -692,7 +692,8 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   existing editor selection. An approval choice resumes the draft after
   Runtime acknowledges the change.
   The approval menu groups tool classes with the same gate and names its
-  Runtime-wide scope. Escape returns to the trigger. The add menu keeps action
+  Runtime-wide scope. It shows the current Session's effective mode, including
+  read-only Plan mode. Escape returns to the trigger. The add menu keeps action
   names on single rows and explains any unavailable action below the list.
   Reference a file begins at the retained editor selection and uses the same
   caret-anchored suggestions as typing `@`. Undo starts with the loaded draft,
@@ -704,9 +705,8 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   running model's capabilities. Each image's view and remove actions name
   that image. In a narrow composer, configuration controls wrap in reading
   order, giving the model name its preferred width first.
-  Reasoning and ordinary approval use one icon target each. Long model names
-  can use multiple lines and high-risk approval stays explicit. The send action
-  stays beside the last configuration row.
+  Reasoning uses an icon target. Long model names and the Runtime approval label
+  can use multiple lines. The send action stays beside the last configuration row.
   Text editing strengthens the composer's neutral edge. Toolbar actions show
   focus on the active control, and file drops have an accent cue. Place the
   tooltips of the leading and trailing actions beside the toolbar to keep

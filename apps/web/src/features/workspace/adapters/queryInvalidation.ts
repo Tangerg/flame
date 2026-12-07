@@ -2,7 +2,11 @@ import { type AgentAccess } from "@/features/agent/public/agent";
 import { queryClient, replaceCachedRead } from "@/lib/queryClient";
 import { invalidateAgentSessions } from "@/features/agent/public/session";
 
-import { APPROVAL_MODE_KEY, APPROVAL_RULES_KEY } from "@/features/agent/public/approvalPolicy";
+import {
+  APPROVAL_MODE_KEY,
+  APPROVAL_RULES_KEY,
+  SESSION_APPROVAL_MODE_KEY,
+} from "@/features/agent/public/approvalPolicy";
 import { MODELS_KEY, PROVIDERS_KEY } from "@/features/providers/public/queries";
 import { PROJECTS_KEY } from "@/features/projects/public/projects";
 import {
@@ -31,6 +35,7 @@ const QUERY_KEYS: Record<
   models: MODELS_KEY,
   projects: PROJECTS_KEY,
   providers: PROVIDERS_KEY,
+  sessionApprovalMode: SESSION_APPROVAL_MODE_KEY,
 };
 
 function invalidateWorkspaceTargets(

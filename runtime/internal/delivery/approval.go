@@ -7,11 +7,12 @@ import (
 )
 
 const (
-	approvalGetMode    Name = "approval.getMode"
-	approvalSetMode    Name = "approval.setMode"
-	ApprovalListRules  Name = "approval.listRules"
-	approvalSetRule    Name = "approval.setRule"
-	approvalForgetRule Name = "approval.forgetRule"
+	approvalGetMode        Name = "approval.getMode"
+	approvalGetSessionMode Name = "approval.getSessionMode"
+	approvalSetMode        Name = "approval.setMode"
+	ApprovalListRules      Name = "approval.listRules"
+	approvalSetRule        Name = "approval.setRule"
+	approvalForgetRule     Name = "approval.forgetRule"
 )
 
 func registerApproval(registry *Registry) {
@@ -28,6 +29,13 @@ func registerApproval(registry *Registry) {
 			GetApprovalMode(context.Context) (*protocol.ApprovalModeResult, error)
 		}, ctx context.Context, _ struct{}) (*protocol.ApprovalModeResult, error) {
 			return service.GetApprovalMode(ctx)
+		})
+
+	registry.query(MethodMeta{Name: approvalGetSessionMode, GoName: "GetSessionApprovalMode", Errors: []string{protocol.ErrSessionNotFound.Error()}},
+		func(service interface {
+			GetSessionApprovalMode(context.Context, protocol.GetSessionRequest) (*protocol.SessionApprovalModeResult, error)
+		}, ctx context.Context, request protocol.GetSessionRequest) (*protocol.SessionApprovalModeResult, error) {
+			return service.GetSessionApprovalMode(ctx, request)
 		})
 
 	registry.command(MethodMeta{Name: approvalSetMode, GoName: "SetApprovalMode"},

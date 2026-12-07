@@ -4,6 +4,7 @@ import { asSessionId, type FlameClient } from "@flame/runtime-client";
 import {
   APPROVAL_MODE_KEY,
   APPROVAL_RULES_KEY,
+  SESSION_APPROVAL_MODE_KEY,
   type ApprovalRulesQuery,
   type ApprovalRuleSummary,
 } from "@/features/agent/application/approvalPolicyQueries";
@@ -42,6 +43,14 @@ export function registerApprovalPolicyDataProviders(
   ctx.add(DATA_PROVIDER, {
     key: APPROVAL_MODE_KEY,
     fetcher: (_params, signal) => runtimeClient().approval.getMode(signal),
+  });
+  ctx.add(DATA_PROVIDER, {
+    key: SESSION_APPROVAL_MODE_KEY,
+    fetcher: (params, signal) =>
+      runtimeClient().approval.getSessionMode(
+        asSessionId(requiredParams<string>(SESSION_APPROVAL_MODE_KEY, params)),
+        signal,
+      ),
   });
   ctx.add(DATA_PROVIDER, {
     key: APPROVAL_RULES_KEY,

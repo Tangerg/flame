@@ -18,10 +18,11 @@ import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDeliv
 import {
   APPROVAL_MODE_LABEL_KEY,
   describeApprovalMode,
+  useApprovalMode,
+  useSessionApprovalMode,
+  type ApprovalMode,
 } from "@/features/agent/public/approvalPolicy";
-
-import { useApprovalMode } from "@/features/agent/public/approvalPolicy";
-import { type ApprovalMode } from "@/features/agent/public/approvalPolicy";
+import { useActiveSessionId } from "@/features/agent/public/session";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { useLocale, useT } from "@/lib/i18n/index";
@@ -70,6 +71,10 @@ const styles = stylex.create({
     marginTop: space.s1,
     maxWidth: "36ch",
     fontWeight: weight.regular,
+  },
+  sessionMode: {
+    display: "block",
+    marginTop: space.s1_5,
   },
 });
 
@@ -226,14 +231,29 @@ function ApprovalModePill() {
   const popup = useComposerChoicePopup();
   const titleId = useId();
   const scopeId = useId();
+  const sessionModeId = useId();
+  const sessionId = useActiveSessionId();
   const { data: approval, isError } = useApprovalMode();
+  const sessionApproval = useSessionApprovalMode(sessionId || undefined);
   if (isError || approval === undefined) return null;
   const { mode, modes } = approval;
+  const sessionMode = sessionApproval.isSuccess ? sessionApproval.data.mode : undefined;
+  const sessionModeLabel =
+    sessionMode === undefined
+      ? t(sessionApproval.isError ? "approvals.mode.unavailable" : "common.loading")
+      : t(sessionMode === "plan" ? "approvals.mode.plan" : APPROVAL_MODE_LABEL_KEY[sessionMode]);
   const full = mode === "yolo";
   const onSelect = async (next: ApprovalMode) => {
     const resumeDraft = popup.captureDraftResume();
     try {
-      if (next !== mode) await agentAccess.setApprovalMode(next);
+      if (next !== mode) {
+        const result = await agentAccess.setApprovalMode(next);
+        messages.notify(
+          "info",
+          t("approvals.mode.changed", { mode: t(APPROVAL_MODE_LABEL_KEY[result.mode]) }),
+          { description: t("approvals.mode.scope"), source: "approvals" },
+        );
+      }
       resumeDraft();
     } catch (err) {
       messages.notify("error", rpcErrorText(err) ?? t("approvals.error.mode"));
@@ -251,8 +271,7 @@ function ApprovalModePill() {
             tone={full ? "warning" : undefined}
             leading={<Icon name={MODE_ICON[mode]} size="composer" full />}
             label={t("composer.approvalDefault", { mode: t(APPROVAL_MODE_LABEL_KEY[mode]) })}
-            labelVisibility={full ? "always" : "wide"}
-            shrink={full ? "gives" : undefined}
+            shrink="gives"
           />
         }
       />
@@ -263,13 +282,18 @@ function ApprovalModePill() {
         align="start"
         sideOffset={8}
         aria-labelledby={titleId}
-        aria-describedby={scopeId}
+        aria-describedby={sessionId ? `${scopeId} ${sessionModeId}` : scopeId}
       >
         <div {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
           <span id={titleId}>{t("approvals.mode")}</span>
           <span id={scopeId} {...stylex.props(toolbarStyles.optionDetail, styles.scope)}>
             {t("approvals.mode.scope")}
           </span>
+          {sessionId && (
+            <span id={sessionModeId} role="status" {...stylex.props(styles.sessionMode)}>
+              {t("approvals.mode.currentSession", { mode: sessionModeLabel })}
+            </span>
+          )}
         </div>
         <DropdownMenu.RadioGroup
           value={mode}

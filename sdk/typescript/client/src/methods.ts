@@ -51,6 +51,7 @@ import type {
   ModelEndpointInvocation,
   ApprovalMode,
   ApprovalModeResult,
+  SessionApprovalModeResult,
   CancelRunResponse,
   InputBlock,
   MCPServerCandidate,
@@ -493,6 +494,10 @@ export interface Methods {
   };
   approval: {
     getMode: (signal?: AbortSignal) => Promise<ApprovalModeResult>;
+    getSessionMode: (
+      sessionId: SessionId,
+      signal?: AbortSignal,
+    ) => Promise<SessionApprovalModeResult>;
     setMode: (mode: ApprovalMode) => MutationPromise<ApprovalModeResult>;
     listRules: (sessionId?: SessionId, signal?: AbortSignal) => Promise<ListApprovalRulesResult>;
     setRule: (params: SetApprovalRuleRequest) => MutationPromise<void>;
@@ -774,6 +779,8 @@ export function createMethods(
     },
     approval: {
       getMode: (signal) => call("approval.getMode", {}, { signal }),
+      getSessionMode: (sessionId, signal) =>
+        call("approval.getSessionMode", { sessionId }, { signal }),
       setMode: (mode) => call("approval.setMode", { mode }),
       listRules: (sessionId, signal) => call("approval.listRules", { sessionId }, { signal }),
       setRule: (params) => call("approval.setRule", params),

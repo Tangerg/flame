@@ -2333,6 +2333,12 @@ export interface SessionAnnotation {
   source: AnnotationSource;
 }
 
+export type SessionApprovalMode = "safe" | "balanced" | "yolo" | "plan";
+
+export interface SessionApprovalModeResult {
+  mode: SessionApprovalMode;
+}
+
 export interface SessionArtifact {
   items: ArtifactItem[];
   messages: unknown[];
@@ -2968,6 +2974,7 @@ export const WIRE_ENUMS = {
   SafetyClass: ["safe", "write", "exec", "network"],
   ScriptCallStatus: ["succeeded", "failed", "rejected", "unconfirmed", "notDispatched"],
   ScriptStatus: ["completed", "failed", "timedOut", "callLimitExceeded", "outputLimitExceeded", "resultLimitExceeded", "canceled"],
+  SessionApprovalMode: ["safe", "balanced", "yolo", "plan"],
   SessionProjectChangeType: ["set", "clear"],
   SessionStatus: ["running", "waiting", "idle"],
   SkillLifecycle: ["active", "archived"],

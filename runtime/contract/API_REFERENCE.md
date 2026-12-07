@@ -5,7 +5,7 @@
 > method the Runtime does not serve. The adjacent JSON artifacts are the
 > machine-readable contract; this file is its mechanical human-readable index.
 
-Protocol `2026-12-06.1` · 123 methods
+Protocol `2026-12-06.1` · 124 methods
 
 ## Methods
 
@@ -112,6 +112,7 @@ Protocol `2026-12-06.1` · 123 methods
 | `hooks.setTrust` | command | unary | replayResponse | none | none | — | — | `workspace_unavailable` |
 | `approval.setRule` | command | unary | replayResponse | none | none | — | — | `session_not_found` |
 | `approval.getMode` | query | unary | none | none | none | — | — | — |
+| `approval.getSessionMode` | query | unary | none | none | none | — | — | `session_not_found` |
 | `approval.setMode` | command | unary | replayResponse | none | none | — | — | — |
 | `approval.listRules` | query | unary | none | none | none | — | — | `session_not_found` |
 | `approval.forgetRule` | command | unary | replayResponse | none | none | — | — | — |

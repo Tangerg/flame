@@ -11,6 +11,7 @@ export type WorkspaceInvalidationTarget =
   | "models"
   | "projects"
   | "providers"
+  | "sessionApprovalMode"
   | "sessionUsage"
   | "sessions";
 
@@ -125,7 +126,7 @@ const TOPIC_INVALIDATIONS = {
   "plan.changed": ["agentSessionProjection"],
   "hooks.changed": [],
   "models.changed": ["providers", "models"],
-  "approvals.changed": ["approvalMode", "approvalRules"],
+  "approvals.changed": ["approvalMode", "sessionApprovalMode", "approvalRules"],
   "plugins.dataChanged": [],
   "projects.changed": ["projects"],
   "taskWorktrees.changed": [],

@@ -136,6 +136,7 @@ import type {
   RuntimeSubscribeResponse,
   SelectPluginProviderRequest,
   Session,
+  SessionApprovalModeResult,
   SessionForkPreview,
   SessionShellOutput,
   SessionShellRequest,
@@ -306,6 +307,7 @@ const METHOD_NAMES = [
   "hooks.setTrust",
   "approval.setRule",
   "approval.getMode",
+  "approval.getSessionMode",
   "approval.setMode",
   "approval.listRules",
   "approval.forgetRule",
@@ -434,6 +436,7 @@ const VALUE_METHOD_NAMES = [
   "plugins.setEnablement",
   "hooks.list",
   "approval.getMode",
+  "approval.getSessionMode",
   "approval.setMode",
   "approval.listRules",
   "goals.start",
@@ -1184,6 +1187,13 @@ export const WIRE_METHOD_POLICY = {
     replayCursor: "none",
     pagination: "none",
   },
+  "approval.getSessionMode": {
+    operation: "query",
+    response: "unary",
+    idempotency: "none",
+    replayCursor: "none",
+    pagination: "none",
+  },
   "approval.setMode": {
     operation: "command",
     response: "unary",
@@ -1763,6 +1773,7 @@ export interface WireShapes {
   "hooks.setTrust": { params: SetHookTrustRequest };
   "approval.setRule": { params: SetApprovalRuleRequest };
   "approval.getMode": { params: Record<string, never>; result: ApprovalModeResult };
+  "approval.getSessionMode": { params: GetSessionRequest; result: SessionApprovalModeResult };
   "approval.setMode": { params: SetApprovalModeRequest; result: ApprovalModeResult };
   "approval.listRules": { params: ListApprovalRulesRequest; result: ListApprovalRulesResult };
   "approval.forgetRule": { params: ForgetApprovalRuleRequest };

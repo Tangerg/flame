@@ -20,6 +20,7 @@ func NewRuntimePolicy(
 	modeStore modeStore,
 	sessions SessionLookup,
 	authorities sourceAuthorities,
+	readSnapshot func(context.Context, func(context.Context) error) error,
 	invalidations invalidation.Publish,
 ) (*RuntimePolicy, error) {
 	if !initialDefault.ValidDefault() {
@@ -29,7 +30,7 @@ func NewRuntimePolicy(
 		name  string
 		value any
 	}{
-		{"source authorities", authorities}, {"rule store", store}, {"session mode store", modeStore}, {"session lookup", sessions}, {"invalidations", invalidations},
+		{"source authorities", authorities}, {"rule store", store}, {"session mode store", modeStore}, {"session lookup", sessions}, {"snapshot read", readSnapshot}, {"invalidations", invalidations},
 	} {
 		if lo.IsNil(required.value) {
 			return nil, fmt.Errorf("approvals: %s is required", required.name)
@@ -37,7 +38,7 @@ func NewRuntimePolicy(
 	}
 	return &RuntimePolicy{
 		initialDefault: initialDefault, authorities: authorities, store: store,
-		modeStore: modeStore, sessions: sessions, invalidations: invalidations,
+		modeStore: modeStore, sessions: sessions, readSnapshot: readSnapshot, invalidations: invalidations,
 	}, nil
 }
 
@@ -55,6 +56,7 @@ type RuntimePolicy struct {
 	modeStore      modeStore
 	store          RuleStore
 	sessions       SessionLookup
+	readSnapshot   func(context.Context, func(context.Context) error) error
 	invalidations  invalidation.Publish
 }
 
@@ -94,11 +96,28 @@ func (r *RuntimePolicy) Mode(ctx context.Context, sessionID identity.SessionID) 
 	return r.DefaultMode(ctx)
 }
 
+func (r *RuntimePolicy) SessionMode(ctx context.Context, sessionID identity.SessionID) (approval.Mode, error) {
+	var mode approval.Mode
+	err := r.readSnapshot(ctx, func(ctx context.Context) error {
+		if _, err := r.sessions.Get(ctx, sessionID); err != nil {
+			return err
+		}
+		var err error
+		mode, err = r.Mode(ctx, sessionID)
+		return err
+	})
+	return mode, err
+}
+
 func (r *RuntimePolicy) EnterPlanMode(ctx context.Context, sessionID identity.SessionID) (changed bool, err error) {
 	if parseErr := sessionID.Validate(); parseErr != nil {
 		return false, fmt.Errorf("%w: %w", approval.ErrInvalidSessionMode, parseErr)
 	}
-	return r.modeStore.StartPlanMode(ctx, sessionID)
+	changed, err = r.modeStore.StartPlanMode(ctx, sessionID)
+	if err == nil && changed {
+		r.invalidations.Notify(invalidation.Notice{Resource: invalidation.Approvals})
+	}
+	return changed, err
 }
 
 func (r *RuntimePolicy) ExitPlanMode(ctx context.Context, sessionID identity.SessionID, revision uint64) (restored approval.Mode, changed bool, err error) {
@@ -108,6 +127,9 @@ func (r *RuntimePolicy) ExitPlanMode(ctx context.Context, sessionID identity.Ses
 	changed, err = r.modeStore.EndPlanMode(ctx, sessionID, revision)
 	if err != nil {
 		return "", false, err
+	}
+	if changed {
+		r.invalidations.Notify(invalidation.Notice{Resource: invalidation.Approvals})
 	}
 	restored, err = r.Mode(ctx, sessionID)
 	return restored, changed, err

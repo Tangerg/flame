@@ -1,8 +1,10 @@
 export {
   APPROVAL_MODE_KEY,
   APPROVAL_RULES_KEY,
+  SESSION_APPROVAL_MODE_KEY,
   useApprovalMode,
   useApprovalRules,
+  useSessionApprovalMode,
 } from "@/features/agent/application/approvalPolicyQueries";
 export type { ApprovalMode, ApprovalModeResult } from "@/features/agent/domain/hitl";
 export {

@@ -58,6 +58,7 @@ func buildPolicyComposition(ctx context.Context, cfg assemblyConfig, lifetime *r
 		cfg.stores.ApprovalModes,
 		cfg.stores.Sessions,
 		toolset.NewAuthorities(registry.Definition),
+		cfg.stores.ReadSnapshot,
 		invalidations.publish,
 	)
 	if err != nil {

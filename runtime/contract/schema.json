@@ -12977,6 +12977,26 @@
         "source"
       ]
     },
+    "SessionApprovalMode": {
+      "type": "string",
+      "enum": [
+        "safe",
+        "balanced",
+        "yolo",
+        "plan"
+      ]
+    },
+    "SessionApprovalModeResult": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/SessionApprovalMode"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
     "SessionArtifact": {
       "type": "object",
       "properties": {

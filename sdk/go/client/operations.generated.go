@@ -310,6 +310,9 @@ func (r *Client) SetApprovalRule(ctx context.Context, request protocol.SetApprov
 func (r *Client) GetApprovalMode(ctx context.Context, options protocol.CallOptions) (*protocol.ApprovalModeResult, error) {
 	return r.invoke[struct{}, *protocol.ApprovalModeResult](ctx, "approval.getMode", struct{}{}, options.Metadata())
 }
+func (r *Client) GetSessionApprovalMode(ctx context.Context, request protocol.GetSessionRequest, options protocol.CallOptions) (*protocol.SessionApprovalModeResult, error) {
+	return r.invoke[protocol.GetSessionRequest, *protocol.SessionApprovalModeResult](ctx, "approval.getSessionMode", request, options.Metadata())
+}
 func (r *Client) SetApprovalMode(ctx context.Context, request protocol.SetApprovalModeRequest, options protocol.CommandOptions) (*protocol.ApprovalModeResult, error) {
 	return r.invoke[protocol.SetApprovalModeRequest, *protocol.ApprovalModeResult](ctx, "approval.setMode", request, options.Metadata())
 }

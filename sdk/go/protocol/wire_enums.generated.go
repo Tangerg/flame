@@ -558,6 +558,15 @@ func (SafetyClass) wireEnumValues() []string {
 	}
 }
 
+func (SessionApprovalMode) wireEnumValues() []string {
+	return []string{
+		string(SessionApprovalModeSafe),
+		string(SessionApprovalModeBalanced),
+		string(SessionApprovalModeYolo),
+		string(SessionApprovalModePlan),
+	}
+}
+
 func (SessionProjectChangeType) wireEnumValues() []string {
 	return []string{
 		string(SessionProjectSet),

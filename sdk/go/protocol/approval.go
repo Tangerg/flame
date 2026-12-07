@@ -75,6 +75,20 @@ type ApprovalModeResult struct {
 	Modes []ApprovalModePolicy `json:"modes"`
 }
 
+//flame:enum
+type SessionApprovalMode string
+
+const (
+	SessionApprovalModeSafe                         = SessionApprovalMode(ApprovalModeSafe)
+	SessionApprovalModeBalanced                     = SessionApprovalMode(ApprovalModeBalanced)
+	SessionApprovalModeYolo                         = SessionApprovalMode(ApprovalModeYolo)
+	SessionApprovalModePlan     SessionApprovalMode = "plan"
+)
+
+type SessionApprovalModeResult struct {
+	Mode SessionApprovalMode `json:"mode"`
+}
+
 type SetApprovalRuleRequest struct {
 	SessionID string               `json:"sessionId,omitempty"`
 	Scope     ApprovalRuleScope    `json:"scope"`

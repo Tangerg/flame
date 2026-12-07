@@ -3,6 +3,7 @@ import { type ApprovalRuleSummary } from "@/features/agent/application/approvalP
 import {
   APPROVAL_MODE_KEY,
   APPROVAL_RULES_KEY,
+  SESSION_APPROVAL_MODE_KEY,
 } from "@/features/agent/application/approvalPolicyQueries";
 import { type ApprovalMode, type ApprovalModeResult } from "@/features/agent/domain/hitl";
 import { replaceCachedRead } from "@/lib/queryClient";
@@ -20,7 +21,10 @@ export function setApprovalMode(
     try {
       return await owner.settle(runtime.setApprovalMode(mode));
     } finally {
-      await refreshPolicy(owner, APPROVAL_MODE_KEY);
+      await Promise.all([
+        refreshPolicy(owner, APPROVAL_MODE_KEY),
+        refreshPolicy(owner, SESSION_APPROVAL_MODE_KEY),
+      ]);
     }
   });
 }

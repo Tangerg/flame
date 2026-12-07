@@ -108,6 +108,7 @@ var methodMetadata = map[string]methodMeta{
 	"hooks.setTrust":                   {Name: "hooks.setTrust", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
 	"approval.setRule":                 {Name: "approval.setRule", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
 	"approval.getMode":                 {Name: "approval.getMode", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ApprovalModeResult](), Event: nil, ResultNullable: false},
+	"approval.getSessionMode":          {Name: "approval.getSessionMode", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.SessionApprovalModeResult](), Event: nil, ResultNullable: false},
 	"approval.setMode":                 {Name: "approval.setMode", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[*protocol.ApprovalModeResult](), Event: nil, ResultNullable: false},
 	"approval.listRules":               {Name: "approval.listRules", Kind: unaryMethod, Operation: queryOperation, Result: reflect.TypeFor[*protocol.ListApprovalRulesResult](), Event: nil, ResultNullable: false},
 	"approval.forgetRule":              {Name: "approval.forgetRule", Kind: unaryMethod, Operation: commandOperation, Result: reflect.TypeFor[struct{}](), Event: nil, ResultNullable: false},
