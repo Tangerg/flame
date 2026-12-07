@@ -138,6 +138,7 @@
   "sidebar.action.resize": "Redimensionner la barre latérale",
   "sidebar.action.newSession": "Nouvelle session",
   "sidebar.action.tools": "Outils et plugins",
+  "sidebar.action.resources": "Ressources",
   "sidebar.action.settings": "Paramètres",
   "composer.input.label": "Compositeur de message",
   "composer.persistence.saveFailed": "Les modifications des brouillons ne sont pas enregistrées sur cet appareil. Gardez cette fenêtre ouverte.",

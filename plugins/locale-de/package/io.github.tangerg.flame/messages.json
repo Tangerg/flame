@@ -138,6 +138,7 @@
   "sidebar.action.resize": "Seitenleiste skalieren",
   "sidebar.action.newSession": "Neue Sitzung",
   "sidebar.action.tools": "Tools & Plugins",
+  "sidebar.action.resources": "Ressourcen",
   "sidebar.action.settings": "Einstellungen",
   "composer.input.label": "Nachrichteneditor",
   "composer.persistence.saveFailed": "Die Änderungen an den Entwürfen sind auf diesem Gerät nicht gespeichert. Lass dieses Fenster geöffnet.",

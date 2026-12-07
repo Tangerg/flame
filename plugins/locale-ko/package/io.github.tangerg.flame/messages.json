@@ -138,6 +138,7 @@
   "sidebar.action.resize": "사이드바 크기 조절",
   "sidebar.action.newSession": "새 세션",
   "sidebar.action.tools": "도구 및 플러그인",
+  "sidebar.action.resources": "리소스",
   "sidebar.action.settings": "설정",
   "composer.input.label": "메시지 입력란",
   "composer.persistence.saveFailed": "초안 변경 사항이 이 기기에 저장되지 않았습니다. 이 창을 열어 두세요.",

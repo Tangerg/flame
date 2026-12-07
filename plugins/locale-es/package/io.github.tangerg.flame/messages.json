@@ -138,6 +138,7 @@
   "sidebar.action.resize": "Cambiar el tamaño de la barra lateral",
   "sidebar.action.newSession": "Nueva sesión",
   "sidebar.action.tools": "Herramientas y plugins",
+  "sidebar.action.resources": "Recursos",
   "sidebar.action.settings": "Ajustes",
   "composer.input.label": "Compositor de mensajes",
   "composer.persistence.saveFailed": "Los cambios en los borradores no están guardados en este dispositivo. Mantén esta ventana abierta.",

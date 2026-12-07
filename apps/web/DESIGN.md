@@ -440,6 +440,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   the same interaction.
 - An empty Project or Folder section offers its first action in the heading.
   A populated section uses the compact add button above its rows.
+- Resources lists installed client-scoped workspace views even with no Session
+  selected. Choosing a resource opens the main pane, and the existing Dock keeps
+  its material address. Tools & plugins opens its fixed Settings page.
 - Project and folder names share the text edge of their Session rows. Their
   new-session button shares the trailing action slot and appears on hover or
   keyboard focus. A Project's name opens its home. The chevron in the leading

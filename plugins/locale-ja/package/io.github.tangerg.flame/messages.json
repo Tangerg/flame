@@ -138,6 +138,7 @@
   "sidebar.action.resize": "サイドバーの幅を変更",
   "sidebar.action.newSession": "新規セッション",
   "sidebar.action.tools": "ツールとプラグイン",
+  "sidebar.action.resources": "リソース",
   "sidebar.action.settings": "設定",
   "composer.input.label": "メッセージ入力欄",
   "composer.persistence.saveFailed": "下書きの変更はこのデバイスに保存されていません。このウィンドウを開いたままにしてください。",

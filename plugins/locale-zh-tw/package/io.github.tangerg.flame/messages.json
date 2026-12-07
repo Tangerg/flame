@@ -138,6 +138,7 @@
   "sidebar.action.resize": "調整側欄寬度",
   "sidebar.action.newSession": "新工作階段",
   "sidebar.action.tools": "工具與外掛",
+  "sidebar.action.resources": "資源",
   "sidebar.action.settings": "設定",
   "composer.input.label": "訊息輸入框",
   "composer.persistence.saveFailed": "草稿變更尚未儲存在此裝置上。請保持此視窗開啟。",

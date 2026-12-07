@@ -5,6 +5,7 @@ import {
   type WorkspaceViewDisplayTitle,
   type WorkspaceViewSpec,
   type WorkspaceViewTitle,
+  describeWorkspaceViews,
   workspaceViewTitle,
 } from "@/features/workspace/public/views";
 
@@ -74,26 +75,10 @@ export function useWorkspaceViewTitles(
     if (view) addressable.set(id, view);
   }
   const labelFor = (view: WorkspaceViewTitle) => labelText(workspaceViewTitle(view, locale), t);
-  const compare = (label: string) => label.normalize("NFKC").trim().toLowerCase();
-  const sourcesByLabel = new Map<string, string[]>();
-  for (const view of addressable.values()) {
-    const key = compare(labelFor(view));
-    const sources = sourcesByLabel.get(key) ?? [];
-    sources.push(view.sourceTitle ?? "Flame");
-    sourcesByLabel.set(key, sources);
-  }
+  const describe = describeWorkspaceViews(addressable.values(), labelFor);
   return (id) => {
     const view = registered.get(id) ?? addressable.get(id);
     if (!view) return undefined;
-    const label = labelFor(view);
-    const sources = addressable.has(id) ? sourcesByLabel.get(compare(label)) : undefined;
-    if (sources && sources.length > 1) {
-      const source = view.sourceTitle ?? "Flame";
-      const displaySource = sources.every((name) => name.startsWith("Flame "))
-        ? source.slice("Flame ".length)
-        : source;
-      return { label: `${label} · ${displaySource}`, unqualified: label };
-    }
-    return { label };
+    return addressable.has(id) ? describe(view) : { label: labelFor(view) };
   };
 }

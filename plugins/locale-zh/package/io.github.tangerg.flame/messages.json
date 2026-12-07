@@ -138,6 +138,7 @@
   "sidebar.action.resize": "调整侧栏宽度",
   "sidebar.action.newSession": "新建会话",
   "sidebar.action.tools": "工具与插件",
+  "sidebar.action.resources": "资源",
   "sidebar.action.settings": "设置",
   "composer.input.label": "消息输入框",
   "composer.persistence.saveFailed": "草稿更改未保存在此设备上。请保持此窗口打开。",

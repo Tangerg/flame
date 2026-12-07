@@ -39,6 +39,7 @@ export interface WorkspaceViewSpec {
   };
   fileBrowser?: true;
   projectView?: boolean;
+  resource?: boolean;
   component: ComponentType;
 }
 
@@ -63,6 +64,30 @@ export function workspaceViewTitle(view: WorkspaceViewTitle, locale: string): La
   return view.localizedTitles
     ? { text: presentationTitle(labelText(view.title), view.localizedTitles, locale) }
     : view.title;
+}
+
+export function describeWorkspaceViews(
+  views: Iterable<WorkspaceViewTitle>,
+  labelFor: (view: WorkspaceViewTitle) => string,
+): (view: WorkspaceViewTitle) => WorkspaceViewDisplayTitle {
+  const compare = (label: string) => label.normalize("NFKC").trim().toLowerCase();
+  const sourcesByLabel = new Map<string, string[]>();
+  for (const view of views) {
+    const key = compare(labelFor(view));
+    const sources = sourcesByLabel.get(key) ?? [];
+    sources.push(view.sourceTitle ?? "Flame");
+    sourcesByLabel.set(key, sources);
+  }
+  return (view) => {
+    const label = labelFor(view);
+    const sources = sourcesByLabel.get(compare(label));
+    if (!sources || sources.length < 2) return { label };
+    const source = view.sourceTitle ?? "Flame";
+    const displaySource = sources.every((name) => name.startsWith("Flame "))
+      ? source.slice("Flame ".length)
+      : source;
+    return { label: `${label} · ${displaySource}`, unqualified: label };
+  };
 }
 
 export function useWorkspaceViews(): WorkspaceViewSpec[] {

@@ -146,6 +146,7 @@ export const en = {
   "sidebar.action.resize": "Resize sidebar",
   "sidebar.action.newSession": "New session",
   "sidebar.action.tools": "Tools & plugins",
+  "sidebar.action.resources": "Resources",
   "sidebar.action.settings": "Settings",
   "composer.input.label": "Message composer",
   "composer.persistence.loading": "Loading saved drafts. New edits stay here while loading.",

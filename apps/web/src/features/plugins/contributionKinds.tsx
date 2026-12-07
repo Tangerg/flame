@@ -367,6 +367,7 @@ function contributePlacedComponent(
         : undefined,
       fileBrowser: installedView?.fileBrowser,
       projectView: placement === "projectView",
+      resource: placement === "workspaceView" && entry.scope === "client",
       component: PlacedComponent,
     },
     { key: id },

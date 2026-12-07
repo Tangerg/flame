@@ -180,11 +180,11 @@ export function useInspectionFocus({
     const material = fullPaneViewId !== null ? mainViewRef.current : dockVisible && dockRef.current;
     const openingCatalog = inspection.viewId === WORKSPACE_DOCK_CATALOG;
     const isDockInspection = mainViewId === null && dockViewId === inspection.viewId;
-    const isMainCatalog = openingCatalog && mainViewId === WORKSPACE_DOCK_CATALOG;
+    const isMainInspection = mainViewId === inspection.viewId;
     if (
       delivered.current === inspection ||
       !material ||
-      (!isDockInspection && !isMainCatalog)
+      (!isDockInspection && !isMainInspection)
     )
       return;
     delivered.current = inspection;

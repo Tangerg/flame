@@ -65,8 +65,8 @@ export function createWorkspaceNavigation(
   function rememberDockLocation(location: AppLocation): void {
     const state = useContextDockStore.getState();
     if (!location.dock || state.activeSessionScopeId !== location.session) return;
-    const visibleAddress = location.view === null || location.view === location.dock;
-    state.adoptDockLocation(location.dock, visibleAddress ? addressOf(location) : undefined);
+    // A full-pane view owns the URL target even when it uses the same reader.
+    state.adoptDockLocation(location.dock, location.view === null ? addressOf(location) : undefined);
   }
 
   const stopNavigation = navigation.subscribe((next, previous) => {
@@ -148,7 +148,7 @@ export function createWorkspaceNavigation(
       return;
     }
     const { view, dock } = navigation.get();
-    navigation.go({ view: null, ...(view !== null && view !== dock ? dockAddress(dock) : {}) });
+    navigation.go({ view: null, ...(view !== null ? dockAddress(dock) : {}) });
   }
 
   function resumeChatFromMaterial(showDock: boolean): boolean {
@@ -335,10 +335,12 @@ export function createWorkspaceNavigation(
         state.setFileViewer(fileViewer);
       }
       if (dockViewId) state.adoptDockLocation(dockViewId);
+      const replacesDock = dockViewId !== null || inspection.viewId === WORKSPACE_DOCK_CATALOG;
+      const dock = replacesDock ? dockViewId : navigation.get().dock;
       navigation.go({
         view: mainViewId,
-        ...(dockViewId || inspection.viewId === WORKSPACE_DOCK_CATALOG ? { dock: dockViewId } : {}),
-        ...(viewId ? { target, source: linkSource } : {}),
+        ...(replacesDock ? { dock } : {}),
+        ...(viewId ? { target, source: linkSource } : dockAddress(dock)),
         ...(viewId === "subagents" ? { subagent: subagentRunId } : {}),
       });
       return true;
