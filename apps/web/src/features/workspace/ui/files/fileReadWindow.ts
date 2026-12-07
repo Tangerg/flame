@@ -202,7 +202,7 @@ export function useFileReadWindow(
     setTransitionFor({ intent, change: { page: window } });
   };
   const goToLine = (line: number) => {
-    setTransitionFor({ intent, change: { intent: { path: intent.path, line } } });
+    setTransitionFor({ intent, change: { intent: { ...intent, line } } });
   };
 
   const pagePending = page !== undefined && retainedPending;

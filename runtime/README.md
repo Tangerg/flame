@@ -69,6 +69,8 @@ Workspace file catalog pages order recursive and glob matches by relative path.
 Name queries rank matching regular files and support an empty query for file
 suggestions. A page's coverage counts the entries inspected for that page. The
 cursor resumes from the consumed path, including when that path has been deleted.
+File reads identify the resolved path and SHA-256 of the full source file.
+Line ranges limit the returned text while the version identifies the same read.
 
 The Session read model reports `lastRootOutcome` when its latest root Run has
 settled. The reference includes the Run identity and finish time. The Session

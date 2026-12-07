@@ -8,6 +8,7 @@ import { formatFileRef } from "@/features/agent/public/fileRefs";
 import type { ComposerAccess } from "./composer";
 import { fileContentRows } from "@/lib/highlight/pierreMarkup";
 import { capturedTranscriptSource, transcriptSourceHref } from "@/ui/agent/transcript-source";
+import { capturedFileReference, fileReferenceHref } from "@/features/workspace/public/fileReference";
 
 export const TEXT_SELECTION_ACTION = defineExtensionPoint<TextSelectionAction>({
   id: "flame.composer.textSelectionAction",
@@ -63,6 +64,12 @@ export function captureTextSelection(
       : wholeSourceLineRange(range);
   const path = reader.source.path;
   const reference = lines ? formatFileRef({ path, line: lines[0], column: 0 }, lines[1]) : path;
+  const fileSource = lines && capturedFileReference(reader.host, lines);
+  if (fileSource) {
+    const href = fileReferenceHref(fileSource);
+    composer.addReference = (quote) =>
+      addReference({ ...quote, text: withReferenceSource(quote.text, href) });
+  }
   return { source: { kind: "file", reference }, text, composer };
 }
 

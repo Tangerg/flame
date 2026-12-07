@@ -2,6 +2,7 @@ import { type FileEntryType } from "@/foundation/protocolValues.generated";
 import { type WorkspaceCheckout } from "@flame/runtime-client/wire";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { replaceCachedRead } from "@/lib/queryClient";
+import { type FileVersion } from "@/features/workspace/public/fileReference";
 import {
   createDataQuery,
   createPagedDataQuery,
@@ -69,6 +70,7 @@ export interface WorkspaceFileContent {
   endLine: number;
   totalLines: number;
   truncated?: boolean;
+  version?: FileVersion;
 }
 
 export const WORKSPACE_FOLDERS_KEY = "folders";
@@ -80,6 +82,10 @@ export const WORKSPACE_FILES_CHANGED_KEY = "files-changed";
 export const WORKSPACE_LIST_FILES_KEY = "list-files";
 
 export const WORKSPACE_READ_FILE_KEY = "read-file";
+
+export function refreshWorkspaceFileRead(path: string): Promise<void> {
+  return replaceCachedRead({ queryKey: [WORKSPACE_READ_FILE_KEY, { path }] });
+}
 
 export const useWorkspaceFolders = createDataQuery<WorkspaceFolderSummary[]>(WORKSPACE_FOLDERS_KEY);
 

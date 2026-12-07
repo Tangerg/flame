@@ -405,6 +405,14 @@ export function FilePreview({
     readable && !loading && failure == null && !showRendered
       ? { ...paging, failed: pageError !== undefined }
       : undefined;
+  const quotedVersion = displayedViewer.intent.expectedSha256;
+  const versionNotice = quotedVersion && shown && data && !isFetching && error == null
+    ? !data.version
+      ? t("file.quote.versionUnavailable")
+      : data.version.sha256 !== quotedVersion || data.version.path !== displayedViewer.intent.path
+        ? t("file.quote.versionChanged")
+        : undefined
+    : undefined;
 
   return (
     <WorkspaceViewLayout
@@ -420,6 +428,7 @@ export function FilePreview({
             announcement={
               unsupportedTitle ??
               failureTitle ??
+              versionNotice ??
               statusLabel ??
               (loading || pagePending ? t("common.loading") : undefined)
             }
@@ -440,6 +449,11 @@ export function FilePreview({
             fileActions={fileActions}
             focusTarget={scrollPort}
           />
+          {versionNotice && (
+            <SystemMessage variant="warning" role="group">
+              {versionNotice}
+            </SystemMessage>
+          )}
           <FilePageAction edge="earlier" paging={sourcePaging} />
         </>
       }

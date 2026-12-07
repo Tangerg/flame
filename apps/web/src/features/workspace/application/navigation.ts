@@ -221,7 +221,7 @@ export function openWorkspaceFile(
   line?: number,
   origin?: HTMLElement,
 ): WorkspaceFileIntent {
-  return workspaceAccess.navigation.openFile(path, line, origin);
+  return workspaceAccess.navigation.openFile(path, line, { origin });
 }
 
 export function closeWorkspaceFile(workspaceAccess: WorkspaceAccess): void {

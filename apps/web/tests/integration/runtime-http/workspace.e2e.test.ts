@@ -23,6 +23,7 @@ import {
   updateInstalledMemory,
 } from "./memoryOperations";
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { link, mkdir, readFile, realpath, rename, stat, symlink, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { setInterval as interval } from "node:timers/promises";
@@ -632,6 +633,38 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await expect(fixture.client.workspace({ path: root }).files.read({ path }))
       .resolves.toMatchObject({ content: "arrived\n" });
   }, 30_000);
+
+  it("identifies the file version behind a quoted line window", async () => {
+    const root = join(fixture.root, "file-source-version");
+    await mkdir(root);
+    const file = join(root, "notes.txt");
+    const alias = "reading link.txt";
+    const original = "opening\r\nquoted line\r\noriginal last line\r\n";
+    const updated = "opening\r\nquoted line\r\nupdated last line\r\n";
+    await writeFile(file, original);
+    await symlink("notes.txt", join(root, alias));
+
+    const reader = fixture.client.workspace({ path: root }).files;
+    const originalWindow = await reader.read({ path: alias, startLine: 2, endLine: 2 });
+    expect(originalWindow).toMatchObject({
+      canonicalPath: await realpath(file),
+      sha256: createHash("sha256").update(original).digest("hex"),
+      content: "quoted line",
+      startLine: 2,
+      endLine: 2,
+    });
+    await expect(reader.read({ path: "notes.txt" })).resolves.toMatchObject({
+      canonicalPath: originalWindow.canonicalPath,
+      sha256: originalWindow.sha256,
+    });
+
+    await writeFile(file, updated);
+    await expect(reader.read({ path: alias, startLine: 2, endLine: 2 })).resolves.toMatchObject({
+      canonicalPath: originalWindow.canonicalPath,
+      content: originalWindow.content,
+      sha256: createHash("sha256").update(updated).digest("hex"),
+    });
+  });
 
   it("keeps file-change signals scoped and reconciles them through cold reads", async () => {
     const repositoryRoot = join(fixture.root, "workspace-file-events");

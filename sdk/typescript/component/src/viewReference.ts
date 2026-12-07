@@ -16,6 +16,7 @@ export interface InstalledViewTarget {
 }
 
 const sourcePrefix = "Source: ";
+const maximumSourceLength = 16_384;
 
 export function withReferenceSource(text: string, href: string): string {
   return `${sourcePrefix}${href}\n${text}`;
@@ -26,7 +27,7 @@ export function readReferenceSource(text: string) {
   if (
     !text.startsWith(sourcePrefix) ||
     end === -1 ||
-    end - sourcePrefix.length > installedViewProtocol.maximumLength
+    end - sourcePrefix.length > maximumSourceLength
   )
     return;
   const link = URL.parse(text.slice(sourcePrefix.length, end));

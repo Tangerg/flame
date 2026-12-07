@@ -34,11 +34,13 @@ type ReadFileRequest struct {
 }
 
 type FileContent struct {
-	Content    string `json:"content"`
-	TotalLines int    `json:"totalLines"`
-	Truncated  bool   `json:"truncated,omitzero"`
-	StartLine  int    `json:"startLine,omitzero"`
-	EndLine    int    `json:"endLine,omitzero"`
+	Content       string `json:"content"`
+	TotalLines    int    `json:"totalLines"`
+	Truncated     bool   `json:"truncated,omitzero"`
+	StartLine     int    `json:"startLine,omitzero"`
+	EndLine       int    `json:"endLine,omitzero"`
+	CanonicalPath string `json:"canonicalPath,omitempty"`
+	SHA256        string `json:"sha256,omitempty"`
 }
 
 //flame:enum

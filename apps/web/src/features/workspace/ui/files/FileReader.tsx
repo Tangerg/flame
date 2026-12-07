@@ -26,6 +26,7 @@ import {
   vocab,
 } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
+import { useActiveSessionId } from "@/features/agent/public/session";
 import { useRendererTitle } from "@/features/plugins/public/renderers";
 import { FileView } from "@/features/workspace/ui/files/FileView";
 import { type WorkspaceFileContent } from "@/features/workspace/application/workspaceQueries";
@@ -182,6 +183,8 @@ export function FileReadingBody({
   paging: SourcePaging | undefined;
 }) {
   const titleFor = useRendererTitle();
+  const sessionId = useActiveSessionId();
+  const { version, ...rendererContent } = file;
   const recorded = (
     <FileView
       ref={source}
@@ -189,6 +192,8 @@ export function FileReadingBody({
       sourceScrollRef={sourceScrollRef}
       path={path}
       content={file.content}
+      version={version}
+      sessionId={sessionId}
       startLine={file.startLine}
       endLine={file.endLine}
       targetLine={targetLine}
@@ -207,7 +212,7 @@ export function FileReadingBody({
             label={titleFor(renderer)}
             fallback={recorded}
           >
-            <Renderer cwd={cwd} path={path} {...file} fallback={recorded} />
+            <Renderer cwd={cwd} path={path} {...rendererContent} fallback={recorded} />
           </PluginBoundary>
         </div>
       ) : (

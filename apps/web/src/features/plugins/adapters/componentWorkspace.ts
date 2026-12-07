@@ -43,12 +43,10 @@ export function captureWorkspaceFiles(
     },
     open(path: string, origin: HTMLElement, restoreFocus?: () => boolean) {
       signal.throwIfAborted();
-      workspace.navigation.openFile(
-        path,
-        undefined,
+      workspace.navigation.openFile(path, undefined, {
         origin,
-        restoreFocus && (() => !signal.aborted && restoreFocus()),
-      );
+        restoreOrigin: restoreFocus && (() => !signal.aborted && restoreFocus()),
+      });
     },
     reveal: workspace.local.available()
       ? (path: string) =>

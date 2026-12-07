@@ -93,6 +93,7 @@ func (s *Handler) ReadWorkspaceFile(ctx context.Context, in protocol.ReadFileReq
 	}
 	out := &protocol.FileContent{
 		Content: read.Content, TotalLines: read.TotalLines, Truncated: read.Truncated,
+		CanonicalPath: read.CanonicalPath, SHA256: read.SHA256,
 	}
 	if read.EndLine > read.StartLine {
 		out.StartLine = read.StartLine + 1

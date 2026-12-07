@@ -1290,8 +1290,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   }, ["detail", "field"]),
   FileContent: allOf([
     object({
+      canonicalPath: text(),
       content: text(),
       endLine: allOf([integer(), minimum("1")]),
+      sha256: text(),
       startLine: allOf([integer(), minimum("1")]),
       totalLines: allOf([integer(), minimum("1")]),
       truncated: flag(),

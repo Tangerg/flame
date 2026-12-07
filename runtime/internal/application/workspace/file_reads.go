@@ -113,11 +113,13 @@ type FileReadPlan struct {
 }
 
 type FileReadResult struct {
-	Content    string
-	TotalLines int
-	StartLine  int
-	EndLine    int
-	Truncated  bool
+	Content       string
+	TotalLines    int
+	StartLine     int
+	EndLine       int
+	Truncated     bool
+	CanonicalPath string
+	SHA256        string
 }
 
 type GrepInput struct {

@@ -655,8 +655,10 @@ export interface FieldError {
 }
 
 export interface FileContent {
+  canonicalPath?: string;
   content: string;
   endLine?: number;
+  sha256?: string;
   startLine?: number;
   totalLines: number;
   truncated?: boolean;

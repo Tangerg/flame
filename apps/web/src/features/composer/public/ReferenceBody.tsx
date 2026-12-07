@@ -4,7 +4,7 @@ import {
   readViewSource,
   type InstalledViewTarget,
 } from "@flame/component-sdk/view-reference";
-import { Button, copyText } from "@flame/ui";
+import { Button, Metadata, copyText } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useWorkspace } from "@/features/workspace/public/workspace";
@@ -16,6 +16,13 @@ import {
 } from "@/features/workspace/public/navigation";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { readTranscriptSource, type TranscriptSource } from "@/ui/agent/transcript-source";
+import { readFileReference, type FileReference } from "@/features/workspace/public/fileReference";
+
+const sourceLabel = {
+  file: "reference.openFile",
+  message: "reference.openMessage",
+  tool: "reference.openToolOutput",
+} as const;
 
 const styles = stylex.create({
   actions: {
@@ -32,7 +39,7 @@ function SourceActions({
   text,
   onNavigate,
 }: {
-  source: InstalledViewTarget | TranscriptSource;
+  source: InstalledViewTarget | TranscriptSource | FileReference;
   text: string;
   onNavigate?: (open: () => void) => void;
 }) {
@@ -43,17 +50,19 @@ function SourceActions({
   const expandTool = useSetWorkspaceToolExpanded();
   const { messages } = useNotifications();
   const t = useT();
-  const label = "kind" in source
-    ? t(source.kind === "tool" ? "reference.openToolOutput" : "reference.openMessage")
-    : t("reference.openSource");
+  const label = t("kind" in source ? sourceLabel[source.kind] : "reference.openSource");
 
-  const openTranscript = async (target: TranscriptSource, origin?: HTMLElement) => {
-    if (!setReveal) return;
-    if (agent.getActiveSessionId() !== target.sessionId) {
+  const openSource = async (target: TranscriptSource | FileReference, origin?: HTMLElement) => {
+    if (target.sessionId && agent.getActiveSessionId() !== target.sessionId) {
       const opened = await agent.openExistingAgentSession(target.sessionId, new AbortController().signal);
       if (opened === "missing") messages.notify("info", t("reference.sourceUnavailable"));
       if (opened !== "opened") return;
     }
+    if (target.kind === "file") {
+      navigation.openFile(target.path, target.startLine, { origin, expectedSha256: target.sha256 });
+      return;
+    }
+    if (!setReveal) return;
     if (target.childRunId) openWorkspaceSubagentRun(workspace, target.childRunId, origin);
     else navigation.selectChat("hide-dock");
     if (target.kind === "tool") expandTool(target.itemId, true);
@@ -68,7 +77,7 @@ function SourceActions({
           const origin = onNavigate ? undefined : event.currentTarget;
           const open = () => {
             if ("kind" in source) {
-              void openTranscript(source, origin).catch(() =>
+              void openSource(source, origin).catch(() =>
                 messages.notify("error", t("reference.sourceUnavailable")),
               );
             } else {
@@ -106,14 +115,20 @@ export function ReferenceBody({
   text: string;
   onNavigate?: (open: () => void) => void;
 }) {
+  const t = useT();
   const reference = readReferenceSource(text);
   if (!reference) return text;
-  const source = readTranscriptSource(reference.link) ??
+  const source = readFileReference(reference.link) ?? readTranscriptSource(reference.link) ??
     readViewSource(reference.link, new URL(window.location.href));
   if (!source) return text;
   return (
     <>
       <SourceActions source={source} text={text} onNavigate={onNavigate} />
+      {"kind" in source && source.kind === "file" && (
+        <div>
+          <Metadata>{t("reference.fileVersion", { version: source.sha256.slice(0, 12) })}</Metadata>
+        </div>
+      )}
       {reference.text}
     </>
   );

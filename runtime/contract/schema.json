@@ -2468,12 +2468,18 @@
     "FileContent": {
       "type": "object",
       "properties": {
+        "canonicalPath": {
+          "type": "string"
+        },
         "content": {
           "type": "string"
         },
         "endLine": {
           "type": "integer",
           "minimum": 1
+        },
+        "sha256": {
+          "type": "string"
         },
         "startLine": {
           "type": "integer",

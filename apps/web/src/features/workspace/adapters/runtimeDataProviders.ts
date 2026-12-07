@@ -91,6 +91,9 @@ export function registerWorkspaceDataProviders(
         endLine: r.endLine,
         totalLines: r.totalLines,
         truncated: r.truncated,
+        version: r.canonicalPath && r.sha256
+          ? { path: r.canonicalPath, sha256: r.sha256 }
+          : undefined,
       };
     },
   });

@@ -6,6 +6,13 @@ export interface DockTabPosition {
 export interface WorkspaceFileIntent {
   readonly path: string;
   readonly line: number;
+  readonly expectedSha256?: string;
+}
+
+interface WorkspaceFileOpen {
+  origin?: HTMLElement;
+  restoreOrigin?: () => boolean;
+  expectedSha256?: string;
 }
 
 export type WorkspaceFileMode = "source" | "rendered";
@@ -134,8 +141,7 @@ export interface WorkspaceNavigationPort {
   openFile(
     path: string,
     line?: number,
-    origin?: HTMLElement,
-    restoreOrigin?: () => boolean,
+    options?: WorkspaceFileOpen,
   ): WorkspaceFileIntent;
   updateFileViewer(
     intent: WorkspaceFileIntent,

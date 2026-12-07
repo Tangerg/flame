@@ -36,5 +36,10 @@ reading row, opens a folded tool when needed, and loads earlier pages until the
 source is found. Identical excerpts from different calls retain different
 addresses.
 
-Workspace file quotes still carry the captured text and its line range. Local
-diff lines need a comparison-pinned source.
+Workspace file quotes keep the selected text and line range together with the
+canonical path and SHA-256 returned by the original Runtime read. The digest
+identifies the entire file, including when the reader showed a window of
+lines. Opening the source reads the file in its workspace again and reports
+a different version. The quote continues to carry the original excerpt.
+
+Local diff lines need a comparison-pinned source.

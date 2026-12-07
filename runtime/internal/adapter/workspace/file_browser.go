@@ -3,6 +3,8 @@ package workspace
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -109,7 +111,8 @@ func (FileBrowser) Read(ctx context.Context, root string, input workspaceapp.Fil
 			lines = input.EndLine - input.StartLine + 1
 		}
 	}
-	source := &fileScanInput{reader: file}
+	digest := sha256.New()
+	source := &fileScanInput{reader: io.TeeReader(file, digest)}
 	result, err := scanFileWindow(ctx, source, input, start, lines)
 	err = errors.Join(err, source.readErr, frame.ContextError(ctx))
 	if err != nil {
@@ -124,6 +127,7 @@ func (FileBrowser) Read(ctx context.Context, root string, input workspaceapp.Fil
 	return workspaceapp.FileReadResult{
 		Content: result.Content, TotalLines: result.TotalLines, StartLine: result.Offset,
 		EndLine: result.Offset + result.Lines, Truncated: result.Truncated(),
+		CanonicalPath: resolved, SHA256: hex.EncodeToString(digest.Sum(nil)),
 	}, nil
 }
 

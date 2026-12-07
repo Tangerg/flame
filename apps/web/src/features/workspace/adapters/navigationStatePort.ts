@@ -18,6 +18,7 @@ import { type ContextDockStore } from "@/features/workspace/adapters/contextDock
 import { type AppLocation, type Navigator } from "@/lib/navigation";
 import { type AgentSessions } from "@/features/agent/public/services";
 import { type AgentSessionLifecycle } from "@/features/agent/public/session";
+import { refreshWorkspaceFileRead } from "@/features/workspace/application/workspaceQueries";
 import {
   type WorkspaceNavigationPort,
   type WorkspaceChatPresentation,
@@ -408,13 +409,14 @@ export function createWorkspaceNavigation(
     dock: dockSnapshot,
     setSettingsPane: (pane) => navigation.go({ settings: pane }),
     focusFile: (path) => useContextDockStore.getState().focusFile(path),
-    openFile: (path, line, origin, restoreOrigin) => {
+    openFile: (path, line, { origin, restoreOrigin, expectedSha256 } = {}) => {
       const location = navigation.get();
       const readingBesideTree =
         (location.view ?? location.dock) === "file" &&
         origin?.closest(`[${fileBrowserCompanionAttribute}]`) != null;
       if (!readingBesideTree) inspectFrom("file", origin, restoreOrigin);
-      const intent = { path, line: line ?? 0 };
+      if (expectedSha256) void refreshWorkspaceFileRead(path);
+      const intent = { path, line: line ?? 0, expectedSha256 };
       useContextDockStore.getState().setFileViewer({ intent });
       if (!readingBesideTree) openView("file");
       return intent;
