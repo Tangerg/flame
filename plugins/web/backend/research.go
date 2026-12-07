@@ -85,11 +85,8 @@ func (r *research) fetchPage(ctx context.Context, input web.FetchRequest) (captu
 	if err != nil {
 		return capture.Page{}, err
 	}
-	document, err := capture.NewDocument(capture.Content{URL: prepared.URL, Format: response.Format, Text: response.Content})
+	document, err := r.store.capture(ctx, capture.Content{URL: prepared.URL, Format: response.Format, Text: response.Content})
 	if err != nil {
-		return capture.Page{}, err
-	}
-	if err := r.store.capture(ctx, document); err != nil {
 		return capture.Page{}, err
 	}
 	return document.Page(0, capture.MaxPageRunes)

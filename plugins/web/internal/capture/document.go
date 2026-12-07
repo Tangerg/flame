@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"unicode/utf8"
 
 	"github.com/Tangerg/scope/httpguard"
@@ -31,11 +32,6 @@ type Content struct {
 	Text   string            `json:"text"`
 }
 
-type Snapshot struct {
-	ID string `json:"id"`
-	Content
-}
-
 type Page struct {
 	SnapshotID string            `json:"snapshotId"`
 	URL        string            `json:"url"`
@@ -46,32 +42,71 @@ type Page struct {
 	NextOffset *int64            `json:"nextOffset,omitzero"`
 }
 
-type Document struct{ snapshot Snapshot }
+type Document struct {
+	id         string
+	content    Content
+	totalRunes int64
+	pageStarts []int
+}
 
-func NewDocument(content Content) (Document, error) {
-	if err := ValidateURL(content.URL); err != nil {
-		return Document{}, err
+func indexDocument(id string, content Content) Document {
+	d := Document{id: id, content: content}
+	for pos := range content.Text {
+		if d.totalRunes%MaxPageRunes == 0 {
+			d.pageStarts = append(d.pageStarts, pos)
+		}
+		d.totalRunes++
 	}
-	if !utf8.ValidString(content.Text) || len(content.Text) > MaxDocumentBytes {
-		return Document{}, ErrDocument
+	return d
+}
+
+func (c Content) validate() error {
+	if err := ValidateURL(c.URL); err != nil {
+		return err
 	}
-	if content.Format == "" || content.Format.Validate() != nil {
-		return Document{}, ErrDocument
+	if !utf8.ValidString(c.Text) || len(c.Text) > MaxDocumentBytes || c.Format == "" || c.Format.Validate() != nil {
+		return ErrDocument
+	}
+	return nil
+}
+
+func Encode(content Content) (Document, []byte, error) {
+	if err := content.validate(); err != nil {
+		return Document{}, nil, err
 	}
 	encoded, err := json.Marshal(content, json.Deterministic(true))
 	if err != nil {
-		return Document{}, err
+		return Document{}, nil, err
 	}
-	return Document{snapshot: Snapshot{ID: fmt.Sprintf("%x", sha256.Sum256(encoded)), Content: content}}, nil
+	return indexDocument(documentID(encoded), content), encoded, nil
 }
 
-func Restore(snapshot Snapshot) (Document, error) {
-	document, err := NewDocument(snapshot.Content)
-	if err != nil || snapshot.ID != document.snapshot.ID {
-		return Document{}, errors.Join(ErrDocument, err)
+// Reader retains one immutable decode. Every read still verifies the bytes
+// returned by the archive, including after eviction or an external write.
+type Reader struct {
+	last atomic.Pointer[Document]
+}
+
+func (r *Reader) Open(id string, encoded []byte) (Document, error) {
+	if documentID(encoded) != id {
+		return Document{}, ErrDocument
 	}
+	if last := r.last.Load(); last != nil && last.id == id {
+		return *last, nil
+	}
+	var content Content
+	if err := json.Unmarshal(encoded, &content, json.RejectUnknownMembers(true)); err != nil {
+		return Document{}, err
+	}
+	if err := content.validate(); err != nil {
+		return Document{}, err
+	}
+	document := indexDocument(id, content)
+	r.last.Store(&document)
 	return document, nil
 }
+
+func documentID(encoded []byte) string { return fmt.Sprintf("%x", sha256.Sum256(encoded)) }
 
 const MaxURLBytes = 4096
 
@@ -85,23 +120,34 @@ func ValidateURL(raw string) error {
 	return nil
 }
 
-func (d Document) Snapshot() Snapshot { return d.snapshot }
+func (d Document) ID() string { return d.id }
 
 func (d Document) Page(offset, limit int64) (Page, error) {
-	if d.snapshot.ID == "" {
+	if d.id == "" {
 		return Page{}, ErrDocument
 	}
-	if offset < 0 || limit < 1 || limit > MaxPageRunes {
+	if offset < 0 || offset > d.totalRunes || limit < 1 || limit > MaxPageRunes {
 		return Page{}, ErrRange
 	}
-	runes := []rune(d.snapshot.Text)
-	if offset > int64(len(runes)) {
-		return Page{}, ErrRange
+	end := min(d.totalRunes, offset+limit)
+	page := Page{
+		SnapshotID: d.id, URL: d.content.URL, Format: d.content.Format,
+		Content: d.content.Text[d.byteOffset(offset):d.byteOffset(end)], Offset: offset, TotalRunes: d.totalRunes,
 	}
-	end := min(int64(len(runes)), offset+limit)
-	page := Page{SnapshotID: d.snapshot.ID, URL: d.snapshot.URL, Format: d.snapshot.Format, Content: string(runes[offset:end]), Offset: offset, TotalRunes: int64(len(runes))}
-	if end < page.TotalRunes {
+	if end < d.totalRunes {
 		page.NextOffset = new(end)
 	}
 	return page, nil
+}
+
+func (d Document) byteOffset(at int64) int {
+	if at == d.totalRunes {
+		return len(d.content.Text)
+	}
+	pos := d.pageStarts[at/MaxPageRunes]
+	for range at % MaxPageRunes {
+		_, width := utf8.DecodeRuneInString(d.content.Text[pos:])
+		pos += width
+	}
+	return pos
 }

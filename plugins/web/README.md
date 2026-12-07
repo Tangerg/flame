@@ -29,8 +29,9 @@ version without provider I/O, even when a later fetch observes changed content.
 It is a snapshot reader; it does not run JavaScript or control a graphical browser.
 
 Private `web.db` retains the newest 32 distinct captures within a 64 MiB logical
-JSON-content budget. Repeated identical captures share an ID; insertion order is
-not refreshed by reads. Evicted snapshots return `snapshot_not_found`, never a
+budget for encoded URL, format and text. The SHA-256 snapshot ID is derived
+from those stored bytes and verified on read. Repeated identical captures share
+an ID and retain their original insertion order. Evicted snapshots return `snapshot_not_found`, never a
 silent refetch. Stored IDs bind URL, format and exact content; corrupt records
 refuse instead of being overwritten or substituted. The archive stores neither
 API keys nor a mutable "latest page" pointer.

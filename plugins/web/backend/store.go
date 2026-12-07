@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	json "encoding/json/v2"
 	"errors"
 
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
@@ -12,12 +11,15 @@ import (
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
-type store struct{ db sqlite.Database }
+type store struct {
+	db     sqlite.Database
+	reader capture.Reader
+}
 
 var errStoredSnapshot = errors.New("web: invalid stored snapshot")
 
 func openStore(ctx context.Context, path string) (*store, error) {
-	db, err := sqlite.OpenSchema(ctx, path, []string{`CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, snapshot TEXT NOT NULL CHECK(json_valid(snapshot)))`, pluginstorage.CommandsSchema})
+	db, err := sqlite.OpenSchema(ctx, path, []string{`CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, content TEXT NOT NULL CHECK(json_valid(content)))`, pluginstorage.CommandsSchema})
 	if err != nil {
 		return nil, err
 	}
@@ -25,9 +27,9 @@ func openStore(ctx context.Context, path string) (*store, error) {
 }
 
 func (s *store) read(ctx context.Context, id string) (capture.Document, error) {
-	var raw string
+	var raw []byte
 	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
-		return reader.QueryRowContext(ctx, `SELECT snapshot FROM snapshots WHERE id=?`, id).Scan(&raw)
+		return reader.QueryRowContext(ctx, `SELECT content FROM snapshots WHERE id=?`, id).Scan(&raw)
 	})
 	if errors.Is(err, sql.ErrNoRows) {
 		return capture.Document{}, capture.ErrNotFound
@@ -35,37 +37,49 @@ func (s *store) read(ctx context.Context, id string) (capture.Document, error) {
 	if err != nil {
 		return capture.Document{}, err
 	}
-	var snapshot capture.Snapshot
-	if err := json.Unmarshal([]byte(raw), &snapshot, json.RejectUnknownMembers(true)); err != nil {
-		return capture.Document{}, errors.Join(errStoredSnapshot, err)
-	}
-	document, err := capture.Restore(snapshot)
-	if err != nil || snapshot.ID != id {
+	document, err := s.reader.Open(id, raw)
+	if err != nil {
 		return capture.Document{}, errors.Join(errStoredSnapshot, err)
 	}
 	return document, nil
 }
 
-func (s *store) capture(ctx context.Context, document capture.Document) error {
-	return s.db.RunInTx(ctx, func(ctx context.Context) error {
-		original, err := s.read(ctx, document.Snapshot().ID)
-		if err == nil {
-			if original.Snapshot() != document.Snapshot() {
+func (s *store) capture(ctx context.Context, content capture.Content) (capture.Document, error) {
+	document, encoded, err := capture.Encode(content)
+	if err != nil {
+		return capture.Document{}, err
+	}
+	payload := string(encoded)
+	err = s.db.RunInTx(ctx, func(ctx context.Context) error {
+		conn := s.db.Executor(ctx)
+		result, err := conn.ExecContext(ctx, `INSERT INTO snapshots(id,content) VALUES(?,?) ON CONFLICT(id) DO NOTHING`, document.ID(), payload)
+		if err != nil {
+			return err
+		}
+		inserted, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if inserted == 0 {
+			var matches bool
+			if err := conn.QueryRowContext(ctx, `SELECT content=? FROM snapshots WHERE id=?`, payload, document.ID()).Scan(&matches); err != nil {
+				return err
+			}
+			if !matches {
 				return errStoredSnapshot
 			}
 			return nil
 		}
-		if !errors.Is(err, capture.ErrNotFound) {
-			return err
-		}
-		encoded, err := json.Marshal(document.Snapshot())
-		if err != nil {
-			return err
-		}
-		if _, err := s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO snapshots(id,snapshot) VALUES(?,?)`, document.Snapshot().ID, string(encoded)); err != nil {
-			return err
-		}
-		_, err = s.db.Executor(ctx).ExecContext(ctx, `DELETE FROM snapshots WHERE id IN (SELECT id FROM (SELECT id, row_number() OVER (ORDER BY rowid DESC) AS position, sum(octet_length(snapshot)) OVER (ORDER BY rowid DESC) AS bytes FROM snapshots) WHERE position>? OR bytes>?)`, capture.MaxDocuments, capture.MaxArchiveBytes)
+		_, err = conn.ExecContext(ctx, `DELETE FROM snapshots WHERE id IN (
+			SELECT id FROM (
+				SELECT id, row_number() OVER newest AS position, sum(octet_length(content)) OVER newest AS bytes
+				FROM snapshots WINDOW newest AS (ORDER BY rowid DESC)
+			) WHERE position>? OR bytes>?
+		)`, capture.MaxDocuments, capture.MaxArchiveBytes)
 		return err
 	})
+	if err != nil {
+		return capture.Document{}, err
+	}
+	return document, nil
 }
