@@ -24,7 +24,7 @@ import (
 
 type store interface {
 	scheduling.ManagementStore
-	ListPage(ctx context.Context, projectID, cursor string, limit pagination.RequestedLimit) (pagination.Page[scheduling.CatalogEntry], error)
+	ListPage(ctx context.Context, projectID, cursor string, limit pagination.RequestedLimit) (pagination.Page[schedule.Schedule], error)
 	scheduling.WorkerStore
 	scheduling.ManualQueue
 	scheduling.DispatchStore
@@ -73,7 +73,7 @@ func registerServer(server *sdk.Server, db framesqlite.Database, store store, pa
 			return listSchedules(ctx, store, command.Input)
 		}),
 		registerManagementCommands(backend, db, contracts, coordinator),
-		contracts.RunNow.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ItemInput]) (scheduling.RunReference, error) {
+		contracts.RunNow.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ItemInput]) (schedule.RunReference, error) {
 			return runNow(ctx, db, store, command)
 		}),
 	); err != nil {
@@ -106,12 +106,9 @@ func listSchedules(ctx context.Context, store store, input wire.ListInput) (wire
 	if err != nil {
 		return wire.Page{}, err
 	}
-	rows := make([]wire.CatalogEntry, len(page.Rows))
+	rows := make([]schedule.Snapshot, len(page.Rows))
 	for i, value := range page.Rows {
-		rows[i] = wire.CatalogEntry{
-			CatalogDefinition: wire.CatalogDefinition(value.Definition.Snapshot()),
-			LatestRun:         value.LatestRun,
-		}
+		rows[i] = value.Snapshot()
 	}
 	return wire.Page{Rows: rows, NextCursor: page.NextCursor}, nil
 }
@@ -184,10 +181,10 @@ func (t toolCommands) update(ctx context.Context, _ scheduling.UpdateCommand) (s
 	return value, commandFailure(updateScheduleTool, err)
 }
 
-func (t toolCommands) run(ctx context.Context, _ wire.ItemInput) (scheduling.RunReference, error) {
+func (t toolCommands) run(ctx context.Context, _ wire.ItemInput) (schedule.RunReference, error) {
 	command, err := admittedToolCommand(ctx)
 	if err != nil {
-		return scheduling.RunReference{}, commandFailure(runScheduleTool, err)
+		return schedule.RunReference{}, commandFailure(runScheduleTool, err)
 	}
 	value, err := captureManual(ctx, t.db, t.store, command)
 	return value, commandFailure(runScheduleTool, err)

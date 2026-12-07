@@ -23,7 +23,7 @@ func (s dispatchCommit) AcceptRun(ctx context.Context, request schedule.RunReque
 		if err := s.store.AcceptRun(ctx, request); err != nil {
 			return err
 		}
-		result, err := pluginmcp.EncodeReply(scheduling.NewRunReference(request), nil, nil)
+		result, err := pluginmcp.EncodeReply(schedule.NewRunReference(request), nil, nil)
 		if err != nil {
 			return err
 		}

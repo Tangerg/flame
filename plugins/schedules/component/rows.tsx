@@ -172,8 +172,8 @@ export function ScheduleRow({
             [t("field.reasoning"), reasoningEffort || undefined],
             [
               t("fact.lastFiring"),
-              item.lastRunAt !== undefined
-                ? dateTime.format(new Date(item.lastRunAt))
+              item.latestRun !== undefined
+                ? dateTime.format(new Date(item.latestRun.firedAt))
                 : t("fact.neverFired"),
             ],
             [t("fact.created"), dateTime.format(new Date(item.createdAt))],

@@ -91,13 +91,13 @@ func report(lifetime context.Context, stage string, err error) {
 	}
 }
 
-func resumeCaptured(ctx context.Context, db framesqlite.Database, store store, host remoteRuns, request schedule.RunRequest) (scheduling.RunReference, error) {
+func resumeCaptured(ctx context.Context, db framesqlite.Database, store store, host remoteRuns, request schedule.RunRequest) (schedule.RunReference, error) {
 	invocation, err := pluginmcp.InvocationFromContext(ctx)
 	if err != nil {
-		return scheduling.RunReference{}, err
+		return schedule.RunReference{}, err
 	}
 	if invocation != request.Invocation() {
-		return scheduling.RunReference{}, errors.New("schedules: recovery caller differs from original capture")
+		return schedule.RunReference{}, errors.New("schedules: recovery caller differs from original capture")
 	}
 	if manual, ok := request.(schedule.ManualRun); ok {
 		return resumeManual(ctx, db, store, host, manual)
@@ -109,21 +109,21 @@ func resumeCaptured(ctx context.Context, db framesqlite.Database, store store, h
 	return reference, err
 }
 
-func resumeManual(ctx context.Context, db framesqlite.Database, store store, host remoteRuns, request schedule.ManualRun) (scheduling.RunReference, error) {
+func resumeManual(ctx context.Context, db framesqlite.Database, store store, host remoteRuns, request schedule.ManualRun) (schedule.RunReference, error) {
 	prepared, input, original, err := pluginstorage.ResumeCommand(ctx, db, wire.RunNow, request.CommandID())
 	if err != nil {
-		return scheduling.RunReference{}, err
+		return schedule.RunReference{}, err
 	}
 	var item wire.ItemInput
 	if err := json.Unmarshal(input.Bytes(), &item, json.RejectUnknownMembers(true)); err != nil {
-		return scheduling.RunReference{}, err
+		return schedule.RunReference{}, err
 	}
 	if item.ID != request.ScheduleID() {
-		return scheduling.RunReference{}, errors.New("schedules: original manual input differs from capture")
+		return schedule.RunReference{}, errors.New("schedules: original manual input differs from capture")
 	}
 	if prepared == nil {
-		reference, err := pluginmcp.DecodeReply[scheduling.RunReference](original)
-		if err == nil && reference != scheduling.NewRunReference(request) {
+		reference, err := pluginmcp.DecodeReply[schedule.RunReference](original)
+		if err == nil && reference != schedule.NewRunReference(request) {
 			err = errors.New("schedules: original manual receipt differs from capture")
 		}
 		return reference, err

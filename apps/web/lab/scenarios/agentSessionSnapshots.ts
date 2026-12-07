@@ -451,7 +451,7 @@ const SCHEDULES_CALL = settledTool(
         modelSelection: { provider: "", model: "", reasoningEffort: "" },
         createdAt: "2026-07-01T10:15:21.634Z",
         nextRunAt: "2026-08-01T03:00:00Z",
-        lastRunAt: "2026-07-31T03:00:00Z",
+        latestRun: { sessionId: SESSION_ID, runId: "run_20260731", firedAt: "2026-07-31T03:00:00Z" },
       },
       {
         id: "sch_weekly",
@@ -463,7 +463,7 @@ const SCHEDULES_CALL = settledTool(
         cwd: "",
         modelSelection: { provider: "", model: "", reasoningEffort: "" },
         createdAt: "2026-06-01T09:00:13.217Z",
-        lastRunAt: "2026-07-27T09:00:00Z",
+        latestRun: { sessionId: SESSION_ID, runId: "run_20260727", firedAt: "2026-07-27T09:00:00Z" },
       },
     ],
     nextCursor: "",

@@ -150,13 +150,14 @@ Definition pages are ordered by creation millisecond and schedule ID, both desce
 
 Project Home opens a catalog filtered to that Project. Its continuation is bound
 to the same Project and new definitions there use that Project. The Resources
-entry opens the full catalog. Both catalogs resolve the latest accepted firing
-to its original Session and Run, using the existing cron and manual captures.
+entry opens the full catalog. Both catalogs return the latest firing committed by the Schedule acceptance transaction.
+Its Session, Run and firing time identify the original conversation. A delayed older firing
+retains that link. When firing times coincide, the last committed acceptance owns it.
 The link remains available after closing the catalog or restarting Runtime.
 
-List, update and delete take the same inputs through typed operations and model tools. Omit the cursor on the first page. Both routes accept a limit and an optional projectId. An edit sends only its id, expected revision and changed fields. Omitting model selection on creation uses the Runtime default. The typed operations and model tools return the same definition snapshot. Create and update return it directly. Lists return `rows` and `nextCursor`. Each row may also include the latest accepted Run. Snapshots preserve storage milliseconds, group the model choice under `modelSelection`, and include `nextRunAt` only while enabled. Delete returns `id` and `revision`. A recovered tool result has the same shape and values as the live result.
+List, update and delete take the same inputs through typed operations and model tools. Omit the cursor on the first page. Both routes accept a limit and an optional projectId. An edit sends only its id, expected revision and changed fields. Omitting model selection on creation uses the Runtime default. The typed operations and model tools return the same definition snapshot. Create and update return it directly. Lists return `rows` and `nextCursor`. Each snapshot includes `latestRun` with its Session, Run and firing time after an acceptance. Snapshots preserve storage milliseconds, group the model choice under `modelSelection`, and include `nextRunAt` only while enabled. Delete returns `id` and `revision`. A recovered tool result has the same shape and values as the live result.
 
-Metadata edits retain `NextRunAt` and `LastRunAt`, including an already-due
+Metadata edits retain `NextRunAt` and `latestRun`, including an already-due
 occurrence. Only a changed cron or time zone while enabled, or a
 disable/re-enable transition, recomputes the scheduling cursor. A disabled cron edit retains its zero cursor.
 Every accepted edit, including an empty or same-value patch, advances the revision

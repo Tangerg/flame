@@ -66,7 +66,7 @@ func buildSchedules(t toolCommands) ([]toolcontract.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	manualRun, err := toolcontract.NewFunc[wire.ItemInput, scheduling.RunReference](
+	manualRun, err := toolcontract.NewFunc[wire.ItemInput, schedule.RunReference](
 		toolcontract.FuncConfig{Name: runScheduleTool, Description: "Immediately run an existing schedule once, only when the user asks. Use the id from list_schedules. Captures its current definition through the same durable manual Run operation; returned sessionId and runId identify accepted work, not completed execution."},
 		t.run,
 	)

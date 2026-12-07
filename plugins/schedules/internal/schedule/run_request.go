@@ -6,6 +6,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	"github.com/Tangerg/flame/sdk/go/instant"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
@@ -48,7 +49,26 @@ func (c runCapture) SessionID() identity.SessionID    { return c.sessionID }
 func (c runCapture) RunID() identity.RunID            { return c.runID }
 func (c runCapture) Invocation() framecall.Invocation { return c.invocation }
 
-func (s Schedule) AcceptRun(firedAt time.Time) (Schedule, error) {
+type RunReference struct {
+	SessionID string `json:"sessionId"`
+	RunID     string `json:"runId"`
+}
+
+func NewRunReference(request RunRequest) RunReference {
+	return RunReference{SessionID: request.SessionID().String(), RunID: request.RunID().String()}
+}
+
+func (r RunReference) Validate() error {
+	return errors.Join(identity.ValidateSession(r.SessionID), identity.ValidateRun(r.RunID))
+}
+
+type AcceptedRun struct {
+	RunReference
+	FiredAt instant.Timestamp `json:"firedAt" jsonschema:"format=date-time"`
+}
+
+func (s Schedule) AcceptRun(request RunRequest) (Schedule, error) {
+	firedAt := request.FiredAt()
 	if firedAt.Before(s.createdAt) {
 		return Schedule{}, errRunBeforeCreation
 	}
@@ -56,8 +76,10 @@ func (s Schedule) AcceptRun(firedAt time.Time) (Schedule, error) {
 	if err != nil {
 		return Schedule{}, err
 	}
-	if firedAt.After(next.lastRunAt) {
-		next.lastRunAt = firedAt
+	// A delayed acceptance cannot replace a newer firing. At the same instant,
+	// the committed acceptance order identifies the last original conversation.
+	if !firedAt.Before(next.latestRun.FiredAt.Time) {
+		next.latestRun = AcceptedRun{RunReference: NewRunReference(request), FiredAt: instant.Timestamp{Time: firedAt}}
 	}
 	return next, nil
 }

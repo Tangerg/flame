@@ -343,7 +343,7 @@ func fixtureScheduleRunRequest(t *testing.T, fixture *liveDeepSeekFixture, id st
 	return protocol.CallPluginRequest{}
 }
 
-func fixtureScheduleRun(fixture *liveDeepSeekFixture, request protocol.CallPluginRequest, options protocol.PluginCallOptions) (*testsupport.SchedulesRunNowV2OutputSchedulingRunReference, error) {
+func fixtureScheduleRun(fixture *liveDeepSeekFixture, request protocol.CallPluginRequest, options protocol.PluginCallOptions) (*testsupport.SchedulesRunReference, error) {
 	reply, err := fixture.runtime.CallPlugin(fixture.ctx, request, options)
 	if err != nil {
 		return nil, err
@@ -351,7 +351,7 @@ func fixtureScheduleRun(fixture *liveDeepSeekFixture, request protocol.CallPlugi
 	if reply.Failure != nil {
 		return nil, &framecall.Refusal{Code: reply.Failure.Code, Message: reply.Failure.Message}
 	}
-	var value testsupport.SchedulesRunNowV2OutputSchedulingRunReference
+	var value testsupport.SchedulesRunReference
 	if err := json.Unmarshal([]byte(reply.Output), &value, json.RejectUnknownMembers(true)); err != nil {
 		return nil, err
 	}

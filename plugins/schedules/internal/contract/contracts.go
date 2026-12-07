@@ -17,7 +17,7 @@ type Contracts struct {
 	Create     *pluginmcp.Method[schedule.Draft, schedule.Snapshot]
 	Update     *pluginmcp.Method[scheduling.UpdateCommand, schedule.Snapshot]
 	Delete     *pluginmcp.Method[wire.DeleteInput, wire.DeleteResult]
-	RunNow     *pluginmcp.Method[wire.ItemInput, scheduling.RunReference]
+	RunNow     *pluginmcp.Method[wire.ItemInput, schedule.RunReference]
 }
 
 func NewContracts() (Contracts, error) {
@@ -32,7 +32,7 @@ func NewContracts() (Contracts, error) {
 		Create:     pluginmcp.Implement[schedule.Draft, schedule.Snapshot](methods, wire.Create),
 		Update:     pluginmcp.Implement[scheduling.UpdateCommand, schedule.Snapshot](methods, wire.Update),
 		Delete:     pluginmcp.Implement[wire.DeleteInput, wire.DeleteResult](methods, wire.Delete),
-		RunNow:     pluginmcp.Implement[wire.ItemInput, scheduling.RunReference](methods, wire.RunNow),
+		RunNow:     pluginmcp.Implement[wire.ItemInput, schedule.RunReference](methods, wire.RunNow),
 	}
 	if err := methods.Err(); err != nil {
 		return Contracts{}, err

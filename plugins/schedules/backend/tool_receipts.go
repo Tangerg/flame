@@ -2,12 +2,9 @@ package main
 
 import (
 	"context"
-	"errors"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
@@ -41,10 +38,10 @@ func readToolReceipt[T any](ctx context.Context, db framesqlite.Database, input 
 	return pluginsdk.ToolReceiptFrom(result, err, func(cause error) error { return commandFailure(tool, cause) })
 }
 
-func decodeRunReference(reply []byte) (scheduling.RunReference, error) {
-	reference, err := pluginmcp.DecodeReply[scheduling.RunReference](reply)
+func decodeRunReference(reply []byte) (schedule.RunReference, error) {
+	reference, err := pluginmcp.DecodeReply[schedule.RunReference](reply)
 	if err != nil {
-		return scheduling.RunReference{}, err
+		return schedule.RunReference{}, err
 	}
-	return reference, errors.Join(identity.ValidateSession(reference.SessionID), identity.ValidateRun(reference.RunID))
+	return reference, reference.Validate()
 }

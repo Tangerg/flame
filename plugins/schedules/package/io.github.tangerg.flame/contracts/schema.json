@@ -1,68 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "CatalogEntry": {
-      "additionalProperties": false,
-      "properties": {
-        "createdAt": {
-          "$ref": "#/$defs/ListV2OutputInstantTimestamp"
-        },
-        "cron": {
-          "type": "string"
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "instructions": {
-          "type": "string"
-        },
-        "lastRunAt": {
-          "$ref": "#/$defs/ListV2OutputInstantTimestamp"
-        },
-        "latestRun": {
-          "$ref": "#/$defs/ListV2OutputSchedulingRunReference"
-        },
-        "modelSelection": {
-          "$ref": "#/$defs/ListV2OutputModelSelection"
-        },
-        "nextRunAt": {
-          "$ref": "#/$defs/ListV2OutputInstantTimestamp"
-        },
-        "projectId": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
-          "type": "integer"
-        },
-        "timeZone": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "instructions",
-        "cwd",
-        "modelSelection",
-        "cron",
-        "timeZone",
-        "createdAt",
-        "revision"
-      ],
-      "type": "object"
-    },
     "CreateV2Input": {
       "$ref": "#/$defs/Draft"
     },
@@ -112,6 +50,26 @@
       ],
       "type": "object"
     },
+    "CreateV2OutputScheduleAcceptedRun": {
+      "additionalProperties": false,
+      "properties": {
+        "firedAt": {
+          "$ref": "#/$defs/CreateV2OutputInstantTimestamp"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "runId",
+        "firedAt"
+      ],
+      "type": "object"
+    },
     "CreateV2OutputScheduleSnapshot": {
       "additionalProperties": false,
       "properties": {
@@ -130,8 +88,8 @@
         "instructions": {
           "type": "string"
         },
-        "lastRunAt": {
-          "$ref": "#/$defs/CreateV2OutputInstantTimestamp"
+        "latestRun": {
+          "$ref": "#/$defs/CreateV2OutputScheduleAcceptedRun"
         },
         "modelSelection": {
           "$ref": "#/$defs/CreateV2OutputModelSelection"
@@ -321,9 +279,12 @@
       ],
       "type": "object"
     },
-    "ListV2OutputSchedulingRunReference": {
+    "ListV2OutputScheduleAcceptedRun": {
       "additionalProperties": false,
       "properties": {
+        "firedAt": {
+          "$ref": "#/$defs/ListV2OutputInstantTimestamp"
+        },
         "runId": {
           "type": "string"
         },
@@ -333,7 +294,67 @@
       },
       "required": [
         "sessionId",
-        "runId"
+        "runId",
+        "firedAt"
+      ],
+      "type": "object"
+    },
+    "ListV2OutputScheduleSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "createdAt": {
+          "$ref": "#/$defs/ListV2OutputInstantTimestamp"
+        },
+        "cron": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "instructions": {
+          "type": "string"
+        },
+        "latestRun": {
+          "$ref": "#/$defs/ListV2OutputScheduleAcceptedRun"
+        },
+        "modelSelection": {
+          "$ref": "#/$defs/ListV2OutputModelSelection"
+        },
+        "nextRunAt": {
+          "$ref": "#/$defs/ListV2OutputInstantTimestamp"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "revision": {
+          "allOf": [
+            {
+              "maximum": 18446744073709551615,
+              "minimum": 0
+            }
+          ],
+          "type": "integer"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "instructions",
+        "cwd",
+        "modelSelection",
+        "cron",
+        "timeZone",
+        "createdAt",
+        "revision"
       ],
       "type": "object"
     },
@@ -345,7 +366,7 @@
         },
         "rows": {
           "items": {
-            "$ref": "#/$defs/CatalogEntry"
+            "$ref": "#/$defs/ListV2OutputScheduleSnapshot"
           },
           "type": "array"
         }
@@ -375,9 +396,9 @@
       "$ref": "#/$defs/ItemInput"
     },
     "RunNowV2Output": {
-      "$ref": "#/$defs/RunNowV2OutputSchedulingRunReference"
+      "$ref": "#/$defs/RunReference"
     },
-    "RunNowV2OutputSchedulingRunReference": {
+    "RunReference": {
       "additionalProperties": false,
       "properties": {
         "runId": {
@@ -468,6 +489,26 @@
       ],
       "type": "object"
     },
+    "UpdateV2OutputScheduleAcceptedRun": {
+      "additionalProperties": false,
+      "properties": {
+        "firedAt": {
+          "$ref": "#/$defs/UpdateV2OutputInstantTimestamp"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "runId",
+        "firedAt"
+      ],
+      "type": "object"
+    },
     "UpdateV2OutputScheduleSnapshot": {
       "additionalProperties": false,
       "properties": {
@@ -486,8 +527,8 @@
         "instructions": {
           "type": "string"
         },
-        "lastRunAt": {
-          "$ref": "#/$defs/UpdateV2OutputInstantTimestamp"
+        "latestRun": {
+          "$ref": "#/$defs/UpdateV2OutputScheduleAcceptedRun"
         },
         "modelSelection": {
           "$ref": "#/$defs/UpdateV2OutputModelSelection"

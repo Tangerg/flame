@@ -29,7 +29,7 @@ func (s *ScheduleStore) AcceptRun(ctx context.Context, request schedule.RunReque
 		if _, err := connection.ExecContext(ctx, `UPDATE `+table+` SET state = ? WHERE run_id = ?`, firingAccepted, request.RunID()); err != nil {
 			return fmt.Errorf("sqlite: accept captured firing %q: %w", request.RunID(), err)
 		}
-		return s.recordAcceptedRun(ctx, request.ScheduleID(), request.FiredAt())
+		return s.recordAcceptedRun(ctx, request)
 	})
 }
 

@@ -203,7 +203,7 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 		t.Fatalf("captured scheduled Run did not complete: %+v, %v", finished, err)
 	}
 	page := readSchedulePage(r, protocol.PageQuery{})
-	if len(page.Data) != 1 || page.Data[0].Id != saved.Id || page.Data[0].LastRunAt == nil || page.Data[0].NextRunAt == nil {
+	if len(page.Data) != 1 || page.Data[0].Id != saved.Id || page.Data[0].LatestRun == nil || page.Data[0].NextRunAt == nil {
 		t.Fatalf("schedule did not retain its firing acceptance: %+v", page)
 	}
 	result := page.Data[0].LatestRun

@@ -10,11 +10,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-const (
-	manualScheduleID  = `json_extract(captured_request_json, '$.scheduleId')`
-	manualFiredMillis = `CAST(ROUND(unixepoch(json_extract(captured_request_json, '$.firedAt'), 'subsec') * 1000) AS INTEGER)`
-)
-
 var manualSchema = fmt.Sprintf(`CREATE TABLE IF NOT EXISTS manual_firings (
 	run_id TEXT PRIMARY KEY,
 	`+runtimeTargetReference+`,

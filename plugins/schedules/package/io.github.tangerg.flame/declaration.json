@@ -80,7 +80,7 @@
           },
           {
             "title": "Last run",
-            "field": "lastRunAt"
+            "field": "latestRun/firedAt"
           },
           {
             "title": "Workspace",
@@ -238,9 +238,6 @@
             "expectedRevision": {
               "row": "revision"
             },
-            "modelSelection": {
-              "value": {}
-            },
             "enabled": {
               "value": true
             }
@@ -257,9 +254,6 @@
             },
             "expectedRevision": {
               "row": "revision"
-            },
-            "modelSelection": {
-              "value": {}
             },
             "enabled": {
               "value": false

@@ -2,13 +2,11 @@ package sqlite
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"strconv"
 	"strings"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 )
@@ -19,8 +17,8 @@ const (
 	maxCatalogPage   = 100
 )
 
-func (s *ScheduleStore) ListPage(ctx context.Context, projectID, cursor string, requested pagination.RequestedLimit) (pagination.Page[scheduling.CatalogEntry], error) {
-	var empty pagination.Page[scheduling.CatalogEntry]
+func (s *ScheduleStore) ListPage(ctx context.Context, projectID, cursor string, requested pagination.RequestedLimit) (pagination.Page[schedule.Schedule], error) {
+	var empty pagination.Page[schedule.Schedule]
 	var scope, predicates []string
 	var args []any
 	if projectID != "" {
@@ -56,52 +54,11 @@ func (s *ScheduleStore) ListPage(ctx context.Context, projectID, cursor string, 
 		query += " WHERE " + strings.Join(predicates, " AND ")
 	}
 	query += " ORDER BY " + catalogOrder + " LIMIT ?"
-	rows, err := s.readCatalog(ctx, query, append(args, limit+1)...)
+	rows, err := s.query(ctx, "read schedule catalog", query, append(args, limit+1)...)
 	if err != nil {
 		return empty, err
 	}
-	return pagination.PageOf(rows, limit, catalogNamespace, scope, func(value scheduling.CatalogEntry) []string {
-		return []string{strconv.FormatInt(value.Definition.CreatedAt().UnixMilli(), 10), value.Definition.ID()}
+	return pagination.PageOf(rows, limit, catalogNamespace, scope, func(value schedule.Schedule) []string {
+		return []string{strconv.FormatInt(value.CreatedAt().UnixMilli(), 10), value.ID()}
 	})
-}
-
-func (s *ScheduleStore) readCatalog(ctx context.Context, pageQuery string, args ...any) ([]scheduling.CatalogEntry, error) {
-	var entries []scheduling.CatalogEntry
-	err := s.db.RunReadSnapshot(ctx, func(ctx context.Context) error {
-		// The definition already owns the latest accepted time. Resolve its original firing
-		// in the same read, preferring the cron capture when two accepted times coincide.
-		rows, err := s.db.Executor(ctx).QueryContext(ctx, `WITH page AS (`+pageQuery+`)
-			SELECT page.*, COALESCE(occurrence.session_id, json_extract(manual.captured_request_json, '$.sessionId')),
-			       COALESCE(occurrence.run_id, manual.run_id)
-			FROM page
-			LEFT JOIN schedule_firings occurrence ON occurrence.run_id = (
-				SELECT run_id FROM schedule_firings
-				WHERE schedule_id = page.id AND fired_at = page.last_run_at AND `+acceptedFiring+`
-				ORDER BY run_id DESC LIMIT 1)
-			LEFT JOIN manual_firings manual ON occurrence.run_id IS NULL AND manual.run_id = (
-				SELECT run_id FROM manual_firings
-				WHERE `+manualScheduleID+` = page.id AND `+manualFiredMillis+` = page.last_run_at AND `+acceptedFiring+`
-				ORDER BY run_id DESC LIMIT 1)
-			ORDER BY page.created_at DESC, page.id DESC`, args...)
-		if err != nil {
-			return fmt.Errorf("sqlite: read schedule catalog: %w", err)
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var sessionID, runID sql.NullString
-			definition, err := scanSchedule(func(dest ...any) error {
-				return rows.Scan(append(dest, &sessionID, &runID)...)
-			})
-			if err != nil {
-				return fmt.Errorf("sqlite: scan schedule catalog: %w", err)
-			}
-			entry := scheduling.CatalogEntry{Definition: definition}
-			if sessionID.Valid && runID.Valid {
-				entry.LatestRun = &scheduling.RunReference{SessionID: sessionID.String, RunID: runID.String}
-			}
-			entries = append(entries, entry)
-		}
-		return rows.Err()
-	})
-	return entries, err
 }

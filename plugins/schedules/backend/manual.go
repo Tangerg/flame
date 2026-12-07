@@ -20,17 +20,17 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func runNow(ctx context.Context, db framesqlite.Database, store store, command pluginmcp.Command[wire.ItemInput]) (scheduling.RunReference, error) {
+func runNow(ctx context.Context, db framesqlite.Database, store store, command pluginmcp.Command[wire.ItemInput]) (schedule.RunReference, error) {
 	invocation, err := pluginmcp.InvocationFromContext(ctx)
 	if err != nil {
-		return scheduling.RunReference{}, err
+		return schedule.RunReference{}, err
 	}
 	if invocation.ID != string(command.ID) {
-		return scheduling.RunReference{}, errors.New("schedules: manual command differs from its calling owner")
+		return schedule.RunReference{}, errors.New("schedules: manual command differs from its calling owner")
 	}
 	input, err := command.RequestInput()
 	if err != nil {
-		return scheduling.RunReference{}, err
+		return schedule.RunReference{}, err
 	}
 	return captureManual(ctx, db, store, admittedCommand{id: string(command.ID), admitted: input})
 }
@@ -40,7 +40,7 @@ type admittedCommand struct {
 	admitted framevalue.JSON
 }
 
-func captureManual(ctx context.Context, db framesqlite.Database, store store, command admittedCommand) (result scheduling.RunReference, err error) {
+func captureManual(ctx context.Context, db framesqlite.Database, store store, command admittedCommand) (result schedule.RunReference, err error) {
 	var input wire.ItemInput
 	if err := command.admitted.Decode(&input); err != nil {
 		return result, err
@@ -56,7 +56,7 @@ func captureManual(ctx context.Context, db framesqlite.Database, store store, co
 		return result, err
 	}
 	if receipt.Found {
-		return pluginmcp.DecodeReply[scheduling.RunReference](receipt.Reply)
+		return pluginmcp.DecodeReply[schedule.RunReference](receipt.Reply)
 	}
 	sessionID, runID, err := manualRunIdentity(invocation, command.id)
 	if err != nil {
@@ -72,7 +72,7 @@ func captureManual(ctx context.Context, db framesqlite.Database, store store, co
 		return result, errors.Join(pluginmcp.ErrOutcomeUnconfirmed, err)
 	}
 	if admission.prepared == nil {
-		return pluginmcp.DecodeReply[scheduling.RunReference](admission.original)
+		return pluginmcp.DecodeReply[schedule.RunReference](admission.original)
 	}
 	captured := admission.captured
 	if captured.Invocation() != invocation || captured.CommandID() != command.id || captured.ScheduleID() != input.ID || captured.SessionID() != sessionID {
@@ -113,7 +113,7 @@ func (m *manualAdmission) admit(ctx context.Context, db framesqlite.Database) er
 	prepared, original, err := pluginstorage.AdmitCommand(ctx, db, wire.RunNow, m.command.id, m.command.admitted, nil)
 	m.prepared, m.original = prepared, original
 	if errors.Is(err, framecall.ErrConflict) {
-		conflict, encodeErr := pluginmcp.EncodeReply(scheduling.RunReference{}, framecall.ErrConflict, nil)
+		conflict, encodeErr := pluginmcp.EncodeReply(schedule.RunReference{}, framecall.ErrConflict, nil)
 		m.original, m.prepared = conflict.Bytes(), nil
 		return encodeErr
 	}
@@ -135,7 +135,7 @@ func (m *manualAdmission) admit(ctx context.Context, db framesqlite.Database) er
 }
 
 func (m *manualAdmission) refuse(ctx context.Context, refusal error) error {
-	reply, err := pluginmcp.EncodeReply(scheduling.RunReference{}, refusal, classify)
+	reply, err := pluginmcp.EncodeReply(schedule.RunReference{}, refusal, classify)
 	if err != nil {
 		return err
 	}

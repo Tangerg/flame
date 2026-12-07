@@ -13,7 +13,7 @@ import {
 import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
 import { METHODS } from "../../../../../plugins/schedules/component/methods";
 import { bindScheduleOperations } from "../../../../../plugins/schedules/component/scheduleCommands";
-import { type RunNowV2Output as RunReference } from "../../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
+import { type RunReference } from "../../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
 import { useRuntimeFixture } from "./fixture";
 import { within } from "./observation";
 
@@ -147,7 +147,8 @@ describe("Schedules commands over Runtime HTTP", () => {
       expect(runs.data.map(({ id }) => id)).toEqual([receipt.runId]);
       const catalog = await second.query(METHODS.list, {});
       const current = catalog.rows.find(({ id }) => id === schedule.id);
-      expect(current?.latestRun).toEqual(receipt);
+      expect(current?.latestRun).toMatchObject(receipt);
+      expect(Date.parse(current?.latestRun?.firedAt ?? "")).toBeGreaterThan(0);
     } finally {
       stop();
       originalLifetime.abort();

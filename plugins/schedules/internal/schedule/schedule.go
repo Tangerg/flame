@@ -52,7 +52,7 @@ type Snapshot struct {
 	ModelSelection flamemodel.Selection `json:"modelSelection"`
 	Cron           string               `json:"cron"`
 	TimeZone       string               `json:"timeZone"`
-	LastRunAt      instant.Timestamp    `json:"lastRunAt,omitzero" jsonschema:"format=date-time"`
+	LatestRun      AcceptedRun          `json:"latestRun,omitzero"`
 	NextRunAt      instant.Timestamp    `json:"nextRunAt,omitzero" jsonschema:"format=date-time"`
 	CreatedAt      instant.Timestamp    `json:"createdAt" jsonschema:"format=date-time"`
 	Revision       uint64               `json:"revision"`
@@ -66,7 +66,7 @@ type Schedule struct {
 	cwd            string
 	modelSelection flamemodel.Selection
 	recurrence     Recurrence
-	lastRunAt      time.Time
+	latestRun      AcceptedRun
 	nextRunAt      time.Time
 	createdAt      time.Time
 	revision       exactint.Counter
@@ -112,10 +112,11 @@ func Restore(snapshot Snapshot) (Schedule, error) {
 	if err != nil {
 		return Schedule{}, err
 	}
+	snapshot.LatestRun.FiredAt.Time = canonicalTime(snapshot.LatestRun.FiredAt.Time)
 	value := Schedule{
 		id: parsedID, projectID: snapshot.ProjectID, title: snapshot.Title, instructions: snapshot.Instructions,
 		cwd: snapshot.CWD, modelSelection: snapshot.ModelSelection, recurrence: recurrence,
-		lastRunAt: canonicalTime(snapshot.LastRunAt.Time),
+		latestRun: snapshot.LatestRun,
 		nextRunAt: canonicalTime(snapshot.NextRunAt.Time), createdAt: canonicalTime(snapshot.CreatedAt.Time),
 		revision: revision,
 	}
@@ -153,8 +154,16 @@ func (s Schedule) Validate() error {
 	if s.createdAt.IsZero() {
 		return errors.New("schedule: creation time is required")
 	}
-	if !s.lastRunAt.IsZero() && s.lastRunAt.Before(s.createdAt) {
-		return errors.New("schedule: last run precedes creation")
+	if s.latestRun != (AcceptedRun{}) {
+		if err := s.latestRun.RunReference.Validate(); err != nil {
+			return err
+		}
+		if s.latestRun.FiredAt.IsZero() || s.latestRun.FiredAt.Before(s.createdAt) {
+			return errRunBeforeCreation
+		}
+		if s.revision == exactint.First() {
+			return errors.New("schedule: an initial definition cannot contain an accepted firing")
+		}
 	}
 	return nil
 }
@@ -183,14 +192,13 @@ func (s Schedule) Snapshot() Snapshot {
 	return Snapshot{
 		ID: s.id.String(), ProjectID: s.projectID, Title: s.title, Instructions: s.instructions, CWD: s.cwd,
 		ModelSelection: s.modelSelection, Cron: s.recurrence.Cron(), TimeZone: s.recurrence.TimeZone(),
-		LastRunAt: instant.Timestamp{Time: s.lastRunAt}, NextRunAt: instant.Timestamp{Time: s.nextRunAt}, CreatedAt: instant.Timestamp{Time: s.createdAt},
+		LatestRun: s.latestRun, NextRunAt: instant.Timestamp{Time: s.nextRunAt}, CreatedAt: instant.Timestamp{Time: s.createdAt},
 		Revision: s.revision.Value(),
 	}
 }
 
 func (s Schedule) ID() string           { return s.id.String() }
 func (s Schedule) Enabled() bool        { return !s.nextRunAt.IsZero() }
-func (s Schedule) LastRunAt() time.Time { return s.lastRunAt }
 func (s Schedule) NextRunAt() time.Time { return s.nextRunAt }
 func (s Schedule) CreatedAt() time.Time { return s.createdAt }
 func (s Schedule) Revision() uint64     { return s.revision.Value() }

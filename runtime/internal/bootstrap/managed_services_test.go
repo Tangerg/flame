@@ -415,7 +415,7 @@ func TestScheduleRunNowReplyLossRetainsAcceptanceAfterRestartAndSessionDeletion(
 	if err := json.Unmarshal(raw, &captured); err != nil {
 		t.Fatal(err)
 	}
-	accepted, err := pluginmcp.DecodeReply[testsupport.SchedulesRunNowV2OutputSchedulingRunReference](captured.Response.Result)
+	accepted, err := pluginmcp.DecodeReply[testsupport.SchedulesRunReference](captured.Response.Result)
 	if err != nil {
 		t.Fatalf("manual acceptance did not commit before response loss: %v", err)
 	}
@@ -468,7 +468,7 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	if err := json.Unmarshal(raw, &captured); err != nil {
 		t.Fatal(err)
 	}
-	pending, err := pluginmcp.DecodeReply[testsupport.SchedulesRunNowV2OutputSchedulingRunReference](captured.Response.Result)
+	pending, err := pluginmcp.DecodeReply[testsupport.SchedulesRunReference](captured.Response.Result)
 	if err != nil {
 		t.Fatalf("manual acceptance did not commit: %v", err)
 	}

@@ -73,7 +73,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 			t.Fatal(err)
 		}
 	}
-	var accepted testsupport.SchedulesRunNowV2OutputSchedulingRunReference
+	var accepted testsupport.SchedulesRunReference
 	if lost {
 		select {
 		case committed := <-opening:
@@ -88,7 +88,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 		deadline := time.Now().Add(5 * time.Second)
 		for {
 			page := readSchedulePage(r, protocol.PageQuery{})
-			if len(page.Data) == 1 && page.Data[0].LastRunAt != nil {
+			if len(page.Data) == 1 && page.Data[0].LatestRun != nil {
 				break
 			}
 			if time.Now().After(deadline) {
@@ -115,7 +115,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 		verifyScheduledRunTitle(r, createdSession, session.ID)
 	}
 	page := readSchedulePage(r, protocol.PageQuery{})
-	if len(page.Data) != 1 || page.Data[0].Id != definition.Id || page.Data[0].LastRunAt == nil {
+	if len(page.Data) != 1 || page.Data[0].Id != definition.Id || page.Data[0].LatestRun == nil {
 		t.Fatalf("manual acceptance failed to settle its private definition: %+v", page)
 	}
 }

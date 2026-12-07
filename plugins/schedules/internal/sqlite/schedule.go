@@ -23,7 +23,7 @@ func NewScheduleStore(db framesqlite.Database) *ScheduleStore {
 	return &ScheduleStore{db: db}
 }
 
-const scheduleColumns = `id, title, instructions, cwd, project_id, provider, model, reasoning_effort, cron, time_zone, last_run_at, next_run_at, created_at, revision`
+const scheduleColumns = `id, title, instructions, cwd, project_id, provider, model, reasoning_effort, cron, time_zone, latest_fired_at, latest_session_id, latest_run_id, next_run_at, created_at, revision`
 
 const occurrenceColumns = `schedule_id, title, instructions, cwd, project_id, provider, model, reasoning_effort,
 	due_at, fired_at, session_id, run_id, invocation_json`
@@ -38,11 +38,11 @@ func (s *ScheduleStore) Insert(ctx context.Context, scheduled schedule.Schedule)
 		}
 		snapshot := scheduled.Snapshot()
 		_, err := s.db.Executor(ctx).ExecContext(ctx,
-			`INSERT INTO schedules (id, title, instructions, cwd, project_id, provider, model, reasoning_effort, cron, time_zone, last_run_at, next_run_at, created_at, revision)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			`INSERT INTO schedules (id, title, instructions, cwd, project_id, provider, model, reasoning_effort, cron, time_zone, next_run_at, created_at, revision)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			snapshot.ID, snapshot.Title, snapshot.Instructions, snapshot.CWD, snapshot.ProjectID,
 			snapshot.ModelSelection.Provider(), snapshot.ModelSelection.Model(), snapshot.ModelSelection.ReasoningEffort(), snapshot.Cron, snapshot.TimeZone,
-			nullableMillis(snapshot.LastRunAt.Time), nullableMillis(snapshot.NextRunAt.Time), snapshot.CreatedAt.UnixMilli(), snapshot.Revision)
+			nullableMillis(snapshot.NextRunAt.Time), snapshot.CreatedAt.UnixMilli(), snapshot.Revision)
 		if err != nil {
 			return fmt.Errorf("sqlite: create schedule: %w", err)
 		}
@@ -195,23 +195,24 @@ func (s *ScheduleStore) Pending(ctx context.Context, after schedule.OccurrenceKe
 	return result, err
 }
 
-func (s *ScheduleStore) recordAcceptedRun(ctx context.Context, id string, ranAt time.Time) error {
-	current, err := s.Get(ctx, id)
+func (s *ScheduleStore) recordAcceptedRun(ctx context.Context, request schedule.RunRequest) error {
+	current, err := s.Get(ctx, request.ScheduleID())
 	if errors.Is(err, schedule.ErrNotFound) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	next, err := current.AcceptRun(ranAt)
+	next, err := current.AcceptRun(request)
 	if err != nil {
 		return err
 	}
+	latest := next.Snapshot().LatestRun
 	result, err := s.db.Executor(ctx).ExecContext(ctx,
 		`UPDATE schedules
-		 SET last_run_at = ?, revision = ?
+		 SET latest_fired_at = ?, latest_session_id = ?, latest_run_id = ?, revision = ?
 		 WHERE id = ? AND revision = ?`,
-		next.LastRunAt().UnixMilli(), next.Revision(), next.ID(), current.Revision())
+		latest.FiredAt.UnixMilli(), latest.SessionID, latest.RunID, next.Revision(), next.ID(), current.Revision())
 	if err != nil {
 		return fmt.Errorf("sqlite: persist accepted schedule run: %w", err)
 	}
@@ -278,10 +279,10 @@ func nullableMillis(value time.Time) any {
 func scanSchedule(scan func(...any) error) (schedule.Schedule, error) {
 	var snapshot schedule.Snapshot
 	var provider, model, reasoningEffort string
-	var lastMillis, nextMillis sql.NullInt64
+	var firedMillis, nextMillis sql.NullInt64
 	var createdMillis int64
 	if err := scan(&snapshot.ID, &snapshot.Title, &snapshot.Instructions, &snapshot.CWD, &snapshot.ProjectID, &provider, &model, &reasoningEffort, &snapshot.Cron, &snapshot.TimeZone,
-		&lastMillis, &nextMillis, &createdMillis, &snapshot.Revision); err != nil {
+		&firedMillis, &snapshot.LatestRun.SessionID, &snapshot.LatestRun.RunID, &nextMillis, &createdMillis, &snapshot.Revision); err != nil {
 		return schedule.Schedule{}, err
 	}
 	selection, err := flamemodel.NewWithReasoningEffort(provider, model, reasoningEffort)
@@ -289,8 +290,8 @@ func scanSchedule(scan func(...any) error) (schedule.Schedule, error) {
 		return schedule.Schedule{}, fmt.Errorf("sqlite: decode schedule model selection: %w", err)
 	}
 	snapshot.ModelSelection = selection
-	if lastMillis.Valid {
-		snapshot.LastRunAt.Time = time.UnixMilli(lastMillis.Int64).UTC()
+	if firedMillis.Valid {
+		snapshot.LatestRun.FiredAt.Time = time.UnixMilli(firedMillis.Int64).UTC()
 	}
 	if nextMillis.Valid {
 		snapshot.NextRunAt.Time = time.UnixMilli(nextMillis.Int64).UTC()

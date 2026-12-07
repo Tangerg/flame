@@ -30,7 +30,7 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	runNowMethod, err := pluginmcp.NewMethod[wire.ItemInput, scheduling.RunReference](frame.MethodConfig{Name: wire.RunNow, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Capture and reconcile one manual Run through its original Runtime acceptance."})
+	runNowMethod, err := pluginmcp.NewMethod[wire.ItemInput, schedule.RunReference](frame.MethodConfig{Name: wire.RunNow, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Capture and reconcile one manual Run through its original Runtime acceptance."})
 	if err != nil {
 		return nil, err
 	}

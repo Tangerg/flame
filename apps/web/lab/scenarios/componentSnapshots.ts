@@ -253,7 +253,7 @@ export const VISUAL_SCHEDULES_PAGE: ScheduleOutputs[typeof SCHEDULE_METHODS.list
   rows: [
     {
       id: "sch_nightly",
-      revision: 1,
+      revision: 3,
       title: "Nightly dependency audit",
       instructions: VISUAL_SCHEDULE_INSTRUCTION_LINES.join("\n"),
       cron: "0 2 * * *",
@@ -261,7 +261,7 @@ export const VISUAL_SCHEDULES_PAGE: ScheduleOutputs[typeof SCHEDULE_METHODS.list
       cwd: "/Users/visual/scope",
       modelSelection: { provider: "openai", model: "gpt-5.6-sol", reasoningEffort: "medium" },
       createdAt: "2026-07-29T08:00:00Z",
-      lastRunAt: "2026-07-31T02:00:00Z",
+      latestRun: { sessionId: "ses_visual", runId: "run_20260731", firedAt: "2026-07-31T02:00:00Z" },
       nextRunAt: "2026-08-01T02:00:00Z",
     },
     {
