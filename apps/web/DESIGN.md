@@ -538,6 +538,7 @@ Mod+W closes the focused conversation, Dock tab, full-width view, or Settings.
 Focus in the Dock directory closes the directory. The command menu captures the
 same target before moving focus into search. Open menus and dialogs use their
 own dismissal behavior, including Escape and their visible close controls.
+This includes a Composer suggestion list while focus stays in the input.
 
 The empty Dock presents a named panel directory with a persistent search field
 above its scrolling results. Opening it with the Dock button or shortcut focuses

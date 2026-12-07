@@ -112,10 +112,16 @@ function prepareFocusedClose(
 
   const surface = origin.closest<HTMLElement>("[data-workbench-close]");
   if (!surface) return null;
-  const expanded = origin.closest('[aria-haspopup][aria-expanded="true"]');
-  const controlledId = expanded?.getAttribute("aria-controls");
-  if (expanded && !surface.contains(controlledId ? document.getElementById(controlledId) : null))
-    return null;
+  const popupOwner = origin.closest(
+    '[aria-haspopup][aria-expanded="true"], [aria-autocomplete][aria-controls]',
+  );
+  if (popupOwner) {
+    const id = popupOwner.getAttribute("aria-controls");
+    const popup = id ? origin.ownerDocument.getElementById(id) : null;
+    const open = popupOwner.getAttribute("aria-expanded") === "true" ||
+      popup?.checkVisibility({ visibilityProperty: true });
+    if (open && !surface.contains(popup)) return null;
+  }
   const location = navigation.get();
   const { session, view, dock } = location;
   const workspace = workspaceAccess.navigation;
