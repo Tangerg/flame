@@ -38,6 +38,10 @@ export class TaskWorktreeCommands {
     return () => this.#listeners.delete(listener);
   };
 
+  clearFailure(): void {
+    if (this.#state.phase === "failed") this.#publish({ phase: "idle" });
+  }
+
   restorePending(): boolean {
     if (
       this.context.signal.aborted ||

@@ -1,8 +1,5 @@
-import {
-  GIT_DIFF_FILE_BREAK_REGEX,
-  processFile,
-  type FileDiffMetadata,
-} from "@pierre/diffs";
+import { processFile, type FileDiffMetadata } from "@pierre/diffs";
+import { splitGitFilePatches } from "@flame/component-sdk/git-patch";
 import type { Diff } from "@flame/runtime-client/wire";
 
 type RenderedFile = {
@@ -11,19 +8,6 @@ type RenderedFile = {
 };
 
 let nextRead = 0;
-
-// Git headers follow LF; embedded CR or Unicode separators remain literal source.
-function filePatches(patch: string): string[] {
-  const fragments = patch === "" ? [] : patch.split(GIT_DIFF_FILE_BREAK_REGEX);
-  const sources: string[] = [];
-  for (const fragment of fragments) {
-    const previous = sources.at(-1);
-    if (previous !== undefined && !previous.endsWith("\n"))
-      sources[sources.length - 1] = previous + fragment;
-    else sources.push(fragment);
-  }
-  return sources;
-}
 
 function renderPatches(sources: readonly string[]): Map<string, RenderedFile> {
   const rendered = new Map<string, RenderedFile>();
@@ -75,11 +59,13 @@ export function parseVisualDiff(diff: Diff) {
   const { patch, manifest, truncated } = diff.visual;
   if (patch !== "" && manifest.length === 0)
     throw new Error("workspace diff: nonempty patch has no manifest");
-  const rendered = renderPatches(filePatches(patch));
+  const rendered = renderPatches(splitGitFilePatches(patch));
   assertManifestMatches(manifest, rendered);
 
   // A visual binary marker cannot recreate its bytes. Copy only complete text patches.
-  const copyable = manifest.filter((file) => !file.binary && !file.nonUtf8Patch);
+  const copyable = manifest.filter(
+    (file) => !file.binary && !file.nonUtf8Patch,
+  );
   const allCopyable = copyable.length === manifest.length;
   const clipboardPatch = allCopyable
     ? patch

@@ -9,6 +9,7 @@
         "@flame/component-sdk",
         "@flame/runtime-client",
         "@flame/ui",
+        "@flame/ui/tokens.stylex",
         "react",
         "react/jsx-runtime"
       ],
@@ -22,6 +23,7 @@
     "@flame/component-sdk",
     "@flame/runtime-client",
     "@flame/ui",
+    "@flame/ui/tokens.stylex",
     "react",
     "react/jsx-runtime"
   ]
