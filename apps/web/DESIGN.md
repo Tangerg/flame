@@ -542,9 +542,11 @@ own dismissal behavior, including Escape and their visible close controls.
 The empty Dock presents a named panel directory with a persistent search field
 above its scrolling results. Opening it with the Dock button or shortcut focuses
 that search field. Escape clears the query, then returns to the opener when the
-field is empty. Panel tabs and the header picker appear while reading a panel.
-Both ways to browse list open panels above the other groups and share keyboard
-selection. The header picker marks the panel on screen. The picker fits the
+field is empty. Panel tabs and a search button appear while reading a panel.
+Both ways to browse put a switch-to group above overview and outputs, files
+and changes, task activity, and environment and diagnostics. The header picker
+marks the panel on screen. Same-name panels carry their source on the same line
+in the directory and tabs. Both surfaces share keyboard selection. The picker fits the
 built-in destinations at the default desktop size and scrolls longer lists
 beneath the search field. Groups have more space between them than between
 their options. Search matches words from the panel's name, group, and purpose

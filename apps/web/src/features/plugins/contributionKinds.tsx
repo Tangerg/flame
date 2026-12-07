@@ -47,21 +47,21 @@ import { contributeLayout } from "@/extensions/contributeHelpers";
 import { packageScopedId } from "@/features/plugins/adapters/packages";
 
 type DockPlacement = NonNullable<WorkspaceViewSpec["dock"]>;
-const workspaceReader = { defaultPlacement: "dock", group: "workspace" } satisfies DockPlacement;
-const runtimeView = { defaultPlacement: "main", group: "runtime" } satisfies DockPlacement;
+const fileReader = { defaultPlacement: "dock", group: "files" } satisfies DockPlacement;
+const environmentPanel = { defaultPlacement: "main", group: "environment" } satisfies DockPlacement;
 
 const materialDockPlacement = new Map<string, DockPlacement>([
-  ["diff", workspaceReader],
-  ["document", workspaceReader],
-  ["diagnostics", runtimeView],
-  ["usage", runtimeView],
-  ["usage-live", runtimeView],
+  ["diff", fileReader],
+  ["document", { defaultPlacement: "dock", group: "outputs" }],
+  ["diagnostics", environmentPanel],
+  ["usage", environmentPanel],
+  ["usage-live", environmentPanel],
 ]);
 
 const installedWorkspaceViews = new Map<string, Pick<WorkspaceViewSpec, "dock" | "fileBrowser">>([
-  [tupleKey("flame.file-browser", "files"), { dock: workspaceReader, fileBrowser: true }],
-  [tupleKey("flame.task-worktrees", "tasks"), { dock: workspaceReader }],
-  [tupleKey("flame.trajectory", "trajectory"), { dock: { defaultPlacement: "dock", group: "session" } }],
+  [tupleKey("flame.file-browser", "files"), { dock: fileReader, fileBrowser: true }],
+  [tupleKey("flame.task-worktrees", "tasks"), { dock: fileReader }],
+  [tupleKey("flame.trajectory", "trajectory"), { dock: { defaultPlacement: "dock", group: "activity" } }],
 ]);
 
 export function operationBinding(
@@ -356,12 +356,16 @@ function contributePlacedComponent(
   const installedView = placement === "workspaceView"
     ? installedWorkspaceViews.get(tupleKey(installation.selected.name, entry.id))
     : undefined;
+  const sourceTitle = installation.selected.name
+    .replace(/[.-]+/g, " ")
+    .replace(/\b[a-z]/g, (initial) => initial.toUpperCase());
   lifetime.add(
     WORKSPACE_VIEW,
     {
       id,
       title: { text: entry.title },
       localizedTitles: entry.localizedTitles,
+      sourceTitle,
       material: entry.material,
       dock: placement === "workspaceView"
         ? (entry.material ? materialDockPlacement.get(entry.material) : undefined) ?? installedView?.dock

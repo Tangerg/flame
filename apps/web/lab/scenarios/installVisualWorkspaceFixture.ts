@@ -480,7 +480,7 @@ function workspaceDataPlugin(
         id: "package:visual:diagnostics",
         title: { text: diagnosticsView.title },
         localizedTitles: diagnosticsView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "workspace" },
+        dock: { defaultPlacement: "dock", group: "environment" },
         material: "diagnostics",
         component: () =>
           createElement(InstalledComponent, {
@@ -510,7 +510,7 @@ function workspaceDataPlugin(
         id: "package:visual:trajectory",
         title: { text: trajectoryView.title },
         localizedTitles: trajectoryView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "session" },
+        dock: { defaultPlacement: "dock", group: "activity" },
         component: () =>
           createElement(InstalledComponent, {
             ...trajectorySources,
@@ -525,7 +525,7 @@ function workspaceDataPlugin(
         id: "package:visual:files",
         title: { text: browser.title },
         localizedTitles: browser.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "workspace" },
+        dock: { defaultPlacement: "dock", group: "files" },
         component: () =>
           createElement(InstalledComponent, {
             ...browserSources,
@@ -541,7 +541,7 @@ function workspaceDataPlugin(
         id: "package:visual:diff",
         title: { text: diffView.title },
         localizedTitles: diffView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "workspace" },
+        dock: { defaultPlacement: "dock", group: "files" },
         material: "diff",
         component: () =>
           createElement(InstalledComponent, {
@@ -571,7 +571,7 @@ function workspaceDataPlugin(
         id: "package:visual:usage",
         title: { text: usageView.title },
         localizedTitles: usageView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "workspace" },
+        dock: { defaultPlacement: "dock", group: "environment" },
         component: () =>
           createElement(InstalledComponent, { ...usageSources, scope: "client", entry: Usage }),
       });
@@ -587,7 +587,7 @@ function workspaceDataPlugin(
         id: "package:visual:usage-reports",
         title: { text: usageReportsView.title },
         localizedTitles: usageReportsView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "workspace" },
+        dock: { defaultPlacement: "dock", group: "environment" },
         material: "usage",
         component: () =>
           createElement(InstalledComponent, {
@@ -613,7 +613,7 @@ function workspaceDataPlugin(
         id: "package:visual:memory",
         title: { text: memoryView.title },
         localizedTitles: memoryView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "workspace" },
+        dock: { defaultPlacement: "dock", group: "environment" },
         component: () =>
           createElement(InstalledComponent, {
             ...memorySources,
@@ -639,7 +639,7 @@ function workspaceDataPlugin(
         id: "package:visual:schedules",
         title: { text: schedulesView.title },
         localizedTitles: schedulesView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "workspace" },
+        dock: { defaultPlacement: "dock", group: "environment" },
         component: () =>
           createElement(InstalledComponent, {
             ...schedulesSources,
@@ -655,7 +655,7 @@ function workspaceDataPlugin(
         id: "package:visual:skills",
         title: { text: skillsView.title },
         localizedTitles: skillsView.localizedTitles,
-        dock: { defaultPlacement: "dock", group: "workspace" },
+        dock: { defaultPlacement: "dock", group: "environment" },
         component: () =>
           createElement(InstalledComponent, {
             ...skillsSources,

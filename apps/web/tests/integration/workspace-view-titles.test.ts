@@ -6,6 +6,7 @@ it("retains only the names of known views that stay open when their registration
   const files = {
     title: { text: "Files" },
     localizedTitles: { zh: "文件" },
+    sourceTitle: "File Browser",
     component: () => null,
   };
   const changes = { title: { text: "Changes" } };
@@ -18,11 +19,16 @@ it("retains only the names of known views that stay open when their registration
   const remembered = retainOpenViewTitles(empty, registered, open);
 
   expect([...remembered]).toEqual([
-    ["files", { title: files.title, localizedTitles: files.localizedTitles }],
+    ["files", {
+      title: files.title,
+      localizedTitles: files.localizedTitles,
+      sourceTitle: files.sourceTitle,
+    }],
   ]);
 
   const withdrawn = retainOpenViewTitles(remembered, empty, open);
   expect(withdrawn).toBe(remembered);
+  expect(withdrawn.get("files")?.sourceTitle).toBe("File Browser");
   expect(workspaceViewTitle(withdrawn.get("files")!, "zh")).toEqual({ text: "文件" });
   expect(workspaceViewTitle(withdrawn.get("files")!, "en")).toEqual({ text: "Files" });
 

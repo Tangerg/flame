@@ -1,7 +1,12 @@
 import { useState, useSyncExternalStore } from "react";
 import { useAgent } from "@/features/agent/public/agent";
 import { labelText, useLocale, useT } from "@/lib/i18n/index";
-import { type WorkspaceViewTitle, workspaceViewTitle } from "@/features/workspace/public/views";
+import {
+  type WorkspaceViewDisplayTitle,
+  type WorkspaceViewSpec,
+  type WorkspaceViewTitle,
+  workspaceViewTitle,
+} from "@/features/workspace/public/views";
 
 type ViewTitles = ReadonlyMap<string, WorkspaceViewTitle>;
 
@@ -24,9 +29,12 @@ export function retainOpenViewTitles(
     const retained = previous.get(id);
     if (
       current &&
-      (current.title !== retained?.title || current.localizedTitles !== retained?.localizedTitles)
+      (current.title !== retained?.title ||
+        current.localizedTitles !== retained?.localizedTitles ||
+        current.sourceTitle !== retained?.sourceTitle)
     ) {
-      next.set(id, { title: current.title, localizedTitles: current.localizedTitles });
+      const { title, localizedTitles, sourceTitle } = current;
+      next.set(id, { title, localizedTitles, sourceTitle });
     } else if (retained) {
       next.set(id, retained);
     }
@@ -37,10 +45,10 @@ export function retainOpenViewTitles(
 }
 
 export function useWorkspaceViewTitles(
-  registered: ViewTitles,
+  registered: ReadonlyMap<string, WorkspaceViewSpec>,
   open: ReadonlySet<string>,
   session: string,
-): (id: string) => string | undefined {
+): (id: string) => WorkspaceViewDisplayTitle | undefined {
   const agent = useAgent();
   const store = useSyncExternalStore(
     agent.subscribeAgentSessionLifecycle,
@@ -56,8 +64,31 @@ export function useWorkspaceViewTitles(
   if (titles !== previous || (remembered !== null && !sameScope)) {
     setRemembered(store !== null && titles.size > 0 ? { store, session, titles } : null);
   }
+  const addressable = new Map(titles);
+  for (const [id, view] of registered) {
+    if (view.dock?.group || open.has(id)) addressable.set(id, view);
+  }
+  const labelFor = (view: WorkspaceViewTitle) => labelText(workspaceViewTitle(view, locale), t);
+  const compare = (label: string) => label.normalize("NFKC").trim().toLowerCase();
+  const sourcesByLabel = new Map<string, string[]>();
+  for (const view of addressable.values()) {
+    const key = compare(labelFor(view));
+    const sources = sourcesByLabel.get(key) ?? [];
+    sources.push(view.sourceTitle ?? "Flame");
+    sourcesByLabel.set(key, sources);
+  }
   return (id) => {
     const view = registered.get(id) ?? titles.get(id);
-    return view ? labelText(workspaceViewTitle(view, locale), t) : undefined;
+    if (!view) return undefined;
+    const label = labelFor(view);
+    const sources = addressable.has(id) ? sourcesByLabel.get(compare(label)) : undefined;
+    if (sources && sources.length > 1) {
+      const source = view.sourceTitle ?? "Flame";
+      const displaySource = sources.every((name) => name.startsWith("Flame "))
+        ? source.slice("Flame ".length)
+        : source;
+      return { label: `${label} · ${displaySource}`, unqualified: label };
+    }
+    return { label };
   };
 }

@@ -22,13 +22,14 @@ export interface WorkspaceFileRendererSpec {
   component: ComponentType<WorkspaceFileRendererProps>;
 }
 
-export type ContextDockGroupId = "workspace" | "session" | "run" | "runtime";
+export type ContextDockGroupId = "outputs" | "files" | "activity" | "environment";
 
 export interface WorkspaceViewSpec {
   material?: string;
   id: string;
   title: Label;
   localizedTitles?: Readonly<Record<string, string>>;
+  sourceTitle?: string;
   badge?: ComponentType;
   order?: number;
   dock?: {
@@ -50,7 +51,12 @@ export const WORKSPACE_VIEW = defineExtensionPoint<WorkspaceViewSpec>({
   keying: "single",
 });
 
-export type WorkspaceViewTitle = Pick<WorkspaceViewSpec, "title" | "localizedTitles">;
+export type WorkspaceViewTitle = Pick<WorkspaceViewSpec, "title" | "localizedTitles" | "sourceTitle">;
+
+export interface WorkspaceViewDisplayTitle {
+  label: string;
+  unqualified?: string;
+}
 
 export function workspaceViewTitle(view: WorkspaceViewTitle, locale: string): Label {
   return view.localizedTitles

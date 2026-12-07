@@ -10,7 +10,7 @@ import {
   fileBrowserCompanionAttribute,
   type FileBrowserControls,
 } from "@/features/workspace/public/fileBrowser";
-import { useContextDockCatalog } from "@/features/workspace/public/contextDockCatalog";
+import { type ContextDockDestinationGroup } from "@/features/workspace/public/contextDockCatalog";
 import { dockViewMarker, WORKSPACE_DOCK_CATALOG } from "@/features/workspace/public/navigation";
 import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
 import { useT } from "@/lib/i18n/index";
@@ -58,7 +58,7 @@ export function WorkspaceViewStack({
   mainViewRef?: InspectionFocus["mainViewRef"];
   catalogSearchRef: InspectionFocus["catalogSearchRef"];
   presentationRef: InspectionFocus["presentationRef"];
-  catalog: ReturnType<typeof useContextDockCatalog>;
+  catalog: ContextDockDestinationGroup[];
   viewsById: ReadonlyMap<string, WorkspaceViewSpec>;
   viewTitle: (id: string) => string;
   isViewLoading: (id: string) => boolean;

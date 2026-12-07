@@ -1,19 +1,20 @@
-import { type Label, type MessageKey } from "@/lib/i18n/index";
+import { type MessageKey } from "@/lib/i18n/index";
 import {
   type ContextDockGroupId,
+  type WorkspaceViewDisplayTitle,
   type WorkspaceViewSpec,
 } from "@/features/workspace/public/views";
+
 interface ContextDockItem {
   viewId: string;
-  title: Label;
+  title: WorkspaceViewDisplayTitle;
   searchHint?: MessageKey;
-  group: ContextDockGroupId;
   order?: number;
 }
 
 export interface ContextDockDestinationGroup {
   id: ContextDockGroupId;
-  title: Label;
+  title: MessageKey;
   destinations: ContextDockItem[];
 }
 
@@ -24,41 +25,38 @@ const searchHints = new Map<string, MessageKey>([
   ["diagnostics", "contextDock.destination.diagnostics"],
 ]);
 
-export function resolveContextDockItems(
-  views: readonly Pick<WorkspaceViewSpec, "id" | "title" | "order" | "dock" | "material">[],
-): ContextDockItem[] {
-  const items: ContextDockItem[] = [];
-  for (const view of views) {
-    if (view.dock?.group === undefined) continue;
-    items.push({
-      viewId: view.id,
-      title: view.title,
-      searchHint: view.material ? searchHints.get(view.material) : undefined,
-      group: view.dock.group,
-      order: view.order,
-    });
-  }
-  return items;
-}
-
-const groupOrder: Array<{ id: ContextDockGroupId; title: MessageKey }> = [
-  { id: "workspace", title: "contextDock.group.workspace" },
-  { id: "run", title: "contextDock.group.run" },
-  { id: "session", title: "contextDock.group.session" },
-  { id: "runtime", title: "contextDock.group.runtime" },
+const groupOrder: ReadonlyArray<{ id: ContextDockGroupId; title: MessageKey }> = [
+  { id: "outputs", title: "contextDock.group.outputs" },
+  { id: "files", title: "contextDock.group.files" },
+  { id: "activity", title: "contextDock.group.activity" },
+  { id: "environment", title: "contextDock.group.environment" },
 ];
 
-export function groupContextDockDestinations(
-  items: ContextDockItem[],
+export function contextDockDestinationGroups(
+  views: readonly WorkspaceViewSpec[],
+  titleFor: (id: string) => WorkspaceViewDisplayTitle | undefined,
 ): ContextDockDestinationGroup[] {
-  return groupOrder
-    .map((group) => ({
-      ...group,
-      destinations: items
-        .filter((item) => item.group === group.id)
-        .sort(
-          (a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER),
-        ),
-    }))
-    .filter((group) => group.destinations.length > 0);
+  const items = new Map<ContextDockGroupId, ContextDockItem[]>();
+  for (const view of views) {
+    const group = view.dock?.group;
+    if (!group) continue;
+    const title = titleFor(view.id);
+    if (!title) continue;
+    const destinations = items.get(group) ?? [];
+    destinations.push({
+      viewId: view.id,
+      title,
+      searchHint: view.material ? searchHints.get(view.material) : undefined,
+      order: view.order,
+    });
+    items.set(group, destinations);
+  }
+  return groupOrder.flatMap((group) => {
+    const destinations = items.get(group.id);
+    if (!destinations) return [];
+    destinations.sort(
+      (a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER),
+    );
+    return [{ ...group, destinations }];
+  });
 }

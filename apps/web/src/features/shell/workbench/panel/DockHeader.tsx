@@ -19,7 +19,7 @@ import {
   WORKSPACE_DOCK_CATALOG,
 } from "@/features/workspace/public/navigation";
 import { type ContextDockDestinationGroup } from "@/features/workspace/public/contextDockCatalog";
-import { useT, labelText } from "@/lib/i18n/index";
+import { useT } from "@/lib/i18n/index";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { TASK_OVERVIEW_ID } from "./TaskOverview";
 
@@ -41,14 +41,20 @@ function useDockCatalogGroups(
   type Item = CatalogPickerGroup["items"][number];
   const open = new Map<string, Item>();
   const catalog = groups.flatMap((group) => {
-    const label = labelText(group.title, t);
+    const label = t(group.title);
     const items: Item[] = [];
     for (const destination of group.destinations) {
       const searchHint = destination.searchHint ? t(destination.searchHint) : undefined;
       const item: Item = {
         id: destination.viewId,
-        label: labelText(destination.title, t),
-        keywords: [destination.viewId, group.id, label, ...(searchHint ? [searchHint] : [])],
+        label: destination.title.label,
+        keywords: [
+          destination.viewId,
+          group.id,
+          label,
+          ...(destination.title.unqualified ? [destination.title.unqualified] : []),
+          ...(searchHint ? [searchHint] : []),
+        ],
         active: destination.viewId === currentViewId,
       };
       if (openViewIds.has(item.id)) open.set(item.id, item);
@@ -87,7 +93,7 @@ export function WorkspaceViewPicker({
       trigger={
         <IconButton
           ref={triggerRef}
-          icon={iconGlyph("plus")}
+          icon={iconGlyph("search")}
           size="sm"
           quiet
           aria-label={t("dock.action.browse")}
