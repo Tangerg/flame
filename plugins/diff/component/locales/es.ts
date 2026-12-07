@@ -8,9 +8,9 @@ export const es: Record<string, string> = {
   "scope.label": "Alcance de la comparación",
   "read.failedShort": "Error de lectura",
   "read.at": "Leído a las {{time}}",
-  "patch.copy_one": "Copiar el parche de {{count}} archivo",
-  "patch.copy_many": "Copiar el parche de {{count}} archivos",
-  "patch.copy_other": "Copiar el parche de {{count}} archivos",
+  "patch.copyAll": "Copiar todos los parches",
+  "patch.copyIncluded": "Copiar los parches de texto incluidos",
+  "patch.copyFile": "Copiar el parche del archivo actual",
   "patch.wrap": "Activar ajuste de línea",
   "patch.unwrap": "Desactivar ajuste de línea",
   "comparison.label": "Comparación",
@@ -63,10 +63,10 @@ export const es: Record<string, string> = {
   "file.root": "Raíz del espacio de trabajo",
   "file.renamed": "Renombrado desde",
   "file.binary":
-    "El contenido binario no se muestra. Los recuentos de líneas no están disponibles.",
+    "Archivo binario. Esta vista no contiene un parche que se pueda copiar.",
   "file.noLineChanges": "Sin cambios de línea.",
   "file.nonUtf8Patch":
-    "Vista previa de texto no disponible. El parche contiene bytes que no son UTF-8.",
+    "El parche contiene bytes que no son UTF-8. La vista previa y la copia no están disponibles.",
   "file.status.added": "Añadido",
   "file.status.modified": "Modificado",
   "file.status.deleted": "Eliminado",
@@ -74,11 +74,10 @@ export const es: Record<string, string> = {
   "file.status.untracked": "Sin seguimiento",
   "reader.region": "Diff desplazable de {{path}}",
   "details.file": "Archivo",
-  "details.title": "Detalles de la comparación",
   "details.emptyTree":
     "Aún no hay commits. Los cambios se comparan con un árbol vacío.",
   "details.worktree":
-    "Cambios respecto a HEAD, incluidos los archivos preparados, sin preparar y sin seguimiento.",
+    "Cambios preparados, sin preparar y sin seguimiento respecto a HEAD. Pueden incluir cambios realizados fuera de esta sesión.",
   "details.base":
     "Cambios con seguimiento, confirmados y sin confirmar, desde el ancestro común con la rama predeterminada. Los archivos sin seguimiento se excluyen.",
   "baseline.emptyTree": "Base: árbol vacío",

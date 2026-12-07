@@ -6,7 +6,9 @@ export const ja: Record<string, string> = {
   "scope.label": "比較範囲",
   "read.failedShort": "読み取り失敗",
   "read.at": "{{time}} に読み取り",
-  "patch.copy_other": "ファイル {{count}} 件分のパッチをコピー",
+  "patch.copyAll": "すべてのパッチをコピー",
+  "patch.copyIncluded": "取得済みのテキストパッチをコピー",
+  "patch.copyFile": "現在のファイルのパッチをコピー",
   "patch.wrap": "折り返しを有効にする",
   "patch.unwrap": "折り返しを無効にする",
   "comparison.label": "比較",
@@ -49,10 +51,9 @@ export const ja: Record<string, string> = {
   "file.changes": "{{path}} の変更",
   "file.root": "ワークスペースのルート",
   "file.renamed": "名前の変更元：",
-  "file.binary": "バイナリコンテンツは表示されません。行数は利用できません。",
+  "file.binary": "バイナリファイルです。このビューにコピー可能なパッチはありません。",
   "file.noLineChanges": "行の変更はありません。",
-  "file.nonUtf8Patch":
-    "パッチに UTF-8 以外のバイトが含まれるため、テキストをプレビューできません。",
+  "file.nonUtf8Patch": "パッチに UTF-8 以外のバイトが含まれるため、プレビューやコピーはできません。",
   "file.status.added": "追加",
   "file.status.modified": "変更",
   "file.status.deleted": "削除",
@@ -60,11 +61,10 @@ export const ja: Record<string, string> = {
   "file.status.untracked": "未追跡",
   "reader.region": "{{path}} のスクロール可能な diff",
   "details.file": "ファイル",
-  "details.title": "比較の詳細",
   "details.emptyTree":
     "まだコミットがありません。変更は空のツリーと比較されます。",
   "details.worktree":
-    "HEAD に対する変更。ステージ済み、未ステージ、追跡されていないファイルを含みます。",
+    "HEAD に対する、ステージ済み・未ステージ・未追跡の変更です。このセッション以外で行った変更も含まれる場合があります。",
   "details.base":
     "デフォルトブランチとの共通の祖先以降の、追跡されているコミット済みおよび未コミットの変更。追跡されていないファイルは除外されます。",
   "baseline.emptyTree": "ベースライン：空のツリー",

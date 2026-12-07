@@ -55,6 +55,7 @@ export function presentDiff(read: Read, selection: Selection, query: Query) {
     selected,
     file,
     readableRendering: readable ? rendered : undefined,
+    filePatch: file?.binary ? undefined : rendered?.source,
     returnsToFiles: selection.view === "file" && selection.returnTo === "files",
     readingOverview:
       read.loading &&

@@ -6,8 +6,9 @@ export const en: Record<string, string> = {
   refresh: "Refresh",
   "scope.label": "Comparison scope",
   "read.at": "Read at {{time}}",
-  "patch.copy_one": "Copy patch for {{count}} file",
-  "patch.copy_other": "Copy patch for {{count}} files",
+  "patch.copyAll": "Copy all patches",
+  "patch.copyIncluded": "Copy included text patches",
+  "patch.copyFile": "Copy this file’s patch",
   "patch.wrap": "Enable word wrap",
   "patch.unwrap": "Disable word wrap",
   "comparison.label": "Comparison",
@@ -54,10 +55,10 @@ export const en: Record<string, string> = {
   "file.changes": "Changes in {{path}}",
   "file.root": "Workspace root",
   "file.renamed": "Renamed from",
-  "file.binary": "Binary content isn’t displayed. Line counts are unavailable.",
+  "file.binary": "Binary file. This view has no copyable patch.",
   "file.noLineChanges": "No line changes.",
   "file.nonUtf8Patch":
-    "Text preview unavailable. The patch contains bytes outside UTF-8.",
+    "This patch contains bytes outside UTF-8. Text preview and copy are unavailable.",
   "file.status.added": "Added",
   "file.status.modified": "Modified",
   "file.status.deleted": "Deleted",
@@ -65,11 +66,10 @@ export const en: Record<string, string> = {
   "file.status.untracked": "Untracked",
   "reader.region": "Scrollable diff for {{path}}",
   "details.file": "File",
-  "details.title": "Comparison details",
   "details.emptyTree":
     "No commits yet. Changes are compared with an empty tree.",
   "details.worktree":
-    "Changes against HEAD, including staged, unstaged and untracked files.",
+    "Staged, unstaged and untracked changes against HEAD. This may include edits made outside this session.",
   "details.base":
     "Committed and uncommitted tracked changes since the common ancestor with the default branch. Untracked files are excluded.",
   "baseline.emptyTree": "Baseline: empty tree",

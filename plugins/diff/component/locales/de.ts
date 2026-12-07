@@ -7,8 +7,9 @@ export const de: Record<string, string> = {
   "scope.label": "Vergleichsbereich",
   "read.failedShort": "Lesen fehlgeschlagen",
   "read.at": "Gelesen um {{time}}",
-  "patch.copy_one": "Patch für {{count}} Datei kopieren",
-  "patch.copy_other": "Patch für {{count}} Dateien kopieren",
+  "patch.copyAll": "Alle Patches kopieren",
+  "patch.copyIncluded": "Enthaltene Text-Patches kopieren",
+  "patch.copyFile": "Patch der aktuellen Datei kopieren",
   "patch.wrap": "Zeilenumbruch aktivieren",
   "patch.unwrap": "Zeilenumbruch deaktivieren",
   "comparison.label": "Vergleich",
@@ -59,10 +60,10 @@ export const de: Record<string, string> = {
   "file.root": "Arbeitsbereichswurzel",
   "file.renamed": "Umbenannt von",
   "file.binary":
-    "Binärinhalt wird nicht angezeigt. Zeilenanzahl ist nicht verfügbar.",
+    "Binärdatei. In dieser Ansicht ist kein Patch zum Kopieren verfügbar.",
   "file.noLineChanges": "Keine Zeilenänderungen.",
   "file.nonUtf8Patch":
-    "Keine Textvorschau verfügbar. Der Patch enthält Bytes außerhalb von UTF-8.",
+    "Der Patch enthält Bytes außerhalb von UTF-8. Textvorschau und Kopieren sind nicht verfügbar.",
   "file.status.added": "Hinzugefügt",
   "file.status.modified": "Geändert",
   "file.status.deleted": "Gelöscht",
@@ -70,11 +71,10 @@ export const de: Record<string, string> = {
   "file.status.untracked": "Nicht verfolgt",
   "reader.region": "Scrollbarer Diff für {{path}}",
   "details.file": "Datei",
-  "details.title": "Vergleichsdetails",
   "details.emptyTree":
     "Noch keine Commits. Änderungen werden mit einem leeren Baum verglichen.",
   "details.worktree":
-    "Änderungen gegenüber HEAD, einschließlich bereitgestellter, nicht bereitgestellter und nicht verfolgter Dateien.",
+    "Vorgemerkte, nicht vorgemerkte und nicht verfolgte Änderungen gegenüber HEAD. Dazu können Änderungen außerhalb dieser Sitzung gehören.",
   "details.base":
     "Verfolgte committete und nicht committete Änderungen seit dem gemeinsamen Vorfahren mit dem Standard-Branch. Nicht verfolgte Dateien werden ausgeschlossen.",
   "baseline.emptyTree": "Basis: leerer Baum",

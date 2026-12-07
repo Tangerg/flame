@@ -6,7 +6,9 @@ export const ko: Record<string, string> = {
   "scope.label": "비교 범위",
   "read.failedShort": "읽기 실패",
   "read.at": "{{time}}에 읽음",
-  "patch.copy_other": "파일 {{count}}개의 패치 복사",
+  "patch.copyAll": "모든 패치 복사",
+  "patch.copyIncluded": "포함된 텍스트 패치 복사",
+  "patch.copyFile": "현재 파일의 패치 복사",
   "patch.wrap": "자동 줄 바꿈 사용",
   "patch.unwrap": "자동 줄 바꿈 사용 안 함",
   "comparison.label": "비교",
@@ -50,11 +52,9 @@ export const ko: Record<string, string> = {
   "file.changes": "{{path}}의 변경 사항",
   "file.root": "작업 공간 루트",
   "file.renamed": "이름 변경 전:",
-  "file.binary":
-    "바이너리 콘텐츠는 표시되지 않습니다. 행 수를 사용할 수 없습니다.",
+  "file.binary": "바이너리 파일입니다. 이 보기에서 복사할 수 있는 패치가 없습니다.",
   "file.noLineChanges": "행 변경 사항이 없습니다.",
-  "file.nonUtf8Patch":
-    "패치에 UTF-8이 아닌 바이트가 있어 텍스트를 미리 볼 수 없습니다.",
+  "file.nonUtf8Patch": "패치에 UTF-8이 아닌 바이트가 있어 미리 보기와 복사를 할 수 없습니다.",
   "file.status.added": "추가됨",
   "file.status.modified": "수정됨",
   "file.status.deleted": "삭제됨",
@@ -62,11 +62,10 @@ export const ko: Record<string, string> = {
   "file.status.untracked": "추적되지 않음",
   "reader.region": "{{path}}의 스크롤 가능한 diff",
   "details.file": "파일",
-  "details.title": "비교 세부 정보",
   "details.emptyTree":
     "아직 커밋이 없습니다. 변경 사항은 빈 트리와 비교됩니다.",
   "details.worktree":
-    "HEAD에 대한 변경 사항으로, 스테이징된 파일, 스테이징되지 않은 파일, 추적되지 않은 파일을 포함합니다.",
+    "HEAD 대비 스테이징된 변경, 스테이징되지 않은 변경 및 추적되지 않은 파일을 포함합니다. 이 세션 밖에서 이루어진 변경도 포함될 수 있습니다.",
   "details.base":
     "기본 브랜치와의 공통 조상 이후 추적된 커밋 및 커밋되지 않은 변경 사항. 추적되지 않은 파일은 제외됩니다.",
   "baseline.emptyTree": "기준: 빈 트리",

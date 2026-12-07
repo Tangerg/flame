@@ -1,6 +1,6 @@
 import { summarizeWorkingTreeChanges } from "./workingTreeChanges";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { FileDiff } from "@flame/icons/react";
+import { Copy, FileDiff } from "@flame/icons/react";
 import {
   type PluginComponentProps,
   type WorkspaceChangesActionInput,
@@ -9,6 +9,7 @@ import {
 } from "@flame/component-sdk";
 import {
   DiffStat,
+  IconButton,
   isImeKey,
   Metadata,
   Panel,
@@ -112,6 +113,7 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
     selected,
     file,
     readableRendering,
+    filePatch,
     returnsToFiles,
     readingOverview,
     scoped,
@@ -137,14 +139,24 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
     [accepted, filePath, filter],
   );
   const fileChanges = file ? t("file.changes", { path: file.path }) : undefined;
-  const patchActions = {
-    copy: t("patch.copy", { count: files.length }),
-    wrap: t("patch.wrap"),
-    unwrap: t("patch.unwrap"),
-  };
-  const patch = accepted?.diff.visual.patch ?? "";
-  const copyPatch = useCopy(patch, patchActions.copy);
   const showingReader = file !== undefined;
+  const patch = (showingReader ? filePatch : accepted?.clipboardPatch) ?? "";
+  const copyLabel = t(
+    showingReader
+      ? "patch.copyFile"
+      : accepted?.clipboardPartial || accepted?.query.path !== undefined
+        ? "patch.copyIncluded"
+        : "patch.copyAll",
+  );
+  const copyPatch = useCopy(patch, copyLabel);
+  const copyAction = patch ? (
+    <IconButton
+      icon={Copy}
+      size="sm"
+      aria-label={copyLabel}
+      onClick={() => void copyPatch()}
+    />
+  ) : null;
   const currentRead = !read.loading && !read.error && accepted?.query === query;
   const acceptedStatus = accepted
     ? t(
@@ -299,8 +311,7 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
               readable={readableRendering !== undefined}
               layout={layout}
               onLayout={setLayout}
-              patchActions={patchActions}
-              onCopy={patch ? () => void copyPatch() : undefined}
+              copyAction={copyAction}
               returnsToFiles={returnsToFiles}
               onShowFiles={showFiles}
               onRefresh={() => void refresh()}
@@ -331,6 +342,14 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
             hasFiles={hasFiles}
             missingFile={missingFile}
           />
+          <DiffDetails
+            t={t}
+            accepted={accepted}
+            acceptedStatus={file ? acceptedStatus : undefined}
+            file={file}
+            root={workspace.ref.path}
+            timeFormat={timeFormat}
+          />
           {hasFiles && (
             <div hidden={showingReader}>
               <DiffOverview
@@ -341,18 +360,11 @@ export function WorkspaceDiff({ context, locale }: PluginComponentProps) {
                 truncated={truncated}
                 currentPath={selection.path}
                 listRef={list}
+                copyAction={showingReader ? null : copyAction}
                 onSelect={(path) => openFile(path)}
               />
             </div>
           )}
-          <DiffDetails
-            t={t}
-            accepted={accepted}
-            acceptedStatus={file ? acceptedStatus : undefined}
-            file={file}
-            root={workspace.ref.path}
-            timeFormat={timeFormat}
-          />
           {file && (
             <DiffFileReader
               t={t}

@@ -8,9 +8,9 @@ export const fr: Record<string, string> = {
   "scope.label": "Portée de la comparaison",
   "read.failedShort": "Échec de lecture",
   "read.at": "Lu à {{time}}",
-  "patch.copy_one": "Copier le patch de {{count}} fichier",
-  "patch.copy_many": "Copier le patch de {{count}} fichiers",
-  "patch.copy_other": "Copier le patch de {{count}} fichiers",
+  "patch.copyAll": "Copier tous les patchs",
+  "patch.copyIncluded": "Copier les patchs texte inclus",
+  "patch.copyFile": "Copier le patch du fichier actif",
   "patch.wrap": "Activer le retour à la ligne",
   "patch.unwrap": "Désactiver le retour à la ligne",
   "comparison.label": "Comparaison",
@@ -63,11 +63,10 @@ export const fr: Record<string, string> = {
   "file.changes": "Modifications dans {{path}}",
   "file.root": "Racine de l’espace de travail",
   "file.renamed": "Renommé depuis",
-  "file.binary":
-    "Le contenu binaire n’est pas affiché. Le nombre de lignes n’est pas disponible.",
+  "file.binary": "Fichier binaire. Cette vue ne contient aucun patch à copier.",
   "file.noLineChanges": "Aucune modification de ligne.",
   "file.nonUtf8Patch":
-    "Aperçu du texte indisponible. Le patch contient des octets hors UTF-8.",
+    "Le patch contient des octets hors UTF-8. L’aperçu et la copie sont indisponibles.",
   "file.status.added": "Ajouté",
   "file.status.modified": "Modifié",
   "file.status.deleted": "Supprimé",
@@ -75,11 +74,10 @@ export const fr: Record<string, string> = {
   "file.status.untracked": "Non suivi",
   "reader.region": "Diff défilable pour {{path}}",
   "details.file": "Fichier",
-  "details.title": "Détails de la comparaison",
   "details.emptyTree":
     "Aucun commit pour le moment. Les modifications sont comparées à un arbre vide.",
   "details.worktree":
-    "Modifications par rapport à HEAD, y compris les fichiers indexés, non indexés et non suivis.",
+    "Modifications indexées, non indexées et non suivies par rapport à HEAD. Elles peuvent inclure des modifications apportées en dehors de cette session.",
   "details.base":
     "Modifications suivies, validées et non validées, depuis l’ancêtre commun avec la branche par défaut. Les fichiers non suivis sont exclus.",
   "baseline.emptyTree": "Base : arbre vide",

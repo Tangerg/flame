@@ -72,9 +72,22 @@ function assertManifestMatches(
 export function parseVisualDiff(diff: Diff) {
   if (diff.type !== "visual")
     throw new Error("workspace diff: expected the visual projection");
-  if (diff.visual.patch !== "" && diff.visual.manifest.length === 0)
+  const { patch, manifest, truncated } = diff.visual;
+  if (patch !== "" && manifest.length === 0)
     throw new Error("workspace diff: nonempty patch has no manifest");
-  const rendered = renderPatches(filePatches(diff.visual.patch));
-  assertManifestMatches(diff.visual.manifest, rendered);
-  return { diff, rendered };
+  const rendered = renderPatches(filePatches(patch));
+  assertManifestMatches(manifest, rendered);
+
+  // A visual binary marker cannot recreate its bytes. Copy only complete text patches.
+  const copyable = manifest.filter((file) => !file.binary && !file.nonUtf8Patch);
+  const allCopyable = copyable.length === manifest.length;
+  const clipboardPatch = allCopyable
+    ? patch
+    : copyable.map((file) => rendered.get(file.path)!.source).join("");
+  return {
+    diff,
+    rendered,
+    clipboardPatch,
+    clipboardPartial: truncated || !allCopyable,
+  };
 }

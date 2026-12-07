@@ -3,7 +3,6 @@ import { type ReactNode, type RefObject, useId } from "react";
 import { type Translate } from "@flame/component-sdk";
 import {
   ArrowLeft,
-  Copy,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -116,6 +115,7 @@ export function DiffOverview({
   truncated,
   currentPath,
   listRef,
+  copyAction,
   onSelect,
 }: {
   t: Translate;
@@ -125,6 +125,7 @@ export function DiffOverview({
   truncated: boolean;
   currentPath: string | null;
   listRef: RefObject<HTMLElement | null>;
+  copyAction: ReactNode;
   onSelect: (path: string) => void;
 }) {
   const hasMatches = matching.length > 0;
@@ -149,11 +150,14 @@ export function DiffOverview({
       }
       actions={
         textFiles.length > 0 ? (
-          <DiffStat
-            title={t("stat.title")}
-            added={total("added")}
-            removed={total("removed")}
-          />
+          <>
+            <DiffStat
+              title={t("stat.title")}
+              added={total("added")}
+              removed={total("removed")}
+            />
+            {copyAction}
+          </>
         ) : undefined
       }
     >
@@ -345,8 +349,7 @@ export function DiffReaderToolbar({
   readable,
   layout,
   onLayout,
-  patchActions,
-  onCopy,
+  copyAction,
   returnsToFiles,
   onShowFiles,
   onRefresh,
@@ -360,8 +363,7 @@ export function DiffReaderToolbar({
   readable: boolean;
   layout: DiffLayout;
   onLayout(layout: DiffLayout): void;
-  patchActions: { copy: string; wrap: string; unwrap: string };
-  onCopy?(): void;
+  copyAction: ReactNode;
   returnsToFiles: boolean;
   onShowFiles(): void;
   onRefresh(): void;
@@ -392,17 +394,13 @@ export function DiffReaderToolbar({
                   { value: "split", label: t("layout.split") },
                 ]}
               />
-              <CodeWrapButton labels={patchActions} size="sm" />
+              <CodeWrapButton
+                labels={{ wrap: t("patch.wrap"), unwrap: t("patch.unwrap") }}
+                size="sm"
+              />
             </>
           )}
-          {onCopy && (
-            <IconButton
-              icon={Copy}
-              size="sm"
-              aria-label={patchActions.copy}
-              onClick={onCopy}
-            />
-          )}
+          {copyAction}
         </>
       }
     >
@@ -505,9 +503,23 @@ export function DiffDetails({
   timeFormat: Intl.DateTimeFormat;
 }) {
   const baseline = accepted.diff.baseline;
+  const baselineArgs =
+    baseline.type === "emptyTree"
+      ? undefined
+      : {
+          ref: t(baseline.type === "head" ? "baseline.head" : "baseline.mergeBase"),
+          commit: baseline.commit,
+        };
   return (
     <Disclosure
-      title={t("details.title")}
+      title={
+        baselineArgs
+          ? t("baseline.label", {
+              ...baselineArgs,
+              commit: baselineArgs.commit.slice(0, 8),
+            })
+          : t("baseline.emptyTree")
+      }
       actions={
         acceptedStatus && <Metadata role="status">{acceptedStatus}</Metadata>
       }
@@ -530,17 +542,7 @@ export function DiffDetails({
             ? t("details.worktree")
             : t("details.base")}
       </Metadata>
-      <Metadata>
-        {baseline.type === "emptyTree"
-          ? t("baseline.emptyTree")
-          : t("baseline.label", {
-              ref:
-                baseline.type === "head"
-                  ? t("baseline.head")
-                  : t("baseline.mergeBase"),
-              commit: baseline.commit,
-            })}
-      </Metadata>
+      {baselineArgs && <Metadata>{t("baseline.label", baselineArgs)}</Metadata>}
       <Metadata>
         <DiffFilePath path={root} />
       </Metadata>

@@ -14,10 +14,10 @@ through the package catalogs; the accepted read keeps its wire values. Host
 target/focus replacement retires the render instance and joins SDK I/O.
 
 The general entry starts at a changed-file overview with aggregate text counts.
-With an active Session, Review changes in the conversation header opens the
-overview in the main reading pane and returns to the conversation. The Workspace
-diff catalogue entry still opens a side preview with an explicit full-width
-control. Branch changes remain available when the working tree is clean.
+The changes row in the session summary opens that overview and provides a return
+to the summary. The Workspace diff catalogue entry opens a side preview with an
+explicit full-width control. Branch changes remain available when the working
+tree is clean.
 A file-specific entry passes its normalized path to Runtime instead of searching
 a workspace-wide slice. Its independent Files command requests the workspace
 overview, retaining the current comparison. Web requests only `format: "visual"`.
@@ -27,10 +27,12 @@ Pierre only renders the accepted patch. No second rows, raw or changes request
 supplements that snapshot. File and row budgets select complete files through
 Runtime's existing parser, under the byte safety bound. Responses publish the
 actual budgets and truncation. An empty truncated manifest means no complete file
-fit, not a clean comparison. The copy action uses the exact accepted patch bytes,
-including headers and EOF markers. Its label counts every file in the accepted
-manifest, including files hidden by the overview filter. CLI retains complete raw
-and bounded rows for its own consumers.
+fit. The overview copies the text patches from its accepted comparison, including
+files hidden by the local filter. The reader copies the selected file's patch.
+Both use original headers and EOF markers from the accepted snapshot. A bounded
+or partly uncopyable comparison labels the bulk action as copying included text
+patches. Visual binary markers and files with non-UTF-8 patches are unavailable
+for copying. CLI retains complete raw and bounded rows for its own consumers.
 
 The package parses each complete Git file patch through public `@pierre/diffs`
 `processFile`, with explicit errors and line matching disabled, and checks it
@@ -47,9 +49,9 @@ All and projects the native composed range into parsed source lines for clipboar
 text. Gutters and EOF labels are excluded; partial UTF-16 offsets, blank lines,
 CRLF and the final source newline are preserved. When a selection crosses the EOF
 of one side into the other, the displayed rows remain separated. Split-layout
-selection follows the selected physical columns; the independent included-patch
-action always copies the same accepted patch. Native composed-range support is
-part of the shared Chrome 137 / Safari 26 browser floor.
+selection follows the selected physical columns. The file copy action uses the
+entire accepted patch for that file in either layout. Native composed-range
+support is part of the shared Chrome 137 / Safari 26 browser floor.
 
 File rows navigate to one reader, with line counts beside the trailing chevron.
 The comparison and refresh controls sit beside the file filter when the accepted
@@ -61,13 +63,12 @@ share a persistent toolbar above the Diff body viewport in Dock and full-width
 presentations. The file overview uses the page measure. The reader and its
 toolbar use the available pane width with the shared gutters in both layouts.
 The toolbar groups wrap at narrower widths and the filename truncates in
-place. Comparison details starts the scrolling reader with the
-accepted scope, full paths and baseline. The same viewport owns the file
-overview and the reader's vertical movement, while Pierre owns horizontal
-panning within a file.
+place. The accepted baseline starts the scrolling body and expands to the
+comparison details. The same viewport owns the file overview and the reader's
+vertical movement, while Pierre owns horizontal panning within a file.
 The localized wrap action beside the layout selector uses the shared page-wide
-code preference in unified and split layouts. The copy action uses the same
-accepted patch and stays available on files without a text preview.
+code preference in unified and split layouts. A text patch with only metadata,
+such as a rename, is also copyable.
 The file reader shows the accepted comparison beside its details control. The overview
 shows the requested mode in its Comparison control and keeps the accepted mode
 next to it when a different comparison remains on screen. Comparison details
