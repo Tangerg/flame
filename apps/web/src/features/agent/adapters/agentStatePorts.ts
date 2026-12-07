@@ -140,6 +140,11 @@ export function createAgentState(
   };
   const state: AgentSessionStatePort = {
     useActiveSessionId: () => navigation.use((location) => location.session),
+    useRunOutcomeReads: () => useAgentSessionStore((state) => state.readOutcomes),
+    establishOutcomeReads: (sessions) => useAgentSessionStore.getState().establishOutcomeReads(sessions),
+    markRunOutcomeRead: (id, outcome) => {
+      if (activeSessionId() === id) useAgentSessionStore.getState().markRunOutcomeRead(id, outcome);
+    },
     getActiveSessionId: activeSessionId,
     getLifecycleSnapshot,
     subscribeActiveSessionId: (onChange) =>
@@ -155,6 +160,7 @@ export function createAgentState(
     closeSession,
     deleteSession: (id) => {
       closeSession(id, { replace: true });
+      useAgentSessionStore.getState().forgetOutcomeRead(id);
       for (const listener of deletedSessionListeners) listener(id);
     },
     subscribeDeletedSession: (listener) => {

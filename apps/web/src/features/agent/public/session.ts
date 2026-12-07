@@ -19,6 +19,12 @@ export {
   useAgentSessionSummary,
   type AgentSessionSummary,
 } from "@/features/agent/application/session/sessionQueries";
+export {
+  isRunOutcomeRead,
+  useMarkRunOutcomeRead,
+  useRunOutcomeReads,
+  type RunOutcomeReads,
+} from "@/features/agent/application/session/outcomeReads";
 export { sessionDisplayTitle } from "@/features/agent/presentation/sessionTitle";
 export { useDeleteSession } from "@/features/agent/application/session/deleteSession";
 export { useToggleFavorite } from "@/features/agent/application/session/favoriteSession";

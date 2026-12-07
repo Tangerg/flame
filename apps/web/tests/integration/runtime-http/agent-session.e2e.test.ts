@@ -99,6 +99,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
     const sessionId = asSessionId(session.id);
     const original = "E2E_TRANSCRIPT_FAILURE answer this before the follow-up.";
     const gate = createProviderGate("E2E_TRANSCRIPT_FAILURE", { failureStatus: 401 });
+    const followUp = createProviderGate("E2E_LATER_REPLY");
     fixture.providerGate = gate;
     const web = openWebSession(fixture.client, fixture.baseUrl, session.id);
     try {
@@ -113,6 +114,13 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         type: "segment.finished",
         run: { outcome: { type: "failed" } },
       });
+      const failedReceipt = await fixture.client.runs.get(asRunId(first.result.runId));
+      const failedSession = await fixture.client.sessions.list({ idPrefix: sessionId });
+      expect(failedSession.data[0]?.lastRootOutcome).toEqual({
+        runId: failedReceipt.id,
+        type: "failed",
+        finishedAt: failedReceipt.finishedAt,
+      });
 
       expect(await web.agent.access.synchronizeRewrittenSessionView(session.id)).toBe(true);
       const failedView = web.agent.dependencies.view.getCurrentView();
@@ -123,15 +131,26 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
         runId: first.result.runId,
       });
 
-      fixture.providerGate = undefined;
+      fixture.providerGate = followUp;
       const later = await fixture.client.runs.start({
         sessionId,
-        input: [{ type: "text", text: "A separate follow-up request." }],
+        input: [{ type: "text", text: "E2E_LATER_REPLY A separate follow-up request." }],
       });
+      await within(followUp.arrived.promise, "the second provider request");
+      const running = await fixture.client.sessions.get(sessionId);
+      expect(running.status).toBe("running");
+      expect(running).not.toHaveProperty("lastRootOutcome");
+      followUp.release.resolve();
       const succeeded = await collectRunEvents(originalOpeningEvents(later));
       expect(succeeded.at(-1)?.event).toMatchObject({
         type: "segment.finished",
         run: { outcome: { type: "completed" } },
+      });
+      const completed = await fixture.client.runs.get(asRunId(later.result.runId));
+      expect((await fixture.client.sessions.get(sessionId)).lastRootOutcome).toEqual({
+        runId: completed.id,
+        type: "completed",
+        finishedAt: completed.finishedAt,
       });
       expect(await web.agent.access.synchronizeRewrittenSessionView(session.id)).toBe(true);
       const view = web.agent.dependencies.view.getCurrentView();
@@ -154,6 +173,7 @@ describe("Web agent Session recovery over Runtime HTTP", () => {
       expect(rows.at(-1)?.terminalRun).toBeUndefined();
     } finally {
       gate.release.resolve();
+      followUp.release.resolve();
       fixture.providerGate = undefined;
       web.dispose();
     }

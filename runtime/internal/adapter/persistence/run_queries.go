@@ -75,7 +75,7 @@ func (r *RunStore) ActiveRoot(ctx context.Context, sessionID identity.SessionID)
 	})
 }
 
-func (r *RunStore) NonTerminalStates(ctx context.Context, sessionIDs []identity.SessionID) ([]sessions.RunState, error) {
+func (r *RunStore) SessionRunStates(ctx context.Context, sessionIDs []identity.SessionID) ([]sessions.RunState, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
@@ -83,10 +83,21 @@ func (r *RunStore) NonTerminalStates(ctx context.Context, sessionIDs []identity.
 	for i, id := range sessionIDs {
 		args[i] = id
 	}
-	parameters := strings.Repeat("?, ", len(args)-1) + "?"
+	selected := strings.TrimSuffix(strings.Repeat("(?), ", len(args)), ", ")
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.RunState, error) {
-		rows, err := r.db.connection(ctx).QueryContext(ctx, `SELECT DISTINCT session_id, state FROM runs
-			WHERE `+nonTerminalRunPredicate+` AND session_id IN (`+parameters+`)`, args...)
+		rows, err := r.db.connection(ctx).QueryContext(ctx, `WITH selected(session_id) AS (VALUES `+selected+`)
+			SELECT DISTINCT session_id, state, '', '', 0
+			  FROM runs
+			 WHERE `+nonTerminalRunPredicate+` AND session_id IN (SELECT session_id FROM selected)
+			UNION ALL
+			SELECT latest.session_id, latest.state, latest.run_id, latest.outcome, latest.finished_at
+			  FROM selected
+			  JOIN runs AS latest ON latest.run_id = (
+				SELECT root.run_id FROM runs AS root
+				 WHERE root.session_id = selected.session_id AND root.`+rootRunPredicate+`
+				 ORDER BY root.created_at DESC, root.run_id DESC LIMIT 1
+			  )
+			 WHERE latest.state = '`+string(rundomain.Finished)+`'`, args...)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: read Session Run states: %w", err)
 		}
@@ -95,12 +106,21 @@ func (r *RunStore) NonTerminalStates(ctx context.Context, sessionIDs []identity.
 		for rows.Next() {
 			var value sessions.RunState
 			var state string
-			if err := rows.Scan(&value.SessionID, &state); err != nil {
+			var conclusion sessions.RootOutcome
+			var finishedAt int64
+			if err := rows.Scan(&value.SessionID, &state, &conclusion.RunID, &conclusion.Type, &finishedAt); err != nil {
 				return nil, fmt.Errorf("sqlite: read Session Run states: %w", err)
 			}
 			value.State, err = parseRunState(state)
 			if err != nil {
 				return nil, err
+			}
+			if value.State.IsTerminal() {
+				if !conclusion.Type.Valid() {
+					return nil, fmt.Errorf("sqlite: unknown Run outcome %q", conclusion.Type)
+				}
+				conclusion.FinishedAt = time.Unix(0, finishedAt).UTC()
+				value.Outcome = &conclusion
 			}
 			states = append(states, value)
 		}

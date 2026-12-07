@@ -18,6 +18,7 @@ export class CurrentRootMaterial {
   readonly contextTokens: number | null;
   readonly modelSelection: AgentModelSelection | null;
   readonly startedAt: number | null;
+  readonly finishedAt: string | null;
 
   private constructor(run: AgentRunView | null) {
     this.runId = run?.id ?? null;
@@ -27,6 +28,7 @@ export class CurrentRootMaterial {
     this.contextTokens = run?.contextTokens ?? null;
     this.modelSelection = run?.modelSelection ?? null;
     this.startedAt = epochMillis(run?.createdAt);
+    this.finishedAt = run?.finishedAt ?? null;
     Object.freeze(this);
   }
 
@@ -58,6 +60,7 @@ export function useIsCurrentRootRunning(): boolean {
 
 interface SessionProblemNotice {
   readonly error: AgentProblem;
+  readonly runId?: string;
   dismiss(): void;
 }
 
@@ -68,6 +71,7 @@ export function useActiveSessionProblem(): SessionProblemNotice | null {
     if (!displayed) return null;
     return {
       error: displayed.kind === "command" ? displayed.error : runFailureProblem(displayed.outcome),
+      ...(displayed.kind === "run" && { runId: displayed.runId }),
       dismiss: () => agentAccess.view.dismissProblem(displayed),
     };
   }, [agentAccess, displayed]);

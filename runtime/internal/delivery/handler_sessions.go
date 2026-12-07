@@ -292,6 +292,12 @@ func wireSessionMutationErr(err error, sessionID identity.SessionID) error {
 }
 
 func presentSession(view sessions.View) protocol.Session {
+	var outcome *protocol.SessionRootOutcome
+	if last := view.LastRootOutcome; last != nil {
+		outcome = &protocol.SessionRootOutcome{
+			RunID: last.RunID.String(), Type: last.Type, FinishedAt: last.FinishedAt,
+		}
+	}
 	return protocol.Session{
 		ID:              view.ID.String(),
 		Title:           view.Title,
@@ -301,6 +307,7 @@ func presentSession(view sessions.View) protocol.Session {
 		Model:           view.Model,
 		ReasoningEffort: view.ReasoningEffort,
 		Status:          presentSessionStatus(view.Activity),
+		LastRootOutcome: outcome,
 		CreatedAt:       view.CreatedAt,
 		UpdatedAt:       view.UpdatedAt,
 		Favorite:        view.Favorite,

@@ -70,6 +70,10 @@ Name queries rank matching regular files and support an empty query for file
 suggestions. A page's coverage counts the entries inspected for that page. The
 cursor resumes from the consumed path, including when that path has been deleted.
 
+The Session read model reports `lastRootOutcome` when its latest root Run has
+settled. The reference includes the Run identity and finish time. The Session
+status continues to report activity across the Run tree.
+
 ### Open an in-process Runtime
 
 ```go

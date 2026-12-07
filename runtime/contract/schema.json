@@ -12811,6 +12811,9 @@
         "isolated": {
           "type": "boolean"
         },
+        "lastRootOutcome": {
+          "$ref": "#/$defs/SessionRootOutcome"
+        },
         "model": {
           "type": "string",
           "minLength": 1,
@@ -13053,6 +13056,26 @@
       "enum": [
         "set",
         "clear"
+      ]
+    },
+    "SessionRootOutcome": {
+      "type": "object",
+      "properties": {
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/RunOutcomeType"
+        }
+      },
+      "required": [
+        "finishedAt",
+        "runId",
+        "type"
       ]
     },
     "SessionShell": {

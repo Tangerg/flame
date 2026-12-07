@@ -403,6 +403,7 @@ export type WireTypeName =
   | "SessionForkPreview"
   | "SessionProjectChange"
   | "SessionProjectChangeType"
+  | "SessionRootOutcome"
   | "SessionShell"
   | "SessionShellOutput"
   | "SessionShellRequest"
@@ -4648,6 +4649,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     favorite: flag(),
     id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     isolated: flag(),
+    lastRootOutcome: ref(() => CHECKS.SessionRootOutcome),
     model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     projectId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     provider: allOf([text(), minLength(1), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -4707,6 +4709,11 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   SessionProjectChangeType: enumOf(["set", "clear"]),
+  SessionRootOutcome: object({
+    finishedAt: text(),
+    runId: text(),
+    type: ref(() => CHECKS.RunOutcomeType),
+  }, ["finishedAt", "runId", "type"]),
   SessionShell: object({
     command: text(),
     directory: text(),

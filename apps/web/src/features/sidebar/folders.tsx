@@ -13,7 +13,7 @@ import { type WorkIndexActions } from "@/features/navigation/public/workIndex";
 import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
 import { useWorkIndex } from "@/features/navigation/public/workIndex";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
-import { workGroupHasRunning, workGroupWaitingCount } from "@/features/navigation/public/workIndex";
+import { workGroupHasRunning, workGroupPendingCount } from "@/features/navigation/public/workIndex";
 import { definePlugin } from "@/extensions/definePlugin";
 import { space } from "@flame/ui/tokens.stylex";
 
@@ -31,7 +31,7 @@ function FolderGroupNode({
   onNewSession: (folder: WorkFolder) => void;
 }) {
   const [open, setOpen] = useSessionGroupDisclosure(group.sessions, activeSessionId, true);
-  const waiting = workGroupWaitingCount(group);
+  const pending = workGroupPendingCount(group);
   const running = workGroupHasRunning(group);
 
   return (
@@ -41,7 +41,7 @@ function FolderGroupNode({
         active={group.folder.id === activeCwd && !open}
         open={open}
         count={group.sessions.length}
-        waiting={waiting}
+        pending={pending}
         running={running}
         onToggle={() => setOpen((v) => !v)}
         onNewSession={onNewSession}

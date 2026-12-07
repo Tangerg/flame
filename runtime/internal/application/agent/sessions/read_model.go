@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/pagination"
+	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
 type Activity string
@@ -31,6 +32,7 @@ type View struct {
 	Model           string
 	ReasoningEffort string
 	Activity        Activity
+	LastRootOutcome *RootOutcome
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 	Favorite        bool
@@ -38,25 +40,63 @@ type View struct {
 	Revision        uint64
 }
 
+type RootOutcome struct {
+	RunID      identity.RunID
+	Type       runoutcome.Kind
+	FinishedAt time.Time
+}
+
 type RunState struct {
 	SessionID identity.SessionID
 	State     run.State
+	Outcome   *RootOutcome
 }
 
-// Read committed Run state so the observed activity follows the change notifications.
-func (c *Coordinator) activities(ctx context.Context, sessionIDs []identity.SessionID) (map[identity.SessionID]Activity, error) {
-	activities := make(map[identity.SessionID]Activity, len(sessionIDs))
-	for _, id := range sessionIDs {
-		activities[id] = activityIdle
+type runOverview struct {
+	activity Activity
+	outcome  *RootOutcome
+}
+
+func overviewFromRuns(values []run.Run) runOverview {
+	overview := runOverview{activity: activityIdle}
+	var latest run.Run
+	for _, value := range values {
+		overview.activity = overview.activity.with(value.State())
+		if !value.Lineage().IsRoot() {
+			continue
+		}
+		if latest.ID().IsZero() || value.CreatedAt().After(latest.CreatedAt()) ||
+			(value.CreatedAt().Equal(latest.CreatedAt()) && value.ID().String() > latest.ID().String()) {
+			latest = value
+		}
 	}
-	states, err := c.runs.NonTerminalStates(ctx, sessionIDs)
+	if kind, finished := latest.Outcome(); finished {
+		overview.outcome = &RootOutcome{
+			RunID: latest.ID(), Type: kind, FinishedAt: latest.FinishedAt(),
+		}
+	}
+	return overview
+}
+
+// Read activity and the latest result in the same committed snapshot.
+func (c *Coordinator) runOverviews(ctx context.Context, sessionIDs []identity.SessionID) (map[identity.SessionID]runOverview, error) {
+	overviews := make(map[identity.SessionID]runOverview, len(sessionIDs))
+	for _, id := range sessionIDs {
+		overviews[id] = runOverview{activity: activityIdle}
+	}
+	states, err := c.runs.SessionRunStates(ctx, sessionIDs)
 	if err != nil {
 		return nil, err
 	}
 	for _, state := range states {
-		activities[state.SessionID] = activities[state.SessionID].with(state.State)
+		overview := overviews[state.SessionID]
+		overview.activity = overview.activity.with(state.State)
+		if state.Outcome != nil {
+			overview.outcome = state.Outcome
+		}
+		overviews[state.SessionID] = overview
 	}
-	return activities, nil
+	return overviews, nil
 }
 
 func (a Activity) with(state run.State) Activity {
@@ -159,11 +199,11 @@ func (c *Coordinator) View(ctx context.Context, id identity.SessionID) (View, er
 }
 
 func (c *Coordinator) viewForSession(ctx context.Context, value session.Session) (View, error) {
-	activities, err := c.activities(ctx, []identity.SessionID{value.ID()})
+	overviews, err := c.runOverviews(ctx, []identity.SessionID{value.ID()})
 	if err != nil {
 		return View{}, err
 	}
-	return c.view(value, activities[value.ID()])
+	return c.view(value, overviews[value.ID()])
 }
 
 func (c *Coordinator) views(ctx context.Context, values []session.Session) ([]View, error) {
@@ -171,7 +211,7 @@ func (c *Coordinator) views(ctx context.Context, values []session.Session) ([]Vi
 	for index, value := range values {
 		ids[index] = value.ID()
 	}
-	activities, err := c.activities(ctx, ids)
+	overviews, err := c.runOverviews(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -187,17 +227,17 @@ func (c *Coordinator) views(ctx context.Context, values []session.Session) ([]Vi
 			}
 			inspections[path] = inspection
 		}
-		views = append(views, sessionView(value, inspection, activities[value.ID()]))
+		views = append(views, sessionView(value, inspection, overviews[value.ID()]))
 	}
 	return views, nil
 }
 
-func (c *Coordinator) view(value session.Session, activity Activity) (View, error) {
+func (c *Coordinator) view(value session.Session, overview runOverview) (View, error) {
 	inspection, err := c.inspectWorkspace(value.Workspace().Path())
 	if err != nil {
 		return View{}, err
 	}
-	return sessionView(value, inspection, activity), nil
+	return sessionView(value, inspection, overview), nil
 }
 
 func (c *Coordinator) inspectWorkspace(path string) (workspaceapp.DirectoryInspection, error) {
@@ -208,7 +248,7 @@ func (c *Coordinator) inspectWorkspace(path string) (workspaceapp.DirectoryInspe
 	return inspection, nil
 }
 
-func sessionView(value session.Session, inspection workspaceapp.DirectoryInspection, activity Activity) View {
+func sessionView(value session.Session, inspection workspaceapp.DirectoryInspection, overview runOverview) View {
 	selection := value.Selection()
 	return View{
 		ID:              value.ID(),
@@ -218,7 +258,8 @@ func sessionView(value session.Session, inspection workspaceapp.DirectoryInspect
 		Provider:        selection.Provider(),
 		Model:           selection.Model(),
 		ReasoningEffort: selection.ReasoningEffort(),
-		Activity:        activity,
+		Activity:        overview.activity,
+		LastRootOutcome: overview.outcome,
 		CreatedAt:       value.CreatedAt(), UpdatedAt: value.UpdatedAt(),
 		Favorite: value.Favorite(), Isolated: value.Isolated(), Revision: value.Revision(),
 	}

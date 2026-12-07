@@ -15,7 +15,7 @@ import { type WorkIndexActions } from "@/features/navigation/public/workIndex";
 import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
 import { useWorkIndex } from "@/features/navigation/public/workIndex";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
-import { workGroupHasRunning, workGroupWaitingCount } from "@/features/navigation/public/workIndex";
+import { workGroupHasRunning, workGroupPendingCount } from "@/features/navigation/public/workIndex";
 import {
   ProjectNameDialog,
   useProjects,
@@ -50,7 +50,7 @@ function ProjectGroupNode({
         open={open}
         count={group.sessions.length}
         sessionsId={sessionsId}
-        waiting={workGroupWaitingCount(group)}
+        pending={workGroupPendingCount(group)}
         running={workGroupHasRunning(group)}
         onOpen={() => access.openHome(group.project.id)}
         onToggle={() => setOpen((value) => !value)}

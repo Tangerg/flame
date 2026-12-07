@@ -53,7 +53,7 @@ type planBoundaries interface {
 type RunStore interface {
 	runs.ToolResultPublications
 	runReader
-	NonTerminalStates(ctx context.Context, sessionIDs []identity.SessionID) ([]RunState, error)
+	SessionRunStates(ctx context.Context, sessionIDs []identity.SessionID) ([]RunState, error)
 }
 
 type WriteSets interface {

@@ -9,6 +9,7 @@ export function useReconcilePersistedAgentSessions(): void {
   useEffect(() => {
     const { state, runtime, commands } = agentAccess;
     if (!isSuccess || !data) return;
+    state.establishOutcomeReads(data);
     const known = new Set(data.map(({ id }) => id));
     const { activeSessionId, openSessionIds } = state.getLifecycleSnapshot();
     const candidates = new Set(openSessionIds);

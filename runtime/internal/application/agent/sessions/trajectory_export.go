@@ -72,7 +72,7 @@ func (e *TrajectoryExporter) Export(ctx context.Context, sessionID identity.Sess
 		return TrajectoryExport{}, err
 	}
 	collectedAt := e.coordinator.now().UTC()
-	view, err := e.coordinator.view(evidence.Snapshot.Session, activityIdle)
+	view, err := e.coordinator.view(evidence.Snapshot.Session, overviewFromRuns(evidence.Snapshot.Runs))
 	if err != nil {
 		return TrajectoryExport{}, err
 	}

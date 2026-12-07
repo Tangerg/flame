@@ -1,12 +1,14 @@
 import * as stylex from "@stylexjs/stylex";
 import { companion } from "@flame/brand-assets";
+import { isConcealed } from "@flame/ui";
 import { tupleKey } from "@/lib/tupleKey";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   useActiveConversationRows,
   useEarlierHistoryCursor,
 } from "@/features/agent/public/conversation";
-import { useActiveSessionId } from "@/features/agent/public/session";
+import { useActiveSessionId, useMarkRunOutcomeRead } from "@/features/agent/public/session";
+import { useCurrentRootMaterial } from "@/features/agent/public/run";
 import { Slot } from "@/extensions/host/Slot";
 import {
   useExpandedWorkspaceToolIds,
@@ -160,7 +162,11 @@ export function ChatStream() {
   const shell = useAgentShellElement();
   const { messages } = useNotifications();
   const [reveal, setReveal] = useTranscriptReveal();
-  const list = useTranscriptReader()?.list;
+  const reader = useTranscriptReader();
+  const list = reader?.list;
+  const root = useCurrentRootMaterial();
+  const markRunOutcomeRead = useMarkRunOutcomeRead();
+  const atEnd = reader?.atEnd === true;
   const composerQuestionId = pendingQuestion?.itemId;
   const interruptMessageId =
     reveal?.kind === "interrupt" && reveal.childRunId === null
@@ -172,8 +178,31 @@ export function ChatStream() {
       : undefined;
 
   useEffect(() => {
+    const { runId, finishedAt, status, outcome } = root;
+    if (!visible || !atEnd || !runId || !finishedAt || status !== "finished" ||
+      outcome?.type !== "completed" || !rows.some(({ message }) => message.runId === runId)) return;
+    const markRead = () => {
+      const pane = paneRef.current;
+      if (pane && !isConcealed(pane) && document.visibilityState === "visible" && document.hasFocus()) {
+        markRunOutcomeRead(sessionId, { runId, finishedAt });
+      }
+    };
+    markRead();
+    window.addEventListener("focus", markRead);
+    document.addEventListener("visibilitychange", markRead);
+    return () => {
+      window.removeEventListener("focus", markRead);
+      document.removeEventListener("visibilitychange", markRead);
+    };
+  }, [visible, atEnd, root, sessionId, rows, markRunOutcomeRead]);
+
+  useEffect(() => {
     if (!visible || !reveal || !setReveal) return;
     if (reveal.kind === "interrupt" && !interruptMessageId) return;
+    const isCurrentOutcome =
+      reveal.kind === "runOutcome" && root.runId === reveal.runId && root.status === "finished";
+    if (reveal.kind === "runOutcome" && !outcomeMessageId && !isCurrentOutcome) return;
+
     const complete = () => setReveal((current) => (current === reveal ? null : current));
     if (
       reveal.kind === "interrupt" &&
@@ -184,7 +213,7 @@ export function ChatStream() {
       complete();
       return;
     }
-    if (!list) return;
+    if (!list && (reveal.kind === "interrupt" || outcomeMessageId)) return;
     const attempt = new AbortController();
     const unavailable = t(
       reveal.kind === "interrupt"
@@ -195,15 +224,29 @@ export function ChatStream() {
       if (attempt.signal.aborted) return;
       complete();
       if (!shown) messages.notify("info", unavailable);
+      if (shown && isCurrentOutcome && root.runId && root.finishedAt) {
+        markRunOutcomeRead(sessionId, { runId: root.runId, finishedAt: root.finishedAt });
+      }
     };
-    const shown = reveal.kind === "interrupt" && interruptMessageId
+    if (reveal.kind === "runOutcome" && !outcomeMessageId) {
+      const banner = paneRef.current?.querySelector<HTMLElement>(
+        `[data-session-run-problem="${CSS.escape(reveal.runId)}"]`,
+      );
+      if (banner && !isConcealed(banner)) {
+        banner.scrollIntoView({ block: "nearest", inline: "nearest" });
+        banner.focus({ preventScroll: true });
+      }
+      settle(banner != null && document.activeElement === banner);
+      return;
+    }
+    const shown = reveal.kind === "interrupt" && list && interruptMessageId
       ? revealTranscriptInterrupt(list, interruptMessageId, reveal.itemId, attempt.signal)
-      : reveal.kind === "runOutcome" && outcomeMessageId
+      : reveal.kind === "runOutcome" && list && outcomeMessageId
         ? revealTranscriptRunOutcome(list, outcomeMessageId, reveal.runId, attempt.signal)
         : Promise.resolve(false);
     void shown.then(settle, () => settle(false));
     return () => attempt.abort();
-  }, [visible, reveal, setReveal, list, composerQuestionId, interruptMessageId, outcomeMessageId, messages, t]);
+  }, [visible, reveal, setReveal, list, composerQuestionId, interruptMessageId, outcomeMessageId, messages, t, root, sessionId, markRunOutcomeRead]);
 
   useLayoutEffect(() => {
     if (!visible) return;

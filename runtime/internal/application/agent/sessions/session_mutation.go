@@ -99,7 +99,7 @@ func (c *Coordinator) RestorePortableSession(ctx context.Context, portable Porta
 				if err != nil {
 					return err
 				}
-				view, err := c.view(replacement.State(), activityIdle)
+				view, err := c.view(replacement.State(), overviewFromRuns(snapshot.Runs))
 				if err != nil {
 					return err
 				}

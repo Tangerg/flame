@@ -13,7 +13,7 @@ const pr = stylex.create({
   line: { display: "flex", minWidth: 0, alignItems: "center", gap: space.s1_5 },
   path: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
   warn: { flexShrink: 0, color: color.warning },
-  waiting: { flexShrink: 0, fontWeight: weight.medium, color: color.warning },
+  pending: { flexShrink: 0, fontWeight: weight.medium, color: color.warning },
   trailing: { display: "inline-flex", alignItems: "center", gap: space.s1_5 },
 });
 
@@ -22,7 +22,7 @@ export function FolderRow({
   active,
   open,
   count,
-  waiting,
+  pending,
   running,
   onToggle,
   onNewSession,
@@ -32,7 +32,7 @@ export function FolderRow({
   active: boolean;
   open: boolean;
   count: number;
-  waiting: number;
+  pending: number;
   running: boolean;
   onToggle: () => void;
   onNewSession: (folder: WorkFolder) => void;
@@ -65,12 +65,12 @@ export function FolderRow({
       trailing={
         !open && (
           <span {...stylex.props(pr.trailing)}>
-            {waiting > 0 && (
-              <span {...stylex.props(pr.waiting, typeStep.uiXs)}>
-                {t("workIndex.row.waiting", { count: waiting })}
+            {pending > 0 && (
+              <span {...stylex.props(pr.pending, typeStep.uiXs)}>
+                {t("workIndex.row.pending", { count: pending })}
               </span>
             )}
-            {waiting === 0 && running && (
+            {pending === 0 && running && (
               <StatusDot tone="running" ring label={t("session.status.running")} />
             )}
             <span {...stylex.props(pr.count, typeStep.uiSm)}>{count}</span>

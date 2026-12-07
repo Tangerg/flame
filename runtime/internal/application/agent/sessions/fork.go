@@ -108,7 +108,7 @@ func (c *Coordinator) Fork(ctx context.Context, spec ForkSpec, complete operatio
 	if err != nil {
 		return err
 	}
-	view, err := c.view(fork.history.Session, activityIdle)
+	view, err := c.view(fork.history.Session, overviewFromRuns(fork.history.Runs))
 	if err != nil {
 		return err
 	}

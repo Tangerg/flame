@@ -19,6 +19,8 @@ import {
   type AgentInputSettlement,
   type AgentOpeningAcceptance,
 } from "@/features/agent/application/input/inputSubmission";
+import { type RunOutcomeRead, type RunOutcomeReads } from "./outcomeReads";
+import { type AgentSessionSummary } from "./sessionQueries";
 
 // A refresh after an authoritative rewrite invalidates run events queued
 // against the replaced projection generation; an ordinary refresh retains them.
@@ -41,6 +43,9 @@ export interface AgentSessionStatePort {
   closeSession(id: string): void;
   deleteSession(id: string): void;
   subscribeDeletedSession(listener: (id: string) => void): () => void;
+  useRunOutcomeReads(): RunOutcomeReads;
+  establishOutcomeReads(sessions: readonly AgentSessionSummary[]): void;
+  markRunOutcomeRead(id: string, outcome: RunOutcomeRead): void;
 }
 
 export type StopCurrentRootRunAction = () => boolean;

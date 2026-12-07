@@ -53,5 +53,5 @@ async function revealTranscriptTarget(
   if (!target || isConcealed(target)) return false;
   target.scrollIntoView({ block: "nearest", inline: "nearest" });
   target.focus({ preventScroll: true });
-  return true;
+  return target.ownerDocument.activeElement === target;
 }

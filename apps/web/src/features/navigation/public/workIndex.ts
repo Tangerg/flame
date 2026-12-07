@@ -32,7 +32,7 @@ export {
   sessionIsWaiting,
   sessionNeedsAttention,
   workGroupHasRunning,
-  workGroupWaitingCount,
+  workGroupPendingCount,
 } from "@/features/navigation/domain/workIndex";
 
 export function contributeWorkIndexItem(ctx: Contributor, item: WorkIndexItemSpec): Disposable {

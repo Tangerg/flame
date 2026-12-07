@@ -8,7 +8,7 @@ import { type WorkProject } from "@/features/navigation/public/workIndex";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 const pr = stylex.create({
   count: { fontVariantNumeric: "tabular-nums", lineHeight: 1, color: color.fgFaint },
-  waiting: { flexShrink: 0, fontWeight: weight.medium, color: color.warning },
+  pending: { flexShrink: 0, fontWeight: weight.medium, color: color.warning },
   trailing: { display: "inline-flex", alignItems: "center", gap: space.s1_5 },
 });
 
@@ -18,7 +18,7 @@ export function ProjectRow({
   open,
   count,
   sessionsId,
-  waiting,
+  pending,
   running,
   onOpen,
   onToggle,
@@ -30,7 +30,7 @@ export function ProjectRow({
   open: boolean;
   count: number;
   sessionsId: string;
-  waiting: number;
+  pending: number;
   running: boolean;
   onOpen: () => void;
   onToggle: () => void;
@@ -63,12 +63,12 @@ export function ProjectRow({
         !open &&
         count > 0 && (
           <span {...stylex.props(pr.trailing)}>
-            {waiting > 0 && (
-              <span {...stylex.props(pr.waiting, typeStep.uiXs)}>
-                {t("workIndex.row.waiting", { count: waiting })}
+            {pending > 0 && (
+              <span {...stylex.props(pr.pending, typeStep.uiXs)}>
+                {t("workIndex.row.pending", { count: pending })}
               </span>
             )}
-            {waiting === 0 && running && (
+            {pending === 0 && running && (
               <StatusDot tone="running" ring label={t("session.status.running")} />
             )}
             <span {...stylex.props(pr.count, typeStep.uiSm)}>{count}</span>

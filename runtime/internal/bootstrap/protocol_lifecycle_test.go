@@ -296,7 +296,7 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 	return question
 }
 
-func (p *protocolLifecycleFixture) requireCatalogStatus(api *delivery.Handler, status protocol.SessionStatus) {
+func (p *protocolLifecycleFixture) requireCatalogStatus(api *delivery.Handler, status protocol.SessionStatus) protocol.Session {
 	p.t.Helper()
 	page, err := api.ListSessions(p.ctx, protocol.ListSessionsRequest{IDPrefix: p.sessionID})
 	if err != nil {
@@ -305,6 +305,7 @@ func (p *protocolLifecycleFixture) requireCatalogStatus(api *delivery.Handler, s
 	if len(page.Data) != 1 || page.Data[0].ID != p.sessionID || page.Data[0].Status != status {
 		p.t.Fatalf("sessions.list for %s = %+v; want status %s", p.sessionID, page.Data, status)
 	}
+	return page.Data[0]
 }
 
 func (p *protocolLifecycleFixture) domainFailureDiagnostic(runID string) string {
@@ -429,6 +430,11 @@ func (p *protocolLifecycleFixture) assertColdState() {
 		recovered.ActiveSegmentID != "" {
 		p.t.Fatalf("cold run = %+v, want finished(canceled) without active segment", recovered)
 	}
+	catalog := p.requireCatalogStatus(restartedAPI, protocol.SessionStatusIdle)
+	if last := catalog.LastRootOutcome; last == nil || last.RunID != recovered.ID ||
+		last.Type != runoutcome.Canceled || !last.FinishedAt.Equal(recovered.FinishedAt) {
+		p.t.Fatalf("cold Session outcome = %+v, want the recovered Run outcome", last)
+	}
 	items, err := restartedAPI.ListItems(p.ctx, protocol.ListItemsRequest{
 		Scope: protocol.ItemListScope{
 			Type:      protocol.ItemScopeSession,
@@ -447,6 +453,9 @@ func (p *protocolLifecycleFixture) assertColdState() {
 	snapshot, err := restartedAPI.GetSessionSnapshot(p.ctx, protocol.GetSessionSnapshotRequest{SessionID: p.sessionID})
 	if err != nil || len(snapshot.UnappliedSteerInputs) != 0 {
 		p.t.Fatalf("applied input retained a pending steer projection: %+v, %v", snapshot, err)
+	}
+	if last := snapshot.Session.LastRootOutcome; last == nil || *last != *catalog.LastRootOutcome {
+		p.t.Fatalf("cold Session snapshot outcome = %+v, want %+v", last, catalog.LastRootOutcome)
 	}
 	applied := false
 	for _, item := range snapshot.Items {

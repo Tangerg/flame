@@ -77,7 +77,7 @@ func (c *Coordinator) Create(ctx context.Context, title, cwd string, project ide
 	if err != nil {
 		return err
 	}
-	view, err := c.view(created, activityIdle)
+	view, err := c.view(created, runOverview{activity: activityIdle})
 	if err != nil {
 		return err
 	}

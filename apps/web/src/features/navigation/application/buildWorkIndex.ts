@@ -1,4 +1,8 @@
-import { type AgentSessionSummary } from "@/features/agent/public/session";
+import {
+  isRunOutcomeRead,
+  type AgentSessionSummary,
+  type RunOutcomeReads,
+} from "@/features/agent/public/session";
 import { type WorkspaceFolderSummary } from "@/features/workspace/public/queries";
 import { type ProjectSummary } from "@/features/projects/public/projects";
 import {
@@ -12,6 +16,7 @@ interface BuildWorkIndexInput {
   folders: readonly WorkspaceFolderSummary[] | undefined;
   projects: readonly ProjectSummary[] | undefined;
   sessions: readonly AgentSessionSummary[];
+  readOutcomes: RunOutcomeReads;
 }
 
 function compareTimeDesc(a: { time: string }, b: { time: string }): number {
@@ -30,12 +35,18 @@ function toWorkSessionAttention(session: AgentSessionSummary): WorkSession["atte
   return "none";
 }
 
-function toWorkSession(session: AgentSessionSummary): WorkSession {
+function toWorkSession(session: AgentSessionSummary, readOutcomes: RunOutcomeReads): WorkSession {
+  const outcome = session.lastRootOutcome;
+  const unread = readOutcomes && outcome && outcome.type !== "canceled" &&
+    !isRunOutcomeRead(readOutcomes[session.id], outcome);
   return {
     id: session.id,
     revision: session.revision,
     title: session.title,
     attention: toWorkSessionAttention(session),
+    ...(unread && {
+      unreadOutcome: { runId: outcome.runId, kind: outcome.type === "completed" ? "result" : "failure" },
+    }),
     favorite: session.favorite,
     ...(session.projectId ? { projectId: session.projectId } : {}),
     workspacePath: session.workspace.path,
@@ -55,8 +66,9 @@ export function buildWorkIndex({
   folders,
   projects,
   sessions,
+  readOutcomes,
 }: BuildWorkIndexInput): WorkIndexContent {
-  const recents = sessions.map(toWorkSession).sort(compareTimeDesc);
+  const recents = sessions.map((session) => toWorkSession(session, readOutcomes)).sort(compareTimeDesc);
   const byProject = new Map<string, WorkSession[]>();
   const byDirectory = new Map<string, WorkSession[]>();
   for (const session of recents) {

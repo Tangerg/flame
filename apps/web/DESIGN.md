@@ -408,16 +408,19 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   follows Runtime activity across Projects and folders. Pinned reads the
   existing pin. Switching views preserves the grouped disclosure state. The
   footer keeps Settings, notifications, and appearance in reach at the bottom.
-- **Needs attention** appears when Runtime has questions or approvals waiting.
-  Each request keeps its Session title and a single line of context. Opening
-  it focuses the matching card in the conversation or in its subagent reader.
-  The section follows the Runtime's pending requests across Session switches.
-  The notification history continues to report individual operations.
-- **Single-line session rows**: title, then one trailing mark (pin, running or
-  waiting state, or time). A "…" button on hover or focus opens the same
+- **Needs attention** shows open questions, approvals, and unread root Run
+  failures. Each entry has its Session title and a line of context. Opening
+  it focuses the corresponding card in the conversation or subagent reader.
+  Operation notices remain in notification history. The Runtime supplies the
+  current outcome and the client remembers the result read in that Session.
+- **Single-line session rows** use one trailing status. A new result is read
+  when its conversation is at the end in the active window. A failure is read
+  when its details are brought into focus. The review reader keeps its own
+  file-level progress. A "…" button on hover or focus opens the same
   Session actions as the context menu and conversation title. Copy actions
   sit in a submenu. Each menu and its dialogs belong to the selected Session
-  identity. A collapsed project reports how many of its sessions wait.
+  identity. A collapsed project or folder reports how many Sessions need
+  attention.
   Navigation labels keep their beginning in view and truncate at the end.
   Clipped session and project titles show the full title on hover or keyboard focus.
 - An empty Project or Folder section offers its first action in the heading.

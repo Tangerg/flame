@@ -2313,6 +2313,7 @@ export interface Session {
   favorite?: boolean;
   id: string;
   isolated?: boolean;
+  lastRootOutcome?: SessionRootOutcome;
   model: string;
   projectId?: string;
   provider: string;
@@ -2367,6 +2368,12 @@ export type SessionProjectChange =
   | { type: "clear" };
 
 export type SessionProjectChangeType = "set" | "clear";
+
+export interface SessionRootOutcome {
+  finishedAt: string;
+  runId: string;
+  type: RunOutcomeType;
+}
 
 export interface SessionShell {
   command: string;

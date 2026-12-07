@@ -5,6 +5,7 @@ export interface WorkSession {
   revision: number;
   title: string;
   attention: WorkSessionAttention;
+  unreadOutcome?: { runId: string; kind: "result" | "failure" };
   favorite?: boolean;
   projectId?: string;
   workspacePath: string;
@@ -42,11 +43,11 @@ export function sessionIsWaiting(session: WorkSession): boolean {
 }
 
 export function sessionNeedsAttention(session: WorkSession): boolean {
-  return session.attention !== "none";
+  return sessionIsWaiting(session) || session.unreadOutcome?.kind === "failure";
 }
 
-export function workGroupWaitingCount(group: { sessions: readonly WorkSession[] }): number {
-  return group.sessions.filter(sessionIsWaiting).length;
+export function workGroupPendingCount(group: { sessions: readonly WorkSession[] }): number {
+  return group.sessions.filter(sessionNeedsAttention).length;
 }
 
 export function workGroupHasRunning(group: { sessions: readonly WorkSession[] }): boolean {

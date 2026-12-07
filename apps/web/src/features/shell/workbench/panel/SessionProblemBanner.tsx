@@ -1,6 +1,7 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
+import { useId } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Icon } from "@/ui/index";
 import { IconButton, vocab } from "@flame/ui";
@@ -22,6 +23,7 @@ export function SessionProblemBanner() {
   const workspaceAccess = useWorkspace();
 
   const t = useT();
+  const headlineId = useId();
   const notice = useActiveSessionProblem();
   const unconfirmed = Boolean(notice?.error.lossReason);
   const problem = notice && { ...describeSessionProblem(t, notice.error), dismiss: notice.dismiss };
@@ -31,6 +33,9 @@ export function SessionProblemBanner() {
       {problem && (
         <motion.div
           role={unconfirmed ? undefined : "alert"}
+          data-session-run-problem={notice?.runId}
+          aria-labelledby={notice?.runId ? headlineId : undefined}
+          tabIndex={notice?.runId ? -1 : undefined}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 6, transition: disclosureExitTransition }}
@@ -43,7 +48,7 @@ export function SessionProblemBanner() {
             className={stylex.props(styles.glyph, unconfirmed ? vocab.warning : vocab.negative).className}
           />
           <div {...stylex.props(vocab.min)}>
-            <div {...stylex.props(sh.bannerBody, vocab.strong, typeStep.uiMd)}>
+            <div id={headlineId} {...stylex.props(sh.bannerBody, vocab.strong, typeStep.uiMd)}>
               {problem.headline}
             </div>
             {problem.detail && (

@@ -26,11 +26,16 @@ export async function readRuntimeSessionSummary(
 }
 
 export function toAgentSessionSummary(session: Session): AgentSessionSummary {
+  const outcome = session.lastRootOutcome;
+  // A fork can inherit a finished Run from before this Session was created.
+  const newOutcome = outcome && (!session.createdAt ||
+    Date.parse(outcome.finishedAt) >= Date.parse(session.createdAt));
   return {
     id: session.id,
     revision: session.revision,
     title: session.title,
     status: session.status,
+    ...(newOutcome && { lastRootOutcome: outcome }),
     provider: session.provider,
     model: session.model,
     ...(session.reasoningEffort ? { reasoningEffort: session.reasoningEffort } : {}),

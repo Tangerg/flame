@@ -8,9 +8,16 @@ import {
   fetchParameterizedData,
 } from "@/extensions/dataQuery";
 import { queryClient, replaceCachedRead } from "@/lib/queryClient";
+import { type AgentRunOutcome } from "@/features/agent/public/sessionView";
 interface AgentSessionWorkspace {
   path: string;
   availability: WorkspaceAvailability;
+}
+
+export interface AgentSessionRootOutcome {
+  runId: string;
+  type: AgentRunOutcome["type"];
+  finishedAt: string;
 }
 
 export interface AgentSessionSummary {
@@ -18,6 +25,7 @@ export interface AgentSessionSummary {
   revision: number;
   title: string;
   status: SessionStatus;
+  lastRootOutcome?: AgentSessionRootOutcome;
   provider: string;
   model: string;
   reasoningEffort?: string;

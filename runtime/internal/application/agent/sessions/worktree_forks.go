@@ -7,7 +7,6 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/google/uuid"
 )
 
@@ -26,7 +25,7 @@ type worktreeForkJournal interface {
 	AdmitWorktreeFork(context.Context, WorktreeForkIntent, ForkPlan) error
 	PendingWorktreeFork(context.Context, operation.ReplayClaim) (WorktreeForkIntent, error)
 	PendingWorktreeForks(context.Context) ([]WorktreeForkIntent, error)
-	PublishWorktreeFork(context.Context, WorktreeForkIntent, []byte, func(session.Session) ([]byte, error)) (*ForkPublication, error)
+	PublishWorktreeFork(context.Context, WorktreeForkIntent, []byte, func(HistorySnapshot) ([]byte, error)) (*ForkPublication, error)
 }
 
 type forkCheckoutWriter interface {
@@ -136,9 +135,9 @@ func (f *WorktreeForks) Recover(ctx context.Context, gitAvailable bool) error {
 }
 
 func (f *WorktreeForks) publish(ctx context.Context, intent WorktreeForkIntent, native workspace.ForkWriteReceipt) error {
-	published, err := f.journal.PublishWorktreeFork(ctx, intent, native.Refusal, func(child session.Session) ([]byte, error) {
-		checkout := workspace.DirectoryInspection{RepositoryRoot: child.Workspace().Path()}
-		return f.encode(sessionView(child, checkout, activityIdle))
+	published, err := f.journal.PublishWorktreeFork(ctx, intent, native.Refusal, func(history HistorySnapshot) ([]byte, error) {
+		checkout := workspace.DirectoryInspection{RepositoryRoot: history.Session.Workspace().Path()}
+		return f.encode(sessionView(history.Session, checkout, overviewFromRuns(history.Runs)))
 	})
 	if err != nil {
 		return errors.Join(operation.ErrOutcomePending, err)

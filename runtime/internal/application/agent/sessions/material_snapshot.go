@@ -30,11 +30,7 @@ func (c *Coordinator) MaterialView(ctx context.Context, sessionID identity.Sessi
 	if err != nil {
 		return MaterialSnapshot{}, View{}, err
 	}
-	activity := activityIdle
-	for _, value := range snapshot.Runs {
-		activity = activity.with(value.State())
-	}
-	view, err := c.view(snapshot.Session, activity)
+	view, err := c.view(snapshot.Session, overviewFromRuns(snapshot.Runs))
 	if err != nil {
 		return MaterialSnapshot{}, View{}, err
 	}

@@ -12,7 +12,7 @@ import { sessionIsRunning, sessionIsWaiting } from "@/features/navigation/public
 import { color, type as typeStep } from "@flame/ui/tokens.stylex";
 const sr = stylex.create({
   host: { position: "relative", userSelect: "none" },
-  waiting: { color: color.fgMuted },
+  status: { color: color.fgMuted },
 });
 
 interface Props {
@@ -23,8 +23,9 @@ interface Props {
 }
 
 function sessionAttention(t: Translate, session: WorkSession): string | undefined {
-  if (sessionIsRunning(session)) return t("session.status.running");
   if (sessionIsWaiting(session)) return t("session.status.waiting");
+  if (session.unreadOutcome?.kind === "failure") return t("session.status.failure");
+  if (session.unreadOutcome?.kind === "result") return t("session.status.newResult");
   return undefined;
 }
 
@@ -55,9 +56,7 @@ export function SessionRow({
   }, [session.id]);
   const t = useT();
   const attentionLabel = sessionAttention(t, session);
-  const waiting = sessionIsWaiting(session);
-  const when = formatRelative(session.time);
-  const accessibleStatus = attentionLabel ? `${attentionLabel} · ${when}` : when;
+  const running = sessionIsRunning(session);
   const title = sessionDisplayTitle(t, session.title);
 
   return (
@@ -74,7 +73,8 @@ export function SessionRow({
             aria-label={[
               title,
               session.favorite ? t("session.status.pinned") : undefined,
-              accessibleStatus,
+              attentionLabel || (running ? t("session.status.running") : undefined),
+              formatRelative(session.time),
             ]
               .filter((part) => part !== undefined)
               .join(" — ")}
@@ -84,11 +84,11 @@ export function SessionRow({
             look="quiet"
             action={more}
             trailing={
-              waiting ? (
-                <span {...stylex.props(sr.waiting, typeStep.uiXs)}>{attentionLabel}</span>
+              attentionLabel ? (
+                <span {...stylex.props(sr.status, typeStep.uiXs)}>{attentionLabel}</span>
               ) : (
-                sessionIsRunning(session) && (
-                  <StatusDot tone="running" ring label={accessibleStatus} />
+                running && (
+                  <StatusDot tone="running" ring label={t("session.status.running")} />
                 )
               )
             }

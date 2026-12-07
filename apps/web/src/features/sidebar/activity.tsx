@@ -1,7 +1,7 @@
 import { DataView } from "@/ui/index";
 import { useAgentSessions } from "@/features/agent/public/session";
 import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
-import { PendingInputSection } from "@/features/sidebar/ui/PendingInputSection";
+import { AttentionSection } from "@/features/sidebar/ui/AttentionSection";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
 import { useT } from "@/lib/i18n/index";
 import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
@@ -58,9 +58,9 @@ export const sidebarActivity = definePlugin({
   name: "flame.builtin.sidebar-activity",
   setup(ctx) {
     contributeWorkIndexItem(ctx.contributions, {
-      id: "pending-input",
+      id: "attention",
       order: -20,
-      component: PendingInputSection,
+      component: AttentionSection,
     });
     contributeWorkIndexItem(ctx.contributions, {
       id: "pinned",
