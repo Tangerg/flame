@@ -125,11 +125,7 @@ func (c *Coordinator) completeRollback(ctx context.Context, sessionID identity.S
 }
 
 func (c *Coordinator) rollbackResult(ctx context.Context, sessionID identity.SessionID, dropped []DroppedRun) (RollbackResult, error) {
-	current, err := c.Get(ctx, sessionID)
-	if err != nil {
-		return RollbackResult{}, err
-	}
-	view, err := c.viewForSession(ctx, current)
+	view, err := c.View(ctx, sessionID)
 	if err != nil {
 		return RollbackResult{}, err
 	}

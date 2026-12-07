@@ -75,7 +75,9 @@ settled. The reference includes the Run identity and finish time. The Session
 status continues to report activity across the Run tree.
 The same read model lists failed child Runs from the latest tree with their
 delegation labels. The bounded Session snapshot retains those receipts so a link
-can open the failure when its messages precede the loaded transcript.
+can open the failure when its messages precede the loaded transcript. Fork and
+import acknowledgements read the resulting history in the write transaction.
+Trajectory exports capture the same Session summary with the exported evidence.
 
 ### Open an in-process Runtime
 

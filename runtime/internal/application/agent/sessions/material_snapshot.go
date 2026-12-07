@@ -10,20 +10,18 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/automation/goal"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
-	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 )
 
 type MaterialSnapshot struct {
 	UnappliedSteerInputs []runs.CommandAcceptance
-	Session              session.Session
-	Items                []transcript.Item
-	BeforeItems          string
-	Runs                 []run.Run
-	RunStates            []RunState
-	Interrupts           []runs.Pending
-	Plan                 plan.Current
-	Goal                 *goal.Goal
+	CatalogEntry
+	Items       []transcript.Item
+	BeforeItems string
+	Runs        []run.Run
+	Interrupts  []runs.Pending
+	Plan        plan.Current
+	Goal        *goal.Goal
 }
 
 func (c *Coordinator) MaterialView(ctx context.Context, sessionID identity.SessionID, window ItemWindow) (MaterialSnapshot, View, error) {
@@ -31,11 +29,7 @@ func (c *Coordinator) MaterialView(ctx context.Context, sessionID identity.Sessi
 	if err != nil {
 		return MaterialSnapshot{}, View{}, err
 	}
-	overview := runOverview{activity: activityIdle}
-	for _, state := range snapshot.RunStates {
-		overview = overview.withState(state)
-	}
-	view, err := c.view(snapshot.Session, overview)
+	view, err := c.view(snapshot.CatalogEntry)
 	if err != nil {
 		return MaterialSnapshot{}, View{}, err
 	}

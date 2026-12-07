@@ -53,9 +53,6 @@ func NewTrajectoryExportReader(cfg TrajectoryExportConfig) (*trajectoryExportRea
 func (r *trajectoryExportReader) ReadTrajectoryExport(ctx context.Context, sessionID identity.SessionID) (sessions.TrajectoryEvidence, error) {
 	var evidence sessions.TrajectoryEvidence
 	err := r.readSnapshot(ctx, func(ctx context.Context) error {
-		if _, err := r.sessions.Get(ctx, sessionID); err != nil {
-			return err
-		}
 		records, bytes, err := r.sessions.TrajectoryExportSize(ctx, sessionID)
 		if err != nil {
 			return err
@@ -70,6 +67,11 @@ func (r *trajectoryExportReader) ReadTrajectoryExport(ctx context.Context, sessi
 		if err := evidence.Snapshot.Validate(); err != nil {
 			return err
 		}
+		entry, err := r.sessions.entryFor(ctx, evidence.Snapshot.Session)
+		if err != nil {
+			return err
+		}
+		evidence.RunOverview = entry.RunOverview
 		for _, run := range evidence.Snapshot.Runs {
 			if err := r.readModelInvocations(ctx, run.ID(), &evidence); err != nil {
 				return err

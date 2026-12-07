@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
-	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
@@ -72,80 +71,6 @@ func (r *RunStore) ActiveRoot(ctx context.Context, sessionID identity.SessionID)
 			return nil, fmt.Errorf("sqlite: %s in Session %q: %w", operation, sessionID, err)
 		}
 		return &active, nil
-	})
-}
-
-func (r *RunStore) SessionRunStates(ctx context.Context, sessionIDs []identity.SessionID) ([]sessions.RunState, error) {
-	if len(sessionIDs) == 0 {
-		return nil, nil
-	}
-	args := make([]any, len(sessionIDs))
-	for i, id := range sessionIDs {
-		args[i] = id
-	}
-	selected := strings.TrimSuffix(strings.Repeat("(?), ", len(args)), ", ")
-	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.RunState, error) {
-		rows, err := r.db.connection(ctx).QueryContext(ctx, `WITH selected(session_id) AS (VALUES `+selected+`),
-			latest_roots(run_id) AS MATERIALIZED (
-			  SELECT (
-				SELECT root.run_id FROM runs AS root
-				 WHERE root.session_id = selected.session_id AND root.`+rootRunPredicate+`
-				 ORDER BY root.created_at DESC, root.run_id DESC LIMIT 1
-			  ) FROM selected
-			)
-			SELECT DISTINCT session_id, state, '', '', 0 AS finished_at, '', ''
-			  FROM runs
-			 WHERE `+nonTerminalRunPredicate+` AND session_id IN (SELECT session_id FROM selected)
-			UNION ALL
-			SELECT latest.session_id, latest.state, latest.run_id, latest.outcome, latest.finished_at, '', ''
-			  FROM latest_roots JOIN runs AS latest ON latest.run_id = latest_roots.run_id
-			 WHERE latest.state = '`+string(rundomain.Finished)+`'
-			UNION ALL
-			SELECT child.session_id, child.state, child.run_id, child.outcome, child.finished_at, child.root_run_id,
-				CASE WHEN json_type(launch.payload, '$.tool.arguments.summary') = 'text'
-				     THEN json_extract(launch.payload, '$.tool.arguments.summary') ELSE '' END
-			  FROM latest_roots JOIN runs AS child ON child.root_run_id = latest_roots.run_id
-			  LEFT JOIN history_items AS launch ON launch.item_id = child.spawned_by_item_id
-			 WHERE child.root_run_id != '' AND child.outcome IN (?, ?, ?)
-			 ORDER BY finished_at DESC, 3 DESC`, append(args, runoutcome.Failed, runoutcome.TimedOut, runoutcome.Lost)...)
-		if err != nil {
-			return nil, fmt.Errorf("sqlite: read Session Run states: %w", err)
-		}
-		defer rows.Close()
-		var states []sessions.RunState
-		for rows.Next() {
-			var value sessions.RunState
-			var state string
-			var conclusion sessions.RootOutcome
-			var rootRunID identity.RunID
-			var taskLabel string
-			var finishedAt int64
-			if err := rows.Scan(&value.SessionID, &state, &conclusion.RunID, &conclusion.Type, &finishedAt, &rootRunID, &taskLabel); err != nil {
-				return nil, fmt.Errorf("sqlite: read Session Run states: %w", err)
-			}
-			value.State, err = parseRunState(state)
-			if err != nil {
-				return nil, err
-			}
-			if value.State.IsTerminal() {
-				if !conclusion.Type.Valid() {
-					return nil, fmt.Errorf("sqlite: unknown Run outcome %q", conclusion.Type)
-				}
-				conclusion.FinishedAt = time.Unix(0, finishedAt).UTC()
-				if rootRunID.IsZero() {
-					value.Outcome = &conclusion
-				} else {
-					value.ChildFailure = &sessions.ChildFailure{
-						RootOutcome: conclusion, RootRunID: rootRunID, TaskLabel: strings.TrimSpace(taskLabel),
-					}
-				}
-			}
-			states = append(states, value)
-		}
-		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("sqlite: read Session Run states: %w", err)
-		}
-		return states, nil
 	})
 }
 

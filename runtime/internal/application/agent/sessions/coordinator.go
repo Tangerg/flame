@@ -23,10 +23,12 @@ import (
 )
 
 type Store interface {
-	ListPage(ctx context.Context, read session.CatalogRead) ([]session.Session, error)
+	ListPage(ctx context.Context, read session.CatalogRead) ([]CatalogEntry, error)
+	CatalogEntry(ctx context.Context, id identity.SessionID) (CatalogEntry, error)
 	Get(ctx context.Context, id identity.SessionID) (session.Session, error)
 	Insert(ctx context.Context, value session.Session) error
 	Save(ctx context.Context, replacement session.Replacement) error
+	SaveCatalogEntry(ctx context.Context, replacement session.Replacement) (CatalogEntry, error)
 }
 
 type projectReader interface {
@@ -53,13 +55,12 @@ type planBoundaries interface {
 type RunStore interface {
 	runs.ToolResultPublications
 	runReader
-	SessionRunStates(ctx context.Context, sessionIDs []identity.SessionID) ([]RunState, error)
 }
 
 type WriteSets interface {
-	ApplyFork(ctx context.Context, plan ForkPlan) error
+	ApplyFork(ctx context.Context, plan ForkPlan) (CatalogEntry, error)
 	ApplyRollback(ctx context.Context, plan RollbackPlan) error
-	ApplyRestore(ctx context.Context, plan RestorePlan) error
+	ApplyRestore(ctx context.Context, plan RestorePlan) (CatalogEntry, error)
 	ApplyDelete(ctx context.Context, plan DeletePlan) error
 	ApplyTerminal(ctx context.Context, plan TerminalPlan, winningCancellationKey string) error
 }

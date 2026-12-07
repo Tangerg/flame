@@ -95,7 +95,7 @@ func (s *SessionStores) WorktreeForkPending(ctx context.Context, checkoutID stri
 	})
 }
 
-func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions.WorktreeForkIntent, refusal []byte, encode func(sessions.HistorySnapshot) ([]byte, error)) (*sessions.ForkPublication, error) {
+func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions.WorktreeForkIntent, refusal []byte, encode func(sessions.CatalogEntry) ([]byte, error)) (*sessions.ForkPublication, error) {
 	var publication *sessions.ForkPublication
 	err := s.tx(ctx, func(tx context.Context) error {
 		// The draft is consumed in the transaction that makes the child and
@@ -117,10 +117,11 @@ func (s *SessionStores) PublishWorktreeFork(ctx context.Context, intent sessions
 			if err != nil {
 				return err
 			}
-			if err := s.insertFork(tx, history, draft.PlanBoundaries, plan); err != nil {
+			entry, err := s.insertFork(tx, history, draft.PlanBoundaries, plan)
+			if err != nil {
 				return err
 			}
-			payload, err = encode(history)
+			payload, err = encode(entry)
 			if err != nil {
 				return err
 			}

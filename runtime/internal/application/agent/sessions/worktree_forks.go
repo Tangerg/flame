@@ -25,7 +25,7 @@ type worktreeForkJournal interface {
 	AdmitWorktreeFork(context.Context, WorktreeForkIntent, ForkPlan) error
 	PendingWorktreeFork(context.Context, operation.ReplayClaim) (WorktreeForkIntent, error)
 	PendingWorktreeForks(context.Context) ([]WorktreeForkIntent, error)
-	PublishWorktreeFork(context.Context, WorktreeForkIntent, []byte, func(HistorySnapshot) ([]byte, error)) (*ForkPublication, error)
+	PublishWorktreeFork(context.Context, WorktreeForkIntent, []byte, func(CatalogEntry) ([]byte, error)) (*ForkPublication, error)
 }
 
 type forkCheckoutWriter interface {
@@ -135,9 +135,9 @@ func (f *WorktreeForks) Recover(ctx context.Context, gitAvailable bool) error {
 }
 
 func (f *WorktreeForks) publish(ctx context.Context, intent WorktreeForkIntent, native workspace.ForkWriteReceipt) error {
-	published, err := f.journal.PublishWorktreeFork(ctx, intent, native.Refusal, func(history HistorySnapshot) ([]byte, error) {
-		checkout := workspace.DirectoryInspection{RepositoryRoot: history.Session.Workspace().Path()}
-		return f.encode(sessionView(history.Session, checkout, overviewFromRuns(history.Runs)))
+	published, err := f.journal.PublishWorktreeFork(ctx, intent, native.Refusal, func(entry CatalogEntry) ([]byte, error) {
+		checkout := workspace.DirectoryInspection{RepositoryRoot: entry.Session.Workspace().Path()}
+		return f.encode(sessionView(entry, checkout))
 	})
 	if err != nil {
 		return errors.Join(operation.ErrOutcomePending, err)

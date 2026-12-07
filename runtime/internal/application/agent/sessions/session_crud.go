@@ -77,7 +77,7 @@ func (c *Coordinator) Create(ctx context.Context, title, cwd string, project ide
 	if err != nil {
 		return err
 	}
-	view, err := c.view(created, runOverview{activity: activityIdle})
+	view, err := c.view(CatalogEntry{Session: created})
 	if err != nil {
 		return err
 	}
@@ -178,7 +178,7 @@ func (c *Coordinator) Update(ctx context.Context, id identity.SessionID, patch P
 	}
 	if !changed {
 		return complete(ctx, func(tx context.Context) (View, error) {
-			return c.viewForSession(tx, current)
+			return c.View(tx, id)
 		})
 	}
 	replacement, err := session.NextReplacement(current, updated)
@@ -190,12 +190,13 @@ func (c *Coordinator) Update(ctx context.Context, id identity.SessionID, patch P
 			return err
 		}
 	}
+	inspection, err := c.inspectWorkspace(updated.Workspace().Path())
+	if err != nil {
+		return err
+	}
 	if err := complete(ctx, func(tx context.Context) (View, error) {
-		view, err := c.viewForSession(tx, updated)
-		if err != nil {
-			return View{}, err
-		}
-		return view, c.sessions.Save(tx, replacement)
+		entry, err := c.sessions.SaveCatalogEntry(tx, replacement)
+		return sessionView(entry, inspection), err
 	}); err != nil {
 		return err
 	}

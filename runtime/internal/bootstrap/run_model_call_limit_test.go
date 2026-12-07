@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sync/atomic"
 	"testing"
 
@@ -131,6 +132,8 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 	var calls atomic.Int32
 	done := make(chan struct{})
 	close(done)
+	workspace, git := taskWorktreeTestRepository(t)
+	git("commit", "--quiet", "--allow-empty", "-m", "fork source")
 	const label = "Read version evidence"
 	delegate := chat.ToolCall{
 		ID: "catalog_child", Name: "delegate_task",
@@ -150,7 +153,7 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 	}
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
 	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
-		Title: "Delegated failure", Workspace: &protocol.WorkspaceRef{Path: home},
+		Title: "Delegated failure", Workspace: &protocol.WorkspaceRef{Path: workspace},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -180,6 +183,46 @@ func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
 	if err != nil || snapshot.BeforeItems == "" || len(snapshot.Session.ChildFailures) != 1 ||
 		snapshot.Session.ChildFailures[0] != failure {
 		t.Fatalf("the bounded snapshot lost the catalog failure: %+v, %v", snapshot, err)
+	}
+	trajectory, err := api.ExportTrajectory(ctx, protocol.ExportTrajectoryRequest{SessionID: session.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(trajectory.Trajectory.Session.ChildFailures, page.Data[0].ChildFailures) {
+		t.Errorf("trajectory Session failures = %+v, want %+v", trajectory.Trajectory.Session.ChildFailures, failure)
+	}
+	preview, err := api.PreviewSessionFork(ctx, protocol.PreviewSessionForkRequest{SessionID: session.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name     string
+		worktree *protocol.ForkWorktreeConfirmation
+	}{{"session", nil}, {"worktree", &preview.Worktree}} {
+		t.Run(tc.name, func(t *testing.T) {
+			fork, err := host.Endpoint().Invoke(ctx, delivery.Name("sessions.fork"), protocol.ForkSessionRequest{
+				SessionID: session.ID, Worktree: tc.worktree,
+			}, protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: "fork-child-failure-" + t.Name()}).Response[*protocol.Session]("sessions.fork")
+			if err != nil {
+				t.Fatal(err)
+			}
+			savedFork, err := api.GetSession(ctx, fork.ID)
+			if err != nil || len(savedFork.ChildFailures) != 1 || savedFork.ChildFailures[0].RunID == failure.RunID ||
+				savedFork.ChildFailures[0].RootRunID == failure.RootRunID || savedFork.ChildFailures[0].TaskLabel != label {
+				t.Fatalf("forked history lost the remapped child failure: %+v, %v", savedFork, err)
+			}
+			if !slices.Equal(fork.ChildFailures, savedFork.ChildFailures) {
+				t.Errorf("fork receipt failures = %+v, want %+v", fork.ChildFailures, savedFork.ChildFailures)
+			}
+		})
+	}
+	archive, err := api.ExportSession(ctx, protocol.ExportSessionRequest{SessionID: session.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	imported, err := callSessionImport(ctx, host.Endpoint(), *archive.Artifact)
+	if err != nil || !slices.Equal(imported.Session.ChildFailures, page.Data[0].ChildFailures) {
+		t.Errorf("import receipt lost the original child failure: %+v, %v", imported, err)
 	}
 	for _, run := range snapshot.Runs {
 		if run.ID == failure.RunID && run.Outcome != nil && run.Outcome.Error != nil &&

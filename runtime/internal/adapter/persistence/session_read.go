@@ -10,6 +10,7 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
@@ -18,12 +19,12 @@ const sessionCatalogOrder = `favorite DESC, updated_at DESC, id DESC`
 
 // The anchor is the full sort key (pinned, update time, id) because earlier
 // components tie freely; a partial bound would drop or repeat rows.
-func (s *SessionStore) ListPage(ctx context.Context, read session.CatalogRead) ([]session.Session, error) {
+func (s *SessionStore) ListPage(ctx context.Context, read session.CatalogRead) ([]sessions.CatalogEntry, error) {
 	if err := read.Validate(); err != nil {
 		return nil, fmt.Errorf("sqlite: list sessions: %w", err)
 	}
 	filter := read.Filter()
-	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]session.Session, error) {
+	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]sessions.CatalogEntry, error) {
 		query := `SELECT ` + sessionColumns + ` FROM sessions`
 		var predicates []string
 		var args []any
@@ -57,16 +58,19 @@ func (s *SessionStore) ListPage(ctx context.Context, read session.CatalogRead) (
 			return nil, fmt.Errorf("sqlite: list sessions: %w", err)
 		}
 		defer rows.Close()
-		out := make([]session.Session, 0)
+		out := make([]sessions.CatalogEntry, 0)
 		for rows.Next() {
 			sess, err := rowToSession(rows)
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, sess)
+			out = append(out, sessions.CatalogEntry{Session: sess})
 		}
 		if err := rows.Err(); err != nil {
 			return nil, fmt.Errorf("sqlite: list sessions: %w", err)
+		}
+		if err := s.readRunOverviews(ctx, out); err != nil {
+			return nil, err
 		}
 		return out, nil
 	})

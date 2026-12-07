@@ -9,18 +9,17 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
-	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
-type Activity string
+type Activity uint8
 
 const (
-	ActivityRunning Activity = "running"
-	ActivityWaiting Activity = "waiting"
-	activityIdle    Activity = "idle"
+	ActivityIdle Activity = iota
+	ActivityWaiting
+	ActivityRunning
 )
 
 type View struct {
@@ -31,14 +30,12 @@ type View struct {
 	Provider        string
 	Model           string
 	ReasoningEffort string
-	Activity        Activity
-	LastRootOutcome *RootOutcome
-	ChildFailures   []ChildFailure
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	Favorite        bool
-	Isolated        bool
-	Revision        uint64
+	RunOverview
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	Favorite  bool
+	Isolated  bool
+	Revision  uint64
 }
 
 type RootOutcome struct {
@@ -53,78 +50,15 @@ type ChildFailure struct {
 	TaskLabel string
 }
 
-type RunState struct {
-	SessionID    identity.SessionID
-	State        run.State
-	Outcome      *RootOutcome
-	ChildFailure *ChildFailure
+type RunOverview struct {
+	Activity        Activity
+	LastRootOutcome *RootOutcome
+	ChildFailures   []ChildFailure
 }
 
-type runOverview struct {
-	activity Activity
-	outcome  *RootOutcome
-	failures []ChildFailure
-}
-
-func (overview runOverview) withState(state RunState) runOverview {
-	overview.activity = overview.activity.with(state.State)
-	if state.Outcome != nil {
-		overview.outcome = state.Outcome
-	}
-	if state.ChildFailure != nil {
-		overview.failures = append(overview.failures, *state.ChildFailure)
-	}
-	return overview
-}
-
-func overviewFromRuns(values []run.Run) runOverview {
-	overview := runOverview{activity: activityIdle}
-	var latest run.Run
-	for _, value := range values {
-		overview.activity = overview.activity.with(value.State())
-		if !value.Lineage().IsRoot() {
-			continue
-		}
-		if latest.ID().IsZero() || value.CreatedAt().After(latest.CreatedAt()) ||
-			(value.CreatedAt().Equal(latest.CreatedAt()) && value.ID().String() > latest.ID().String()) {
-			latest = value
-		}
-	}
-	if kind, finished := latest.Outcome(); finished {
-		overview.outcome = &RootOutcome{
-			RunID: latest.ID(), Type: kind, FinishedAt: latest.FinishedAt(),
-		}
-	}
-	return overview
-}
-
-// Read activity and the latest result in the same committed snapshot.
-func (c *Coordinator) runOverviews(ctx context.Context, sessionIDs []identity.SessionID) (map[identity.SessionID]runOverview, error) {
-	overviews := make(map[identity.SessionID]runOverview, len(sessionIDs))
-	for _, id := range sessionIDs {
-		overviews[id] = runOverview{activity: activityIdle}
-	}
-	states, err := c.runs.SessionRunStates(ctx, sessionIDs)
-	if err != nil {
-		return nil, err
-	}
-	for _, state := range states {
-		overviews[state.SessionID] = overviews[state.SessionID].withState(state)
-	}
-	return overviews, nil
-}
-
-func (a Activity) with(state run.State) Activity {
-	switch state {
-	case run.Running:
-		return ActivityRunning
-	case run.Waiting:
-		if a == activityIdle {
-			return ActivityWaiting
-		}
-	case run.Finished:
-	}
-	return a
+type CatalogEntry struct {
+	Session session.Session
+	RunOverview
 }
 
 const viewPageNamespace = "sessions"
@@ -133,7 +67,8 @@ const viewPageLimit = 100
 
 const catalogAnchorFields = 3
 
-func catalogAnchorKey(value session.Session) []string {
+func catalogAnchorKey(entry CatalogEntry) []string {
+	value := entry.Session
 	key := [catalogAnchorFields]string{strconv.FormatBool(value.Favorite()), strconv.FormatInt(value.UpdatedAt().UnixNano(), 10), value.ID().String()}
 	return key[:]
 }
@@ -198,7 +133,7 @@ func (c *Coordinator) ListViewPage(
 	if err != nil {
 		return pagination.Page[View]{}, err
 	}
-	views, err := c.views(ctx, bounded.Rows)
+	views, err := c.views(bounded.Rows)
 	if err != nil {
 		return pagination.Page[View]{}, err
 	}
@@ -206,53 +141,38 @@ func (c *Coordinator) ListViewPage(
 }
 
 func (c *Coordinator) View(ctx context.Context, id identity.SessionID) (View, error) {
-	value, err := c.Get(ctx, id)
+	entry, err := c.sessions.CatalogEntry(ctx, id)
 	if err != nil {
 		return View{}, err
 	}
-	return c.viewForSession(ctx, value)
+	return c.view(entry)
 }
 
-func (c *Coordinator) viewForSession(ctx context.Context, value session.Session) (View, error) {
-	overviews, err := c.runOverviews(ctx, []identity.SessionID{value.ID()})
-	if err != nil {
-		return View{}, err
-	}
-	return c.view(value, overviews[value.ID()])
-}
-
-func (c *Coordinator) views(ctx context.Context, values []session.Session) ([]View, error) {
-	ids := make([]identity.SessionID, len(values))
-	for index, value := range values {
-		ids[index] = value.ID()
-	}
-	overviews, err := c.runOverviews(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
+func (c *Coordinator) views(values []CatalogEntry) ([]View, error) {
 	views := make([]View, 0, len(values))
 	inspections := make(map[string]workspaceapp.DirectoryInspection)
 	for _, value := range values {
-		path := value.Workspace().Path()
+		path := value.Session.Workspace().Path()
 		inspection, found := inspections[path]
 		if !found {
+			var err error
 			inspection, err = c.inspectWorkspace(path)
 			if err != nil {
 				return nil, err
 			}
 			inspections[path] = inspection
 		}
-		views = append(views, sessionView(value, inspection, overviews[value.ID()]))
+		views = append(views, sessionView(value, inspection))
 	}
 	return views, nil
 }
 
-func (c *Coordinator) view(value session.Session, overview runOverview) (View, error) {
-	inspection, err := c.inspectWorkspace(value.Workspace().Path())
+func (c *Coordinator) view(entry CatalogEntry) (View, error) {
+	inspection, err := c.inspectWorkspace(entry.Session.Workspace().Path())
 	if err != nil {
 		return View{}, err
 	}
-	return sessionView(value, inspection, overview), nil
+	return sessionView(entry, inspection), nil
 }
 
 func (c *Coordinator) inspectWorkspace(path string) (workspaceapp.DirectoryInspection, error) {
@@ -263,7 +183,8 @@ func (c *Coordinator) inspectWorkspace(path string) (workspaceapp.DirectoryInspe
 	return inspection, nil
 }
 
-func sessionView(value session.Session, inspection workspaceapp.DirectoryInspection, overview runOverview) View {
+func sessionView(entry CatalogEntry, inspection workspaceapp.DirectoryInspection) View {
+	value := entry.Session
 	selection := value.Selection()
 	return View{
 		ID:              value.ID(),
@@ -273,9 +194,7 @@ func sessionView(value session.Session, inspection workspaceapp.DirectoryInspect
 		Provider:        selection.Provider(),
 		Model:           selection.Model(),
 		ReasoningEffort: selection.ReasoningEffort(),
-		Activity:        overview.activity,
-		LastRootOutcome: overview.outcome,
-		ChildFailures:   overview.failures,
+		RunOverview:     entry.RunOverview,
 		CreatedAt:       value.CreatedAt(), UpdatedAt: value.UpdatedAt(),
 		Favorite: value.Favorite(), Isolated: value.Isolated(), Revision: value.Revision(),
 	}

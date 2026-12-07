@@ -99,7 +99,7 @@ func (c *Coordinator) RestorePortableSession(ctx context.Context, portable Porta
 				if err != nil {
 					return err
 				}
-				view, err := c.view(replacement.State(), overviewFromRuns(snapshot.Runs))
+				inspection, err := c.inspectWorkspace(workspace.Path())
 				if err != nil {
 					return err
 				}
@@ -107,7 +107,8 @@ func (c *Coordinator) RestorePortableSession(ctx context.Context, portable Porta
 					return fmt.Errorf("sessions: quiesce process-local Session state before restore: %w", err)
 				}
 				return complete(ctx, func(tx context.Context) (View, error) {
-					return view, c.writes.ApplyRestore(tx, restore)
+					entry, err := c.writes.ApplyRestore(tx, restore)
+					return sessionView(entry, inspection), err
 				})
 			})
 		},

@@ -108,12 +108,13 @@ func (c *Coordinator) Fork(ctx context.Context, spec ForkSpec, complete operatio
 	if err != nil {
 		return err
 	}
-	view, err := c.view(fork.history.Session, overviewFromRuns(fork.history.Runs))
+	inspection, err := c.inspectWorkspace(fork.history.Session.Workspace().Path())
 	if err != nil {
 		return err
 	}
 	if err := complete(ctx, func(tx context.Context) (View, error) {
-		return view, c.writes.ApplyFork(tx, fork)
+		entry, err := c.writes.ApplyFork(tx, fork)
+		return sessionView(entry, inspection), err
 	}); err != nil {
 		return err
 	}

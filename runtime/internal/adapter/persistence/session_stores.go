@@ -75,7 +75,7 @@ var (
 func (s *SessionStores) ReadMaterialSnapshot(ctx context.Context, sessionID identity.SessionID, window sessions.ItemWindow) (sessions.MaterialSnapshot, error) {
 	var snapshot sessions.MaterialSnapshot
 	err := s.readSnapshot(ctx, func(ctx context.Context) error {
-		ses, err := s.sessions.Get(ctx, sessionID)
+		entry, err := s.sessions.CatalogEntry(ctx, sessionID)
 		if err != nil {
 			return err
 		}
@@ -87,15 +87,9 @@ func (s *SessionStores) ReadMaterialSnapshot(ctx context.Context, sessionID iden
 		if err != nil {
 			return err
 		}
-		states, err := s.runs.SessionRunStates(ctx, []identity.SessionID{sessionID})
-		if err != nil {
-			return err
-		}
-		var failedChildren []identity.RunID
-		for _, state := range states {
-			if state.ChildFailure != nil {
-				failedChildren = append(failedChildren, state.ChildFailure.RunID)
-			}
+		failedChildren := make([]identity.RunID, len(entry.ChildFailures))
+		for i, failure := range entry.ChildFailures {
+			failedChildren[i] = failure.RunID
 		}
 		runs, err := s.runs.SessionRecoveryRuns(ctx, sessionID, page.ItemIDs(), failedChildren)
 		if err != nil {
@@ -120,7 +114,7 @@ func (s *SessionStores) ReadMaterialSnapshot(ctx context.Context, sessionID iden
 		}
 		snapshot = sessions.MaterialSnapshot{
 			UnappliedSteerInputs: steerInputs,
-			Session:              ses, Items: page.Items, BeforeItems: page.NextCursor, Runs: runs, RunStates: states, Interrupts: interrupts, Plan: state,
+			CatalogEntry:         entry, Items: page.Items, BeforeItems: page.NextCursor, Runs: runs, Interrupts: interrupts, Plan: state,
 			Goal: currentGoal,
 		}
 		return nil
@@ -224,10 +218,10 @@ func (s *SessionStores) readHistory(ctx context.Context, sessionID identity.Sess
 	}, nil
 }
 
-func (s *SessionStores) ApplyFork(ctx context.Context, fork sessions.ForkPlan) error {
-	return s.tx(ctx, func(ctx context.Context) error {
+func (s *SessionStores) ApplyFork(ctx context.Context, fork sessions.ForkPlan) (sessions.CatalogEntry, error) {
+	return scopedValue(ctx, s.tx, func(ctx context.Context) (sessions.CatalogEntry, error) {
 		if err := s.requireForkParent(ctx, fork); err != nil {
-			return err
+			return sessions.CatalogEntry{}, err
 		}
 		return s.insertFork(ctx, fork.History(), fork.PlanBoundaries(), fork.PlanReplacement())
 	})
@@ -244,24 +238,27 @@ func (s *SessionStores) requireForkParent(ctx context.Context, fork sessions.For
 	return nil
 }
 
-func (s *SessionStores) insertFork(ctx context.Context, snapshot sessions.HistorySnapshot, boundaries []sessions.RunPlanBoundary, replacement *plan.Replacement) error {
+func (s *SessionStores) insertFork(ctx context.Context, snapshot sessions.HistorySnapshot, boundaries []sessions.RunPlanBoundary, replacement *plan.Replacement) (sessions.CatalogEntry, error) {
 	child := snapshot.Session
 	if err := s.sessions.Insert(ctx, child); err != nil {
 		if isPrimaryKeyViolation(err) {
-			return session.ErrRevisionConflict
+			return sessions.CatalogEntry{}, session.ErrRevisionConflict
 		}
-		return err
+		return sessions.CatalogEntry{}, err
 	}
 	if err := s.restorePlanAndHistory(ctx, child.ID(), snapshot.Messages, replacement); err != nil {
-		return err
+		return sessions.CatalogEntry{}, err
 	}
 	if err := s.restoreRuns(ctx, snapshot.Runs); err != nil {
-		return err
+		return sessions.CatalogEntry{}, err
 	}
 	if err := s.plan.RestoreBoundaries(ctx, boundaries); err != nil {
-		return err
+		return sessions.CatalogEntry{}, err
 	}
-	return s.restoreTranscript(ctx, snapshot.Items, snapshot.ToolResults)
+	if err := s.restoreTranscript(ctx, snapshot.Items, snapshot.ToolResults); err != nil {
+		return sessions.CatalogEntry{}, err
+	}
+	return s.sessions.entryFor(ctx, child)
 }
 
 func (s *SessionStores) ApplyRollback(ctx context.Context, rollback sessions.RollbackPlan) error {
@@ -316,35 +313,37 @@ func (s *SessionStores) deleteRolledBackRuns(ctx context.Context, sessionID iden
 	return nil
 }
 
-func (s *SessionStores) ApplyRestore(ctx context.Context, restore sessions.RestorePlan) error {
+func (s *SessionStores) ApplyRestore(ctx context.Context, restore sessions.RestorePlan) (sessions.CatalogEntry, error) {
 	sessionReplacement := restore.SessionReplacement()
 	snapshot := restore.History()
 	planReplacement := restore.PlanReplacement()
-	return s.tx(ctx, func(ctx context.Context) error {
+	return scopedValue(ctx, s.tx, func(ctx context.Context) (sessions.CatalogEntry, error) {
 		restoredSession := sessionReplacement.State()
 		sessionID := restoredSession.ID()
 		if err := s.requireAvailableResources(ctx, sessionID); err != nil {
-			return err
+			return sessions.CatalogEntry{}, err
 		}
 		if err := s.saveSessionReplacement(ctx, sessionReplacement); err != nil {
-			return err
+			return sessions.CatalogEntry{}, err
 		}
 		if err := s.clearSessionOwnedStateExceptPlan(ctx, sessionID); err != nil {
-			return err
+			return sessions.CatalogEntry{}, err
 		}
 		if err := s.restorePlanAndHistory(ctx, sessionID, snapshot.Messages, planReplacement); err != nil {
-			return err
+			return sessions.CatalogEntry{}, err
 		}
 		if err := s.restoreRuns(ctx, snapshot.Runs); err != nil {
-			return err
+			return sessions.CatalogEntry{}, err
 		}
 		if err := s.restoreTranscript(ctx, snapshot.Items, snapshot.ToolResults); err != nil {
-			return err
+			return sessions.CatalogEntry{}, err
 		}
 		if retirement, replaced := restore.Retirement(); replaced {
-			return s.resourceRetirements.record(ctx, retirement)
+			if err := s.resourceRetirements.record(ctx, retirement); err != nil {
+				return sessions.CatalogEntry{}, err
+			}
 		}
-		return nil
+		return s.sessions.entryFor(ctx, restoredSession)
 	})
 }
 
