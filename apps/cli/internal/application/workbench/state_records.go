@@ -78,6 +78,10 @@ func (s *Store) load(name string, value any) error {
 	if err != nil {
 		return err
 	}
+	return decodeRecord(name, body, value)
+}
+
+func decodeRecord(name string, body []byte, value any) error {
 	if err := decodeStateJSON(body, value); err != nil {
 		return fmt.Errorf("decode workbench state %q: %w", name, err)
 	}
@@ -122,24 +126,20 @@ func (s *Store) loadOptional(name string, value any) error {
 }
 
 func (s *Store) loadSessionStates() error {
-	keys, err := s.persistence.Keys(sessionRecordPrefix)
-	if err != nil {
-		return err
-	}
-	for _, key := range keys {
+	return s.persistence.ScanPrefix(sessionRecordPrefix, MaxStateRecordBytes, func(key string, body []byte) error {
 		sessionID := strings.TrimPrefix(key, sessionRecordPrefix)
 		if err := protocol.ValidateSessionID(sessionID); err != nil {
 			return fmt.Errorf("invalid session record %q: %w", key, err)
 		}
 		var record sessionRecord
-		if err := s.load(key, &record); err != nil {
+		if err := decodeRecord(key, body, &record); err != nil {
 			return err
 		}
 		if err := s.restoreSessionState(sessionID, record); err != nil {
 			return fmt.Errorf("restore %s: %w", key, err)
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 func (s *Store) restoreSessionState(sessionID string, state sessionRecord) error {

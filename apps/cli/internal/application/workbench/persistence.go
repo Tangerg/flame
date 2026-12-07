@@ -7,7 +7,8 @@ type RecordChange struct {
 
 type Persistence interface {
 	Read(key string, maximumBytes int64) ([]byte, error)
-	Keys(prefix string) ([]string, error)
+	// The visitor runs with the storage cursor open and must not reenter persistence.
+	ScanPrefix(prefix string, maximumBytes int64, visit func(key string, body []byte) error) error
 	Commit(changes ...RecordChange) error
 	Close() error
 }

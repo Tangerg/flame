@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/Tangerg/flame/apps/cli/internal/application/workbench"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
@@ -120,46 +121,53 @@ func (s *Store) verifyDirectory() error {
 	return nil
 }
 
+const selectRecord = `SELECT key, length(body), CASE WHEN length(body) <= ? THEN body END FROM authoring_records`
+
+func scanRecord(row interface{ Scan(...any) error }, maximumBytes int64) (string, []byte, error) {
+	var key string
+	var body []byte
+	var size int64
+	if err := row.Scan(&key, &size, &body); err != nil {
+		return "", nil, err
+	}
+	if size > maximumBytes {
+		return "", nil, fmt.Errorf("authoring record %q exceeds %d bytes", key, maximumBytes)
+	}
+	return key, body, nil
+}
+
 func (s *Store) Read(key string, maximumBytes int64) ([]byte, error) {
 	if err := s.verifyDirectory(); err != nil {
 		return nil, err
 	}
-	var body []byte
-	var size int64
-	err := s.database.QueryRow(`
-		SELECT length(body), CASE WHEN length(body) <= ? THEN body END
-		FROM authoring_records WHERE key = ?`, maximumBytes, key).Scan(&size, &body)
+	row := s.database.QueryRow(selectRecord+` WHERE key = ?`, maximumBytes, key)
+	_, body, err := scanRecord(row, maximumBytes)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fs.ErrNotExist
 	}
-	if err != nil {
-		return nil, err
-	}
-	if size > maximumBytes {
-		return nil, fmt.Errorf("authoring record %q exceeds %d bytes", key, maximumBytes)
-	}
-	return body, nil
+	return body, err
 }
 
-func (s *Store) Keys(prefix string) ([]string, error) {
+func (s *Store) ScanPrefix(prefix string, maximumBytes int64, visit func(string, []byte) error) error {
 	if err := s.verifyDirectory(); err != nil {
-		return nil, err
+		return err
 	}
-	rows, err := s.database.Query(`
-		SELECT key FROM authoring_records WHERE substr(key, 1, length(?)) = ? ORDER BY key`, prefix, prefix)
+	pattern := strings.NewReplacer("[", "[[]", "*", "[*]", "?", "[?]").Replace(prefix) + "*"
+	rows, err := s.database.Query(selectRecord+` WHERE key GLOB ? ORDER BY key`, maximumBytes, pattern)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
-	var keys []string
 	for rows.Next() {
-		var key string
-		if err := rows.Scan(&key); err != nil {
-			return nil, err
+		key, body, err := scanRecord(rows, maximumBytes)
+		if err != nil {
+			return err
 		}
-		keys = append(keys, key)
+		if err := visit(key, body); err != nil {
+			return err
+		}
 	}
-	return keys, rows.Err()
+	return rows.Err()
 }
 
 func (s *Store) Commit(changes ...workbench.RecordChange) (err error) {
