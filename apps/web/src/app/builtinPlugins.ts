@@ -60,7 +60,6 @@ import { sidebarActivity } from "@/features/sidebar/index";
 import { createSystemNotificationsPlugin } from "@/features/notifications/index";
 import { statusNotifications } from "@/features/notifications/index";
 import { windowTitle } from "@/features/shell/windowTitle";
-import { tasksPill } from "@/features/workspace/tasks";
 import { createAppearancePlugins } from "@/features/theme/index";
 import toaster from "@/features/notifications/toaster/index";
 import { createToolActions, toolIcons } from "@/features/chat/tools/toolMeta";
@@ -160,7 +159,6 @@ export function createBuiltinPlugins(
       navigation,
       theme.access,
     ),
-    tasksPill,
     statusNotifications,
     createSystemNotificationsPlugin(notifications),
     windowTitle(agentAccess),

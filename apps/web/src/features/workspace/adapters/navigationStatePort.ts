@@ -300,9 +300,10 @@ export function createWorkspaceNavigation(
   ): void {
     const location = navigation.get();
     if (id === WORKSPACE_SETTINGS_VIEW) {
-      if (location.view === id) return;
-      beginSettingsVisit(location, origin);
-      navigation.go({ view: id });
+      if (location.view !== id) beginSettingsVisit(location, origin);
+      if (location.view !== id || target !== undefined) {
+        navigation.go({ view: id, ...(target !== undefined ? { target } : {}) });
+      }
       return;
     }
 
@@ -412,6 +413,7 @@ export function createWorkspaceNavigation(
       return shownFolderVisit(view, target, folder);
     },
     useSettingsPaneTarget: () => navigation.use((location) => location.settings),
+    useViewTarget: (id) => navigation.use((location) => shownTarget(id, location)),
     useSettingsSourceViewId: () =>
       navigation.use((location) => currentSettingsVisit(location)?.view ?? null),
     registerSettingsFocusCapture: (capture) => {
@@ -523,7 +525,13 @@ export function createWorkspaceNavigation(
     },
     activeViewId: () => navigation.get().view,
     dock: dockSnapshot,
-    setSettingsPane: (pane) => navigation.go({ settings: pane }),
+    setSettingsPane: (pane) => {
+      const location = navigation.get();
+      navigation.go({
+        settings: pane,
+        ...(location.view === WORKSPACE_SETTINGS_VIEW && pane !== location.settings && { target: null }),
+      });
+    },
     focusFile: (path) => useContextDockStore.getState().focusFile(path),
     openFile: (
       path,

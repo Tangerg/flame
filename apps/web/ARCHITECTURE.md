@@ -80,6 +80,11 @@ Settings. They therefore own a direct feature directory and contribute their
 configuration pane through the Settings extension point. Settings placement does
 not own the provider catalog.
 
+The notification feed projects user-started plugin installations while the
+captured Runtime connection is active. A successful receipt opens the exact
+installation in Settings. Runtime and the original command keep authority over
+its settlement and recovery.
+
 The workbench is product UI composition. The plugin platform remains in
 `extensions/host` and `extensions`; product layout does not become a second kernel.
 

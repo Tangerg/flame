@@ -201,9 +201,10 @@ export function openWorkspaceSettingsPane(
   workspaceAccess: WorkspaceAccess,
   pane: string,
   origin?: HTMLElement,
+  target: string | null = null,
 ): void {
   workspaceAccess.navigation.setSettingsPane(pane);
-  workspaceAccess.navigation.openView(WORKSPACE_SETTINGS_VIEW, { origin });
+  workspaceAccess.navigation.openView(WORKSPACE_SETTINGS_VIEW, { origin, target });
 }
 
 export function openWorkspaceViewAtPath(

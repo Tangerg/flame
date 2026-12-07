@@ -121,6 +121,7 @@ export interface WorkspaceNavigationPort {
   openFolder(browserId: string, cwd: string, projectId: string, origin: HTMLElement): boolean;
   useFolderVisit(): WorkspaceFolderVisit | "expired" | null;
   useSettingsPaneTarget(): string | null;
+  useViewTarget(id: string): string | null;
   useSettingsSourceViewId(): string | null;
   // Capture before Settings hides the source. The returned callback prepares
   // the focus handoff for a normal close of that same visit.

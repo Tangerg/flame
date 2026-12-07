@@ -1,6 +1,6 @@
 import { useInstalledPlugins } from "@/features/plugins/context";
-import { pluginContract } from "@flame/runtime-client";
-import { use, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { mutationSettlementIsUnknown, pluginContract } from "@flame/runtime-client";
+import { use, useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   type PluginClientComponent,
@@ -15,7 +15,10 @@ import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { useWorkspaceViews } from "@/features/workspace/public/views";
-import { openWorkspaceView } from "@/features/workspace/public/navigation";
+import { WORKSPACE_SETTINGS_VIEW, openWorkspaceSettingsPane, openWorkspaceView } from "@/features/workspace/public/navigation";
+import { useNotifications } from "@/features/notifications/public/notifier";
+import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
+import { failureText } from "@/lib/rpcErrors";
 import { useCodeActionLabels } from "@/ui/index";
 import { DataError, DataView, SkeletonList } from "@/ui/index";
 import {
@@ -28,6 +31,7 @@ import {
   Facts,
   FilterBar,
   FormField,
+  isConcealed,
   isImeKey,
   Metadata,
   ModalDialog,
@@ -50,6 +54,8 @@ import {
 } from "@/features/settings/public/fieldFocus";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import {
+  PACKAGE_ID_PREFIX,
+  packageId,
   packageScopedId,
   type PackageOperations,
   type PackageRealizationFailure,
@@ -187,6 +193,7 @@ function CatalogRefreshFailure({
 export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   const packages = useInstalledPlugins();
   const workspace = useWorkspace();
+  const { messages } = useNotifications();
   const locale = useLocale();
   const t = useT();
   const catalog = usePackages();
@@ -196,6 +203,8 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   const installTrigger = useRef<HTMLButtonElement>(null);
   const sourceRef = useRef<HTMLInputElement>(null);
   const installedTrigger = useRef<HTMLButtonElement>(null);
+  const targetTrigger = useRef<HTMLButtonElement>(null);
+  const revealedPackage = useRef<string | null>(null);
   const revealOnClose = useRef(false);
   const [installIntent, setInstallIntent] = useState<"manual" | "field" | null>(null);
   if (attention?.key === REQUIRE_ISOLATION_FIELD && installIntent !== "field")
@@ -209,6 +218,24 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   const retained = catalog.data !== undefined && catalog.data.length > 0;
   const realization = packages.useFailure();
   const operations = packages.useOperations();
+  const target = workspace.navigation.useViewTarget(WORKSPACE_SETTINGS_VIEW);
+  const targetId = target?.startsWith(PACKAGE_ID_PREFIX) ? target.slice(PACKAGE_ID_PREFIX.length) : null;
+  const targetRelease = catalog.data?.find((item) => item.id === targetId);
+  useEffect(() => {
+    if (!targetId) {
+      revealedPackage.current = null;
+      return;
+    }
+    if (!visible || !targetRelease || !operations || revealedPackage.current === targetId) return;
+    const trigger = targetTrigger.current;
+    if (!trigger || isConcealed(trigger)) {
+      if (needle) setFilter("");
+      return;
+    }
+    trigger.scrollIntoView({ block: "nearest" });
+    trigger.focus({ preventScroll: true });
+    if (trigger.ownerDocument.activeElement === trigger) revealedPackage.current = targetId;
+  }, [needle, operations, targetId, targetRelease, visible]);
   const [draft, setDraft] = useState({ signal: operations?.signal, source: "", isolated: false });
   if (draft.signal !== operations?.signal)
     setDraft({ signal: operations?.signal, source: "", isolated: false });
@@ -225,11 +252,35 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   const install = () => {
     if (!operations || busy || !source.trim()) return;
     return run(async () => {
-      const receipt = await operations.install({ source, isolated });
+      const finish = messages.beginOperation("packages", t("packages.installProgress"), operations.signal);
+      let receipt: PluginReleaseRef;
+      try {
+        receipt = await operations.install({ source, isolated });
+      } catch (cause) {
+        const message = t(mutationSettlementIsUnknown(cause) ? "packages.installUnconfirmed" : "packages.installFailed");
+        finish?.({ level: "warn", message, detail: failureText(cause, "") || undefined });
+        throw cause;
+      }
       if (operations.signal.aborted) return { ok: true };
       setInstalled({ signal: operations.signal, installationId: receipt.installationId });
       setDraft({ signal: operations.signal, source: "", isolated: false });
-      await catalog.refetch();
+      let completedName: string | undefined;
+      try {
+        // The installation can outlive the settings query's visible observer.
+        const { data } = await operations.track((signal) => operations.list(signal));
+        const release = data?.find(({ id }) => id === receipt.installationId);
+        if (release) completedName = packagePresentation(release, locale).name;
+      } finally {
+        finish?.({
+          level: "info",
+          message: t("packages.installSucceeded"),
+          detail: completedName,
+          action: {
+            label: t("packages.showInstalled"),
+            open: (origin) => openWorkspaceSettingsPane(workspace, PLUGINS_PANE, origin, packageId(receipt.installationId)),
+          },
+        });
+      }
       return { ok: true };
     }, t("packages.install"));
   };
@@ -280,6 +331,9 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
           }
         >
           {realization && <RealizationFailure failure={realization} />}
+          {targetId && catalog.isSuccess && !targetRelease && (
+            <SystemMessage variant="warning">{t("packages.installUnavailable")}</SystemMessage>
+          )}
           {retained && catalog.error != null && (
             <CatalogRefreshFailure catalog={catalog} focusTarget={catalogTitle} />
           )}
@@ -320,7 +374,10 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
                     {entries.map(({ installation, name, onOpen, visible }) => (
                       <ContentVisibility key={installation.id} visible={visible}>
                         <PackageRow
-                          triggerRef={installation.id === installedId ? installedTrigger : undefined}
+                          triggerRef={(element) => {
+                            if (installation.id === installedId) installedTrigger.current = element;
+                            if (installation.id === targetId) targetTrigger.current = element;
+                          }}
                           hidden={!visible}
                           installation={installation}
                           name={name}

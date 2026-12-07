@@ -8,7 +8,6 @@ import {
 import { capturePluginDeclaration, capturePlainRecord } from "dougong/advanced";
 import { ContributionScope } from "@/extensions/contributionScope";
 import { type AmbientShell } from "@/extensions/context";
-import { startTask, type TaskStartOptions } from "@/extensions/tasksStore";
 import { createStorage } from "@/extensions/storage";
 
 export { ContributionScope } from "@/extensions/contributionScope";
@@ -52,7 +51,6 @@ export function definePlugin<Requires extends Requirements = {}, Provides extend
           ctx.metadata.pluginName,
         ),
         storage: createStorage(ctx.metadata.pluginName),
-        startTask: (options: TaskStartOptions) => startTask(ctx.metadata.pluginName, options),
       }),
   });
 }

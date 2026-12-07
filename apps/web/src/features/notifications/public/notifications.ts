@@ -1,4 +1,4 @@
-import type { NotificationEntry, NotificationLevel } from "@/features/notifications/public/types";
+import type { NotificationEntry, NotificationLevel, OperationNotice } from "@/features/notifications/public/types";
 import { createStore } from "zustand/vanilla";
 import { ExactSequence } from "@/foundation/exactSequence";
 
@@ -28,6 +28,7 @@ export class NotificationFeed {
   readonly #history = createStore(() => ({ log: [] as NotificationEntry[] }));
   readonly #ids = new ExactSequence();
   readonly #present: (message: NotificationPresentation) => void;
+  readonly #operationScopes = new WeakSet<AbortSignal>();
   #active = true;
 
   constructor(present: (message: NotificationPresentation) => void) {
@@ -42,14 +43,48 @@ export class NotificationFeed {
     level: NotificationLevel;
     message: string;
   }): NotificationEntry | undefined {
+    return this.#append(input);
+  }
+
+  #append(input: Pick<NotificationEntry, "plugin" | "level" | "message" | "operation">) {
     if (!this.#active) return;
     const entry: NotificationEntry = {
       ...input,
       id: this.#ids.issue().toString(),
       timestamp: Date.now(),
     };
-    this.#history.setState(({ log }) => ({ log: [...log, entry].slice(-MAX_ENTRIES) }));
+    this.#history.setState(({ log }) => ({
+      log: [
+        ...log.slice(0, Math.max(0, log.length - MAX_ENTRIES + 1)).filter((notice) => notice.operation?.pending),
+        ...log.slice(-(MAX_ENTRIES - 1)),
+        entry,
+      ],
+    }));
     return entry;
+  }
+
+  beginOperation(plugin: string, message: string, scope: AbortSignal) {
+    if (!this.#active || scope.aborted) return;
+    if (!this.#operationScopes.has(scope)) {
+      this.#operationScopes.add(scope);
+      scope.addEventListener("abort", () => {
+        if (this.#active) {
+          this.#history.setState(({ log }) => ({
+            log: log.filter((entry) => entry.operation?.scope !== scope),
+          }));
+        }
+      }, { once: true });
+    }
+    const accepted = this.#append({ plugin, message, level: "info", operation: { scope, pending: true } });
+    return (result: { level: NotificationLevel; message: string } & Pick<OperationNotice, "detail" | "action">) => {
+      if (!this.#active || scope.aborted) return;
+      const { level, message, detail, action } = result;
+      this.#history.setState(({ log }) => ({
+        log: log.map((entry) => entry.id === accepted?.id && entry.operation?.pending
+          ? { ...entry, level, message, operation: { scope, pending: false, detail, action } }
+          : entry),
+      }));
+    };
   }
 
   notify(
@@ -83,12 +118,12 @@ export class NotificationFeed {
   readonly markRead = (id: string): void => {
     if (!this.#active) return;
     this.#history.setState(({ log }) => ({
-      log: log.map((entry) => (entry.id === id ? { ...entry, read: true } : entry)),
+      log: log.map((entry) => (entry.id === id && !entry.operation?.pending ? { ...entry, read: true } : entry)),
     }));
   };
 
   readonly clearAll = (): void => {
-    if (this.#active) this.#history.setState({ log: [] });
+    if (this.#active) this.#history.setState(({ log }) => ({ log: log.filter((entry) => entry.operation?.pending) }));
   };
 
   dispose(): void {
