@@ -432,6 +432,8 @@ export const es = {
   "link.unavailable": "No se puede abrir este enlace.",
   "link.result": "Resultado del entregable",
   "link.open": "Abrir",
+  "link.openNamed": "Abrir {{title}}",
+  "link.descriptionUnavailable": "No se pudo cargar la vista previa del documento",
   "comments.title": "Comentarios",
   "comments.titleOpen": "Comentarios · {{count}} abiertos",
   "comments.on": "Comentar en {{target}}",

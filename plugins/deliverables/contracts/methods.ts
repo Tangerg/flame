@@ -2,6 +2,7 @@ export const METHODS = Object.freeze({
   catalog: "flame.deliverables/catalog.v1",
   list: "flame.deliverables/list.v1",
   read: "flame.deliverables/read.v1",
+  describe: "flame.deliverables/describe.v1",
   assessment: "flame.deliverables/assessment.v1",
   history: "flame.deliverables/history.v1",
   slides: "flame.deliverables/slides.v1",

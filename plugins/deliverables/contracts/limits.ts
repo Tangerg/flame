@@ -1,5 +1,6 @@
 export const FIELD_LIMITS = Object.freeze({
   title: 180,
+  resultPreview: 240,
   sourceTitle: 300,
   uri: 2048,
   note: 2000,

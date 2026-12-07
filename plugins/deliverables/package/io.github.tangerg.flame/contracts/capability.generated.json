@@ -1236,6 +1236,61 @@
       "target": "installation"
     },
     {
+      "description": "Read the title, format and a short excerpt from one exact deliverable revision.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "name": "flame.deliverables/describe.v1",
+      "output": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "enum": [
+              "docx",
+              "xlsx",
+              "pptx",
+              "pdf"
+            ],
+            "type": "string"
+          },
+          "preview": {
+            "maxLength": 240,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 180,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "format"
+        ],
+        "type": "object"
+      },
+      "target": "installation"
+    },
+    {
       "description": "Discard the specified staging upload. This does not remove a published deliverable.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",

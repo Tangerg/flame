@@ -379,6 +379,18 @@ it(
     const changed = await first.invoke(METHODS.edit, edit, "edit-report");
     expect(changed.parent).toBe(created.id);
     expect(changed.sha256).not.toBe(created.sha256);
+    const describe = (revision) =>
+      first.invoke(METHODS.describe, { id: created.documentId, revision });
+    expect(await describe(created.id)).toEqual({
+      title: "Quarterly report",
+      format: "docx",
+      preview: "Revenue is 100 USD.",
+    });
+    expect(await describe(changed.id)).toEqual({
+      title: "Quarterly report",
+      format: "docx",
+      preview: "Revenue is 112 USD.",
+    });
     await expect(
       first.invoke(METHODS.edit, edit, "stale-edit"),
     ).rejects.toMatchObject({ code: "revision_conflict" });

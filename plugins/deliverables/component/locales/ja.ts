@@ -430,6 +430,8 @@ export const ja = {
   "link.unavailable": "このリンクは開けません。",
   "link.result": "成果物の結果",
   "link.open": "開く",
+  "link.openNamed": "{{title}}を開く",
+  "link.descriptionUnavailable": "文書のプレビューを読み込めませんでした",
   "comments.title": "コメント",
   "comments.titleOpen": "コメント · 未解決 {{count}} 件",
   "comments.on": "{{target}} へのコメント",

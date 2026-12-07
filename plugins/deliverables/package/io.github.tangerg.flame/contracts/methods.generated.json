@@ -56,6 +56,14 @@
     "output": "schema.json#/$defs/CreateV1Output"
   },
   {
+    "name": "flame.deliverables/describe.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Read the title, format and a short excerpt from one exact deliverable revision.",
+    "input": "schema.json#/$defs/DescribeV1Input",
+    "output": "schema.json#/$defs/DescribeV1Output"
+  },
+  {
     "name": "flame.deliverables/discard.v1",
     "kind": "command",
     "target": "installation",

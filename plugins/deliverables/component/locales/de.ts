@@ -438,6 +438,8 @@ export const de = {
   "link.unavailable": "Dieser Link kann nicht geöffnet werden.",
   "link.result": "Ergebnis",
   "link.open": "Öffnen",
+  "link.openNamed": "{{title}} öffnen",
+  "link.descriptionUnavailable": "Dokumentvorschau konnte nicht geladen werden",
   "comments.title": "Kommentare",
   "comments.titleOpen": "Kommentare · {{count}} offen",
   "comments.on": "Kommentar zu {{target}}",

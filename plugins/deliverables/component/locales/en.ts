@@ -431,6 +431,8 @@ export const en = {
   "link.unavailable": "This link cannot be opened.",
   "link.result": "Deliverable result",
   "link.open": "Open",
+  "link.openNamed": "Open {{title}}",
+  "link.descriptionUnavailable": "Couldn’t read the document description",
   "comments.title": "Comments",
   "comments.titleOpen": "Comments · {{count}} open",
   "comments.on": "Comment on {{target}}",

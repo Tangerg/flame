@@ -13,7 +13,8 @@ import {
   type PendingSuggestion,
   type ThreadMessage,
 } from "../contracts/capability";
-import { LIMITS } from "../contracts/limits";
+import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
+import { inspectionSchema } from "../contracts/content";
 import { slideLayoutSchema } from "../contracts/layouts";
 import { projectNumbers, type FrozenJSONValue } from "@frame/sdk/json";
 import { engineCatalogSchema, renderReportSchema } from "../contracts/evidence";
@@ -106,6 +107,35 @@ export class Application {
       assessments: this.#archive
         .assessments(input.id, source.metadata.id)
         .map(({ reportJSON: _report, ...header }) => header),
+    });
+  }
+
+  describe(input: z.infer<typeof schemas.selected>) {
+    const document = this.#archive.document(input.id).snapshot();
+    const inspection = inspectionSchema.parse(
+      this.#archive.revisionInspection(input.id, input.revision),
+    );
+    if (inspection.format !== document.format)
+      throw new Error(
+        "deliverables: inspection format differs from its document",
+      );
+    const text = inspection.items
+      .find(({ text }) => {
+        const excerpt = text.trim();
+        return excerpt !== "" && excerpt !== document.title;
+      })
+      ?.text.trim();
+    const preview =
+      text && text.length > FIELD_LIMITS.resultPreview
+        ? `${text
+            .slice(0, FIELD_LIMITS.resultPreview - 1)
+            .toWellFormed()
+            .trimEnd()}…`
+        : text;
+    return schemas.description.parse({
+      title: document.title,
+      format: document.format,
+      ...(preview ? { preview } : {}),
     });
   }
 
@@ -218,6 +248,8 @@ export class Application {
       }
       case "read":
         return this.read(schemas.readInput.parse(input));
+      case "describe":
+        return this.describe(schemas.selected.parse(input));
       case "assessment": {
         const value = schemas.assessmentInput.parse(input);
         this.#archive.revision(value.id, value.revision);

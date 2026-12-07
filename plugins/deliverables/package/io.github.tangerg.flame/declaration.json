@@ -62,6 +62,8 @@
       },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
+      "contribution": "deliverables",
+      "inlineResult": true,
       "selector": {
         "type": "toolName",
         "name": "deliverables_create"
@@ -83,6 +85,8 @@
       },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
+      "contribution": "deliverables",
+      "inlineResult": true,
       "selector": {
         "type": "toolName",
         "name": "deliverables_import"
@@ -104,6 +108,8 @@
       },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
+      "contribution": "deliverables",
+      "inlineResult": true,
       "selector": {
         "type": "toolName",
         "name": "deliverables_edit"
@@ -125,6 +131,8 @@
       },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
+      "contribution": "deliverables",
+      "inlineResult": true,
       "selector": {
         "type": "toolName",
         "name": "deliverables_recalculate"
@@ -146,6 +154,8 @@
       },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
+      "contribution": "deliverables",
+      "inlineResult": true,
       "selector": {
         "type": "toolName",
         "name": "deliverables_restore"
@@ -167,6 +177,8 @@
       },
       "scope": "toolResult",
       "placement": "toolResultRenderer",
+      "contribution": "deliverables",
+      "inlineResult": true,
       "selector": {
         "type": "toolName",
         "name": "deliverables_copy"

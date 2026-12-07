@@ -192,6 +192,11 @@ export const schemas = Object.freeze({
       .array(assessment.omit({ reportJSON: true }))
       .max(LIMITS.assessments),
   }),
+  description: z.strictObject({
+    title,
+    format: formatSchema,
+    preview: z.string().min(1).max(FIELD_LIMITS.resultPreview).optional(),
+  }),
   slides: projection,
   sheets: projection,
   blocks: projection,
@@ -351,6 +356,14 @@ export const definitions = [
     schemas.readInput,
     schemas.read,
     "model",
+  ),
+  method(
+    "describe",
+    "query",
+    "Read the title, format and a short excerpt from one exact deliverable revision.",
+    selected,
+    schemas.description,
+    "host",
   ),
   method(
     "slides",

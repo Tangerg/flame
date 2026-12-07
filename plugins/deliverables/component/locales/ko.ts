@@ -427,6 +427,8 @@ export const ko = {
   "link.unavailable": "이 링크를 열 수 없습니다.",
   "link.result": "결과물 결과",
   "link.open": "열기",
+  "link.openNamed": "{{title}} 열기",
+  "link.descriptionUnavailable": "문서 미리보기를 읽지 못했습니다",
   "comments.title": "댓글",
   "comments.titleOpen": "댓글 · 미해결 {{count}}개",
   "comments.on": "{{target}}에 댓글",

@@ -408,6 +408,8 @@ export const zhTW = {
   "link.unavailable": "無法開啟這個連結。",
   "link.result": "成果結果",
   "link.open": "開啟",
+  "link.openNamed": "開啟 {{title}}",
+  "link.descriptionUnavailable": "暫時無法讀取文件預覽",
   "comments.title": "留言",
   "comments.titleOpen": "留言 · {{count}} 則未解決",
   "comments.on": "留言：{{target}}",

@@ -11,6 +11,7 @@ Generated from the feature's Go-owned method contracts.
 | `flame.deliverables/comment.v1` | command | installation | Open a comment thread anchored to an exact revision and optionally an object in it, with the object's text then. |
 | `flame.deliverables/copy.v1` | command | installation | Start a new deliverable from an exact revision of another, such as a template. Its first revision carries that revision's native bytes, including masters, layouts, theme, styles and sample content, and records the source revision and its hash as processing evidence; later changes to the source do not affect it. |
 | `flame.deliverables/create.v1` | command | installation | Create an editable DOCX, XLSX or PPTX from the catalog's content schema. Author provenance is not independently verified evidence. Formula results require explicit recalculation. |
+| `flame.deliverables/describe.v1` | query | installation | Read the title, format and a short excerpt from one exact deliverable revision. |
 | `flame.deliverables/discard.v1` | command | installation | Discard the specified staging upload. This does not remove a published deliverable. |
 | `flame.deliverables/download.v1` | query | installation | Read bounded bytes from an exact immutable asset. Verify the complete size and SHA-256 before saving; file saving is a separate host operation. |
 | `flame.deliverables/edit.v1` | command | installation | Apply catalog-defined local native edits to the exact current revision. Unaffected package parts are preserved; stale revisions are refused. A new revision has no inherited render or review. |
@@ -37,6 +38,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.deliverables/upload.v1` | command | installation | Reserve a bounded native-file upload for the exact size and SHA-256. No host path or URL is read. |
 | `flame.deliverables/uploads.v1` | query | installation | Read admitted staging uploads and their current acknowledged offsets. Reselect only bytes matching the declared SHA-256 to resume. |
 
-Capability `flame.deliverables.v1` exposes the declared methods. The published contract digest is `7994073b3fc1b82737c8277b4462bec2943b9d5bc075ff9d1befb080c3a3b7bc`.
+Capability `flame.deliverables.v1` exposes the declared methods. The published contract digest is `f2cb3d9fc5f5c966176101eb819cea66d42ca78a70c24da79a1bb450607442bd`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

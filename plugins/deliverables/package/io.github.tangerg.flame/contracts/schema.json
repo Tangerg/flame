@@ -1179,6 +1179,53 @@
         }
       ]
     },
+    "DescribeV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "revision": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "DescribeV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "enum": [
+            "docx",
+            "xlsx",
+            "pptx",
+            "pdf"
+          ],
+          "type": "string"
+        },
+        "preview": {
+          "maxLength": 240,
+          "minLength": 1,
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 180,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "format"
+      ],
+      "type": "object"
+    },
     "DiscardV1Input": {
       "additionalProperties": false,
       "properties": {

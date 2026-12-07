@@ -408,6 +408,8 @@ export const zh = {
   "link.unavailable": "无法打开这个链接。",
   "link.result": "成果结果",
   "link.open": "打开",
+  "link.openNamed": "打开 {{title}}",
+  "link.descriptionUnavailable": "暂时无法读取文档预览",
   "comments.title": "评论",
   "comments.titleOpen": "评论 · {{count}} 条未解决",
   "comments.on": "评论：{{target}}",

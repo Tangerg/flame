@@ -347,6 +347,18 @@ export class Archive {
     return owner;
   }
 
+  revisionInspection(documentId: string, id: string): unknown {
+    const row = this.#db
+      .prepare("SELECT inspection FROM revisions WHERE document_id=? AND id=?")
+      .get(documentId, id);
+    if (!row)
+      throw refusal(
+        "revision_not_found",
+        "native revision was not found in this deliverable",
+      );
+    return json(row.inspection);
+  }
+
   revision(
     documentId: string,
     id: string,
