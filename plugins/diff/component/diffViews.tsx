@@ -32,6 +32,7 @@ import {
   Select,
   Toolbar,
   type DiffFileSummary,
+  type DiffLineRange,
 } from "@flame/ui";
 import { type DiffFile, type Read } from "./diffRead";
 
@@ -264,6 +265,7 @@ export function DiffScopeToolbar({
   failure,
   refreshRef,
   filter,
+  reviewAction,
   onShowFiles,
   onMode,
   onRefresh,
@@ -276,6 +278,7 @@ export function DiffScopeToolbar({
   failure: string | undefined;
   refreshRef: RefObject<HTMLButtonElement | null>;
   filter: ReactNode;
+  reviewAction: ReactNode;
   onShowFiles(): void;
   onMode(mode: DiffMode): void;
   onRefresh(): void;
@@ -315,6 +318,7 @@ export function DiffScopeToolbar({
               pending={loading}
               onClick={onRefresh}
             />
+            {reviewAction}
           </>
         }
       >
@@ -350,6 +354,7 @@ export function DiffReaderToolbar({
   layout,
   onLayout,
   copyAction,
+  reviewAction,
   returnsToFiles,
   onShowFiles,
   onRefresh,
@@ -364,6 +369,7 @@ export function DiffReaderToolbar({
   layout: DiffLayout;
   onLayout(layout: DiffLayout): void;
   copyAction: ReactNode;
+  reviewAction: ReactNode;
   returnsToFiles: boolean;
   onShowFiles(): void;
   onRefresh(): void;
@@ -401,6 +407,7 @@ export function DiffReaderToolbar({
             </>
           )}
           {copyAction}
+          {reviewAction}
         </>
       }
     >
@@ -460,12 +467,14 @@ export function DiffFileReader({
   rendered,
   layout,
   label,
+  onReviewLines,
 }: {
   t: Translate;
   file: DiffFile;
   rendered: { source: string } | undefined;
   layout: "unified" | "split";
   label: string | undefined;
+  onReviewLines?: (range: DiffLineRange) => void;
 }) {
   return (
     <section aria-label={label}>
@@ -479,6 +488,7 @@ export function DiffFileReader({
           patch={rendered.source}
           layout={layout}
           label={t("reader.region", { path: file.path })}
+          reviewLine={onReviewLines ? { label: t("review.add"), select: onReviewLines } : undefined}
         />
       ) : (
         <Metadata>{t("file.noLineChanges")}</Metadata>

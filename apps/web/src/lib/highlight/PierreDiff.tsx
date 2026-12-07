@@ -1,13 +1,21 @@
 import * as stylex from "@stylexjs/stylex";
 import { Component, useCallback, useMemo, useRef, type RefObject } from "react";
+import { Plus } from "@flame/icons/react";
 import {
   processFile,
   type FileDiff as DiffRenderer,
   type FileDiffMetadata,
   type PostRenderPhase,
 } from "@pierre/diffs";
-import { FileDiff, useWorkerPool, type FileDiffOptions } from "@pierre/diffs/react";
 import {
+  FileDiff,
+  useWorkerPool,
+  type FileDiffOptions,
+  type FileDiffProps,
+} from "@pierre/diffs/react";
+import {
+  Button,
+  Icon,
   ScrollRegion,
   scrollReaderWithLocalArrow,
   scrollWithHorizontalArrow,
@@ -100,6 +108,7 @@ interface DiffPresentationProps {
   options: FileDiffOptions<undefined, undefined>;
   visible: boolean;
   presented: RefObject<PresentedDiff | null>;
+  renderGutterUtility: FileDiffProps<undefined, undefined>["renderGutterUtility"];
 }
 
 function lineLayoutChanged(previous: DiffPresentationProps, current: DiffPresentationProps) {
@@ -161,11 +170,23 @@ class DiffPresentation extends Component<DiffPresentationProps, unknown, DiffLin
   }
 
   override render() {
-    return <FileDiff fileDiff={this.props.file} options={this.props.options} />;
+    return (
+      <FileDiff
+        fileDiff={this.props.file}
+        options={this.props.options}
+        renderGutterUtility={this.props.renderGutterUtility}
+      />
+    );
   }
 }
 
-export function PierreDiff({ patch, layout, label, wrapped = false }: DiffSourceProps) {
+export function PierreDiff({
+  patch,
+  layout,
+  label,
+  wrapped = false,
+  reviewLine,
+}: DiffSourceProps) {
   const pool = useWorkerPool();
   if (!pool) throw new Error("diff rendering requires its shared worker pool");
   const scheme = useScheme();
@@ -190,6 +211,28 @@ export function PierreDiff({ patch, layout, label, wrapped = false }: DiffSource
     },
     [file],
   );
+  const enableGutterUtility = visible && reviewLine !== undefined;
+  const renderReview: DiffPresentationProps["renderGutterUtility"] =
+    enableGutterUtility
+      ? (getHoveredLine) => (
+          <Button
+            variant="soft"
+            size="icon-xs"
+            aria-label={reviewLine.label}
+            onClick={() => {
+              const line = getHoveredLine();
+              if (!line) return;
+              reviewLine.select({
+                side: line.side === "deletions" ? "before" : "after",
+                start: line.lineNumber,
+                end: line.lineNumber,
+              });
+            }}
+          >
+            <Icon glyph={Plus} size="xs" />
+          </Button>
+        )
+      : undefined;
   const options = useMemo<FileDiffOptions<undefined, undefined>>(
     () => ({
       ...CODE_RENDERING,
@@ -201,8 +244,9 @@ export function PierreDiff({ patch, layout, label, wrapped = false }: DiffSource
       parseDiffOptions: { disableLineMatching: true },
       unsafeCSS: appearance,
       onPostRender: rendered,
+      enableGutterUtility,
     }),
-    [scheme, layout, wrapped, rendered],
+    [scheme, layout, wrapped, rendered, enableGutterUtility],
   );
   return (
     <ScrollRegion
@@ -228,7 +272,13 @@ export function PierreDiff({ patch, layout, label, wrapped = false }: DiffSource
         if (visible && root.current) copyDiffSelection(event, root.current.node, root.current.file);
       }}
     >
-      <DiffPresentation file={file} options={options} visible={visible} presented={root} />
+      <DiffPresentation
+        file={file}
+        options={options}
+        visible={visible}
+        presented={root}
+        renderGutterUtility={renderReview}
+      />
     </ScrollRegion>
   );
 }

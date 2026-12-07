@@ -80,6 +80,15 @@ next to it when a different comparison remains on screen. Comparison details
 holds the workspace path, the real baseline and the read time. Read time records
 when the client accepted the response. During a pending or failed request,
 the accepted comparison and details stay with the content they describe.
+The review action stages feedback for the open Session and directory. Open it
+from the file toolbar or the line gutter. The toolbar also accepts a line range
+from the keyboard. Each saved note captures the accepted comparison, patch and
+location; saved notes survive file and Session navigation during the component
+lifetime. Adding them to the captured Composer draft re-reads each comparison
+and marks positions whose snapshots no longer match. The user can attach the
+original feedback after seeing that result. Composer owns the resulting draft
+reference and its eventual delivery.
+
 Display-locale changes reformat labels and dates without changing those accepted
 facts, selection, filters or layout. They preserve the original pending read and
 issue no request. Read lifetimes follow the captured Runtime, workspace, signal,

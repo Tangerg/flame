@@ -17,11 +17,18 @@ export interface CodeSourceProps {
   onContentRendered?(host: Element, content: Element | null): void;
 }
 
+export interface DiffLineRange {
+  side: "before" | "after";
+  start: number;
+  end: number;
+}
+
 export interface DiffSourceProps {
   patch: string;
   layout: "unified" | "split";
   label: string;
   wrapped?: boolean;
+  reviewLine?: { label: string; select(range: DiffLineRange): void };
 }
 
 export type CodeSourceComponent = ComponentType<CodeSourceProps>;

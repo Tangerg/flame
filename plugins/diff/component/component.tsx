@@ -1,5 +1,5 @@
 import { summarizeWorkingTreeChanges } from "./workingTreeChanges";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Copy, FileDiff } from "@flame/icons/react";
 import {
   defineComponent,
@@ -9,6 +9,7 @@ import {
   useTranslator,
 } from "@flame/component-sdk";
 import {
+  type DiffLineRange,
   DiffStat,
   IconButton,
   isImeKey,
@@ -50,6 +51,8 @@ import {
   type DiffLayout,
   DiffScopeToolbar,
 } from "./diffViews";
+import { DiffReview } from "./DiffReview";
+import { reviewSource, type ReviewNote } from "./reviewFeedback";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
@@ -74,7 +77,11 @@ interface DiffBookmark {
 
 export const WorkspaceDiff = defineComponent((source) => {
   const bookmarks = new Map<string, DiffBookmark>();
-  source.signal.addEventListener("abort", () => bookmarks.clear(), { once: true });
+  const reviews = new Map<string, readonly ReviewNote[]>();
+  source.signal.addEventListener("abort", () => {
+    bookmarks.clear();
+    reviews.clear();
+  }, { once: true });
 
   return function WorkspaceDiffView({ context, locale }) {
     const workspace = useMemo(
@@ -93,6 +100,7 @@ export const WorkspaceDiff = defineComponent((source) => {
         locale={locale}
         workspace={workspace}
         bookmarks={bookmarks}
+        reviews={reviews}
         scope={scope}
         sourceSignal={source.signal}
       />
@@ -105,11 +113,13 @@ function DiffPane({
   locale,
   workspace,
   bookmarks,
+  reviews,
   scope,
   sourceSignal,
 }: PluginComponentProps & {
   workspace: Workspace;
   bookmarks: Map<string, DiffBookmark>;
+  reviews: Map<string, readonly ReviewNote[]>;
   scope: string;
   sourceSignal: AbortSignal;
 }) {
@@ -135,6 +145,7 @@ function DiffPane({
   );
   const [filter, setFilter] = useState(bookmark?.filter ?? "");
   const [layout, setLayout] = useState<DiffLayout>(bookmark?.layout ?? "unified");
+  const [notes, setNotes] = useState(() => reviews.get(scope) ?? []);
   const [selection, setSelection] = useState<Selection>(() =>
     bookmark?.selection ??
     (workspace.focusPath
@@ -155,6 +166,8 @@ function DiffPane({
   const position = useRef(bookmark?.position);
   const lastFocus = useRef<HTMLElement>(null);
   const pendingFocus = useRef<PendingFocus | null>(null);
+  const reviewLine = useRef<(lines: DiffLineRange) => void>(null);
+  const openReview = useCallback((lines: DiffLineRange) => reviewLine.current?.(lines), []);
 
   const { read, refresh } = useDiffRead({
     runtime,
@@ -227,6 +240,27 @@ function DiffPane({
     />
   ) : null;
   const currentRead = !read.loading && !read.error && accepted?.query === query;
+  const canReview = Boolean(context.sessionId && context.composer);
+  const review = canReview ? reviewSource(accepted, file) : undefined;
+  const reviewAction = canReview && (review || notes.length > 0) ? (
+    <DiffReview
+      ref={reviewLine}
+      context={context}
+      t={t}
+      workspace={workspace.ref}
+      source={review}
+      notes={notes}
+      onNotes={(next) => {
+        if (sourceSignal.aborted) return;
+        if (next.length) reviews.set(scope, next);
+        else reviews.delete(scope);
+        setNotes(next);
+      }}
+      onRemoveLast={() => {
+        (refreshButton.current ?? heading.current)?.focus();
+      }}
+    />
+  ) : null;
   const acceptedStatus = accepted
     ? t(
         currentRead
@@ -382,6 +416,7 @@ function DiffPane({
                   />
                 )
               }
+              reviewAction={reviewAction}
               onShowFiles={showFiles}
               onMode={(mode) =>
                 setQuery((current) =>
@@ -421,6 +456,7 @@ function DiffPane({
               layout={layout}
               onLayout={setLayout}
               copyAction={copyAction}
+              reviewAction={reviewAction}
               returnsToFiles={returnsToFiles}
               onShowFiles={showFiles}
               onRefresh={() => void refresh()}
@@ -486,6 +522,7 @@ function DiffPane({
               rendered={readableRendering}
               layout={layout}
               label={fileChanges}
+              onReviewLines={review ? openReview : undefined}
             />
           )}
         </>

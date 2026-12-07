@@ -140,6 +140,7 @@ export {
   CodeHighlightProvider,
   type CodeSourceComponent,
   type CodeSourceProps,
+  type DiffLineRange,
   type DiffSourceComponent,
   type DiffSourceProps,
 } from "./source-renderers";
