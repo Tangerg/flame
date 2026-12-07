@@ -5,10 +5,12 @@ import {
   type TextSelectionAction,
 } from "@flame/component-sdk";
 import { disposeSymbol } from "dougong";
+import { normalizeHotkey } from "@tanstack/hotkeys";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { reportPluginError } from "@/extensions/errors";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { COMMAND } from "@/features/command/public/commands";
+import { WORKBENCH_SEARCH_COMBO } from "@/features/command/menu/public/commandMenu";
 import type { ComposerAccess } from "@/features/composer/public/composer";
 import { SLASH_COMMAND } from "@/features/composer/public/extensionPoints";
 import {
@@ -138,11 +140,14 @@ export function createClientCommandRegistration(
       );
       if (message && !signal.aborted) notifications.show({ level: "success", message });
     };
+    const usesWorkbenchSearchShortcut =
+      intent === "searchSessions" &&
+      combo !== undefined &&
+      normalizeHotkey(combo) === normalizeHotkey(WORKBENCH_SEARCH_COMBO);
     const contribution = lifetime.add(COMMAND, {
       id: JSON.stringify(["package", component.installationId, component.componentId, localId]),
       label: { text: label },
-      combo,
-      intent,
+      combo: usesWorkbenchSearchShortcut ? undefined : combo,
       run: () => {
         const work = execute();
         void work.catch((error: unknown) => {

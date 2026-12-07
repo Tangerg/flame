@@ -76,8 +76,10 @@ Components can request a fresh history projection when opening a rewritten
 Session with `openSession(id, { refreshHistory: true })`. Accepted work is joined; withdrawal refuses new dispatches and
 ends the captured signal. Failures retain their cause and appear in the command's
 notification and plugin diagnostics while its source remains current.
-The `searchSessions` intent offers the command in the Work Index when exactly
-one installed command claims it.
+Commands with the `searchSessions` intent appear by name in the workbench
+palette. The host assigns the default Mod+K binding to Search workbench.
+Plugin commands with this intent can declare another chord or receive a binding
+in Keyboard shortcuts.
 
 Client effects can register a `ComposerSlashHint` with the command text and
 its description. The hint contributes to Composer completion for the lifetime

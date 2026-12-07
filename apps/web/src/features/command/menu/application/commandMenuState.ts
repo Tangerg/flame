@@ -1,27 +1,40 @@
 import { create } from "zustand";
 import { lookupExtensionPoint } from "@/extensions/selectors/extensions";
-import { COMMAND, type CommandMenuAction, type CommandSpec } from "@/features/command/public/commands";
+import {
+  COMMAND,
+  type CommandMenuAction,
+  type CommandSpec,
+} from "@/features/command/public/commands";
+
+type SearchScope = "workbench" | "commands";
 
 interface CommandMenuState {
-  preparedActions: ReadonlyMap<CommandSpec, CommandMenuAction> | null;
-  setOpen: (open: boolean) => void;
-  toggle: () => void;
+  opening: {
+    scope: SearchScope;
+    preparedActions: ReadonlyMap<CommandSpec, CommandMenuAction>;
+  } | null;
+  query: string;
+  setQuery: (query: string) => void;
+  setOpen: (open: boolean, scope?: SearchScope) => void;
+  toggle: (scope: SearchScope) => void;
 }
 
 export const useCommandMenuStore = create<CommandMenuState>((set, get) => ({
-  preparedActions: null,
-  setOpen(open) {
-    if (open === (get().preparedActions !== null)) return;
+  opening: null,
+  query: "",
+  setQuery: (query) => set({ query }),
+  setOpen(open, scope = "commands") {
     if (!open) {
-      set({ preparedActions: null });
+      set({ opening: null, query: "" });
       return;
     }
+    if (get().opening?.scope === scope) return;
     const preparedActions = new Map<CommandSpec, CommandMenuAction>();
     for (const command of lookupExtensionPoint(COMMAND)) {
       const action = command.prepareForMenu?.();
       if (action) preparedActions.set(command, action);
     }
-    set({ preparedActions });
+    set({ opening: { scope, preparedActions }, query: "" });
   },
-  toggle: () => get().setOpen(get().preparedActions === null),
+  toggle: (scope) => get().setOpen(!get().opening, scope),
 }));

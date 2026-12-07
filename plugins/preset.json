@@ -42,7 +42,7 @@
     "sandbox": true,
     "schedules": true,
     "selection-quote": true,
-    "session-search": true,
+    "session-search": false,
     "skills": true,
     "task-worktrees": true,
     "tool-results": true,

@@ -8,7 +8,7 @@ import { Search } from "@flame/icons/react";
 import { Icon } from "./font-scale";
 import { MODAL_SCRIM, modalPanel } from "./floating-surface";
 import { MENU_SURFACE } from "./control-surface";
-import { color, edge, layout, space, surface } from "./tokens.stylex";
+import { color, layout, space, type, weight } from "./tokens.stylex";
 import { floatingRow } from "./option-row";
 import { guardComboboxEnter } from "./combobox-enter";
 import { TextField } from "./text-field";
@@ -24,9 +24,6 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     gap: space.s2_5,
-    borderBottomWidth: edge.control,
-    borderBottomStyle: "solid",
-    borderBottomColor: surface.lineSoft,
     paddingInline: `calc(${layout.menuInset} + ${space.s2})`,
     paddingBlock: space.s2_5,
     color: color.fgMuted,
@@ -39,6 +36,12 @@ const styles = stylex.create({
     overflowY: "auto",
     overscrollBehavior: "contain",
   },
+  groupLabel: {
+    color: color.fgMuted,
+    fontWeight: weight.medium,
+    paddingInline: space.s2,
+    paddingBlock: space.s1_5,
+  },
 });
 
 interface SearchOption {
@@ -47,13 +50,23 @@ interface SearchOption {
   children: ReactNode;
 }
 
+interface SearchGroup {
+  key: string;
+  label: string;
+  items: readonly SearchOption[];
+}
+
 interface SearchOverlayProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   captureFocusReturn?: (origin: HTMLElement) => (() => void) | null;
   label: string;
   placeholder: string;
-  options: (query: string) => readonly SearchOption[];
+  options: (
+    query: string,
+  ) => readonly SearchOption[] | { groups: readonly SearchGroup[] };
+  query?: { value: string; onChange: (value: string) => void };
+  descriptionId?: string;
   empty: ReactNode;
   feedback?: ReactElement | null;
   notice?: ReactNode;
@@ -90,6 +103,8 @@ export function SearchOverlay({
   label,
   placeholder,
   options,
+  query,
+  descriptionId,
   empty,
   feedback,
   notice,
@@ -183,6 +198,8 @@ export function SearchOverlay({
             label={label}
             placeholder={placeholder}
             options={options}
+            query={query}
+            descriptionId={descriptionId}
             empty={empty}
             feedback={feedback}
             notice={notice}
@@ -229,26 +246,44 @@ function SearchOverlayContent({
   label,
   placeholder,
   options,
+  query: controlledQuery,
+  descriptionId,
   empty,
   feedback,
   notice,
   queryRef,
   onChoose,
 }: SearchOverlayContentProps) {
-  const [query, setQuery] = useState("");
+  const [input, setInput] = useState("");
+  const query = controlledQuery?.value ?? input;
   const viewportRef = useRef<HTMLDivElement>(null);
-  const rows = feedback == null ? options(query) : [];
+  const results = feedback == null ? options(query) : [];
+  const items =
+    "groups" in results
+      ? results.groups.filter((group) => group.items.length > 0)
+      : results;
+  const renderOption = (option: SearchOption, index?: number) => (
+    <Autocomplete.Item
+      key={option.key}
+      value={option}
+      index={index}
+      {...stylex.props(floatingRow("flex", "lg"))}
+      onClick={() => onChoose(option)}
+    >
+      {option.children}
+    </Autocomplete.Item>
+  );
 
   return (
-    <Autocomplete.Root
+    <Autocomplete.Root<SearchOption | SearchGroup>
       inline={feedback == null}
       open={open && feedback == null}
       mode="none"
-      items={rows}
+      items={items}
       autoHighlight="always"
       loopFocus
       value={query}
-      onValueChange={setQuery}
+      onValueChange={controlledQuery?.onChange ?? setInput}
       itemToStringValue={(option) => option.key}
     >
       <div {...stylex.props(styles.contents)}>
@@ -262,30 +297,39 @@ function SearchOverlayContent({
             onKeyDown={(event) =>
               guardComboboxEnter(
                 event,
-                open && rows.length > 0 ? viewportRef.current : null,
+                open && items.length > 0 ? viewportRef.current : null,
               )
             }
             placeholder={placeholder}
             aria-label={placeholder}
+            aria-describedby={descriptionId}
             {...stylex.props(styles.input)}
           />
         </div>
-        <div ref={viewportRef} {...stylex.props(MENU_SURFACE.content, styles.list)}>
+        <div
+          ref={viewportRef}
+          {...stylex.props(MENU_SURFACE.content, styles.list)}
+        >
           {notice}
           <Autocomplete.List aria-label={label} hidden={feedback != null}>
-            {(option: SearchOption, index: number) => (
-              <Autocomplete.Item
-                key={option.key}
-                value={option}
-                index={index}
-                {...stylex.props(floatingRow("flex", "lg"))}
-                onClick={() => onChoose(option)}
-              >
-                {option.children}
-              </Autocomplete.Item>
-            )}
+            {(item: SearchGroup | SearchOption, index: number) =>
+              "items" in item ? (
+                <Autocomplete.Group key={item.key} items={item.items}>
+                  <Autocomplete.GroupLabel
+                    {...stylex.props(styles.groupLabel, type.uiXs)}
+                  >
+                    {item.label}
+                  </Autocomplete.GroupLabel>
+                  <Autocomplete.Collection>
+                    {(option: SearchOption) => renderOption(option)}
+                  </Autocomplete.Collection>
+                </Autocomplete.Group>
+              ) : (
+                renderOption(item, index)
+              )
+            }
           </Autocomplete.List>
-          {feedback == null && rows.length === 0 && empty}
+          {feedback == null && items.length === 0 && empty}
           {feedback}
         </div>
       </div>

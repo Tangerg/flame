@@ -46,6 +46,7 @@ import {
   KEY_ENTER_COMMAND,
   KEY_ESCAPE_COMMAND,
   PASTE_COMMAND,
+  SKIP_DOM_SELECTION_TAG,
   SKIP_SCROLL_INTO_VIEW_TAG,
   isExactShortcutMatch,
   mergeRegister,
@@ -601,7 +602,12 @@ function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorPr
         element: root,
         restore: (content) => {
           if (readContent(editor.getEditorState()).equals(content)) return;
-          editor.update(() => $restoreContent(content), { discrete: true });
+          // Updating a retained DOM selection can move focus back into the editor in WebKit.
+          const focused = root.contains(root.ownerDocument.activeElement);
+          editor.update(() => $restoreContent(content), {
+            discrete: true,
+            tag: focused ? undefined : SKIP_DOM_SELECTION_TAG,
+          });
         },
         focus: () => editor.focus(),
         restoreFocusWithSelection: () => {

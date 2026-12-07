@@ -404,10 +404,12 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - **Pinned identity** above the scrolling index: the active session's workspace,
   because the one fact you must be able to read without scrolling is where the next
   command will run.
-- Search sessions, New session, and Tools & plugins sit above the scrolling
-  index. Search uses the command that owns the default search shortcut or the
-  last registered search command. With no provider, its dialog points to
-  Recent and Plugins. Tools & plugins always opens the Plugins settings pane.
+- Search workbench, New session, and Tools & plugins sit above the scrolling
+  index. Search workbench and Mod+K open one palette with Sessions, actions,
+  and workspace files. It names the connected Runtime and the folder that supplies
+  file matches. Each Session shows its Project and workspace. Mod+Shift+P opens
+  the actions scope of the same palette. Text search belongs to the active reader.
+  Tools & plugins opens the Plugins settings pane.
   Grouped, Recent, and Pinned are views of the same Sessions. Recent
   follows Runtime activity across Projects and folders. Pinned reads the
   existing pin. Switching views preserves the grouped disclosure state. The

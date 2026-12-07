@@ -10,14 +10,15 @@ import { useEffectiveCommands } from "@/features/command/public/shortcutOverride
 import { COMMAND } from "@/features/command/public/commands";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { useWorkspaceViews } from "@/features/workspace/public/views";
-import {
-  WORKSPACE_SETTINGS_VIEW,
-  openWorkspaceView,
-} from "@/features/workspace/public/navigation";
+import { WORKSPACE_SETTINGS_VIEW, openWorkspaceView } from "@/features/workspace/public/navigation";
 import { matchCommands } from "@/features/command/menu/application/commandMatches";
 import { useCommandMenuStore } from "@/features/command/menu/application/commandMenuState";
-import { COMMAND_MENU_COMMAND } from "@/features/command/menu/public/commandMenu";
+import {
+  COMMAND_MENU_COMMAND,
+  WORKBENCH_SEARCH_COMMAND,
+} from "@/features/command/menu/public/commandMenu";
 import { leading } from "@flame/ui/tokens.stylex";
+import { useWorkbenchSearch } from "./useWorkbenchSearch";
 const cmd = stylex.create({
   label: {
     minWidth: 0,
@@ -41,10 +42,15 @@ export function CommandMenu() {
   const { captureEditorFocusReturn } = useComposer();
 
   const t = useT();
-  const preparedActions = useCommandMenuStore((state) => state.preparedActions);
+  const opening = useCommandMenuStore((state) => state.opening);
+  const preparedActions = opening?.preparedActions;
   const setOpen = useCommandMenuStore((state) => state.setOpen);
+  const query = useCommandMenuStore((state) => state.query);
+  const setQuery = useCommandMenuStore((state) => state.setQuery);
   const commands = useEffectiveCommands();
   const views = useWorkspaceViews();
+  const searchWorkbench = opening?.scope === "workbench";
+  const search = useWorkbenchSearch(searchWorkbench, query);
 
   const viewRow = (id: string, title: Label): CommandChoice => ({
     key: `view:${id}`,
@@ -54,8 +60,7 @@ export function CommandMenu() {
 
   const choices: CommandChoice[] = [
     ...commands.flatMap((command) => {
-      // Inside the open menu its own toggle would only close it.
-      if (command.id === COMMAND_MENU_COMMAND) return [];
+      if (command.id === COMMAND_MENU_COMMAND || command.id === WORKBENCH_SEARCH_COMMAND) return [];
       let run = () => void command.run();
       if (command.prepareForMenu) {
         const registration = lookupExtensionByKey(COMMAND, command.id);
@@ -74,20 +79,25 @@ export function CommandMenu() {
 
   return (
     <SearchOverlay
-      open={preparedActions !== null}
-      onOpenChange={setOpen}
+      open={opening !== null}
+      onOpenChange={(open) => setOpen(open, opening?.scope)}
       captureFocusReturn={captureEditorFocusReturn}
-      label={t("command.openCommandMenu")}
-      placeholder={t("commandMenu.placeholder")}
+      label={t(searchWorkbench ? "workbenchSearch.title" : "command.openCommandMenu")}
+      placeholder={t(searchWorkbench ? "workbenchSearch.placeholder" : "commandMenu.placeholder")}
+      query={{ value: query, onChange: setQuery }}
+      descriptionId={searchWorkbench ? search.descriptionId : undefined}
+      notice={searchWorkbench ? search.notice : undefined}
       empty={
-        <EmptyState
-          icon={iconGlyph("command")}
-          size="compact"
-          title={t("commandMenu.empty.title")}
-        />
+        searchWorkbench && (search.pending || search.unavailable) ? null : (
+          <EmptyState
+            icon={iconGlyph(searchWorkbench ? "search" : "command")}
+            size="compact"
+            title={t(searchWorkbench ? "workbenchSearch.empty" : "commandMenu.empty.title")}
+          />
+        )
       }
-      options={(query) =>
-        matchCommands(choices, query).map((choice) => ({
+      options={(term) => {
+        const actions = matchCommands(choices, term).map((choice) => ({
           key: choice.key,
           onSelect: choice.run,
           children: (
@@ -100,8 +110,16 @@ export function CommandMenu() {
               )}
             </>
           ),
-        }))
-      }
+        }));
+        if (!searchWorkbench) return actions;
+        return {
+          groups: [
+            search.sessions,
+            { key: "actions", label: t("workbenchSearch.actions"), items: actions },
+            search.files,
+          ],
+        };
+      }}
     />
   );
 }

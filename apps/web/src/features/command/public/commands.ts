@@ -1,4 +1,3 @@
-import { type ClientCommandIntent } from "@flame/component-sdk";
 import { type Label } from "@/lib/i18n/index";
 import { normalizeHotkey } from "@tanstack/hotkeys";
 import { defineExtensionPoint } from "@/extensions/contracts";
@@ -9,7 +8,6 @@ export interface CommandSpec {
   id: string;
   label: Label;
   combo?: string;
-  intent?: ClientCommandIntent;
   run: (...args: unknown[]) => void | Promise<void>;
   prepareForMenu?: () => CommandMenuAction | null;
 }
