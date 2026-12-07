@@ -61,7 +61,7 @@ function ProjectGroupNode({
           }
         }}
         onNewSession={() => startSession(group.project.id)}
-        canCreateSession={actions.canCreateSessionInFolder}
+        canCreateSession={actions.canCreateSession}
       />
       {open && group.sessions.length > 0 && (
         <SessionList
@@ -112,7 +112,7 @@ function ProjectsSection() {
         title={t("workIndex.section.projects")}
         actionLabel={t("projects.create.title")}
         empty={active?.length === 0}
-        disabled={!actions.canCreateSessionInFolder}
+        disabled={!actions.canCreateSession}
         onAction={() => setCreating(true)}
       />
       {showRead && (

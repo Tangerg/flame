@@ -1,3 +1,4 @@
+import { isErrorType } from "@flame/runtime-client";
 import { type AgentDependencies } from "@/features/agent/application/agentDependencies";
 import { t } from "@/lib/i18n/index";
 import { tupleKey } from "@/lib/tupleKey";
@@ -72,28 +73,45 @@ export function createSessionInWorkspace(
   );
 }
 
-export async function createSession(agentAccess: AgentDependencies): Promise<string | null> {
+type CreateSessionResult =
+  | { kind: "selected"; sessionId: string }
+  | { kind: "needsWorkspace"; projectId?: string }
+  | { kind: "notSelected" };
+
+export async function createSession(agentAccess: AgentDependencies): Promise<CreateSessionResult> {
   const sessionId = agentAccess.state.getActiveSessionId();
-  if (!sessionId) return null;
-  const current = agentAccess.view.getSession(sessionId);
-  if (
-    current?.hasAuthoritativeSnapshot &&
-    current.openingCommands.length === 0 &&
-    current.view.messages.length === 0 &&
-    current.view.runsById.size === 0
-  )
-    return sessionId;
+  if (!sessionId) return { kind: "needsWorkspace" };
   const owner = agentAccess.commands.current();
+  let projectId: string | undefined;
   try {
     const active = await owner.settle(agentAccess.runtime.loadSessionSummary(sessionId));
     owner.assertCurrent();
-    if (!active) return null;
-    return createSessionInWorkspace(agentAccess, {
+    if (agentAccess.state.getActiveSessionId() !== sessionId) return { kind: "notSelected" };
+    if (!active) return { kind: "needsWorkspace" };
+    projectId = active.projectId;
+    if (active.workspace.availability === "missing") return { kind: "needsWorkspace", projectId };
+
+    const current = agentAccess.view.getSession(sessionId);
+    if (
+      current?.hasAuthoritativeSnapshot &&
+      current.openingCommands.length === 0 &&
+      current.view.messages.length === 0 &&
+      current.view.runsById.size === 0
+    ) {
+      return { kind: "selected", sessionId };
+    }
+    const created = await createSessionInWorkspace(agentAccess, {
       cwd: active.workspace.path,
-      projectId: active.projectId,
+      projectId,
+      failureTarget: "caller",
     });
+    return created ? { kind: "selected", sessionId: created } : { kind: "notSelected" };
   } catch (error) {
-    if (owner.isCurrent()) reportSessionError(agentAccess.notifications, "create", error);
-    return null;
+    if (!owner.isCurrent() || agentAccess.state.getActiveSessionId() !== sessionId) {
+      return { kind: "notSelected" };
+    }
+    if (isErrorType(error, "workspace_unavailable")) return { kind: "needsWorkspace", projectId };
+    reportSessionError(agentAccess.notifications, "create", error);
+    return { kind: "notSelected" };
   }
 }

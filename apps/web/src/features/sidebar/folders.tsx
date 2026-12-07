@@ -45,7 +45,7 @@ function FolderGroupNode({
         running={running}
         onToggle={() => setOpen((v) => !v)}
         onNewSession={onNewSession}
-        canCreateSession={actions.canCreateSessionInFolder}
+        canCreateSession={actions.canCreateSession}
       />
       {open && group.sessions.length > 0 && (
         <SessionList
@@ -72,7 +72,7 @@ function FoldersSection() {
         title={t("workIndex.section.folders")}
         actionLabel={t("workIndex.action.addFolder")}
         empty={workIndex.groups?.length === 0}
-        disabled={!actions.canCreateSessionInFolder}
+        disabled={!actions.canCreateSession}
         onAction={actions.chooseSessionFolder}
       />
       {showRead && (

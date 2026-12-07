@@ -7,11 +7,6 @@ import {
 } from "@/features/navigation/public/workingDirectory";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useMemo } from "react";
-import {
-  useActiveSessionId,
-  resolvedWorkspaceCwd,
-  useActiveSessionWorkspace,
-} from "@/features/agent/public/session";
 import { useCreateSession } from "@/features/agent/public/session";
 import { useDeleteSession } from "@/features/agent/public/session";
 import { useForkSession } from "@/features/agent/public/session";
@@ -25,7 +20,6 @@ import {
 
 export interface WorkIndexActions {
   canCreateSession: boolean;
-  canCreateSessionInFolder: boolean;
   createSession: () => void;
   chooseSessionFolder: () => void;
   startSessionInFolder: (cwd: string) => void;
@@ -43,12 +37,9 @@ export function createNewSession(
   directoryAccess: WorkingDirectoryAccess,
 ): void {
   if (!runtimeCommandsAvailable(runtimeAccess)) return;
-  if (!agentAccess.getActiveSessionId()) {
-    directoryAccess.open();
-    return;
-  }
-  void agentAccess.createSession().then((sessionId) => {
-    if (sessionId) focusComposer(composerAccess);
+  void agentAccess.createSession().then((result) => {
+    if (result.kind === "needsWorkspace") directoryAccess.open(result.projectId);
+    else if (result.kind === "selected") focusComposer(composerAccess);
   });
 }
 
@@ -61,23 +52,14 @@ export function useWorkIndexActions(): WorkIndexActions {
 
   const create = useCreateSession();
   const runtimeAvailable = useRuntimeCommandsAvailable();
-  const activeSessionId = useActiveSessionId();
-  const activeWorkspace = useActiveSessionWorkspace();
-  const activeWorkspaceStatus = activeWorkspace.status;
-  const activeCwd = resolvedWorkspaceCwd(activeWorkspace);
   const remove = useDeleteSession();
   const fork = useForkSession();
   const toggleFavorite = useToggleFavorite();
 
   return useMemo(
     () => ({
-      canCreateSession:
-        runtimeAvailable &&
-        (!activeSessionId ||
-          (activeWorkspaceStatus === "ready" && Boolean(activeCwd && activeCwd.trim()))),
-      canCreateSessionInFolder: runtimeAvailable,
+      canCreateSession: runtimeAvailable,
       createSession: () => {
-        if (activeSessionId && activeWorkspaceStatus !== "ready") return;
         workspaceAccess.navigation.closeCompactSidebar();
         createNewSession(agentAccess, composerAccess, runtimeAccess, directoryAccess);
       },
@@ -112,9 +94,6 @@ export function useWorkIndexActions(): WorkIndexActions {
       },
     }),
     [
-      activeCwd,
-      activeSessionId,
-      activeWorkspaceStatus,
       create,
       fork,
       remove,

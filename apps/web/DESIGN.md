@@ -587,6 +587,9 @@ An empty conversation keeps its welcome heading separate from controls. The
 Composer shows its folder above the editor, using the same control to choose an
 initial folder or start a Session in another one. The current folder stays
 marked in the picker and a draft without a Session follows its first folder.
+List available folders first and explain any missing folder in its row. Keep
+past Sessions reachable from the sidebar. New session opens the folder dialog
+when the current Session's folder is missing.
 
 A new Session with a folder may offer up to two starters beneath the Composer:
 slash commands whose owners mark them usable with no prior conversation, such as

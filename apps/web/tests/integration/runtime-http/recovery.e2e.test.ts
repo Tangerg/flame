@@ -1,3 +1,5 @@
+import { mkdtemp, rename } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { QueryObserver } from "@tanstack/react-query";
 import {
@@ -154,7 +156,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         await within(listing.promise, "the pending Session catalog read");
         openingSession =
           action === "create"
-            ? access.createSession()
+            ? access
+                .createSession()
+                .then((result) => (result.kind === "selected" ? result.sessionId : null))
             : access
                 .forkAgentSession(sessionId, opening.result.runId)
                 .then(access.getActiveSessionId);
@@ -175,7 +179,12 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
           .toContain(newId);
         web.agent.projection.store.getState().ensureSession(newId);
         await expect(access.synchronizeRewrittenSessionView(newId)).resolves.toBe(true);
-        if (action === "create") await expect(access.createSession()).resolves.toBe(newId);
+        if (action === "create") {
+          await expect(access.createSession()).resolves.toEqual({
+            kind: "selected",
+            sessionId: newId,
+          });
+        }
       } finally {
         release.resolve();
         const newId = await openingSession?.catch(() => null);
@@ -189,6 +198,34 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     },
     30_000,
   );
+
+  it("asks for another workspace when an empty Project Session loses its folder", async () => {
+    const path = await mkdtemp(join(fixture.root, "missing-new-session-"));
+    const project = await fixture.client.projects.create({ name: "Project with a moved folder" });
+    const session = await fixture.client.sessions.create({
+      projectId: project.id,
+      workspace: { path },
+    });
+    const web = openWebSession(fixture.client, fixture.baseUrl, session.id);
+    const { access } = web.agent;
+    try {
+      await expect(access.synchronizeRewrittenSessionView(session.id)).resolves.toBe(true);
+      await expect(access.createSession()).resolves.toEqual({
+        kind: "selected",
+        sessionId: session.id,
+      });
+      await rename(path, `${path}-moved`);
+
+      await expect(access.createSession()).resolves.toEqual({
+        kind: "needsWorkspace",
+        projectId: project.id,
+      });
+      expect(access.getActiveSessionId()).toBe(session.id);
+    } finally {
+      web.dispose();
+      await fixture.client.sessions.delete(asSessionId(session.id));
+    }
+  });
 
   it("recovers the original creation explicitly after an independent Session is created", async () => {
     const workspace = { path: fixture.root };
@@ -222,7 +259,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
         queryKey,
         queryFn: ({ signal }) => readRuntimeSessionSummaries(client, signal),
       });
-      await expect(access.createSession()).resolves.toBeNull();
+      await expect(access.createSession()).resolves.toEqual({ kind: "notSelected" });
       expect(access.getActiveSessionId()).toBe(seed.id);
       const [original] = await created();
       const [retry] = recoveryActions;
@@ -230,9 +267,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
 
       loseResponse = false;
       const next = await access.createSession();
-      expect(next).toBeTruthy();
-      expect(next).not.toBe(original.id);
-      expect(access.getActiveSessionId()).toBe(next);
+      const selected = access.getActiveSessionId();
+      expect(next).toEqual({ kind: "selected", sessionId: selected });
+      expect(selected).not.toBe(original.id);
+      expect(selected).not.toBe(seed.id);
       retry();
       await expect.poll(access.getActiveSessionId).toBe(original.id);
       expect(await created()).toHaveLength(2);

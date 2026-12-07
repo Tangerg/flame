@@ -79,15 +79,17 @@ export function FolderRow({
         )
       }
       action={
-        <IconButton
-          icon={iconGlyph("plus")}
-          size="sm"
-          quiet
-          data-chrome-focus=""
-          aria-label={t("workIndex.row.newSession", { name: folder.name })}
-          disabled={!canCreateSession}
-          onClick={() => onNewSession(folder)}
-        />
+        !folder.cwdMissing && (
+          <IconButton
+            icon={iconGlyph("plus")}
+            size="sm"
+            quiet
+            data-chrome-focus=""
+            aria-label={t("workIndex.row.newSession", { name: folder.name })}
+            disabled={!canCreateSession}
+            onClick={() => onNewSession(folder)}
+          />
+        )
       }
     >
       <span {...stylex.props(pr.line)}>

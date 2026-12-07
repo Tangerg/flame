@@ -14,7 +14,7 @@ import {
 import { DropdownMenu } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { Button, vocab } from "@flame/ui";
-import { space } from "@flame/ui/tokens.stylex";
+import { space, type } from "@flame/ui/tokens.stylex";
 interface FolderMenuContentProps {
   folders: readonly WorkspaceFolderSummary[] | undefined;
   activeCwd: string | undefined;
@@ -26,6 +26,14 @@ interface FolderMenuContentProps {
 
 const pl = stylex.create({
   menu: { width: "min(320px, calc(100vw - 32px))" },
+  choice: {
+    display: "flex",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    minWidth: 0,
+    gap: space.s2,
+  },
+  unavailable: { flexShrink: 0, maxWidth: "75%" },
   trigger: {
     alignSelf: "flex-start",
     flexShrink: 0,
@@ -43,6 +51,9 @@ function FolderMenuContent({
   onAdd,
 }: FolderMenuContentProps) {
   const t = useT();
+  const orderedFolders = folders
+    ?.slice()
+    .sort((left, right) => Number(Boolean(left.cwdMissing)) - Number(Boolean(right.cwdMissing)));
   return (
     <DropdownMenu.Content
       side="top"
@@ -56,7 +67,7 @@ function FolderMenuContent({
           <span>{t("common.loading")}</span>
         </DropdownMenu.Item>
       ) : (
-        folders?.map((folder) => (
+        orderedFolders?.map((folder) => (
           <DropdownMenu.Item
             key={folder.id}
             disabled={folder.cwdMissing || !canCreate}
@@ -64,12 +75,19 @@ function FolderMenuContent({
             onClick={() => {
               if (folder.id !== activeCwd) onSelect(folder.id);
             }}
-            title={folder.cwdMissing ? t("folder.row.missing") : folder.id}
+            title={folder.id}
             layout="pick"
           >
             <Icon name="folder" size="sm" className={stylex.props(vocab.muted).className} />
-            <span dir="auto" {...stylex.props(vocab.truncate)}>
-              {folder.name}
+            <span {...stylex.props(pl.choice)}>
+              <span dir="auto" {...stylex.props(vocab.truncate)}>
+                {folder.name}
+              </span>
+              {folder.cwdMissing && (
+                <span {...stylex.props(pl.unavailable, vocab.truncate, type.uiXs)}>
+                  {t("folder.row.missing")}
+                </span>
+              )}
             </span>
             {folder.id === activeCwd ? (
               <Icon name="check" size="xs" className={stylex.props(vocab.accent).className} />
@@ -105,7 +123,7 @@ export function ComposerFolderPicker() {
       size="sm"
       variant="soft"
       press="none"
-      disabled={!actions.canCreateSessionInFolder}
+      disabled={!actions.canCreateSession}
       aria-label={folderName ? t("composer.folder.change", { folder: folderName }) : undefined}
       aria-haspopup={opensDirectory ? "dialog" : undefined}
       onClick={opensDirectory ? actions.chooseSessionFolder : undefined}
@@ -126,12 +144,12 @@ export function ComposerFolderPicker() {
 
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger disabled={!actions.canCreateSessionInFolder} render={trigger} />
+      <DropdownMenu.Trigger disabled={!actions.canCreateSession} render={trigger} />
       <FolderMenuContent
         folders={folders.data}
         activeCwd={activeCwd}
         loading={folders.isPending}
-        canCreate={actions.canCreateSessionInFolder}
+        canCreate={actions.canCreateSession}
         onSelect={actions.startSessionInFolder}
         onAdd={actions.chooseSessionFolder}
       />
