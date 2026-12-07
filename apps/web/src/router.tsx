@@ -18,6 +18,7 @@ interface AppSearch {
   settings?: string;
   subagent?: string;
   target?: string;
+  source?: string;
 }
 
 function locationFrom(read: (key: string) => unknown): AppLocation {
@@ -32,6 +33,7 @@ function locationFrom(read: (key: string) => unknown): AppLocation {
     settings: param("settings"),
     subagent: param("subagent"),
     target: param("target"),
+    source: param("source"),
   };
 }
 
@@ -51,6 +53,7 @@ export function createAppNavigation() {
       settings: location.settings ?? undefined,
       subagent: location.subagent ?? undefined,
       target: location.target ?? undefined,
+      source: location.source ?? undefined,
     };
   }
 

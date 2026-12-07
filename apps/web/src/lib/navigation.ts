@@ -8,6 +8,7 @@ export interface AppLocation {
   subagent: string | null;
   // Addresses an object inside the shown view, in that view's own terms.
   target: string | null;
+  source: string | null;
 }
 
 export const EMPTY_LOCATION: AppLocation = {
@@ -17,6 +18,7 @@ export const EMPTY_LOCATION: AppLocation = {
   settings: null,
   subagent: null,
   target: null,
+  source: null,
 };
 
 export type LocationPatch = Partial<AppLocation>;
@@ -35,12 +37,17 @@ export interface Navigator {
 // Showing another view drops the target, which addressed the previous one.
 export function applyPatch(location: AppLocation, patch: LocationPatch): AppLocation {
   const shown = (next: Pick<AppLocation, "view" | "dock">) => next.view ?? next.dock;
+  const next = { ...location, ...patch };
+  const changedView = shown(next) !== shown(location);
   return {
     ...location,
     ...(patch.session !== undefined && patch.session !== location.session
       ? { subagent: null }
       : {}),
-    ...(shown({ ...location, ...patch }) !== shown(location) ? { target: null } : {}),
+    ...(changedView ? { target: null } : {}),
+    ...(changedView || next.target !== location.target || next.session !== location.session
+      ? { source: null }
+      : {}),
     ...patch,
   };
 }
@@ -52,6 +59,7 @@ export function sameLocation(a: AppLocation, b: AppLocation): boolean {
     a.dock === b.dock &&
     a.settings === b.settings &&
     a.subagent === b.subagent &&
-    a.target === b.target
+    a.target === b.target &&
+    a.source === b.source
   );
 }

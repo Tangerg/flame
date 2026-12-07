@@ -7,7 +7,7 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { formatFileRef } from "@/features/agent/public/fileRefs";
 import type { ComposerAccess } from "./composer";
 import { fileContentRows } from "@/lib/highlight/pierreMarkup";
-import { capturedTranscriptSource, transcriptSourceHref } from "@/ui/agent/transcript-source";
+import { transcriptSourceAt, transcriptSourceHref } from "@/ui/agent/transcript-source";
 import { capturedFileReference, fileReferenceHref } from "@/features/workspace/public/fileReference";
 
 export const TEXT_SELECTION_ACTION = defineExtensionPoint<TextSelectionAction>({
@@ -45,9 +45,10 @@ export function captureTextSelection(
   const addReference = captureAddReference();
   const composer = { addReference };
   if (reader.source.kind !== "file") {
-    const source = capturedTranscriptSource(
+    const source = transcriptSourceAt(
       reader.source.kind === "message" ? "message" : "tool",
-      range,
+      range.startContainer,
+      range.endContainer,
     );
     if (source) {
       const href = transcriptSourceHref(source);

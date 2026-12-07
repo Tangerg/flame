@@ -5,14 +5,17 @@ export const installedViewProtocol = {
   maximumLength: 2048,
 } as const;
 
-export function installedViewReference(view: string, target: string): string {
+export function installedViewReference(view: string, target: string, source?: string): string {
   const { scheme, authority } = installedViewProtocol;
-  return `${scheme}://${authority}?${new URLSearchParams({ view, target })}`;
+  const address = new URLSearchParams({ view, target });
+  if (source) address.set("source", source);
+  return `${scheme}://${authority}?${address}`;
 }
 
 export interface InstalledViewTarget {
   view: string;
   target: string;
+  source?: string;
 }
 
 const sourcePrefix = "Source: ";
@@ -44,23 +47,14 @@ export function readViewSource(link: URL, current: URL): InstalledViewTarget | u
     !link.username &&
     !link.password &&
     !link.hash &&
-    link.searchParams.size === 2
-  ) {
-    const view = link.searchParams.get("view");
-    const object = link.searchParams.get("target");
-    if (
-      view?.startsWith(installedViewProtocol.viewPrefix) &&
-      object &&
-      link.href.length <= installedViewProtocol.maximumLength
-    )
-      return { view, target: object };
-  }
+    link.href.length <= installedViewProtocol.maximumLength
+  ) return readViewTarget(link.searchParams);
 }
 
 export function readInstalledViewReference(
   link: URL,
 ): InstalledViewTarget | undefined {
-  const { scheme, authority, viewPrefix, maximumLength } =
+  const { scheme, authority, maximumLength } =
     installedViewProtocol;
   if (
     link.href.length > maximumLength ||
@@ -69,11 +63,20 @@ export function readInstalledViewReference(
     link.username ||
     link.password ||
     link.pathname ||
-    link.hash ||
-    link.searchParams.size !== 2
+    link.hash
   )
     return;
-  const view = link.searchParams.get("view");
-  const target = link.searchParams.get("target");
-  if (view?.startsWith(viewPrefix) && target) return { view, target };
+  return readViewTarget(link.searchParams);
+}
+
+function readViewTarget(address: URLSearchParams): InstalledViewTarget | undefined {
+  const view = address.get("view");
+  const target = address.get("target");
+  const source = address.get("source");
+  if (
+    view?.startsWith(installedViewProtocol.viewPrefix) &&
+    target &&
+    source !== "" &&
+    address.size === (source ? 3 : 2)
+  ) return source ? { view, target, source } : { view, target };
 }

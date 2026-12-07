@@ -50,6 +50,7 @@ export function resolveInspectionReturn(
     origin: source?.origin ?? null,
     restoreOrigin: source?.restoreOrigin,
     target: viewId !== null ? (source?.returnTarget ?? null) : null,
+    linkSource: viewId !== null ? (source?.returnLinkSource ?? null) : null,
     subagentRunId: viewId === "subagents" ? (source?.returnSubagentRunId ?? null) : null,
     fileViewer: viewId === "file" ? (source?.returnFileViewer ?? null) : null,
   };

@@ -418,6 +418,8 @@ export interface ComponentViews {
   open(componentId: string, target?: string, origin?: HTMLElement): void;
   href(componentId: string, target?: string): string;
   reference(componentId: string, target: string): string;
+  // Only an inspection of the given opened target can supply a task source.
+  taskReference?(componentId: string, target: string, openedTarget: string): string | undefined;
   openRelated?(
     dependency: string,
     installationId: string,

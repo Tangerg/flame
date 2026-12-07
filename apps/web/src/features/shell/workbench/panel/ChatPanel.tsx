@@ -233,6 +233,7 @@ export function ChatPanel({ ref }: Props) {
     mainViewRef,
     presentationRef,
     inspectionReturn,
+    returnToTaskSource,
     onMaterialKeyDown,
     requestComposerFocus,
   } = useInspectionFocus({
@@ -266,7 +267,9 @@ export function ChatPanel({ ref }: Props) {
   );
   const viewTitle = (id: string) => displayTitle(id)?.label;
   const catalog = contextDockDestinationGroups(views, displayTitle);
-  const materialReturn = returnAction(t, inspectionReturn, dock.tabs, viewTitle);
+  const materialReturn = returnToTaskSource
+    ? { label: t("dock.action.returnToTask"), onReturn: returnToTaskSource }
+    : returnAction(t, inspectionReturn, dock.tabs, viewTitle);
   const { phase } = useRuntimeServiceStatus();
   const isViewLoading = (id: string) =>
     issues.get(id)?.kind === "checking" && phase !== "reconnecting" && phase !== "unavailable";

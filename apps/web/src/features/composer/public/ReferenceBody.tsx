@@ -10,11 +10,7 @@ import { useNotifications } from "@/features/notifications/public/notifier";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
 import { useAgent } from "@/features/agent/public/agent";
-import {
-  openWorkspaceSubagentRun,
-  useSetWorkspaceToolExpanded,
-} from "@/features/workspace/public/navigation";
-import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
+import { useOpenTranscriptSource } from "@/features/chat/public/message/rendering";
 import { readTranscriptSource, type TranscriptSource } from "@/ui/agent/transcript-source";
 import { readFileReference, type FileReference } from "@/features/workspace/public/fileReference";
 
@@ -46,27 +42,18 @@ function SourceActions({
   const workspace = useWorkspace();
   const { navigation } = workspace;
   const agent = useAgent();
-  const [, setReveal] = useTranscriptReveal();
-  const expandTool = useSetWorkspaceToolExpanded();
+  const openTranscriptSource = useOpenTranscriptSource();
   const { messages } = useNotifications();
   const t = useT();
   const label = t("kind" in source ? sourceLabel[source.kind] : "reference.openSource");
 
-  const openSource = async (target: TranscriptSource | FileReference, origin?: HTMLElement) => {
+  const openFileSource = async (target: FileReference, origin?: HTMLElement) => {
     if (target.sessionId && agent.getActiveSessionId() !== target.sessionId) {
       const opened = await agent.openExistingAgentSession(target.sessionId, new AbortController().signal);
       if (opened === "missing") messages.notify("info", t("reference.sourceUnavailable"));
       if (opened !== "opened") return;
     }
-    if (target.kind === "file") {
-      navigation.openFile(target.path, target.startLine, { origin, expectedSha256: target.sha256 });
-      return;
-    }
-    if (!setReveal) return;
-    if (target.childRunId) openWorkspaceSubagentRun(workspace, target.childRunId, origin);
-    else navigation.selectChat("hide-dock");
-    if (target.kind === "tool") expandTool(target.itemId, true);
-    setReveal({ kind: "quote", sessionId: target.sessionId, source: target });
+    navigation.openFile(target.path, target.startLine, { origin, expectedSha256: target.sha256 });
   };
   return (
     <div {...stylex.props(styles.actions)}>
@@ -77,11 +64,12 @@ function SourceActions({
           const origin = onNavigate ? undefined : event.currentTarget;
           const open = () => {
             if ("kind" in source) {
-              void openSource(source, origin).catch(() =>
+              const open = source.kind === "file" ? openFileSource(source, origin) : openTranscriptSource(source, origin);
+              void open.catch(() =>
                 messages.notify("error", t("reference.sourceUnavailable")),
               );
             } else {
-              navigation.openView(source.view, { target: source.target, origin });
+              navigation.openView(source.view, { target: source.target, origin, source: source.source ?? null });
             }
           };
           if (onNavigate) onNavigate(open);

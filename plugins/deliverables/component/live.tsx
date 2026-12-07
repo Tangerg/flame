@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import type { z } from "zod/v4";
+import { ChevronDown } from "@flame/icons/react";
 import {
   failureText,
   type ComposerReference,
@@ -17,6 +18,8 @@ import {
   Badge,
   Button,
   Callout,
+  DropdownMenu,
+  Icon,
   Facts,
   FormActions,
   Metadata,
@@ -585,17 +588,40 @@ export function CopyLink({
     ...(live.viewed === live.head && !pinned ? {} : { revision: live.viewed }),
     ...(object ? { object } : {}),
   };
+  const resource = views.reference(DELIVERABLES_VIEW, encodeTarget(target));
+  const selection = state.selection;
+  const task = selection?.id === live.documentId && selection.revision === live.viewed
+    ? views.taskReference?.(
+        DELIVERABLES_VIEW,
+        encodeTarget({ ...target, revision: live.viewed }),
+        encodeTarget({
+          document: selection.id,
+          revision: selection.revision,
+          object: selection.object,
+        }),
+      )
+    : undefined;
+  const copy = (href: string) => void copyText(href).then(setCopied);
   return (
     <>
-      <Button
-        onClick={() =>
-          void copyText(
-            views.href(DELIVERABLES_VIEW, encodeTarget(target)),
-          ).then(setCopied)
-        }
-      >
-        {t("link.copy")}
-      </Button>
+      {task ? (
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger render={<Button />}>
+            {t("link.copy")}
+            <Icon glyph={ChevronDown} size="xs" />
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content align="start" sideOffset={4}>
+            <DropdownMenu.Item onClick={() => copy(resource)}>
+              {t("link.copyResource")}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item onClick={() => copy(task)}>
+              {t("link.copyTask")}
+            </DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
+      ) : (
+        <Button onClick={() => copy(resource)}>{t("link.copyResource")}</Button>
+      )}
       {copied !== undefined && (
         <Metadata role="status">
           {t(copied ? "link.copied" : "link.failed")}

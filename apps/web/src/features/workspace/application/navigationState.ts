@@ -47,6 +47,8 @@ export interface WorkspaceInspection {
   readonly activeElement: Element | null;
   readonly returnSource: WorkspaceInspectionSource;
   readonly returnTarget: string | null;
+  readonly returnLinkSource: string | null;
+  readonly taskSource?: { readonly target: string; readonly href: string };
   readonly returnSubagentRunId: string | null;
   readonly returnFileViewer: WorkspaceFileViewer | null;
   readonly previous: WorkspaceInspection | null;
@@ -59,6 +61,7 @@ export type WorkspaceChatPresentation = "preserve-dock" | "hide-dock";
 export interface WorkspaceViewOpen {
   origin?: HTMLElement;
   target?: string;
+  source?: string | null;
   placement?: "main" | "dock";
 }
 
@@ -94,6 +97,7 @@ export interface WorkspaceNavigationPort {
   useActiveViewId(): string | null;
   useDock(): WorkspaceDockSnapshot;
   useInspection(): WorkspaceInspection | null;
+  useMaterialLinkSource(): string | null;
   returnFromInspection(inspection: WorkspaceInspection): boolean;
   useFileFocus(): WorkspaceFileFocusSnapshot;
   useSubagentRunId(): string | null;
@@ -122,6 +126,7 @@ export interface WorkspaceNavigationPort {
   subscribeViewTarget(id: string, listener: (target: string) => void): () => void;
   viewHref(id: string, target?: string): string;
   viewReference(id: string, target: string): string;
+  taskViewReference(id: string, target: string, openedTarget: string): string | undefined;
   selectDockView(id: string): void;
   closeDockView(id: string): void;
   closeOtherDockViews(id: string): void;

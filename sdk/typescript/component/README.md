@@ -52,6 +52,10 @@ Use `context.views.reference(componentId, target)` to share an exact installed
 view target in an external document. The host produces an absolute Web link
 or a native Desktop view link. The target remains the installed component's
 opaque address. Opening a link follows ordinary installation and access checks.
+`context.views.taskReference?.(componentId, target, openedTarget)` includes the
+original transcript item when the current material was opened from that item.
+Supply the exact target used to open the material. The host can then return the
+reader to the source even when the material is unavailable.
 
 `clientEffect` placement requires client scope and has no navigation material or
 renderer selector. The Host mounts it for the admitted release independently of

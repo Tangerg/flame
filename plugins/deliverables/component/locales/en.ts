@@ -425,6 +425,8 @@ export const en = {
   "slides.op.setChartData": "Data of {{name}}",
   "handoff.add": "Hand to Agent",
   "link.copy": "Copy link",
+  "link.copyResource": "Copy resource link",
+  "link.copyTask": "Copy link with task source",
   "link.copied": "Link copied.",
   "link.failed": "The link could not be copied.",
   "link.unavailable": "This link cannot be opened.",

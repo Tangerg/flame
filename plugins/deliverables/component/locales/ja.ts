@@ -424,6 +424,8 @@ export const ja = {
   "slides.op.setChartData": "{{name}} のデータ",
   "handoff.add": "Agent に渡す",
   "link.copy": "リンクをコピー",
+  "link.copyResource": "リソースのリンクをコピー",
+  "link.copyTask": "タスク内の資料へのリンクをコピー",
   "link.copied": "リンクをコピーしました。",
   "link.failed": "リンクをコピーできませんでした。",
   "link.unavailable": "このリンクは開けません。",

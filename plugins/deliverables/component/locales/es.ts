@@ -426,6 +426,8 @@ export const es = {
   "slides.op.setChartData": "Datos de {{name}}",
   "handoff.add": "Pasar al Agent",
   "link.copy": "Copiar enlace",
+  "link.copyResource": "Copiar enlace del recurso",
+  "link.copyTask": "Copiar enlace con el origen de la tarea",
   "link.copied": "Enlace copiado.",
   "link.failed": "No se pudo copiar el enlace.",
   "link.unavailable": "No se puede abrir este enlace.",

@@ -15,10 +15,15 @@ export function createWorkspace(
 ) {
   const dock = createContextDockStore();
   const layout = createShellLayoutStore();
-  const navigationState = createWorkspaceNavigation(navigation, dock, layout, (view, target) =>
-    host.kind === "desktop"
-      ? installedViewReference(view, target)
-      : navigation.href({ session: "", view, dock: null, settings: null, subagent: null, target }),
+  const navigationState = createWorkspaceNavigation(
+    navigation,
+    dock,
+    layout,
+    (view, target, source) => host.kind === "desktop"
+      ? installedViewReference(view, target, source)
+      : navigation.href({
+          session: "", view, dock: null, settings: null, subagent: null, target, source: source ?? null,
+        }),
   );
   const access: WorkspaceAccess = {
     navigation: navigationState,

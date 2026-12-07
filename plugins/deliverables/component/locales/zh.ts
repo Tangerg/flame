@@ -402,6 +402,8 @@ export const zh = {
   "slides.op.setChartData": "{{name}} 的数据",
   "handoff.add": "交给 Agent",
   "link.copy": "复制链接",
+  "link.copyResource": "复制资源链接",
+  "link.copyTask": "复制任务中的此材料链接",
   "link.copied": "已复制链接。",
   "link.failed": "无法复制链接。",
   "link.unavailable": "无法打开这个链接。",

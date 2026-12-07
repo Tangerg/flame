@@ -22,13 +22,14 @@ function nearest(node: Node, attribute: string): Element | null {
   return root instanceof ShadowRoot ? nearest(root.host, attribute) : null;
 }
 
-export function capturedTranscriptSource(
+export function transcriptSourceAt(
   kind: TranscriptSource["kind"],
-  range: StaticRange,
+  startNode: Node,
+  endNode: Node = startNode,
 ): TranscriptSource | undefined {
   const attribute = kind === "message" ? TRANSCRIPT_MESSAGE_ITEM : TRANSCRIPT_TOOL_ITEM;
-  const start = nearest(range.startContainer, attribute);
-  const end = nearest(range.endContainer, attribute);
+  const start = nearest(startNode, attribute);
+  const end = nearest(endNode, attribute);
   const itemId = start?.getAttribute(attribute);
   const scope = start?.closest(`[${TRANSCRIPT_SESSION}]`);
   const sessionId = scope?.getAttribute(TRANSCRIPT_SESSION);

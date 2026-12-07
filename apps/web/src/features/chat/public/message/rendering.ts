@@ -13,6 +13,7 @@ export {
 export { useWarmMarkdownRenderer } from "@/features/chat/message/ui/markdown/MarkdownMessage";
 export { readingColumn } from "@/features/chat/message/ui/readingColumn";
 export { useRevealTranscriptSource } from "@/features/chat/message/ui/useRevealTranscriptSource";
+export { useOpenTranscriptSource } from "@/features/chat/message/ui/useOpenTranscriptSource";
 export {
   revealTranscriptInterrupt,
   revealTranscriptRunOutcome,

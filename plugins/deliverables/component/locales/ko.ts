@@ -421,6 +421,8 @@ export const ko = {
   "slides.op.setChartData": "{{name}}의 데이터",
   "handoff.add": "Agent에게 넘기기",
   "link.copy": "링크 복사",
+  "link.copyResource": "자료 링크 복사",
+  "link.copyTask": "작업 출처가 포함된 링크 복사",
   "link.copied": "링크를 복사했습니다.",
   "link.failed": "링크를 복사할 수 없습니다.",
   "link.unavailable": "이 링크를 열 수 없습니다.",

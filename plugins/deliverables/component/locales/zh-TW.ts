@@ -402,6 +402,8 @@ export const zhTW = {
   "slides.op.setChartData": "{{name}} 的資料",
   "handoff.add": "交給 Agent",
   "link.copy": "複製連結",
+  "link.copyResource": "複製資源連結",
+  "link.copyTask": "複製任務中的此資料連結",
   "link.copied": "已複製連結。",
   "link.failed": "無法複製連結。",
   "link.unavailable": "無法開啟這個連結。",

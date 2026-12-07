@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { installedViewProtocol } from "@flame/component-sdk/view-reference";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { fileBrowserCompanionAttribute } from "@/features/workspace/public/fileBrowser";
@@ -19,6 +20,7 @@ import { type AppLocation, type Navigator } from "@/lib/navigation";
 import { type AgentSessions } from "@/features/agent/public/services";
 import { type AgentSessionLifecycle } from "@/features/agent/public/session";
 import { refreshWorkspaceFileRead } from "@/features/workspace/application/workspaceQueries";
+import { readTranscriptSource, transcriptSourceAt, transcriptSourceHref } from "@/ui/agent/transcript-source";
 import {
   type WorkspaceNavigationPort,
   type WorkspaceChatPresentation,
@@ -26,7 +28,7 @@ import {
   type WorkspaceViewOpen,
 } from "@/features/workspace/application/navigationState";
 
-type SettingsVisit = Pick<AppLocation, "session" | "view" | "target"> & {
+type SettingsVisit = Pick<AppLocation, "session" | "view" | "target" | "source"> & {
   prepareReturn?: () => void;
   unsubscribe: () => void;
 };
@@ -35,7 +37,7 @@ export function createWorkspaceNavigation(
   navigation: Navigator,
   dockStore: ContextDockStore,
   useShellLayoutStore: ShellLayoutStore,
-  viewReference: WorkspaceNavigationPort["viewReference"],
+  viewReference: (id: string, target: string, source?: string) => string,
 ) {
   const useContextDockStore = dockStore.store;
   const useCompactDrawer = create(() => ({ open: false }));
@@ -89,14 +91,16 @@ export function createWorkspaceNavigation(
     visit?.unsubscribe();
   }
 
-  function beginSettingsVisit({ session, view, target }: AppLocation, origin?: HTMLElement): void {
+  function beginSettingsVisit(location: AppLocation, origin?: HTMLElement): void {
     retireSettingsVisit();
     const registration = settingsFocus;
     const prepareReturn = registration?.capture(origin);
+    const { session, view, target, source } = location;
     settingsVisit = {
       session,
       view,
       target,
+      source,
       prepareReturn: prepareReturn
         ? () => {
             if (settingsFocus === registration) prepareReturn();
@@ -154,14 +158,19 @@ export function createWorkspaceNavigation(
   }
 
   type DockArrival = "alone" | "beside" | "reading";
-  type ViewTarget = Partial<Pick<AppLocation, "target" | "subagent">>;
+  type ViewTarget = Partial<Pick<AppLocation, "target" | "source" | "subagent">>;
 
-  function inspectFrom(id: string, origin?: HTMLElement, restoreOrigin?: () => boolean): void {
+  function inspectFrom(
+    id: string,
+    origin?: HTMLElement,
+    { target, restoreOrigin }: { target?: string; restoreOrigin?: () => boolean } = {},
+  ): void {
     if (!origin) return;
     const location = navigation.get();
     const state = useContextDockStore.getState();
     const returnDockId = markedDockViewId(origin);
     const sourceViewId = location.view ?? (returnDockId === location.dock ? returnDockId : null);
+    const transcript = target ? transcriptSourceAt("tool", origin) : undefined;
     const returnSource: WorkspaceInspection["returnSource"] =
       location.view !== null
         ? { kind: "main", viewId: location.view }
@@ -181,6 +190,10 @@ export function createWorkspaceNavigation(
         activeElement: origin.ownerDocument.activeElement,
         returnSource,
         returnTarget: sourceViewId !== null ? location.target : null,
+        returnLinkSource: sourceViewId !== null ? location.source : null,
+        taskSource: target && transcript && transcript.sessionId === location.session
+          ? { target, href: transcriptSourceHref(transcript) }
+          : undefined,
         returnSubagentRunId: location.subagent,
         returnFileViewer: state.fileViewer,
         previous:
@@ -197,7 +210,7 @@ export function createWorkspaceNavigation(
     origin?: HTMLElement,
     target: ViewTarget = {},
   ): void {
-    inspectFrom(id, origin);
+    inspectFrom(id, origin, { target: target.target ?? undefined });
     // A Session owns its Dock tabs. Without one, the view opens in the main pane.
     if (arrival !== "beside" && navigation.get().session === "") {
       navigation.go({ view: id, dock: null, ...target });
@@ -211,7 +224,7 @@ export function createWorkspaceNavigation(
 
   function openView(
     id: string,
-    { origin, target, placement }: WorkspaceViewOpen = {},
+    { origin, target, source, placement }: WorkspaceViewOpen = {},
     subagent?: string | null,
   ): void {
     const location = navigation.get();
@@ -228,17 +241,21 @@ export function createWorkspaceNavigation(
     const requested = placement ?? shown ?? dock?.defaultPlacement;
     const targetPatch: ViewTarget = {
       ...(target === undefined ? {} : { target }),
+      ...(source === undefined ? {} : { source }),
       ...(subagent === undefined ? {} : { subagent }),
     };
     const newTarget =
       (target !== undefined && target !== location.target) ||
+      (source !== undefined && source !== location.source) ||
       (subagent !== undefined && subagent !== location.subagent);
-    const opener = shown === undefined || newTarget ? origin : undefined;
+    const reopeningFromOutside =
+      origin && shown === "dock" && target !== undefined && markedDockViewId(origin) !== id;
+    const opener = shown === undefined || newTarget || reopeningFromOutside ? origin : undefined;
     if (requested === "dock" && (dock || id === WORKSPACE_DOCK_CATALOG)) {
       showDockView(id, "reading", opener, targetPatch);
       return;
     }
-    inspectFrom(id, opener);
+    inspectFrom(id, opener, { target });
     navigation.go({ view: id, ...targetPatch });
   }
 
@@ -268,10 +285,11 @@ export function createWorkspaceNavigation(
       return { open: activeViewId !== null, tabs, activeViewId, reading };
     },
     useInspection: () => useContextDockStore((state) => state.inspection),
+    useMaterialLinkSource: () => navigation.use((location) => location.source),
     returnFromInspection: (inspection) => {
       const state = useContextDockStore.getState();
       if (state.inspection !== inspection) return false;
-      const { mainViewId, dockViewId, viewId, previous, target, subagentRunId, fileViewer } =
+      const { mainViewId, dockViewId, viewId, previous, target, linkSource, subagentRunId, fileViewer } =
         resolveInspectionReturn(inspection, state.dockTabs);
       useContextDockStore.setState({ inspection: previous, readingDockViewId: dockViewId });
       if (viewId === "file") {
@@ -281,7 +299,7 @@ export function createWorkspaceNavigation(
       navigation.go({
         view: mainViewId,
         ...(dockViewId || inspection.viewId === WORKSPACE_DOCK_CATALOG ? { dock: dockViewId } : {}),
-        ...(viewId ? { target } : {}),
+        ...(viewId ? { target, source: linkSource } : {}),
         ...(viewId === "subagents" ? { subagent: subagentRunId } : {}),
       });
       return true;
@@ -355,7 +373,18 @@ export function createWorkspaceNavigation(
     },
     viewHref: (id, target) =>
       navigation.href({ session: "", view: id, dock: null, target: target ?? null }),
-    viewReference,
+    viewReference: (id, target) => viewReference(id, target),
+    taskViewReference: (id, target, openedTarget) => {
+      const location = navigation.get();
+      if (shownTarget(id, location) !== openedTarget) return;
+      const { inspection } = useContextDockStore.getState();
+      const captured = inspection?.viewId === id ? inspection.taskSource : undefined;
+      const source = location.source ?? (captured?.target === openedTarget ? captured.href : null);
+      const parsed = source ? URL.parse(source) : null;
+      if (!source || !parsed || !readTranscriptSource(parsed)) return;
+      const href = viewReference(id, target, source);
+      if (href.length <= installedViewProtocol.maximumLength) return href;
+    },
     selectDockView: (id) => {
       if (useContextDockStore.getState().dockTabs.some(({ viewId }) => viewId === id))
         showDockView(id, "beside");
@@ -396,10 +425,8 @@ export function createWorkspaceNavigation(
       const visit = currentSettingsVisit(location);
       if (visit) {
         visit.prepareReturn?.();
-        if (visit.view !== null) {
-          navigation.go({ view: visit.view, target: visit.target });
-          return;
-        }
+        navigation.go({ view: visit.view, target: visit.target, source: visit.source });
+        return;
       }
       if (id === WORKSPACE_DOCK_CATALOG && useContextDockStore.getState().inspection?.viewId === id)
         useContextDockStore.setState({ inspection: null });
@@ -414,7 +441,7 @@ export function createWorkspaceNavigation(
       const readingBesideTree =
         (location.view ?? location.dock) === "file" &&
         origin?.closest(`[${fileBrowserCompanionAttribute}]`) != null;
-      if (!readingBesideTree) inspectFrom("file", origin, restoreOrigin);
+      if (!readingBesideTree) inspectFrom("file", origin, { restoreOrigin });
       if (expectedSha256) void refreshWorkspaceFileRead(path);
       const intent = { path, line: line ?? 0, expectedSha256 };
       useContextDockStore.getState().setFileViewer({ intent });

@@ -74,8 +74,16 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
 
   const navigation = createAppNavigation();
   const disposeViewLinks = host
-    .onViewLink?.(({ view, target }) =>
-      navigation.navigator.go({ session: "", view, target, dock: null, settings: null }),
+    .onViewLink?.(({ view, target, source }) =>
+      navigation.navigator.go({
+        session: "",
+        view,
+        target,
+        source: source ?? null,
+        dock: null,
+        settings: null,
+        subagent: null,
+      }),
     )
     .catch((error: unknown) =>
       console.error("[desktop] could not subscribe to view links:", error),
