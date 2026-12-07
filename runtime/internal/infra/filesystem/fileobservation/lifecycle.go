@@ -24,15 +24,17 @@ type pathRegistry interface {
 	Close() error
 }
 
-type pathObservation struct {
+// PathWatcher registers individual filesystem inputs. Hints can name the registered
+// directory itself or a changed child, depending on the platform.
+type PathWatcher struct {
 	registry pathRegistry
-	events   <-chan fsnotify.Event
-	errors   <-chan error
+	Events   <-chan fsnotify.Event
+	Errors   <-chan error
 }
 
 type observerLifecycle struct {
 	label     string
-	fsw       pathObservation
+	fsw       PathWatcher
 	done      chan struct{}
 	exited    chan struct{}
 	closeOnce sync.Once
@@ -44,7 +46,7 @@ func newObserverLifecycle(label string, fail func(error)) (*observerLifecycle, e
 	if fail == nil {
 		return nil, fmt.Errorf("%s: terminal error reporter is required", label)
 	}
-	fsw, err := newPathObservation()
+	fsw, err := NewPathWatcher()
 	if err != nil {
 		return nil, fmt.Errorf("%s: create watcher: %w", label, err)
 	}
@@ -83,7 +85,7 @@ func (o *observerLifecycle) run(reconcile func(map[string]struct{}) ([]string, e
 		select {
 		case <-o.done:
 			return
-		case event, ok := <-o.fsw.events:
+		case event, ok := <-o.fsw.Events:
 			if !ok {
 				o.fail(errors.New("filesystem observation event channel closed"))
 				return
@@ -95,7 +97,7 @@ func (o *observerLifecycle) run(reconcile func(map[string]struct{}) ([]string, e
 				pending[path] = struct{}{}
 			}
 			schedule()
-		case err, ok := <-o.fsw.errors:
+		case err, ok := <-o.fsw.Errors:
 			if !ok {
 				o.fail(errors.New("filesystem observation error channel closed"))
 				return
@@ -130,43 +132,49 @@ func (o *observerLifecycle) run(reconcile func(map[string]struct{}) ([]string, e
 }
 
 func (o *observerLifecycle) replacePaths(next map[string]struct{}) ([]string, error) {
-	added, err := ReplacePaths(o.fsw.registry, next)
+	added, err := o.fsw.Replace(next)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", o.label, err)
 	}
 	return added, nil
 }
 
-func ReplacePaths(registry pathRegistry, next map[string]struct{}) ([]string, error) {
-	// The backend removes watches when directories disappear. Its current
+// Replace binds the sampled paths and returns names that must be sampled again
+// because they were previously unwatched or disappeared before registration.
+func (w PathWatcher) Replace(next map[string]struct{}) ([]string, error) {
+	// The backend removes watches when paths disappear. Its current
 	// registration set must drive reconciliation so recreated paths are watched.
 	watched := make(map[string]struct{})
-	for _, directory := range registry.WatchList() {
-		watched[directory] = struct{}{}
+	for _, path := range w.registry.WatchList() {
+		watched[path] = struct{}{}
 	}
 	var added []string
-	for directory := range next {
-		if _, present := watched[directory]; present {
+	for path := range next {
+		if _, present := watched[path]; present {
 			continue
 		}
-		if err := registry.Add(directory); err != nil {
-			return added, fmt.Errorf("watch path %q: %w", directory, err)
+		// An entry can disappear between sampling and registration. Its parent
+		// is an input too. Resample this path to bind the surviving ancestor.
+		if err := w.registry.Add(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return added, fmt.Errorf("watch path %q: %w", path, err)
 		}
-		added = append(added, directory)
+		added = append(added, path)
 	}
-	for directory := range watched {
-		if _, keep := next[directory]; keep {
+	for path := range watched {
+		if _, keep := next[path]; keep {
 			continue
 		}
-		if err := registry.Remove(directory); err != nil && !retiredWatch(err) {
-			return added, fmt.Errorf("unwatch path %q: %w", directory, err)
+		if err := w.registry.Remove(path); err != nil && !retiredWatch(err) {
+			return added, fmt.Errorf("unwatch path %q: %w", path, err)
 		}
 	}
 	return added, nil
 }
 
+func (w PathWatcher) Close() error { return w.registry.Close() }
+
 func (o *observerLifecycle) abort(cause error) error {
-	if err := o.fsw.registry.Close(); err != nil {
+	if err := o.fsw.Close(); err != nil {
 		return errors.Join(cause, fmt.Errorf("%s: close failed watcher: %w", o.label, err))
 	}
 	return cause
@@ -176,7 +184,7 @@ func (o *observerLifecycle) Close() error {
 	o.closeOnce.Do(func() {
 		close(o.done)
 		<-o.exited
-		if err := o.fsw.registry.Close(); err != nil {
+		if err := o.fsw.Close(); err != nil {
 			o.closeErr = fmt.Errorf("%s: close watcher: %w", o.label, err)
 		}
 	})

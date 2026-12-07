@@ -829,6 +829,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await git("commit", "--quiet", "-m", "linked baseline");
     const initial = (await git("rev-parse", "HEAD")).stdout.trim();
     await git("worktree", "add", "--quiet", "--detach", linked);
+    const gitFile = join(linked, ".git");
+    const locator = join(fixture.root, "workspace-linked-locator");
+    await rename(gitFile, locator);
+    await symlink(locator, gitFile, "file");
 
     const watchId = "git-linked-worktree";
     const workspace = fixture.client.workspace({ path: selected });
@@ -847,7 +851,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await resync();
     await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: head } });
 
-    const gitFile = join(linked, ".git");
     const retained = join(fixture.root, "workspace-linked-gitfile");
     expect((await stat(gitFile)).isFile()).toBe(true);
     await rename(gitFile, retained);
@@ -857,6 +860,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     await rename(retained, gitFile);
     await resync();
     await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: head } });
+
+    await writeFile(locator, `gitdir: ${join(root, ".git")}\n`);
+    await resync();
+    await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: initial } });
   }, 30_000);
 
   it("reads and watches a primary checkout with a separate Git directory", async () => {

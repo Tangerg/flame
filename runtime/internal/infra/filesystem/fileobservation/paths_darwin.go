@@ -37,15 +37,15 @@ type pathHints struct {
 	closeErr        error
 }
 
-func newPathObservation() (pathObservation, error) {
+func NewPathWatcher() (PathWatcher, error) {
 	queue, err := unix.Kqueue()
 	if err != nil {
-		return pathObservation{}, err
+		return PathWatcher{}, err
 	}
 	unix.CloseOnExec(queue)
 	_, err = unix.Kevent(queue, []unix.Kevent_t{{Ident: shutdownHint, Filter: unix.EVFILT_USER, Flags: unix.EV_ADD | unix.EV_CLEAR}}, nil, nil)
 	if err != nil {
-		return pathObservation{}, errors.Join(err, unix.Close(queue))
+		return PathWatcher{}, errors.Join(err, unix.Close(queue))
 	}
 	hints := &pathHints{
 		queue:           queue,
@@ -57,7 +57,7 @@ func newPathObservation() (pathObservation, error) {
 		exited:          make(chan struct{}),
 	}
 	go hints.run()
-	return pathObservation{registry: hints, events: hints.events, errors: hints.errors}, nil
+	return PathWatcher{registry: hints, Events: hints.events, Errors: hints.errors}, nil
 }
 
 func (d *pathHints) Add(path string) error {
@@ -153,8 +153,15 @@ func (d *pathHints) handle(event unix.Kevent_t) bool {
 	if path == "" {
 		return true
 	}
+	hint := fsnotify.Event{Name: path}
+	if event.Fflags&unix.NOTE_RENAME != 0 {
+		hint.Op |= fsnotify.Rename
+	}
+	if event.Fflags&(unix.NOTE_DELETE|unix.NOTE_REVOKE) != 0 {
+		hint.Op |= fsnotify.Remove
+	}
 	select {
-	case d.events <- fsnotify.Event{Name: path}:
+	case d.events <- hint:
 		return true
 	case <-d.done:
 		return false

@@ -20,10 +20,10 @@ func metadataWatchPath(path string, mode os.FileMode) string {
 // inode. The portable watcher does not report the complete registration set.
 func registrationPath(fsnotify.Event) string { return "" }
 
-func newPathObservation() (pathObservation, error) {
+func NewPathWatcher() (PathWatcher, error) {
 	watcher, err := fsnotify.NewWatcher()
 	if err != nil {
-		return pathObservation{}, err
+		return PathWatcher{}, err
 	}
-	return pathObservation{registry: watcher, events: watcher.Events, errors: watcher.Errors}, nil
+	return PathWatcher{registry: watcher, Events: watcher.Events, Errors: watcher.Errors}, nil
 }

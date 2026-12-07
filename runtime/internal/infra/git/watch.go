@@ -15,6 +15,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/infra/filesystem/fileobservation"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
+	"github.com/Tangerg/flame/sdk/go/filesystem"
 	"github.com/fsnotify/fsnotify"
 )
 
@@ -39,7 +40,7 @@ func (g Workspace) WatchChanges(lifetime context.Context, roots []string, notify
 		stop()
 		return nopWatch{}, nil
 	}
-	fsw, err := fsnotify.NewWatcher()
+	fsw, err := fileobservation.NewPathWatcher()
 	if err != nil {
 		stop()
 		return nil, err
@@ -49,7 +50,7 @@ func (g Workspace) WatchChanges(lifetime context.Context, roots []string, notify
 		fsw:     fsw, notify: notify, report: report, workspaces: workspaces, lifetime: lifetime, stop: stop,
 		done: make(chan struct{}), exited: make(chan struct{}),
 	}
-	if _, err := w.reconcileDirectories(); err != nil {
+	if _, err := w.reconcileInputs(); err != nil {
 		stop()
 		return nil, closeFailedWatch(fsw, err)
 	}
@@ -83,7 +84,7 @@ func (g Workspace) watchedWorkspaces(lifetime context.Context, roots []string) (
 
 type gitWatch struct {
 	backend    Workspace
-	fsw        *fsnotify.Watcher
+	fsw        fileobservation.PathWatcher
 	notify     func([]string)
 	report     func(error)
 	workspaces []watchedWorkspace
@@ -116,7 +117,7 @@ func (g *gitWatch) run() {
 				g.fail(errors.New("git observation channel closed"))
 				return
 			}
-			if g.invalidatePath(event.Name) {
+			if g.invalidate(event) {
 				debounce.arm()
 			}
 		case err, ok := <-g.fsw.Errors:
@@ -139,15 +140,11 @@ func (g *gitWatch) run() {
 	}
 }
 
-func (g *gitWatch) invalidatePath(path string) bool {
-	parent := filepath.Dir(path)
-	marker := filepath.Base(path) == MetadataDirectory
+func (g *gitWatch) invalidate(event fsnotify.Event) bool {
 	var affected bool
 	for i := range g.workspaces {
 		workspace := &g.workspaces[i]
-		directories := workspace.observed.directories
-		if directories[path] != 0 || directories[parent] == watchDirectoryContents ||
-			marker && directories[parent] == watchGitMarker {
+		if workspace.observed.inputs.changed(event) {
 			workspace.pending = true
 			affected = true
 		}
@@ -157,7 +154,7 @@ func (g *gitWatch) invalidatePath(path string) bool {
 
 func (g *gitWatch) readState(debounce *gitWatchDebouncer) bool {
 	changed, err := g.refreshWorkspaces()
-	added, registrationErr := g.reconcileDirectories()
+	added, registrationErr := g.reconcileInputs()
 	err = errors.Join(err, registrationErr)
 	if err != nil && g.lifetime.Err() == nil {
 		slog.ErrorContext(g.lifetime, "workspace: read watched git state failed", telemetry.Error(err))
@@ -168,7 +165,7 @@ func (g *gitWatch) readState(debounce *gitWatchDebouncer) bool {
 	} else {
 		debounce.failures = 0
 		if added {
-			// Newly registered directories could have changed during the preceding scan.
+			// Newly registered inputs could have changed during the preceding scan.
 			debounce.arm()
 		}
 	}
@@ -209,16 +206,21 @@ func (d *gitWatchDebouncer) retry() bool {
 	return true
 }
 
-func (g *gitWatch) reconcileDirectories() (bool, error) {
-	directories := make(map[string]struct{})
+func (g *gitWatch) reconcileInputs() (bool, error) {
+	paths := make(map[string]struct{})
 	for _, workspace := range g.workspaces {
-		for directory := range workspace.observed.directories {
-			directories[directory] = struct{}{}
+		for path := range workspace.observed.inputs {
+			paths[path] = struct{}{}
 		}
 	}
-	added, err := fileobservation.ReplacePaths(g.fsw, directories)
-	for _, path := range added {
-		g.invalidatePath(path)
+	added, err := g.fsw.Replace(paths)
+	for i := range g.workspaces {
+		for _, path := range added {
+			if g.workspaces[i].observed.inputs[path] != 0 {
+				g.workspaces[i].pending = true
+				break
+			}
+		}
 	}
 	return len(added) > 0, err
 }
@@ -253,16 +255,39 @@ type comparisonState struct {
 }
 
 type comparisonObservation struct {
-	state       comparisonState
-	directories map[string]watchDirectoryKind
+	state  comparisonState
+	inputs watchInputs
 }
 
-type watchDirectoryKind uint8
+type watchInputs map[string]watchInputKind
+
+type watchInputKind uint8
 
 const (
-	watchGitMarker watchDirectoryKind = iota + 1
+	watchGitMarker watchInputKind = iota + 1
 	watchDirectoryContents
+	watchFile
 )
+
+func (inputs watchInputs) changed(event fsnotify.Event) bool {
+	switch inputs[event.Name] {
+	case watchGitMarker:
+		if event.Op&(fsnotify.Remove|fsnotify.Rename) != 0 {
+			return true
+		}
+		// A directory hint can be for an unrelated sibling of .git.
+		locator := filepath.Join(event.Name, MetadataDirectory)
+		_, err := os.Lstat(locator)
+		if err == nil {
+			return inputs[locator] == 0
+		}
+		return !errors.Is(err, os.ErrNotExist) || inputs[locator] != 0
+	case watchDirectoryContents, watchFile:
+		return true
+	}
+	parent := inputs[filepath.Dir(event.Name)]
+	return parent == watchDirectoryContents || parent == watchGitMarker && filepath.Base(event.Name) == MetadataDirectory
+}
 
 func (w Workspace) observeComparison(lifetime context.Context, root string) (comparisonObservation, error) {
 	ctx, cancel := context.WithTimeout(lifetime, gitObservationTimeout)
@@ -272,10 +297,10 @@ func (w Workspace) observeComparison(lifetime context.Context, root string) (com
 		return comparisonObservation{}, err
 	}
 	if checkout == nil {
-		directories, err := watchDiscoveryDirectories(root, "")
-		return comparisonObservation{directories: directories}, err
+		inputs, err := discoveryInputs(root, "")
+		return comparisonObservation{inputs: inputs}, err
 	}
-	directories, err := watchDiscoveryDirectories(root, checkout.Root)
+	inputs, err := discoveryInputs(root, checkout.Root)
 	if err != nil {
 		return comparisonObservation{}, err
 	}
@@ -288,78 +313,103 @@ func (w Workspace) observeComparison(lifetime context.Context, root string) (com
 		return comparisonObservation{}, err
 	}
 
-	metadata, err := w.referenceWatchDirectories(ctx, root, checkout.gitDir, checkout.commonDir, append(base.referenceRoots, "HEAD"))
-	if err != nil {
+	if err := w.addReferenceInputs(ctx, root, checkout.gitDir, checkout.commonDir, append(base.referenceRoots, "HEAD"), inputs); err != nil {
 		return comparisonObservation{}, err
-	}
-	for _, directory := range metadata {
-		directories[directory] = watchDirectoryContents
 	}
 	return comparisonObservation{
 		state: comparisonState{
 			gitDir: checkout.gitDir, head: checkout.Head, headRef: checkout.Reference, baseTip: base.tip, staged: sha256.Sum256(index),
 		},
-		directories: directories,
+		inputs: inputs,
 	}, nil
 }
 
-func watchDiscoveryDirectories(workspace, worktree string) (map[string]watchDirectoryKind, error) {
-	directories := make(map[string]watchDirectoryKind)
-	// Git discovers the nearest worktree from the selected directory. Its .git
-	// entry can be created independently of, or point outside, the metadata store.
+func discoveryInputs(workspace, worktree string) (watchInputs, error) {
+	inputs := make(watchInputs)
+	// Git discovers the nearest .git entry, which may name an external store.
+	// Subscribe to its parent for creation and to the entry itself for in-place edits.
 	for directory := workspace; ; directory = filepath.Dir(directory) {
-		directories[directory] = watchGitMarker
-		if directory == worktree {
-			break
+		locator := filepath.Join(directory, MetadataDirectory)
+		isDirectory, err := inputs.addPath(locator, watchGitMarker)
+		if err != nil {
+			return nil, err
 		}
-		metadata := filepath.Join(directory, MetadataDirectory)
-		info, err := os.Lstat(metadata)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, fmt.Errorf("inspect pending git directory %q: %w", metadata, err)
+		if isDirectory && directory != worktree {
+			// git init can publish the directory before HEAD names a valid repository.
+			if _, err := inputs.addPath(filepath.Join(locator, "HEAD"), watchDirectoryContents); err != nil {
+				return nil, err
+			}
 		}
-		if err == nil && info.IsDir() {
-			// Git can create .git before the contents establish a repository.
-			directories[metadata] = watchDirectoryContents
-		}
-		if filepath.Dir(directory) == directory {
-			break
+		if directory == worktree || directory == filepath.Dir(directory) {
+			return inputs, nil
 		}
 	}
-	return directories, nil
 }
 
-func (w Workspace) referenceWatchDirectories(ctx context.Context, root, gitDir, commonDir string, refs []string) ([]string, error) {
+func (inputs watchInputs) addPath(path string, parentKind watchInputKind) (isDirectory bool, err error) {
+	target, linkParents, err := filesystem.ResolvePathWithLinkParents("", path)
+	if err != nil {
+		return false, err
+	}
+	for _, parent := range linkParents {
+		inputs[parent] = watchDirectoryContents
+	}
+	directory := filepath.Dir(target)
+	parent, err := fileobservation.NearestExistingDirectory(directory)
+	if err != nil {
+		return false, err
+	}
+	if len(linkParents) > 0 || parent != directory {
+		parentKind = watchDirectoryContents
+	}
+	if inputs[parent] != watchDirectoryContents {
+		inputs[parent] = parentKind
+	}
+	info, err := os.Stat(target)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("inspect git watch input %q: %w", path, err)
+	}
+	if info.IsDir() {
+		inputs[target] = watchDirectoryContents
+		return true, nil
+	}
+	inputs[target] = watchFile
+	return false, nil
+}
+
+func (w Workspace) addReferenceInputs(ctx context.Context, root, gitDir, commonDir string, refs []string, inputs watchInputs) error {
 	storage, err := w.runAllowingExitCode(ctx, root, 1, "config", "--local", "--get", "extensions.refStorage")
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var paths []string
+	paths := []string{
+		filepath.Join(gitDir, "HEAD"), filepath.Join(gitDir, "index"), filepath.Join(gitDir, "commondir"),
+		filepath.Join(gitDir, "config.worktree"), filepath.Join(commonDir, "config"), filepath.Join(commonDir, "packed-refs"),
+	}
 	switch format := strings.TrimSpace(string(storage)); format {
 	case "", "files":
-		paths, err = w.looseReferenceDirectories(ctx, root, refs)
+		loose, err := w.looseReferencePaths(ctx, root, refs)
 		if err != nil {
-			return nil, err
+			return err
 		}
+		paths = append(paths, loose...)
 	case "reftable":
-		paths = []string{
-			filepath.Join(gitDir, "reftable"),
-			filepath.Join(commonDir, "reftable"),
-		}
+		paths = append(paths, filepath.Join(gitDir, "reftable", "tables.list"), filepath.Join(commonDir, "reftable", "tables.list"))
 	default:
-		return nil, fmt.Errorf("git: unsupported reference storage %q", format)
+		return fmt.Errorf("git: unsupported reference storage %q", format)
 	}
-	directories := []string{gitDir, commonDir}
 	for _, path := range paths {
-		directory, err := fileobservation.NearestExistingDirectory(path)
-		if err != nil {
-			return nil, err
+		if _, err := inputs.addPath(path, watchDirectoryContents); err != nil {
+			return err
 		}
-		directories = append(directories, directory)
 	}
-	return directories, nil
+	return nil
 }
 
-func (w Workspace) looseReferenceDirectories(ctx context.Context, root string, refs []string) ([]string, error) {
+func (w Workspace) looseReferencePaths(ctx context.Context, root string, refs []string) ([]string, error) {
 	var paths []string
 	observed := make(map[string]bool)
 	for _, ref := range refs {
@@ -369,7 +419,7 @@ func (w Workspace) looseReferenceDirectories(ctx context.Context, root string, r
 			if err != nil {
 				return nil, err
 			}
-			paths = append(paths, filepath.Dir(strings.TrimSuffix(string(location), "\n")))
+			paths = append(paths, strings.TrimSuffix(string(location), "\n"))
 
 			// A link can retarget while both leaf refs remain unchanged.
 			target, err := w.runAllowingExitCode(ctx, root, 1, "symbolic-ref", "--quiet", "--no-recurse", ref)
@@ -394,7 +444,7 @@ func (g *gitWatch) Close() error {
 	return g.closeErr
 }
 
-func closeFailedWatch(watcher *fsnotify.Watcher, cause error) error {
+func closeFailedWatch(watcher fileobservation.PathWatcher, cause error) error {
 	if err := watcher.Close(); err != nil {
 		return errors.Join(cause, fmt.Errorf("close failed git watcher: %w", err))
 	}
