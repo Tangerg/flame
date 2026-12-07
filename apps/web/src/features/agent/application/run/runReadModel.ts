@@ -52,6 +52,10 @@ export function useCurrentRootMaterial(): CurrentRootMaterial {
   return useMemo(() => CurrentRootMaterial.from(run), [run]);
 }
 
+export function useActiveRun(runId: string | null): AgentRunView | null {
+  return useAgentDependencies().view.useActiveRun(runId);
+}
+
 export function useIsCurrentRootRunning(): boolean {
   const agentAccess = useAgentDependencies();
 

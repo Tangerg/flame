@@ -1,6 +1,8 @@
 import {
   isRunOutcomeRead,
+  unreadChildFailures,
   type AgentSessionSummary,
+  type ChildFailureReads,
   type RunOutcomeReads,
 } from "@/features/agent/public/session";
 import { type WorkspaceFolderSummary } from "@/features/workspace/public/queries";
@@ -17,6 +19,7 @@ interface BuildWorkIndexInput {
   projects: readonly ProjectSummary[] | undefined;
   sessions: readonly AgentSessionSummary[];
   readOutcomes: RunOutcomeReads;
+  childFailureReads: ChildFailureReads;
 }
 
 function compareTimeDesc(a: { time: string }, b: { time: string }): number {
@@ -35,10 +38,15 @@ function toWorkSessionAttention(session: AgentSessionSummary): WorkSession["atte
   return "none";
 }
 
-function toWorkSession(session: AgentSessionSummary, readOutcomes: RunOutcomeReads): WorkSession {
+function toWorkSession(
+  session: AgentSessionSummary,
+  readOutcomes: RunOutcomeReads,
+  childFailureReads: ChildFailureReads,
+): WorkSession {
   const outcome = session.lastRootOutcome;
   const unread = readOutcomes && outcome && outcome.type !== "canceled" &&
     !isRunOutcomeRead(readOutcomes[session.id], outcome);
+  const childFailures = unreadChildFailures(session, childFailureReads);
   return {
     id: session.id,
     revision: session.revision,
@@ -47,6 +55,7 @@ function toWorkSession(session: AgentSessionSummary, readOutcomes: RunOutcomeRea
     ...(unread && {
       unreadOutcome: { runId: outcome.runId, kind: outcome.type === "completed" ? "result" : "failure" },
     }),
+    ...(childFailures.length > 0 && { childFailures }),
     favorite: session.favorite,
     ...(session.projectId ? { projectId: session.projectId } : {}),
     workspacePath: session.workspace.path,
@@ -67,8 +76,10 @@ export function buildWorkIndex({
   projects,
   sessions,
   readOutcomes,
+  childFailureReads,
 }: BuildWorkIndexInput): WorkIndexContent {
-  const recents = sessions.map((session) => toWorkSession(session, readOutcomes)).sort(compareTimeDesc);
+  const recents = sessions.map((session) => toWorkSession(session, readOutcomes, childFailureReads))
+    .sort(compareTimeDesc);
   const byProject = new Map<string, WorkSession[]>();
   const byDirectory = new Map<string, WorkSession[]>();
   for (const session of recents) {

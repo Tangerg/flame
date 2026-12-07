@@ -536,7 +536,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     for (const directory of ["first", "second", "other"]) {
       await mkdir(join(root, directory), { recursive: true });
     }
-    const paths = ["first/file.txt", "second/file.txt"];
+    const paths = ["first/file.txt", "second/file.txt"] as const;
     const other = "other/file.txt";
     await writeFile(join(root, paths[0]), "before\n");
     await link(join(root, paths[0]), join(root, paths[1]));
@@ -547,7 +547,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       watches: [{ watchId, workspace: { path: root }, paths: [...paths, other] }],
     });
 
-    const pending = new Set(paths);
+    const pending = new Set<string>(paths);
     const changed = observeRuntimeEvent(events, "both hard-linked paths changed", (event) => {
       if (event.type !== "files.changed" || event.watchId !== watchId) return;
       for (const path of event.paths) {

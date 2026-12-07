@@ -2309,6 +2309,7 @@ export interface ServerInfo {
 }
 
 export interface Session {
+  childFailures?: SessionChildFailure[];
   createdAt: string;
   favorite?: boolean;
   id: string;
@@ -2350,6 +2351,14 @@ export interface SessionArtifact {
   session: ArtifactSession;
   toolResults: ArtifactToolResult[];
   version: number;
+}
+
+export interface SessionChildFailure {
+  finishedAt: string;
+  rootRunId: string;
+  runId: string;
+  taskLabel?: string;
+  type: RunOutcomeType;
 }
 
 export interface SessionForkPreview {

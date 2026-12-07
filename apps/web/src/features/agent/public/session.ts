@@ -18,11 +18,16 @@ export {
   useAgentSessions,
   useAgentSessionSummary,
   type AgentSessionSummary,
+  type AgentSessionChildFailure,
 } from "@/features/agent/application/session/sessionQueries";
 export {
   isRunOutcomeRead,
   useMarkRunOutcomeRead,
   useRunOutcomeReads,
+  unreadChildFailures,
+  useChildFailureReads,
+  useMarkChildFailureRead,
+  type ChildFailureReads,
   type RunOutcomeReads,
 } from "@/features/agent/application/session/outcomeReads";
 export { sessionDisplayTitle } from "@/features/agent/presentation/sessionTitle";

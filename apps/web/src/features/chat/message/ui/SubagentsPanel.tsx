@@ -16,7 +16,13 @@ import {
 } from "react";
 import { useT } from "@/lib/i18n/index";
 import { useActiveConversationRows } from "@/features/agent/public/conversation";
-import { useActiveSessionId } from "@/features/agent/public/session";
+import {
+  useActiveSession,
+  useActiveSessionId,
+  useMarkChildFailureRead,
+} from "@/features/agent/public/session";
+import { isAgentRunFailure, useActiveRun } from "@/features/agent/public/run";
+import { type AgentRunFailureOutcome, type AgentRunView } from "@/features/agent/public/sessionView";
 import { delegatedTranscriptRows } from "@/features/agent/public/conversation";
 import { agentRunIsFinished, agentRunIsRunning } from "@/features/agent/public/runPresentation";
 import {
@@ -50,6 +56,7 @@ import { type BlockCtx } from "@/features/chat/message/ui/BlockRenderer";
 import { MessageTranscript } from "@/features/chat/message/ui/MessageTranscript";
 import { readingColumn as rc } from "./readingColumn";
 import { UnresolvedRunEffects } from "@/features/chat/message/ui/UnresolvedRunEffects";
+import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
 import {
   isSubagentStopButton,
   SubagentStopButton,
@@ -233,6 +240,12 @@ export function SubagentsPanel() {
   const selectedId = useWorkspaceSubagentRunId();
   const inspection = useWorkspaceInspection();
   const selected = entries.find(({ narrative }) => narrative.run.id === selectedId);
+  const storedRun = useActiveRun(selected ? null : selectedId);
+  const catalog = useActiveSession();
+  const storedFailure = storedRun?.parentRunId && isAgentRunFailure(storedRun.outcome)
+    ? storedRun
+    : null;
+  const storedLabel = catalog?.childFailures?.find(({ runId }) => runId === selectedId)?.taskLabel;
   const [visitedRunIds, setVisitedRunIds] = useState<ReadonlySet<string>>(() => new Set());
   if (visible && selected && !visitedRunIds.has(selected.narrative.run.id)) {
     setVisitedRunIds(new Set(visitedRunIds).add(selected.narrative.run.id));
@@ -265,7 +278,9 @@ export function SubagentsPanel() {
         selected.siblingCount,
         selected.taskLabel,
       )
-    : null;
+    : storedFailure
+      ? delegatedRunSummary(t, storedFailure, 1, 1, storedLabel)
+      : null;
   return (
     <SubagentPanelLayout
       panel={panelRef}
@@ -358,7 +373,12 @@ export function SubagentsPanel() {
               </ContentVisibility>
             );
           })}
-        {!selected && selectedId ? (
+        {!selected && storedFailure && isAgentRunFailure(storedFailure.outcome) && (
+          <ScrollArea className={stylex.props(styles.overview).className}>
+            <ChildFailureDetails run={storedFailure} outcome={storedFailure.outcome} />
+          </ScrollArea>
+        )}
+        {!selected && selectedId && !storedFailure ? (
           <EmptyState
             icon={iconGlyph("alert")}
             tone="negative"
@@ -368,6 +388,25 @@ export function SubagentsPanel() {
       </div>
     </SubagentPanelLayout>
   );
+}
+
+function ChildFailureDetails({ run, outcome }: { run: AgentRunView; outcome: AgentRunFailureOutcome }) {
+  const visible = useContentVisible();
+  const [reveal, setReveal] = useTranscriptReveal();
+  const markRead = useMarkChildFailureRead();
+  const targetRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!visible || !setReveal || reveal?.kind !== "childFailure" ||
+      reveal.sessionId !== run.sessionId || reveal.runId !== run.id) return;
+    const target = targetRef.current;
+    if (!target || isConcealed(target)) return;
+    target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    target.focus({ preventScroll: true });
+    if (target.ownerDocument.activeElement !== target) return;
+    markRead(run.sessionId, { runId: run.id, rootRunId: run.rootRunId });
+    setReveal((current) => current === reveal ? null : current);
+  }, [visible, reveal, setReveal, run, markRead]);
+  return <RootRunOutcome ref={targetRef} runId={run.id} outcome={outcome} />;
 }
 
 // Retain the task grouping when a Run moves between active and finished.
@@ -449,7 +488,9 @@ function SubagentTranscript({
   );
   const { narrative, facts } = entry;
   const rows = useMemo(() => delegatedTranscriptRows(narrative, facts), [narrative, facts]);
-  const hasRunDetails = Boolean(summary.detail || narrative.run.outcome?.unresolvedEffects?.length);
+  const outcome = narrative.run.outcome;
+  const failure = isAgentRunFailure(outcome) ? outcome : null;
+  const hasRunDetails = Boolean(failure || summary.detail || outcome?.unresolvedEffects?.length);
   const { messages } = useNotifications();
   const [reveal, setReveal] = useTranscriptReveal();
   const request =
@@ -495,12 +536,18 @@ function SubagentTranscript({
           <>
             {hasRunDetails && (
               <div {...stylex.props(rc.box, rc.gutter, styles.evidence)}>
-                {summary.detail && (
-                  <div {...stylex.props(typeStep.uiSm, toneInk[summary.ink])}>
-                    <RecordBody>{summary.detail}</RecordBody>
-                  </div>
+                {failure ? (
+                  <ChildFailureDetails run={narrative.run} outcome={failure} />
+                ) : (
+                  <>
+                    {summary.detail && (
+                      <div {...stylex.props(typeStep.uiSm, toneInk[summary.ink])}>
+                        <RecordBody>{summary.detail}</RecordBody>
+                      </div>
+                    )}
+                    <UnresolvedRunEffects outcome={outcome} />
+                  </>
                 )}
-                <UnresolvedRunEffects outcome={narrative.run.outcome} />
               </div>
             )}
             {rows.length === 0 && !hasRunDetails && (

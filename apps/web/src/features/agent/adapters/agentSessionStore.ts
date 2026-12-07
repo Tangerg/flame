@@ -5,16 +5,22 @@ import { ScopedPersistence } from "@/lib/persistedStore";
 import { openSession } from "@/features/agent/application/session/sessionSelectionModel";
 import {
   isRunOutcomeRead,
+  type ChildFailureRead,
+  type ChildFailureReads,
   type RunOutcomeRead,
   type RunOutcomeReads,
 } from "@/features/agent/application/session/outcomeReads";
-import { type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
+import { type AgentSessionChildFailure, type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
 const sessionPersistSchema = z.object({
   lastSessionId: z.string(),
   openSessionIds: z.array(z.string()),
   readOutcomes: z.record(z.string(), z.object({
     runId: z.string(),
     finishedAt: z.string(),
+  })).nullable().default(null),
+  readChildFailures: z.record(z.string(), z.object({
+    rootRunId: z.string(),
+    runIds: z.array(z.string()),
   })).nullable().default(null),
 });
 
@@ -23,6 +29,7 @@ interface AgentSessionState {
 
   lastSessionId: string;
   readOutcomes: RunOutcomeReads;
+  readChildFailures: ChildFailureReads;
 }
 
 interface AgentSessionActions {
@@ -30,6 +37,7 @@ interface AgentSessionActions {
   rememberSelection: (id: string) => void;
   establishOutcomeReads: (sessions: readonly AgentSessionSummary[]) => void;
   markRunOutcomeRead: (id: string, outcome: RunOutcomeRead) => void;
+  markChildFailureRead: (id: string, outcome: Pick<AgentSessionChildFailure, "runId" | "rootRunId">) => void;
   forgetOutcomeRead: (id: string) => void;
 }
 
@@ -45,6 +53,7 @@ export function createAgentSessionStore() {
       openSessionIds: [],
       lastSessionId: "",
       readOutcomes: null,
+      readChildFailures: null,
     };
   }
 
@@ -62,16 +71,23 @@ export function createAgentSessionStore() {
           }),
 
         establishOutcomeReads: (sessions) => {
-          if (persistence.scope === null || get().readOutcomes !== null) return;
+          const { readOutcomes, readChildFailures } = get();
+          if (persistence.scope === null || (readOutcomes !== null && readChildFailures !== null)) return;
           // An initial catalog sets the baseline for this client. Later catalog
           // reads preserve unseen results even when they finished offline.
-          const readOutcomes: Record<string, RunOutcomeRead> = {};
-          for (const { id, lastRootOutcome } of sessions) {
-            if (!lastRootOutcome) continue;
-            const { runId, finishedAt } = lastRootOutcome;
-            readOutcomes[id] = { runId, finishedAt };
+          const roots: Record<string, RunOutcomeRead> = {};
+          const children: Record<string, ChildFailureRead> = {};
+          for (const { id, lastRootOutcome, childFailures } of sessions) {
+            if (readOutcomes === null && lastRootOutcome) {
+              const { runId, finishedAt } = lastRootOutcome;
+              roots[id] = { runId, finishedAt };
+            }
+            const first = childFailures?.[0];
+            if (readChildFailures === null && childFailures && first) {
+              children[id] = { rootRunId: first.rootRunId, runIds: childFailures.map(({ runId }) => runId) };
+            }
           }
-          set({ readOutcomes });
+          set({ readOutcomes: readOutcomes ?? roots, readChildFailures: readChildFailures ?? children });
         },
         markRunOutcomeRead: (id, outcome) => {
           const { readOutcomes } = get();
@@ -79,12 +95,26 @@ export function createAgentSessionStore() {
           const { runId, finishedAt } = outcome;
           set({ readOutcomes: { ...readOutcomes, [id]: { runId, finishedAt } } });
         },
+        markChildFailureRead: (id, { runId, rootRunId }) => {
+          const { readChildFailures } = get();
+          if (!readChildFailures) return;
+          const stored = readChildFailures[id];
+          const read = stored?.rootRunId === rootRunId ? stored.runIds : [];
+          if (read.includes(runId)) return;
+          set({ readChildFailures: { ...readChildFailures, [id]: { rootRunId, runIds: [...read, runId] } } });
+        },
         forgetOutcomeRead: (id) => {
-          const { readOutcomes } = get();
-          if (!readOutcomes || !Object.hasOwn(readOutcomes, id)) return;
-          const remaining = { ...readOutcomes };
-          delete remaining[id];
-          set({ readOutcomes: remaining });
+          const { readOutcomes, readChildFailures } = get();
+          if (readOutcomes?.[id]) {
+            const remaining = { ...readOutcomes };
+            delete remaining[id];
+            set({ readOutcomes: remaining });
+          }
+          if (readChildFailures?.[id]) {
+            const remaining = { ...readChildFailures };
+            delete remaining[id];
+            set({ readChildFailures: remaining });
+          }
         },
       }),
       {
@@ -95,6 +125,7 @@ export function createAgentSessionStore() {
           openSessionIds: s.openSessionIds,
           lastSessionId: s.lastSessionId,
           readOutcomes: s.readOutcomes,
+          readChildFailures: s.readChildFailures,
         }),
         onRehydrateStorage: () => (_state, error) => {
           if (error) useAgentSessionStore.setState(emptySessionState());

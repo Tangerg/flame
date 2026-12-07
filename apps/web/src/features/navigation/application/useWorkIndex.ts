@@ -6,6 +6,7 @@ import {
   useActiveSessionWorkspace,
   useActiveSessionId,
   useRunOutcomeReads,
+  useChildFailureReads,
 } from "@/features/agent/public/session";
 import { useAgentSessions } from "@/features/agent/public/session";
 import { type AgentSessionSummary } from "@/features/agent/public/session";
@@ -18,13 +19,14 @@ export function useWorkIndex(): WorkIndex {
   const projects = useProjects();
   const { data: sessions = EMPTY_SESSIONS } = useAgentSessions();
   const readOutcomes = useRunOutcomeReads();
+  const childFailureReads = useChildFailureReads();
   const activeSessionId = useActiveSessionId();
   const workspace = useActiveSessionWorkspace();
   const activeCwd = resolvedWorkspaceCwd(workspace);
 
   const content = useMemo(
-    () => buildWorkIndex({ folders: folders.data, projects: projects.data, sessions, readOutcomes }),
-    [folders.data, projects.data, sessions, readOutcomes],
+    () => buildWorkIndex({ folders: folders.data, projects: projects.data, sessions, readOutcomes, childFailureReads }),
+    [folders.data, projects.data, sessions, readOutcomes, childFailureReads],
   );
   const { groups } = content;
 

@@ -1,5 +1,6 @@
 export {
   useActiveSessionProblem,
+  useActiveRun,
   useCurrentRootMaterial,
   useIsCurrentRootRunning,
   useStopCurrentRootRun,

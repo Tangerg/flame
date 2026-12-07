@@ -87,7 +87,17 @@ func (s *SessionStores) ReadMaterialSnapshot(ctx context.Context, sessionID iden
 		if err != nil {
 			return err
 		}
-		runs, err := s.runs.SessionRecoveryRuns(ctx, sessionID, page.ItemIDs())
+		states, err := s.runs.SessionRunStates(ctx, []identity.SessionID{sessionID})
+		if err != nil {
+			return err
+		}
+		var failedChildren []identity.RunID
+		for _, state := range states {
+			if state.ChildFailure != nil {
+				failedChildren = append(failedChildren, state.ChildFailure.RunID)
+			}
+		}
+		runs, err := s.runs.SessionRecoveryRuns(ctx, sessionID, page.ItemIDs(), failedChildren)
 		if err != nil {
 			return err
 		}
@@ -110,7 +120,7 @@ func (s *SessionStores) ReadMaterialSnapshot(ctx context.Context, sessionID iden
 		}
 		snapshot = sessions.MaterialSnapshot{
 			UnappliedSteerInputs: steerInputs,
-			Session:              ses, Items: page.Items, BeforeItems: page.NextCursor, Runs: runs, Interrupts: interrupts, Plan: state,
+			Session:              ses, Items: page.Items, BeforeItems: page.NextCursor, Runs: runs, RunStates: states, Interrupts: interrupts, Plan: state,
 			Goal: currentGoal,
 		}
 		return nil

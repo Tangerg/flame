@@ -33,6 +33,7 @@ type View struct {
 	ReasoningEffort string
 	Activity        Activity
 	LastRootOutcome *RootOutcome
+	ChildFailures   []ChildFailure
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 	Favorite        bool
@@ -46,15 +47,34 @@ type RootOutcome struct {
 	FinishedAt time.Time
 }
 
+type ChildFailure struct {
+	RootOutcome
+	RootRunID identity.RunID
+	TaskLabel string
+}
+
 type RunState struct {
-	SessionID identity.SessionID
-	State     run.State
-	Outcome   *RootOutcome
+	SessionID    identity.SessionID
+	State        run.State
+	Outcome      *RootOutcome
+	ChildFailure *ChildFailure
 }
 
 type runOverview struct {
 	activity Activity
 	outcome  *RootOutcome
+	failures []ChildFailure
+}
+
+func (overview runOverview) withState(state RunState) runOverview {
+	overview.activity = overview.activity.with(state.State)
+	if state.Outcome != nil {
+		overview.outcome = state.Outcome
+	}
+	if state.ChildFailure != nil {
+		overview.failures = append(overview.failures, *state.ChildFailure)
+	}
+	return overview
 }
 
 func overviewFromRuns(values []run.Run) runOverview {
@@ -89,12 +109,7 @@ func (c *Coordinator) runOverviews(ctx context.Context, sessionIDs []identity.Se
 		return nil, err
 	}
 	for _, state := range states {
-		overview := overviews[state.SessionID]
-		overview.activity = overview.activity.with(state.State)
-		if state.Outcome != nil {
-			overview.outcome = state.Outcome
-		}
-		overviews[state.SessionID] = overview
+		overviews[state.SessionID] = overviews[state.SessionID].withState(state)
 	}
 	return overviews, nil
 }
@@ -260,6 +275,7 @@ func sessionView(value session.Session, inspection workspaceapp.DirectoryInspect
 		ReasoningEffort: selection.ReasoningEffort(),
 		Activity:        overview.activity,
 		LastRootOutcome: overview.outcome,
+		ChildFailures:   overview.failures,
 		CreatedAt:       value.CreatedAt(), UpdatedAt: value.UpdatedAt(),
 		Favorite: value.Favorite(), Isolated: value.Isolated(), Revision: value.Revision(),
 	}

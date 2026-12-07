@@ -400,6 +400,7 @@ export type WireTypeName =
   | "SessionApprovalMode"
   | "SessionApprovalModeResult"
   | "SessionArtifact"
+  | "SessionChildFailure"
   | "SessionForkPreview"
   | "SessionProjectChange"
   | "SessionProjectChangeType"
@@ -4645,6 +4646,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     version: allOf([text(), pattern("\\S")]),
   }, ["defaultWorkspace", "home", "instanceId", "name", "version"]),
   Session: object({
+    childFailures: array(ref(() => CHECKS.SessionChildFailure)),
     createdAt: text(),
     favorite: flag(),
     id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
@@ -4683,6 +4685,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     toolResults: array(ref(() => CHECKS.ArtifactToolResult)),
     version: allOf([integer(), minimum("35"), maximum("35")]),
   }, ["items", "messages", "runs", "session", "toolResults", "version"]),
+  SessionChildFailure: object({
+    finishedAt: text(),
+    rootRunId: text(),
+    runId: text(),
+    taskLabel: text(),
+    type: ref(() => CHECKS.RunOutcomeType),
+  }, ["finishedAt", "rootRunId", "runId", "type"]),
   SessionForkPreview: object({
     destination: ref(() => CHECKS.WorkspaceRef),
     fromRunId: text(),

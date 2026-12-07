@@ -25,6 +25,7 @@ interface Props {
 function sessionAttention(t: Translate, session: WorkSession): string | undefined {
   if (sessionIsWaiting(session)) return t("session.status.waiting");
   if (session.unreadOutcome?.kind === "failure") return t("session.status.failure");
+  if (session.childFailures?.length) return t("session.status.childFailure");
   if (session.unreadOutcome?.kind === "result") return t("session.status.newResult");
   return undefined;
 }

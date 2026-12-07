@@ -104,6 +104,10 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 	if err != nil || childRun.Outcome == nil || childRun.Outcome.Type != runoutcome.Completed || childRun.Metrics.Steps != 2 {
 		t.Fatalf("child could not use the remaining original budget: %+v, %v", childRun, err)
 	}
+	catalog, err := api.GetSession(ctx, session.ID)
+	if err != nil || len(catalog.ChildFailures) != 0 {
+		t.Fatalf("successful child appeared as a failure: %+v, %v", catalog, err)
+	}
 	if got := calls.Load(); got != limit {
 		t.Fatalf("provider calls across the entire execution = %d, want %d", got, limit)
 	}
@@ -119,4 +123,69 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 		retained.Outcome.Error == nil || retained.Outcome.Error.Type != protocol.ProblemModelCallLimit {
 		t.Fatalf("portable history lost the original limit or refusal: %+v, %v", retained, err)
 	}
+}
+
+func TestChildFailureRemainsAvailableOutsideTheTranscriptTail(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("FLAME_HOME", home)
+	var calls atomic.Int32
+	done := make(chan struct{})
+	close(done)
+	const label = "Read version evidence"
+	delegate := chat.ToolCall{
+		ID: "catalog_child", Name: "delegate_task",
+		Arguments: `{"summary":"Read version evidence","instructions":"Read the fixture"}`,
+	}
+	model := delegateRestartModel{chat.ModelFunc(siblingRestartScript{
+		delegations:     []chat.Part{chat.NewToolCallPart(delegate)},
+		expectedResults: []string{delegate.ID}, releaseA: done, calls: &calls,
+	}.Call)}
+	host, api := openProtocolRuntime(t, model)
+	t.Cleanup(func() { _ = host.Close() })
+	meta := protocol.RequestMeta{
+		ProtocolVersion: new(protocol.Version),
+		ClientCapabilities: &protocol.ClientCapabilities{
+			Features: map[string]protocol.FeaturePreference{protocol.FeatureChildRuns: {Enabled: true}},
+		},
+	}
+	ctx := delivery.WithRequestMeta(t.Context(), meta)
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+		Title: "Delegated failure", Workspace: &protocol.WorkspaceRef{Path: home},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := host.Endpoint().Invoke(ctx, delivery.RunsStart, protocol.StartRunRequest{
+		SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Delegate the work."}},
+		MaxModelCalls: new(int64(1)),
+	}, protocol.CallMetadata{RequestMeta: meta, IdempotencyKey: "catalog-child-failure"})
+	ack, stream, err := result.Stream[*protocol.StartRunResponse, protocol.RunEvent](string(delivery.RunsStart))
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForRunEvents(t, collectRunEvents(stream), "delegated budget failure")
+
+	page, err := api.ListSessions(ctx, protocol.ListSessionsRequest{IDPrefix: session.ID})
+	if err != nil || len(page.Data) != 1 || len(page.Data[0].ChildFailures) != 1 {
+		t.Fatalf("expected one child failure in the Session catalog: %+v, %v", page, err)
+	}
+	failure := page.Data[0].ChildFailures[0]
+	if failure.RootRunID != ack.RunID || failure.TaskLabel != label || failure.Type != runoutcome.Failed {
+		t.Fatalf("catalog lost child identity or label: %+v", failure)
+	}
+	snapshot, err := api.GetSessionSnapshot(ctx, protocol.GetSessionSnapshotRequest{
+		SessionID: session.ID, IncludeDescendants: true,
+		ItemReadWindow: protocol.ItemReadWindow{ItemByteLimit: new(1)},
+	})
+	if err != nil || snapshot.BeforeItems == "" || len(snapshot.Session.ChildFailures) != 1 ||
+		snapshot.Session.ChildFailures[0] != failure {
+		t.Fatalf("the bounded snapshot lost the catalog failure: %+v, %v", snapshot, err)
+	}
+	for _, run := range snapshot.Runs {
+		if run.ID == failure.RunID && run.Outcome != nil && run.Outcome.Error != nil &&
+			run.Outcome.Error.Type == protocol.ProblemModelCallLimit {
+			return
+		}
+	}
+	t.Fatalf("the bounded snapshot could not open the recorded child failure: %+v", snapshot.Runs)
 }

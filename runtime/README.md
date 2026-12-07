@@ -73,6 +73,9 @@ cursor resumes from the consumed path, including when that path has been deleted
 The Session read model reports `lastRootOutcome` when its latest root Run has
 settled. The reference includes the Run identity and finish time. The Session
 status continues to report activity across the Run tree.
+The same read model lists failed child Runs from the latest tree with their
+delegation labels. The bounded Session snapshot retains those receipts so a link
+can open the failure when its messages precede the loaded transcript.
 
 ### Open an in-process Runtime
 

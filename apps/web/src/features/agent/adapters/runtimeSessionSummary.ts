@@ -28,14 +28,17 @@ export async function readRuntimeSessionSummary(
 export function toAgentSessionSummary(session: Session): AgentSessionSummary {
   const outcome = session.lastRootOutcome;
   // A fork can inherit a finished Run from before this Session was created.
-  const newOutcome = outcome && (!session.createdAt ||
-    Date.parse(outcome.finishedAt) >= Date.parse(session.createdAt));
+  const startedAt = session.createdAt ? Date.parse(session.createdAt) : undefined;
+  const belongsToSession = ({ finishedAt }: { finishedAt: string }) =>
+    startedAt === undefined || Date.parse(finishedAt) >= startedAt;
+  const childFailures = session.childFailures?.filter(belongsToSession);
   return {
     id: session.id,
     revision: session.revision,
     title: session.title,
     status: session.status,
-    ...(newOutcome && { lastRootOutcome: outcome }),
+    ...(outcome && belongsToSession(outcome) && { lastRootOutcome: outcome }),
+    ...(childFailures?.length && { childFailures }),
     provider: session.provider,
     model: session.model,
     ...(session.reasoningEffort ? { reasoningEffort: session.reasoningEffort } : {}),

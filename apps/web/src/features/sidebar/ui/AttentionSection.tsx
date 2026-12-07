@@ -68,7 +68,19 @@ export function AttentionSection() {
       },
     }];
   });
-  const pending = [...pendingInputs, ...failures];
+  const childFailures = sessions.flatMap((session) =>
+    (session.childFailures ?? []).map((failure) => ({
+      id: failure.runId,
+      title: failure.taskLabel || t("agent.runTree.delegated.one"),
+      detail: t("workIndex.pending.childFailure", { session: sessionDisplayTitle(t, session.title) }),
+      open: (origin: HTMLElement) => {
+        actions.selectSession(session.id);
+        setReveal?.({ kind: "childFailure", sessionId: session.id, runId: failure.runId });
+        openWorkspaceSubagentRun(workspace, failure.runId, origin);
+      },
+    })),
+  );
+  const pending = [...pendingInputs, ...failures, ...childFailures];
 
   if (pending.length === 0 && !(available && inputs.isError)) return null;
 

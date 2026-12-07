@@ -12795,6 +12795,12 @@
     "Session": {
       "type": "object",
       "properties": {
+        "childFailures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionChildFailure"
+          }
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -12974,6 +12980,33 @@
         "session",
         "toolResults",
         "version"
+      ]
+    },
+    "SessionChildFailure": {
+      "type": "object",
+      "properties": {
+        "finishedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "rootRunId": {
+          "type": "string"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "taskLabel": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/RunOutcomeType"
+        }
+      },
+      "required": [
+        "finishedAt",
+        "rootRunId",
+        "runId",
+        "type"
       ]
     },
     "SessionForkPreview": {

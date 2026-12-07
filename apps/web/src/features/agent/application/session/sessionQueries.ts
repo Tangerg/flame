@@ -20,12 +20,18 @@ export interface AgentSessionRootOutcome {
   finishedAt: string;
 }
 
+export interface AgentSessionChildFailure extends AgentSessionRootOutcome {
+  rootRunId: string;
+  taskLabel?: string;
+}
+
 export interface AgentSessionSummary {
   id: string;
   revision: number;
   title: string;
   status: SessionStatus;
   lastRootOutcome?: AgentSessionRootOutcome;
+  childFailures?: AgentSessionChildFailure[];
   provider: string;
   model: string;
   reasoningEffort?: string;

@@ -19,8 +19,8 @@ import {
   type AgentInputSettlement,
   type AgentOpeningAcceptance,
 } from "@/features/agent/application/input/inputSubmission";
-import { type RunOutcomeRead, type RunOutcomeReads } from "./outcomeReads";
-import { type AgentSessionSummary } from "./sessionQueries";
+import { type ChildFailureReads, type RunOutcomeRead, type RunOutcomeReads } from "./outcomeReads";
+import { type AgentSessionChildFailure, type AgentSessionSummary } from "./sessionQueries";
 
 // A refresh after an authoritative rewrite invalidates run events queued
 // against the replaced projection generation; an ordinary refresh retains them.
@@ -44,8 +44,10 @@ export interface AgentSessionStatePort {
   deleteSession(id: string): void;
   subscribeDeletedSession(listener: (id: string) => void): () => void;
   useRunOutcomeReads(): RunOutcomeReads;
+  useChildFailureReads(): ChildFailureReads;
   establishOutcomeReads(sessions: readonly AgentSessionSummary[]): void;
   markRunOutcomeRead(id: string, outcome: RunOutcomeRead): void;
+  markChildFailureRead(id: string, failure: Pick<AgentSessionChildFailure, "runId" | "rootRunId">): void;
 }
 
 export type StopCurrentRootRunAction = () => boolean;
@@ -108,6 +110,7 @@ export interface AgentProjectionMaterial<T> {
 export interface AgentSessionViewPort {
   subscribeRootRunSettlements(onSettled: (settlement: RootRunSettlement) => void): () => void;
   useCurrentRootRun(): AgentRunView | null;
+  useActiveRun(runId: string | null): AgentRunView | null;
   usePlan(): AgentSessionView["plan"];
   useCurrentRootRunning(): boolean;
   subscribeAnySessionRunning(onChange: (running: boolean) => void): () => void;

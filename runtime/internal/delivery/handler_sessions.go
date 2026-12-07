@@ -298,6 +298,16 @@ func presentSession(view sessions.View) protocol.Session {
 			RunID: last.RunID.String(), Type: last.Type, FinishedAt: last.FinishedAt,
 		}
 	}
+	var failures []protocol.SessionChildFailure
+	for _, failure := range view.ChildFailures {
+		failures = append(failures, protocol.SessionChildFailure{
+			SessionRootOutcome: protocol.SessionRootOutcome{
+				RunID: failure.RunID.String(), Type: failure.Type, FinishedAt: failure.FinishedAt,
+			},
+			RootRunID: failure.RootRunID.String(),
+			TaskLabel: failure.TaskLabel,
+		})
+	}
 	return protocol.Session{
 		ID:              view.ID.String(),
 		Title:           view.Title,
@@ -308,6 +318,7 @@ func presentSession(view sessions.View) protocol.Session {
 		ReasoningEffort: view.ReasoningEffort,
 		Status:          presentSessionStatus(view.Activity),
 		LastRootOutcome: outcome,
+		ChildFailures:   failures,
 		CreatedAt:       view.CreatedAt,
 		UpdatedAt:       view.UpdatedAt,
 		Favorite:        view.Favorite,

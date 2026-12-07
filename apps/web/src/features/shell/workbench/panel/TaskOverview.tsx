@@ -21,7 +21,11 @@ import { Icon } from "@/ui/index";
 import { StatusDot } from "@/ui/atoms/status-dot";
 import { Slot } from "@/extensions/host/Slot";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
-import { useActiveSession } from "@/features/agent/public/session";
+import {
+  unreadChildFailures,
+  useActiveSession,
+  useChildFailureReads,
+} from "@/features/agent/public/session";
 import { hasRunOutcomeDetails, useCurrentRootMaterial } from "@/features/agent/public/run";
 import {
   useActiveConversationRows,
@@ -116,6 +120,8 @@ export function TaskOverview() {
   const t = useT();
   const workspace = useWorkspace();
   const session = useActiveSession();
+  const childFailureReads = useChildFailureReads();
+  const childFailures = session ? unreadChildFailures(session, childFailureReads) : [];
   const root = useCurrentRootMaterial();
   const rows = useActiveConversationRows();
   const before = useEarlierHistoryCursor();
@@ -142,6 +148,7 @@ export function TaskOverview() {
   const runEnded = root.status === "finished" && !hasRunOutcomeDetails(root.outcome);
   const hasEvidence =
     evidence.awaiting.length ||
+    childFailures.length ||
     goal ||
     steps.length ||
     evidence.sources.length ||
@@ -154,7 +161,7 @@ export function TaskOverview() {
 
   return (
     <Panel label={t("taskOverview.title")} className={stylex.props(styles.summary).className}>
-      {evidence.awaiting.length > 0 && session && (
+      {session && (evidence.awaiting.length > 0 || childFailures.length > 0) && (
         <PanelSection title={t("taskOverview.awaiting")}>
           <RecordGroup variant="list">
             {evidence.awaiting.map(({ block, itemId, childRunId }) => (
@@ -179,6 +186,21 @@ export function TaskOverview() {
                         : approvalHeadline(t, block.tool.name, block.tool.category)}
                     </bdi>
                   }
+                />
+              </RecordButton>
+            ))}
+            {childFailures.map(({ runId, taskLabel }) => (
+              <RecordButton
+                key={runId}
+                onClick={({ currentTarget }) => {
+                  setReveal?.({ kind: "childFailure", sessionId: session.id, runId });
+                  openWorkspaceSubagentRun(workspace, runId, currentTarget);
+                }}
+              >
+                <RecordSummary
+                  title={<bdi>{t("taskOverview.childFailure", {
+                    task: taskLabel || t("agent.runTree.delegated.one"),
+                  })}</bdi>}
                 />
               </RecordButton>
             ))}

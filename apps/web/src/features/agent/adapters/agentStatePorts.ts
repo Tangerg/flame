@@ -141,9 +141,13 @@ export function createAgentState(
   const state: AgentSessionStatePort = {
     useActiveSessionId: () => navigation.use((location) => location.session),
     useRunOutcomeReads: () => useAgentSessionStore((state) => state.readOutcomes),
+    useChildFailureReads: () => useAgentSessionStore((state) => state.readChildFailures),
     establishOutcomeReads: (sessions) => useAgentSessionStore.getState().establishOutcomeReads(sessions),
     markRunOutcomeRead: (id, outcome) => {
       if (activeSessionId() === id) useAgentSessionStore.getState().markRunOutcomeRead(id, outcome);
+    },
+    markChildFailureRead: (id, failure) => {
+      if (activeSessionId() === id) useAgentSessionStore.getState().markChildFailureRead(id, failure);
     },
     getActiveSessionId: activeSessionId,
     getLifecycleSnapshot,
@@ -171,6 +175,12 @@ export function createAgentState(
 
   const view: AgentSessionViewPort = {
     useCurrentRootRun,
+    useActiveRun: (runId) => {
+      const sessionId = navigation.use((location) => location.session);
+      return useAgentStore((state) =>
+        runId ? state.sessions[sessionId]?.view.runsById.get(runId) ?? null : null,
+      );
+    },
     usePlan,
     useCurrentRootRunning,
     subscribeAnySessionRunning,

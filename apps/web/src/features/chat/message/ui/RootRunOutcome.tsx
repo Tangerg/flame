@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId } from "react";
+import { useId, type Ref } from "react";
 import { Icon } from "@/ui/index";
 import { Button, Disclosure, RecordBody, vocab } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
@@ -35,10 +35,12 @@ export function RootRunOutcome({
   runId,
   outcome,
   onRestore,
+  ref,
 }: {
   runId: string;
   outcome: AgentRunOutcome;
   onRestore?: (origin: HTMLElement) => void;
+  ref?: Ref<HTMLDivElement>;
 }) {
   const t = useT();
   const reasonId = useId();
@@ -50,6 +52,7 @@ export function RootRunOutcome({
 
   return (
     <div
+      ref={ref}
       data-slot="run-outcome"
       data-run-id={runId}
       role="group"

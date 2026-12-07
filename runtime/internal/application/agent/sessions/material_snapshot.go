@@ -20,6 +20,7 @@ type MaterialSnapshot struct {
 	Items                []transcript.Item
 	BeforeItems          string
 	Runs                 []run.Run
+	RunStates            []RunState
 	Interrupts           []runs.Pending
 	Plan                 plan.Current
 	Goal                 *goal.Goal
@@ -30,7 +31,11 @@ func (c *Coordinator) MaterialView(ctx context.Context, sessionID identity.Sessi
 	if err != nil {
 		return MaterialSnapshot{}, View{}, err
 	}
-	view, err := c.view(snapshot.Session, overviewFromRuns(snapshot.Runs))
+	overview := runOverview{activity: activityIdle}
+	for _, state := range snapshot.RunStates {
+		overview = overview.withState(state)
+	}
+	view, err := c.view(snapshot.Session, overview)
 	if err != nil {
 		return MaterialSnapshot{}, View{}, err
 	}

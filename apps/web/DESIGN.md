@@ -408,9 +408,10 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   follows Runtime activity across Projects and folders. Pinned reads the
   existing pin. Switching views preserves the grouped disclosure state. The
   footer keeps Settings, notifications, and appearance in reach at the bottom.
-- **Needs attention** shows open questions, approvals, and unread root Run
-  failures. Each entry has its Session title and a line of context. Opening
-  it focuses the corresponding card in the conversation or subagent reader.
+- **Needs attention** shows open questions, approvals, and unread Run failures.
+  A child failure in the latest Run tree also appears in the task overview with
+  its delegation label. Opening an entry focuses the corresponding card in
+  the conversation or the reason in the subagent reader.
   Operation notices remain in notification history. The Runtime supplies the
   current outcome and the client remembers the result read in that Session.
 - **Single-line session rows** use one trailing status. A new result is read

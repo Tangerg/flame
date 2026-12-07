@@ -18,26 +18,33 @@ const (
 )
 
 type Session struct {
-	ID              string              `json:"id"`
-	Title           string              `json:"title"`
-	Status          SessionStatus       `json:"status"`
-	LastRootOutcome *SessionRootOutcome `json:"lastRootOutcome,omitzero"`
-	Provider        string              `json:"provider"`
-	Model           string              `json:"model"`
-	ReasoningEffort string              `json:"reasoningEffort,omitempty"`
-	Workspace       WorkspaceInfo       `json:"workspace"`
-	ProjectID       string              `json:"projectId,omitempty"`
-	CreatedAt       time.Time           `json:"createdAt,omitzero"`
-	UpdatedAt       time.Time           `json:"updatedAt,omitzero"`
-	Favorite        bool                `json:"favorite,omitzero"`
-	Isolated        bool                `json:"isolated,omitzero"`
-	Revision        uint64              `json:"revision"`
+	ID              string                `json:"id"`
+	Title           string                `json:"title"`
+	Status          SessionStatus         `json:"status"`
+	LastRootOutcome *SessionRootOutcome   `json:"lastRootOutcome,omitzero"`
+	ChildFailures   []SessionChildFailure `json:"childFailures,omitempty"`
+	Provider        string                `json:"provider"`
+	Model           string                `json:"model"`
+	ReasoningEffort string                `json:"reasoningEffort,omitempty"`
+	Workspace       WorkspaceInfo         `json:"workspace"`
+	ProjectID       string                `json:"projectId,omitempty"`
+	CreatedAt       time.Time             `json:"createdAt,omitzero"`
+	UpdatedAt       time.Time             `json:"updatedAt,omitzero"`
+	Favorite        bool                  `json:"favorite,omitzero"`
+	Isolated        bool                  `json:"isolated,omitzero"`
+	Revision        uint64                `json:"revision"`
 }
 
 type SessionRootOutcome struct {
 	RunID      string          `json:"runId"`
 	Type       runoutcome.Kind `json:"type"`
 	FinishedAt time.Time       `json:"finishedAt"`
+}
+
+type SessionChildFailure struct {
+	SessionRootOutcome
+	RootRunID string `json:"rootRunId"`
+	TaskLabel string `json:"taskLabel,omitempty"`
 }
 
 type ListSessionsRequest struct {

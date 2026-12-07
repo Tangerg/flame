@@ -85,19 +85,29 @@ func (r *RunStore) SessionRunStates(ctx context.Context, sessionIDs []identity.S
 	}
 	selected := strings.TrimSuffix(strings.Repeat("(?), ", len(args)), ", ")
 	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.RunState, error) {
-		rows, err := r.db.connection(ctx).QueryContext(ctx, `WITH selected(session_id) AS (VALUES `+selected+`)
-			SELECT DISTINCT session_id, state, '', '', 0
-			  FROM runs
-			 WHERE `+nonTerminalRunPredicate+` AND session_id IN (SELECT session_id FROM selected)
-			UNION ALL
-			SELECT latest.session_id, latest.state, latest.run_id, latest.outcome, latest.finished_at
-			  FROM selected
-			  JOIN runs AS latest ON latest.run_id = (
+		rows, err := r.db.connection(ctx).QueryContext(ctx, `WITH selected(session_id) AS (VALUES `+selected+`),
+			latest_roots(run_id) AS MATERIALIZED (
+			  SELECT (
 				SELECT root.run_id FROM runs AS root
 				 WHERE root.session_id = selected.session_id AND root.`+rootRunPredicate+`
 				 ORDER BY root.created_at DESC, root.run_id DESC LIMIT 1
-			  )
-			 WHERE latest.state = '`+string(rundomain.Finished)+`'`, args...)
+			  ) FROM selected
+			)
+			SELECT DISTINCT session_id, state, '', '', 0 AS finished_at, '', ''
+			  FROM runs
+			 WHERE `+nonTerminalRunPredicate+` AND session_id IN (SELECT session_id FROM selected)
+			UNION ALL
+			SELECT latest.session_id, latest.state, latest.run_id, latest.outcome, latest.finished_at, '', ''
+			  FROM latest_roots JOIN runs AS latest ON latest.run_id = latest_roots.run_id
+			 WHERE latest.state = '`+string(rundomain.Finished)+`'
+			UNION ALL
+			SELECT child.session_id, child.state, child.run_id, child.outcome, child.finished_at, child.root_run_id,
+				CASE WHEN json_type(launch.payload, '$.tool.arguments.summary') = 'text'
+				     THEN json_extract(launch.payload, '$.tool.arguments.summary') ELSE '' END
+			  FROM latest_roots JOIN runs AS child ON child.root_run_id = latest_roots.run_id
+			  LEFT JOIN history_items AS launch ON launch.item_id = child.spawned_by_item_id
+			 WHERE child.root_run_id != '' AND child.outcome IN (?, ?, ?)
+			 ORDER BY finished_at DESC, 3 DESC`, append(args, runoutcome.Failed, runoutcome.TimedOut, runoutcome.Lost)...)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: read Session Run states: %w", err)
 		}
@@ -107,8 +117,10 @@ func (r *RunStore) SessionRunStates(ctx context.Context, sessionIDs []identity.S
 			var value sessions.RunState
 			var state string
 			var conclusion sessions.RootOutcome
+			var rootRunID identity.RunID
+			var taskLabel string
 			var finishedAt int64
-			if err := rows.Scan(&value.SessionID, &state, &conclusion.RunID, &conclusion.Type, &finishedAt); err != nil {
+			if err := rows.Scan(&value.SessionID, &state, &conclusion.RunID, &conclusion.Type, &finishedAt, &rootRunID, &taskLabel); err != nil {
 				return nil, fmt.Errorf("sqlite: read Session Run states: %w", err)
 			}
 			value.State, err = parseRunState(state)
@@ -120,7 +132,13 @@ func (r *RunStore) SessionRunStates(ctx context.Context, sessionIDs []identity.S
 					return nil, fmt.Errorf("sqlite: unknown Run outcome %q", conclusion.Type)
 				}
 				conclusion.FinishedAt = time.Unix(0, finishedAt).UTC()
-				value.Outcome = &conclusion
+				if rootRunID.IsZero() {
+					value.Outcome = &conclusion
+				} else {
+					value.ChildFailure = &sessions.ChildFailure{
+						RootOutcome: conclusion, RootRunID: rootRunID, TaskLabel: strings.TrimSpace(taskLabel),
+					}
+				}
 			}
 			states = append(states, value)
 		}
@@ -327,7 +345,7 @@ func (r *RunStore) RunsForItems(ctx context.Context, itemIDs []identity.ItemID) 
 	return r.runsWithAncestors(ctx, filter, args)
 }
 
-func (r *RunStore) SessionRecoveryRuns(ctx context.Context, sessionID identity.SessionID, itemIDs []identity.ItemID) ([]rundomain.Run, error) {
+func (r *RunStore) SessionRecoveryRuns(ctx context.Context, sessionID identity.SessionID, itemIDs []identity.ItemID, failedChildren []identity.RunID) ([]rundomain.Run, error) {
 	// The preceding root can provide a rollback checkpoint even when its Items are outside the window.
 	const latestRootWithPredecessor = 2
 	filter := `session_id = ? AND (state != ? OR run_id IN (
@@ -335,6 +353,13 @@ func (r *RunStore) SessionRecoveryRuns(ctx context.Context, sessionID identity.S
 		ORDER BY created_at DESC, run_id DESC LIMIT ?
 	)`
 	args := []any{sessionID, rundomain.Finished, sessionID, latestRootWithPredecessor}
+	// A failure link needs its receipt even if the delegation's items precede the tail.
+	if len(failedChildren) != 0 {
+		filter += " OR run_id IN (" + placeholders(len(failedChildren)) + ")"
+		for _, id := range failedChildren {
+			args = append(args, id)
+		}
+	}
 	if len(itemIDs) != 0 {
 		items, values := itemRunFilter(itemIDs)
 		filter += " OR (" + items + ")"
