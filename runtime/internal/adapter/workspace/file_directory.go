@@ -5,10 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path"
-	"strconv"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
@@ -24,42 +22,50 @@ func (b FileBrowser) ListDirectory(ctx context.Context, root string, plan worksp
 		return workspaceapp.DirectoryPage{}, fmt.Errorf("%w: %q is not a directory", workspaceapp.ErrInvalidFileListPath, plan.Path)
 	}
 	if insideGitMetadata(scope.physical) {
-		return workspaceapp.DirectoryPage{Complete: true}, nil
+		if plan.After != nil {
+			return workspaceapp.DirectoryPage{}, workspaceapp.ErrPageCursor
+		}
+		return workspaceapp.DirectoryPage{}, nil
 	}
 	handle, err := os.OpenRoot(scope.root)
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, fmt.Errorf("open directory root: %w", err)
 	}
 	defer func() { err = errors.Join(err, handle.Close()) }()
-	directory, info, err := filesystem.OpenDirectoryAt(handle, rootPath(scope.physical))
+	name := rootPath(scope.physical)
+	directory, info, err := filesystem.OpenDirectoryAt(handle, name)
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, fmt.Errorf("open directory page: %w", err)
 	}
 	defer func() { err = errors.Join(err, directory.Close()) }()
-	revision := directoryRevision(info)
-	if plan.Revision != "" && plan.Revision != revision {
-		return workspaceapp.DirectoryPage{}, workspaceapp.ErrPageCursor
+	id, err := filesystem.FileID(directory)
+	if err != nil {
+		return workspaceapp.DirectoryPage{}, fmt.Errorf("identify directory page: %w", err)
+	}
+	position := workspaceapp.DirectoryPosition{
+		Revision: fmt.Sprintf("%s:%d:%d:%d", id, info.ModTime().UnixNano(), info.Size(), info.Mode()),
+	}
+	if plan.After != nil {
+		if plan.After.Revision != position.Revision {
+			return workspaceapp.DirectoryPage{}, workspaceapp.ErrPageCursor
+		}
+		position.Offset = plan.After.Offset
 	}
 	scope.handle = handle
-	if err := seekDirectory(ctx, directory, plan.Offset); err != nil {
+	if err := seekDirectory(ctx, directory, position.Offset); err != nil {
 		return workspaceapp.DirectoryPage{}, err
 	}
-	result, err := scope.readPage(ctx, b.Git, directory, plan, revision)
+	result, err := scope.readPage(ctx, b.Git, directory, plan, position)
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, err
 	}
-	after, err := directory.Stat()
-	if err != nil {
-		return workspaceapp.DirectoryPage{}, fmt.Errorf("inspect directory revision: %w", err)
-	}
-	if !os.SameFile(info, after) || directoryRevision(after) != revision {
-		return workspaceapp.DirectoryPage{}, workspaceapp.ErrPageCursor
+	if err := filesystem.VerifyAtVersion(directory, info, handle, name); err != nil {
+		if errors.Is(err, filesystem.ErrChanged) {
+			return workspaceapp.DirectoryPage{}, fmt.Errorf("%w: %w", workspaceapp.ErrPageCursor, err)
+		}
+		return workspaceapp.DirectoryPage{}, err
 	}
 	return result, nil
-}
-
-func directoryRevision(info fs.FileInfo) string {
-	return strconv.FormatInt(info.ModTime().UnixNano(), 10) + ":" + strconv.FormatInt(info.Size(), 10)
 }
 
 const (
@@ -67,8 +73,8 @@ const (
 	directoryScanPerItem = 4
 )
 
-func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, directory *os.File, plan workspaceapp.DirectoryListPlan, revision string) (workspaceapp.DirectoryPage, error) {
-	result := workspaceapp.DirectoryPage{Revision: revision, NextOffset: plan.Offset}
+func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, directory *os.File, plan workspaceapp.DirectoryListPlan, position workspaceapp.DirectoryPosition) (workspaceapp.DirectoryPage, error) {
+	var result workspaceapp.DirectoryPage
 	budget := max(minimumDirectoryScan, plan.Limit*directoryScanPerItem)
 	for result.ScannedEntries < budget && len(result.Entries) < plan.Limit {
 		if err := context.Cause(ctx); err != nil {
@@ -78,15 +84,16 @@ func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, 
 		if readErr != nil && !errors.Is(readErr, io.EOF) {
 			return workspaceapp.DirectoryPage{}, fmt.Errorf("read directory page: %w", readErr)
 		}
-		if err := scope.page(ctx, backend, children, plan.IncludeIgnored, &result); err != nil {
+		if err := scope.appendDirectoryEntries(ctx, backend, children, plan.IncludeIgnored, &result); err != nil {
 			return workspaceapp.DirectoryPage{}, err
 		}
 		if errors.Is(readErr, io.EOF) {
-			result.Complete = true
-			break
+			return result, nil
 		}
 	}
-	result.BudgetExhausted = !result.Complete && result.ScannedEntries >= budget
+	position.Offset += result.ScannedEntries
+	result.Next = &position
+	result.BudgetExhausted = result.ScannedEntries >= budget
 	return result, nil
 }
 
@@ -107,14 +114,13 @@ func seekDirectory(ctx context.Context, directory *os.File, offset int) error {
 	return nil
 }
 
-func (s fileSelection) page(ctx context.Context, backend git.Workspace, children []os.DirEntry, includeIgnored bool, result *workspaceapp.DirectoryPage) error {
+func (s fileSelection) appendDirectoryEntries(ctx context.Context, backend git.Workspace, children []os.DirEntry, includeIgnored bool, result *workspaceapp.DirectoryPage) error {
 	excluded, err := s.excludedChildren(ctx, backend, children, includeIgnored)
 	if err != nil {
 		return err
 	}
 	for index, child := range children {
 		result.ScannedEntries++
-		result.NextOffset++
 		if excluded[index] {
 			result.ExcludedEntries++
 			continue

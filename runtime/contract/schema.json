@@ -2826,9 +2826,6 @@
     "FileListPage": {
       "type": "object",
       "properties": {
-        "complete": {
-          "type": "boolean"
-        },
         "coverage": {
           "$ref": "#/$defs/FileListCoverage"
         },
@@ -2844,7 +2841,6 @@
         }
       },
       "required": [
-        "complete",
         "coverage",
         "data"
       ]

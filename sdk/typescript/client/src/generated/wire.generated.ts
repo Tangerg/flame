@@ -690,7 +690,6 @@ export interface FileListCoverage {
 }
 
 export interface FileListPage {
-  complete: boolean;
   coverage: FileListCoverage;
   data: FileEntry[];
   nextCursor?: string;

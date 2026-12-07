@@ -238,7 +238,7 @@ function DirectoryFeedback({
     : hasNextPage && last?.coverage.budgetExhausted
       ? "more"
       : undefined;
-  if (!action && !(path !== undefined && last?.complete && !entries.length))
+  if (!action && !(path !== undefined && last && !hasNextPage && !entries.length))
     return null;
   const label = t(action ?? "empty");
   const content = (
@@ -663,7 +663,7 @@ function TreeViewport() {
               directory.isError ||
               directory.last?.coverage.budgetExhausted ? null : (
                 <div role="status" style={treeRowInsets(layout.compactGutter)}>
-                  {t(directory.last?.complete ? "empty" : "loading")}
+                  {t(directory.last && !directory.hasNextPage ? "empty" : "loading")}
                 </div>
               )
             }

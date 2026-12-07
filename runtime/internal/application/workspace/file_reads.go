@@ -92,21 +92,22 @@ type FileListCoverage struct {
 type DirectoryListPlan struct {
 	Path           string
 	IncludeIgnored bool
-	Offset         int
-	Revision       string
 	Limit          int
+	After          *DirectoryPosition
+}
+
+type DirectoryPosition struct {
+	Offset   int
+	Revision string
 }
 
 type DirectoryPage struct {
-	Entries    []FileEntry
-	Revision   string
-	NextOffset int
-	Complete   bool
+	Entries []FileEntry
+	Next    *DirectoryPosition
 	FileListCoverage
 }
 
 type FilePage struct {
-	Complete bool
 	FileListCoverage
 	Entries    []FileEntry
 	NextCursor string
@@ -205,27 +206,27 @@ func (f *Files) listDirectory(ctx context.Context, root, path string, input File
 	}
 	plan := DirectoryListPlan{Path: path, IncludeIgnored: input.IncludeIgnored, Limit: size}
 	if len(anchor) > 0 {
-		if len(anchor) != 2 {
+		if len(anchor) != 2 || anchor[1] == "" {
 			return FilePage{}, ErrPageCursor
 		}
-		plan.Offset, err = strconv.Atoi(anchor[0])
-		if err != nil || plan.Offset < 0 {
+		offset, err := strconv.Atoi(anchor[0])
+		if err != nil || offset <= 0 {
 			return FilePage{}, ErrPageCursor
 		}
-		plan.Revision = anchor[1]
+		plan.After = &DirectoryPosition{Offset: offset, Revision: anchor[1]}
 	}
 	page, err := f.files.ListDirectory(ctx, root, plan)
 	if err != nil {
 		return FilePage{}, err
 	}
 	next := ""
-	if !page.Complete {
-		next, err = pagination.Encode(directoryPageNamespace, filters, []string{strconv.Itoa(page.NextOffset), page.Revision})
+	if page.Next != nil {
+		next, err = pagination.Encode(directoryPageNamespace, filters, []string{strconv.Itoa(page.Next.Offset), page.Next.Revision})
 		if err != nil {
 			return FilePage{}, fmt.Errorf("%w: %w", ErrPageCursor, err)
 		}
 	}
-	return FilePage{Entries: page.Entries, NextCursor: next, Complete: page.Complete, FileListCoverage: page.FileListCoverage}, nil
+	return FilePage{Entries: page.Entries, NextCursor: next, FileListCoverage: page.FileListCoverage}, nil
 }
 
 func (f *Files) List(ctx context.Context, input FileListInput) (FilePage, error) {
@@ -274,7 +275,7 @@ func (f *Files) List(ctx context.Context, input FileListInput) (FilePage, error)
 	if err != nil {
 		return FilePage{}, err
 	}
-	return FilePage{Entries: page, NextCursor: next, Complete: next == "", FileListCoverage: FileListCoverage{ScannedEntries: len(entries)}}, nil
+	return FilePage{Entries: page, NextCursor: next, FileListCoverage: FileListCoverage{ScannedEntries: len(entries)}}, nil
 }
 
 func (f *Files) Read(ctx context.Context, cwd string, input FileReadInput) (FileReadResult, error) {

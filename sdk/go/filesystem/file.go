@@ -30,6 +30,15 @@ func (s FileSizeLimitError) Error() string {
 
 func (s FileSizeLimitError) Unwrap() error { return ErrFileTooLarge }
 
+// FileID identifies the opened filesystem object independently of its pathname.
+func FileID(file *os.File) (string, error) {
+	device, inode, err := fileIdentity(file)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x:%x", device, inode), nil
+}
+
 func OpenFile(path string, maximumBytes int64) (*os.File, os.FileInfo, error) {
 	return open(
 		func() (os.FileInfo, error) { return os.Stat(path) },

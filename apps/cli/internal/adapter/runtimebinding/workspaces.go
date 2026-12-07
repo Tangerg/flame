@@ -137,8 +137,8 @@ func validateFilePage(page *protocol.FileListPage, cursor string) error {
 		return runtimeContractViolation("list workspace files after cursor %q returned a nil page", cursor)
 	}
 	coverage := page.Coverage
-	if page.Complete != (page.NextCursor == "") || coverage.ScannedEntries < len(page.Data) || coverage.ExcludedEntries < 0 || coverage.ExcludedEntries > coverage.ScannedEntries || (page.Complete && coverage.BudgetExhausted) {
-		return runtimeContractViolation("list workspace files returned inconsistent completion or coverage")
+	if coverage.ScannedEntries < len(page.Data) || coverage.ExcludedEntries < 0 || coverage.ExcludedEntries > coverage.ScannedEntries || (page.NextCursor == "" && coverage.BudgetExhausted) {
+		return runtimeContractViolation("list workspace files returned inconsistent coverage")
 	}
 	if len(page.Data) > workspaceFilePageLimit {
 		return runtimeContractViolation("list workspace files returned %d rows for limit %d", len(page.Data), workspaceFilePageLimit)

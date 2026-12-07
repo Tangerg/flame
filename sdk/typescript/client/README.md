@@ -264,8 +264,8 @@ Run `npm run check --workspace @flame/runtime-client` from the root after
 Complete catalogs return `List<T>` with the rows in `data`. Cursor queries
 return a page with an optional continuation and support automatic traversal.
 
-Workspace `listFiles` returns `FileListPage`, including `complete`, `coverage` and
+Workspace `listFiles` returns `FileListPage` with scan coverage and an optional
 `nextCursor`. A non-recursive unfiltered request enumerates only that directory.
-Native enumeration cursors are bound to the root, path, ignore policy and directory
-revision. Consumers continue until `complete`, and offer explicit continuation when
-the inspection budget is exhausted. A page is not a complete workspace catalog.
+Native cursors are bound to the requested root, path and ignore option and to the
+opened directory's identity and revision. Consumers continue while a cursor is
+present and offer explicit continuation when the inspection budget is exhausted.

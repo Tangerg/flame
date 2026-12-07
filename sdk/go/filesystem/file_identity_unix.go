@@ -1,6 +1,6 @@
 //go:build unix
 
-package skillauthoring
+package filesystem
 
 import (
 	"os"

@@ -42,7 +42,15 @@ func (s *Handler) ListWorkspaceFiles(ctx context.Context, in protocol.ListFilesR
 			ModifiedAt: entry.ModifiedAt,
 		})
 	}
-	return &protocol.FileListPage{Data: data, PageContinuation: protocol.PageContinuation{NextCursor: page.NextCursor}, Complete: page.Complete, Coverage: protocol.FileListCoverage{ScannedEntries: page.ScannedEntries, ExcludedEntries: page.ExcludedEntries, BudgetExhausted: page.BudgetExhausted}}, nil
+	return &protocol.FileListPage{
+		Data:             data,
+		PageContinuation: protocol.PageContinuation{NextCursor: page.NextCursor},
+		Coverage: protocol.FileListCoverage{
+			ScannedEntries:  page.ScannedEntries,
+			ExcludedEntries: page.ExcludedEntries,
+			BudgetExhausted: page.BudgetExhausted,
+		},
+	}, nil
 }
 
 func presentFileEntryType(kind workspaceapp.FileEntryKind) (protocol.FileEntryType, bool) {

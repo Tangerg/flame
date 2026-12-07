@@ -58,7 +58,6 @@ export type DirectoryEntry = Readonly<
 export interface WorkspaceDirectory {
   readonly pages?: readonly {
     readonly data: readonly DirectoryEntry[];
-    readonly complete: boolean;
     readonly coverage: Readonly<FileListCoverage>;
   }[];
   readonly isPending: boolean;

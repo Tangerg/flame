@@ -1,14 +1,97 @@
 package bootstrap
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
+
+func TestWorkspaceDirectoryCursorRejectsReplacedDirectory(t *testing.T) {
+	workspace := t.TempDir()
+	selected := filepath.Join(workspace, "selected")
+	replacement := filepath.Join(workspace, "replacement")
+	stamp := time.Unix(1_700_000_000, 0)
+	for _, directory := range []struct {
+		path  string
+		names [3]string
+	}{
+		{selected, [3]string{"a.txt", "b.txt", "c.txt"}},
+		{replacement, [3]string{"d.txt", "e.txt", "f.txt"}},
+	} {
+		if err := os.Mkdir(directory.path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range directory.names {
+			if err := os.WriteFile(filepath.Join(directory.path, name), []byte(name), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.Chtimes(directory.path, stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	firstInfo, err := os.Stat(selected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := testRuntimeConfig(t)
+	cfg.defaultWorkspacePath = workspace
+	r := poMCPOpen(t, cfg)
+	ctx := protocolLifecycleContext(t.Context())
+	request := protocol.ListFilesRequest{
+		Workspace: protocol.WorkspaceRef{Path: workspace}, Path: "selected", IncludeIgnored: true,
+		PageQuery: protocol.PageQuery{Limit: new(1)},
+	}
+	first, err := r.api.ListWorkspaceFiles(ctx, request)
+	if err != nil || first.NextCursor == "" || len(first.Data) != 1 {
+		t.Fatalf("expected a continuation from the original directory, got %+v, %v", first, err)
+	}
+	request.Cursor = first.NextCursor
+	if page, err := r.api.ListWorkspaceFiles(ctx, request); err != nil || len(page.Data) != 1 {
+		t.Fatalf("expected a continuation on the original directory, got %+v, %v", page, err)
+	}
+	if err := os.Rename(selected, filepath.Join(workspace, "previous")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(replacement, selected); err != nil {
+		t.Fatal(err)
+	}
+	secondInfo, err := os.Stat(selected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.SameFile(firstInfo, secondInfo) || !firstInfo.ModTime().Equal(secondInfo.ModTime()) || firstInfo.Size() != secondInfo.Size() {
+		t.Fatal("expected distinct directories with identical modification times and sizes")
+	}
+	if page, err := r.api.ListWorkspaceFiles(ctx, request); !errors.Is(err, protocol.ErrInvalidParams) {
+		t.Fatalf("accepted the original cursor on a different directory: %+v, %v", page, err)
+	}
+	request.Cursor = ""
+	var names []string
+	for range 4 {
+		page, err := r.api.ListWorkspaceFiles(ctx, request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range page.Data {
+			names = append(names, entry.Name)
+		}
+		request.Cursor = page.NextCursor
+		if request.Cursor == "" {
+			break
+		}
+	}
+	slices.Sort(names)
+	if request.Cursor != "" || !slices.Equal(names, []string{"d.txt", "e.txt", "f.txt"}) {
+		t.Fatalf("expected a complete fresh listing of the replacement, got %q", names)
+	}
+}
 
 func TestWorkspaceFileListsUseTheSelectedGitRepository(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)

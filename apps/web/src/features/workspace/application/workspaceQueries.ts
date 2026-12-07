@@ -52,7 +52,6 @@ export interface WorkspaceFileEntry {
 export interface WorkspaceFilePage {
   data: WorkspaceFileEntry[];
   nextCursor?: string;
-  complete: boolean;
   coverage: { scannedEntries: number; excludedEntries: number; budgetExhausted: boolean };
 }
 

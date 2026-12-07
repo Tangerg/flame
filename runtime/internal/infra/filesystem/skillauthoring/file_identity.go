@@ -41,9 +41,9 @@ func documentFileID(root *os.Root, path string) (string, error) {
 }
 
 func closeWithFileID(file *os.File) (string, error) {
-	device, inode, err := fileIdentity(file)
+	id, err := filesystem.FileID(file)
 	if err := errors.Join(err, file.Close()); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("%x:%x", device, inode), nil
+	return id, nil
 }

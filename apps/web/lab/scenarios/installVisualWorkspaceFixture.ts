@@ -302,7 +302,6 @@ function visualDirectoryState(
     return {
       data: [],
       nextCursor: "apps-budget",
-      complete: false,
       coverage: { scannedEntries: 400, excludedEntries: 400, budgetExhausted: true },
     };
   if (directoryState === "paged") return pagedDirectory(request.cursor);
@@ -323,7 +322,6 @@ function pagedDirectory(cursor: string | undefined) {
       return { name, path: `${VISUAL_DIRECTORY_PATH}/${name}`, type: "file" };
     }),
     ...(cursor ? {} : { nextCursor: "apps-next" }),
-    complete: Boolean(cursor),
     coverage: { scannedEntries: count, excludedEntries: 0, budgetExhausted: false },
   };
 }

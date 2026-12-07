@@ -61,8 +61,6 @@ export function registerWorkspaceDataProviders(
       );
       const resources = await workspace(cwd, signal);
       const page = await resources.files.list(query, signal);
-      if (page.complete === Boolean(page.nextCursor))
-        throw new Error("workspace file page has inconsistent coverage");
       return {
         ...page,
         data: page.data.map((entry) => ({

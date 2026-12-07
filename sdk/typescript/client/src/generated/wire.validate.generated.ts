@@ -1422,11 +1422,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     scannedEntries: integer(),
   }, ["budgetExhausted", "excludedEntries", "scannedEntries"]),
   FileListPage: object({
-    complete: flag(),
     coverage: ref(() => CHECKS.FileListCoverage),
     data: array(ref(() => CHECKS.FileEntry)),
     nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["complete", "coverage", "data"]),
+  }, ["coverage", "data"]),
   FileStatus: enumOf(["added", "modified", "deleted", "renamed", "untracked"]),
   ForgetApprovalRuleRequest: object({
     expectedDecision: ref(() => CHECKS.ApprovalRuleDecision),

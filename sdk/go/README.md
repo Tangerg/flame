@@ -36,6 +36,7 @@ directory prefix on macOS. It preserves any unresolved suffix for paths used to
 prepare new files or directories. `filesystem.ResolvePathWithLinkParents` also
 reports the containing directories of the links followed by that resolution,
 so observers can detect a change to an intermediate link.
+`filesystem.FileID` identifies an open filesystem object across lookups.
 
 A macOS sandbox workspace with `RestrictReads` confines repository commands to
 their scratch copy, system tools, and explicitly named read-only toolchain paths.
@@ -151,7 +152,7 @@ and effective port for routing, origins and loopback policy, and
 `httpguard.FrameLimit` bounds each document or server-sent event before a
 decoder allocates.
 
-Workspace directory listing returns `protocol.FileListPage` with explicit completion,
-coverage and cursor fields. This replaces the generic file-entry page. Directories
+Workspace directory listing returns `protocol.FileListPage` with scan coverage and
+an optional continuation cursor. Continue while the cursor is present. Directories
 are enumerated one level at a time; recursive search remains a separate request.
-A changed directory invalidates continuation instead of merging incompatible pages.
+A changed directory invalidates the continuation.

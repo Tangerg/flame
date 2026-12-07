@@ -1,4 +1,4 @@
-package skillauthoring
+package filesystem
 
 import (
 	"os"
