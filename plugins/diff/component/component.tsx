@@ -9,6 +9,7 @@ import {
   useTranslator,
 } from "@flame/component-sdk";
 import {
+  Checkbox,
   type DiffLineRange,
   DiffStat,
   IconButton,
@@ -34,9 +35,11 @@ import {
   type Query,
   type Read,
   type Selection,
+  type ViewedFiles,
   diffWorkspace,
   fileNavigation,
   presentDiff,
+  reviewProgress,
   useDiffRead,
 } from "./diffRead";
 import { type PendingFocus, useDiffFocusRestoration } from "./diffFocus";
@@ -78,9 +81,11 @@ interface DiffBookmark {
 export const WorkspaceDiff = defineComponent((source) => {
   const bookmarks = new Map<string, DiffBookmark>();
   const reviews = new Map<string, readonly ReviewNote[]>();
+  const viewedFiles = new Map<string, ViewedFiles>();
   source.signal.addEventListener("abort", () => {
     bookmarks.clear();
     reviews.clear();
+    viewedFiles.clear();
   }, { once: true });
 
   return function WorkspaceDiffView({ context, locale }) {
@@ -101,6 +106,7 @@ export const WorkspaceDiff = defineComponent((source) => {
         workspace={workspace}
         bookmarks={bookmarks}
         reviews={reviews}
+        viewedFiles={viewedFiles}
         scope={scope}
         sourceSignal={source.signal}
       />
@@ -114,12 +120,14 @@ function DiffPane({
   workspace,
   bookmarks,
   reviews,
+  viewedFiles,
   scope,
   sourceSignal,
 }: PluginComponentProps & {
   workspace: Workspace;
   bookmarks: Map<string, DiffBookmark>;
   reviews: Map<string, readonly ReviewNote[]>;
+  viewedFiles: Map<string, ViewedFiles>;
   scope: string;
   sourceSignal: AbortSignal;
 }) {
@@ -146,6 +154,7 @@ function DiffPane({
   const [filter, setFilter] = useState(bookmark?.filter ?? "");
   const [layout, setLayout] = useState<DiffLayout>(bookmark?.layout ?? "unified");
   const [notes, setNotes] = useState(() => reviews.get(scope) ?? []);
+  const [viewed, setViewed] = useState<ViewedFiles>(() => viewedFiles.get(scope) ?? {});
   const [selection, setSelection] = useState<Selection>(() =>
     bookmark?.selection ??
     (workspace.focusPath
@@ -169,12 +178,13 @@ function DiffPane({
   const reviewLine = useRef<(lines: DiffLineRange) => void>(null);
   const openReview = useCallback((lines: DiffLineRange) => reviewLine.current?.(lines), []);
 
-  const { read, refresh } = useDiffRead({
+  const { read, refresh, observationFailed } = useDiffRead({
     runtime,
     signal: componentSignal,
     track,
     workspace,
     query,
+    visible,
     onAccepted: (manifest) =>
       setSelection((current) =>
         current.view === "file" &&
@@ -240,6 +250,33 @@ function DiffPane({
     />
   ) : null;
   const currentRead = !read.loading && !read.error && accepted?.query === query;
+  const viewedInMode = accepted && viewed[accepted.query.mode];
+  const progress = useMemo(
+    () => context.sessionId && accepted ? reviewProgress(accepted, viewedInMode) : undefined,
+    [accepted, context.sessionId, viewedInMode],
+  );
+  const fileState = file && progress?.states.get(file.path);
+  const viewedAction = accepted && file && fileState && filePatch ? (
+    <Checkbox
+      label={t("review.viewed")}
+      checked={fileState === "viewed"}
+      onCheckedChange={(checked) => {
+        if (sourceSignal.aborted || componentSignal.aborted) return;
+        const entries = new Map(viewedInMode);
+        if (checked) {
+          entries.set(file.path, { baseline: accepted.diff.baseline, patch: filePatch });
+        } else {
+          entries.delete(file.path);
+        }
+        const next = { ...viewed };
+        if (entries.size) next[accepted.query.mode] = entries;
+        else delete next[accepted.query.mode];
+        if (Object.keys(next).length) viewedFiles.set(scope, next);
+        else viewedFiles.delete(scope);
+        setViewed(next);
+      }}
+    />
+  ) : null;
   const canReview = Boolean(context.sessionId && context.composer);
   const review = canReview ? reviewSource(accepted, file) : undefined;
   const reviewAction = canReview && (review || notes.length > 0) ? (
@@ -455,6 +492,7 @@ function DiffPane({
               readable={readableRendering !== undefined}
               layout={layout}
               onLayout={setLayout}
+              viewedAction={viewedAction}
               copyAction={copyAction}
               reviewAction={reviewAction}
               returnsToFiles={returnsToFiles}
@@ -479,6 +517,9 @@ function DiffPane({
         failure={readFailure}
         partial={hasFiles && truncated}
       />
+      {observationFailed && (
+        <Metadata role="status">{t("read.manualRefresh")}</Metadata>
+      )}
       {accepted && (
         <>
           <DiffManifestNotices
@@ -500,6 +541,9 @@ function DiffPane({
             changedReader.accepted === accepted && (
               <Metadata role="status">{t("reader.updated")}</Metadata>
             )}
+          {fileState === "changed" && (
+            <Metadata role="status">{t("review.updated")}</Metadata>
+          )}
           {hasFiles && (
             <div hidden={showingReader}>
               <DiffOverview
@@ -510,6 +554,7 @@ function DiffPane({
                 truncated={truncated}
                 currentPath={selection.path}
                 listRef={list}
+                progress={progress}
                 copyAction={showingReader ? null : copyAction}
                 onSelect={(path) => openFile(path)}
               />

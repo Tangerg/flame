@@ -4,7 +4,7 @@ import type {
   WorkspaceRef,
 } from "@flame/runtime-client/wire";
 import type { DiffLineRange } from "@flame/ui";
-import type { DiffFile, Query, Read } from "./diffRead";
+import { matchesFileVersion, type DiffFile, type Query, type Read } from "./diffRead";
 import { parseVisualDiff } from "./visualDiff";
 
 type Accepted = NonNullable<Read["accepted"]>;
@@ -79,20 +79,14 @@ export function readLineRange(
   }
 }
 
-function sameBaseline(first: DiffBaseline, second: DiffBaseline): boolean {
-  if (first.type === "emptyTree" || second.type === "emptyTree")
-    return first.type === second.type;
-  return first.type === second.type && first.commit === second.commit;
-}
-
 export function matchesReviewSource(
   source: ReviewSource,
   comparison: ReturnType<typeof parseVisualDiff>,
 ): boolean {
-  return (
-    sameBaseline(source.baseline, comparison.diff.baseline) &&
-    comparison.rendered.get(source.file.path)?.source === source.rendered.source
-  );
+  return matchesFileVersion(comparison, source.file.path, {
+    baseline: source.baseline,
+    patch: source.rendered.source,
+  });
 }
 
 export async function staleReviewNotes(

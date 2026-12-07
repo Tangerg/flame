@@ -89,6 +89,15 @@ and marks positions whose snapshots no longer match. The user can attach the
 original feedback after seeing that result. Composer owns the resulting draft
 reference and its eventual delivery.
 
+The file reader's Viewed checkbox records the exact accepted text patch and
+baseline for the captured Session, directory and comparison mode. Opening the
+file alone does not mark it. The overview counts previewable files in its
+accepted snapshot, including rows hidden by the filter. A changed marked file
+returns to the remaining count and shows that it needs another look. Marks
+survive navigation for the admitted component lifetime. While the panel is
+visible, Runtime file-change notices for its workspace trigger a fresh read.
+Refresh also reads changes that have no Runtime notice.
+
 Display-locale changes reformat labels and dates without changing those accepted
 facts, selection, filters or layout. They preserve the original pending read and
 issue no request. Read lifetimes follow the captured Runtime, workspace, signal,

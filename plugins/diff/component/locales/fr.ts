@@ -88,6 +88,11 @@ export const fr: Record<string, string> = {
   "budget.empty":
     "Aucun fichier complet ne tient dans la limite de cette lecture",
   "review.title": "Commentaires de révision",
+  "read.manualRefresh": "Mises à jour automatiques suspendues. Actualisez pour voir les dernières modifications.",
+  "review.viewed": "Vu",
+  "review.again": "À revoir",
+  "review.updated": "Ce fichier a changé depuis que vous l’avez marqué comme vu.",
+  "review.remaining": "{{remaining}} fichiers à voir sur {{total}} fichiers prévisualisables",
   "review.count": "Commentaires de révision ({{count}})",
   "review.comment": "Commentaire",
   "review.chooseLines": "Indiquer les lignes",

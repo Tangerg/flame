@@ -2,12 +2,13 @@ import { parseVisualDiff } from "./visualDiff";
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { type ComponentContext } from "@flame/component-sdk";
-import type { DiffMode } from "@flame/runtime-client/wire";
+import type { DiffBaseline, DiffMode } from "@flame/runtime-client/wire";
 
 export type Query = { mode: DiffMode; path?: string };
 
@@ -24,6 +25,45 @@ export type Selection =
 export type DiffFile = NonNullable<
   Read["accepted"]
 >["diff"]["visual"]["manifest"][number];
+
+export type FileVersion = { baseline: DiffBaseline; patch: string };
+export type ViewedFiles = Partial<
+  Record<DiffMode, ReadonlyMap<string, FileVersion>>
+>;
+
+export function matchesFileVersion(
+  comparison: ReturnType<typeof parseVisualDiff>,
+  path: string,
+  version: FileVersion,
+): boolean {
+  const current = comparison.diff.baseline;
+  const saved = version.baseline;
+  const sameBaseline =
+    current.type === "emptyTree" || saved.type === "emptyTree"
+      ? current.type === saved.type
+      : current.type === saved.type && current.commit === saved.commit;
+  return sameBaseline && comparison.rendered.get(path)?.source === version.patch;
+}
+
+export function reviewProgress(
+  accepted: NonNullable<Read["accepted"]>,
+  viewed: ReadonlyMap<string, FileVersion> | undefined,
+) {
+  const states = new Map<string, "pending" | "viewed" | "changed">();
+  let remaining = 0;
+  for (const file of accepted.diff.visual.manifest) {
+    if (file.binary || !accepted.rendered.has(file.path)) continue;
+    const saved = viewed?.get(file.path);
+    const state = !saved
+      ? "pending"
+      : matchesFileVersion(accepted, file.path, saved)
+        ? "viewed"
+        : "changed";
+    states.set(file.path, state);
+    if (state !== "viewed") remaining += 1;
+  }
+  return { states, remaining };
+}
 
 // Paths are addressed relative to the workspace root the diff reads.
 export function diffWorkspace(captured: ComponentContext["workspace"]) {
@@ -98,6 +138,7 @@ export function useDiffRead({
   track,
   workspace,
   query,
+  visible,
   onAccepted,
   onFailed,
 }: {
@@ -106,10 +147,12 @@ export function useDiffRead({
   track: ComponentContext["track"];
   workspace: ReturnType<typeof diffWorkspace>;
   query: Query;
+  visible: boolean;
   onAccepted(manifest: DiffFile[]): void;
   onFailed(): void;
 }) {
   const [read, setRead] = useState<Read>({ loading: true });
+  const [observationFailed, setObservationFailed] = useState(false);
   const reading = useRef<AbortController>(undefined);
   const callbacks = useRef({ onAccepted, onFailed });
   useLayoutEffect(() => {
@@ -148,5 +191,33 @@ export function useDiffRead({
     void refresh();
     return () => reading.current?.abort();
   }, [refresh]);
-  return { read, refresh };
+  const refreshObserved = useEffectEvent(() => void refresh());
+  useEffect(() => {
+    if (!visible) return;
+    const observer = new AbortController();
+    const signal = AbortSignal.any([componentSignal, observer.signal]);
+    void track(async () => {
+      const { events } = await runtime.runtimeEvents.subscribe(
+        { topics: ["files.changed"] },
+        signal,
+      );
+      if (signal.aborted) return;
+      setObservationFailed(false);
+      refreshObserved();
+      for await (const event of events) {
+        if (signal.aborted) return;
+        if (
+          event.type === "resync" ||
+          (event.type === "files.changed" && event.workspace?.path === workspace.ref.path)
+        ) {
+          refreshObserved();
+        }
+      }
+      if (!signal.aborted) setObservationFailed(true);
+    }).catch(() => {
+      if (!signal.aborted) setObservationFailed(true);
+    });
+    return () => observer.abort();
+  }, [componentSignal, runtime, track, visible, workspace]);
+  return { read, refresh, observationFailed };
 }

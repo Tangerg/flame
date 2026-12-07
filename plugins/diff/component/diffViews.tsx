@@ -34,7 +34,7 @@ import {
   type DiffFileSummary,
   type DiffLineRange,
 } from "@flame/ui";
-import { type DiffFile, type Read } from "./diffRead";
+import { type DiffFile, type Read, type reviewProgress } from "./diffRead";
 
 const COMPARISONS: DiffMode[] = ["worktree", "base"];
 
@@ -116,6 +116,7 @@ export function DiffOverview({
   truncated,
   currentPath,
   listRef,
+  progress,
   copyAction,
   onSelect,
 }: {
@@ -126,6 +127,7 @@ export function DiffOverview({
   truncated: boolean;
   currentPath: string | null;
   listRef: RefObject<HTMLElement | null>;
+  progress: ReturnType<typeof reviewProgress> | undefined;
   copyAction: ReactNode;
   onSelect: (path: string) => void;
 }) {
@@ -138,6 +140,7 @@ export function DiffOverview({
       ? t("files.match", { count: matching.length, total: files.length })
       : undefined;
   const textFiles = files.filter((item) => !item.binary);
+  const reviewTotal = progress?.states.size ?? 0;
   // A total is stated only when every text file reports that count.
   const total = (key: "added" | "removed") =>
     textFiles.every((item) => item[key] !== undefined)
@@ -147,7 +150,20 @@ export function DiffOverview({
     <PanelSection
       title={comparisonTotal}
       description={
-        matchSummary && <span aria-hidden="true">{matchSummary}</span>
+        (matchSummary || reviewTotal > 0) && (
+          <>
+            {matchSummary && <span aria-hidden="true">{matchSummary}</span>}
+            {progress && reviewTotal > 0 && (
+              <span role="status">
+                {matchSummary && " · "}
+                {t("review.remaining", {
+                  remaining: progress.remaining,
+                  total: reviewTotal,
+                })}
+              </span>
+            )}
+          </>
+        )
       }
       actions={
         textFiles.length > 0 ? (
@@ -175,7 +191,16 @@ export function DiffOverview({
       </div>
       <DiffFileList
         ref={listRef}
-        files={matching.map((item) => fileSummary(t, item))}
+        files={matching.map((item) => {
+          const summary = fileSummary(t, item);
+          const viewed = progress?.states.get(item.path);
+          if (viewed !== "viewed" && viewed !== "changed") return summary;
+          const label = t(viewed === "viewed" ? "review.viewed" : "review.again");
+          return {
+            ...summary,
+            status: summary.status ? `${summary.status} · ${label}` : label,
+          };
+        })}
         allPaths={files.map((item) => item.path)}
         rootLabel={t("file.root")}
         label={t("files.region")}
@@ -353,6 +378,7 @@ export function DiffReaderToolbar({
   readable,
   layout,
   onLayout,
+  viewedAction,
   copyAction,
   reviewAction,
   returnsToFiles,
@@ -368,6 +394,7 @@ export function DiffReaderToolbar({
   readable: boolean;
   layout: DiffLayout;
   onLayout(layout: DiffLayout): void;
+  viewedAction: ReactNode;
   copyAction: ReactNode;
   reviewAction: ReactNode;
   returnsToFiles: boolean;
@@ -406,6 +433,7 @@ export function DiffReaderToolbar({
               />
             </>
           )}
+          {viewedAction}
           {copyAction}
           {reviewAction}
         </>
