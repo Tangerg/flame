@@ -27,7 +27,11 @@ import {
 import { type FlameClient } from "@flame/runtime-client";
 import { type PluginInstallation } from "@flame/runtime-client/wire";
 import { type ContributionScope } from "@/extensions/definePlugin";
-import { WORKSPACE_VIEW, WORKSPACE_FILE_RENDERER } from "@/features/workspace/public/views";
+import {
+  WORKSPACE_VIEW,
+  WORKSPACE_FILE_RENDERER,
+  type WorkspaceViewSpec,
+} from "@/features/workspace/public/views";
 import { SESSION_ACTION } from "@/features/navigation/public/sessionActions";
 import { SETTINGS_PANE } from "@/features/settings/public/panes";
 import { settingsGroupForIntent } from "@/features/settings/public/intent";
@@ -41,6 +45,24 @@ import {
 import { contributePaletteTheme } from "@/features/theme/public/appearance";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { packageScopedId } from "@/features/plugins/adapters/packages";
+
+type DockPlacement = NonNullable<WorkspaceViewSpec["dock"]>;
+const workspaceReader = { defaultPlacement: "dock", group: "workspace" } satisfies DockPlacement;
+const runtimeView = { defaultPlacement: "main", group: "runtime" } satisfies DockPlacement;
+
+const materialDockPlacement = new Map<string, DockPlacement>([
+  ["diff", workspaceReader],
+  ["document", workspaceReader],
+  ["diagnostics", runtimeView],
+  ["usage", runtimeView],
+  ["usage-live", runtimeView],
+]);
+
+const installedPanelDockPlacement = new Map<string, DockPlacement>([
+  [tupleKey("flame.file-browser", "files"), workspaceReader],
+  [tupleKey("flame.task-worktrees", "tasks"), workspaceReader],
+  [tupleKey("flame.trajectory", "trajectory"), { defaultPlacement: "dock", group: "session" }],
+]);
 
 export function operationBinding(
   installation: PluginInstallation,
@@ -338,12 +360,10 @@ function contributePlacedComponent(
       title: { text: entry.title },
       localizedTitles: entry.localizedTitles,
       material: entry.material,
-      dock:
-        entry.scope === "workspace" || entry.scope === "session"
-          ? entry.scope
-          : entry.material === "diagnostics" || entry.material === "usage" || entry.material === "usage-live"
-            ? "runtime"
-            : undefined,
+      dock: placement === "workspaceView"
+        ? (entry.material ? materialDockPlacement.get(entry.material) : undefined) ??
+          installedPanelDockPlacement.get(tupleKey(installation.selected.name, entry.id))
+        : undefined,
       projectView: placement === "projectView",
       component: PlacedComponent,
     },

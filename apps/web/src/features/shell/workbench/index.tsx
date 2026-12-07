@@ -52,7 +52,7 @@ export const workbenchChat = definePlugin({
       id: TASK_OVERVIEW_ID,
       title: "taskOverview.title",
       order: 0,
-      dock: "session",
+      dock: { defaultPlacement: "dock", group: "session" },
       component: TaskOverview,
     });
     ctx.contributions.add(COMMAND, {

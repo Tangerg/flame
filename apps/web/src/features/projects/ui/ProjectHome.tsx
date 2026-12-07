@@ -190,11 +190,10 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
                       <DropdownMenu.Item
                         key={view.id}
                         onClick={() =>
-                          workspace.navigation.openViewInDock(
-                            view.id,
-                            toolsTrigger.current ?? undefined,
-                            project.id,
-                          )
+                          workspace.navigation.openView(view.id, {
+                            origin: toolsTrigger.current ?? undefined,
+                            target: project.id,
+                          })
                         }
                       >
                         {labelText(view.title)}

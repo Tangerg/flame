@@ -22,7 +22,7 @@ export interface WorkspaceFileRendererSpec {
   component: ComponentType<WorkspaceFileRendererProps>;
 }
 
-export type ContextDockDestinationScope = "workspace" | "session" | "run" | "runtime";
+export type ContextDockGroupId = "workspace" | "session" | "run" | "runtime";
 
 export interface WorkspaceViewSpec {
   material?: string;
@@ -31,7 +31,10 @@ export interface WorkspaceViewSpec {
   localizedTitles?: Readonly<Record<string, string>>;
   badge?: ComponentType;
   order?: number;
-  dock?: ContextDockDestinationScope;
+  dock?: {
+    defaultPlacement: "dock" | "main";
+    group?: ContextDockGroupId;
+  };
   projectView?: boolean;
   component: ComponentType;
 }

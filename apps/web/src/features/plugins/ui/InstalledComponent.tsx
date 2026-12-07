@@ -250,7 +250,7 @@ function capturedWorkspace(workspace: WorkspaceContext): WorkspaceContext {
 
 type ViewNavigation = Pick<
   WorkspaceAccess["navigation"],
-  "openViewInDock" | "viewHref" | "viewReference" | "subscribeViewTarget"
+  "openView" | "viewHref" | "viewReference" | "subscribeViewTarget"
 >;
 
 // Related views require a currently admitted dependency of the calling component.
@@ -264,7 +264,7 @@ function captureViews(
   return Object.freeze({
     open(componentId: string, target?: string, origin?: HTMLElement) {
       signal.throwIfAborted();
-      navigation.openViewInDock(view(componentId), origin, target);
+      navigation.openView(view(componentId), { origin, target });
     },
     href: (componentId: string, target?: string) => navigation.viewHref(view(componentId), target),
     reference: (componentId: string, target: string) =>
@@ -292,7 +292,7 @@ function captureViews(
           throw new Error("A related view requires a currently admitted plugin dependency.");
         }
         signal.throwIfAborted();
-        navigation.openViewInDock(packageScopedId(installationId, componentId), origin, target);
+        navigation.openView(packageScopedId(installationId, componentId), { origin, target });
       }),
     subscribeTarget(listener: (target: string) => void) {
       signal.throwIfAborted();

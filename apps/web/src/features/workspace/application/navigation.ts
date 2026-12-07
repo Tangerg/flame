@@ -144,7 +144,7 @@ export function openWorkspaceView(
   id: string,
   origin?: HTMLElement,
 ): void {
-  workspaceAccess.navigation.openView(id, origin);
+  workspaceAccess.navigation.openView(id, { origin });
 }
 
 export function openWorkspaceViewInDock(
@@ -152,7 +152,7 @@ export function openWorkspaceViewInDock(
   id: string,
   origin?: HTMLElement,
 ): void {
-  workspaceAccess.navigation.openViewInDock(id, origin);
+  workspaceAccess.navigation.openView(id, { origin, placement: "dock" });
 }
 
 export function closeActiveWorkspaceDockView(workspaceAccess: WorkspaceAccess): boolean {
@@ -210,7 +210,7 @@ export function openWorkspaceSettingsPane(
   origin?: HTMLElement,
 ): void {
   workspaceAccess.navigation.setSettingsPane(pane);
-  workspaceAccess.navigation.openView(WORKSPACE_SETTINGS_VIEW, origin);
+  workspaceAccess.navigation.openView(WORKSPACE_SETTINGS_VIEW, { origin });
 }
 
 export function openWorkspaceViewAtPath(
@@ -220,7 +220,7 @@ export function openWorkspaceViewAtPath(
   origin?: HTMLElement,
 ): void {
   workspace.navigation.focusFile(path);
-  workspace.navigation.openViewInDock(viewId, origin);
+  workspace.navigation.openView(viewId, { origin });
 }
 
 export function openWorkspaceFile(
@@ -257,8 +257,9 @@ export function openWorkspaceClientDiagnostics(
   const views = lookupExtensionPoint(WORKSPACE_VIEW).filter(
     (view) => view.material === "diagnostics",
   );
-  workspaceAccess.navigation.openViewInDock(
-    views.length === 1 ? views[0]!.id : WORKSPACE_DOCK_CATALOG,
-    origin,
-  );
+  if (views.length === 1) {
+    openWorkspaceView(workspaceAccess, views[0]!.id, origin);
+  } else {
+    openWorkspaceViewInDock(workspaceAccess, WORKSPACE_DOCK_CATALOG, origin);
+  }
 }

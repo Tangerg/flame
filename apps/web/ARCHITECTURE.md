@@ -436,6 +436,14 @@ Settings pane. Stores retain tab sets, drafts, per-view state, and continuity.
 Restored continuity can seed navigation; effects do not keep a second writable
 copy of the same current-location value.
 
+Workspace navigation resolves an ordinary open against the admitted view's
+placement. It keeps the placement of an already presented view unless the user
+explicitly moves it. Document readers and workspace inspection open beside an
+owning Session when space permits. Runtime reports and diagnostics open in the
+main pane by default and can also be opened from the Dock. Project tools open
+in the main pane with their captured Project target. The Dock directory groups
+available destinations independently of those defaults.
+
 The Workbench owns the persistent window header above each full-width workspace
 view. It derives identity and navigation from the admitted view specification and
 keeps recovery actions outside the content's scrollport, loading state, and error

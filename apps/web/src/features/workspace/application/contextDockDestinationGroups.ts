@@ -1,18 +1,18 @@
 import { type Label, type MessageKey } from "@/lib/i18n/index";
 import {
-  type ContextDockDestinationScope,
+  type ContextDockGroupId,
   type WorkspaceViewSpec,
 } from "@/features/workspace/public/views";
 interface ContextDockItem {
   viewId: string;
   title: Label;
   searchHint?: MessageKey;
-  scope: ContextDockDestinationScope;
+  group: ContextDockGroupId;
   order?: number;
 }
 
 export interface ContextDockDestinationGroup {
-  id: ContextDockDestinationScope;
+  id: ContextDockGroupId;
   title: Label;
   destinations: ContextDockItem[];
 }
@@ -29,19 +29,19 @@ export function resolveContextDockItems(
 ): ContextDockItem[] {
   const items: ContextDockItem[] = [];
   for (const view of views) {
-    if (view.dock === undefined) continue;
+    if (view.dock?.group === undefined) continue;
     items.push({
       viewId: view.id,
       title: view.title,
       searchHint: view.material ? searchHints.get(view.material) : undefined,
-      scope: view.dock,
+      group: view.dock.group,
       order: view.order,
     });
   }
   return items;
 }
 
-const groupOrder: Array<{ id: ContextDockDestinationScope; title: MessageKey }> = [
+const groupOrder: Array<{ id: ContextDockGroupId; title: MessageKey }> = [
   { id: "workspace", title: "contextDock.group.workspace" },
   { id: "run", title: "contextDock.group.run" },
   { id: "session", title: "contextDock.group.session" },
@@ -55,7 +55,7 @@ export function groupContextDockDestinations(
     .map((group) => ({
       ...group,
       destinations: items
-        .filter((item) => item.scope === group.id)
+        .filter((item) => item.group === group.id)
         .sort(
           (a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER),
         ),

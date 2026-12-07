@@ -102,7 +102,7 @@ export function createBuiltinPlugins(
     createRuntimePlugin(connection),
     createInstalledPluginLoader(installedPlugins),
     createWorkspaceBootstrapPlugin(workspace, runtimeClient),
-    createWorkspaceService(navigation, workspace),
+    createWorkspaceService(workspace),
     createWorkspaceEventsPlugin(agentAccess, runtimeAccess, runtimeClient),
     workspaceKeymap(workspaceAccess),
     defaultTitle,

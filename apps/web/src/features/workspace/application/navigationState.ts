@@ -49,6 +49,12 @@ export type WorkspaceDockPresentation = "dock" | "main" | "when-narrow";
 
 export type WorkspaceChatPresentation = "preserve-dock" | "hide-dock";
 
+export interface WorkspaceViewOpen {
+  origin?: HTMLElement;
+  target?: string;
+  placement?: "main" | "dock";
+}
+
 export interface WorkspaceViewMemory {
   expandedDirs: readonly string[];
   lastFilePath: string | null;
@@ -103,8 +109,7 @@ export interface WorkspaceNavigationPort {
   toggleSidebar(): void;
   closeCompactSidebar(): void;
   selectChat(presentation?: WorkspaceChatPresentation): void;
-  openView(id: string, origin?: HTMLElement): void;
-  openViewInDock(id: string, origin?: HTMLElement, target?: string): void;
+  openView(id: string, options?: WorkspaceViewOpen): void;
   // Calls the listener with each target the view is shown with, the current one first.
   subscribeViewTarget(id: string, listener: (target: string) => void): () => void;
   viewHref(id: string, target?: string): string;

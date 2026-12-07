@@ -195,6 +195,12 @@ retires the captured context. Calls honor its signal and track boundary. A
 component may publish an optional generic material key for a navigation consumer;
 the loader projects it without a business-specific branch.
 
+`context.views.open` and `openRelated` use the Host's ordinary opening rule for
+the installed view. The captured target and origin still carry its item and
+return context. Opening the same material from a command or result uses the
+same default location; the Host can present a document beside an active Session
+or in the main pane when a Dock is unavailable.
+
 Within one workspace, a `workspaceChangesAction` keeps its mounted source
 control across file-focus revisions so the Host can restore focus when the user
 returns from inspection. The action receives a new captured context for each

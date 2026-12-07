@@ -32,7 +32,6 @@ import {
 import { isInstalledViewId, useInstalledViewsPending } from "@/features/plugins/public/views";
 import { registerComposerFocusPresentation } from "@/features/composer/public/focus";
 import {
-  openWorkspaceView,
   toggleWorkspaceDock,
   useActiveWorkspaceViewId,
   useWorkspaceDock,
@@ -304,7 +303,9 @@ export function ChatPanel({ ref }: Props) {
                     groups={catalog}
                     openViewIds={openViewIds}
                     activeViewId={fullPaneViewId}
-                    onSelect={openWorkspaceView.bind(null, workspaceAccess)}
+                    onSelect={(id, origin) =>
+                      workspaceAccess.navigation.openView(id, { origin, placement: "main" })
+                    }
                   />
                 )
               }
