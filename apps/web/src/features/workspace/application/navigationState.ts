@@ -34,6 +34,11 @@ export interface WorkspaceDockTab {
   readonly viewId: string;
 }
 
+export interface DockViewAddress {
+  readonly target: string | null;
+  readonly source: string | null;
+}
+
 type WorkspaceInspectionSource =
   | { readonly kind: "main"; readonly viewId: string }
   | { readonly kind: "dock"; readonly tab: WorkspaceDockTab | null }

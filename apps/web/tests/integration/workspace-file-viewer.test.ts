@@ -84,3 +84,44 @@ it("restores each Session's file viewer and ignores updates for a replaced inten
   expect(fresh?.mode).toBeUndefined();
   expect(fresh?.page).toBeUndefined();
 });
+
+it("keeps a tab's material address within its original Session through reload", () => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key),
+  });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const id = "package:delivery:deliverables";
+  const original = { target: "document-one@revision-one", source: "flame://task/one" };
+  const other = { target: "document-two@revision-two", source: "flame://task/two" };
+  const dock = createContextDockStore();
+  dock.activate("runtime");
+  dock.store.getState().activateSessionScope("first");
+  dock.store.getState().adoptDockLocation(id, original);
+  const tab = dock.store.getState().dockTabs[0];
+  dock.store.getState().adoptDockLocation("files");
+  dock.store.getState().adoptDockLocation(id);
+  expect(dock.store.getState().dockTabs[0]).toBe(tab);
+
+  dock.store.getState().activateSessionScope("second");
+  dock.store.getState().adoptDockLocation(id, other);
+
+  const restored = createContextDockStore();
+  restored.activate("runtime");
+  restored.store.getState().activateSessionScope("first");
+  expect(restored.store.getState().dockAddresses.get(id)).toEqual(original);
+  restored.store.getState().activateSessionScope("second");
+  expect(restored.store.getState().dockAddresses.get(id)).toEqual(other);
+
+  restored.store.getState().closeDockTab(id);
+  restored.store.getState().adoptDockLocation(id);
+  expect(restored.store.getState().dockAddresses.has(id)).toBe(false);
+  restored.activate("different-runtime");
+  restored.store.getState().activateSessionScope("first");
+  expect(restored.store.getState().dockAddresses.has(id)).toBe(false);
+});

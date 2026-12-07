@@ -3,7 +3,7 @@ import { Lifetime, Service, FrameError, defineUnit, sameContract } from "@frame/
 import { parseJSON } from "@frame/sdk/json";
 import { connectRealm, type RealmSession, type RealmTransport, type Use } from "@frame/sdk/browser";
 import { type PlannedUnit } from "@frame/sdk/protocol";
-import { type FlameClient } from "@flame/runtime-client";
+import { isErrorType, type FlameClient } from "@flame/runtime-client";
 import {
   type PluginBrowserSession,
   type PluginClientComponent,
@@ -257,7 +257,16 @@ export class ComponentModules {
                   "this client cannot share installed component modules",
                 );
               const configuration = componentConfiguration(unit.configurationJson);
-              const exports = await modules.evaluate(plan, owner);
+              const exports = await modules.evaluate(plan, owner).catch((error: unknown) => {
+                if (
+                  error instanceof FrameError &&
+                  error.code === "reload_required" &&
+                  this.#phase === "active"
+                ) {
+                  this.#changePhase("reloadRequired");
+                }
+                throw error;
+              });
               const component = exports[configuration.export];
               if (!component || (typeof component !== "function" && typeof component !== "object"))
                 throw new FrameError(
@@ -359,27 +368,36 @@ export class ComponentModules {
     const session = this.#session!;
     const acquire = async (parent?: Use): Promise<ComponentAcquisition> => {
       const operationId = crypto.randomUUID();
-      const use = await this.#bootstrap.run((owner) =>
-        runtime.acquireFrom(
-          (signal) => {
-            if (this.#phase !== "active" || this.#rpc !== rpc)
-              throw new FrameError(
-                "unavailable",
-                "component admission requires the current Host control channel",
+      const use = await this.#bootstrap
+        .run((owner) =>
+          runtime.acquireFrom(
+            (signal) => {
+              if (this.#phase !== "active" || this.#rpc !== rpc)
+                throw new FrameError(
+                  "unavailable",
+                  "component admission requires the current Host control channel",
+                );
+              return rpc.client.plugins.acquireComponent(
+                {
+                  ...request,
+                  operationId,
+                  realm: session.realm,
+                  ...(parent ? { parentUseId: parent.id } : {}),
+                },
+                signal,
               );
-            return rpc.client.plugins.acquireComponent(
-              {
-                ...request,
-                operationId,
-                realm: session.realm,
-                ...(parent ? { parentUseId: parent.id } : {}),
-              },
-              signal,
-            );
-          },
-          AbortSignal.any([owner, scope.lifetime.signal]),
-        ),
-      );
+            },
+            AbortSignal.any([owner, scope.lifetime.signal]),
+          ),
+        )
+        .catch((error: unknown) => {
+          // The Host sees a cancelled setup. Only the browser can observe the retired module.
+          if (this.#phase === "reloadRequired" && isErrorType(error, "plugin_stale"))
+            throw new FrameError("reload_required", "the installed module requires a new document", {
+              cause: error,
+            });
+          throw error;
+        });
       try {
         if (parent) use.lifetime.dependsOn(parent.lifetime);
         const contract = new Service<SourceComponent>(session.componentContract);

@@ -38,16 +38,13 @@ export interface Navigator {
 export function applyPatch(location: AppLocation, patch: LocationPatch): AppLocation {
   const shown = (next: Pick<AppLocation, "view" | "dock">) => next.view ?? next.dock;
   const next = { ...location, ...patch };
+  const changedSession = next.session !== location.session;
   const changedView = shown(next) !== shown(location);
   return {
     ...location,
-    ...(patch.session !== undefined && patch.session !== location.session
-      ? { subagent: null }
-      : {}),
-    ...(changedView ? { target: null } : {}),
-    ...(changedView || next.target !== location.target || next.session !== location.session
-      ? { source: null }
-      : {}),
+    ...(changedSession ? { dock: null, subagent: null } : {}),
+    ...(changedSession || changedView ? { target: null } : {}),
+    ...(changedSession || changedView || next.target !== location.target ? { source: null } : {}),
     ...patch,
   };
 }

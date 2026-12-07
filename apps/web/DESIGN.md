@@ -697,10 +697,13 @@ preserving its query, draft and original command observation. A same-view return
 shortcut does not retain a closed tab. Session and captured-target replacement,
 resource retirement and actual removal retain their cancellation contracts.
 Panel density changes through context without moving or duplicating the tree.
-An unavailable plugin panel keeps its existing tab. Its recovery state follows
-the installed releases applied to the current window. Enabling a disabled
-plugin restores that panel in place. A missing installation, withdrawn panel,
-or failed release offers plugin management or closing that tab.
+A Dock tab recalls its exact material address and any task source when selected
+again. This address belongs to the tab in its Session and Runtime store and is
+discarded when the tab closes. An unavailable plugin panel keeps the tab and
+its address. After re-enabling a plugin, reload the window if Frame reports
+that its previous module has retired. The tab still addresses the original
+material. A missing installation, withdrawn panel, or failed release offers
+plugin management or closing that tab.
 
 The main conversation and retained delegated readers follow the same rule.
 Hidden open trees keep their business subscriptions. A read-only inherited

@@ -16,12 +16,13 @@ import {
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
 import { type ContextDockStore } from "@/features/workspace/adapters/contextDockStore";
-import { type AppLocation, type Navigator } from "@/lib/navigation";
+import { sameLocation, type AppLocation, type Navigator } from "@/lib/navigation";
 import { type AgentSessions } from "@/features/agent/public/services";
 import { type AgentSessionLifecycle } from "@/features/agent/public/session";
 import { refreshWorkspaceFileRead } from "@/features/workspace/application/workspaceQueries";
 import { readTranscriptSource, transcriptSourceAt, transcriptSourceHref } from "@/ui/agent/transcript-source";
 import {
+  type DockViewAddress,
   type WorkspaceNavigationPort,
   type WorkspaceChatPresentation,
   type WorkspaceInspection,
@@ -48,8 +49,31 @@ export function createWorkspaceNavigation(
     if (useCompactDrawer.getState().open !== open) useCompactDrawer.setState({ open });
   }
 
-  const stopDrawerNavigation = navigation.subscribe((next, previous) => {
-    if (next.session !== previous.session || next.view !== previous.view) setCompactSidebarOpen(false);
+  function addressOf({ target, source }: DockViewAddress): DockViewAddress {
+    return { target, source };
+  }
+
+  function dockAddress(id: string | null): DockViewAddress {
+    return (
+      (id !== null ? useContextDockStore.getState().dockAddresses.get(id) : undefined) ?? {
+        target: null,
+        source: null,
+      }
+    );
+  }
+
+  function rememberDockLocation(location: AppLocation): void {
+    const state = useContextDockStore.getState();
+    if (!location.dock || state.activeSessionScopeId !== location.session) return;
+    const visibleAddress = location.view === null || location.view === location.dock;
+    state.adoptDockLocation(location.dock, visibleAddress ? addressOf(location) : undefined);
+  }
+
+  const stopNavigation = navigation.subscribe((next, previous) => {
+    if (next.session !== previous.session || next.view !== previous.view)
+      setCompactSidebarOpen(false);
+    // Session observers can replace the location while this notification is being delivered.
+    if (sameLocation(next, navigation.get())) rememberDockLocation(next);
   });
 
   function bindSessions(
@@ -68,17 +92,15 @@ export function createWorkspaceNavigation(
 
       const state = useContextDockStore.getState();
       const sessionId = activeSessionId || null;
-      const located = navigation.get().dock;
-      // An incoming document link owns its dock selection. Later Session switches recall their own view.
-      if (initialLocation) {
-        initialLocation = false;
-        state.activateSessionScope(sessionId);
-        if (located !== null) state.adoptDockLocation(located);
-        return;
-      }
-      if (state.activeSessionScopeId === sessionId) return;
+      if (!initialLocation && state.activeSessionScopeId === sessionId) return;
+      const location = navigation.get();
       const remembered = state.activateSessionScope(sessionId);
-      if (located !== remembered) navigation.go({ dock: remembered }, { replace: true });
+      // An incoming link supplies its own address. A sidebar Session switch recalls its Dock.
+      if (initialLocation || location.dock !== null) rememberDockLocation(location);
+      else if (location.view === null && remembered !== null) {
+        navigation.go({ dock: remembered, ...dockAddress(remembered) }, { replace: true });
+      }
+      initialLocation = false;
     };
     const unsubscribe = sessions.subscribeLifecycle(present);
     present(sessions.getLifecycleSnapshot());
@@ -120,17 +142,24 @@ export function createWorkspaceNavigation(
   }
 
   function selectChat(presentation: WorkspaceChatPresentation = "preserve-dock"): void {
-    if (presentation === "hide-dock") useContextDockStore.setState({ readingDockViewId: null });
-    navigation.go(presentation === "hide-dock" ? { view: null, dock: null } : { view: null });
+    if (presentation === "hide-dock") {
+      useContextDockStore.setState({ readingDockViewId: null });
+      navigation.go({ view: null, dock: null });
+      return;
+    }
+    const { view, dock } = navigation.get();
+    navigation.go({ view: null, ...(view !== null && view !== dock ? dockAddress(dock) : {}) });
   }
 
   function resumeChatFromMaterial(showDock: boolean): boolean {
-    const { session, view, dock } = navigation.get();
-    const reader = view ?? dock;
-    if (!session || !reader || !lookupExtensionByKey(WORKSPACE_VIEW, reader)?.dock) return false;
+    const location = navigation.get();
+    const reader = location.view ?? location.dock;
+    if (!location.session || !reader || !lookupExtensionByKey(WORKSPACE_VIEW, reader)?.dock)
+      return false;
+    const address = addressOf(location);
     useContextDockStore.setState({ readingDockViewId: null });
-    useContextDockStore.getState().adoptDockLocation(reader);
-    navigation.go({ view: null, dock: showDock ? reader : null });
+    useContextDockStore.getState().adoptDockLocation(reader, address);
+    navigation.go({ view: null, dock: showDock ? reader : null, ...(showDock ? address : {}) });
     return true;
   }
 
@@ -218,7 +247,18 @@ export function createWorkspaceNavigation(
     }
     useContextDockStore.setState({ readingDockViewId: id });
     useContextDockStore.getState().adoptDockLocation(id);
-    navigation.go(arrival === "switch" ? { dock: id } : { view: null, dock: id, ...target });
+    if (arrival === "switch" && navigation.get().view !== null) {
+      navigation.go({ dock: id });
+      return;
+    }
+    const remembered = dockAddress(id);
+    navigation.go({
+      view: null,
+      dock: id,
+      ...remembered,
+      ...(target.target !== undefined && target.target !== remembered.target ? { source: null } : {}),
+      ...target,
+    });
   }
 
   function openView(
@@ -270,7 +310,7 @@ export function createWorkspaceNavigation(
   return {
     bindSessions,
     dispose: () => {
-      stopDrawerNavigation();
+      stopNavigation();
       retireSettingsVisit();
       settingsFocus = undefined;
     },
@@ -407,7 +447,7 @@ export function createWorkspaceNavigation(
         useContextDockStore.getState().dockTabToShow(defaultViewId);
       if (presentation === "main") {
         inspectFrom(target, origin);
-        navigation.go({ view: target });
+        navigation.go({ view: target, ...dockAddress(target) });
       } else showDockView(target, "open", origin);
     },
     closeView: (id) => {

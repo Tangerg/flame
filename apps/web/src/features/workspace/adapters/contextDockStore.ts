@@ -5,6 +5,7 @@ import { rehydrateOrDefault, ScopedPersistence } from "@/lib/persistedStore";
 import { WORKSPACE_DOCK_CATALOG } from "@/features/workspace/application/navigation";
 import {
   type DockTabPosition,
+  type DockViewAddress,
   type WorkspaceDockTab,
   type WorkspaceFileIntent,
   type WorkspaceFileViewer,
@@ -17,6 +18,14 @@ const NON_NEGATIVE_DECIMAL = /^(0|[1-9]\d*)$/;
 
 const persistedDockScopeSchema = z.object({
   dockViewIds: z.array(z.string().refine((id) => id !== WORKSPACE_DOCK_CATALOG)),
+  dockAddresses: z
+    .array(
+      z.tuple([
+        z.string(),
+        z.object({ target: z.string().nullable(), source: z.string().nullable() }),
+      ]),
+    )
+    .optional(),
   lastViewId: z.string().nullable(),
   fileFocus: z.object({ path: z.string(), revision: z.string().regex(NON_NEGATIVE_DECIMAL) }),
   fileViewer: z
@@ -70,6 +79,7 @@ export class WorkspaceFileFocus {
 
 interface ContextDockSessionScope {
   dockTabs: readonly WorkspaceDockTab[];
+  dockAddresses: ReadonlyMap<string, DockViewAddress>;
   lastViewId: string | null;
   fileFocus: WorkspaceFileFocus;
   fileViewer: WorkspaceFileViewer | null;
@@ -85,7 +95,7 @@ interface ContextDockState extends ContextDockSessionScope {
 }
 
 interface ContextDockActions {
-  adoptDockLocation: (id: string) => void;
+  adoptDockLocation: (id: string, address?: DockViewAddress) => void;
   closeDockTab: (id: string) => string | null;
   closeOtherDockTabs: (id: string) => void;
   closeAllDockTabs: () => void;
@@ -109,6 +119,7 @@ function emptySessionScope(): ContextDockSessionScope {
     fileViewer: null,
     expandedToolIds: new Set<string>(),
     dockTabs: [],
+    dockAddresses: new Map(),
     lastViewId: null,
     memory: EMPTY_MEMORY,
   };
@@ -135,6 +146,7 @@ export function createContextDockStore() {
         : null,
       expandedToolIds: new Set(scope.expandedToolIds),
       dockTabs: scope.dockTabs,
+      dockAddresses: scope.dockAddresses,
       lastViewId: scope.lastViewId,
       memory: scope.memory,
     };
@@ -152,6 +164,7 @@ export function createContextDockStore() {
       sessionId,
       {
         dockViewIds: scope.dockTabs.map(({ viewId }) => viewId),
+        dockAddresses: [...scope.dockAddresses],
         lastViewId: scope.lastViewId,
         fileFocus: { path: scope.fileFocus.path, revision: scope.fileFocus.revision.toString() },
         fileViewer: scope.fileViewer
@@ -167,9 +180,11 @@ export function createContextDockStore() {
 
   function restorePersistedScope(scope: PersistedDockScope): ContextDockSessionScope {
     const { fileViewer } = scope;
+    const ids = new Set(scope.dockViewIds);
     return {
       ...emptySessionScope(),
-      dockTabs: [...new Set(scope.dockViewIds)].map((viewId) => ({ viewId })),
+      dockTabs: [...ids].map((viewId) => ({ viewId })),
+      dockAddresses: new Map(scope.dockAddresses?.filter(([id]) => ids.has(id))),
       lastViewId: scope.lastViewId,
       fileFocus: WorkspaceFileFocus.restore(scope.fileFocus.path, BigInt(scope.fileFocus.revision)),
       fileViewer: fileViewer
@@ -184,29 +199,54 @@ export function createContextDockStore() {
       (set, get) => ({
         ...emptyDockState(),
 
-        adoptDockLocation: (id) =>
-          set((state) => ({
-            dockTabs:
-              id === WORKSPACE_DOCK_CATALOG || state.dockTabs.some(({ viewId }) => viewId === id)
-                ? state.dockTabs
-                : [...state.dockTabs, { viewId: id }],
-            lastViewId: id,
-          })),
+        adoptDockLocation: (id, address) =>
+          set((state) => {
+            if (id === WORKSPACE_DOCK_CATALOG) return { lastViewId: id };
+            const dockTabs = state.dockTabs.some(({ viewId }) => viewId === id)
+              ? state.dockTabs
+              : [...state.dockTabs, { viewId: id }];
+            const previous = state.dockAddresses.get(id);
+            if (
+              !address ||
+              (address.target === (previous?.target ?? null) &&
+                address.source === (previous?.source ?? null))
+            ) {
+              return state.dockTabs === dockTabs && state.lastViewId === id
+                ? state
+                : { dockTabs, lastViewId: id };
+            }
+            const dockAddresses = new Map(state.dockAddresses);
+            if (address.target !== null || address.source !== null) dockAddresses.set(id, address);
+            else dockAddresses.delete(id);
+            return { dockTabs, dockAddresses, lastViewId: id };
+          }),
         closeDockTab: (id) => {
-          const { dockTabs, lastViewId } = get();
+          const { dockTabs, dockAddresses, lastViewId } = get();
           const index = dockTabs.findIndex(({ viewId }) => viewId === id);
           if (index < 0) return null;
           const remaining = dockTabs.filter(({ viewId }) => viewId !== id);
           const next = (remaining[index] ?? remaining[index - 1])?.viewId ?? null;
-          set({ dockTabs: remaining, lastViewId: lastViewId === id ? next : lastViewId });
+          const addresses = new Map(dockAddresses);
+          addresses.delete(id);
+          set({
+            dockTabs: remaining,
+            dockAddresses: addresses,
+            lastViewId: lastViewId === id ? next : lastViewId,
+          });
           return next;
         },
         closeOtherDockTabs: (id) =>
           set((state) => {
             const tab = state.dockTabs.find(({ viewId }) => viewId === id);
-            return tab ? { dockTabs: [tab], lastViewId: id } : {};
+            if (!tab) return state;
+            const address = state.dockAddresses.get(id);
+            return {
+              dockTabs: [tab],
+              dockAddresses: address ? new Map([[id, address]]) : new Map(),
+              lastViewId: id,
+            };
           }),
-        closeAllDockTabs: () => set({ dockTabs: [], lastViewId: null }),
+        closeAllDockTabs: () => set({ dockTabs: [], dockAddresses: new Map(), lastViewId: null }),
         reorderDockTab: (id, toIndex) => {
           const state = get();
           const from = state.dockTabs.findIndex(({ viewId }) => viewId === id);
