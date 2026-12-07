@@ -77,9 +77,8 @@ export function ReasoningEffortPill() {
       />
       <DropdownMenu.Content
         ref={popup.popupRef}
-        anchor={popup.anchor}
         finalFocus={popup.finalFocus}
-        side="top"
+        side="bottom"
         align="start"
         sideOffset={8}
       >

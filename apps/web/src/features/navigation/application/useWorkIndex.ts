@@ -24,12 +24,10 @@ export function useWorkIndex(): WorkIndex {
     () => buildWorkIndex({ folders: folders.data, projects: projects.data, sessions }),
     [folders.data, projects.data, sessions],
   );
-  const groups = content?.groups;
+  const { groups } = content;
 
   return {
-    groups,
-    projects: content?.projects,
-    recents: content?.recents,
+    ...content,
     activeSessionId,
     activeCwd,
     isLoading: folders.isPending && groups === undefined,

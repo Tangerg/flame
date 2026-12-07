@@ -53,18 +53,14 @@ export function workGroupHasRunning(group: { sessions: readonly WorkSession[] })
   return group.sessions.some(sessionIsRunning);
 }
 
-// A Session in a Project appears only under that Project, never again under its
-// folder or in recents.
 export interface WorkIndexContent {
   groups: WorkGroup[] | undefined;
   projects: WorkProjectGroup[] | undefined;
   recents: WorkSession[];
+  ungrouped: WorkSession[];
 }
 
-export interface WorkIndex {
-  groups: WorkGroup[] | undefined;
-  projects: WorkProjectGroup[] | undefined;
-  recents: WorkSession[] | undefined;
+export interface WorkIndex extends WorkIndexContent {
   activeSessionId: string;
   activeCwd: string | undefined;
   isLoading: boolean;

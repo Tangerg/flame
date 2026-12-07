@@ -6,10 +6,11 @@ import { Icon } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
 import { useSetSessionProject } from "@/features/agent/public/session";
 import { useProjects } from "@/features/projects/application/projectQueries";
-import { space } from "@flame/ui/tokens.stylex";
+import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 
 const styles = stylex.create({
   list: { display: "grid", gap: space.s0_5 },
+  folder: { margin: 0, overflowWrap: "anywhere", userSelect: "text" },
 });
 
 // The choice settles against the Session revision the row showed; Runtime
@@ -19,7 +20,7 @@ export function MoveToProjectDialog({
   finalFocus,
   onClose,
 }: {
-  session: { id: string; revision: number; projectId?: string };
+  session: { id: string; revision: number; projectId?: string; workspacePath: string };
   finalFocus?: RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
@@ -35,8 +36,8 @@ export function MoveToProjectDialog({
       return;
     }
     setBusy(true);
-    await setProject(session.id, session.revision, projectId);
-    onClose();
+    if (await setProject(session.id, session.revision, projectId)) onClose();
+    else setBusy(false);
   };
   const choices = (projects.data ?? []).filter(
     (project) => !project.archived || project.id === session.projectId,
@@ -46,12 +47,16 @@ export function MoveToProjectDialog({
       open
       size="sm"
       title={t("projects.move.title")}
+      description={t("projects.move.description")}
       initialFocus={current}
       finalFocus={finalFocus}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
     >
+      <p dir="ltr" {...stylex.props(styles.folder, typeStep.uiSm)}>
+        {session.workspacePath}
+      </p>
       <div role="listbox" aria-label={t("projects.move.title")} {...stylex.props(styles.list)}>
         {choices.map((project) => (
           <AgentRow

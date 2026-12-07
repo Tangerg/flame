@@ -399,8 +399,10 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   because the one fact you must be able to read without scrolling is where the next
   command will run.
 - Search sessions, New session, and Tools & plugins sit above the scrolling
-  project, folder, and session index. The footer keeps Settings, notifications,
-  and appearance in reach at the bottom.
+  index. Grouped, Recent, and Pinned are views of the same Sessions. Recent
+  follows Runtime activity across Projects and folders. Pinned reads the
+  existing pin. Switching views preserves the grouped disclosure state. The
+  footer keeps Settings, notifications, and appearance in reach at the bottom.
 - **Single-line session rows**: title, then one trailing mark (pin, running or
   waiting state, or time). A "…" button on hover or focus opens the same actions as
   the context menu; a collapsed project reports how many of its sessions wait.
@@ -409,7 +411,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - An empty Project or Folder section offers its first action in the heading.
   A populated section uses the compact add button above its rows.
 - Each project and folder row keeps its new-session button visible beside the
-  name, with separate targets for starting a session and opening the row.
+  name. A Project's name always opens its home. The chevron in the leading
+  icon slot controls the Session list. Moving a Session to a Project shows
+  the working folder that it keeps.
   A selected session expands its group when it first appears in the index.
   The list's Show more control stays after the recent sessions. The additional
   rows follow it in tab order, and the current session remains visible on collapse.
@@ -673,9 +677,10 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   settings page uses the same names as the picker and shows credential
   information in the provider's form.
   Reasoning effort appears beside the model when it offers at least two levels.
-  Toolbar menus open above the draft and align to their own triggers. Choosing a
-  model or reasoning effort returns to the existing editor selection. An
-  approval choice resumes the draft after Runtime acknowledges the change.
+  Toolbar menus open next to their own trigger, below when space permits
+  and above when needed. Choosing a model or reasoning effort returns to the
+  existing editor selection. An approval choice resumes the draft after
+  Runtime acknowledges the change.
   The approval menu groups tool classes with the same gate and names its
   Runtime-wide scope. Escape returns to the trigger. The add menu keeps action
   names on single rows and explains any unavailable action below the list.

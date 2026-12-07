@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { DataView } from "@/ui/index";
 import { TextButton } from "@/ui/index";
 import { useContentVisible, vocab } from "@flame/ui";
@@ -43,6 +43,7 @@ function ProjectGroupNode({
   const access = useProjectsAccess();
   const startSession = useStartProjectSession();
   const [open, setOpen] = useSessionGroupDisclosure(group.sessions, activeSessionId);
+  const sessionsId = useId();
   return (
     <div {...stylex.props(vocab.column)}>
       <ProjectRow
@@ -50,28 +51,25 @@ function ProjectGroupNode({
         active={shown}
         open={open}
         count={group.sessions.length}
+        sessionsId={sessionsId}
         waiting={workGroupWaitingCount(group)}
         running={workGroupHasRunning(group)}
-        onOpen={() => {
-          // Reopening the Project already on screen folds its Sessions instead.
-          if (shown) setOpen((value) => !value);
-          else {
-            setOpen(true);
-            access.openHome(group.project.id);
-          }
-        }}
+        onOpen={() => access.openHome(group.project.id)}
+        onToggle={() => setOpen((value) => !value)}
         onNewSession={() => startSession(group.project.id)}
         canCreateSession={actions.canCreateSession}
       />
-      {open && group.sessions.length > 0 && (
-        <SessionList
-          sessions={group.sessions}
-          actions={actions}
-          activeSessionId={activeSessionId}
-          indented
-          showTime={false}
-        />
-      )}
+      <div id={sessionsId} hidden={!open}>
+        {open && group.sessions.length > 0 && (
+          <SessionList
+            sessions={group.sessions}
+            actions={actions}
+            activeSessionId={activeSessionId}
+            indented
+            showTime={false}
+          />
+        )}
+      </div>
     </div>
   );
 }

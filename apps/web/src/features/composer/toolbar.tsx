@@ -30,10 +30,7 @@ import { startComposerSlashCommand, useComposerText } from "@/features/composer/
 import { focusComposer } from "@/features/composer/public/focus";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
 import { ReasoningEffortPill } from "@/features/composer/ui/ReasoningEffortPill";
-import {
-  useComposerChoicePopup,
-  useComposerToolbarAnchor,
-} from "@/features/composer/ui/composerToolbarPopup";
+import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
 
 const addMenu = stylex.create({
   line: {
@@ -105,7 +102,6 @@ function AddToMessageMenu() {
   const t = useT();
   const addImageFiles = composerAccess.useAddImageFiles();
   const inputRef = useRef<HTMLInputElement>(null);
-  const { anchor, triggerRef } = useComposerToolbarAnchor();
   const imageNoteId = useId();
   const commandNoteId = useId();
   const { acceptsImages: canAttach } = use(ComposerImageDelivery);
@@ -134,7 +130,6 @@ function AddToMessageMenu() {
         <DropdownMenu.Trigger
           render={
             <IconButton
-              ref={triggerRef}
               icon={iconGlyph("plus")}
               iconSize={16}
               aria-label={t("composer.add")}
@@ -143,8 +138,7 @@ function AddToMessageMenu() {
           }
         />
         <DropdownMenu.Content
-          anchor={anchor}
-          side="top"
+          side="bottom"
           align="start"
           sideOffset={8}
           finalFocus={() => {
@@ -264,9 +258,8 @@ function ApprovalModePill() {
       />
       <DropdownMenu.Content
         ref={popup.popupRef}
-        anchor={popup.anchor}
         finalFocus={popup.finalFocus}
-        side="top"
+        side="bottom"
         align="start"
         sideOffset={8}
         aria-labelledby={titleId}

@@ -116,7 +116,6 @@ export function ModelPicker() {
 
   return (
     <RankedCatalogPicker
-      anchor={popup.anchor}
       popupRef={popup.popupRef}
       onOpenChange={popup.onOpenChange}
       finalFocus={popup.finalFocus}
@@ -220,7 +219,6 @@ export function ModelPicker() {
           label={label}
         />
       }
-      side="top"
       align="start"
     />
   );

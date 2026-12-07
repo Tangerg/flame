@@ -19,7 +19,7 @@ function compareTimeDesc(a: { time: string }, b: { time: string }): number {
   return a.time < b.time ? 1 : -1;
 }
 
-function comparePinnedFirst(a: AgentSessionSummary, b: AgentSessionSummary): number {
+function comparePinnedFirst(a: WorkSession, b: WorkSession): number {
   if (Boolean(a.favorite) !== Boolean(b.favorite)) return a.favorite ? -1 : 1;
   return compareTimeDesc(a, b);
 }
@@ -55,19 +55,18 @@ export function buildWorkIndex({
   folders,
   projects,
   sessions,
-}: BuildWorkIndexInput): WorkIndexContent | undefined {
-  if (!folders && sessions.length === 0) return undefined;
-
-  const byProject = new Map<string, AgentSessionSummary[]>();
-  const byDirectory = new Map<string, AgentSessionSummary[]>();
-  for (const session of sessions) {
+}: BuildWorkIndexInput): WorkIndexContent {
+  const recents = sessions.map(toWorkSession).sort(compareTimeDesc);
+  const byProject = new Map<string, WorkSession[]>();
+  const byDirectory = new Map<string, WorkSession[]>();
+  for (const session of recents) {
     if (session.projectId) {
       const members = byProject.get(session.projectId);
       if (members) members.push(session);
       else byProject.set(session.projectId, [session]);
       continue;
     }
-    const key = session.workspace.path;
+    const key = session.workspacePath;
     const directory = byDirectory.get(key);
     if (directory) directory.push(session);
     else byDirectory.set(key, [session]);
@@ -81,17 +80,17 @@ export function buildWorkIndex({
     return [
       {
         folder: toWorkFolder(folder),
-        sessions: owned.sort(comparePinnedFirst).map(toWorkSession),
+        sessions: owned.sort(comparePinnedFirst),
       },
     ];
   });
 
   const projectGroups: WorkProjectGroup[] | undefined = projects?.map((project) => ({
     project: { id: project.id, name: project.name, archived: project.archived },
-    sessions: (byProject.get(project.id) ?? []).sort(comparePinnedFirst).map(toWorkSession),
+    sessions: (byProject.get(project.id) ?? []).sort(comparePinnedFirst),
   }));
 
-  const recents = [...byDirectory.values()].flat().sort(comparePinnedFirst).map(toWorkSession);
+  const ungrouped = folders ? [...byDirectory.values()].flat().sort(comparePinnedFirst) : [];
 
-  return { groups, projects: projectGroups, recents };
+  return { groups, projects: projectGroups, recents, ungrouped };
 }
