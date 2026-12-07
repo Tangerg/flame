@@ -47,11 +47,11 @@ func NewWorktreeForks(sessions *Coordinator, worktrees *workspace.TaskWorktrees,
 }
 
 func (f *WorktreeForks) Fork(ctx context.Context, spec ForkSpec, approval WorktreeForkApproval, receipt operation.ReplayClaim) error {
-	admission, err := f.sessions.ClaimSessionMutation(ctx, spec.ParentID)
+	releaseSession, err := f.sessions.claimSessionMutation(ctx, spec.ParentID)
 	if err != nil {
 		return err
 	}
-	defer admission.Release()
+	defer releaseSession()
 	basis, err := f.sessions.readForkBasis(ctx, spec.ParentID, spec.FromRunID)
 	if err != nil {
 		return err

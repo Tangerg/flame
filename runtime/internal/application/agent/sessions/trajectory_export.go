@@ -57,11 +57,11 @@ func NewTrajectoryExporter(coordinator *Coordinator, reader trajectoryExportRead
 }
 
 func (e *TrajectoryExporter) Export(ctx context.Context, sessionID identity.SessionID) (TrajectoryExport, error) {
-	admission, err := e.coordinator.ClaimIdleSession(ctx, sessionID)
+	releaseSession, err := e.coordinator.claimIdleSession(ctx, sessionID)
 	if err != nil {
 		return TrajectoryExport{}, err
 	}
-	defer admission.Release()
+	defer releaseSession()
 
 	evidence, err := e.reader.ReadTrajectoryExport(ctx, sessionID)
 	if err != nil {

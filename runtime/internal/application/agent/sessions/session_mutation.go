@@ -18,11 +18,11 @@ func (c *Coordinator) DeleteSession(ctx context.Context, sessionID identity.Sess
 		return err
 	}
 	sessionID = deletion.SessionID()
-	admission, err := c.ClaimSessionMutation(ctx, sessionID)
+	releaseSession, err := c.claimSessionMutation(ctx, sessionID)
 	if err != nil {
 		return err
 	}
-	defer admission.Release()
+	defer releaseSession()
 
 	var pending []runs.Pending
 	return c.goals.WithSessionMutation(
@@ -67,11 +67,11 @@ func (c *Coordinator) RestorePortableSession(ctx context.Context, portable Porta
 		return err
 	}
 	sessionID := snapshot.Session.ID()
-	admission, err := c.ClaimIdleSession(ctx, sessionID)
+	releaseSession, err := c.claimIdleSession(ctx, sessionID)
 	if err != nil {
 		return err
 	}
-	defer admission.Release()
+	defer releaseSession()
 	workspace, release, err := c.bindWorkspace(snapshot.Session.Workspace().Path())
 	if err != nil {
 		return err

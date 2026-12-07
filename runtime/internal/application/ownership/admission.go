@@ -183,7 +183,8 @@ func (g *Gate) acquireSessionLocked(sessionID identity.SessionID, kind sessionCl
 	if g.activeSessionLocked(sessionID) {
 		return nil, false, nil
 	}
-	return g.addClaimLocked(sessionID, kind), true, nil
+	g.claims[sessionID] = kind
+	return g.releaseReservation(func() { delete(g.claims, sessionID) }), true, nil
 }
 
 func (g *Gate) AcquireRun(ctx context.Context, sessionID identity.SessionID, cwd string) (RunAdmission, bool, error) {
@@ -234,15 +235,7 @@ func (g *Gate) BeginMaintenance(runID identity.RunID) (release func(), ok bool) 
 	delete(g.runs, runID)
 	reservation := &maintenanceReservation{run: run}
 	g.maintenance[reservation] = struct{}{}
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			g.mu.Lock()
-			defer g.mu.Unlock()
-			delete(g.maintenance, reservation)
-			g.notifyLocked()
-		})
-	}, true
+	return g.releaseReservation(func() { delete(g.maintenance, reservation) }), true
 }
 
 func (g *Gate) AcquireWorkspaceBinding(cwd string) (release func(), ok bool, err error) {
@@ -301,7 +294,7 @@ func (g *Gate) acquireTreeMutation(cwd string, kind treeMutationKind) (release f
 		}
 	}
 	g.treeMutations[cwd] = kind
-	return g.releaseTreeMutation(cwd), true, nil
+	return g.releaseReservation(func() { delete(g.treeMutations, cwd) }), true, nil
 }
 
 func (g *Gate) ActiveSessions() map[identity.SessionID]bool {
@@ -430,33 +423,18 @@ func (g *Gate) treeReservedLocked(cwd string) (bool, error) {
 	return false, nil
 }
 
-func (g *Gate) addClaimLocked(sessionID identity.SessionID, kind sessionClaimKind) func() {
-	g.claims[sessionID] = kind
-
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			g.mu.Lock()
-			defer g.mu.Unlock()
-			delete(g.claims, sessionID)
-			g.notifyLocked()
-		})
-	}
+// Releasing a reservation wakes startability observers once. A stale release must
+// never remove the next reservation for the same Session or working tree.
+func (g *Gate) releaseReservation(remove func()) func() {
+	return sync.OnceFunc(func() {
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		remove()
+		g.notifyLocked()
+	})
 }
 
 func (g *Gate) notifyLocked() {
 	close(g.changed)
 	g.changed = make(chan struct{})
-}
-
-func (g *Gate) releaseTreeMutation(cwd string) func() {
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			g.mu.Lock()
-			defer g.mu.Unlock()
-			delete(g.treeMutations, cwd)
-			g.notifyLocked()
-		})
-	}
 }

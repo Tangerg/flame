@@ -30,11 +30,11 @@ type RollbackBasis struct {
 }
 
 func (c *Coordinator) RollbackHistory(ctx context.Context, sessionID identity.SessionID, toRunID identity.RunID, basis RollbackBasis, complete operation.Reply[RollbackResult]) error {
-	admission, err := c.ClaimSessionMutation(ctx, sessionID)
+	releaseSession, err := c.claimSessionMutation(ctx, sessionID)
 	if err != nil {
 		return err
 	}
-	defer admission.Release()
+	defer releaseSession()
 	current, err := c.Get(ctx, sessionID)
 	if err != nil {
 		return err

@@ -47,14 +47,14 @@ func (c *Coordinator) RollbackWorkspace(ctx context.Context, spec WorkspaceRollb
 		return err
 	}
 	cwd := current.Workspace().Path()
-	tree, claimed, err := c.ClaimWorkingTreeMutation(cwd)
+	releaseTree, claimed, err := c.admissions.AcquireWorkingTreeMutation(cwd)
 	if err != nil {
 		return err
 	}
 	if !claimed {
 		return fmt.Errorf("%w: working tree %q has a Run in flight", run.ErrSessionBusy, cwd)
 	}
-	defer tree.Release()
+	defer releaseTree()
 
 	boundary, err := c.resolveWorkspaceRollbackBoundary(ctx, spec)
 	if err != nil {

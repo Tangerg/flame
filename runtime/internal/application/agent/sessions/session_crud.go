@@ -155,11 +155,11 @@ func (c *Coordinator) Update(ctx context.Context, id identity.SessionID, patch P
 		}
 	}
 	if patch.changesRunScope() {
-		admission, err := c.ClaimIdleSession(ctx, id)
+		releaseSession, err := c.claimIdleSession(ctx, id)
 		if err != nil {
 			return err
 		}
-		defer admission.Release()
+		defer releaseSession()
 	}
 	current, err := c.Get(ctx, id)
 	if err != nil {

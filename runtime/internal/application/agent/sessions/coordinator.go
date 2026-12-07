@@ -266,11 +266,3 @@ func New(deps Dependencies) (*Coordinator, error) {
 		newItemID:             deps.NewItemID,
 	}, nil
 }
-
-func (c *Coordinator) ClaimWorkingTreeMutation(cwd string) (WorkingTreeAdmission, bool, error) {
-	release, ok, err := c.admissions.AcquireWorkingTreeMutation(cwd)
-	if err != nil || !ok {
-		return WorkingTreeAdmission{}, false, err
-	}
-	return heldWorkingTreeAdmission(release), true, nil
-}
