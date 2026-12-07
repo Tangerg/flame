@@ -196,8 +196,8 @@ those roles rather than drawing their own region boundaries.
 - **Islands** sit beneath their toolbars with `--app-island-gap` of floor and
   `--app-island-radius` on the work surfaces. The fill and the gap define each
   surface in both schemes. The drawer inset forms the gap to the first island.
-  The Settings navigation and detail paint their own fills inside the shared
-  rounded edge so the navigation blends into the window canvas.
+  The Settings navigation blends into the window canvas. The detail pane uses
+  the island radius where it meets the navigation and at the window edge.
   The sidebar and Dock rails take no width and show a short grip in their gap
   on hover, drag or keyboard focus.
 - **Classic** has no islands: the reading plane meets the drawer at one

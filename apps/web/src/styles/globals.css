@@ -799,7 +799,7 @@ body:has([data-slot="notification-toast"])
   background-image: var(--surface-texture, none);
 }
 
-/* The Settings panes paint up to the shared curve. A second fill leaves a rim at the rail. */
+/* The Settings panes supply their own fills, with the window floor behind them. */
 :root[data-layout="islands"] .agent-settings-layer > .agent-workspace-surface {
   background: transparent;
 }

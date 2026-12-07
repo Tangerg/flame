@@ -2,7 +2,6 @@ import { useInstalledPlugins } from "@/features/plugins/context";
 import { pluginContract } from "@flame/runtime-client";
 import { use, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { ArrowUpRight, Settings } from "@flame/icons/react";
 import {
   type PluginClientComponent,
   type PluginDiagnostic,
@@ -28,7 +27,6 @@ import {
   Facts,
   FilterBar,
   FormField,
-  IconButton,
   isImeKey,
   Metadata,
   ModalDialog,
@@ -91,25 +89,16 @@ const styles = stylex.create({
     flex: "0 1 12rem",
     minInlineSize: 0,
   },
-  actions: {
-    display: "grid",
-    gridTemplateColumns: "repeat(3, var(--control-height-md))",
-    gridTemplateAreas: '"open configure more"',
-    alignItems: "center",
-    gap: layout.controlGap,
-  },
-  openView: { gridArea: "open" },
-  configure: { gridArea: "configure" },
-  more: { gridArea: "more" },
 });
+
+type PackageEditDraft =
+  | { type: "configure"; draft: PackageConfigurationEdit }
+  | { type: "tracking"; target: PluginReleaseRef; value: string }
+  | { type: "stage"; target: PluginRequest; value: string };
 
 // The dialog presents the identity captured when the edit opened, so a live
 // catalog replacement cannot relabel a task that still submits the old target.
-type PackageEdit = { name: string; version?: string } & (
-  | { type: "configure"; draft: PackageConfigurationEdit }
-  | { type: "tracking"; target: PluginReleaseRef; value: string }
-  | { type: "stage"; target: PluginRequest; value: string }
-);
+type PackageEdit = PackageEditDraft & { name: string; version?: string };
 
 type TextEdit = Exclude<PackageEdit, { type: "configure" }>;
 
@@ -519,7 +508,7 @@ function PackageRow({
   const [edit, setEdit] = useState<PackageEdit>();
   const configuration = edit?.type === "configure" ? edit : undefined;
   const textEdit = edit?.type !== "configure" ? edit : undefined;
-  const configureTrigger = useRef<HTMLButtonElement>(null);
+  const editTrigger = useRef<HTMLButtonElement>(null);
   const { feedback, reset, run: runFeedback } = useAsyncFeedback(operations.signal);
   const busy = feedback.state === "busy";
   const error = feedback.state === "error" ? feedback.reason : "";
@@ -536,6 +525,11 @@ function PackageRow({
   const { description, inputs, servers, skills } = installation.selected;
   const configurable = inputs.length + servers.length + skills.length > 0;
   const enablementLabel = enabled ? "packages.disable" : "packages.enable";
+  const openEdit = (opener: HTMLButtonElement, next: PackageEditDraft) => {
+    editTrigger.current = opener;
+    reset();
+    setEdit({ ...identity, ...next });
+  };
   const run = (label: string, operation: () => Promise<unknown>) =>
     runFeedback(async () => {
       await operation();
@@ -585,97 +579,69 @@ function PackageRow({
             : undefined
         }
         actions={
-          <div role="group" aria-label={actionsLabel} {...stylex.props(styles.actions)}>
-            {onOpen && (
-              <IconButton
-                icon={ArrowUpRight}
-                title={t("packages.openView")}
-                styles={styles.openView}
-                aria-label={packageActionLabel(t, t("packages.openView"), identity)}
-                onClick={(event) => onOpen(event.currentTarget)}
-              />
-            )}
-            {configurable && (
-              <IconButton
-                ref={configureTrigger}
-                icon={Settings}
-                title={configureLabel}
-                styles={styles.configure}
-                aria-label={packageActionLabel(t, configureLabel, identity)}
-                disabled={busy}
-                onClick={() => {
-                  reset();
-                  setEdit({
-                    type: "configure",
-                    ...identity,
-                    draft: packageConfigurationEdit(installation),
-                  });
-                }}
-              />
-            )}
-            <div {...stylex.props(styles.more)}>
-              <ActionMenu
-                label={packageActionLabel(t, actionsLabel, identity)}
-                disabled={busy}
-                items={[
-                  {
-                    label: t(enablementLabel),
+          <ActionMenu
+            label={packageActionLabel(t, actionsLabel, identity)}
+            disabled={busy}
+            items={[
+              ...(onOpen ? [{ label: t("packages.openView"), onSelect: onOpen }] : []),
+              ...(configurable
+                ? [{
+                    label: configureLabel,
+                    onSelect: (opener: HTMLButtonElement) =>
+                      openEdit(opener, {
+                        type: "configure",
+                        draft: packageConfigurationEdit(installation),
+                      }),
+                  }]
+                : []),
+              {
+                label: t(enablementLabel),
+                onSelect: () =>
+                  void run(t(enablementLabel), () =>
+                    operations.setEnablement({
+                      installationId: installation.id,
+                      enabled: !enabled,
+                    }),
+                  ),
+              },
+              {
+                label: t("packages.stage"),
+                onSelect: (opener) =>
+                  openEdit(opener, {
+                    type: "stage",
+                    target: { installationId: installation.id },
+                    value: installation.source,
+                  }),
+              },
+              ...(staged
+                ? [{
+                    label: t("packages.select"),
                     onSelect: () =>
-                      void run(t(enablementLabel), () =>
-                        operations.setEnablement({
+                      void run(t("packages.select"), () =>
+                        operations.select({
                           installationId: installation.id,
-                          enabled: !enabled,
+                          digest: staged.digest,
                         }),
                       ),
-                  },
-                  {
-                    label: t("packages.stage"),
-                    onSelect: () => {
-                      reset();
-                      setEdit({
-                        type: "stage",
-                        target: { installationId: installation.id },
-                        ...identity,
-                        value: installation.source,
-                      });
-                    },
-                  },
-                  ...(staged
-                    ? [
-                        {
-                          label: t("packages.select"),
-                          onSelect: () =>
-                            void run(t("packages.select"), () =>
-                              operations.select({
-                                installationId: installation.id,
-                                digest: staged.digest,
-                              }),
-                            ),
-                        },
-                      ]
-                    : []),
-                  {
-                    label: t("packages.releaseTracking"),
-                    onSelect: () => {
-                      reset();
-                      setEdit({
-                        type: "tracking",
-                        target: request,
-                        ...identity,
-                        value: followCatalog ?? "",
-                      });
-                    },
-                  },
-                  {
-                    label: t("packages.uninstall"),
-                    tone: "negative",
-                    onSelect: () =>
-                      void run(t("packages.uninstall"), () => operations.uninstall(installation.id)),
-                  },
-                ]}
-              />
-            </div>
-          </div>
+                  }]
+                : []),
+              {
+                label: t("packages.releaseTracking"),
+                onSelect: (opener) =>
+                  openEdit(opener, {
+                    type: "tracking",
+                    target: request,
+                    value: followCatalog ?? "",
+                  }),
+              },
+              {
+                label: t("packages.uninstall"),
+                tone: "negative",
+                onSelect: () =>
+                  void run(t("packages.uninstall"), () => operations.uninstall(installation.id)),
+              },
+            ]}
+          />
         }
       >
         {description && <Metadata>{description}</Metadata>}
@@ -711,7 +677,7 @@ function PackageRow({
         <PackageConfigurationDialog
           edit={configuration?.draft}
           title={configuration ? packageActionLabel(t, configureLabel, configuration) : ""}
-          finalFocus={configureTrigger}
+          finalFocus={editTrigger}
           busy={busy}
           error={configuration ? error : ""}
           onClose={() => setEdit(undefined)}
@@ -732,6 +698,7 @@ function PackageRow({
           textEdit.type === "tracking" ? "packages.releaseTrackingContext" : "packages.stageContext",
         )}
         closeLabel={t("common.close")}
+        finalFocus={editTrigger}
         label={textEdit ? t(EDIT_INPUT[textEdit.type]) : ""}
         value={textEdit?.value ?? ""}
         onChange={(value) => {

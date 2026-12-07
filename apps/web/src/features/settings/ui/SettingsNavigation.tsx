@@ -191,6 +191,7 @@ const styles = stylex.create({
     borderWidth: edge.focusInset,
     borderStyle: "solid",
     borderColor: "transparent",
+    borderRadius: { default: null, ":is([data-layout='islands'] *)": "var(--app-island-radius)" },
     overflowY: "auto",
     overscrollBehavior: "contain",
     scrollPaddingBlock: space.s4,
