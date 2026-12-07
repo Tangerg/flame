@@ -4,12 +4,8 @@ import { TextButton } from "@/ui/index";
 import { Slot } from "@/extensions/host/Slot";
 import { AppToaster } from "@/features/notifications/toaster/index";
 import { useActiveWorkspaceViewId, useWorkspaceDock } from "@/features/workspace/public/navigation";
-import {
-  useDockLayout,
-  useSidebarDrawer,
-  useSidebarLayout,
-} from "@/features/workspace/public/sidebarDrawer";
-import { AgentAppShell } from "@/ui/agent/index";
+import { useDockLayout } from "@/features/workspace/public/sidebarDrawer";
+import { SessionWorkbenchShell } from "@/features/shell/public/SessionWorkbenchShell";
 import { AgentRow } from "@/ui/agent/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
 import { useLocale } from "@/lib/i18n";
@@ -485,18 +481,11 @@ export function VisualWorkspaceFixture({
 }) {
   const [observeLayout, setObserveLayout] = useState(false);
   const settingsOpen = useActiveWorkspaceViewId() === "settings";
-  const sidebar = useSidebarDrawer();
-  const sidebarLayout = useSidebarLayout();
 
   return (
-    <AgentAppShell
+    <SessionWorkbenchShell
       sidebarLabel="Workspace fixture states"
       sidebarResizeLabel="Resize the workspace fixture sidebar"
-      sidebarOpen={!settingsOpen && !sidebar.collapsed}
-      compactSidebar={sidebar.compact}
-      sidebarLayout={sidebarLayout.layout}
-      onLayoutChanged={sidebarLayout.save}
-      onSidebarChange={sidebar.setOpen}
       sidebarExpandLabel="Expand the workspace fixture sidebar"
       sidebarCollapseLabel="Collapse the workspace fixture sidebar"
       sidebar={

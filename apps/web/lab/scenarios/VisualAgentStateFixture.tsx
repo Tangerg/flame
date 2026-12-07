@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { selectCurrentRootAttention } from "@/features/agent/application/view/runTree";
 import { type AgentSessionView } from "@/features/agent/public/sessionView";
-import { useSidebarDrawer, useSidebarLayout } from "@/features/workspace/public/sidebarDrawer";
+import { SessionWorkbenchShell } from "@/features/shell/public/SessionWorkbenchShell";
 import { Slot } from "@/extensions/host/Slot";
-import { AgentAppShell } from "@/ui/agent/index";
 import { AgentRow } from "@/ui/agent/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
 import { type VisualAgentState } from "./agentSessionSnapshots";
@@ -125,18 +124,11 @@ export function VisualAgentStateFixture({
   delivery?: FixtureDelivery;
 }) {
   const attention = selectCurrentRootAttention(view);
-  const drawer = useSidebarDrawer();
-  const { layout, save } = useSidebarLayout();
 
   return (
-    <AgentAppShell
+    <SessionWorkbenchShell
       sidebarLabel="Agent fixture states"
       sidebarResizeLabel="Resize the agent fixture sidebar"
-      sidebarOpen={!drawer.collapsed}
-      compactSidebar={drawer.compact}
-      sidebarLayout={layout}
-      onLayoutChanged={save}
-      onSidebarChange={drawer.setOpen}
       sidebarExpandLabel="Expand the agent fixture sidebar"
       sidebarCollapseLabel="Collapse the agent fixture sidebar"
       sidebar={<StateSidebar state={state} delivery={delivery} />}

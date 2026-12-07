@@ -1,9 +1,9 @@
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
 import { SidebarPanel } from "@/features/sidebar/public/SidebarPanel";
-import { useSidebarDrawer, useSidebarLayout } from "@/features/workspace/public/sidebarDrawer";
+import { useSidebarLayout } from "@/features/workspace/public/sidebarDrawer";
+import { SessionWorkbenchShell } from "@/features/shell/public/SessionWorkbenchShell";
 import { Icon } from "@/ui/index";
-import { AgentAppShell } from "@/ui/agent/index";
 import { AgentContentCard } from "@/ui/agent/index";
 import { AgentStatusPill } from "@/ui/agent/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
@@ -32,19 +32,13 @@ const STATE_COPY: Record<VisualWorkIndexState, { title: string; body: string }> 
 
 export function VisualShellFixture({ state }: { state: VisualWorkIndexState }) {
   const t = useT();
-  const drawer = useSidebarDrawer();
-  const { layout, save } = useSidebarLayout();
+  const { layout } = useSidebarLayout();
   const copy = STATE_COPY[state];
 
   return (
-    <AgentAppShell
+    <SessionWorkbenchShell
       sidebarLabel={t("shell.region.workIndex")}
       sidebarResizeLabel={t("sidebar.action.resize")}
-      sidebarOpen={!drawer.collapsed}
-      compactSidebar={drawer.compact}
-      sidebarLayout={layout}
-      onLayoutChanged={save}
-      onSidebarChange={drawer.setOpen}
       sidebarExpandLabel={t("sidebar.action.expand")}
       sidebarCollapseLabel={t("sidebar.action.collapse")}
       sidebar={<SidebarPanel />}
