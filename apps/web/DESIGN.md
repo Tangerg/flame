@@ -965,10 +965,10 @@ and returns to the bell.
 ### Reasoning block — one quiet activity line
 
 Reasoning uses the same activity line for a live reply and its history.
-`Thinking` can show a one-line glimpse while the model is working. A finished
-block reads `Thought`, and an unfinished block reads `Interrupted`. Opening the
-row reveals quoted Markdown in a bounded reader. The prompt, its activity and
-the final answer sit closer together within the same Run.
+`Thinking` signals live activity. A finished block reads `Thought`, and an
+unfinished block reads `Interrupted`. Opening the row reveals the live or
+recorded Markdown in a bounded reader. The prompt, its activity and the final
+answer sit closer together within the same Run.
 
 ### Answer sources, receipts and waiting input
 

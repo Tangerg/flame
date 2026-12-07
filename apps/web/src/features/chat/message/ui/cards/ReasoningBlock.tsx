@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { type BlockStatus } from "@/features/agent/public/contentBlock";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { MarkdownMessage } from "@/features/chat/message/ui/markdown/MarkdownMessage";
 import { Loader } from "@/ui/index";
 import { ReadingList } from "@flame/ui";
@@ -8,28 +8,8 @@ import { AgentActivityDisclosure } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles as ms } from "@/features/chat/message/ui/messageStyles";
-const GLIMPSE_LEAD = "16px";
-
-function currentThought(text: string): string | undefined {
-  const lines = text.split("\n");
-  for (let index = lines.length - 1; index >= 0; index -= 1) {
-    const line = lines[index]?.trim();
-    if (line) return line;
-  }
-  return undefined;
-}
 
 const rb = stylex.create({
-  glimpse: {
-    display: "flex",
-    minWidth: 0,
-    flex: 1,
-    overflow: "hidden",
-    maskImage: `linear-gradient(to right, transparent 0, #000 var(--glimpse-lead, 0px))`,
-    WebkitMaskImage: `linear-gradient(to right, transparent 0, #000 var(--glimpse-lead, 0px))`,
-  },
-  glimpseTail: { justifyContent: "flex-end" },
-  glimpseLine: { flexShrink: 0, whiteSpace: "nowrap" },
   aside: {
     display: "flex",
     minHeight: 0,
@@ -56,44 +36,12 @@ export function ReasoningBlock({ text, status }: Props) {
       ? t("reasoning.interrupted")
       : t("reasoning.thought");
 
-  const glimpse = streaming && !isOpen ? currentThought(text) : undefined;
-
-  const glimpseBoxRef = useRef<HTMLSpanElement>(null);
-  const glimpseLineRef = useRef<HTMLSpanElement>(null);
-  const [glimpseClipped, setGlimpseClipped] = useState(false);
-  useEffect(() => {
-    const box = glimpseBoxRef.current;
-    const line = glimpseLineRef.current;
-    if (!box || !line) return;
-    const read = () => setGlimpseClipped(line.offsetWidth > box.clientWidth);
-    read();
-    const ro = new ResizeObserver(read);
-    ro.observe(box);
-    ro.observe(line);
-    return () => ro.disconnect();
-  }, [glimpse]);
-
   return (
     <AgentActivityDisclosure
       icon="brain"
       shell="line"
       ink="dim"
       label={streaming ? <Loader text={label} /> : label}
-      preview={
-        glimpse && (
-          <span
-            ref={glimpseBoxRef}
-            data-slot="reasoning-glimpse"
-            data-clipped={glimpseClipped ? "" : undefined}
-            style={{ "--glimpse-lead": glimpseClipped ? GLIMPSE_LEAD : "0px" } as CSSProperties}
-            {...stylex.props(rb.glimpse, glimpseClipped && rb.glimpseTail)}
-          >
-            <span ref={glimpseLineRef} {...stylex.props(rb.glimpseLine)}>
-              {glimpse}
-            </span>
-          </span>
-        )
-      }
       open={isOpen}
       onOpenChange={setOpen}
       contentClassName={stylex.props(rb.aside).className}
