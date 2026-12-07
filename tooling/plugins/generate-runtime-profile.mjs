@@ -11,9 +11,7 @@ assert.match(
   profile.profile,
   /^io\.github\.tangerg\.flame\/[a-z-]+@[1-9][0-9]*$/,
 );
-assert.ok(
-  Array.isArray(profile.modules) && Array.isArray(profile.packageExports),
-);
+assert.ok(Array.isArray(profile.modules));
 assert.ok(
   Array.isArray(profile.browserTargets) && profile.browserTargets.length > 0,
 );
@@ -27,32 +25,8 @@ assert.match(profile.componentExport, /^[A-Za-z_$][A-Za-z0-9_$]*$/);
 assert.match(profile.moduleGraph.filename, /^[a-z][a-z0-9.-]*\.json$/);
 assert.ok(Number.isSafeInteger(profile.moduleGraph.schemaVersion));
 assert.ok(profile.moduleGraph.schemaVersion > 0);
-const modules = new Set(profile.modules);
-assert.equal(modules.size, profile.modules.length);
-for (const name of profile.packageExports) {
-  assert.equal(
-    name,
-    "@flame/ui",
-    "the named package must have an explicit canonical source",
-  );
-  const owner = JSON.parse(
-    await readFile(
-      new URL("../../packages/ui/package.json", import.meta.url),
-      "utf8",
-    ),
-  );
-  assert.equal(owner.name, name);
-  for (const key of Object.keys(owner.exports)) {
-    assert.ok(key === "." || key.startsWith("./"));
-    assert.ok(
-      !key.includes("*"),
-      "native host exports must name concrete modules",
-    );
-    if (key.endsWith(".css")) continue;
-    modules.add(key === "." ? name : name + key.slice(1));
-  }
-}
-const specifiers = [...modules].sort();
+assert.equal(new Set(profile.modules).size, profile.modules.length);
+const specifiers = [...profile.modules].sort();
 const value = {
   profile: profile.profile,
   browserTargets: profile.browserTargets,

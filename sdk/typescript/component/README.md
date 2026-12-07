@@ -441,9 +441,10 @@ the declared `output` path to a `.js` module and `compiler: rolldown` from the
 author toolchain's locked dependency graph. Pass `expectedExports` to check the
 declared exports before publishing the module and its graph. `check: true` compares
 both generated files with the current build.
-The authored `runtime-profile.json` owns the shared module profile, browser targets,
-component export name, and module graph filename/version. Its generated TS, JSON and Go projections
-are rebuilt together by `make generate`.
+The authored `runtime-profile.json` names the exact modules shared by the host
+and installed components. It also owns the browser targets, component export name
+and module graph filename and version. The generated TypeScript, JSON and Go
+projections are rebuilt together by `make generate`.
 
 Components can import `validateWire` from the shared
 `@flame/runtime-client/validation` entry. Their input checks then use the same
@@ -464,9 +465,10 @@ or creating a runtime module request. Invalid UTF-8 is rejected. This lets an
 installed component include a self-contained worker script within its approved
 bytes. Frame verifies the captured entry
 bytes against the approved digest before evaluating them. `HOST_MODULES` names shared React,
-React DOM, JSX runtimes, SDK, Runtime-client, Frame exact JSON and UI modules and
-subpaths. Pure formatting imports outside that list, such as `@flame/ui/workspace-labels`,
-are bundled with the component. The workbench derives its import map from
+React DOM, JSX runtimes, SDK, Runtime-client, Frame exact JSON and the selected UI
+entry points. Pure formatting imports such as `@flame/ui/workspace-labels` and
+`@flame/ui/provider-labels` are bundled with the component. Package exports can
+grow independently of the shared host contract. The workbench derives its import map from
 that same declaration and deduplicates the Runtime-client package. Both
 `@flame/runtime-client` and `@frame/sdk/json` therefore use the actual
 Host's error constructors and exact-number codec. Source-only tests cannot prove
