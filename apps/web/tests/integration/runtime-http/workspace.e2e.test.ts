@@ -792,8 +792,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
 
   it("reads and watches a primary checkout with a separate Git directory", async () => {
     const root = join(fixture.root, "workspace-separate-checkout");
+    const nested = join(root, "nested");
     const metadata = join(fixture.root, "workspace-separate-metadata");
-    await mkdir(root);
+    await mkdir(nested, { recursive: true });
     const git = workspaceGit(root);
     await git("init", "--quiet", "--template=", "--initial-branch=main", "--separate-git-dir", metadata);
     await git("commit", "--quiet", "--allow-empty", "-m", "initial commit");
@@ -804,15 +805,22 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     });
 
     const watchId = "git-separate-metadata";
+    const nestedWatchId = "git-separate-nested";
     const { events } = await watchRuntimeEvents(fixture.client, {
       topics: ["files.changed"],
-      watches: [{ watchId, workspace: { path: root } }],
+      watches: [
+        { watchId, workspace: { path: root } },
+        { watchId: nestedWatchId, workspace: { path: nested } },
+      ],
     });
     await git("commit", "--quiet", "--allow-empty", "-m", "advance the separate Git directory");
     const head = (await git("rev-parse", "HEAD")).stdout.trim();
-    await observeRuntimeEvent(events, "advance in the separate Git directory", (event) =>
-      event.type === "resync" && event.watchIds?.includes(watchId) ? event : undefined,
-    );
+    const pending = new Set([watchId, nestedWatchId]);
+    await observeRuntimeEvent(events, "advance for both views of the separate Git directory", (event) => {
+      if (event.type !== "resync") return;
+      for (const id of event.watchIds ?? []) pending.delete(id);
+      return pending.size === 0 ? event : undefined;
+    });
     await expect(workspace.diff.get()).resolves.toMatchObject({ baseline: { commit: head } });
   }, 30_000);
 

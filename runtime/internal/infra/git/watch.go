@@ -60,6 +60,7 @@ func (g Workspace) WatchChanges(lifetime context.Context, roots []string, notify
 type watchedWorkspace struct {
 	root     string
 	observed comparisonObservation
+	pending  bool
 }
 
 func (g Workspace) watchedWorkspaces(lifetime context.Context, roots []string) ([]watchedWorkspace, error) {
@@ -115,7 +116,7 @@ func (g *gitWatch) run() {
 				g.fail(errors.New("git observation channel closed"))
 				return
 			}
-			if g.observesPath(event.Name) {
+			if g.invalidatePath(event.Name) {
 				debounce.arm()
 			}
 		case err, ok := <-g.fsw.Errors:
@@ -125,9 +126,12 @@ func (g *gitWatch) run() {
 			}
 			slog.ErrorContext(g.lifetime, "workspace: git watcher notification failed", telemetry.Error(err))
 			// An overflow can lose the event that would have armed a resync.
+			for i := range g.workspaces {
+				g.workspaces[i].pending = true
+			}
 			debounce.arm()
-		case <-debounce.timer.C:
-			debounce.armed = false
+		case <-debounce.due:
+			debounce.due = nil
 			if !g.readState(debounce) {
 				return
 			}
@@ -135,17 +139,20 @@ func (g *gitWatch) run() {
 	}
 }
 
-func (g *gitWatch) observesPath(path string) bool {
+func (g *gitWatch) invalidatePath(path string) bool {
 	parent := filepath.Dir(path)
 	marker := filepath.Base(path) == MetadataDirectory
-	for _, workspace := range g.workspaces {
+	var affected bool
+	for i := range g.workspaces {
+		workspace := &g.workspaces[i]
 		directories := workspace.observed.directories
 		if directories[path] != 0 || directories[parent] == watchDirectoryContents ||
 			marker && directories[parent] == watchGitMarker {
-			return true
+			workspace.pending = true
+			affected = true
 		}
 	}
-	return false
+	return affected
 }
 
 func (g *gitWatch) readState(debounce *gitWatchDebouncer) bool {
@@ -175,7 +182,7 @@ const gitWatchMaxFailures = 5
 
 type gitWatchDebouncer struct {
 	timer    *time.Timer
-	armed    bool
+	due      <-chan time.Time
 	failures int
 }
 
@@ -186,9 +193,9 @@ func newGitWatchDebouncer() *gitWatchDebouncer {
 }
 
 func (d *gitWatchDebouncer) arm() {
-	if !d.armed {
+	if d.due == nil {
 		d.timer.Reset(gitWatchDebounce)
-		d.armed = true
+		d.due = d.timer.C
 	}
 }
 
@@ -198,7 +205,7 @@ func (d *gitWatchDebouncer) retry() bool {
 		return false
 	}
 	d.timer.Reset(gitWatchDebounce << d.failures)
-	d.armed = true
+	d.due = d.timer.C
 	return true
 }
 
@@ -209,7 +216,11 @@ func (g *gitWatch) reconcileDirectories() (bool, error) {
 			directories[directory] = struct{}{}
 		}
 	}
-	return fileobservation.ReplacePaths(g.fsw, directories)
+	added, err := fileobservation.ReplacePaths(g.fsw, directories)
+	for _, path := range added {
+		g.invalidatePath(path)
+	}
+	return len(added) > 0, err
 }
 
 // Comparing staged entries keeps a diff read that rewrites .git/index from
@@ -219,6 +230,9 @@ func (g *gitWatch) refreshWorkspaces() ([]string, error) {
 	var failures []error
 	for index := range g.workspaces {
 		workspace := &g.workspaces[index]
+		if !workspace.pending {
+			continue
+		}
 		next, err := g.backend.observeComparison(g.lifetime, workspace.root)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("read git state for %q: %w", workspace.root, err))
@@ -228,6 +242,7 @@ func (g *gitWatch) refreshWorkspaces() ([]string, error) {
 			changed = append(changed, workspace.root)
 		}
 		workspace.observed = next
+		workspace.pending = false
 	}
 	return changed, errors.Join(failures...)
 }

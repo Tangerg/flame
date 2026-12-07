@@ -122,17 +122,17 @@ func (o *observerLifecycle) replacePaths(next map[string]struct{}) (bool, error)
 	if err != nil {
 		return false, fmt.Errorf("%s: %w", o.label, err)
 	}
-	return added, nil
+	return len(added) > 0, nil
 }
 
-func ReplacePaths(registry pathRegistry, next map[string]struct{}) (bool, error) {
+func ReplacePaths(registry pathRegistry, next map[string]struct{}) ([]string, error) {
 	// The backend removes watches when directories disappear. Its current
 	// registration set must drive reconciliation so recreated paths are watched.
 	watched := make(map[string]struct{})
 	for _, directory := range registry.WatchList() {
 		watched[directory] = struct{}{}
 	}
-	added := false
+	var added []string
 	for directory := range next {
 		if _, present := watched[directory]; present {
 			continue
@@ -140,7 +140,7 @@ func ReplacePaths(registry pathRegistry, next map[string]struct{}) (bool, error)
 		if err := registry.Add(directory); err != nil {
 			return added, fmt.Errorf("watch path %q: %w", directory, err)
 		}
-		added = true
+		added = append(added, directory)
 	}
 	for directory := range watched {
 		if _, keep := next[directory]; keep {

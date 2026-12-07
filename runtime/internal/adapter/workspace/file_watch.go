@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
-	"slices"
 	"strconv"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
@@ -32,7 +31,7 @@ func (w FileWatcher) Watch(scopes []workspaceapp.WatchScope, notify func(workspa
 	rootScopes := make(map[string][]workspaceapp.ObservationChange)
 	roots := make([]string, 0, len(scopes))
 	for _, scope := range scopes {
-		if !slices.Contains(roots, scope.Root) {
+		if _, observed := rootScopes[scope.Root]; !observed {
 			roots = append(roots, scope.Root)
 		}
 		rootScopes[scope.Root] = append(rootScopes[scope.Root], workspaceapp.ObservationChange{Key: scope.Key, Root: scope.Root})
