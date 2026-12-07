@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { SHORTCUT, type CommandSpec, type ShortcutSpec } from "@/features/command/public/commands";
 import { useEffectiveCommands } from "@/features/command/public/shortcutOverrides";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
-import { normalizeHotkey } from "@tanstack/hotkeys";
 function commandShortcuts(commands: readonly CommandSpec[]): ShortcutSpec[] {
   return commands.flatMap((command) =>
     command.combo === undefined
@@ -21,19 +20,8 @@ function commandShortcuts(commands: readonly CommandSpec[]): ShortcutSpec[] {
   );
 }
 
-function keymapOf(
-  commands: readonly CommandSpec[],
-  shortcuts: readonly ShortcutSpec[],
-): ShortcutSpec[] {
-  const bound = new Map<string, ShortcutSpec>();
-  for (const spec of [...commandShortcuts(commands), ...shortcuts]) {
-    bound.set(normalizeHotkey(spec.key), { ...spec, key: normalizeHotkey(spec.key) });
-  }
-  return [...bound.values()];
-}
-
 export function useKeymap(): ShortcutSpec[] {
   const commands = useEffectiveCommands();
   const shortcuts = useExtensionPoint(SHORTCUT);
-  return useMemo(() => keymapOf(commands, shortcuts), [commands, shortcuts]);
+  return useMemo(() => [...commandShortcuts(commands), ...shortcuts], [commands, shortcuts]);
 }

@@ -906,6 +906,8 @@ their content fits. A wider control wraps inside the row and stays aligned with
 the trailing edge.
 Keep each chord on one line and use add or edit controls for editable shortcuts.
 Match shortcut filters against action labels, printed keycaps, and typed key names.
+Show a shortcut with its active command. If an edit or reset would take an
+assigned shortcut, name its current command and ask before moving it.
 A focused invalid field in a reader reveals its inline error when both fit.
 A routine editor starts on its field. A destructive confirmation starts on Cancel and
 identifies the exact object affected. Use the Button hierarchy that matches the

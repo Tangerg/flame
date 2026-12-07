@@ -24,12 +24,14 @@ import { useT, labelText, type MessageKey } from "@/lib/i18n/index";
 import {
   MODIFIER_ALIASES,
   normalizeHotkey,
-  areHotkeysEqual,
   formatForDisplay,
 } from "@tanstack/hotkeys";
 import { useHotkeyRecorder } from "@tanstack/react-hotkeys";
 import { SHORTCUT } from "@/features/command/public/commands";
 import {
+  type ShortcutConflict,
+  type ShortcutEdit,
+  type ShortcutReplacement,
   useEffectiveCommands,
   useShortcutOverrides,
 } from "@/features/command/public/shortcutOverrides";
@@ -69,9 +71,9 @@ interface Row {
   overridden: boolean;
 }
 
-type Recording =
-  | { commandId: string; conflict: null }
-  | { commandId: string; conflict: { combo: string; with: Row } };
+type Editing =
+  | { commandId: string; kind: "recording" }
+  | { commandId: string; kind: "conflict"; edit: ShortcutEdit; conflict: ShortcutConflict };
 
 function Keys({ combo, id }: { combo: string; id?: string }) {
   const normalized = normalizeHotkey(combo);
@@ -107,65 +109,64 @@ function shortcutSearchText(value: string) {
   return prefix + (modifierNames.get(key) ?? key);
 }
 
-function conflictingShortcut(rows: readonly Row[], commandId: string, combo: string) {
-  const candidate = normalizeHotkey(combo);
-  return rows.find(
-    (other) =>
-      other.id !== commandId &&
-      other.combo !== undefined &&
-      areHotkeysEqual(normalizeHotkey(other.combo), candidate),
-  );
-}
-
 function ShortcutRow({
   row,
-  rows,
-  recording,
-  onRecordingChange,
+  editing,
+  onEditingChange,
   onReturnFocus,
 }: {
   row: Row;
-  rows: readonly Row[];
-  recording: Recording | null;
-  onRecordingChange(recording: Recording | null): void;
+  editing: Editing | null;
+  onEditingChange(editing: Editing | null): void;
   onReturnFocus(trigger: RefObject<HTMLButtonElement | null>): void;
 }) {
   const t = useT();
   const change = useRef<HTMLButtonElement>(null);
+  const restore = useRef<HTMLButtonElement>(null);
   const recordingInput = useRef<HTMLInputElement>(null);
   const statusId = useId();
   const keysId = useId();
-  const { rebind, reset } = useShortcutOverrides.getState();
-  const mine = recording?.commandId === row.id ? recording : null;
-  const conflict = mine?.conflict;
+  const { editShortcut } = useShortcutOverrides.getState();
+  const mine = editing?.commandId === row.id ? editing : null;
+  const review = mine?.kind === "conflict" ? mine : undefined;
+  const conflict = review?.conflict;
+  const owner = conflict?.owner;
   const displayedCombo = conflict?.combo ?? row.combo;
-  const locked = recording !== null && mine === null;
+  const locked = editing !== null && mine === null;
 
   function beginRecording() {
     recordingInput.current?.focus();
-    onRecordingChange({ commandId: row.id, conflict: null });
+    onEditingChange({ commandId: row.id, kind: "recording" });
   }
 
-  function closeRecorder(apply?: () => void) {
-    onReturnFocus(change);
-    apply?.();
-    onRecordingChange(null);
+  function endEditing(trigger = change) {
+    onReturnFocus(trigger);
+    onEditingChange(null);
+  }
+
+  function cancelEditing() {
+    endEditing(review?.edit.kind === "restore" ? restore : change);
+  }
+
+  function applyEdit(edit: ShortcutEdit, replacement?: ShortcutReplacement) {
+    const conflict = editShortcut(row.id, edit, replacement);
+    if (conflict) {
+      onEditingChange({ commandId: row.id, kind: "conflict", edit, conflict });
+    } else {
+      endEditing();
+    }
   }
 
   const recorder = useHotkeyRecorder({
     recordBy: "auto",
     ignoreInputs: false,
-    onRecord: (combo) => {
-      const holder = conflictingShortcut(rows, row.id, combo);
-      if (holder) onRecordingChange({ commandId: row.id, conflict: { combo, with: holder } });
-      else closeRecorder(() => rebind(row.id, combo));
-    },
-    onCancel: () => closeRecorder(),
-    onClear: () => closeRecorder(() => rebind(row.id, null)),
+    onRecord: (combo) => applyEdit({ kind: "assign", combo }),
+    onCancel: cancelEditing,
+    onClear: () => applyEdit({ kind: "assign", combo: null }),
   });
   const { startRecording, stopRecording } = recorder;
   // Capture ends before reviewing a conflict so Tab and button activation reach its actions.
-  const active = mine !== null && !conflict;
+  const active = mine?.kind === "recording";
   useEffect(() => {
     if (active) startRecording();
     return stopRecording;
@@ -177,7 +178,9 @@ function ShortcutRow({
       sub={
         conflict ? (
           <span role="alert" id={statusId} {...stylex.props(sc.warn)}>
-            {t("shortcuts.conflict", { action: conflict.with.label })}
+            {t("shortcuts.conflict", {
+              action: owner?.label === undefined ? t("shortcuts.app") : labelText(owner.label, t),
+            })}
           </span>
         ) : mine ? (
           <span role="status" id={statusId}>
@@ -194,7 +197,7 @@ function ShortcutRow({
             if (!mine || event.key !== "Escape") return;
             event.preventDefault();
             event.stopPropagation();
-            closeRecorder();
+            cancelEditing();
           }}
           onKeyDown={(event) => {
             if (mine) event.stopPropagation();
@@ -203,13 +206,11 @@ function ShortcutRow({
         >
           {!mine && row.overridden && (
             <TextButton
+              ref={restore}
               tone="muted"
               size="sm"
               disabled={locked}
-              onClick={() => {
-                onReturnFocus(change);
-                reset(row.id);
-              }}
+              onClick={() => applyEdit({ kind: "restore" })}
             >
               {t("shortcuts.reset")}
             </TextButton>
@@ -240,32 +241,24 @@ function ShortcutRow({
               styles={sc.recorder}
             />
           )}
-          {conflict?.with.editable && (
+          {review && owner?.kind === "command" && (
             <TextButton
               tone="accent"
               size="sm"
-              onClick={() => {
-                const holder = conflictingShortcut(rows, row.id, conflict.combo);
-                if (holder && holder.id !== conflict.with.id) {
-                  onRecordingChange({
-                    commandId: row.id,
-                    conflict: { combo: conflict.combo, with: holder },
-                  });
-                  return;
-                }
-                closeRecorder(() => rebind(row.id, conflict.combo, holder?.id));
-              }}
+              onClick={() =>
+                applyEdit(review.edit, { commandId: owner.commandId, combo: review.conflict.combo })
+              }
             >
               {t("shortcuts.replace")}
             </TextButton>
           )}
-          {conflict && (
+          {review?.edit.kind === "assign" && (
             <TextButton tone="muted" size="sm" onClick={beginRecording}>
               {t("shortcuts.recordAgain")}
             </TextButton>
           )}
           {mine && (
-            <TextButton tone="muted" size="sm" onClick={() => closeRecorder()}>
+            <TextButton tone="muted" size="sm" onClick={cancelEditing}>
               {t("common.cancel")}
             </TextButton>
           )}
@@ -287,7 +280,7 @@ export function ShortcutsPane() {
   const visible = useContentVisible();
   const filter = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const [recording, setRecordingFor] = useState<Recording | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
   const focusReturn = useRef<{ trigger: RefObject<HTMLButtonElement | null> | null } | undefined>(
     undefined,
   );
@@ -371,13 +364,12 @@ export function ShortcutsPane() {
     };
   }, [rows, composerRows, query]);
 
-  // An unapplied capture lives only while its recorder is visible and shown; otherwise
-  // it would keep suppressing every global shortcut with no Cancel to reach.
-  if (recording && !(visible && shown.some((row) => row.id === recording.commandId))) {
-    setRecordingFor(null);
+  // A pending edit needs a visible row and a reachable Cancel action.
+  if (editing && !(visible && shown.some((row) => row.id === editing.commandId))) {
+    setEditing(null);
   }
 
-  const recordingActive = recording !== null;
+  const editingActive = editing !== null;
   return (
     <PinnedList
       className={stylex.props(sc.rows).className}
@@ -388,7 +380,7 @@ export function ShortcutsPane() {
             <SearchField
               ref={filter}
               size="lg"
-              disabled={recordingActive}
+              disabled={editingActive}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               onClear={() => setQuery("")}
@@ -401,7 +393,7 @@ export function ShortcutsPane() {
             Object.keys(overrides).length > 0 && (
               <Button
                 variant="ghost"
-                disabled={recordingActive}
+                disabled={editingActive}
                 onClick={() => {
                   focusReturn.current = { trigger: null };
                   resetAll();
@@ -443,9 +435,8 @@ export function ShortcutsPane() {
               <ShortcutRow
                 key={row.id}
                 row={row}
-                rows={rows}
-                recording={recording}
-                onRecordingChange={setRecordingFor}
+                editing={editing}
+                onEditingChange={setEditing}
                 onReturnFocus={(trigger) => {
                   focusReturn.current = { trigger };
                 }}

@@ -5,14 +5,38 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { normalizeHotkey, validateHotkey } from "@tanstack/hotkeys";
 import { rehydrateOrDefault } from "@/lib/persistedStore";
 import { type Paired } from "@/lib/persistedStore";
-import { COMMAND, type CommandSpec } from "@/features/command/public/commands";
-import { useExtensionPoint } from "@/extensions/selectors/extensions";
+import { type Label } from "@/lib/i18n/index";
+import {
+  COMMAND,
+  SHORTCUT,
+  type CommandSpec,
+  type ShortcutSpec,
+} from "@/features/command/public/commands";
+import { lookupExtensionPoint, useExtensionPoint } from "@/extensions/selectors/extensions";
 const STORAGE_KEY = "flame.hotkey-overrides";
 
+type Overrides = Readonly<Record<string, string | null>>;
+
+export type ShortcutEdit = { kind: "assign"; combo: string | null } | { kind: "restore" };
+
+type ShortcutOwner =
+  | { kind: "command"; commandId: string; label: Label }
+  | { kind: "fixed"; label?: Label };
+
+export type ShortcutConflict = { combo: string; owner: ShortcutOwner };
+
+export interface ShortcutReplacement {
+  commandId: string;
+  combo: string;
+}
+
 interface ShortcutOverridesState {
-  overrides: Readonly<Record<string, string | null>>;
-  rebind: (commandId: string, combo: string | null, replacedCommandId?: string) => void;
-  reset: (commandId: string) => void;
+  overrides: Overrides;
+  editShortcut: (
+    commandId: string,
+    edit: ShortcutEdit,
+    replacement?: ShortcutReplacement,
+  ) => ShortcutConflict | undefined;
   resetAll: () => void;
 }
 
@@ -33,24 +57,66 @@ const _paired: Paired<
 
 void _paired;
 
+function requestedCombo(command: CommandSpec, overrides: Overrides): string | undefined {
+  const combo = Object.hasOwn(overrides, command.id) ? overrides[command.id] : command.combo;
+  return combo == null ? undefined : normalizeHotkey(combo);
+}
+
+function shortcutOwners(
+  commands: readonly CommandSpec[],
+  fixed: readonly ShortcutSpec[],
+  overrides: Overrides,
+): Map<string, ShortcutOwner> {
+  // Preserve dispatch order for overlaps left by older preferences or contributed defaults.
+  const owners = new Map<string, ShortcutOwner>();
+  for (const command of commands) {
+    const combo = requestedCombo(command, overrides);
+    if (combo !== undefined) {
+      owners.set(combo, { kind: "command", commandId: command.id, label: command.label });
+    }
+  }
+  for (const shortcut of fixed) {
+    owners.set(normalizeHotkey(shortcut.key), { kind: "fixed", label: shortcut.description });
+  }
+  return owners;
+}
+
 export const useShortcutOverrides = create<ShortcutOverridesState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       overrides: {},
-      rebind: (commandId, combo, replacedCommandId) =>
-        set((state) => ({
-          overrides: {
-            ...state.overrides,
-            ...(replacedCommandId && { [replacedCommandId]: null }),
-            [commandId]: combo === null ? null : normalizeHotkey(combo),
-          },
-        })),
-      reset: (commandId) =>
-        set((state) => {
-          const overrides = { ...state.overrides };
-          delete overrides[commandId];
-          return { overrides };
-        }),
+      editShortcut: (commandId, edit, replacement) => {
+        const commands = lookupExtensionPoint(COMMAND);
+        const command = commands.find((entry) => entry.id === commandId);
+        if (!command) return;
+        const requested = edit.kind === "restore" ? command.combo : edit.combo;
+        const combo = requested == null ? undefined : normalizeHotkey(requested);
+        const { overrides } = get();
+        const next = { ...overrides };
+        if (combo !== undefined) {
+          const owner = shortcutOwners(
+            commands,
+            lookupExtensionPoint(SHORTCUT),
+            overrides,
+          ).get(combo);
+          if (
+            owner &&
+            (owner.kind === "fixed" ||
+              (owner.commandId !== commandId &&
+                (owner.commandId !== replacement?.commandId || combo !== replacement.combo)))
+          ) {
+            return { combo, owner };
+          }
+          for (const other of commands) {
+            if (other.id !== commandId && requestedCombo(other, overrides) === combo) {
+              next[other.id] = null;
+            }
+          }
+        }
+        if (edit.kind === "restore") delete next[commandId];
+        else next[commandId] = combo ?? null;
+        set({ overrides: next });
+      },
       resetAll: () => set({ overrides: {} }),
     }),
     {
@@ -62,27 +128,23 @@ export const useShortcutOverrides = create<ShortcutOverridesState>()(
   ),
 );
 
-function effectiveCombo(
-  command: Pick<CommandSpec, "id" | "combo">,
-  overrides: Readonly<Record<string, string | null>>,
-): string | undefined {
-  if (Object.hasOwn(overrides, command.id)) return overrides[command.id] ?? undefined;
-  return command.combo;
-}
-
 export function useEffectiveCommands(): CommandSpec[] {
   const commands = useExtensionPoint(COMMAND);
+  const fixed = useExtensionPoint(SHORTCUT);
   const overrides = useShortcutOverrides((state) => state.overrides);
-  return useMemo(
-    () =>
-      commands.map((command) => {
-        const combo = effectiveCombo(command, overrides);
-        const { combo: _declared, ...rest } = command;
-        void _declared;
-        return combo === undefined ? rest : { ...rest, combo };
-      }),
-    [commands, overrides],
-  );
+  return useMemo(() => {
+    const owners = shortcutOwners(commands, fixed, overrides);
+    return commands.map((command) => {
+      const combo = requestedCombo(command, overrides);
+      const owner = combo === undefined ? undefined : owners.get(combo);
+      if (owner?.kind === "command" && owner.commandId === command.id) {
+        return { ...command, combo };
+      }
+      const { combo: _declared, ...rest } = command;
+      void _declared;
+      return rest;
+    });
+  }, [commands, fixed, overrides]);
 }
 
 export function useCommandCombo(commandId: string): string | undefined {
