@@ -25,13 +25,11 @@ export function SessionList({
   actions,
   activeSessionId,
   indented = false,
-  showTime = true,
 }: {
   sessions: readonly WorkSession[];
   actions: WorkIndexActions;
   activeSessionId: string;
   indented?: boolean;
-  showTime?: boolean;
 }) {
   const t = useT();
   const olderId = useId();
@@ -47,7 +45,6 @@ export function SessionList({
       session={session}
       active={session.id === activeSessionId}
       indented={indented}
-      showTime={showTime}
       onSelect={actions.selectSession}
     />
   );

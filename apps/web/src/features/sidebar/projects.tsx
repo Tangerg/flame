@@ -4,7 +4,7 @@ import { DataView } from "@/ui/index";
 import { TextButton } from "@/ui/index";
 import { useContentVisible, vocab } from "@flame/ui";
 import { AgentWorkIndexGroupList } from "@/ui/agent/index";
-import { CollectionHeader } from "@/features/sidebar/ui/CollectionHeader";
+import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { ProjectRow } from "@/features/sidebar/ui/ProjectRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
 import { useSessionGroupDisclosure } from "@/features/sidebar/ui/useSessionGroupDisclosure";
@@ -64,7 +64,6 @@ function ProjectGroupNode({
             actions={actions}
             activeSessionId={activeSessionId}
             indented
-            showTime={false}
           />
         )}
       </div>
@@ -86,6 +85,7 @@ function ProjectsSection() {
   const active = groups?.filter((group) => !group.project.archived);
   const showRead = useRuntimeCommandsAvailable() || groups !== undefined;
   const archived = groups?.filter((group) => group.project.archived) ?? [];
+  const hasProjects = showRead && (active === undefined || active.length > 0);
   const access = useProjectsAccess();
 
   const render = (items: readonly WorkProjectGroup[]) => (
@@ -104,41 +104,45 @@ function ProjectsSection() {
 
   return (
     <>
-      <CollectionHeader
+      <CollectionSection
         title={t("workIndex.section.projects")}
-        actionLabel={t("projects.create.title")}
-        empty={active?.length === 0}
-        disabled={!actions.canCreateSession}
-        onAction={() => setCreating(true)}
-      />
-      {showRead && (
-        <DataView
-          items={active}
-          isLoading={projects.isPending && groups === undefined}
-          failure={projects.isError && groups === undefined ? projects.error : undefined}
-          onRetry={() => void projects.refetch()}
-          skeletonCount={2}
-          skeletonVariant="compact"
-          loadingLabel={t("common.loading")}
-          error={{ title: t("projects.error.title"), size: "compact" }}
-        >
-          {render}
-        </DataView>
-      )}
-      {archived.length > 0 && (
-        <TextButton
-          type="button"
-          shape="row"
-          size="xs"
-          tone="faint"
-          aria-expanded={showArchived}
-          onClick={() => setShowArchived((open) => !open)}
-          className={stylex.props(pj.archived).className}
-        >
-          {t("projects.archived", { count: archived.length })}
-        </TextButton>
-      )}
-      {showArchived && archived.length > 0 && render(archived)}
+        action={{
+          label: t("projects.create.title"),
+          showLabel: active?.length === 0,
+          disabled: !actions.canCreateSession,
+          run: () => setCreating(true),
+        }}
+        collapsible
+      >
+        {hasProjects && (
+          <DataView
+            items={active}
+            isLoading={projects.isPending && groups === undefined}
+            failure={projects.isError && groups === undefined ? projects.error : undefined}
+            onRetry={() => void projects.refetch()}
+            skeletonCount={2}
+            skeletonVariant="compact"
+            loadingLabel={t("common.loading")}
+            error={{ title: t("projects.error.title"), size: "compact" }}
+          >
+            {render}
+          </DataView>
+        )}
+        {archived.length > 0 && (
+          <TextButton
+            type="button"
+            shape="row"
+            size="xs"
+            tone="faint"
+            aria-expanded={showArchived}
+            onClick={() => setShowArchived((open) => !open)}
+            className={stylex.props(pj.archived).className}
+          >
+            {t("projects.archived", { count: archived.length })}
+          </TextButton>
+        )}
+        {showArchived && archived.length > 0 && render(archived)}
+      </CollectionSection>
       {creating && (
         <ProjectNameDialog onClose={() => setCreating(false)} onCreated={access.openHome} />
       )}

@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { DataView } from "@/ui/index";
 import { vocab } from "@flame/ui";
 import { AgentWorkIndexGroupList } from "@/ui/agent/index";
-import { CollectionHeader } from "@/features/sidebar/ui/CollectionHeader";
+import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { FolderRow } from "@/features/sidebar/ui/FolderRow";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
 import { useSessionGroupDisclosure } from "@/features/sidebar/ui/useSessionGroupDisclosure";
@@ -53,7 +53,6 @@ function FolderGroupNode({
           actions={actions}
           activeSessionId={activeSessionId}
           indented
-          showTime={false}
         />
       )}
     </div>
@@ -65,17 +64,20 @@ function FoldersSection() {
   const workIndex = useWorkIndex();
   const actions = useWorkIndexActions();
   const showRead = useRuntimeCommandsAvailable() || workIndex.groups !== undefined;
+  const empty = workIndex.groups?.length === 0;
 
   return (
-    <>
-      <CollectionHeader
-        title={t("workIndex.section.folders")}
-        actionLabel={t("workIndex.action.addFolder")}
-        empty={workIndex.groups?.length === 0}
-        disabled={!actions.canCreateSession}
-        onAction={actions.chooseSessionFolder}
-      />
-      {showRead && (
+    <CollectionSection
+      title={t("workIndex.section.folders")}
+      action={{
+        label: t("workIndex.action.addFolder"),
+        showLabel: empty,
+        disabled: !actions.canCreateSession,
+        run: actions.chooseSessionFolder,
+      }}
+      collapsible
+    >
+      {showRead && !empty && (
         <DataView
           items={workIndex.groups}
           isLoading={workIndex.isLoading}
@@ -108,7 +110,7 @@ function FoldersSection() {
           )}
         </DataView>
       )}
-    </>
+    </CollectionSection>
   );
 }
 

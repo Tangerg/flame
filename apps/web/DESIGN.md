@@ -447,6 +447,11 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - The drawer is the opaque window floor (`--app-drawer-surface`), never a
   translucent sheet. The islands outrank it on z-index so it can slide underneath.
   Their edge and gaps follow [Boundary roles](#boundary-roles).
+- The session list uses quiet headings in a single scroll area. Pinned sessions
+  start expanded when present. Projects and Folders start collapsed and keep
+  their add actions beside the headings. Recent shows unpinned sessions by
+  activity across all projects and directories. Running and waiting states stay
+  visible on their session rows.
 - At widths up to 760px the same index opens in a full-height modal drawer.
   The conversation keeps its reading viewport when the drawer opens.
   Choosing a session dismisses the drawer, and Escape or the close control

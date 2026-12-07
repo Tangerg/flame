@@ -56,7 +56,7 @@ import { sidebarFooter } from "@/features/sidebar/index";
 import { sidebarFolders } from "@/features/sidebar/index";
 import { sidebarProjects } from "@/features/sidebar/index";
 import { createProjectsPlugin } from "@/features/projects/index";
-import { sidebarUngrouped } from "@/features/sidebar/index";
+import { sidebarActivity } from "@/features/sidebar/index";
 import { createSystemNotificationsPlugin } from "@/features/notifications/index";
 import { statusNotifications } from "@/features/notifications/index";
 import { windowTitle } from "@/features/shell/windowTitle";
@@ -144,7 +144,7 @@ export function createBuiltinPlugins(
     sidebarActions,
     sidebarProjects,
     sidebarFolders,
-    sidebarUngrouped,
+    sidebarActivity,
     sidebarFooter,
   ];
 

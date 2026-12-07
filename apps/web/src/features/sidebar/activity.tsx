@@ -1,70 +1,70 @@
-import * as stylex from "@stylexjs/stylex";
-import { DataView, SectionLabel } from "@/ui/index";
+import { DataView } from "@/ui/index";
 import { useAgentSessions } from "@/features/agent/public/session";
+import { CollectionSection } from "@/features/sidebar/ui/CollectionSection";
 import { SessionList } from "@/features/sidebar/ui/SessionList";
 import { useT } from "@/lib/i18n/index";
 import { contributeWorkIndexItem } from "@/features/navigation/public/workIndex";
 import { useWorkIndex } from "@/features/navigation/public/workIndex";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { definePlugin } from "@/extensions/definePlugin";
-import { space } from "@flame/ui/tokens.stylex";
-const rc = stylex.create({
-  label: { paddingInline: space.s2, paddingTop: 0, paddingBottom: space.s2 },
-});
 
-function UngroupedSection() {
+function PinnedSection() {
   const t = useT();
-  const workIndex = useWorkIndex();
+  const { activeSessionId, recents } = useWorkIndex();
   const actions = useWorkIndexActions();
+  const pinned = recents.filter((session) => session.favorite);
 
-  if (workIndex.ungrouped.length === 0) return null;
+  if (pinned.length === 0) return null;
 
   return (
-    <>
-      <SectionLabel className={stylex.props(rc.label).className}>
-        {t("workIndex.section.ungrouped")}
-      </SectionLabel>
+    <CollectionSection title={t("workIndex.section.pinned")} collapsible defaultOpen>
       <SessionList
-        sessions={workIndex.ungrouped}
+        sessions={pinned}
         actions={actions}
-        activeSessionId={workIndex.activeSessionId}
+        activeSessionId={activeSessionId}
       />
-    </>
+    </CollectionSection>
   );
 }
 
-export function SessionActivity({ pinned }: { pinned: boolean }) {
+function RecentSection() {
   const t = useT();
   const catalog = useAgentSessions();
   const { activeSessionId, recents } = useWorkIndex();
   const actions = useWorkIndexActions();
-  const sessions = pinned ? recents.filter((session) => session.favorite) : recents;
+  const sessions = recents.filter((session) => !session.favorite);
+
+  if (catalog.data !== undefined && sessions.length === 0) return null;
+
   return (
-    <DataView
-      items={sessions}
-      isLoading={catalog.isPending}
-      failure={catalog.data === undefined ? catalog.error : undefined}
-      onRetry={() => void catalog.refetch()}
-      skeletonVariant="compact"
-      empty={{
-        title: t(pinned ? "workIndex.empty.pinned" : "projects.home.noSessions"),
-        size: "compact",
-      }}
-    >
-      {(items) => (
-        <SessionList sessions={items} activeSessionId={activeSessionId} actions={actions} />
-      )}
-    </DataView>
+    <CollectionSection title={t("workIndex.section.recent")}>
+      <DataView
+        items={sessions}
+        isLoading={catalog.isPending}
+        failure={catalog.data === undefined ? catalog.error : undefined}
+        onRetry={() => void catalog.refetch()}
+        skeletonVariant="compact"
+      >
+        {(items) => (
+          <SessionList sessions={items} activeSessionId={activeSessionId} actions={actions} />
+        )}
+      </DataView>
+    </CollectionSection>
   );
 }
 
-export const sidebarUngrouped = definePlugin({
-  name: "flame.builtin.sidebar-ungrouped",
+export const sidebarActivity = definePlugin({
+  name: "flame.builtin.sidebar-activity",
   setup(ctx) {
     contributeWorkIndexItem(ctx.contributions, {
-      id: "ungrouped",
+      id: "pinned",
+      order: -10,
+      component: PinnedSection,
+    });
+    contributeWorkIndexItem(ctx.contributions, {
+      id: "recent",
       order: 10,
-      component: UngroupedSection,
+      component: RecentSection,
     });
   },
 });

@@ -15,7 +15,7 @@ const styles = stylex.create({
     rowGap: "var(--density-navigation-section-gap)",
   },
   group: { display: "flex", flexDirection: "column", gap: "var(--density-navigation-group-gap)" },
-  item: { minWidth: 0 },
+  item: { minWidth: 0, display: { default: "block", ":empty": "none" } },
   footer: {
     display: "flex",
     alignItems: "center",

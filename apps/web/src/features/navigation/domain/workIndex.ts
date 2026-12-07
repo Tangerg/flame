@@ -57,7 +57,6 @@ export interface WorkIndexContent {
   groups: WorkGroup[] | undefined;
   projects: WorkProjectGroup[] | undefined;
   recents: WorkSession[];
-  ungrouped: WorkSession[];
 }
 
 export interface WorkIndex extends WorkIndexContent {

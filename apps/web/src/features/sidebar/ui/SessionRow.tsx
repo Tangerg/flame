@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
+import { isConcealed } from "@flame/ui";
 import { AgentRow } from "@/ui/agent/index";
-import { Icon } from "@/ui/index";
 import { StatusDot } from "@/ui/atoms/status-dot";
 import { useT, type Translate } from "@/lib/i18n/index";
 import { formatRelative } from "@/lib/i18n/relativeTime";
@@ -9,12 +9,9 @@ import { type WorkSession } from "@/features/navigation/public/workIndex";
 import { sessionDisplayTitle } from "@/features/agent/public/session";
 import { SessionActionsMenu } from "@/features/navigation/public/SessionActionsMenu";
 import { sessionIsRunning, sessionIsWaiting } from "@/features/navigation/public/workIndex";
-import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color } from "@flame/ui/tokens.stylex";
 const sr = stylex.create({
   host: { position: "relative", userSelect: "none" },
-  trailing: { display: "flex", flexShrink: 0, alignItems: "center", gap: space.s1_5 },
-  favorite: { color: color.accentText },
-  stamp: { lineHeight: 1, color: color.fgFaint, fontVariantNumeric: "tabular-nums" },
   waiting: { color: color.fgMuted },
 });
 
@@ -22,7 +19,6 @@ interface Props {
   session: WorkSession;
   active: boolean;
   indented?: boolean;
-  showTime?: boolean;
   onSelect: (id: string) => void;
 }
 
@@ -32,41 +28,31 @@ function sessionAttention(t: Translate, session: WorkSession): string | undefine
   return undefined;
 }
 
-function SessionRowTrailing({
-  session,
-  showTime,
-  when,
-  status,
-}: {
-  session: WorkSession;
-  showTime: boolean;
-  when: string;
-  status: string;
-}) {
-  const running = sessionIsRunning(session);
-  if (!session.favorite && !running && !showTime) return null;
-  return (
-    <span {...stylex.props(sr.trailing)}>
-      {session.favorite && (
-        <Icon name="star" size="xs" className={stylex.props(sr.favorite).className} />
-      )}
-      {running ? (
-        <StatusDot tone="running" ring label={status} />
-      ) : (
-        showTime && <span {...stylex.props(sr.stamp, typeStep.uiXs)}>{when}</span>
-      )}
-    </span>
-  );
-}
-
 export function SessionRow({
   session,
   active,
   indented = false,
-  showTime = true,
   onSelect,
 }: Props) {
+  const hostRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    const index = host?.closest('[data-slot="work-index"]');
+    if (!host || !index) return;
+    const doc = host.ownerDocument;
+    return () => {
+      if (!host.contains(doc.activeElement)) return;
+      // Pinning can replace the focused row with the same Session in another section.
+      queueMicrotask(() => {
+        if (host.isConnected || !index.isConnected || doc.activeElement !== doc.body) return;
+        const rows = index.querySelectorAll<HTMLButtonElement>(
+          `[data-work-session="${CSS.escape(session.id)}"]`,
+        );
+        [...rows].find((row) => !isConcealed(row))?.focus();
+      });
+    };
+  }, [session.id]);
   const t = useT();
   const attentionLabel = sessionAttention(t, session);
   const waiting = sessionIsWaiting(session);
@@ -79,9 +65,10 @@ export function SessionRow({
       session={session}
       finalFocus={rowRef}
       renderTarget={(more) => (
-        <div {...stylex.props(sr.host)}>
+        <div ref={hostRef} {...stylex.props(sr.host)}>
           <AgentRow
             ref={rowRef}
+            data-work-session={indented ? undefined : session.id}
             onClick={() => onSelect(session.id)}
             aria-current={active ? "page" : undefined}
             aria-label={[
@@ -100,12 +87,7 @@ export function SessionRow({
             }
             action={more}
             trailing={
-              <SessionRowTrailing
-                session={session}
-                showTime={showTime && !waiting}
-                when={when}
-                status={accessibleStatus}
-              />
+              sessionIsRunning(session) && <StatusDot tone="running" ring label={accessibleStatus} />
             }
           >
             {title}

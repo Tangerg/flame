@@ -21,10 +21,10 @@ import {
 import commandMenu from "@/features/command/menu/index";
 import { useCommandMenuStore } from "@/features/command/menu/application/commandMenuState";
 import { defaultCommands } from "@/features/command/defaultCommands";
+import { sidebarActivity } from "@/features/sidebar/index";
 import { sidebarActions } from "@/features/sidebar/index";
 import { sidebarFooter } from "@/features/sidebar/index";
 import { sidebarFolders } from "@/features/sidebar/index";
-import { sidebarUngrouped } from "@/features/sidebar/index";
 import { builtinVisualStyles } from "@/features/theme/visualStyles/index";
 import flameDark from "@/features/theme/themes/flame-dark";
 import flameLight from "@/features/theme/themes/flame-light";
@@ -301,7 +301,7 @@ export async function installVisualShellFixture(
     commandMenu,
     sidebarActions,
     sidebarFolders,
-    sidebarUngrouped,
+    sidebarActivity,
     sidebarFooter,
   );
 

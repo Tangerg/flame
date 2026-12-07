@@ -75,7 +75,6 @@ export function buildWorkIndex({
   // A folder whose Sessions all joined Projects has nothing left to show here.
   const groups: WorkGroup[] | undefined = folders?.flatMap((folder) => {
     const owned = byDirectory.get(folder.id) ?? [];
-    byDirectory.delete(folder.id);
     if (owned.length === 0 && folder.sessionCount > 0) return [];
     return [
       {
@@ -90,7 +89,5 @@ export function buildWorkIndex({
     sessions: (byProject.get(project.id) ?? []).sort(comparePinnedFirst),
   }));
 
-  const ungrouped = folders ? [...byDirectory.values()].flat().sort(comparePinnedFirst) : [];
-
-  return { groups, projects: projectGroups, recents, ungrouped };
+  return { groups, projects: projectGroups, recents };
 }
