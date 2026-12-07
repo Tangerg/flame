@@ -399,7 +399,10 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   because the one fact you must be able to read without scrolling is where the next
   command will run.
 - Search sessions, New session, and Tools & plugins sit above the scrolling
-  index. Grouped, Recent, and Pinned are views of the same Sessions. Recent
+  index. Search uses the command that owns the default search shortcut or the
+  last registered search command. With no provider, its dialog points to
+  Recent and Plugins. Tools & plugins always opens the Plugins settings pane.
+  Grouped, Recent, and Pinned are views of the same Sessions. Recent
   follows Runtime activity across Projects and folders. Pinned reads the
   existing pin. Switching views preserves the grouped disclosure state. The
   footer keeps Settings, notifications, and appearance in reach at the bottom.
