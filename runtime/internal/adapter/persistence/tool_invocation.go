@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/instant"
 )
@@ -147,31 +148,8 @@ func (t *ToolInvocationStore) finish(ctx context.Context, sessionID identity.Ses
 	})
 }
 
-func validateToolInvocationIdentity(sessionID identity.SessionID, runID identity.RunID, segmentID identity.SegmentID, callID string, itemID identity.ItemID) error {
-	if err := validateRunCoordinates("Tool invocation", sessionID, runID, segmentID); err != nil {
-		return err
-	}
-	if err := validateResource("Tool invocation", itemID); err != nil {
-		return err
-	}
-	if err := runs.ValidateInvocation(callID); err != nil {
-		return fmt.Errorf("sqlite: Tool invocation: %w", err)
-	}
-	return nil
-}
-
-type toolInvocationRecord struct {
-	CallID     string
-	ItemID     identity.ItemID
-	RunID      identity.RunID
-	SegmentID  identity.SegmentID
-	State      string
-	StartedAt  time.Time
-	FinishedAt time.Time
-}
-
-func (t *ToolInvocationStore) ListSession(ctx context.Context, sessionID identity.SessionID) ([]toolInvocationRecord, error) {
-	return scopedValue(ctx, t.db.read, func(ctx context.Context) ([]toolInvocationRecord, error) {
+func (t *ToolInvocationStore) ListSession(ctx context.Context, sessionID identity.SessionID) ([]sessions.RecordedToolAttempt, error) {
+	return scopedValue(ctx, t.db.read, func(ctx context.Context) ([]sessions.RecordedToolAttempt, error) {
 		if err := validateResource("tool invocation", sessionID); err != nil {
 			return nil, err
 		}
@@ -184,20 +162,24 @@ func (t *ToolInvocationStore) ListSession(ctx context.Context, sessionID identit
 			return nil, fmt.Errorf("sqlite: list session tool invocations: %w", err)
 		}
 		defer rows.Close()
-		var records []toolInvocationRecord
+		var records []sessions.RecordedToolAttempt
 		for rows.Next() {
-			var record toolInvocationRecord
+			var record sessions.RecordedToolAttempt
+			attempt := &record.Invocation
 			var startedAt int64
 			var finishedAt sql.NullInt64
-			if err := rows.Scan(&record.CallID, &record.ItemID, &record.RunID, &record.SegmentID, &record.State, &startedAt, &finishedAt); err != nil {
+			if err := rows.Scan(&attempt.CallID, &attempt.ItemID, &record.RunID, &attempt.SegmentID, &attempt.State, &startedAt, &finishedAt); err != nil {
 				return nil, fmt.Errorf("sqlite: scan session tool invocation: %w", err)
 			}
-			if err := validateToolInvocationIdentity(sessionID, record.RunID, record.SegmentID, record.CallID, record.ItemID); err != nil {
+			if err := record.RunID.Validate(); err != nil {
 				return nil, fmt.Errorf("sqlite: restore tool invocation: %w", err)
 			}
-			record.StartedAt = time.Unix(0, startedAt).UTC()
+			attempt.StartedAt = time.Unix(0, startedAt).UTC()
 			if finishedAt.Valid {
-				record.FinishedAt = time.Unix(0, finishedAt.Int64).UTC()
+				attempt.FinishedAt = time.Unix(0, finishedAt.Int64).UTC()
+			}
+			if err := attempt.Validate(); err != nil {
+				return nil, fmt.Errorf("sqlite: restore trajectory Tool attempt: %w", err)
 			}
 			records = append(records, record)
 		}

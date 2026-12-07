@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -114,11 +113,7 @@ func (s *trajectoryStore) source(ctx context.Context, sessionID identity.Session
 	case sessions.TrajectoryKindRun:
 		return s.runSource(ctx, row.ID)
 	case sessions.TrajectoryKindModel:
-		value, err := s.models.trajectoryInvocation(ctx, row.runID, row.ID)
-		if err != nil {
-			return nil, err
-		}
-		return sessions.TrajectoryModel{RunID: row.runID, Invocation: value}, nil
+		return s.models.trajectoryInvocation(ctx, row.runID, row.ID)
 	case sessions.TrajectoryKindEndpoint:
 		value, err := s.models.trajectoryEndpoint(ctx, sessionID, row.ID)
 		if err != nil {
@@ -169,8 +164,8 @@ func (s *trajectoryStore) itemSource(ctx context.Context, sessionID identity.Ses
 	return sessions.TrajectoryItem{Item: value}, nil
 }
 
-func (m *ModelInvocationStore) trajectoryInvocation(ctx context.Context, runID identity.RunID, callID string) (runs.ModelInvocationCommit, error) {
-	return scopedValue(ctx, m.db.read, func(ctx context.Context) (runs.ModelInvocationCommit, error) {
+func (m *ModelInvocationStore) trajectoryInvocation(ctx context.Context, runID identity.RunID, callID string) (sessions.TrajectoryModel, error) {
+	return scopedValue(ctx, m.db.read, func(ctx context.Context) (sessions.TrajectoryModel, error) {
 		row := m.db.connection(ctx).QueryRowContext(ctx, `SELECT `+modelInvocationColumns+` FROM model_invocations WHERE run_id = ? AND call_id = ? AND endpoint_json IS NULL`, runID, callID)
 		return scanModelInvocation(row)
 	})

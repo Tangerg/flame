@@ -235,6 +235,8 @@ func currentSchema() []string {
 		),
 		`CREATE INDEX IF NOT EXISTS idx_model_invocations_trajectory
 			ON model_invocations(run_id, started_at DESC, call_id DESC)`,
+		`CREATE INDEX IF NOT EXISTS idx_model_invocations_session
+			ON model_invocations(session_id, started_at, call_id) WHERE session_id IS NOT NULL`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_model_endpoint_parent ON model_invocations(json_extract(endpoint_json,'$.caller.id')) WHERE endpoint_json IS NOT NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_model_endpoint_ancestry ON model_invocations(json_extract(endpoint_json,'$.caller.parent'),started_at DESC,call_id DESC) WHERE endpoint_json IS NOT NULL`,
 		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS idx_model_invocations_open
@@ -263,6 +265,8 @@ func currentSchema() []string {
 			string(runs.ToolInvocationCompleted),
 			string(runs.ToolInvocationIncomplete),
 		),
+		`CREATE INDEX IF NOT EXISTS idx_tool_invocations_session
+			ON tool_invocations(session_id, started_at, call_id, segment_id)`,
 		`CREATE TABLE IF NOT EXISTS result_publications (
 			publication_id TEXT PRIMARY KEY,
 			digest TEXT NOT NULL,

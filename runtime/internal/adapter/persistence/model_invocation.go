@@ -10,6 +10,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/sdk/go/instant"
@@ -147,7 +148,7 @@ func encodeLogicalModelEvidence(invocation runs.ModelInvocationCommit) (*string,
 	return new(string(data)), nil
 }
 
-const modelInvocationColumns = `call_id, segment_id, logical_purpose, state, started_at, finished_at, first_output_latency_millis, outcome_evidence`
+const modelInvocationColumns = `run_id, call_id, segment_id, logical_purpose, state, started_at, finished_at, first_output_latency_millis, outcome_evidence`
 
 func (m *ModelInvocationStore) PageModelInvocations(ctx context.Context, runID identity.RunID, beforeStartedAt int64, beforeCallID string, limit int) ([]runs.ModelInvocationCommit, error) {
 	return scopedValue(ctx, m.db.read, func(ctx context.Context) ([]runs.ModelInvocationCommit, error) {
@@ -170,7 +171,7 @@ func (m *ModelInvocationStore) PageModelInvocations(ctx context.Context, runID i
 			if err != nil {
 				return nil, err
 			}
-			records = append(records, record)
+			records = append(records, record.Invocation)
 		}
 		if err := rows.Err(); err != nil {
 			return nil, fmt.Errorf("sqlite: iterate model invocations: %w", err)
@@ -179,19 +180,44 @@ func (m *ModelInvocationStore) PageModelInvocations(ctx context.Context, runID i
 	})
 }
 
-func scanModelInvocation(row scanRow) (runs.ModelInvocationCommit, error) {
-	var record runs.ModelInvocationCommit
+func (m *ModelInvocationStore) ListSessionInvocations(ctx context.Context, sessionID identity.SessionID) ([]sessions.TrajectoryModel, error) {
+	return scopedValue(ctx, m.db.read, func(ctx context.Context) ([]sessions.TrajectoryModel, error) {
+		rows, err := m.db.connection(ctx).QueryContext(ctx, `SELECT `+modelInvocationColumns+`
+			FROM model_invocations WHERE session_id = ? AND endpoint_json IS NULL
+			ORDER BY started_at, call_id`, sessionID)
+		if err != nil {
+			return nil, fmt.Errorf("sqlite: list Session model invocations: %w", err)
+		}
+		defer rows.Close()
+		var records []sessions.TrajectoryModel
+		for rows.Next() {
+			record, err := scanModelInvocation(rows)
+			if err != nil {
+				return nil, err
+			}
+			records = append(records, record)
+		}
+		return records, rows.Err()
+	})
+}
+
+func scanModelInvocation(row scanRow) (sessions.TrajectoryModel, error) {
+	var value sessions.TrajectoryModel
+	record := &value.Invocation
 	var purpose, state string
 	var startedAt int64
 	var finishedAt sql.NullInt64
 	var evidence sql.NullString
 	var latency sql.NullInt64
-	if err := row.Scan(&record.CallID, &record.SegmentID, &purpose, &state, &startedAt, &finishedAt, &latency, &evidence); err != nil {
-		return runs.ModelInvocationCommit{}, fmt.Errorf("sqlite: scan model invocation: %w", err)
+	if err := row.Scan(&value.RunID, &record.CallID, &record.SegmentID, &purpose, &state, &startedAt, &finishedAt, &latency, &evidence); err != nil {
+		return sessions.TrajectoryModel{}, fmt.Errorf("sqlite: scan model invocation: %w", err)
+	}
+	if err := value.RunID.Validate(); err != nil {
+		return sessions.TrajectoryModel{}, fmt.Errorf("sqlite: model invocation Run: %w", err)
 	}
 	var err error
 	if record.Purpose, err = rundomain.ParseModelCallPurpose(purpose); err != nil {
-		return runs.ModelInvocationCommit{}, err
+		return sessions.TrajectoryModel{}, err
 	}
 	record.State = modelref.InvocationState(state)
 	if evidence.Valid {
@@ -202,13 +228,13 @@ func scanModelInvocation(row scanRow) (runs.ModelInvocationCommit, error) {
 		case modelref.InvocationFailed:
 			target = &record.KnownResponse
 		default:
-			return runs.ModelInvocationCommit{}, errors.New("sqlite: logical model evidence requires a completed or failed call")
+			return sessions.TrajectoryModel{}, errors.New("sqlite: logical model evidence requires a completed or failed call")
 		}
 		if err := decodeStoredJSON([]byte(evidence.String), target); err != nil {
-			return runs.ModelInvocationCommit{}, err
+			return sessions.TrajectoryModel{}, err
 		}
 		if record.KnownResponse == nil && record.CompletedUsage == nil {
-			return runs.ModelInvocationCommit{}, errors.New("sqlite: null logical model evidence")
+			return sessions.TrajectoryModel{}, errors.New("sqlite: null logical model evidence")
 		}
 	}
 	if latency.Valid {
@@ -219,7 +245,7 @@ func scanModelInvocation(row scanRow) (runs.ModelInvocationCommit, error) {
 		record.FinishedAt = time.Unix(0, finishedAt.Int64).UTC()
 	}
 	if err := record.Validate(); err != nil {
-		return runs.ModelInvocationCommit{}, fmt.Errorf("sqlite: restore model invocation: %w", err)
+		return sessions.TrajectoryModel{}, fmt.Errorf("sqlite: restore model invocation: %w", err)
 	}
-	return record, nil
+	return value, nil
 }

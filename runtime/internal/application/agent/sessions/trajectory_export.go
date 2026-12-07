@@ -20,11 +20,6 @@ const (
 
 var ErrExportTooLarge = errors.New("sessions: trajectory export exceeds resource limits")
 
-type RecordedModelInvocation struct {
-	RunID      identity.RunID
-	Invocation runs.ModelInvocationCommit
-}
-
 type RecordedToolAttempt struct {
 	RunID      identity.RunID
 	Invocation runs.ToolInvocationCommit
@@ -33,7 +28,7 @@ type RecordedToolAttempt struct {
 type TrajectoryEvidence struct {
 	Snapshot         Snapshot
 	RunOverview      RunOverview
-	ModelInvocations []RecordedModelInvocation
+	ModelInvocations []TrajectoryModel
 	ModelEndpoints   []modelref.EndpointObservation
 	ToolAttempts     []RecordedToolAttempt
 	Annotations      []annotation.Entry
