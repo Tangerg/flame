@@ -6,7 +6,12 @@ import { create } from "zustand";
 import { createDataQuery } from "@/extensions/dataQuery";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { type Methods } from "@flame/runtime-client";
-import { type PluginProviderSelection, type PluginInstallation } from "@flame/runtime-client/wire";
+import {
+  type PluginClientComponent,
+  type PluginProviderSelection,
+  type PluginInstallation,
+} from "@flame/runtime-client/wire";
+import { type WorkspaceViewTitle } from "@/features/workspace/public/views";
 // Package ids namespace an installation's contributions, themes and diagnostics
 // so two packages cannot collide on one extension-point or selection id.
 export const PACKAGE_ID_PREFIX = "package:";
@@ -17,6 +22,19 @@ export function packageId(installationId: string): string {
 
 export function packageScopedId(installationId: string, localId: string): string {
   return `${packageId(installationId)}:${localId}`;
+}
+
+export function installedWorkspaceViewTitle(
+  installation: PluginInstallation,
+  entry: PluginClientComponent,
+): WorkspaceViewTitle {
+  return {
+    title: { text: entry.title },
+    localizedTitles: entry.localizedTitles,
+    sourceTitle: installation.selected.name
+      .replace(/[.-]+/g, " ")
+      .replace(/\b[a-z]/g, (initial) => initial.toUpperCase()),
+  };
 }
 
 export const INSTALLED_PLUGIN_LOADER = "flame.builtin.installed-plugin-loader";
@@ -44,10 +62,13 @@ export interface PackageRealizationFailure {
   readonly retry?: () => void;
 }
 
-export interface PackageRealizationSettlement {
+export type PackageRealizationOutcome =
+  | { readonly installations: readonly PluginInstallation[]; readonly failure: null }
+  | { readonly installations?: undefined; readonly failure: PackageRealizationFailure };
+
+export type PackageRealizationSettlement = PackageRealizationOutcome & {
   readonly generation: RuntimeConnectionGeneration;
-  readonly failure: PackageRealizationFailure | null;
-}
+};
 
 export function createInstalledPackageState(useStoreNamespace: () => string | null) {
   const useState = create<{

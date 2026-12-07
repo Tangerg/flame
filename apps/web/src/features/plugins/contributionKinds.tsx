@@ -44,7 +44,7 @@ import {
 } from "@flame/component-sdk";
 import { contributePaletteTheme } from "@/features/theme/public/appearance";
 import { contributeLayout } from "@/extensions/contributeHelpers";
-import { packageScopedId } from "@/features/plugins/adapters/packages";
+import { installedWorkspaceViewTitle, packageScopedId } from "@/features/plugins/adapters/packages";
 
 type DockPlacement = NonNullable<WorkspaceViewSpec["dock"]>;
 const fileReader = { defaultPlacement: "dock", group: "files" } satisfies DockPlacement;
@@ -356,16 +356,11 @@ function contributePlacedComponent(
   const installedView = placement === "workspaceView"
     ? installedWorkspaceViews.get(tupleKey(installation.selected.name, entry.id))
     : undefined;
-  const sourceTitle = installation.selected.name
-    .replace(/[.-]+/g, " ")
-    .replace(/\b[a-z]/g, (initial) => initial.toUpperCase());
   lifetime.add(
     WORKSPACE_VIEW,
     {
       id,
-      title: { text: entry.title },
-      localizedTitles: entry.localizedTitles,
-      sourceTitle,
+      ...installedWorkspaceViewTitle(installation, entry),
       material: entry.material,
       dock: placement === "workspaceView"
         ? (entry.material ? materialDockPlacement.get(entry.material) : undefined) ?? installedView?.dock

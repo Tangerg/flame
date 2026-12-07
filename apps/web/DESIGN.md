@@ -671,6 +671,10 @@ preserving its query, draft and original command observation. A same-view return
 shortcut does not retain a closed tab. Session and captured-target replacement,
 resource retirement and actual removal retain their cancellation contracts.
 Panel density changes through context without moving or duplicating the tree.
+An unavailable plugin panel keeps its existing tab. Its recovery state follows
+the installed releases applied to the current window. Enabling a disabled
+plugin restores that panel in place. A missing installation, withdrawn panel,
+or failed release offers plugin management or closing that tab.
 
 The main conversation and retained delegated readers follow the same rule.
 Hidden open trees keep their business subscriptions. A read-only inherited

@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
 import { Activity, useId, useLayoutEffect, useRef, useState } from "react";
 import { PanelHost } from "@flame/ui/panel";
+import { handoffFocus } from "@flame/ui";
 import { layout } from "@flame/ui/tokens.stylex";
 import { ContentVisibility } from "@/ui/index";
 import { useWorkspace } from "@/features/workspace/public/workspace";
@@ -11,6 +12,7 @@ import {
   type FileBrowserControls,
 } from "@/features/workspace/public/fileBrowser";
 import { type ContextDockDestinationGroup } from "@/features/workspace/public/contextDockCatalog";
+import { type InstalledViewIssue } from "@/features/plugins/public/views";
 import { dockViewMarker, WORKSPACE_DOCK_CATALOG } from "@/features/workspace/public/navigation";
 import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
 import { useT } from "@/lib/i18n/index";
@@ -47,7 +49,7 @@ export function WorkspaceViewStack({
   catalog,
   viewsById,
   viewTitle,
-  isViewLoading,
+  issues,
   openViewIds,
 }: {
   presentation: "main" | "dock";
@@ -61,7 +63,7 @@ export function WorkspaceViewStack({
   catalog: ContextDockDestinationGroup[];
   viewsById: ReadonlyMap<string, WorkspaceViewSpec>;
   viewTitle: (id: string) => string;
-  isViewLoading: (id: string) => boolean;
+  issues: ReadonlyMap<string, InstalledViewIssue>;
   openViewIds: ReadonlySet<string>;
 }) {
   const t = useT();
@@ -164,8 +166,15 @@ export function WorkspaceViewStack({
                     viewId={viewId}
                     component={viewsById.get(viewId)?.component}
                     title={viewTitle(viewId)}
-                    loading={isViewLoading(viewId)}
+                    issue={issues.get(viewId)}
                     presentation={companion ? "companion" : presentation}
+                    onClose={(origin) => {
+                      const navigation = workspace.navigation;
+                      handoffFocus(origin, presentationRef.current);
+                      if (navigation.activeViewId() === viewId) navigation.closeView(viewId);
+                      if (navigation.dock().tabs.some((tab) => tab.viewId === viewId))
+                        navigation.closeDockView(viewId);
+                    }}
                   />
                 </FileBrowserContext>
               </PanelHost>

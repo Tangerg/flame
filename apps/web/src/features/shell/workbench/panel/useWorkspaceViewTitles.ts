@@ -48,6 +48,7 @@ export function useWorkspaceViewTitles(
   registered: ReadonlyMap<string, WorkspaceViewSpec>,
   open: ReadonlySet<string>,
   session: string,
+  unavailableTitle: (id: string) => WorkspaceViewTitle | undefined,
 ): (id: string) => WorkspaceViewDisplayTitle | undefined {
   const agent = useAgent();
   const store = useSyncExternalStore(
@@ -68,6 +69,10 @@ export function useWorkspaceViewTitles(
   for (const [id, view] of registered) {
     if (view.dock?.group || open.has(id)) addressable.set(id, view);
   }
+  for (const id of open) {
+    const view = unavailableTitle(id);
+    if (view) addressable.set(id, view);
+  }
   const labelFor = (view: WorkspaceViewTitle) => labelText(workspaceViewTitle(view, locale), t);
   const compare = (label: string) => label.normalize("NFKC").trim().toLowerCase();
   const sourcesByLabel = new Map<string, string[]>();
@@ -78,7 +83,7 @@ export function useWorkspaceViewTitles(
     sourcesByLabel.set(key, sources);
   }
   return (id) => {
-    const view = registered.get(id) ?? titles.get(id);
+    const view = registered.get(id) ?? addressable.get(id);
     if (!view) return undefined;
     const label = labelFor(view);
     const sources = addressable.has(id) ? sourcesByLabel.get(compare(label)) : undefined;

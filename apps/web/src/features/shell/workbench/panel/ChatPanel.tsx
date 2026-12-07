@@ -29,7 +29,7 @@ import {
   useRuntimeCommandsAvailable,
   useRuntimeServiceStatus,
 } from "@/features/connection/public/serviceStatus";
-import { isInstalledViewId, useInstalledViewsPending } from "@/features/plugins/public/views";
+import { type InstalledViewIssue, useInstalledViewIssues } from "@/features/plugins/public/views";
 import { registerComposerFocusPresentation } from "@/features/composer/public/focus";
 import {
   toggleWorkspaceDock,
@@ -40,7 +40,10 @@ import {
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
 import { contextDockDestinationGroups } from "@/features/workspace/public/contextDockCatalog";
-import { WORKSPACE_VIEW, type WorkspaceViewSpec } from "@/features/workspace/public/views";
+import {
+  WORKSPACE_VIEW,
+  type WorkspaceViewSpec,
+} from "@/features/workspace/public/views";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { useDockLayout } from "@/features/workspace/public/sidebarDrawer";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
@@ -247,17 +250,25 @@ export function ChatPanel({ ref }: Props) {
   useImperativeHandle(ref, () => ({ focusComposer: requestComposerFocus }));
 
   const viewsById = new Map(views.map((view) => [view.id, view]));
-  const displayTitle = useWorkspaceViewTitles(viewsById, mountedViewIds, activeSessionId);
+  const issues = new Map<string, InstalledViewIssue>();
+  const issueForView = useInstalledViewIssues();
+  for (const id of mountedViewIds) {
+    if (viewsById.has(id)) continue;
+    const issue = issueForView(id);
+    if (issue) issues.set(id, issue);
+  }
+  const displayTitle = useWorkspaceViewTitles(
+    viewsById,
+    mountedViewIds,
+    activeSessionId,
+    (id) => issues.get(id)?.title,
+  );
   const viewTitle = (id: string) => displayTitle(id)?.label;
   const catalog = contextDockDestinationGroups(views, displayTitle);
   const materialReturn = returnAction(t, inspectionReturn, dock.tabs, viewTitle);
   const { phase } = useRuntimeServiceStatus();
-  const installedViewsPending = useInstalledViewsPending();
   const isViewLoading = (id: string) =>
-    installedViewsPending &&
-    phase !== "reconnecting" &&
-    phase !== "unavailable" &&
-    isInstalledViewId(id);
+    issues.get(id)?.kind === "checking" && phase !== "reconnecting" && phase !== "unavailable";
   const panelTitle = (id: string) =>
     id === WORKSPACE_DOCK_CATALOG
       ? t(CATALOG_VIEW_TITLE)
@@ -387,7 +398,7 @@ export function ChatPanel({ ref }: Props) {
                         catalog={catalog}
                         viewsById={viewsById}
                         viewTitle={panelTitle}
-                        isViewLoading={isViewLoading}
+                        issues={issues}
                         openViewIds={openViewIds}
                       />
                     </AgentContextDock>

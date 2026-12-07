@@ -1,17 +1,18 @@
-import { iconGlyph } from "@/ui/icons/index";
 import {
   Suspense,
   useCallback,
   useImperativeHandle,
   useRef,
   type ComponentType,
+  type ReactNode,
   type Ref,
+  type RefObject,
 } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
-import { SkeletonList } from "@/ui/index";
-import { EmptyState, useFieldVisibility } from "@flame/ui";
-import { useT } from "@/lib/i18n/index";
+import { FailureDetails, SkeletonList } from "@/ui/index";
+import { Button, EmptyState, handoffFocus, useFieldVisibility } from "@flame/ui";
+import { type MessageKey, useT } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { readingColumn } from "@/features/chat/public/message/rendering";
 import { useRuntime } from "@/features/connection/public/runtime";
@@ -22,14 +23,19 @@ import {
 import { paneStyles } from "@/features/shell/workbench/panel/ConversationPane";
 import { RuntimeConnectionNotice } from "@/features/shell/workbench/panel/RuntimeConnectionNotice";
 import { AgentDockPanel } from "@/ui/agent/context-dock";
+import { type InstalledViewIssue, useEnableViewPlugin } from "@/features/plugins/public/views";
+import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
+import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
+import { useWorkspace } from "@/features/workspace/public/workspace";
 import { color, edge, layout, type } from "@flame/ui/tokens.stylex";
 interface Props {
   viewId: string;
   component?: ComponentType;
-  loading?: boolean;
+  issue?: InstalledViewIssue;
   title: string;
   presentation: "dock" | "main" | "companion";
   insetFocusEdge?: boolean;
+  onClose?: (origin: HTMLElement) => void;
   ref?: Ref<HTMLDivElement>;
 }
 
@@ -56,15 +62,99 @@ const styles = stylex.create({
     paddingBlock: layout.compactGutter,
     color: color.fgMuted,
   },
+  recovery: { paddingInline: layout.compactGutter },
+  actions: { display: "flex", flexWrap: "wrap", gap: layout.contentGap },
 });
 
-function UnavailableWorkspaceView({ presentation }: Pick<Props, "presentation">) {
+const RECOVERY_MESSAGES = {
+  disabled: "workspace.view.unavailable.disabled",
+  uninstalled: "workspace.view.unavailable.uninstalled",
+  removed: "workspace.view.unavailable.removed",
+  unverified: "packages.releaseUnavailable",
+  failed: "packages.module.failed",
+} satisfies Record<Exclude<InstalledViewIssue["kind"], "checking">, MessageKey>;
+
+function WorkspaceViewRecovery({
+  issue,
+  panel,
+  onClose,
+}: Pick<Props, "issue" | "onClose"> & { panel: RefObject<HTMLDivElement | null> }) {
+  const t = useT();
+  const workspace = useWorkspace();
+  const failure = issue?.kind === "failed" ? issue.failure : undefined;
+  const { enable, pending, error } = useEnableViewPlugin(
+    issue?.kind === "disabled" ? issue.installationId : undefined,
+  );
+  const action = enable ?? failure?.retry;
+  const message =
+    issue && issue.kind !== "checking"
+      ? RECOVERY_MESSAGES[issue.kind]
+      : "workspace.view.unavailable.title";
+  return (
+    <div {...stylex.props(styles.recovery)}>
+      <EmptyState
+        align="start"
+        title={t(message)}
+        sub={(error || failure) && (
+          <>
+            {error && <span role="alert">{error}</span>}
+            {failure && <FailureDetails diagnostics={failure.reason} />}
+          </>
+        )}
+        action={(issue || onClose) && (
+          <div {...stylex.props(styles.actions)}>
+            {action ? (
+              <Button
+                size="sm"
+                variant="soft"
+                pending={enable !== undefined && pending}
+                onClick={(event) => {
+                  handoffFocus(event.currentTarget, panel.current);
+                  action();
+                }}
+              >
+                {t(enable ? "workspace.view.enablePlugin" : "common.retry")}
+              </Button>
+            ) : issue ? (
+              <Button
+                size="sm"
+                variant="soft"
+                onClick={(event) =>
+                  openWorkspaceSettingsPane(workspace, PLUGINS_PANE, event.currentTarget)
+                }
+              >
+                {t("workspace.view.managePlugins")}
+              </Button>
+            ) : null}
+            {onClose && (
+              <Button size="sm" variant="ghost" onClick={(event) => onClose(event.currentTarget)}>
+                {t("workspace.view.closePanel")}
+              </Button>
+            )}
+          </div>
+        )}
+      />
+    </div>
+  );
+}
+
+function UnavailableWorkspaceView({
+  issue,
+  presentation,
+  onClose,
+  panel,
+  waiting,
+}: Pick<Props, "issue" | "presentation" | "onClose"> & {
+  panel: RefObject<HTMLDivElement | null>;
+  waiting: ReactNode;
+}) {
   const t = useT();
   const { endpoint } = useRuntime();
   const service = useRuntimeServiceStatus();
   const { phase } = service;
   if (phase !== "reconnecting" && phase !== "unavailable") {
-    return <EmptyState icon={iconGlyph("alert")} title={t("workspace.view.unavailable.title")} />;
+    if (issue?.kind === "checking") return waiting;
+    return <WorkspaceViewRecovery issue={issue} panel={panel} onClose={onClose} />;
   }
   if (presentation === "main") {
     return (
@@ -88,10 +178,11 @@ function UnavailableWorkspaceView({ presentation }: Pick<Props, "presentation">)
 export function WorkspaceViewBody({
   viewId,
   component: Body,
-  loading,
+  issue,
   title,
   presentation,
   insetFocusEdge = true,
+  onClose,
   ref,
 }: Props) {
   const t = useT();
@@ -124,17 +215,21 @@ export function WorkspaceViewBody({
       data-slot="workspace-view-body"
       {...stylex.props(styles.viewport, insetFocusEdge && styles.insetFocusEdge)}
     >
-      <PluginBoundary plugin={`workspace:${viewId}`} label={title}>
-        <Suspense fallback={waiting}>
-          {Body ? (
+      {Body ? (
+        <PluginBoundary plugin={`workspace:${viewId}`} label={title}>
+          <Suspense fallback={waiting}>
             <Body />
-          ) : loading ? (
-            waiting
-          ) : (
-            <UnavailableWorkspaceView presentation={presentation} />
-          )}
-        </Suspense>
-      </PluginBoundary>
+          </Suspense>
+        </PluginBoundary>
+      ) : (
+        <UnavailableWorkspaceView
+          issue={issue}
+          presentation={presentation}
+          onClose={onClose}
+          panel={element}
+          waiting={waiting}
+        />
+      )}
     </AgentDockPanel>
   );
 }

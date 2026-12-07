@@ -1,13 +1,23 @@
 import { useSyncExternalStore } from "react";
 import { useRuntime } from "@/features/connection/public/runtime";
-import { PACKAGE_ID_PREFIX } from "@/features/plugins/adapters/packages";
+import {
+  installedWorkspaceViewTitle,
+  PACKAGE_ID_PREFIX,
+  packageScopedId,
+  type PackageRealizationFailure,
+} from "@/features/plugins/adapters/packages";
 import { useInstalledPlugins } from "@/features/plugins/context";
+import { type WorkspaceViewTitle } from "@/features/workspace/public/views";
+import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
+import { useT } from "@/lib/i18n/index";
 
-export function isInstalledViewId(id: string): boolean {
-  return id.startsWith(PACKAGE_ID_PREFIX);
-}
+export type InstalledViewIssue = { title?: WorkspaceViewTitle } & (
+  | { kind: "checking" | "uninstalled" | "removed" | "unverified" }
+  | { kind: "disabled"; installationId: string }
+  | { kind: "failed"; failure?: PackageRealizationFailure }
+);
 
-export function useInstalledViewsPending(): boolean {
+export function useInstalledViewIssues(): (id: string) => InstalledViewIssue | undefined {
   const { connection } = useRuntime();
   const generation = useSyncExternalStore(
     connection.subscribeConnection,
@@ -15,5 +25,42 @@ export function useInstalledViewsPending(): boolean {
     () => null,
   );
   const settlement = useInstalledPlugins().useSettlement();
-  return settlement?.generation !== generation;
+  return (id) => {
+    if (!id.startsWith(PACKAGE_ID_PREFIX)) return undefined;
+    if (!settlement || settlement.generation !== generation) return { kind: "checking" };
+    if (settlement.failure) return { kind: "failed", failure: settlement.failure };
+    const installation = settlement.installations.find((item) =>
+      id.startsWith(packageScopedId(item.id, "")),
+    );
+    if (!installation) return { kind: "uninstalled" };
+    const entry = installation.selected.components.find(
+      (entry) =>
+        (entry.placement === "workspaceView" || entry.placement === "projectView") &&
+        packageScopedId(installation.id, entry.id) === id,
+    );
+    const title = entry && installedWorkspaceViewTitle(installation, entry);
+    if (installation.realization.type === "releaseUnavailable") return { kind: "unverified", title };
+    if (!entry) return { kind: "removed" };
+    if (!installation.enabled) return { kind: "disabled", title, installationId: installation.id };
+    return { kind: "failed", title };
+  };
+}
+
+export function useEnableViewPlugin(installationId: string | undefined) {
+  const operations = useInstalledPlugins().useOperations();
+  const t = useT();
+  const { feedback, run } = useAsyncFeedback(operations?.signal);
+  const pending = feedback.state === "busy" || feedback.state === "ok";
+  const error = feedback.state === "error" ? feedback.reason : undefined;
+  const enable =
+    installationId && operations && !operations.signal.aborted
+      ? () => {
+          if (pending || operations.signal.aborted) return;
+          void run(async () => {
+            await operations.track(() => operations.setEnablement({ installationId, enabled: true }));
+            return { ok: true };
+          }, t("workspace.view.enableFailed"));
+        }
+      : undefined;
+  return { enable, pending, error };
 }

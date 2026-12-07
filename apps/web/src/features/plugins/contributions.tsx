@@ -25,6 +25,7 @@ import {
   type InstalledPackageState,
   type PackageOperations,
   type PackageRealizationFailure,
+  type PackageRealizationOutcome,
   type PackageRealizationSettlement,
   INSTALLED_PLUGIN_LOADER,
   PACKAGE_ID_PREFIX,
@@ -194,8 +195,8 @@ export function registerPackageContributions(
   scope.add(DATA_PROVIDER, { key: PROVIDERS_KEY, fetcher: fetchProviders });
 
   let settlement: PackageRealizationSettlement | null = null;
-  const publishSettlement = (failure: PackageRealizationFailure | null) => {
-    settlement = { generation, failure };
+  const publishSettlement = (outcome: PackageRealizationOutcome) => {
+    settlement = { generation, ...outcome };
     packages.publishSettlement(settlement);
   };
   const withdrawSettlement = () => {
@@ -224,9 +225,11 @@ export function registerPackageContributions(
         // Cache cancellation cannot retire the generation's presentation resources.
         const rows = await fetcher(undefined, signal);
         if (signal.aborted) return;
+        // Missing views must be explained by the release used to settle the registry.
+        withdrawSettlement();
         await reconcile(rows);
         if (signal.aborted) return;
-        if (!settlement) publishSettlement(null);
+        publishSettlement({ installations: rows, failure: null });
         const authors = workflowAuthors(rows);
         try {
           const choices = await fetchProviders(undefined, signal);
@@ -278,7 +281,7 @@ export function registerPackageContributions(
               }
             : undefined,
         };
-        publishSettlement(failed);
+        publishSettlement({ failure: failed });
       }
     });
   };
