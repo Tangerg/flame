@@ -152,6 +152,7 @@ func registerValueConstraints(s *Shapes) {
 	registerPluginValues(s)
 	registerProviderValues(s)
 	registerModelValues(s)
+	registerItemValues(s)
 	registerToolValues(s)
 	registerAuthoringContextValues(s)
 	registerGoalValues(s)

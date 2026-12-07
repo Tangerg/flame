@@ -126,18 +126,13 @@ func artifactOutcomeFromEnding(ending run.Ending) (protocol.ArtifactOutcome, err
 
 func artifactItemFromTranscript(item transcript.Item) protocol.ArtifactItem {
 	body := item.Body()
-	facts := presentRecordedItem(item, body)
-	out := protocol.ArtifactItem{
-		ID: facts.ID, RunID: facts.RunID, Status: facts.Status, Type: facts.Type,
-		CreatedAt: facts.CreatedAt, StartedAt: facts.StartedAt, FinishedAt: facts.FinishedAt,
-		DurationMillis: facts.DurationMillis,
-		Input:          facts.Input, InputOrigin: facts.InputOrigin, Content: facts.Content, Phase: facts.Phase,
-		Text: facts.Text, Redacted: facts.Redacted, Question: facts.Question,
-		Tool: facts.Tool, SafetyClass: facts.SafetyClass, ApprovalDecision: facts.ApprovalDecision,
-		Summary: facts.Summary, DroppedMessages: facts.DroppedMessages,
+	out := protocol.ArtifactItem{ItemFields: presentRecordedItem(item, body)}
+	call, ok := body.(transcript.ToolCallBody)
+	if !ok {
+		return out
 	}
-	if call, ok := body.(transcript.ToolCallBody); ok && call.Failure != nil {
-		failure := call.Failure
+	out.Tool = new(recordedTool(call.Invocation))
+	if failure := call.Failure; failure != nil {
 		out.Error = &protocol.ArtifactProblem{
 			Type: toolFailureKinds.mustWire(failure.Kind), Detail: failure.Detail, DocURL: failure.DocURL,
 		}

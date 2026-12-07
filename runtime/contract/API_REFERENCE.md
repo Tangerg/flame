@@ -288,6 +288,17 @@ publish one namespaced pattern branch without weakening first-party tags.
 | `toolCall` | `id`, `runId`, `status`, `startedAt`, `tool` | `finishedAt`, `durationMillis`, `safetyClass`, `approvalDecision`, `error` |
 | `compaction` | `id`, `runId`, `status`, `createdAt`, `summary` | `droppedMessages` |
 
+### `ArtifactItem`
+
+| tag | required | optional |
+| --- | --- | --- |
+| `userMessage` | `id`, `runId`, `status`, `createdAt`, `inputOrigin`, `input` | — |
+| `agentMessage` | `id`, `runId`, `status`, `createdAt`, `phase`, `content` | — |
+| `reasoning` | `id`, `runId`, `status`, `createdAt`, `text` | `redacted` |
+| `question` | `id`, `runId`, `status`, `createdAt`, `question` | — |
+| `toolCall` | `id`, `runId`, `status`, `startedAt`, `tool` | `finishedAt`, `durationMillis`, `safetyClass`, `approvalDecision`, `error` |
+| `compaction` | `id`, `runId`, `status`, `createdAt`, `summary` | `droppedMessages` |
+
 ### `ItemDelta`
 
 | tag | required | optional |
@@ -537,17 +548,6 @@ Forbidden on every variant: `durable`.
 | `canceled` | — | `detail`, `unresolvedEffects` |
 | `lost` | `loss` | `unresolvedEffects` |
 
-### `ArtifactItem`
-
-| tag | required | optional |
-| --- | --- | --- |
-| `userMessage` | `id`, `runId`, `status`, `createdAt`, `inputOrigin`, `input` | — |
-| `agentMessage` | `id`, `runId`, `status`, `createdAt`, `phase`, `content` | — |
-| `reasoning` | `id`, `runId`, `status`, `createdAt`, `text` | `redacted` |
-| `question` | `id`, `runId`, `status`, `createdAt`, `question` | — |
-| `toolCall` | `id`, `runId`, `status`, `startedAt`, `tool` | `finishedAt`, `durationMillis`, `safetyClass`, `approvalDecision`, `error` |
-| `compaction` | `id`, `runId`, `status`, `createdAt`, `summary` | `droppedMessages` |
-
 ### `Diff`
 
 | tag | required | optional |
@@ -725,15 +725,6 @@ TypeScript validator from this single registry projection.
 | `ArtifactRun` | `reasoningEffort` | `maxLength(32)` |
 | `ArtifactRun` | `contextTokens` | `nonNegative` |
 | `ArtifactRun` | `maxModelCalls` | `positive` |
-| `ArtifactItem` | `id` | `nonEmpty` |
-| `ArtifactItem` | `id` | `identity` |
-| `ArtifactItem` | `id` | `maxLength(256)` |
-| `ArtifactItem` | `runId` | `nonEmpty` |
-| `ArtifactItem` | `runId` | `identity` |
-| `ArtifactItem` | `runId` | `maxLength(256)` |
-| `ArtifactItem` | `droppedMessages` | `nonNegative` |
-| `ArtifactItem` | `durationMillis` | `nonNegative` |
-| `ArtifactItem` | `durationMillis` | `maximum(9223372036854)` |
 | `ArtifactToolResult` | `id` | `pattern("^[A-Z2-7]{2,64}$")` |
 | `ArtifactToolResult` | `body` | `nonEmpty` |
 | `ArtifactToolResult` | `itemId` | `nonEmpty` |
@@ -743,7 +734,6 @@ TypeScript validator from this single registry projection.
 | `SessionArtifact` | `version` | `maximum(35)` |
 | `ArtifactProblem` | `retryAfterSeconds` | `positive` |
 | `ArtifactProblem` | `retryAfterSeconds` | `maximum(9223372036)` |
-| `ToolInvocation` | `name` | `pattern("\\S")` |
 | `RunSummary` | `id` | `nonEmpty` |
 | `RunSummary` | `id` | `identity` |
 | `RunSummary` | `id` | `maxLength(256)` |
@@ -782,15 +772,6 @@ TypeScript validator from this single registry projection.
 | `SubscribeRunResponse` | `headEventId` | `identity` |
 | `SubscribeRunResponse` | `headEventId` | `prefix("evt_")` |
 | `SubscribeRunResponse` | `headEventId` | `maxLength(65540)` |
-| `Item` | `id` | `nonEmpty` |
-| `Item` | `id` | `identity` |
-| `Item` | `id` | `maxLength(256)` |
-| `Item` | `runId` | `nonEmpty` |
-| `Item` | `runId` | `identity` |
-| `Item` | `runId` | `maxLength(256)` |
-| `Item` | `durationMillis` | `nonNegative` |
-| `Item` | `durationMillis` | `maximum(9223372036854)` |
-| `Item` | `droppedMessages` | `nonNegative` |
 | `InterruptResponse` | `itemId` | `nonEmpty` |
 | `InterruptResponse` | `itemId` | `identity` |
 | `InterruptResponse` | `itemId` | `maxLength(256)` |
@@ -1256,6 +1237,16 @@ TypeScript validator from this single registry projection.
 | `ModelCapabilities` | `reasoningLevels` | `maxItemLength(32)` |
 | `ModelCapabilities` | `reasoningDefaultLevel` | `identity` |
 | `ModelCapabilities` | `reasoningDefaultLevel` | `maxLength(32)` |
+| `ItemFields` | `id` | `nonEmpty` |
+| `ItemFields` | `id` | `identity` |
+| `ItemFields` | `id` | `maxLength(256)` |
+| `ItemFields` | `runId` | `nonEmpty` |
+| `ItemFields` | `runId` | `identity` |
+| `ItemFields` | `runId` | `maxLength(256)` |
+| `ItemFields` | `durationMillis` | `nonNegative` |
+| `ItemFields` | `durationMillis` | `maximum(9223372036854)` |
+| `ItemFields` | `droppedMessages` | `nonNegative` |
+| `RecordedToolInvocation` | `name` | `pattern("\\S")` |
 | `InvokeToolRequest` | `name` | `nonEmpty` |
 | `AgentDoc` | `path` | `pattern("\\S")` |
 | `GoalTarget` | `sessionId` | `nonEmpty` |

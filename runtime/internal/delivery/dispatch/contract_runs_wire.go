@@ -247,10 +247,6 @@ func childLineageRules() []ConditionalRule {
 
 func registerRunValues(s *Shapes) {
 	s.valueConstraint(FieldConstraintSpec{
-		GoType:      typeOf[protocol.ToolInvocation](),
-		Constraints: []FieldConstraint{{Field: "name", Kind: ConstraintPattern, Value: `\S`}},
-	})
-	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.RunSummary](),
 		Constraints: append(append(append(append(append(append(requiredResourceIdentity("id"),
 			requiredResourceIdentity("sessionId")...), resourceIdentity("spawnedByItemId")...),
@@ -270,14 +266,6 @@ func registerRunValues(s *Shapes) {
 		GoType: typeOf[protocol.SubscribeRunResponse](),
 		Constraints: append(append(requiredResourceIdentity("runId"), requiredResourceIdentity("segmentId")...),
 			runEventIdentity("headEventId")...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.Item](),
-		Constraints: append(append(requiredResourceIdentity("id"), requiredResourceIdentity("runId")...),
-			FieldConstraint{Field: "durationMillis", Kind: ConstraintNonNegative},
-			FieldConstraint{Field: "durationMillis", Kind: ConstraintMaximum, Limit: duration.MaxMilliseconds},
-			FieldConstraint{Field: "droppedMessages", Kind: ConstraintNonNegative},
-		),
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType:      typeOf[protocol.InterruptResponse](),

@@ -5,21 +5,12 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func presentSafetyClass(class tool.SafetyClass) protocol.SafetyClass {
-	switch class {
-	case "":
-		return ""
-	case tool.SafetyClassSafe:
-		return protocol.SafetyClassSafe
-	case tool.SafetyClassWrite:
-		return protocol.SafetyClassWrite
-	case tool.SafetyClassExec:
-		return protocol.SafetyClassExec
-	case tool.SafetyClassNetwork:
-		return protocol.SafetyClassNetwork
-	default:
-		panic("delivery: unknown tool safety class")
-	}
+var safetyClasses = wireVocabulary[tool.SafetyClass, protocol.SafetyClass]{
+	{"", ""},
+	{tool.SafetyClassSafe, protocol.SafetyClassSafe},
+	{tool.SafetyClassWrite, protocol.SafetyClassWrite},
+	{tool.SafetyClassExec, protocol.SafetyClassExec},
+	{tool.SafetyClassNetwork, protocol.SafetyClassNetwork},
 }
 
 func presentApprovalRisk(risk tool.RiskLevel) protocol.ApprovalRisk {

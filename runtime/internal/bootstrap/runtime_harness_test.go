@@ -138,6 +138,12 @@ func protocolHandler(host *Instance, cwd string) (*delivery.Handler, error) {
 	})
 }
 
+func callSessionImport(ctx context.Context, endpoint *delivery.Endpoint, artifact protocol.SessionArtifact) (*protocol.ImportSessionResponse, error) {
+	return endpoint.Call[protocol.ImportSessionRequest, *protocol.ImportSessionResponse](
+		ctx, delivery.SessionsImport, protocol.ImportSessionRequest{Artifact: artifact}, protocol.CallMetadata{},
+	)
+}
+
 func waitForSignal(t *testing.T, signal <-chan struct{}, phase string) {
 	t.Helper()
 	select {

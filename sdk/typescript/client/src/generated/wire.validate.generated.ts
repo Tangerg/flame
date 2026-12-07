@@ -146,6 +146,7 @@ export type WireTypeName =
   | "Item"
   | "ItemDelta"
   | "ItemDeltaType"
+  | "ItemFields"
   | "ItemListScope"
   | "ItemOrder"
   | "ItemReadWindow"
@@ -338,6 +339,7 @@ export type WireTypeName =
   | "ReadPluginResourceRequest"
   | "ReadSessionShellRequest"
   | "ReadinessStatus"
+  | "RecordedToolInvocation"
   | "RecordedToolSource"
   | "RecordedUsage"
   | "RememberScope"
@@ -640,7 +642,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       status: ref(() => CHECKS.ItemStatus),
       summary: text(),
       text: text(),
-      tool: ref(() => CHECKS.ToolInvocation),
+      tool: ref(() => CHECKS.RecordedToolInvocation),
       type: ref(() => CHECKS.ItemType),
     }, []),
     oneOf([
@@ -2066,6 +2068,27 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ]),
   ]),
   ItemDeltaType: enumOf(["content", "reasoning", "toolArguments", "toolOutput"]),
+  ItemFields: object({
+    approvalDecision: ref(() => CHECKS.ApprovalDecision),
+    content: array(ref(() => CHECKS.ContentBlock)),
+    createdAt: text(),
+    droppedMessages: allOf([integer(), minimum("0")]),
+    durationMillis: allOf([integer(), minimum("0"), maximum("9223372036854")]),
+    finishedAt: text(),
+    id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    input: array(ref(() => CHECKS.InputBlock)),
+    inputOrigin: ref(() => CHECKS.UserInputOrigin),
+    phase: ref(() => CHECKS.MessagePhase),
+    question: ref(() => CHECKS.Question),
+    redacted: flag(),
+    runId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+    safetyClass: ref(() => CHECKS.SafetyClass),
+    startedAt: text(),
+    status: ref(() => CHECKS.ItemStatus),
+    summary: text(),
+    text: text(),
+    type: ref(() => CHECKS.ItemType),
+  }, ["id", "runId", "status", "type"]),
   ItemListScope: allOf([
     object({
       includeDescendants: flag(),
@@ -4020,6 +4043,13 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     instanceId: text(),
     status: ref(() => CHECKS.HealthStatus),
   }, ["instanceId", "status"]),
+  RecordedToolInvocation: object({
+    arguments: record(anything()),
+    argumentsText: text(),
+    name: allOf([text(), pattern("\\S")]),
+    result: anything(),
+    source: ref(() => CHECKS.RecordedToolSource),
+  }, ["arguments", "name"]),
   RecordedToolSource: object({
     modelName: text(),
     ref: ref(() => CHECKS.ToolRef),

@@ -527,7 +527,7 @@
           "type": "string"
         },
         "tool": {
-          "$ref": "#/$defs/ToolInvocation"
+          "$ref": "#/$defs/RecordedToolInvocation"
         },
         "type": {
           "$ref": "#/$defs/ItemType"
@@ -10889,6 +10889,30 @@
       "required": [
         "instanceId",
         "status"
+      ]
+    },
+    "RecordedToolInvocation": {
+      "type": "object",
+      "properties": {
+        "arguments": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "argumentsText": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "result": {},
+        "source": {
+          "$ref": "#/$defs/RecordedToolSource"
+        }
+      },
+      "required": [
+        "arguments",
+        "name"
       ]
     },
     "RecordedToolSource": {

@@ -1616,6 +1616,156 @@ func (i Item) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (a ArtifactItem) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("id", a.ID),
+		identity("id", a.ID),
+		maxLength("id", a.ID, 256),
+		nonEmptyText("runId", a.RunID),
+		identity("runId", a.RunID),
+		maxLength("runId", a.RunID, 256),
+	)
+	if object.present("durationMillis") {
+		violations.add(
+			nonNegativeNumber("durationMillis", *a.DurationMillis),
+			maximumNumber("durationMillis", *a.DurationMillis, 9223372036854),
+		)
+	}
+	if object.present("droppedMessages") {
+		violations.add(
+			nonNegativeNumber("droppedMessages", a.DroppedMessages),
+		)
+	}
+	violations.add(
+		requiredWhen(object.equals("type", "userMessage"), "id", object),
+		requiredWhen(object.equals("type", "userMessage"), "runId", object),
+		requiredWhen(object.equals("type", "userMessage"), "status", object),
+		requiredWhen(object.equals("type", "userMessage"), "createdAt", object),
+		requiredWhen(object.equals("type", "userMessage"), "inputOrigin", object),
+		requiredWhen(object.equals("type", "userMessage"), "input", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "phase", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "content", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "text", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "redacted", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "question", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "startedAt", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "tool", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "finishedAt", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "durationMillis", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "safetyClass", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "approvalDecision", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "error", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "summary", object),
+		forbiddenWhen(object.equals("type", "userMessage"), "droppedMessages", object),
+		allowedValuesWhen(object.equals("type", "userMessage"), "status", object, []string{"completed"}),
+		requiredWhen(object.equals("type", "agentMessage"), "id", object),
+		requiredWhen(object.equals("type", "agentMessage"), "runId", object),
+		requiredWhen(object.equals("type", "agentMessage"), "status", object),
+		requiredWhen(object.equals("type", "agentMessage"), "createdAt", object),
+		requiredWhen(object.equals("type", "agentMessage"), "phase", object),
+		requiredWhen(object.equals("type", "agentMessage"), "content", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "inputOrigin", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "input", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "text", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "redacted", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "question", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "startedAt", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "tool", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "finishedAt", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "durationMillis", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "safetyClass", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "approvalDecision", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "error", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "summary", object),
+		forbiddenWhen(object.equals("type", "agentMessage"), "droppedMessages", object),
+		allowedValuesWhen(object.equals("type", "agentMessage"), "status", object, []string{"completed", "incomplete"}),
+		requiredWhen(object.equals("type", "reasoning"), "id", object),
+		requiredWhen(object.equals("type", "reasoning"), "runId", object),
+		requiredWhen(object.equals("type", "reasoning"), "status", object),
+		requiredWhen(object.equals("type", "reasoning"), "createdAt", object),
+		requiredWhen(object.equals("type", "reasoning"), "text", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "inputOrigin", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "input", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "phase", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "content", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "question", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "startedAt", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "tool", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "finishedAt", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "durationMillis", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "safetyClass", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "approvalDecision", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "error", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "summary", object),
+		forbiddenWhen(object.equals("type", "reasoning"), "droppedMessages", object),
+		allowedValuesWhen(object.equals("type", "reasoning"), "status", object, []string{"completed", "incomplete"}),
+		requiredWhen(object.equals("type", "question"), "id", object),
+		requiredWhen(object.equals("type", "question"), "runId", object),
+		requiredWhen(object.equals("type", "question"), "status", object),
+		requiredWhen(object.equals("type", "question"), "createdAt", object),
+		requiredWhen(object.equals("type", "question"), "question", object),
+		forbiddenWhen(object.equals("type", "question"), "inputOrigin", object),
+		forbiddenWhen(object.equals("type", "question"), "input", object),
+		forbiddenWhen(object.equals("type", "question"), "phase", object),
+		forbiddenWhen(object.equals("type", "question"), "content", object),
+		forbiddenWhen(object.equals("type", "question"), "text", object),
+		forbiddenWhen(object.equals("type", "question"), "redacted", object),
+		forbiddenWhen(object.equals("type", "question"), "startedAt", object),
+		forbiddenWhen(object.equals("type", "question"), "tool", object),
+		forbiddenWhen(object.equals("type", "question"), "finishedAt", object),
+		forbiddenWhen(object.equals("type", "question"), "durationMillis", object),
+		forbiddenWhen(object.equals("type", "question"), "safetyClass", object),
+		forbiddenWhen(object.equals("type", "question"), "approvalDecision", object),
+		forbiddenWhen(object.equals("type", "question"), "error", object),
+		forbiddenWhen(object.equals("type", "question"), "summary", object),
+		forbiddenWhen(object.equals("type", "question"), "droppedMessages", object),
+		allowedValuesWhen(object.equals("type", "question"), "status", object, []string{"completed"}),
+		requiredWhen(object.equals("type", "toolCall"), "id", object),
+		requiredWhen(object.equals("type", "toolCall"), "runId", object),
+		requiredWhen(object.equals("type", "toolCall"), "status", object),
+		requiredWhen(object.equals("type", "toolCall"), "startedAt", object),
+		requiredWhen(object.equals("type", "toolCall"), "tool", object),
+		forbiddenWhen(object.equals("type", "toolCall"), "createdAt", object),
+		forbiddenWhen(object.equals("type", "toolCall"), "inputOrigin", object),
+		forbiddenWhen(object.equals("type", "toolCall"), "input", object),
+		forbiddenWhen(object.equals("type", "toolCall"), "phase", object),
+		forbiddenWhen(object.equals("type", "toolCall"), "content", object),
+		forbiddenWhen(object.equals("type", "toolCall"), "text", object),
+		forbiddenWhen(object.equals("type", "toolCall"), "redacted", object),
+		forbiddenWhen(object.equals("type", "toolCall"), "question", object),
+		forbiddenWhen(object.equals("type", "toolCall"), "summary", object),
+		forbiddenWhen(object.equals("type", "toolCall"), "droppedMessages", object),
+		allowedValuesWhen(object.equals("type", "toolCall"), "status", object, []string{"completed", "incomplete"}),
+		allowedValuesWhen(object.equals("type", "toolCall"), "error.type", object, []string{"internal_error", "denied_by_user", "tool_failed", "child_run_canceled", "tool_canceled"}),
+		requiredWhen(object.equals("type", "compaction"), "id", object),
+		requiredWhen(object.equals("type", "compaction"), "runId", object),
+		requiredWhen(object.equals("type", "compaction"), "status", object),
+		requiredWhen(object.equals("type", "compaction"), "createdAt", object),
+		requiredWhen(object.equals("type", "compaction"), "summary", object),
+		forbiddenWhen(object.equals("type", "compaction"), "inputOrigin", object),
+		forbiddenWhen(object.equals("type", "compaction"), "input", object),
+		forbiddenWhen(object.equals("type", "compaction"), "phase", object),
+		forbiddenWhen(object.equals("type", "compaction"), "content", object),
+		forbiddenWhen(object.equals("type", "compaction"), "text", object),
+		forbiddenWhen(object.equals("type", "compaction"), "redacted", object),
+		forbiddenWhen(object.equals("type", "compaction"), "question", object),
+		forbiddenWhen(object.equals("type", "compaction"), "startedAt", object),
+		forbiddenWhen(object.equals("type", "compaction"), "tool", object),
+		forbiddenWhen(object.equals("type", "compaction"), "finishedAt", object),
+		forbiddenWhen(object.equals("type", "compaction"), "durationMillis", object),
+		forbiddenWhen(object.equals("type", "compaction"), "safetyClass", object),
+		forbiddenWhen(object.equals("type", "compaction"), "approvalDecision", object),
+		forbiddenWhen(object.equals("type", "compaction"), "error", object),
+		allowedValuesWhen(object.equals("type", "compaction"), "status", object, []string{"completed"}),
+		requiredWhen(object.equals("type", "toolCall") && object.equals("status", "completed"), "finishedAt", object),
+		requiredWhen(object.equals("type", "toolCall") && object.equals("status", "completed"), "durationMillis", object),
+		forbiddenWhen(object.equals("type", "toolCall") && object.equals("status", "completed"), "error", object),
+		requiredWhen(object.equals("type", "toolCall") && object.equals("status", "incomplete"), "finishedAt", object),
+	)
+	return violations
+}
+
 func (i ItemDelta) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -2398,156 +2548,6 @@ func (a ArtifactOutcome) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "lost"), "loss", object),
 		forbiddenWhen(object.equals("type", "lost"), "error", object),
 		forbiddenWhen(object.equals("type", "lost"), "detail", object),
-	)
-	return violations
-}
-
-func (a ArtifactItem) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		nonEmptyText("id", a.ID),
-		identity("id", a.ID),
-		maxLength("id", a.ID, 256),
-		nonEmptyText("runId", a.RunID),
-		identity("runId", a.RunID),
-		maxLength("runId", a.RunID, 256),
-	)
-	if object.present("droppedMessages") {
-		violations.add(
-			nonNegativeNumber("droppedMessages", a.DroppedMessages),
-		)
-	}
-	if object.present("durationMillis") {
-		violations.add(
-			nonNegativeNumber("durationMillis", *a.DurationMillis),
-			maximumNumber("durationMillis", *a.DurationMillis, 9223372036854),
-		)
-	}
-	violations.add(
-		requiredWhen(object.equals("type", "userMessage"), "id", object),
-		requiredWhen(object.equals("type", "userMessage"), "runId", object),
-		requiredWhen(object.equals("type", "userMessage"), "status", object),
-		requiredWhen(object.equals("type", "userMessage"), "createdAt", object),
-		requiredWhen(object.equals("type", "userMessage"), "inputOrigin", object),
-		requiredWhen(object.equals("type", "userMessage"), "input", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "phase", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "content", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "text", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "redacted", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "question", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "startedAt", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "tool", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "finishedAt", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "durationMillis", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "safetyClass", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "approvalDecision", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "error", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "summary", object),
-		forbiddenWhen(object.equals("type", "userMessage"), "droppedMessages", object),
-		allowedValuesWhen(object.equals("type", "userMessage"), "status", object, []string{"completed"}),
-		requiredWhen(object.equals("type", "agentMessage"), "id", object),
-		requiredWhen(object.equals("type", "agentMessage"), "runId", object),
-		requiredWhen(object.equals("type", "agentMessage"), "status", object),
-		requiredWhen(object.equals("type", "agentMessage"), "createdAt", object),
-		requiredWhen(object.equals("type", "agentMessage"), "phase", object),
-		requiredWhen(object.equals("type", "agentMessage"), "content", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "input", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "text", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "redacted", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "question", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "startedAt", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "tool", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "finishedAt", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "durationMillis", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "safetyClass", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "approvalDecision", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "error", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "summary", object),
-		forbiddenWhen(object.equals("type", "agentMessage"), "droppedMessages", object),
-		allowedValuesWhen(object.equals("type", "agentMessage"), "status", object, []string{"completed", "incomplete"}),
-		requiredWhen(object.equals("type", "reasoning"), "id", object),
-		requiredWhen(object.equals("type", "reasoning"), "runId", object),
-		requiredWhen(object.equals("type", "reasoning"), "status", object),
-		requiredWhen(object.equals("type", "reasoning"), "createdAt", object),
-		requiredWhen(object.equals("type", "reasoning"), "text", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "input", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "phase", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "content", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "question", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "startedAt", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "tool", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "finishedAt", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "durationMillis", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "safetyClass", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "approvalDecision", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "error", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "summary", object),
-		forbiddenWhen(object.equals("type", "reasoning"), "droppedMessages", object),
-		allowedValuesWhen(object.equals("type", "reasoning"), "status", object, []string{"completed", "incomplete"}),
-		requiredWhen(object.equals("type", "question"), "id", object),
-		requiredWhen(object.equals("type", "question"), "runId", object),
-		requiredWhen(object.equals("type", "question"), "status", object),
-		requiredWhen(object.equals("type", "question"), "createdAt", object),
-		requiredWhen(object.equals("type", "question"), "question", object),
-		forbiddenWhen(object.equals("type", "question"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "question"), "input", object),
-		forbiddenWhen(object.equals("type", "question"), "phase", object),
-		forbiddenWhen(object.equals("type", "question"), "content", object),
-		forbiddenWhen(object.equals("type", "question"), "text", object),
-		forbiddenWhen(object.equals("type", "question"), "redacted", object),
-		forbiddenWhen(object.equals("type", "question"), "startedAt", object),
-		forbiddenWhen(object.equals("type", "question"), "tool", object),
-		forbiddenWhen(object.equals("type", "question"), "finishedAt", object),
-		forbiddenWhen(object.equals("type", "question"), "durationMillis", object),
-		forbiddenWhen(object.equals("type", "question"), "safetyClass", object),
-		forbiddenWhen(object.equals("type", "question"), "approvalDecision", object),
-		forbiddenWhen(object.equals("type", "question"), "error", object),
-		forbiddenWhen(object.equals("type", "question"), "summary", object),
-		forbiddenWhen(object.equals("type", "question"), "droppedMessages", object),
-		allowedValuesWhen(object.equals("type", "question"), "status", object, []string{"completed"}),
-		requiredWhen(object.equals("type", "toolCall"), "id", object),
-		requiredWhen(object.equals("type", "toolCall"), "runId", object),
-		requiredWhen(object.equals("type", "toolCall"), "status", object),
-		requiredWhen(object.equals("type", "toolCall"), "startedAt", object),
-		requiredWhen(object.equals("type", "toolCall"), "tool", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "createdAt", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "input", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "phase", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "content", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "text", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "redacted", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "question", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "summary", object),
-		forbiddenWhen(object.equals("type", "toolCall"), "droppedMessages", object),
-		allowedValuesWhen(object.equals("type", "toolCall"), "status", object, []string{"completed", "incomplete"}),
-		allowedValuesWhen(object.equals("type", "toolCall"), "error.type", object, []string{"internal_error", "denied_by_user", "tool_failed", "child_run_canceled", "tool_canceled"}),
-		requiredWhen(object.equals("type", "compaction"), "id", object),
-		requiredWhen(object.equals("type", "compaction"), "runId", object),
-		requiredWhen(object.equals("type", "compaction"), "status", object),
-		requiredWhen(object.equals("type", "compaction"), "createdAt", object),
-		requiredWhen(object.equals("type", "compaction"), "summary", object),
-		forbiddenWhen(object.equals("type", "compaction"), "inputOrigin", object),
-		forbiddenWhen(object.equals("type", "compaction"), "input", object),
-		forbiddenWhen(object.equals("type", "compaction"), "phase", object),
-		forbiddenWhen(object.equals("type", "compaction"), "content", object),
-		forbiddenWhen(object.equals("type", "compaction"), "text", object),
-		forbiddenWhen(object.equals("type", "compaction"), "redacted", object),
-		forbiddenWhen(object.equals("type", "compaction"), "question", object),
-		forbiddenWhen(object.equals("type", "compaction"), "startedAt", object),
-		forbiddenWhen(object.equals("type", "compaction"), "tool", object),
-		forbiddenWhen(object.equals("type", "compaction"), "finishedAt", object),
-		forbiddenWhen(object.equals("type", "compaction"), "durationMillis", object),
-		forbiddenWhen(object.equals("type", "compaction"), "safetyClass", object),
-		forbiddenWhen(object.equals("type", "compaction"), "approvalDecision", object),
-		forbiddenWhen(object.equals("type", "compaction"), "error", object),
-		allowedValuesWhen(object.equals("type", "compaction"), "status", object, []string{"completed"}),
-		requiredWhen(object.equals("type", "toolCall") && object.equals("status", "completed"), "finishedAt", object),
-		requiredWhen(object.equals("type", "toolCall") && object.equals("status", "completed"), "durationMillis", object),
-		forbiddenWhen(object.equals("type", "toolCall") && object.equals("status", "completed"), "error", object),
-		requiredWhen(object.equals("type", "toolCall") && object.equals("status", "incomplete"), "finishedAt", object),
 	)
 	return violations
 }
@@ -3527,14 +3527,6 @@ func (s SessionArtifact) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
-func (t ToolInvocation) validateWire(object wireObject) []FieldError {
-	var violations wireViolations
-	violations.add(
-		textPattern("name", t.Name, "\\S"),
-	)
-	return violations
-}
-
 func (s SubscribeRunResponse) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -4378,6 +4370,38 @@ func (m ModelCapabilities) validateWire(object wireObject) []FieldError {
 	return violations
 }
 
+func (i ItemFields) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		nonEmptyText("id", i.ID),
+		identity("id", i.ID),
+		maxLength("id", i.ID, 256),
+		nonEmptyText("runId", i.RunID),
+		identity("runId", i.RunID),
+		maxLength("runId", i.RunID, 256),
+	)
+	if object.present("durationMillis") {
+		violations.add(
+			nonNegativeNumber("durationMillis", *i.DurationMillis),
+			maximumNumber("durationMillis", *i.DurationMillis, 9223372036854),
+		)
+	}
+	if object.present("droppedMessages") {
+		violations.add(
+			nonNegativeNumber("droppedMessages", i.DroppedMessages),
+		)
+	}
+	return violations
+}
+
+func (r RecordedToolInvocation) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		textPattern("name", r.Name, "\\S"),
+	)
+	return violations
+}
+
 func (a AgentDoc) validateWire(object wireObject) []FieldError {
 	var violations wireViolations
 	violations.add(
@@ -4554,5 +4578,13 @@ func (s SessionUsage) validateWire(object wireObject) []FieldError {
 			nonNegativeNumber("recordedCostUsd", *s.RecordedCostUSD),
 		)
 	}
+	return violations
+}
+
+func (t ToolInvocation) validateWire(object wireObject) []FieldError {
+	var violations wireViolations
+	violations.add(
+		textPattern("name", t.Name, "\\S"),
+	)
 	return violations
 }

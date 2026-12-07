@@ -1007,6 +1007,27 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
     if (archivedPlan?.type !== "toolCall") throw new Error("the archive omitted the plan tool call");
     expect(archivedPlan.tool).not.toHaveProperty("category");
 
+    const rejected = await fixture.postRPC(
+      "sessions.import",
+      {
+        artifact: {
+          ...jsonExport.artifact,
+          items: jsonExport.artifact.items.map((item) =>
+            item.id === archivedPlan.id
+              ? { ...archivedPlan, tool: { ...archivedPlan.tool, category: "task" } }
+              : item,
+          ),
+        },
+      },
+      {
+        [HTTP_HEADERS.method]: "sessions.import",
+        [HTTP_HEADERS.idempotencyKey]: crypto.randomUUID(),
+      },
+    );
+    expect(parseJSON(await rejected.text())).toMatchObject({
+      error: { data: { problem: { type: "invalid_params" } } },
+    });
+
     const markdownExport = await fixture.client.sessions.export(asSessionId(source.id), "md");
     expect(markdownExport).toEqual({
       format: "md",
@@ -1072,6 +1093,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       .autoPagingToArray();
     expect(restoredRuns.map((run) => run.id)).toEqual([second.result.runId, first.result.runId]);
     expect(restoredItems).toHaveLength(jsonExport.artifact.items.length);
+    expect(restoredItems.find(({ id }) => id === archivedPlan.id)).toMatchObject({
+      tool: { ...archivedPlan.tool, category: "task" },
+    });
     await expect(fixture.client.plan.get(asSessionId(source.id))).resolves.toMatchObject({
       state: { steps: jsonExport.artifact.plan },
     });

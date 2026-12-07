@@ -6,38 +6,62 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
+	"github.com/Tangerg/flame/sdk/go/duration"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func registerItemUnions(s *Shapes) {
+func registerTranscriptItemUnions(s *Shapes) {
 	itemIdentityFields := []string{"id", "runId", "status"}
 	createdItemFields := slices.Concat(itemIdentityFields, []string{"createdAt"})
 	toolItemFields := slices.Concat(itemIdentityFields, []string{"startedAt"})
-	s.union(UnionSpec{
-		GoType: typeOf[protocol.Item](),
-		Variants: []VariantSpec{
-			{
-				Tag: string(protocol.ItemTypeUserMessage), Required: slices.Concat(createdItemFields, []string{"inputOrigin", "input"}),
-				AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted),
-			}, {
-				Tag: string(protocol.ItemTypeAgentMessage), Required: createdItemFields, Optional: []string{"phase", "content"},
-				AllowedValues: allowedItemStatuses(protocol.ItemStatusRunning, protocol.ItemStatusCompleted, protocol.ItemStatusIncomplete),
-			}, {
-				Tag: string(protocol.ItemTypeReasoning), Required: createdItemFields, Optional: []string{"text", "redacted"},
-				AllowedValues: allowedItemStatuses(protocol.ItemStatusRunning, protocol.ItemStatusCompleted, protocol.ItemStatusIncomplete),
-			}, {
-				Tag: string(protocol.ItemTypeQuestion), Required: slices.Concat(createdItemFields, []string{"question"}),
-				AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted),
-			}, {
-				Tag: string(protocol.ItemTypeToolCall), Required: slices.Concat(toolItemFields, []string{"tool"}), Optional: []string{"finishedAt", "durationMillis", "safetyClass", "approvalDecision", "error"},
-				AllowedValues: allowedItemStatuses(protocol.ItemStatusRunning, protocol.ItemStatusCompleted, protocol.ItemStatusIncomplete),
-			}, {
-				Tag: string(protocol.ItemTypeCompaction), Required: slices.Concat(createdItemFields, []string{"summary"}), Optional: []string{"droppedMessages"},
-				AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted),
-			},
+	messagePayload := []string{"phase", "content"}
+	reasoningText := []string{"text"}
+	liveStatuses := allowedItemStatuses(protocol.ItemStatusRunning, protocol.ItemStatusCompleted, protocol.ItemStatusIncomplete)
+	terminalStatuses := allowedItemStatuses(protocol.ItemStatusCompleted, protocol.ItemStatusIncomplete)
+	live := []VariantSpec{
+		{
+			Tag: string(protocol.ItemTypeUserMessage), Required: slices.Concat(createdItemFields, []string{"inputOrigin", "input"}),
+			AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted),
+		}, {
+			Tag: string(protocol.ItemTypeAgentMessage), Required: createdItemFields, Optional: messagePayload,
+			AllowedValues: liveStatuses,
+		}, {
+			Tag: string(protocol.ItemTypeReasoning), Required: createdItemFields, Optional: slices.Concat(reasoningText, []string{"redacted"}),
+			AllowedValues: liveStatuses,
+		}, {
+			Tag: string(protocol.ItemTypeQuestion), Required: slices.Concat(createdItemFields, []string{"question"}),
+			AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted),
+		}, {
+			Tag: string(protocol.ItemTypeToolCall), Required: slices.Concat(toolItemFields, []string{"tool"}), Optional: []string{"finishedAt", "durationMillis", "safetyClass", "approvalDecision", "error"},
+			AllowedValues: liveStatuses,
+		}, {
+			Tag: string(protocol.ItemTypeCompaction), Required: slices.Concat(createdItemFields, []string{"summary"}), Optional: []string{"droppedMessages"},
+			AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted),
 		},
-	})
+	}
+	archive := slices.Clone(live)
+	for index := range archive {
+		variant := &archive[index]
+		switch protocol.ItemType(variant.Tag) {
+		case protocol.ItemTypeAgentMessage:
+			variant.Required, variant.Optional = slices.Concat(variant.Required, messagePayload), nil
+			variant.AllowedValues = terminalStatuses
+		case protocol.ItemTypeReasoning:
+			variant.Required, variant.Optional = slices.Concat(variant.Required, reasoningText), []string{"redacted"}
+			variant.AllowedValues = terminalStatuses
+		case protocol.ItemTypeToolCall:
+			variant.AllowedValues = slices.Concat(terminalStatuses, allowedArtifactProblemTypes(
+				protocol.ArtifactProblemInternalError, protocol.ArtifactProblemDeniedByUser, protocol.ArtifactProblemToolFailed,
+				protocol.ArtifactProblemChildRunCanceled, protocol.ArtifactProblemToolCanceled,
+			))
+		}
+	}
+	s.union(UnionSpec{GoType: typeOf[protocol.Item](), Variants: live})
+	s.union(UnionSpec{GoType: typeOf[protocol.ArtifactItem](), Variants: archive})
+}
 
+func registerItemUnions(s *Shapes) {
+	registerTranscriptItemUnions(s)
 	s.union(UnionSpec{
 		GoType: typeOf[protocol.ItemDelta](),
 		Variants: []VariantSpec{
@@ -203,5 +227,20 @@ func registerFeedbackValues(s *Shapes) {
 }
 
 func registerToolValues(s *Shapes) {
+	s.valueConstraint(FieldConstraintSpec{
+		GoType:      typeOf[protocol.RecordedToolInvocation](),
+		Constraints: []FieldConstraint{{Field: "name", Kind: ConstraintPattern, Value: `\S`}},
+	})
 	nonEmpty[protocol.InvokeToolRequest](s, "name")
+}
+
+func registerItemValues(s *Shapes) {
+	s.valueConstraint(FieldConstraintSpec{
+		GoType: typeOf[protocol.ItemFields](),
+		Constraints: slices.Concat(requiredResourceIdentity("id"), requiredResourceIdentity("runId"), []FieldConstraint{
+			{Field: "durationMillis", Kind: ConstraintNonNegative},
+			{Field: "durationMillis", Kind: ConstraintMaximum, Limit: duration.MaxMilliseconds},
+			{Field: "droppedMessages", Kind: ConstraintNonNegative},
+		}),
+	})
 }

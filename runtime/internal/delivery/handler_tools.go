@@ -23,7 +23,7 @@ func (s *Handler) ListTools(ctx context.Context) (*protocol.Page[protocol.ToolSp
 			Name:        t.Name,
 			Description: t.Description,
 			Parameters:  schema,
-			SafetyClass: presentSafetyClass(t.SafetyClass),
+			SafetyClass: safetyClasses.mustWire(t.SafetyClass),
 		})
 	}
 	return protocol.NewPage(out), nil

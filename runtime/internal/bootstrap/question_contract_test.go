@@ -158,7 +158,7 @@ func TestQuestionContractRejectsTheSameFieldAndPersistsExplicitSkips(t *testing.
 	if err != nil || exported.Artifact == nil {
 		t.Fatalf("export = %+v, %v", exported, err)
 	}
-	imported, err := cold.ImportSession(ctx, protocol.ImportSessionRequest{Artifact: *exported.Artifact})
+	imported, err := callSessionImport(ctx, second.Endpoint(), *exported.Artifact)
 	if err != nil {
 		t.Fatal(err)
 	}

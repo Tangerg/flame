@@ -69,7 +69,7 @@ func TestSessionImportRetiresCheckpointsFromTheReplacedHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	exported.Artifact.Session.Title = "restored history"
-	imported, err := api.ImportSession(ctx, protocol.ImportSessionRequest{Artifact: *exported.Artifact})
+	imported, err := callSessionImport(ctx, second.Endpoint(), *exported.Artifact)
 	if err != nil || imported.Session.Title != "restored history" {
 		t.Fatalf("import = %+v, %v", imported, err)
 	}

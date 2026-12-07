@@ -111,7 +111,7 @@ func TestRunModelCallLimitFollowsOriginalTreeAcrossRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := api.ImportSession(ctx, protocol.ImportSessionRequest{Artifact: *saved.Artifact}); err != nil {
+	if _, err := callSessionImport(ctx, host.Endpoint(), *saved.Artifact); err != nil {
 		t.Fatal(err)
 	}
 	retained, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: ack.RunID})

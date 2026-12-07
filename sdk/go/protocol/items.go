@@ -128,6 +128,12 @@ const (
 )
 
 type Item struct {
+	ItemFields
+	Tool  *ToolInvocation `json:"tool,omitzero"`
+	Error *ProblemData    `json:"error,omitzero"`
+}
+
+type ItemFields struct {
 	ID             string     `json:"id"`
 	RunID          string     `json:"runId"`
 	Status         ItemStatus `json:"status"`
@@ -144,10 +150,8 @@ type Item struct {
 	Text             string           `json:"text,omitempty"`
 	Redacted         bool             `json:"redacted,omitzero"`
 	Question         *Question        `json:"question,omitzero"`
-	Tool             *ToolInvocation  `json:"tool,omitzero"`
 	SafetyClass      SafetyClass      `json:"safetyClass,omitempty"`
 	ApprovalDecision ApprovalDecision `json:"approvalDecision,omitempty"`
-	Error            *ProblemData     `json:"error,omitzero"`
 	Summary          string           `json:"summary,omitempty"`
 	DroppedMessages  int              `json:"droppedMessages,omitzero"`
 }
@@ -201,13 +205,17 @@ type QuestionOption struct {
 }
 
 type ToolInvocation struct {
-	Source        *RecordedToolSource   `json:"source,omitzero"`
-	ArgumentsText string                `json:"argumentsText,omitempty"`
-	Name          string                `json:"name"`
-	Category      builtin.ToolCategory  `json:"category,omitempty"`
-	ResultShape   extension.ResultShape `json:"resultShape,omitempty"`
-	Arguments     map[string]any        `json:"arguments"`
-	Result        any                   `json:"result,omitzero"`
+	RecordedToolInvocation
+	Category    builtin.ToolCategory  `json:"category,omitempty"`
+	ResultShape extension.ResultShape `json:"resultShape,omitempty"`
+}
+
+type RecordedToolInvocation struct {
+	Source        *RecordedToolSource `json:"source,omitzero"`
+	ArgumentsText string              `json:"argumentsText,omitempty"`
+	Name          string              `json:"name"`
+	Arguments     map[string]any      `json:"arguments"`
+	Result        any                 `json:"result,omitzero"`
 }
 
 type RecordedToolSource struct {

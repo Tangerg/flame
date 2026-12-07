@@ -27,18 +27,18 @@ func TestGeneratedSessionTitleFollowsItsOriginalHistory(t *testing.T) {
 	}{
 		{
 			name: "restore history",
-			mutate: func(ctx context.Context, _ *testing.T, api *delivery.Handler, _ *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
-				_, err := api.ImportSession(ctx, protocol.ImportSessionRequest{Artifact: empty})
+			mutate: func(ctx context.Context, _ *testing.T, _ *delivery.Handler, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
+				_, err := callSessionImport(ctx, endpoint, empty)
 				return err
 			},
 		},
 		{
 			name: "delete and reimport",
-			mutate: func(ctx context.Context, _ *testing.T, api *delivery.Handler, _ *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
+			mutate: func(ctx context.Context, _ *testing.T, api *delivery.Handler, endpoint *delivery.Endpoint, empty protocol.SessionArtifact, _ string) error {
 				if err := api.DeleteSession(ctx, empty.Session.ID); err != nil {
 					return err
 				}
-				_, err := api.ImportSession(ctx, protocol.ImportSessionRequest{Artifact: empty})
+				_, err := callSessionImport(ctx, endpoint, empty)
 				return err
 			},
 		},

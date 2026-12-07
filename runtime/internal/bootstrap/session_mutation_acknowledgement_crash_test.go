@@ -182,7 +182,7 @@ func testSessionMutationAcknowledgementCrash(t *testing.T, method delivery.Name,
 		}
 		artifact := *archive.Artifact
 		artifact.Session.Title = laterSessionTitle
-		restored, err := api.ImportSession(ctx, protocol.ImportSessionRequest{Artifact: artifact})
+		restored, err := callSessionImport(ctx, endpoint, artifact)
 		if err != nil {
 			t.Fatal(err)
 		}

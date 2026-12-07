@@ -1,5 +1,5 @@
-github.com/Tangerg/flame/sdk/go v0.1.164-dev.20261207.t45418a9fe265 h1:VQ+wRUTLfyxbe/OfwcjU5a7/80gXq56YtFXohtiKZaQ=
-github.com/Tangerg/flame/sdk/go v0.1.164-dev.20261207.t45418a9fe265/go.mod h1:9xxodebvFyi3UeLAeuztpQDLkKX/0ZmZqBi4ngQaQhQ=
+github.com/Tangerg/flame/sdk/go v0.1.165-dev.20261207.t48ec6c03c476 h1:qC/N2TZl+wFa0TguDBdHVxNxp3Yxr8QpFfS5mjYixK0=
+github.com/Tangerg/flame/sdk/go v0.1.165-dev.20261207.t48ec6c03c476/go.mod h1:9xxodebvFyi3UeLAeuztpQDLkKX/0ZmZqBi4ngQaQhQ=
 github.com/Tangerg/frame v0.9.0 h1:qV9wCM0y+ukIxMGY1G2wstThwB8JJBA5bHUo1zrkJuY=
 github.com/Tangerg/frame v0.9.0/go.mod h1:GHMQRpGgkmZqgPdjwJr8FrSqgMiXE705kIj7RLrhLBo=
 github.com/Tangerg/go-sdk v1.9.1-scope.1 h1:d+pQQ7ms0BwmzaETbujxStb1//gZq9xAjG0fLbbQ0B0=

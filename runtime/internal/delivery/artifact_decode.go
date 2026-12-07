@@ -56,9 +56,6 @@ func portableToolResultFromArtifact(sessionID identity.SessionID, path string, e
 }
 
 func portableArtifactFromWire(art protocol.SessionArtifact) (sessions.PortableSnapshot, error) {
-	if err := protocol.ValidateWireTree(art); err != nil {
-		return sessions.PortableSnapshot{}, invalidArtifact("artifact", "%v", err)
-	}
 	sessionID, err := identity.ParseSession(art.Session.ID)
 	if err != nil {
 		return sessions.PortableSnapshot{}, invalidArtifact("artifact.session.id", "%v", err)

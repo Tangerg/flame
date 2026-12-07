@@ -99,14 +99,14 @@ func TestRefusedHistoryChangePreservesOriginalGeneratedTitle(t *testing.T) {
 			name: "Plan author refused restore", want: protocol.ErrPluginUnavailable,
 			mutate: func(ctx context.Context, artifact protocol.SessionArtifact) error {
 				artifact.Plan = []protocol.PlanStep{{ID: "step-1", Description: "Review restored checklist", Status: protocol.PlanStatusPending}}
-				_, err := runtime.api.ImportSession(ctx, protocol.ImportSessionRequest{Artifact: artifact})
+				_, err := callSessionImport(ctx, runtime.Endpoint(), artifact)
 				return err
 			},
 		},
 		{
 			name: "restore transaction failed", refuseWrite: true,
 			mutate: func(ctx context.Context, artifact protocol.SessionArtifact) error {
-				_, err := runtime.api.ImportSession(ctx, protocol.ImportSessionRequest{Artifact: artifact})
+				_, err := callSessionImport(ctx, runtime.Endpoint(), artifact)
 				return err
 			},
 		},

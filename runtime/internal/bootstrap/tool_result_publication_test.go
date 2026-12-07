@@ -170,7 +170,7 @@ func TestOffloadedToolResultCommitsWithItsItem(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertRemoved(session.ID)
-	if _, err := api.ImportSession(ctx, protocol.ImportSessionRequest{Artifact: *exported.Artifact}); err != nil {
+	if _, err := callSessionImport(ctx, host.Endpoint(), *exported.Artifact); err != nil {
 		t.Fatal(err)
 	}
 	assertOriginal(session.ID)

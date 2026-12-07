@@ -97,7 +97,7 @@ func TestDispatchedUnknownModelCallInvalidatesRunTotalCost(t *testing.T) {
 			t.Fatalf("export the completed Run: %v", err)
 		}
 		archive.Artifact.Runs[0].Metrics.Usage = &protocol.Usage{ModelUsage: protocol.ModelUsage{CostUSD: new(0.0)}}
-		if _, err := reader.ImportSession(ctx, protocol.ImportSessionRequest{Artifact: *archive.Artifact}); err != nil {
+		if _, err := callSessionImport(ctx, reopened.Endpoint(), *archive.Artifact); err != nil {
 			t.Fatal(err)
 		}
 		imported, err := reader.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})

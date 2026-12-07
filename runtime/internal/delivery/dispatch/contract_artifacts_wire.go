@@ -2,7 +2,6 @@ package dispatch
 
 import (
 	"reflect"
-	"slices"
 
 	"github.com/Tangerg/flame/sdk/go/duration"
 
@@ -26,37 +25,6 @@ func registerArtifactUnions(s *Shapes) {
 		}
 	}
 	s.union(UnionSpec{GoType: typeOf[protocol.ArtifactOutcome](), Variants: variants})
-
-	itemIdentityFields := []string{"id", "runId", "status"}
-	createdItemFields := slices.Concat(itemIdentityFields, []string{"createdAt"})
-	toolItemFields := slices.Concat(itemIdentityFields, []string{"startedAt"})
-	s.union(UnionSpec{
-		GoType: typeOf[protocol.ArtifactItem](),
-		Variants: []VariantSpec{
-			{
-				Tag: string(protocol.ItemTypeUserMessage), Required: slices.Concat(createdItemFields, []string{"inputOrigin", "input"}),
-				AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted),
-			}, {
-				Tag: string(protocol.ItemTypeAgentMessage), Required: slices.Concat(createdItemFields, []string{"phase", "content"}),
-				AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted, protocol.ItemStatusIncomplete),
-			}, {
-				Tag: string(protocol.ItemTypeReasoning), Required: slices.Concat(createdItemFields, []string{"text"}), Optional: []string{"redacted"},
-				AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted, protocol.ItemStatusIncomplete),
-			}, {
-				Tag: string(protocol.ItemTypeQuestion), Required: slices.Concat(createdItemFields, []string{"question"}),
-				AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted),
-			}, {
-				Tag: string(protocol.ItemTypeToolCall), Required: slices.Concat(toolItemFields, []string{"tool"}), Optional: []string{"finishedAt", "durationMillis", "safetyClass", "approvalDecision", "error"},
-				AllowedValues: slices.Concat(
-					allowedItemStatuses(protocol.ItemStatusCompleted, protocol.ItemStatusIncomplete),
-					allowedArtifactProblemTypes(protocol.ArtifactProblemInternalError, protocol.ArtifactProblemDeniedByUser, protocol.ArtifactProblemToolFailed, protocol.ArtifactProblemChildRunCanceled, protocol.ArtifactProblemToolCanceled),
-				),
-			}, {
-				Tag: string(protocol.ItemTypeCompaction), Required: slices.Concat(createdItemFields, []string{"summary"}), Optional: []string{"droppedMessages"},
-				AllowedValues: allowedItemStatuses(protocol.ItemStatusCompleted),
-			},
-		},
-	})
 }
 
 func registerArtifactConditions(s *Shapes) {
@@ -185,14 +153,6 @@ func registerArtifactValues(s *Shapes) {
 				FieldConstraint{Field: "contextTokens", Kind: ConstraintNonNegative},
 				FieldConstraint{Field: "maxModelCalls", Kind: ConstraintPositive},
 			)...),
-	})
-	s.valueConstraint(FieldConstraintSpec{
-		GoType: typeOf[protocol.ArtifactItem](),
-		Constraints: append(append(requiredResourceIdentity("id"), requiredResourceIdentity("runId")...),
-			FieldConstraint{Field: "droppedMessages", Kind: ConstraintNonNegative},
-			FieldConstraint{Field: "durationMillis", Kind: ConstraintNonNegative},
-			FieldConstraint{Field: "durationMillis", Kind: ConstraintMaximum, Limit: duration.MaxMilliseconds},
-		),
 	})
 	s.valueConstraint(FieldConstraintSpec{
 		GoType: typeOf[protocol.ArtifactToolResult](),

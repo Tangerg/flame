@@ -9945,7 +9945,7 @@
           "summary": {},
           "text": {},
           "tool": {
-            "$ref": "#/components/schemas/ToolInvocation"
+            "$ref": "#/components/schemas/RecordedToolInvocation"
           },
           "type": {}
         },
@@ -10556,6 +10556,25 @@
           }
         ]
       },
+      "RecordedToolInvocation": {
+        "properties": {
+          "arguments": {
+            "additionalProperties": {}
+          },
+          "argumentsText": {},
+          "name": {},
+          "result": {},
+          "source": {
+            "$ref": "#/components/schemas/RecordedToolSource"
+          }
+        },
+        "unevaluatedProperties": false,
+        "allOf": [
+          {
+            "$ref": "schema.json#/$defs/RecordedToolInvocation"
+          }
+        ]
+      },
       "RecordedToolSource": {
         "properties": {
           "modelName": {},
@@ -10763,27 +10782,6 @@
         "allOf": [
           {
             "$ref": "schema.json#/$defs/Target"
-          }
-        ]
-      },
-      "ToolInvocation": {
-        "properties": {
-          "arguments": {
-            "additionalProperties": {}
-          },
-          "argumentsText": {},
-          "category": {},
-          "name": {},
-          "result": {},
-          "resultShape": {},
-          "source": {
-            "$ref": "#/components/schemas/RecordedToolSource"
-          }
-        },
-        "unevaluatedProperties": false,
-        "allOf": [
-          {
-            "$ref": "schema.json#/$defs/ToolInvocation"
           }
         ]
       },

@@ -66,9 +66,9 @@ func (s *Handler) ExportSession(ctx context.Context, request protocol.ExportSess
 	}, nil
 }
 
-func (s *Handler) ImportSession(ctx context.Context, request protocol.ImportSessionRequest) (*protocol.ImportSessionResponse, error) {
+func (s *Handler) importSession(ctx context.Context, request protocol.ImportSessionRequest) (*protocol.ImportSessionResponse, error) {
 	presented, err := completeSessionView(func(complete operation.Reply[sessions.View]) error {
-		return s.importSession(ctx, request, complete)
+		return s.restoreSession(ctx, request.Artifact, complete)
 	})
 	if err != nil {
 		return nil, err
@@ -81,14 +81,10 @@ func (s *Handler) commitImportSession(ctx context.Context, in protocol.ImportSes
 		presented := presentSession(view)
 		return encodeAtomicResult(outcome.method, &protocol.ImportSessionResponse{Session: &presented})
 	})
-	return outcome.settleRefusal(ctx, s.importSession(ctx, in, reply))
+	return outcome.settleRefusal(ctx, s.restoreSession(ctx, in.Artifact, reply))
 }
 
-func (s *Handler) importSession(ctx context.Context, request protocol.ImportSessionRequest, complete operation.Reply[sessions.View]) error {
-	artifact := request.Artifact
-	if artifact.Version != protocol.SessionArtifactVersion {
-		return protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unsupported artifact version %d (want %d)", artifact.Version, protocol.SessionArtifactVersion))
-	}
+func (s *Handler) restoreSession(ctx context.Context, artifact protocol.SessionArtifact, complete operation.Reply[sessions.View]) error {
 	if err := validatePortableSize(artifact); err != nil {
 		return err
 	}

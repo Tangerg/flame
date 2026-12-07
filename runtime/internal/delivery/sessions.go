@@ -163,9 +163,9 @@ func registerSessions(registry *Registry) {
 		Errors:          []string{protocol.ErrSessionBusy.Error(), protocol.ErrExportTooLarge.Error(), protocol.ErrWorkspaceUnavailable.Error()},
 		CapabilityRules: requires(protocol.FeatureSessionExport),
 	}, func(service interface {
-		ImportSession(context.Context, protocol.ImportSessionRequest) (*protocol.ImportSessionResponse, error)
+		importSession(context.Context, protocol.ImportSessionRequest) (*protocol.ImportSessionResponse, error)
 	}, ctx context.Context, request protocol.ImportSessionRequest) (*protocol.ImportSessionResponse, error) {
-		return service.ImportSession(ctx, request)
+		return service.importSession(ctx, request)
 	}).withOwnedReplay(atomicReplay((interface {
 		commitImportSession(context.Context, protocol.ImportSessionRequest, atomicOutcome) error
 	}).commitImportSession))

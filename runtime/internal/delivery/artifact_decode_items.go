@@ -1,7 +1,6 @@
 package delivery
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -14,13 +13,13 @@ import (
 )
 
 func portableItemFromArtifact(sessionID identity.SessionID, path string, artifact protocol.ArtifactItem) (transcript.Item, error) {
-	status, err := portableItemStatus(path+".status", artifact.Status)
-	if err != nil {
-		return transcript.Item{}, err
+	status, known := itemStatuses.domain(artifact.Status)
+	if !known {
+		return transcript.Item{}, invalidArtifact(path+".status", "unknown value %q", artifact.Status)
 	}
-	kind, err := portableItemKind(path+".type", artifact.Type)
-	if err != nil {
-		return transcript.Item{}, err
+	kind, known := itemKinds.domain(artifact.Type)
+	if !known {
+		return transcript.Item{}, invalidArtifact(path+".type", "unknown value %q", artifact.Type)
 	}
 	runID, err := identity.ParseOptionalRun(artifact.RunID)
 	if err != nil {
@@ -37,7 +36,7 @@ func portableItemFromArtifact(sessionID identity.SessionID, path string, artifac
 		},
 		Status: status,
 	}
-	body, err := portableItemBody(kind, status, path, artifact)
+	body, err := portableItemBody(kind, path, artifact)
 	if err != nil {
 		return transcript.Item{}, err
 	}
@@ -52,7 +51,7 @@ func portableItemFromArtifact(sessionID identity.SessionID, path string, artifac
 	return item, nil
 }
 
-func portableItemBody(kind transcript.ItemKind, status transcript.ItemStatus, path string, artifact protocol.ArtifactItem) (transcript.Body, error) {
+func portableItemBody(kind transcript.ItemKind, path string, artifact protocol.ArtifactItem) (transcript.Body, error) {
 	switch kind {
 	case transcript.UserMessage:
 		input, err := decodeIndexed(path+".input", artifact.Input, func(path string, block protocol.InputBlock) (transcript.ContentBlock, error) {
@@ -60,8 +59,12 @@ func portableItemBody(kind transcript.ItemKind, status transcript.ItemStatus, pa
 		})
 		return transcript.UserMessageBody{Origin: transcript.UserInputOrigin(artifact.InputOrigin), Content: input}, err
 	case transcript.AgentMessage:
+		phase, known := messagePhases.domain(artifact.Phase)
+		if !known {
+			return nil, invalidArtifact(path+".phase", "unknown value %q", artifact.Phase)
+		}
 		content, err := decodeIndexed(path+".content", artifact.Content, portableContentFromArtifact)
-		return transcript.AgentMessageBody{Phase: portableMessagePhase(artifact.Phase), Content: content}, err
+		return transcript.AgentMessageBody{Phase: phase, Content: content}, err
 	case transcript.Reasoning:
 		return transcript.ReasoningBody{Text: artifact.Text, Redacted: artifact.Redacted}, nil
 	case transcript.Compaction:
@@ -70,19 +73,15 @@ func portableItemBody(kind transcript.ItemKind, status transcript.ItemStatus, pa
 		if artifact.Question == nil {
 			return nil, invalidArtifact(path+".question", "is required")
 		}
-		question, err := portableQuestionFromArtifact(path+".question", *artifact.Question)
-		if err != nil {
-			return nil, err
-		}
-		return transcript.QuestionBody{Question: question}, nil
+		return transcript.QuestionBody{Question: portableQuestionFromArtifact(*artifact.Question)}, nil
 	case transcript.ToolCall:
-		return portableToolCallFromArtifact(path, status, artifact)
+		return portableToolCallFromArtifact(path, artifact)
 	default:
-		return nil, nil
+		return nil, invalidArtifact(path+".type", "unsupported Item kind %q", kind)
 	}
 }
 
-func portableToolCallFromArtifact(path string, status transcript.ItemStatus, artifact protocol.ArtifactItem) (transcript.ToolCallBody, error) {
+func portableToolCallFromArtifact(path string, artifact protocol.ArtifactItem) (transcript.ToolCallBody, error) {
 	if artifact.Tool == nil {
 		return transcript.ToolCallBody{}, invalidArtifact(path+".tool", "is required")
 	}
@@ -94,53 +93,18 @@ func portableToolCallFromArtifact(path string, status transcript.ItemStatus, art
 	if err != nil {
 		return transcript.ToolCallBody{}, err
 	}
-	safetyClass, err := portableSafetyClass(path+".safetyClass", artifact.SafetyClass)
-	if err != nil {
-		return transcript.ToolCallBody{}, err
+	safetyClass, known := safetyClasses.domain(artifact.SafetyClass)
+	if !known {
+		return transcript.ToolCallBody{}, invalidArtifact(path+".safetyClass", "unknown value %q", artifact.SafetyClass)
 	}
-	call := transcript.ToolCallBody{Invocation: invocation, SafetyClass: safetyClass, Failure: failure}
+	call := transcript.ToolCallBody{Invocation: invocation, SafetyClass: safetyClass, Failure: failure, FinishedAt: artifact.FinishedAt}
 	if decision, ok := approvalVerdicts.domain(artifact.ApprovalDecision); ok {
 		call.Approval = &approval.Resolution{Decision: decision}
 	}
-	if status != transcript.ItemRunning {
-		if artifact.DurationMillis != nil {
-			call.ExecutionDuration = new(time.Duration(*artifact.DurationMillis) * time.Millisecond)
-		}
-		call.FinishedAt = artifact.FinishedAt
+	if artifact.DurationMillis != nil {
+		call.ExecutionDuration = new(time.Duration(*artifact.DurationMillis) * time.Millisecond)
 	}
 	return call, nil
-}
-
-func portableMessagePhase(phase protocol.MessagePhase) transcript.MessagePhase {
-	switch phase {
-	case protocol.MessagePhaseCommentary:
-		return transcript.MessageCommentary
-	case protocol.MessagePhaseFinalAnswer:
-		return transcript.MessageFinalAnswer
-	default:
-		return transcript.MessagePhaseNone
-	}
-}
-
-func portableItemStatus(path string, value protocol.ItemStatus) (transcript.ItemStatus, error) {
-	switch value {
-	case protocol.ItemStatusRunning:
-		return transcript.ItemRunning, nil
-	case protocol.ItemStatusCompleted:
-		return transcript.ItemCompleted, nil
-	case protocol.ItemStatusIncomplete:
-		return transcript.ItemIncomplete, nil
-	default:
-		return "", invalidArtifact(path, "unknown value %q", value)
-	}
-}
-
-func portableItemKind(path string, value protocol.ItemType) (transcript.ItemKind, error) {
-	kind, known := itemKinds.domain(value)
-	if !known {
-		return "", invalidArtifact(path, "unknown value %q", value)
-	}
-	return kind, nil
 }
 
 func portableContentFromArtifact(path string, artifact protocol.ContentBlock) (transcript.ContentBlock, error) {
@@ -151,13 +115,9 @@ func portableContentFromArtifact(path string, artifact protocol.ContentBlock) (t
 	return decoded, nil
 }
 
-func portableQuestionFromArtifact(path string, artifact protocol.Question) (transcript.Question, error) {
+func portableQuestionFromArtifact(artifact protocol.Question) transcript.Question {
 	fields := make([]transcript.QuestionField, len(artifact.Fields))
 	for index, field := range artifact.Fields {
-		kind, err := portableQuestionFieldKind(fmt.Sprintf("%s.fields[%d].type", path, index), field.Type)
-		if err != nil {
-			return transcript.Question{}, err
-		}
 		var options []transcript.QuestionOption
 		if len(field.Options) > 0 {
 			options = make([]transcript.QuestionOption, len(field.Options))
@@ -166,42 +126,14 @@ func portableQuestionFromArtifact(path string, artifact protocol.Question) (tran
 			}
 		}
 		fields[index] = transcript.QuestionField{
-			Prompt: field.Prompt, Header: field.Header, Kind: kind,
+			Prompt: field.Prompt, Header: field.Header, Kind: questioncontract.Kind(field.Type),
 			Options: options, Multiple: field.Multiple, AllowCustom: field.AllowCustom,
 		}
 	}
-	return transcript.Question{Fields: fields, Answers: transcript.CloneAnswers(artifact.Answers)}, nil
+	return transcript.Question{Fields: fields, Answers: transcript.CloneAnswers(artifact.Answers)}
 }
 
-func portableQuestionFieldKind(path string, value protocol.QuestionFieldType) (questioncontract.Kind, error) {
-	switch value {
-	case protocol.QuestionFieldText:
-		return questioncontract.Text, nil
-	case protocol.QuestionFieldChoice:
-		return questioncontract.Choice, nil
-	default:
-		return "", invalidArtifact(path, "unknown value %q", value)
-	}
-}
-
-func portableSafetyClass(path string, value protocol.SafetyClass) (tool.SafetyClass, error) {
-	switch value {
-	case "":
-		return "", nil
-	case protocol.SafetyClassSafe:
-		return tool.SafetyClassSafe, nil
-	case protocol.SafetyClassWrite:
-		return tool.SafetyClassWrite, nil
-	case protocol.SafetyClassExec:
-		return tool.SafetyClassExec, nil
-	case protocol.SafetyClassNetwork:
-		return tool.SafetyClassNetwork, nil
-	default:
-		return "", invalidArtifact(path, "unknown value %q", value)
-	}
-}
-
-func portableToolFromArtifact(path string, artifact protocol.ToolInvocation) (transcript.ToolInvocation, error) {
+func portableToolFromArtifact(path string, artifact protocol.RecordedToolInvocation) (transcript.ToolInvocation, error) {
 	arguments, err := tool.ArgumentsFromMap(artifact.Arguments)
 	if err != nil {
 		return transcript.ToolInvocation{}, invalidArtifact(path+".arguments", "%v", err)

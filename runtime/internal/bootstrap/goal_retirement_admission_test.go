@@ -52,7 +52,7 @@ func TestGoalPausesWhenCommittedResourceRetirementFails(t *testing.T) {
 			SELECT test_count_goal_retirement();
 			SELECT RAISE(ABORT, 'test refused retirement completion');
 		END`)
-	if _, err := runtime.api.ImportSession(ctx, protocol.ImportSessionRequest{Artifact: *archive.Artifact}); err != nil {
+	if _, err := callSessionImport(ctx, runtime.Endpoint(), *archive.Artifact); err != nil {
 		t.Fatalf("committed replacement failed: %v", err)
 	}
 	id := testsupport.MustSessionID(session.ID)

@@ -79,33 +79,39 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 			content = append(content, pixel, protocol.InputBlock{Type: protocol.ContentBlockReference, Label: evidenceLabel, Text: "Captured excerpt."}, pixel)
 		}
 		artifact.Items = append(artifact.Items, protocol.ArtifactItem{
-			ID: fmt.Sprintf("item_timeline_%d", index+1), RunID: id,
-			Type: protocol.ItemTypeUserMessage, Status: protocol.ItemStatusCompleted,
-			InputOrigin: protocol.UserInputOpening, CreatedAt: openedAt,
-			Input: content,
+			ItemFields: protocol.ItemFields{
+				ID: fmt.Sprintf("item_timeline_%d", index+1), RunID: id,
+				Type: protocol.ItemTypeUserMessage, Status: protocol.ItemStatusCompleted,
+				InputOrigin: protocol.UserInputOpening, CreatedAt: openedAt, Input: content,
+			},
 		})
 		if index == 0 {
 			artifact.Runs[0].Capabilities.RequiredFeatures = []protocol.RunCapabilityFeature{protocol.RunCapabilityFeatureChildRuns}
 			artifact.Items = append(artifact.Items, protocol.ArtifactItem{
-				ID: spawnItem, RunID: id, Type: protocol.ItemTypeToolCall,
-				Status: protocol.ItemStatusCompleted, StartedAt: openedAt, FinishedAt: closedAt,
-				DurationMillis: new(closedAt.Sub(openedAt).Milliseconds()),
-				SafetyClass:    protocol.SafetyClassSafe,
-				Tool:           &protocol.ToolInvocation{Name: string(builtin.DelegateTask), Arguments: map[string]any{}, Result: "Finished"},
+				ItemFields: protocol.ItemFields{
+					ID: spawnItem, RunID: id, Type: protocol.ItemTypeToolCall,
+					Status: protocol.ItemStatusCompleted, StartedAt: openedAt, FinishedAt: closedAt,
+					DurationMillis: new(closedAt.Sub(openedAt).Milliseconds()), SafetyClass: protocol.SafetyClassSafe,
+				},
+				Tool: &protocol.RecordedToolInvocation{Name: string(builtin.DelegateTask), Arguments: map[string]any{}, Result: "Finished"},
 			})
 			artifact.Items = append(artifact.Items, protocol.ArtifactItem{
-				ID: "item_timeline_first_answer", RunID: id, Type: protocol.ItemTypeAgentMessage,
-				Status: protocol.ItemStatusCompleted, Phase: protocol.MessagePhaseFinalAnswer, CreatedAt: closedAt,
-				Content: []protocol.ContentBlock{{InputBlock: protocol.InputBlock{Type: protocol.ContentBlockText, Text: firstAnswer}}},
+				ItemFields: protocol.ItemFields{
+					ID: "item_timeline_first_answer", RunID: id, Type: protocol.ItemTypeAgentMessage,
+					Status: protocol.ItemStatusCompleted, Phase: protocol.MessagePhaseFinalAnswer, CreatedAt: closedAt,
+					Content: []protocol.ContentBlock{{InputBlock: protocol.InputBlock{Type: protocol.ContentBlockText, Text: firstAnswer}}},
+				},
 			})
 		}
 		if index == 1 {
 			for update := range 205 {
 				artifact.Items = append(artifact.Items, protocol.ArtifactItem{
-					ID: fmt.Sprintf("item_timeline_update_%d", update), RunID: id, Type: protocol.ItemTypeReasoning,
-					Status:    protocol.ItemStatusCompleted,
-					CreatedAt: openedAt.Add(time.Duration(update+1) * time.Millisecond),
-					Text:      fmt.Sprintf("Progress update %d", update+1),
+					ItemFields: protocol.ItemFields{
+						ID: fmt.Sprintf("item_timeline_update_%d", update), RunID: id, Type: protocol.ItemTypeReasoning,
+						Status:    protocol.ItemStatusCompleted,
+						CreatedAt: openedAt.Add(time.Duration(update+1) * time.Millisecond),
+						Text:      fmt.Sprintf("Progress update %d", update+1),
+					},
 				})
 			}
 		}

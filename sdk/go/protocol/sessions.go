@@ -217,28 +217,9 @@ type ArtifactOutcome struct {
 }
 
 type ArtifactItem struct {
-	ID             string     `json:"id"`
-	RunID          string     `json:"runId"`
-	Status         ItemStatus `json:"status"`
-	CreatedAt      time.Time  `json:"createdAt,omitzero"`
-	Type           ItemType   `json:"type"`
-	StartedAt      time.Time  `json:"startedAt,omitzero"`
-	FinishedAt     time.Time  `json:"finishedAt,omitzero"`
-	DurationMillis *int64     `json:"durationMillis,omitzero"`
-
-	Input            []InputBlock     `json:"input,omitempty"`
-	Content          []ContentBlock   `json:"content,omitempty"`
-	InputOrigin      UserInputOrigin  `json:"inputOrigin,omitempty"`
-	Phase            MessagePhase     `json:"phase,omitempty"`
-	Text             string           `json:"text,omitempty"`
-	Redacted         bool             `json:"redacted,omitzero"`
-	Question         *Question        `json:"question,omitzero"`
-	Tool             *ToolInvocation  `json:"tool,omitzero"`
-	SafetyClass      SafetyClass      `json:"safetyClass,omitempty"`
-	ApprovalDecision ApprovalDecision `json:"approvalDecision,omitempty"`
-	Error            *ArtifactProblem `json:"error,omitzero"`
-	Summary          string           `json:"summary,omitempty"`
-	DroppedMessages  int              `json:"droppedMessages,omitzero"`
+	ItemFields
+	Tool  *RecordedToolInvocation `json:"tool,omitzero"`
+	Error *ArtifactProblem        `json:"error,omitzero"`
 }
 
 type ArtifactProblem struct {

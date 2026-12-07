@@ -171,6 +171,8 @@ artifact, with a 64 MiB artifact limit. Direct HTTP callers send
 method in the envelope. The SDKs set the header. The selected Markdown
 renderer supplies a readable projection through
 [the Trajectory package](../plugins/trajectory/README.md).
+Archived tool calls carry the recorded invocation. Runtime derives the tool
+category and result shape when it presents live items and approvals.
 
 `sessions.exportTrajectory` reads all retained evidence from one idle
 Session snapshot. An active or waiting Run returns `session_busy`. Child

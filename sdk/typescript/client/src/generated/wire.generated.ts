@@ -338,7 +338,7 @@ export type ArtifactItem =
   | { type: "agentMessage"; content: ContentBlock[]; createdAt: string; id: string; phase: MessagePhase; runId: string; status: "completed" | "incomplete" }
   | { type: "reasoning"; createdAt: string; id: string; redacted?: boolean; runId: string; status: "completed" | "incomplete"; text: string }
   | { type: "question"; createdAt: string; id: string; question: Question; runId: string; status: "completed" }
-  | { type: "toolCall"; approvalDecision?: ApprovalDecision; durationMillis?: number; error?: { detail?: string; docUrl?: string; retryAfterSeconds?: number; type: "internal_error" | "denied_by_user" | "tool_failed" | "child_run_canceled" | "tool_canceled" }; finishedAt?: string; id: string; runId: string; safetyClass?: SafetyClass; startedAt: string; status: "completed" | "incomplete"; tool: ToolInvocation }
+  | { type: "toolCall"; approvalDecision?: ApprovalDecision; durationMillis?: number; error?: { detail?: string; docUrl?: string; retryAfterSeconds?: number; type: "internal_error" | "denied_by_user" | "tool_failed" | "child_run_canceled" | "tool_canceled" }; finishedAt?: string; id: string; runId: string; safetyClass?: SafetyClass; startedAt: string; status: "completed" | "incomplete"; tool: RecordedToolInvocation }
   | { type: "compaction"; createdAt: string; droppedMessages?: number; id: string; runId: string; status: "completed"; summary: string };
 
 export type ArtifactOutcome =
@@ -930,6 +930,28 @@ export type ItemDelta =
   | { type: "toolOutput"; text: string };
 
 export type ItemDeltaType = "content" | "reasoning" | "toolArguments" | "toolOutput";
+
+export interface ItemFields {
+  approvalDecision?: ApprovalDecision;
+  content?: ContentBlock[];
+  createdAt?: string;
+  droppedMessages?: number;
+  durationMillis?: number;
+  finishedAt?: string;
+  id: string;
+  input?: InputBlock[];
+  inputOrigin?: UserInputOrigin;
+  phase?: MessagePhase;
+  question?: Question;
+  redacted?: boolean;
+  runId: string;
+  safetyClass?: SafetyClass;
+  startedAt?: string;
+  status: ItemStatus;
+  summary?: string;
+  text?: string;
+  type: ItemType;
+}
 
 export type ItemListScope =
   | { type: "session"; sessionId: string }
@@ -1960,6 +1982,14 @@ export interface ReadinessStatus {
   checks?: Record<string, HealthStatus>;
   instanceId: string;
   status: HealthStatus;
+}
+
+export interface RecordedToolInvocation {
+  arguments: Record<string, unknown>;
+  argumentsText?: string;
+  name: string;
+  result?: unknown;
+  source?: RecordedToolSource;
 }
 
 export interface RecordedToolSource {
