@@ -439,26 +439,34 @@ const SCHEDULES_CALL = settledTool(
   "list_schedules",
   {},
   JSON.stringify({
-    schedules: [
+    rows: [
       {
-        schedule_id: "sch_nightly",
+        id: "sch_nightly",
         title: "Nightly conformance sweep",
         cron: "0 3 * * *",
         instructions: "Run the conformance gates and post the digest.",
-        enabled: true,
-        next_run_at: "2026-08-01T03:00:00Z",
-        last_run_at: "2026-07-31T03:00:00Z",
+        revision: 4,
+        timeZone: "UTC",
+        cwd: "",
+        modelSelection: { provider: "", model: "", reasoningEffort: "" },
+        createdAt: "2026-07-01T10:15:21.634Z",
+        nextRunAt: "2026-08-01T03:00:00Z",
+        lastRunAt: "2026-07-31T03:00:00Z",
       },
       {
-        schedule_id: "sch_weekly",
+        id: "sch_weekly",
         title: "Weekly dependency audit",
         cron: "0 9 * * 1",
         instructions: "Check for released framework versions.",
-        enabled: false,
-        next_run_at: "",
-        last_run_at: "2026-07-27T09:00:00Z",
+        revision: 2,
+        timeZone: "UTC",
+        cwd: "",
+        modelSelection: { provider: "", model: "", reasoningEffort: "" },
+        createdAt: "2026-06-01T09:00:13.217Z",
+        lastRunAt: "2026-07-27T09:00:00Z",
       },
     ],
+    nextCursor: "",
   }),
 );
 

@@ -106,12 +106,8 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 
 func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 	const name = "schedules_delete_schedule"
-	type deletionResult struct {
-		ScheduleID string `json:"schedule_id"`
-		Revision   uint64 `json:"revision"`
-	}
 	arguments := make(chan string, 1)
-	observed := make(chan deletionResult, 1)
+	observed := make(chan testsupport.SchedulesDeleteResult, 1)
 	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		for _, message := range request.Messages {
 			for _, part := range message.Parts {
@@ -121,7 +117,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 				if part.ToolResult.IsError {
 					return nil, fmt.Errorf("schedule deletion failed: %v", part.ToolResult.Output)
 				}
-				var result deletionResult
+				var result testsupport.SchedulesDeleteResult
 				if err := json.Unmarshal(part.ToolResult.Output.Details, &result); err != nil {
 					return nil, err
 				}
@@ -183,7 +179,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 	waitForRunEvents(t, collectRunEvents(events), "schedule deletion tool")
 	select {
 	case result := <-observed:
-		if result.ScheduleID != saved.Id || result.Revision != uint64(revision) {
+		if result.Id != saved.Id || result.Revision != saved.Revision {
 			t.Fatalf("tool result = %+v, inspected schedule = %+v", result, saved)
 		}
 	default:

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 
 	rpc "github.com/Tangerg/flame/plugins/schedules/internal/contract"
@@ -68,7 +69,9 @@ func registerServer(server *sdk.Server, db framesqlite.Database, store store, pa
 		toolReceipts.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[pluginmcp.ReceiptRequest]) (pluginsdk.ToolReceipt, error) {
 			return toolReceipt(ctx, db, command.Input)
 		}),
-		contracts.List.RegisterServer(backend, classify, handlers.list),
+		contracts.List.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ListInput]) (wire.Page, error) {
+			return listSchedules(ctx, store, command.Input)
+		}),
 		registerManagementCommands(backend, db, contracts, coordinator),
 		contracts.RunNow.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ItemInput]) (scheduling.RunReference, error) {
 			return runNow(ctx, db, store, command)
@@ -94,18 +97,20 @@ type scheduleServer struct {
 	scanner *scheduling.Scanner
 }
 
-func (s scheduleServer) list(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ListInput]) (wire.Page, error) {
-	input := command.Input
+func listSchedules(ctx context.Context, store store, input wire.ListInput) (wire.Page, error) {
 	limit, err := pagination.ParseLimit(input.Limit)
 	if err != nil {
 		return wire.Page{}, err
 	}
-	page, err := s.store.ListPage(ctx, input.Cursor, limit)
+	page, err := store.ListPage(ctx, input.Cursor, limit)
+	if err != nil {
+		return wire.Page{}, err
+	}
 	rows := make([]schedule.Snapshot, len(page.Rows))
 	for i, value := range page.Rows {
 		rows[i] = value.Snapshot()
 	}
-	return wire.Page{Rows: rows, NextCursor: page.NextCursor}, err
+	return wire.Page{Rows: rows, NextCursor: page.NextCursor}, nil
 }
 
 func (s scheduleServer) setup(ctx context.Context, setup pluginmcp.Setup) (io.Closer, error) {
@@ -133,78 +138,67 @@ type toolCommands struct {
 	store       store
 }
 
-func (t toolCommands) Create(ctx context.Context, _ createScheduleArgs) (schedule.Schedule, error) {
+func admittedToolCommand(ctx context.Context) (admittedCommand, error) {
 	id, err := pluginsdk.ToolCommandID(ctx)
 	if err != nil {
-		return schedule.Schedule{}, err
+		return admittedCommand{}, err
 	}
-	admitted, err := pluginmcp.RequestInput(ctx)
+	input, err := pluginmcp.RequestInput(ctx)
+	return admittedCommand{id: id, admitted: input}, err
+}
+
+func (t toolCommands) list(ctx context.Context, in listScheduleArgs) (wire.Page, error) {
+	page, err := listSchedules(ctx, t.store, wire.ListInput{Cursor: in.Cursor})
 	if err != nil {
-		return schedule.Schedule{}, err
+		return wire.Page{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", listSchedulesTool, err))
 	}
-	value, err := pluginstorage.Command(ctx, t.db, wire.Create, id, admitted, classify, func(ctx context.Context, input createScheduleArgs) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
+	return page, nil
+}
+
+func (t toolCommands) create(ctx context.Context, _ createScheduleArgs) (schedule.Snapshot, error) {
+	command, err := admittedToolCommand(ctx)
+	if err != nil {
+		return schedule.Snapshot{}, commandFailure(createScheduleTool, err)
+	}
+	value, err := pluginstorage.Command(ctx, t.db, wire.Create, command.id, command.admitted, classify, func(ctx context.Context, input createScheduleArgs) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
 		draft, err := input.draft(timezone.Host)
 		if err != nil {
 			return pluginstorage.CommandPlan[schedule.Snapshot]{}, err
 		}
-		mutation, err := t.coordinator.PrepareCreate(ctx, draft)
-		if err != nil {
-			return pluginstorage.CommandPlan[schedule.Snapshot]{}, err
-		}
-		return pluginstorage.NewCommandPlan(mutation.State().Snapshot(), mutation.Apply)
+		return definitionPlan(t.coordinator.PrepareCreate(ctx, draft))
 	})
-	if err != nil {
-		return schedule.Schedule{}, err
-	}
-	return schedule.Restore(value)
+	return value, commandFailure(createScheduleTool, err)
 }
 
-func (t toolCommands) Update(ctx context.Context, _ updateScheduleArgs) (schedule.Schedule, error) {
-	id, err := pluginsdk.ToolCommandID(ctx)
+func (t toolCommands) update(ctx context.Context, _ updateScheduleArgs) (schedule.Snapshot, error) {
+	command, err := admittedToolCommand(ctx)
 	if err != nil {
-		return schedule.Schedule{}, err
+		return schedule.Snapshot{}, commandFailure(updateScheduleTool, err)
 	}
-	admitted, err := pluginmcp.RequestInput(ctx)
-	if err != nil {
-		return schedule.Schedule{}, err
-	}
-	value, err := pluginstorage.Command(ctx, t.db, wire.Update, id, admitted, classify, func(ctx context.Context, input updateScheduleArgs) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
-		mutation, err := t.coordinator.PrepareUpdate(ctx, input.command())
-		if err != nil {
-			return pluginstorage.CommandPlan[schedule.Snapshot]{}, err
-		}
-		return pluginstorage.NewCommandPlan(mutation.State().Snapshot(), mutation.Apply)
+	value, err := pluginstorage.Command(ctx, t.db, wire.Update, command.id, command.admitted, classify, func(ctx context.Context, input updateScheduleArgs) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
+		return definitionPlan(t.coordinator.PrepareUpdate(ctx, input.command()))
 	})
-	if err != nil {
-		return schedule.Schedule{}, err
-	}
-	return schedule.Restore(value)
+	return value, commandFailure(updateScheduleTool, err)
 }
 
-func (t toolCommands) RunNow(ctx context.Context, _ wire.ItemInput) (scheduling.RunReference, error) {
-	id, err := pluginsdk.ToolCommandID(ctx)
+func (t toolCommands) run(ctx context.Context, _ wire.ItemInput) (scheduling.RunReference, error) {
+	command, err := admittedToolCommand(ctx)
 	if err != nil {
-		return scheduling.RunReference{}, err
+		return scheduling.RunReference{}, commandFailure(runScheduleTool, err)
 	}
-	admitted, err := pluginmcp.RequestInput(ctx)
-	if err != nil {
-		return scheduling.RunReference{}, err
-	}
-	return captureManual(ctx, t.db, t.store, manualCommand{id: id, admitted: admitted})
+	value, err := captureManual(ctx, t.db, t.store, command)
+	return value, commandFailure(runScheduleTool, err)
 }
 
-func (t toolCommands) Delete(ctx context.Context, _ deleteScheduleArgs) (wire.DeleteResult, error) {
-	invocation, err := pluginsdk.ToolCommandID(ctx)
+func (t toolCommands) delete(ctx context.Context, _ deleteScheduleArgs) (wire.DeleteResult, error) {
+	command, err := admittedToolCommand(ctx)
 	if err != nil {
-		return wire.DeleteResult{}, err
+		return wire.DeleteResult{}, commandFailure(deleteScheduleTool, err)
 	}
-	admitted, err := pluginmcp.RequestInput(ctx)
-	if err != nil {
-		return wire.DeleteResult{}, err
-	}
-	return pluginstorage.Command(ctx, t.db, wire.Delete, invocation, admitted, classify, func(ctx context.Context, input deleteScheduleArgs) (pluginstorage.CommandPlan[wire.DeleteResult], error) {
+	value, err := pluginstorage.Command(ctx, t.db, wire.Delete, command.id, command.admitted, classify, func(ctx context.Context, input deleteScheduleArgs) (pluginstorage.CommandPlan[wire.DeleteResult], error) {
 		return prepareScheduleDeletion(ctx, t.coordinator, wire.DeleteInput{ID: input.ScheduleID, ExpectedRevision: input.ExpectedRevision})
 	})
+	return value, commandFailure(deleteScheduleTool, err)
 }
 
 func newRunIdentity() (identity.SessionID, identity.RunID, error) {

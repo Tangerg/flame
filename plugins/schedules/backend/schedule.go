@@ -1,16 +1,13 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -54,45 +51,8 @@ type listScheduleArgs struct {
 	Cursor string `json:"cursor,omitempty" jsonschema_description:"Opaque continuation returned by a previous list_schedules call. Omit for the first page."`
 }
 
-type scheduleListResponse struct {
-	Schedules  []scheduleView `json:"schedules"`
-	NextCursor string         `json:"next_cursor,omitempty"`
-}
-
-type scheduleResponse struct {
-	Schedule scheduleView `json:"schedule"`
-}
-
-type scheduleDeleteResponse struct {
-	ScheduleID string `json:"schedule_id"`
-	Revision   uint64 `json:"revision"`
-}
-
-type scheduleView struct {
-	ProjectID       string `json:"project_id,omitempty"`
-	ScheduleID      string `json:"schedule_id"`
-	Revision        uint64 `json:"revision"`
-	Title           string `json:"title,omitempty"`
-	Instructions    string `json:"instructions"`
-	WorkspacePath   string `json:"workspace_path,omitempty"`
-	Provider        string `json:"provider,omitempty"`
-	Model           string `json:"model,omitempty"`
-	ReasoningEffort string `json:"reasoning_effort,omitempty"`
-	Cron            string `json:"cron"`
-	TimeZone        string `json:"time_zone"`
-	Enabled         bool   `json:"enabled"`
-	LastRunAt       string `json:"last_run_at,omitempty"`
-	NextRunAt       string `json:"next_run_at,omitempty"`
-	CreatedAt       string `json:"created_at,omitempty"`
-}
-
-type scheduleManagementTools struct {
-	operations toolCommands
-}
-
-func buildSchedules(operations toolCommands) ([]toolcontract.Tool, error) {
-	t := &scheduleManagementTools{operations: operations}
-	list, err := toolcontract.NewFunc[listScheduleArgs, scheduleListResponse](
+func buildSchedules(t toolCommands) ([]toolcontract.Tool, error) {
+	list, err := toolcontract.NewFunc[listScheduleArgs, wire.Page](
 		toolcontract.FuncConfig{
 			Name:        listSchedulesTool,
 			Description: "List recurring Agent Run schedules and their ids, revisions, instructions, cron expressions, model choices, and next-run state. Each cron is read in the schedule's time zone. Read the current revision before editing.",
@@ -102,7 +62,7 @@ func buildSchedules(operations toolCommands) ([]toolcontract.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	create, err := toolcontract.NewFunc[createScheduleArgs, scheduleResponse](
+	create, err := toolcontract.NewFunc[createScheduleArgs, schedule.Snapshot](
 		toolcontract.FuncConfig{
 			Name: createScheduleTool,
 			Description: "Create an enabled recurring schedule that starts a new Agent Run from self-contained instructions at each five-field cron occurrence. " +
@@ -113,14 +73,14 @@ func buildSchedules(operations toolCommands) ([]toolcontract.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	update, err := toolcontract.NewFunc[updateScheduleArgs, scheduleResponse](
+	update, err := toolcontract.NewFunc[updateScheduleArgs, schedule.Snapshot](
 		toolcontract.FuncConfig{Name: updateScheduleTool, Description: "Edit or pause/resume an existing recurring schedule using its observed revision. Omitted fields stay unchanged; supplied empty title/workspace clears them. Retains the schedule identity and captured work. Use only for changes the user requests."},
 		t.update,
 	)
 	if err != nil {
 		return nil, err
 	}
-	deleteSchedule, err := toolcontract.NewFunc[deleteScheduleArgs, scheduleDeleteResponse](
+	deleteSchedule, err := toolcontract.NewFunc[deleteScheduleArgs, wire.DeleteResult](
 		toolcontract.FuncConfig{
 			Name:        deleteScheduleTool,
 			Description: "Permanently delete one recurring Agent Run schedule at its inspected revision when the user requests removal. Captured and accepted work is retained. Use update_schedule to edit or pause a definition.",
@@ -131,33 +91,13 @@ func buildSchedules(operations toolCommands) ([]toolcontract.Tool, error) {
 		return nil, err
 	}
 	manualRun, err := toolcontract.NewFunc[wire.ItemInput, scheduling.RunReference](
-		toolcontract.FuncConfig{Name: runScheduleTool, Description: "Immediately run an existing schedule once, only when the user asks. Set ID to the exact schedule_id from list_schedules. Captures its current definition through the same durable manual Run operation; returned SessionID and RunID identify accepted work, not completed execution."},
+		toolcontract.FuncConfig{Name: runScheduleTool, Description: "Immediately run an existing schedule once, only when the user asks. Use the id from list_schedules. Captures its current definition through the same durable manual Run operation; returned sessionId and runId identify accepted work, not completed execution."},
 		t.run,
 	)
 	if err != nil {
 		return nil, err
 	}
 	return []toolcontract.Tool{list, create, update, deleteSchedule, manualRun}, nil
-}
-
-func (s *scheduleManagementTools) list(ctx context.Context, in listScheduleArgs) (scheduleListResponse, error) {
-	page, err := s.operations.store.ListPage(ctx, in.Cursor, pagination.RequestedLimit{})
-	if err != nil {
-		return scheduleListResponse{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", listSchedulesTool, err))
-	}
-	views := make([]scheduleView, len(page.Rows))
-	for i, sc := range page.Rows {
-		views[i] = viewSchedule(sc)
-	}
-	return scheduleListResponse{Schedules: views, NextCursor: page.NextCursor}, nil
-}
-
-func (s *scheduleManagementTools) create(ctx context.Context, in createScheduleArgs) (scheduleResponse, error) {
-	created, err := s.operations.Create(ctx, in)
-	if err != nil {
-		return scheduleResponse{}, commandFailure(createScheduleTool, err)
-	}
-	return scheduleResponse{Schedule: viewSchedule(created)}, nil
 }
 
 func (in createScheduleArgs) draft(hostTimeZone func() (string, error)) (schedule.Draft, error) {
@@ -183,14 +123,6 @@ func (in createScheduleArgs) draft(hostTimeZone func() (string, error)) (schedul
 	}, nil
 }
 
-func (s *scheduleManagementTools) update(ctx context.Context, in updateScheduleArgs) (scheduleResponse, error) {
-	value, err := s.operations.Update(ctx, in)
-	if err != nil {
-		return scheduleResponse{}, commandFailure(updateScheduleTool, err)
-	}
-	return scheduleResponse{Schedule: viewSchedule(value)}, nil
-}
-
 func (in updateScheduleArgs) command() scheduling.UpdateCommand {
 	return scheduling.UpdateCommand{
 		ID: in.ScheduleID, ExpectedRevision: in.ExpectedRevision,
@@ -200,23 +132,6 @@ func (in updateScheduleArgs) command() scheduling.UpdateCommand {
 			ModelSelection: flamemodel.Patch{Provider: in.Provider, Model: in.Model, ReasoningEffort: in.ReasoningEffort},
 		},
 	}
-}
-
-func (s *scheduleManagementTools) run(ctx context.Context, in wire.ItemInput) (scheduling.RunReference, error) {
-	value, err := s.operations.RunNow(ctx, in)
-	return value, commandFailure(runScheduleTool, err)
-}
-
-func (s *scheduleManagementTools) delete(ctx context.Context, in deleteScheduleArgs) (scheduleDeleteResponse, error) {
-	deleted, err := s.operations.Delete(ctx, in)
-	if err != nil {
-		return scheduleDeleteResponse{}, commandFailure(deleteScheduleTool, err)
-	}
-	return viewScheduleDeletion(deleted), nil
-}
-
-func viewScheduleDeletion(deleted wire.DeleteResult) scheduleDeleteResponse {
-	return scheduleDeleteResponse{ScheduleID: deleted.ID, Revision: deleted.Revision}
 }
 
 const (
@@ -239,31 +154,4 @@ func commandFailure(name string, cause error) error {
 		return pluginsdk.DefiniteToolFailure(err)
 	}
 	return err
-}
-
-func viewSchedule(sc schedule.Schedule) scheduleView {
-	return scheduleView{
-		ScheduleID:      sc.ID(),
-		Revision:        sc.Revision(),
-		Title:           sc.Title(),
-		Instructions:    sc.Instructions(),
-		WorkspacePath:   sc.CWD(),
-		ProjectID:       sc.ProjectID(),
-		Provider:        sc.ModelSelection().Provider(),
-		Model:           sc.ModelSelection().Model(),
-		ReasoningEffort: sc.ModelSelection().ReasoningEffort(),
-		Cron:            sc.Recurrence().Cron(),
-		TimeZone:        sc.Recurrence().TimeZone(),
-		Enabled:         sc.Enabled(),
-		LastRunAt:       formatScheduleTime(sc.LastRunAt()),
-		NextRunAt:       formatScheduleTime(sc.NextRunAt()),
-		CreatedAt:       formatScheduleTime(sc.CreatedAt()),
-	}
-}
-
-func formatScheduleTime(t time.Time) string {
-	if t.IsZero() {
-		return ""
-	}
-	return t.UTC().Format(time.RFC3339)
 }

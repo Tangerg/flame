@@ -282,20 +282,16 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 				} `json:"request"`
 				Response struct {
 					Result struct {
-						StructuredContent struct {
-							Schedule struct {
-								ID string `json:"schedule_id"`
-							} `json:"schedule"`
-						} `json:"structuredContent"`
+						StructuredContent framevalue.JSON `json:"structuredContent"`
 					} `json:"result"`
 				} `json:"response"`
 			}
 			if err := json.Unmarshal(raw, &witness); err != nil {
 				t.Fatal(err)
 			}
-			createdID := readScheduleOwner(t, packages, witness.DataDirectory, witness.Request.Params)
-			if createdID != witness.Response.Result.StructuredContent.Schedule.ID {
-				t.Fatalf("recovery changed the original creation: original ID=%q current ID=%q", witness.Response.Result.StructuredContent.Schedule.ID, createdID)
+			created := readScheduleOwner(t, packages, witness.DataDirectory, witness.Request.Params, cut.title())
+			if created != witness.Response.Result.StructuredContent {
+				t.Fatalf("live model result differs from the owner's snapshot: live=%s owner=%s", witness.Response.Result.StructuredContent, created)
 			}
 			if cut.inconclusive() {
 				if !cut.disables && len(recoveredRun.UnresolvedEffects()) != 1 {
@@ -310,17 +306,9 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var view struct {
-				Schedule struct {
-					ID    string `json:"schedule_id"`
-					Title string `json:"title"`
-				} `json:"schedule"`
-			}
-			if err := json.Unmarshal(result, &view); err != nil || view.Schedule.Title != cut.title() || view.Schedule.ID == "" {
-				t.Fatalf("original model result: %s,%v", result, err)
-			}
-			if createdID != view.Schedule.ID {
-				t.Fatalf("model recovery changed the original result: owner ID=%q recovered ID=%q", createdID, view.Schedule.ID)
+			restored, err := framevalue.ParseJSON(result)
+			if err != nil || restored != created {
+				t.Fatalf("recovered model result differs from the owner's snapshot: recovered=%s owner=%s err=%v", result, created, err)
 			}
 			if cut.settled {
 				if _, err := os.Stat(evidence + "." + string(testsupport.ScheduleCrashFinish)); !errors.Is(err, os.ErrNotExist) {
@@ -450,7 +438,7 @@ func scheduleLossPackage(t *testing.T, module, packages string) (string, string)
 	return source, evidence
 }
 
-func readScheduleOwner(t *testing.T, packages, dataDirectory string, original sdk.CallToolParamsRaw) string {
+func readScheduleOwner(t *testing.T, packages, dataDirectory string, original sdk.CallToolParamsRaw, title string) framevalue.JSON {
 	t.Helper()
 	command := exec.CommandContext(t.Context(), filepath.Join(packages, "schedules", "bin", "schedules"))
 	command.Env = append(os.Environ(), "PLUGIN_DATA="+dataDirectory)
@@ -480,7 +468,7 @@ func readScheduleOwner(t *testing.T, packages, dataDirectory string, original sd
 		t.Fatal(err)
 	}
 	page, err := testsupport.CallCapability[testsupport.SchedulesListInput, testsupport.SchedulesPage](t.Context(), session, contract, "schedules", testsupport.SchedulesListV2Method, "", testsupport.SchedulesListInput{}, sdk.ParamsBase{})
-	if err != nil || len(page.Rows) != 1 || page.NextCursor != "" {
+	if err != nil || len(page.Rows) != 1 || page.NextCursor != "" || page.Rows[0].Id == "" || page.Rows[0].Title != title {
 		t.Fatalf("original backend creation: %+v, %v", page, err)
 	}
 	var invocation framecall.Invocation
@@ -499,19 +487,15 @@ func readScheduleOwner(t *testing.T, packages, dataDirectory string, original sd
 	if err != nil || receipt == nil {
 		t.Fatalf("committed original Tool receipt: %v, %v", receipt, err)
 	}
-	encoded, err := json.Marshal(receipt.Details)
+	owner, err := framevalue.EncodeJSON(page.Rows[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	var output struct {
-		Schedule struct {
-			ID string `json:"schedule_id"`
-		} `json:"schedule"`
+	replayed, err := framevalue.EncodeJSON(receipt.Details)
+	if err != nil || replayed != owner {
+		t.Fatalf("durable receipt differs from the owner's snapshot: receipt=%s owner=%s err=%v", replayed, owner, err)
 	}
-	if err := json.Unmarshal(encoded, &output); err != nil || output.Schedule.ID != page.Rows[0].Id {
-		t.Fatalf("receipt differs from original creation: %s, %v", encoded, err)
-	}
-	return page.Rows[0].Id
+	return owner
 }
 
 type createToolItem struct {

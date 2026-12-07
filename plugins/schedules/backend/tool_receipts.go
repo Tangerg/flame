@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"errors"
-	"fmt"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
@@ -15,77 +13,38 @@ import (
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
-	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
 func toolReceipt(ctx context.Context, db framesqlite.Database, input pluginmcp.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
-	remote := input.Method
-	method, owned := toolCommandMethod(remote)
-	if !owned {
+	switch input.Method {
+	case createScheduleTool:
+		return readToolReceipt(ctx, db, input, wire.Create, pluginmcp.DecodeReply[schedule.Snapshot])
+	case updateScheduleTool:
+		return readToolReceipt(ctx, db, input, wire.Update, pluginmcp.DecodeReply[schedule.Snapshot])
+	case deleteScheduleTool:
+		return readToolReceipt(ctx, db, input, wire.Delete, pluginmcp.DecodeReply[wire.DeleteResult])
+	case runScheduleTool:
+		return readToolReceipt(ctx, db, input, wire.RunNow, decodeRunReference)
+	default:
 		return pluginsdk.ToolReceipt{}, nil
 	}
+}
+
+func readToolReceipt[T any](ctx context.Context, db framesqlite.Database, input pluginmcp.ReceiptRequest, method string, decode func([]byte) (T, error)) (pluginsdk.ToolReceipt, error) {
+	tool := input.Method
 	input.Method = method
 	receipt, err := pluginstorage.ReadReceipt(ctx, db, input)
 	if err != nil || !receipt.Found {
 		return pluginsdk.ToolReceipt{}, err
 	}
-	if _, err := pluginmcp.DecodeReply[jsontext.Value](receipt.Reply); err != nil {
-		failure, known := toolcontract.ClassifyFailure(commandFailure(remote, err))
-		if !known {
-			return pluginsdk.ToolReceipt{}, err
-		}
-		return pluginsdk.NewFailedToolReceipt(failure)
-	}
-	projection, err := toolReceiptProjection(remote, receipt.Reply)
+	result, err := decode(receipt.Reply)
+	return pluginsdk.ToolReceiptFrom(result, err, func(cause error) error { return commandFailure(tool, cause) })
+}
+
+func decodeRunReference(reply []byte) (scheduling.RunReference, error) {
+	reference, err := pluginmcp.DecodeReply[scheduling.RunReference](reply)
 	if err != nil {
-		return pluginsdk.ToolReceipt{}, err
+		return scheduling.RunReference{}, err
 	}
-	return pluginsdk.NewJSONToolReceipt(projection)
-}
-
-func toolCommandMethod(tool string) (string, bool) {
-	switch tool {
-	case createScheduleTool:
-		return wire.Create, true
-	case updateScheduleTool:
-		return wire.Update, true
-	case deleteScheduleTool:
-		return wire.Delete, true
-	case runScheduleTool:
-		return wire.RunNow, true
-	default:
-		return "", false
-	}
-}
-
-func toolReceiptProjection(tool string, reply jsontext.Value) (any, error) {
-	switch tool {
-	case createScheduleTool, updateScheduleTool:
-		snapshot, err := pluginmcp.DecodeReply[schedule.Snapshot](reply)
-		if err != nil {
-			return nil, err
-		}
-		state, err := schedule.Restore(snapshot)
-		if err != nil {
-			return nil, err
-		}
-		return scheduleResponse{Schedule: viewSchedule(state)}, nil
-	case deleteScheduleTool:
-		deleted, err := pluginmcp.DecodeReply[wire.DeleteResult](reply)
-		if err != nil {
-			return nil, err
-		}
-		return viewScheduleDeletion(deleted), nil
-	case runScheduleTool:
-		reference, err := pluginmcp.DecodeReply[scheduling.RunReference](reply)
-		if err != nil {
-			return nil, err
-		}
-		if err := errors.Join(identity.ValidateSession(reference.SessionID), identity.ValidateRun(reference.RunID)); err != nil {
-			return nil, err
-		}
-		return reference, nil
-	default:
-		return nil, fmt.Errorf("schedules: Tool %q keeps no receipt", tool)
-	}
+	return reference, errors.Join(identity.ValidateSession(reference.SessionID), identity.ValidateRun(reference.RunID))
 }

@@ -2,6 +2,7 @@ package scheduling
 
 import (
 	"context"
+	"errors"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 )
@@ -15,7 +16,7 @@ func (m ScheduleMutation) State() schedule.Schedule { return m.state }
 
 func (m ScheduleMutation) Apply(ctx context.Context) error {
 	if m.persist == nil {
-		return nil
+		return errors.New("schedules: definition mutation is missing its write")
 	}
 	return m.persist(ctx)
 }

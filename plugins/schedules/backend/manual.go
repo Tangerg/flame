@@ -32,15 +32,15 @@ func runNow(ctx context.Context, db framesqlite.Database, store store, command p
 	if err != nil {
 		return scheduling.RunReference{}, err
 	}
-	return captureManual(ctx, db, store, manualCommand{id: string(command.ID), admitted: input})
+	return captureManual(ctx, db, store, admittedCommand{id: string(command.ID), admitted: input})
 }
 
-type manualCommand struct {
+type admittedCommand struct {
 	id       string
 	admitted framevalue.JSON
 }
 
-func captureManual(ctx context.Context, db framesqlite.Database, store store, command manualCommand) (result scheduling.RunReference, err error) {
+func captureManual(ctx context.Context, db framesqlite.Database, store store, command admittedCommand) (result scheduling.RunReference, err error) {
 	var input wire.ItemInput
 	if err := command.admitted.Decode(&input); err != nil {
 		return result, err
@@ -98,7 +98,7 @@ func manualRunIdentity(invocation framecall.Invocation, commandID string) (ident
 
 type manualAdmission struct {
 	store      store
-	command    manualCommand
+	command    admittedCommand
 	scheduleID string
 	invocation framecall.Invocation
 	sessionID  identity.SessionID

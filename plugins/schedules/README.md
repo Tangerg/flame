@@ -148,6 +148,8 @@ ID and revision in its reply, so replay settles the original deletion.
 
 Definition pages are ordered by creation millisecond and schedule ID, both descending. The catalog index uses the same pair as its cursor, including when the last returned definition has since been deleted.
 
+The typed operations and model tools return the same definition snapshot. Create and update return it directly. Lists return `rows` and `nextCursor`. Snapshots preserve storage milliseconds, group the model choice under `modelSelection`, and include `nextRunAt` only while enabled. Delete returns `id` and `revision`. A recovered tool result has the same shape and values as the live result.
+
 Metadata edits retain `NextRunAt` and `LastRunAt`, including an already-due
 occurrence. Only a changed cron or time zone while enabled, or a
 disable/re-enable transition, recomputes the scheduling cursor. A disabled cron edit retains its zero cursor.
@@ -162,7 +164,7 @@ host's zone and fails when the host cannot name one. A `CRON_TZ=` prefix is
 refused because the zone is its own field.
 
 `run_schedule` takes the same `id` input as the public manual operation; use the
-exact `schedule_id` from a list result. It returns accepted `sessionId`/`runId`,
+exact `id` from a list result. It returns accepted `sessionId`/`runId`,
 which do not claim execution has completed. Creation, edits, deletion and manual
 Runs retain original raw inputs and private receipts. Outcome queries do not
 reissue mutations or read a later definition to reconstruct a historical result.

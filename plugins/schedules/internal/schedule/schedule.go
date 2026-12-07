@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/exactint"
+	"github.com/Tangerg/flame/sdk/go/instant"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
@@ -51,9 +52,9 @@ type Snapshot struct {
 	ModelSelection flamemodel.Selection `json:"modelSelection"`
 	Cron           string               `json:"cron"`
 	TimeZone       string               `json:"timeZone"`
-	LastRunAt      time.Time            `json:"lastRunAt,omitzero"`
-	NextRunAt      time.Time            `json:"nextRunAt,omitzero"`
-	CreatedAt      time.Time            `json:"createdAt"`
+	LastRunAt      instant.Timestamp    `json:"lastRunAt,omitzero" jsonschema:"format=date-time"`
+	NextRunAt      instant.Timestamp    `json:"nextRunAt,omitzero" jsonschema:"format=date-time"`
+	CreatedAt      instant.Timestamp    `json:"createdAt" jsonschema:"format=date-time"`
 	Revision       uint64               `json:"revision"`
 }
 
@@ -114,8 +115,8 @@ func Restore(snapshot Snapshot) (Schedule, error) {
 	value := Schedule{
 		id: parsedID, projectID: snapshot.ProjectID, title: snapshot.Title, instructions: snapshot.Instructions,
 		cwd: snapshot.CWD, modelSelection: snapshot.ModelSelection, recurrence: recurrence,
-		lastRunAt: canonicalTime(snapshot.LastRunAt),
-		nextRunAt: canonicalTime(snapshot.NextRunAt), createdAt: canonicalTime(snapshot.CreatedAt),
+		lastRunAt: canonicalTime(snapshot.LastRunAt.Time),
+		nextRunAt: canonicalTime(snapshot.NextRunAt.Time), createdAt: canonicalTime(snapshot.CreatedAt.Time),
 		revision: revision,
 	}
 	if err := value.Validate(); err != nil {
@@ -182,20 +183,14 @@ func (s Schedule) Snapshot() Snapshot {
 	return Snapshot{
 		ID: s.id.String(), ProjectID: s.projectID, Title: s.title, Instructions: s.instructions, CWD: s.cwd,
 		ModelSelection: s.modelSelection, Cron: s.recurrence.Cron(), TimeZone: s.recurrence.TimeZone(),
-		LastRunAt: s.lastRunAt, NextRunAt: s.nextRunAt, CreatedAt: s.createdAt,
+		LastRunAt: instant.Timestamp{Time: s.lastRunAt}, NextRunAt: instant.Timestamp{Time: s.nextRunAt}, CreatedAt: instant.Timestamp{Time: s.createdAt},
 		Revision: s.revision.Value(),
 	}
 }
 
-func (s Schedule) ID() string                           { return s.id.String() }
-func (s Schedule) Title() string                        { return s.title }
-func (s Schedule) Instructions() string                 { return s.instructions }
-func (s Schedule) ProjectID() string                    { return s.projectID }
-func (s Schedule) CWD() string                          { return s.cwd }
-func (s Schedule) ModelSelection() flamemodel.Selection { return s.modelSelection }
-func (s Schedule) Recurrence() Recurrence               { return s.recurrence }
-func (s Schedule) Enabled() bool                        { return !s.nextRunAt.IsZero() }
-func (s Schedule) LastRunAt() time.Time                 { return s.lastRunAt }
-func (s Schedule) NextRunAt() time.Time                 { return s.nextRunAt }
-func (s Schedule) CreatedAt() time.Time                 { return s.createdAt }
-func (s Schedule) Revision() uint64                     { return s.revision.Value() }
+func (s Schedule) ID() string           { return s.id.String() }
+func (s Schedule) Enabled() bool        { return !s.nextRunAt.IsZero() }
+func (s Schedule) LastRunAt() time.Time { return s.lastRunAt }
+func (s Schedule) NextRunAt() time.Time { return s.nextRunAt }
+func (s Schedule) CreatedAt() time.Time { return s.createdAt }
+func (s Schedule) Revision() uint64     { return s.revision.Value() }
