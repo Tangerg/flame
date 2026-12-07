@@ -126,7 +126,7 @@ export class SearchHighlights {
   readonly #all: string;
   readonly #active: string;
   readonly #rules: Readonly<Record<string, string>>;
-  readonly #styleCode?: (ranges: readonly Range[]) => void;
+  readonly #styleCode: (ranges: readonly Range[]) => void;
   #diagram: SVGPathElement | null = null;
 
   constructor(id: string, source: TranscriptSearchInput["literalSource"]) {
@@ -137,7 +137,7 @@ export class SearchHighlights {
       [this.#active]:
         `background-color: ${color.accent}; color: ${color.onAccent}; text-decoration-line: underline; text-decoration-style: double;`,
     };
-    this.#styleCode = source?.styleHighlights(this.#rules);
+    this.#styleCode = source.styleHighlights(this.#rules);
   }
 
   stylesheet(): string {
@@ -155,7 +155,7 @@ export class SearchHighlights {
     const active = ranges[activeIndex];
     if (active) this.#diagram = paintDiagramMatch(active, isDiagramText);
     if (!HIGHLIGHTS_AVAILABLE) return;
-    this.#styleCode?.(ranges);
+    this.#styleCode(ranges);
 
     const inactive = ranges.filter((_, index) => index !== activeIndex);
     if (inactive.length > 0)
@@ -165,7 +165,7 @@ export class SearchHighlights {
 
   clear(): void {
     this.#clearRanges();
-    this.#styleCode?.([]);
+    this.#styleCode([]);
   }
 
   #clearRanges(): void {

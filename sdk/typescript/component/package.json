@@ -10,7 +10,6 @@
     "./notifications": "./src/notificationAuthorization.ts",
     "./runtime-profile": "./src/runtime-profile.generated.ts",
     "./session-search": "./src/sessionSearch.ts",
-    "./transcript-search": "./src/transcriptSearch.ts",
     "./view-reference": "./src/viewReference.ts"
   },
   "files": [

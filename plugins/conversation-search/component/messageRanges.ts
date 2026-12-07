@@ -1,5 +1,4 @@
 import type { TranscriptSearchInput } from "@flame/component-sdk";
-import { transcriptTextPresentation } from "@flame/component-sdk/transcript-search";
 import { isChatSearchHighlightMarker } from "./searchHighlights";
 
 export interface MessageMatch {
@@ -42,7 +41,7 @@ function hasHiddenAncestor(
     const style = getComputedStyle(ancestor);
     if (
       isHidden(ancestor, style) ||
-      transcriptTextPresentation(reader, ancestor) === "assistive"
+      reader.presentationOf(ancestor) === "assistive"
     )
       return true;
   }
@@ -88,14 +87,14 @@ function collectTextFlows(
 
     const element = node as Element;
     const style = getComputedStyle(element);
-    const presentation = transcriptTextPresentation(reader, element);
+    const presentation = reader.presentationOf(element);
     if (isHidden(element, style) || presentation === "assistive") return;
     if (element.nodeName === "BR" || presentation === "action") {
       endFlow();
       return;
     }
 
-    const sourceLines = reader.literalSource?.linesAt(element);
+    const sourceLines = reader.literalSource.linesAt(element);
     if (sourceLines !== undefined) {
       endFlow();
       for (const sourceLine of sourceLines) {
@@ -241,10 +240,10 @@ export function observeMessageChanges(
     attributes: true,
     attributeFilter: ["hidden", "inert", "class", "style"],
   });
-  const unsubscribe = reader.literalSource?.subscribe(changed);
+  const unsubscribe = reader.literalSource.subscribe(changed);
   return () => {
     observer.disconnect();
-    unsubscribe?.();
+    unsubscribe();
   };
 }
 
