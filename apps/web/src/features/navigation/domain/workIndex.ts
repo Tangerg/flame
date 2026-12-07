@@ -12,6 +12,7 @@ export interface WorkSession {
   pendingReviews?: number;
   favorite?: boolean;
   projectId?: string;
+  projectName?: string;
   workspacePath: string;
   time: string;
 }

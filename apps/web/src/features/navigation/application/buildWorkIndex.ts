@@ -77,8 +77,12 @@ export function buildWorkIndex({
   childFailureReads,
   pendingReviews,
 }: BuildWorkIndexInput): WorkIndexContent {
-  const recents = sessions.map((session) =>
-    toWorkSession(session, readOutcomes, childFailureReads, pendingReviews.get(session.id)))
+  const projectNames = new Map(projects?.map(({ id, name }) => [id, name]));
+  const recents = sessions
+    .map((session) => ({
+      ...toWorkSession(session, readOutcomes, childFailureReads, pendingReviews.get(session.id)),
+      projectName: session.projectId ? projectNames.get(session.projectId) : undefined,
+    }))
     .sort((a, b) => compareRuntimeInstants(b.time, a.time));
   const byProject = new Map<string, WorkSession[]>();
   const byDirectory = new Map<string, WorkSession[]>();

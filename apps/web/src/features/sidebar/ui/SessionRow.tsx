@@ -1,18 +1,20 @@
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useRef } from "react";
-import { isConcealed } from "@flame/ui";
+import { useId, useLayoutEffect, useRef } from "react";
+import { formatClock, formatDay, isConcealed, Tooltip } from "@flame/ui";
 import { AgentRow } from "@/ui/agent/index";
 import { StatusDot } from "@/ui/atoms/status-dot";
-import { useT, type Translate } from "@/lib/i18n/index";
-import { formatRelative } from "@/lib/i18n/relativeTime";
+import { useLocale, useT, type Translate } from "@/lib/i18n/index";
 import { type WorkSession } from "@/features/navigation/public/workIndex";
 import { sessionDisplayTitle } from "@/features/agent/public/session";
 import { SessionActionsMenu } from "@/features/navigation/public/SessionActionsMenu";
 import { sessionIsRunning, sessionIsWaiting } from "@/features/navigation/public/workIndex";
-import { color, type as typeStep } from "@flame/ui/tokens.stylex";
+import { color, leading, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 const sr = stylex.create({
   host: { position: "relative", userSelect: "none" },
   status: { color: color.fgMuted },
+  preview: { display: "grid", gap: space.s1, lineHeight: leading.body },
+  previewTitle: { fontWeight: weight.medium },
+  metadata: { color: color.fgMuted },
 });
 
 interface Props {
@@ -31,12 +33,7 @@ function sessionAttention(t: Translate, session: WorkSession): string | undefine
   return undefined;
 }
 
-export function SessionRow({
-  session,
-  active,
-  indented = false,
-  onSelect,
-}: Props) {
+export function SessionRow({ session, active, indented = false, onSelect }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -57,9 +54,15 @@ export function SessionRow({
     };
   }, [session.id]);
   const t = useT();
+  const locale = useLocale();
+  const description = useId();
   const attentionLabel = sessionAttention(t, session);
   const running = sessionIsRunning(session);
   const title = sessionDisplayTitle(t, session.title);
+  const project =
+    session.projectName ?? t(session.projectId ? "projects.unknown" : "projects.move.none");
+  const time =
+    `${formatDay(locale, session.time)} ${formatClock(locale, session.time, "second")}`.trim();
 
   return (
     <SessionActionsMenu
@@ -72,31 +75,61 @@ export function SessionRow({
             data-work-session={indented ? undefined : session.id}
             onClick={() => onSelect(session.id)}
             aria-current={active ? "page" : undefined}
+            aria-describedby={description}
             aria-label={[
               title,
               session.favorite ? t("session.status.pinned") : undefined,
               attentionLabel || (running ? t("session.status.running") : undefined),
-              formatRelative(session.time),
             ]
               .filter((part) => part !== undefined)
               .join(" — ")}
             active={active}
             indent={indented ? "nested" : "none"}
-            revealOverflow
+            render={(buttonProps) => (
+              <Tooltip
+                label={
+                  <span {...stylex.props(sr.preview)}>
+                    <bdi aria-hidden="true" {...stylex.props(sr.previewTitle)}>
+                      {title}
+                    </bdi>
+                    <span {...stylex.props(sr.metadata, typeStep.uiXs)}>
+                      <bdi>{project}</bdi>
+                      {time && (
+                        <>
+                          {" "}
+                          · <time dateTime={session.time}>{time}</time>
+                        </>
+                      )}
+                    </span>
+                    <bdi dir="ltr" {...stylex.props(sr.metadata, typeStep.uiXs)}>
+                      {session.workspacePath}
+                    </bdi>
+                  </span>
+                }
+                side="right"
+                align="start"
+                sideOffset={8}
+                delayDuration={500}
+              >
+                <button {...buttonProps} />
+              </Tooltip>
+            )}
             look="quiet"
             action={more}
+            keepTrailing
             trailing={
               attentionLabel ? (
                 <span {...stylex.props(sr.status, typeStep.uiXs)}>{attentionLabel}</span>
               ) : (
-                running && (
-                  <StatusDot tone="running" ring label={t("session.status.running")} />
-                )
+                running && <StatusDot tone="running" ring label={t("session.status.running")} />
               )
             }
           >
             {title}
           </AgentRow>
+          <span id={description} hidden>
+            {[project, session.workspacePath, time].filter(Boolean).join(" — ")}
+          </span>
         </div>
       )}
     />

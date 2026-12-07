@@ -428,13 +428,16 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - **Single-line session rows** use one trailing status. A new result is read
   when its conversation is at the end in the active window. A failure is read
   when its details are brought into focus. The review reader keeps its own
-  file-level progress. A "…" button on hover or focus opens the same
+  file-level progress. The trailing status stays visible beside the action
+  slot. A "…" button on hover or focus opens the same
   Session actions as the context menu and conversation title. Copy actions
   sit in a submenu. Each menu and its dialogs belong to the selected Session
   identity. A collapsed project or folder reports how many Sessions need
   attention.
   Navigation labels keep their beginning in view and truncate at the end.
-  Clipped session and project titles show the full title on hover or keyboard focus.
+  A Session row displays the full title, Project, working path and last activity
+  on hover or keyboard focus. A clipped Project title shows its full text in
+  the same interaction.
 - An empty Project or Folder section offers its first action in the heading.
   A populated section uses the compact add button above its rows.
 - Project and folder names share the text edge of their Session rows. Their

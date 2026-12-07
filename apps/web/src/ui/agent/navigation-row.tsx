@@ -55,6 +55,7 @@ const rowStyles = stylex.create({
       "@media (hover: none)": space.s8,
     },
   },
+  actionInset: { paddingInlineEnd: space.s8 },
   fade: {
     transitionProperty: "opacity",
     transitionDuration: motion.fast,
@@ -113,6 +114,7 @@ interface AgentRowProps extends Omit<ButtonProps, "children" | "variant" | "size
   icon?: IconName;
   detail?: ReactNode;
   trailing?: ReactNode;
+  keepTrailing?: boolean;
   leadingAction?: ReactNode;
   action?: ReactNode;
   indent?: "none" | "nested";
@@ -147,14 +149,14 @@ function AgentRowLabel({
   wrapLabel,
   labelRef,
   trailing,
-  actioned,
+  displaceTrailing,
   detail,
   children,
 }: {
   wrapLabel: boolean;
   labelRef?: Ref<HTMLSpanElement>;
   trailing: ReactNode;
-  actioned: boolean;
+  displaceTrailing: boolean;
   detail: ReactNode;
   children: ReactNode;
 }) {
@@ -170,8 +172,10 @@ function AgentRowLabel({
         </span>{" "}
         {trailing && (
           <span
-            data-reveal={actioned ? "rest" : undefined}
-            className={stylex.props(rowStyles.trailing, actioned ? RESTING_GLYPH : null).className}
+            data-reveal={displaceTrailing ? "rest" : undefined}
+            className={
+              stylex.props(rowStyles.trailing, displaceTrailing && RESTING_GLYPH).className
+            }
           >
             {trailing}
           </span>
@@ -189,6 +193,7 @@ export function AgentRow({
   icon,
   detail,
   trailing,
+  keepTrailing = false,
   leadingAction,
   action,
   indent = "none",
@@ -203,6 +208,7 @@ export function AgentRow({
   const trackItem = useHoverTrackItem();
   const track = look === "search" ? null : trackItem;
   const revealsAction = Boolean(action);
+  const keepActionInset = revealsAction && keepTrailing && Boolean(trailing);
   const overflowText = revealOverflow && typeof children === "string" ? children : undefined;
   const labelRef = useRef<HTMLSpanElement>(null);
   const tooltipActions = useRef<TooltipActions>(null);
@@ -233,6 +239,7 @@ export function AgentRow({
           look,
         }),
         track ? rowStyles.tracked : null,
+        keepActionInset && rowStyles.actionInset,
         callerStyles,
       ]}
       className={clsx("agent-row", className)}
@@ -249,7 +256,7 @@ export function AgentRow({
         wrapLabel={look === "search"}
         labelRef={overflowText ? labelRef : undefined}
         trailing={trailing}
-        actioned={revealsAction}
+        displaceTrailing={revealsAction && !keepActionInset}
         detail={detail}
       >
         {children}
