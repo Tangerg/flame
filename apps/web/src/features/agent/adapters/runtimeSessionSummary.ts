@@ -1,3 +1,4 @@
+import { compareRuntimeInstants } from "@/lib/runtimeTime";
 import { asSessionId, isErrorType, type FlameClient, type Session } from "@flame/runtime-client";
 import { type ListSessionsRequest } from "@flame/runtime-client/wire";
 import { type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
@@ -28,9 +29,8 @@ export async function readRuntimeSessionSummary(
 export function toAgentSessionSummary(session: Session): AgentSessionSummary {
   const outcome = session.lastRootOutcome;
   // A fork can inherit a finished Run from before this Session was created.
-  const startedAt = session.createdAt ? Date.parse(session.createdAt) : undefined;
   const belongsToSession = ({ finishedAt }: { finishedAt: string }) =>
-    startedAt === undefined || Date.parse(finishedAt) >= startedAt;
+    !session.createdAt || compareRuntimeInstants(finishedAt, session.createdAt) >= 0;
   const childFailures = session.childFailures?.filter(belongsToSession);
   return {
     id: session.id,

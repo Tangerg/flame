@@ -1,3 +1,4 @@
+import { compareRuntimeInstants } from "@/lib/runtimeTime";
 import {
   isRunOutcomeRead,
   unreadChildFailures,
@@ -23,14 +24,8 @@ interface BuildWorkIndexInput {
   pendingReviews: ReadonlyMap<string, number>;
 }
 
-function compareTimeDesc(a: { time: string }, b: { time: string }): number {
-  if (a.time === b.time) return 0;
-  return a.time < b.time ? 1 : -1;
-}
-
-function comparePinnedFirst(a: WorkSession, b: WorkSession): number {
-  if (Boolean(a.favorite) !== Boolean(b.favorite)) return a.favorite ? -1 : 1;
-  return compareTimeDesc(a, b);
+function pinnedFirst(a: WorkSession, b: WorkSession): number {
+  return Number(Boolean(b.favorite)) - Number(Boolean(a.favorite));
 }
 
 function toWorkSessionAttention(session: AgentSessionSummary): WorkSession["attention"] {
@@ -84,7 +79,7 @@ export function buildWorkIndex({
 }: BuildWorkIndexInput): WorkIndexContent {
   const recents = sessions.map((session) =>
     toWorkSession(session, readOutcomes, childFailureReads, pendingReviews.get(session.id)))
-    .sort(compareTimeDesc);
+    .sort((a, b) => compareRuntimeInstants(b.time, a.time));
   const byProject = new Map<string, WorkSession[]>();
   const byDirectory = new Map<string, WorkSession[]>();
   for (const session of recents) {
@@ -107,14 +102,14 @@ export function buildWorkIndex({
     return [
       {
         folder: toWorkFolder(folder),
-        sessions: owned.sort(comparePinnedFirst),
+        sessions: owned.sort(pinnedFirst),
       },
     ];
   });
 
   const projectGroups: WorkProjectGroup[] | undefined = projects?.map((project) => ({
     project: { id: project.id, name: project.name, archived: project.archived },
-    sessions: (byProject.get(project.id) ?? []).sort(comparePinnedFirst),
+    sessions: (byProject.get(project.id) ?? []).sort(pinnedFirst),
   }));
 
   return { groups, projects: projectGroups, recents };

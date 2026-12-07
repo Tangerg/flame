@@ -19,6 +19,7 @@ import {
   toAgentSessionSummary,
 } from "@/features/agent/adapters/runtimeSessionSummary";
 import { editAgentSession } from "@/features/agent/application/session/editSession";
+import { buildWorkIndex } from "@/features/navigation/application/buildWorkIndex";
 import {
   AGENT_SESSIONS_KEY,
   fetchAgentSessionSummary,
@@ -70,6 +71,50 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       contribution: "plan-compaction",
     });
   };
+
+  it("preserves the Runtime clock precision for recents, inherited Runs and read markers", async () => {
+    const { client } = fixture;
+    const origin = "2026-01-02T03:04:05";
+    const older = origin + ".1Z";
+    const later = origin + ".100000001Z";
+    const ids: string[] = [];
+    onTestFinished(async () => {
+      for (const id of ids) await client.sessions.delete(asSessionId(id));
+    });
+    const create = async (favorite: boolean, createdAt: string, updatedAt: string) => {
+      const session = await client.sessions.create({ workspace: { path: fixture.root } });
+      ids.push(session.id);
+      const id = asSessionId(session.id);
+      const started = await client.runs.start({ sessionId: id, input: [{ type: "text", text: "Clock check." }] });
+      await collectRunEvents(originalOpeningEvents(started));
+      const { artifact } = await client.sessions.export(id, "json");
+      if (!artifact) throw new Error("missing completed Session artifact");
+      await client.sessions.import({
+        ...artifact,
+        session: { ...artifact.session, favorite, createdAt, updatedAt },
+        runs: artifact.runs.map((run) => ({ ...run, createdAt: origin + "Z", finishedAt: older, updatedAt: older })),
+      });
+      return client.sessions.get(id);
+    };
+    const pinned = await create(true, origin + "Z", older);
+    const recent = await create(false, later, later);
+    expect(recent.lastRootOutcome?.finishedAt).toBe(older);
+    const summaries = (await readRuntimeSessionSummaries(client, undefined)).filter(({ id }) => ids.includes(id));
+    expect(summaries.find(({ id }) => id === recent.id)?.lastRootOutcome).toBeUndefined();
+    expect(summaries.find(({ id }) => id === pinned.id)?.lastRootOutcome?.finishedAt).toBe(older);
+    const index = buildWorkIndex({
+      sessions: summaries,
+      folders: [{ id: pinned.workspace.ref.path, name: "Clock", sessionCount: 2 }],
+      projects: [],
+      readOutcomes: { [pinned.id]: { runId: "already-read-run", finishedAt: later } },
+      childFailureReads: {},
+      pendingReviews: new Map([[recent.id, 1]]),
+    });
+    expect(index.recents.map(({ id }) => id)).toEqual([recent.id, pinned.id]);
+    expect(index.groups?.[0]?.sessions.map(({ id }) => id)).toEqual([pinned.id, recent.id]);
+    expect(index.recents[0]?.pendingReviews).toBe(1);
+    expect(index.recents.find(({ id }) => id === pinned.id)?.unreadOutcome).toBeUndefined();
+  }, 30_000);
 
   it("keeps the latest Session list when an older edit acknowledgement arrives", async () => {
     const session = await fixture.client.sessions.create({ workspace: { path: fixture.root } });

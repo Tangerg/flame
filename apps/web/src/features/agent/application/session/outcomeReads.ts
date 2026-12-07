@@ -1,3 +1,4 @@
+import { compareRuntimeInstants } from "@/lib/runtimeTime";
 import {
   type AgentSessionChildFailure,
   type AgentSessionRootOutcome,
@@ -14,7 +15,7 @@ export function isRunOutcomeRead(
   outcome: RunOutcomeRead,
 ): boolean {
   return read !== undefined &&
-    (read.runId === outcome.runId || Date.parse(read.finishedAt) > Date.parse(outcome.finishedAt));
+    (read.runId === outcome.runId || compareRuntimeInstants(read.finishedAt, outcome.finishedAt) > 0);
 }
 
 export function unreadChildFailures(
