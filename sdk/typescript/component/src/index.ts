@@ -361,6 +361,14 @@ export interface SystemNotificationChannel {
 
 export type ComponentSessionOpenOutcome = "opened" | "missing" | "superseded";
 
+export interface SessionReview {
+  readonly id: string;
+  readonly sessionId: string;
+  readonly title: string;
+  readonly componentId: string;
+  readonly target: string;
+}
+
 export interface ComponentContext extends OperationContext {
   readonly component: Readonly<ComponentReference>;
   readonly file?: Readonly<CapturedFile>;
@@ -379,6 +387,8 @@ export interface ComponentContext extends OperationContext {
     options?: { readonly refreshHistory?: boolean },
   ) => Promise<ComponentSessionOpenOutcome>;
   readonly views?: ComponentViews;
+  // Client effects supply the pending versions their own reader can open.
+  registerSessionReviews?(reviews: readonly SessionReview[]): () => void;
   readonly captureFocusReturn?: (origin: HTMLElement) => (() => void) | null;
   // Client effects and transcript searches register commands. IDs belong to
   // the installed component. Dispatch captures the current

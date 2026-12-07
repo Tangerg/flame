@@ -958,7 +958,8 @@ export interface ItemFields {
 
 export type ItemListScope =
   | { type: "session"; sessionId: string }
-  | { type: "run"; includeDescendants?: boolean; runId: string };
+  | { type: "run"; includeDescendants?: boolean; runId: string }
+  | { type: "toolResults"; includeDescendants?: boolean; tool: ToolRef };
 
 export type ItemOrder = "asc" | "desc";
 
@@ -966,7 +967,7 @@ export interface ItemReadWindow {
   itemByteLimit?: number;
 }
 
-export type ItemScopeType = "session" | "run";
+export type ItemScopeType = "session" | "run" | "toolResults";
 
 export type ItemStatus = "running" | "completed" | "incomplete";
 
@@ -2951,7 +2952,7 @@ export const WIRE_ENUMS = {
   InterruptType: ["approval", "question"],
   ItemDeltaType: ["content", "reasoning", "toolArguments", "toolOutput"],
   ItemOrder: ["asc", "desc"],
-  ItemScopeType: ["session", "run"],
+  ItemScopeType: ["session", "run", "toolResults"],
   ItemStatus: ["running", "completed", "incomplete"],
   ItemType: ["userMessage", "agentMessage", "reasoning", "question", "toolCall", "compaction"],
   LivenessState: ["ok"],

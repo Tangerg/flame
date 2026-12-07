@@ -311,9 +311,10 @@ func capabilitiesFor(
 			protocol.FeatureSkills: true, protocol.FeatureFileWatch: true, protocol.FeatureSessionExport: true,
 			protocol.FeatureMultimodal: true, protocol.FeatureRelocate: true, protocol.FeaturePlan: true,
 			protocol.FeatureCompaction: true, protocol.FeatureGoals: true, protocol.FeatureChildRuns: true,
-			protocol.FeatureGit:         features.git,
-			protocol.FeatureCheckpoints: features.git,
-			protocol.FeatureIsolation:   features.isolation,
+			protocol.FeatureToolResultHistory: true,
+			protocol.FeatureGit:               features.git,
+			protocol.FeatureCheckpoints:       features.git,
+			protocol.FeatureIsolation:         features.isolation,
 		}),
 	}
 }

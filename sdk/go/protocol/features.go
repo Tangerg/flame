@@ -6,21 +6,22 @@ import (
 )
 
 const (
-	FeatureReasoning     = "reasoning"
-	FeatureMultimodal    = "multimodal"
-	FeatureCompaction    = "compaction"
-	FeaturePlan          = "plan"
-	FeatureGoals         = "goals"
-	FeatureSkills        = "skills"
-	FeatureMCP           = "mcp"
-	FeaturePlugins       = "plugins"
-	FeatureGit           = "git"
-	FeatureCheckpoints   = "checkpoints"
-	FeatureFileWatch     = "fileWatch"
-	FeatureSessionExport = "sessionExport"
-	FeatureRelocate      = "relocate"
-	FeatureIsolation     = "isolation"
-	FeatureChildRuns     = "childRuns"
+	FeatureReasoning         = "reasoning"
+	FeatureMultimodal        = "multimodal"
+	FeatureCompaction        = "compaction"
+	FeaturePlan              = "plan"
+	FeatureGoals             = "goals"
+	FeatureSkills            = "skills"
+	FeatureMCP               = "mcp"
+	FeaturePlugins           = "plugins"
+	FeatureGit               = "git"
+	FeatureCheckpoints       = "checkpoints"
+	FeatureFileWatch         = "fileWatch"
+	FeatureSessionExport     = "sessionExport"
+	FeatureRelocate          = "relocate"
+	FeatureIsolation         = "isolation"
+	FeatureChildRuns         = "childRuns"
+	FeatureToolResultHistory = "toolResultHistory"
 )
 
 type Feature struct {
@@ -45,6 +46,7 @@ var features = mustFeatures([]Feature{
 	{Key: FeatureRelocate},
 	{Key: FeatureIsolation},
 	{Key: FeatureChildRuns, ClientOptIn: true, RequiredByRun: true},
+	{Key: FeatureToolResultHistory},
 })
 
 func Features() []Feature { return slices.Clone(features) }

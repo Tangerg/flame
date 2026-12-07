@@ -1,4 +1,5 @@
 import { captureClientTelemetry } from "@/lib/observability/clientTelemetry";
+import { reportPluginError } from "@/extensions/errors";
 import {
   Component,
   Suspense,
@@ -39,7 +40,7 @@ import {
   captureWorkspaceFiles,
   observeWorkspaceDiffReads,
 } from "@/features/plugins/adapters/componentWorkspace";
-import { packageScopedId } from "@/features/plugins/adapters/packages";
+import { packageId, packageScopedId } from "@/features/plugins/adapters/packages";
 import {
   isWorkspaceResolving,
   resolvedWorkspaceCwd,
@@ -49,6 +50,7 @@ import {
 import { tupleKey } from "@/lib/tupleKey";
 import { useWorkspaceFileFocus } from "@/features/workspace/public/navigation";
 import { useAgent, type AgentAccess } from "@/features/agent/public/agent";
+import { registerSessionReviews } from "@/features/navigation/public/sessionReviews";
 import { readingColumn } from "@/features/chat/public/message/rendering";
 import { useActiveSessionProject } from "@/features/projects/public/projects";
 import {
@@ -387,6 +389,20 @@ class ComponentInstance {
           signal,
           this.sources.binding && { runtime, binding: this.sources.binding },
         ),
+      registerSessionReviews:
+        this.sources.placement === "clientEffect" && this.sources.views
+          ? (reviews) =>
+              registerSessionReviews(component.installationId, signal, reviews, (review, origin) => {
+                void context.openSession?.(review.sessionId)
+                  .then((outcome) => {
+                    if (!signal.aborted && outcome === "opened")
+                      context.views?.open(review.componentId, review.target, origin);
+                  })
+                  .catch((error: unknown) => {
+                    if (!signal.aborted) reportPluginError(packageId(component.installationId), "events", error);
+                  });
+              })
+          : undefined,
       ...this.effectCapabilities(signal, component),
       notifications: createComponentNotifications(
         this.sources.lifetime,

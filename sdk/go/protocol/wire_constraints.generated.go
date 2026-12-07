@@ -1820,8 +1820,13 @@ func (i ItemListScope) validateWire(object wireObject) []FieldError {
 		requiredWhen(object.equals("type", "session"), "sessionId", object),
 		forbiddenWhen(object.equals("type", "session"), "runId", object),
 		forbiddenWhen(object.equals("type", "session"), "includeDescendants", object),
+		forbiddenWhen(object.equals("type", "session"), "tool", object),
 		requiredWhen(object.equals("type", "run"), "runId", object),
 		forbiddenWhen(object.equals("type", "run"), "sessionId", object),
+		forbiddenWhen(object.equals("type", "run"), "tool", object),
+		requiredWhen(object.equals("type", "toolResults"), "tool", object),
+		forbiddenWhen(object.equals("type", "toolResults"), "sessionId", object),
+		forbiddenWhen(object.equals("type", "toolResults"), "runId", object),
 	)
 	return violations
 }

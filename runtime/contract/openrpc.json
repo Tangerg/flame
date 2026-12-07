@@ -10422,6 +10422,9 @@
           "includeDescendants": {},
           "runId": {},
           "sessionId": {},
+          "tool": {
+            "$ref": "#/components/schemas/ToolRef"
+          },
           "type": {}
         },
         "unevaluatedProperties": false,

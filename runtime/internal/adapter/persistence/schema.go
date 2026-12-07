@@ -365,6 +365,8 @@ func currentSchema() []string {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_history_items_session
 			ON history_items(session_id, seq)`,
+		`CREATE INDEX IF NOT EXISTS idx_history_items_tool_results
+			ON history_items(` + recordedToolSource + `, seq) WHERE ` + completedToolResult,
 		`CREATE TABLE IF NOT EXISTS providers (
 			id        TEXT PRIMARY KEY,
 			api_key   TEXT CHECK (api_key IS NULL OR length(api_key) > 0),

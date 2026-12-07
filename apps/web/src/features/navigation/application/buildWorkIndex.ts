@@ -20,6 +20,7 @@ interface BuildWorkIndexInput {
   sessions: readonly AgentSessionSummary[];
   readOutcomes: RunOutcomeReads;
   childFailureReads: ChildFailureReads;
+  pendingReviews: ReadonlyMap<string, number>;
 }
 
 function compareTimeDesc(a: { time: string }, b: { time: string }): number {
@@ -42,6 +43,7 @@ function toWorkSession(
   session: AgentSessionSummary,
   readOutcomes: RunOutcomeReads,
   childFailureReads: ChildFailureReads,
+  pendingReviews: number | undefined,
 ): WorkSession {
   const outcome = session.lastRootOutcome;
   const unread = readOutcomes && outcome && outcome.type !== "canceled" &&
@@ -56,6 +58,7 @@ function toWorkSession(
       unreadOutcome: { runId: outcome.runId, kind: outcome.type === "completed" ? "result" : "failure" },
     }),
     ...(childFailures.length > 0 && { childFailures }),
+    ...(pendingReviews && { pendingReviews }),
     favorite: session.favorite,
     ...(session.projectId ? { projectId: session.projectId } : {}),
     workspacePath: session.workspace.path,
@@ -77,8 +80,10 @@ export function buildWorkIndex({
   sessions,
   readOutcomes,
   childFailureReads,
+  pendingReviews,
 }: BuildWorkIndexInput): WorkIndexContent {
-  const recents = sessions.map((session) => toWorkSession(session, readOutcomes, childFailureReads))
+  const recents = sessions.map((session) =>
+    toWorkSession(session, readOutcomes, childFailureReads, pendingReviews.get(session.id)))
     .sort(compareTimeDesc);
   const byProject = new Map<string, WorkSession[]>();
   const byDirectory = new Map<string, WorkSession[]>();

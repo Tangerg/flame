@@ -324,6 +324,7 @@ publish one namespaced pattern branch without weakening first-party tags.
 | --- | --- | --- |
 | `session` | `sessionId` | — |
 | `run` | `runId` | `includeDescendants` |
+| `toolResults` | `tool` | `includeDescendants` |
 
 ### `InputBlock`
 

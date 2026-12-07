@@ -15,14 +15,16 @@ import (
 type ItemScopeType string
 
 const (
-	ItemScopeSession ItemScopeType = "session"
-	ItemScopeRun     ItemScopeType = "run"
+	ItemScopeSession     ItemScopeType = "session"
+	ItemScopeRun         ItemScopeType = "run"
+	ItemScopeToolResults ItemScopeType = "toolResults"
 )
 
 type ItemListScope struct {
 	Type               ItemScopeType `json:"type"`
 	SessionID          string        `json:"sessionId,omitempty"`
 	RunID              string        `json:"runId,omitempty"`
+	Tool               *ToolRef      `json:"tool,omitzero"`
 	IncludeDescendants bool          `json:"includeDescendants,omitzero"`
 }
 

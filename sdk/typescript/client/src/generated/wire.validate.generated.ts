@@ -2100,25 +2100,33 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       includeDescendants: flag(),
       runId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
       sessionId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
+      tool: ref(() => CHECKS.ToolRef),
       type: ref(() => CHECKS.ItemScopeType),
     }, []),
     oneOf([
       fields({
         includeDescendants: absent(),
         runId: absent(),
+        tool: absent(),
         type: literal("session"),
       }, ["sessionId", "type"]),
       fields({
         sessionId: absent(),
+        tool: absent(),
         type: literal("run"),
       }, ["runId", "type"]),
+      fields({
+        runId: absent(),
+        sessionId: absent(),
+        type: literal("toolResults"),
+      }, ["tool", "type"]),
     ]),
   ]),
   ItemOrder: enumOf(["asc", "desc"]),
   ItemReadWindow: object({
     itemByteLimit: allOf([integer(), minimum("1")]),
   }, []),
-  ItemScopeType: enumOf(["session", "run"]),
+  ItemScopeType: enumOf(["session", "run", "toolResults"]),
   ItemStatus: enumOf(["running", "completed", "incomplete"]),
   ItemType: enumOf(["userMessage", "agentMessage", "reasoning", "question", "toolCall", "compaction"]),
   ListApprovalRulesRequest: object({

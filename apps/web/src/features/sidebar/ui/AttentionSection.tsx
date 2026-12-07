@@ -9,6 +9,7 @@ import { sessionDisplayTitle } from "@/features/agent/public/session";
 import { approvalHeadline } from "@/features/chat/public/message/rendering";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkIndex, useWorkIndexActions } from "@/features/navigation/public/workIndex";
+import { useSessionReviews } from "@/features/navigation/public/sessionReviews";
 import {
   openWorkspaceSubagentRun,
   selectWorkspaceChat,
@@ -24,6 +25,7 @@ export function AttentionSection() {
   const t = useT();
   const { recents: sessions } = useWorkIndex();
   const inputs = usePendingRunInputs();
+  const reviews = useSessionReviews();
   const available = useRuntimeCommandsAvailable();
   const actions = useWorkIndexActions();
   const workspace = useWorkspace();
@@ -80,7 +82,14 @@ export function AttentionSection() {
       },
     })),
   );
-  const pending = [...pendingInputs, ...failures, ...childFailures];
+  const pendingReviews = reviews.flatMap((review) => {
+    const session = sessionById.get(review.sessionId);
+    return session ? [{
+      ...review,
+      detail: t("workIndex.pending.review", { session: sessionDisplayTitle(t, session.title) }),
+    }] : [];
+  });
+  const pending = [...pendingInputs, ...failures, ...childFailures, ...pendingReviews];
 
   if (pending.length === 0 && !(available && inputs.isError)) return null;
 

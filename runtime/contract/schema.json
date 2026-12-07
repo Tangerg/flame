@@ -4754,6 +4754,9 @@
           "maxLength": 256,
           "pattern": "^[^\\p{C}\\p{Z}]*$"
         },
+        "tool": {
+          "$ref": "#/$defs/ToolRef"
+        },
         "type": {
           "$ref": "#/$defs/ItemScopeType"
         }
@@ -4763,6 +4766,7 @@
           "properties": {
             "includeDescendants": false,
             "runId": false,
+            "tool": false,
             "type": {
               "const": "session"
             }
@@ -4775,12 +4779,26 @@
         {
           "properties": {
             "sessionId": false,
+            "tool": false,
             "type": {
               "const": "run"
             }
           },
           "required": [
             "runId",
+            "type"
+          ]
+        },
+        {
+          "properties": {
+            "runId": false,
+            "sessionId": false,
+            "type": {
+              "const": "toolResults"
+            }
+          },
+          "required": [
+            "tool",
             "type"
           ]
         }
@@ -4806,7 +4824,8 @@
       "type": "string",
       "enum": [
         "session",
-        "run"
+        "run",
+        "toolResults"
       ]
     },
     "ItemStatus": {

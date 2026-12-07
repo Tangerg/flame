@@ -118,8 +118,17 @@ func itemScopeFromWire(scope protocol.ItemListScope) (sessions.ItemScope, error)
 			return sessions.RunTreeItems(runID), nil
 		}
 		return sessions.RunItems(runID), nil
+	case protocol.ItemScopeToolResults:
+		if scope.Tool == nil {
+			return sessions.ItemScope{}, protocol.NewFailure(protocol.ErrInvalidParams, "scope.tool is required")
+		}
+		ref, err := toolRefFromWire(*scope.Tool)
+		if err != nil {
+			return sessions.ItemScope{}, protocol.NewFailure(protocol.ErrInvalidParams, err.Error(), err)
+		}
+		return sessions.ToolResults(ref, scope.IncludeDescendants), nil
 	default:
-		return sessions.ItemScope{}, protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("scope.type must be %q or %q", protocol.ItemScopeSession, protocol.ItemScopeRun))
+		return sessions.ItemScope{}, protocol.NewFailure(protocol.ErrInvalidParams, fmt.Sprintf("unknown item scope %q", scope.Type))
 	}
 }
 

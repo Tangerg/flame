@@ -96,6 +96,14 @@ captured signal and is joined by that lifetime. Unsubscription refuses late
 producer callbacks. Observer failures appear in plugin diagnostics without
 advancing Run state.
 
+`context.registerSessionReviews(entries)` is available to installed client
+effects that have workspace navigation. It presents the producing Session, title
+and exact reader target in the Work Index. The supplied cleanup withdraws the
+entries, and the Host also withdraws them when the captured context retires.
+The component continues to own review progress. On a Runtime advertising
+`toolResultHistory`, `items.list` with a `toolResults` scope can read successful
+recorded results for one captured Tool reference across Sessions.
+
 `context.notifications` is the Host's system notification channel. It supplies the
 application name, cached permission snapshot and subscription, explicit refresh
 and authorization requests, and `send({id, sessionId, title, body})`. Permission

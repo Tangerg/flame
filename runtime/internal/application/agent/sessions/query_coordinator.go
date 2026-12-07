@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
@@ -38,6 +39,7 @@ type queryTranscriptReader interface {
 	WalkSessionItems(ctx context.Context, sessionID identity.SessionID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error
 	WalkRunItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error
 	WalkRunTreeItems(ctx context.Context, runID identity.RunID, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error
+	WalkToolResults(ctx context.Context, ref tool.Ref, includeDescendants bool, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error
 }
 
 type queryPlanReader interface {
@@ -122,6 +124,7 @@ type itemScopeKind uint8
 const (
 	sessionItemScope itemScopeKind = iota + 1
 	runItemScope
+	toolResultScope
 )
 
 var errInvalidItemScope = errors.New("sessions: item query scope is invalid")
@@ -130,6 +133,7 @@ type ItemScope struct {
 	kind               itemScopeKind
 	sessionID          identity.SessionID
 	runID              identity.RunID
+	tool               tool.Ref
 	includeDescendants bool
 }
 
@@ -149,6 +153,10 @@ func RunTreeItems(runID identity.RunID) ItemScope {
 		runID:              runID,
 		includeDescendants: true,
 	}
+}
+
+func ToolResults(ref tool.Ref, includeDescendants bool) ItemScope {
+	return ItemScope{kind: toolResultScope, tool: ref, includeDescendants: includeDescendants}
 }
 
 func (c *QueryCoordinator) ListItemPage(ctx context.Context, scope ItemScope, order transcript.SequenceOrder, cursor string, window ItemWindow) (ItemPage, error) {
@@ -228,6 +236,8 @@ func (c *QueryCoordinator) requireScope(ctx context.Context, scope ItemScope) er
 			return session.ErrNotFound
 		}
 		return nil
+	case toolResultScope:
+		return nil
 	default:
 		return errInvalidItemScope
 	}
@@ -242,6 +252,8 @@ func (c *QueryCoordinator) walkScope(ctx context.Context, scope ItemScope, order
 		return c.transcript.WalkRunItems(ctx, scope.runID, order, fromSequence, limit, visit)
 	case sessionItemScope:
 		return c.transcript.WalkSessionItems(ctx, scope.sessionID, order, fromSequence, limit, visit)
+	case toolResultScope:
+		return c.transcript.WalkToolResults(ctx, scope.tool, scope.includeDescendants, order, fromSequence, limit, visit)
 	default:
 		return errInvalidItemScope
 	}
@@ -259,6 +271,11 @@ func (i ItemScope) cursorFilters(order transcript.SequenceOrder) ([]string, erro
 			return nil, fmt.Errorf("%w: %w", errInvalidItemScope, err)
 		}
 		return []string{"", i.runID.String(), strconv.FormatBool(i.includeDescendants), order.String()}, nil
+	case toolResultScope:
+		if err := i.tool.Validate(); err != nil {
+			return nil, fmt.Errorf("%w: %w", errInvalidItemScope, err)
+		}
+		return []string{"tool", i.tool.String(), strconv.FormatBool(i.includeDescendants), order.String()}, nil
 	default:
 		return nil, errInvalidItemScope
 	}

@@ -232,6 +232,7 @@ func (ItemScopeType) wireEnumValues() []string {
 	return []string{
 		string(ItemScopeSession),
 		string(ItemScopeRun),
+		string(ItemScopeToolResults),
 	}
 }
 

@@ -12,6 +12,7 @@ import { useAgentSessions } from "@/features/agent/public/session";
 import { type AgentSessionSummary } from "@/features/agent/public/session";
 import { type WorkIndex } from "@/features/navigation/domain/workIndex";
 import { buildWorkIndex } from "@/features/navigation/application/buildWorkIndex";
+import { useSessionReviews } from "@/features/navigation/application/sessionReviews";
 const EMPTY_SESSIONS: AgentSessionSummary[] = [];
 
 export function useWorkIndex(): WorkIndex {
@@ -23,11 +24,21 @@ export function useWorkIndex(): WorkIndex {
   const activeSessionId = useActiveSessionId();
   const workspace = useActiveSessionWorkspace();
   const activeCwd = resolvedWorkspaceCwd(workspace);
+  const reviews = useSessionReviews();
 
-  const content = useMemo(
-    () => buildWorkIndex({ folders: folders.data, projects: projects.data, sessions, readOutcomes, childFailureReads }),
-    [folders.data, projects.data, sessions, readOutcomes, childFailureReads],
-  );
+  const content = useMemo(() => {
+    const pendingReviews = new Map<string, number>();
+    for (const { sessionId } of reviews)
+      pendingReviews.set(sessionId, (pendingReviews.get(sessionId) ?? 0) + 1);
+    return buildWorkIndex({
+      folders: folders.data,
+      projects: projects.data,
+      sessions,
+      readOutcomes,
+      childFailureReads,
+      pendingReviews,
+    });
+  }, [folders.data, projects.data, sessions, readOutcomes, childFailureReads, reviews]);
   const { groups } = content;
 
   return {

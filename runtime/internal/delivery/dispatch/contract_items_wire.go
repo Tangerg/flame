@@ -86,6 +86,7 @@ func registerItemUnions(s *Shapes) {
 		Variants: []VariantSpec{
 			{Tag: string(protocol.ItemScopeSession), Required: []string{"sessionId"}},
 			{Tag: string(protocol.ItemScopeRun), Required: []string{"runId"}, Optional: []string{"includeDescendants"}},
+			{Tag: string(protocol.ItemScopeToolResults), Required: []string{"tool"}, Optional: []string{"includeDescendants"}},
 		},
 	})
 

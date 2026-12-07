@@ -200,6 +200,7 @@ const FEATURES = [
   "relocate",
   "isolation",
   "childRuns",
+  "toolResultHistory",
 ] as const;
 
 /** One capability key discovery may advertise. */

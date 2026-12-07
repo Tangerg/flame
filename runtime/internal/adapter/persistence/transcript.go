@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
@@ -274,6 +275,23 @@ func (t *TranscriptStore) WalkRunTreeItems(ctx context.Context, runID identity.R
 		)
 		SELECT run_id FROM subtree
 	)`, []any{runID}, order, fromSequence, limit, visit)
+}
+
+const recordedToolSource = `json_extract(payload, '$.tool.source')`
+
+const completedToolResult = `json_extract(payload, '$.kind') = 'toolCall'
+	AND json_extract(payload, '$.status') = 'completed'
+	AND json_type(payload, '$.failure') IS NULL`
+
+func (t *TranscriptStore) WalkToolResults(ctx context.Context, ref tool.Ref, includeDescendants bool, order transcript.SequenceOrder, fromSequence int64, limit int, visit transcript.ItemVisitor) error {
+	// Forks retain the Item body but do not execute its Tool invocation again.
+	filter := completedToolResult + ` AND ` + recordedToolSource + ` = ?
+		AND EXISTS (SELECT 1 FROM tool_invocations AS i
+			WHERE i.item_id = h.item_id AND i.session_id = h.session_id AND i.state = ?)`
+	if !includeDescendants {
+		filter += ` AND EXISTS (SELECT 1 FROM runs AS r WHERE r.run_id = h.run_id AND r.` + rootRunPredicate + `)`
+	}
+	return t.walkItems(ctx, filter, []any{ref.String(), runs.ToolInvocationCompleted}, order, fromSequence, limit, visit)
 }
 
 func (t *TranscriptStore) OpenSessionItems(ctx context.Context, sessionID identity.SessionID, pending []identity.ItemID) ([]transcript.Item, error) {

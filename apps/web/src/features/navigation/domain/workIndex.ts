@@ -9,6 +9,7 @@ export interface WorkSession {
   attention: WorkSessionAttention;
   unreadOutcome?: { runId: string; kind: "result" | "failure" };
   childFailures?: readonly AgentSessionChildFailure[];
+  pendingReviews?: number;
   favorite?: boolean;
   projectId?: string;
   workspacePath: string;
@@ -47,7 +48,7 @@ export function sessionIsWaiting(session: WorkSession): boolean {
 
 export function sessionNeedsAttention(session: WorkSession): boolean {
   return sessionIsWaiting(session) || session.unreadOutcome?.kind === "failure" ||
-    Boolean(session.childFailures?.length);
+    Boolean(session.childFailures?.length || session.pendingReviews);
 }
 
 export function workGroupPendingCount(group: { sessions: readonly WorkSession[] }): number {

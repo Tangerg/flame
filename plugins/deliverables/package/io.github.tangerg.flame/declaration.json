@@ -30,6 +30,15 @@
   ],
   "components": [
     {
+      "id": "deliverable-reviews",
+      "title": "Deliverable reviews",
+      "scope": "client",
+      "placement": "clientEffect",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "DeliverableReviews",
+      "contribution": "deliverables"
+    },
+    {
       "id": "deliverables",
       "title": "Professional deliverables",
       "localizedTitles": {

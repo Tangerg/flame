@@ -45,6 +45,7 @@ import type { DraftUpdate } from "./live-draft";
 import { useViewedRevision } from "./viewed-revision";
 
 export { DeliverableResult } from "./tool-result";
+export { DeliverableReviews } from "./reviews";
 
 function Workspace({ context, locale }: PluginComponentProps) {
   const t = useTranslator(catalogs, locale);
