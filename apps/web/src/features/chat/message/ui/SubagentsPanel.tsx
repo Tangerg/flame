@@ -63,6 +63,7 @@ import {
 } from "@/features/chat/message/ui/SubagentStopButton";
 import { SubagentReadingSurface } from "./SubagentReadingSurface";
 import { revealTranscriptInterrupt, transcriptInterruptMessageId } from "./revealTranscriptTarget";
+import { useRevealTranscriptSource } from "./useRevealTranscriptSource";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { useNotifications } from "@/features/notifications/public/notifier";
 const styles = stylex.create({
@@ -482,12 +483,15 @@ function SubagentTranscript({
   const [reader, setReader] = useState<{ list: ReadingListHandle; atEnd: boolean } | null>(null);
   const expandedIds = useExpandedWorkspaceToolIds();
   const onExpandedChange = useSetWorkspaceToolExpanded();
-  const ctx = useMemo<BlockCtx>(
-    () => ({ sessionId: entry.narrative.run.sessionId, expandedIds, onExpandedChange }),
-    [entry.narrative.run.sessionId, expandedIds, onExpandedChange],
-  );
   const { narrative, facts } = entry;
   const rows = useMemo(() => delegatedTranscriptRows(narrative, facts), [narrative, facts]);
+  const { id: childRunId, sessionId } = narrative.run;
+  const list = reader?.list;
+  const quoteToolId = useRevealTranscriptSource({ rows, list, childRunId });
+  const ctx = useMemo<BlockCtx>(
+    () => ({ sessionId, childRunId, expandedIds, onExpandedChange, quoteToolId }),
+    [sessionId, childRunId, expandedIds, onExpandedChange, quoteToolId],
+  );
   const outcome = narrative.run.outcome;
   const failure = isAgentRunFailure(outcome) ? outcome : null;
   const hasRunDetails = Boolean(failure || summary.detail || outcome?.unresolvedEffects?.length);
@@ -496,7 +500,6 @@ function SubagentTranscript({
   const request =
     reveal?.kind === "interrupt" && reveal.childRunId === narrative.run.id ? reveal : null;
   const messageId = request ? transcriptInterruptMessageId(rows, request.itemId) : undefined;
-  const list = reader?.list;
   useEffect(() => {
     if (!visible || !request || !setReveal || !messageId || !list) return;
     const attempt = new AbortController();

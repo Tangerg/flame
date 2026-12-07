@@ -48,6 +48,7 @@ import { Badge, quoteSourceProps } from "@flame/ui";
 import { corner, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
+import { transcriptSourceScope, TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 
 type DraftReplacementScope = "draft" | HistoryEditScope;
 
@@ -170,10 +171,19 @@ function useStreamFocusReclaim(column: RefObject<HTMLDivElement | null>) {
   };
 }
 
-function MessageContentBody({ user, children }: { user: boolean; children: ReactNode }) {
+function MessageContentBody({
+  user,
+  itemId,
+  children,
+}: {
+  user: boolean;
+  itemId?: string;
+  children: ReactNode;
+}) {
   return (
     <div
       data-user-message-bubble={user ? "" : undefined}
+      {...{ [TRANSCRIPT_MESSAGE_ITEM]: itemId }}
       {...MESSAGE_QUOTE_SOURCE}
       className={clsx(
         MESSAGE_CONTENT_CLASS,
@@ -348,7 +358,11 @@ function MessageBlockInner({
 
   if (content.length === 0) return footer;
 
-  const body = <MessageContentBody user={isUser}>{content}</MessageContentBody>;
+  const body = (
+    <MessageContentBody user={isUser} itemId={isUser && msg.runId ? msg.id : undefined}>
+      {content}
+    </MessageContentBody>
+  );
   const actions = actionsVisibility !== "absent" && (
     <MessageActionsRow visibility={actionsVisibility} user={isUser} />
   );
@@ -356,6 +370,7 @@ function MessageBlockInner({
     <div
       ref={columnRef}
       tabIndex={-1}
+      {...transcriptSourceScope(sessionId, ctx.childRunId)}
       {...focusReclaim}
       {...stylex.props(
         !isUser && reveal.host,

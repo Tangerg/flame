@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { type ComponentPropsWithoutRef, useState } from "react";
+import { type ComponentPropsWithoutRef, useLayoutEffect, useState } from "react";
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { toolGroupIconFor } from "@/features/agent/public/toolIcon";
 import { toolActivityStatus } from "@/features/agent/public/messagePresentation";
@@ -20,16 +20,21 @@ interface ToolGroupRowsProps {
 
 interface Props extends ToolGroupRowsProps {
   superseded?: boolean;
+  quoteToolId?: string;
 }
 
 const tg = stylex.create({
   members: { display: "flex", flexDirection: "column", gap: space.s1 },
 });
 
-export function ToolGroup({ tools, expandedIds, onExpandedChange, superseded }: Props) {
+export function ToolGroup({ tools, expandedIds, onExpandedChange, superseded, quoteToolId }: Props) {
   const [pinned, setPinned] = useState<ToolGroupPinnedState>(null);
   const t = useT();
-  const model = toolGroupModel(t, tools, pinned, superseded);
+  const revealing = quoteToolId !== undefined && tools.some((tool) => tool.id === quoteToolId);
+  useLayoutEffect(() => {
+    if (revealing) setPinned(true);
+  }, [revealing]);
+  const model = toolGroupModel(t, tools, revealing || pinned, superseded);
   const status = toolActivityStatus(tools);
 
   return (

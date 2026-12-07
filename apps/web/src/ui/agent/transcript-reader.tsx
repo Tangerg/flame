@@ -10,6 +10,7 @@ import {
   type SetStateAction,
 } from "react";
 import type { ReadingListHandle } from "@flame/ui";
+import { type TranscriptSource } from "./transcript-source";
 
 export interface TranscriptReader {
   readonly sessionId: string;
@@ -25,6 +26,7 @@ type TranscriptReveal = { sessionId: string } & (
     }
   | { kind: "runOutcome"; runId: string }
   | { kind: "childFailure"; runId: string }
+  | { kind: "quote"; source: TranscriptSource }
 );
 
 const TranscriptReaderContext = createContext<{

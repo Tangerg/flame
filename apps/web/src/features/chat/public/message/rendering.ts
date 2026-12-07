@@ -12,6 +12,7 @@ export {
 } from "@/features/chat/message/application/questionCardModel";
 export { useWarmMarkdownRenderer } from "@/features/chat/message/ui/markdown/MarkdownMessage";
 export { readingColumn } from "@/features/chat/message/ui/readingColumn";
+export { useRevealTranscriptSource } from "@/features/chat/message/ui/useRevealTranscriptSource";
 export {
   revealTranscriptInterrupt,
   revealTranscriptRunOutcome,

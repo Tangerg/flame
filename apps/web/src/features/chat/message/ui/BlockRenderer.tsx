@@ -41,6 +41,7 @@ import { seamStep } from "@/features/chat/message/ui/messageStyles";
 import { DelegatedRunLink } from "@/features/chat/message/ui/DelegatedRunLink";
 import { NarrativeWave } from "@/features/chat/message/ui/NarrativeWave";
 import { UserMessageFold } from "@/features/chat/message/ui/UserMessageFold";
+import { TRANSCRIPT_MESSAGE_ITEM } from "@/ui/agent/transcript-source";
 export type { BlockCtx } from "@/features/chat/message/ui/blockContext";
 
 const styles = stylex.create({
@@ -107,7 +108,11 @@ function renderBlock(
   switch (block.kind) {
     case "text":
       return (
-        <div key={key} data-slot="message-text">
+        <div
+          key={key}
+          data-slot="message-text"
+          {...{ [TRANSCRIPT_MESSAGE_ITEM]: block.itemId }}
+        >
           <MarkdownMessage text={block.text} streaming={block.status === "running"} />
           {block.citations && <Citations citations={block.citations} />}
         </div>
@@ -180,6 +185,7 @@ function renderUnit(
     return (
       <ToolGroup
         tools={unit.tools}
+        quoteToolId={ctx.quoteToolId}
         expandedIds={ctx.expandedIds}
         onExpandedChange={ctx.onExpandedChange}
         superseded={unit.superseded}

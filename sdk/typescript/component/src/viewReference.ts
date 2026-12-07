@@ -17,18 +17,26 @@ export interface InstalledViewTarget {
 
 const sourcePrefix = "Source: ";
 
-export function withViewSource(text: string, href: string): string {
+export function withReferenceSource(text: string, href: string): string {
   return `${sourcePrefix}${href}\n${text}`;
 }
 
-export function readViewSource(text: string, current: URL) {
+export function readReferenceSource(text: string) {
   const end = text.indexOf("\n");
-  if (!text.startsWith(sourcePrefix) || end === -1) return;
-  const link = URL.parse(text.slice(sourcePrefix.length, end));
-  if (!link) return;
-  let target = readInstalledViewReference(link);
   if (
-    !target &&
+    !text.startsWith(sourcePrefix) ||
+    end === -1 ||
+    end - sourcePrefix.length > installedViewProtocol.maximumLength
+  )
+    return;
+  const link = URL.parse(text.slice(sourcePrefix.length, end));
+  if (link) return { link, text: text.slice(end + 1) };
+}
+
+export function readViewSource(link: URL, current: URL): InstalledViewTarget | undefined {
+  const target = readInstalledViewReference(link);
+  if (target) return target;
+  if (
     (link.protocol === "https:" || link.protocol === "http:") &&
     link.origin === current.origin &&
     link.pathname === current.pathname &&
@@ -39,11 +47,13 @@ export function readViewSource(text: string, current: URL) {
   ) {
     const view = link.searchParams.get("view");
     const object = link.searchParams.get("target");
-    if (view?.startsWith(installedViewProtocol.viewPrefix) && object &&
-        link.href.length <= installedViewProtocol.maximumLength)
-      target = { view, target: object };
+    if (
+      view?.startsWith(installedViewProtocol.viewPrefix) &&
+      object &&
+      link.href.length <= installedViewProtocol.maximumLength
+    )
+      return { view, target: object };
   }
-  if (target) return { ...target, text: text.slice(end + 1) };
 }
 
 export function readInstalledViewReference(

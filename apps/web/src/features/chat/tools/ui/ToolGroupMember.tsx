@@ -17,6 +17,7 @@ import { activityLine, AgentActivityBody, ToolText } from "@/ui/agent/index";
 import { compactFilePathOverflows } from "@/ui/atoms/file-path";
 import { color, radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { toolMetaInk } from "@/features/chat/tools/ui/toolMetaInk";
+import { TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
 import {
   ToolActionFailureLine,
   ToolFailureLine,
@@ -153,7 +154,7 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
   );
 
   return (
-    <div>
+    <div {...{ [TRANSCRIPT_TOOL_ITEM]: tool.id }}>
       <div {...stylex.props(gm.line, reveal.host)}>
         {disclosable ? (
           <Tooltip

@@ -20,7 +20,7 @@ import { IconButton } from "@flame/ui";
 import { useT, type Translate } from "@/lib/i18n/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { face, type as typeStep } from "@flame/ui/tokens.stylex";
-import { ViewReferenceBody } from "@/features/workspace/public/ViewReferenceBody";
+import { ReferenceBody } from "@/features/composer/public/ReferenceBody";
 
 const textPreviewSegmenter = new Intl.Segmenter();
 const TEXT_PREVIEW_GRAPHEMES = 64;
@@ -253,7 +253,7 @@ function ReferenceChip({
         closeLabel={t("common.close")}
         bodyStyles={[composerStyles.referenceText, face.mono, typeStep.code]}
       >
-        <ViewReferenceBody
+        <ReferenceBody
           text={reference.text}
           onNavigate={(navigate) => {
             openSource.current = navigate;

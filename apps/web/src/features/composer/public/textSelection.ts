@@ -1,11 +1,13 @@
 import { DIFFS_TAG_NAME } from "@pierre/diffs";
 import { quotedLineOf, quotedReaderOf, isConcealed } from "@flame/ui";
 import type { TextSelectionAction, TextSelectionInvocation } from "@flame/component-sdk";
+import { withReferenceSource } from "@flame/component-sdk/view-reference";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { formatFileRef } from "@/features/agent/public/fileRefs";
 import type { ComposerAccess } from "./composer";
 import { fileContentRows } from "@/lib/highlight/pierreMarkup";
+import { capturedTranscriptSource, transcriptSourceHref } from "@/ui/agent/transcript-source";
 
 export const TEXT_SELECTION_ACTION = defineExtensionPoint<TextSelectionAction>({
   id: "flame.composer.textSelectionAction",
@@ -39,8 +41,20 @@ export function captureTextSelection(
     isConcealed(reader.host)
   )
     return null;
-  const composer = { addReference: captureAddReference() };
-  if (reader.source.kind !== "file") return { source: reader.source, text, composer };
+  const addReference = captureAddReference();
+  const composer = { addReference };
+  if (reader.source.kind !== "file") {
+    const source = capturedTranscriptSource(
+      reader.source.kind === "message" ? "message" : "tool",
+      range,
+    );
+    if (source) {
+      const href = transcriptSourceHref(source);
+      composer.addReference = (reference) =>
+        addReference({ ...reference, text: withReferenceSource(reference.text, href) });
+    }
+    return { source: reader.source, text, composer };
+  }
   const first = quotedLineOf(range.startContainer);
   const last = quotedLineOf(range.endContainer);
   const lines: [number, number] | null =

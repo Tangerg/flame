@@ -31,6 +31,7 @@ import {
   revealTranscriptInterrupt,
   revealTranscriptRunOutcome,
   transcriptInterruptMessageId,
+  useRevealTranscriptSource,
 } from "@/features/chat/public/message/rendering";
 import { useTranscriptReveal, useTranscriptReader } from "@/ui/agent/transcript-reader";
 import { useNotifications } from "@/features/notifications/public/notifier";
@@ -44,6 +45,7 @@ import {
   NOTIFICATION_TOP_PROPERTY,
   notificationInsets,
 } from "@/features/shell/workbench/panel/notificationSpace";
+import { useHistoryLoading } from "./historyLoading";
 const cst = stylex.create({
   hideWhenEmpty: { display: { default: null, ":empty": "none" } },
   notices: {
@@ -135,17 +137,8 @@ export function ChatStream() {
 
   const pendingQuestion = useMemo(() => pendingQuestionRequest(rows), [rows]);
 
-  const ctx = useMemo(
-    () => ({
-      sessionId,
-      expandedIds: expandedToolIds,
-      onExpandedChange: setToolExpanded,
-      questionInComposer: pendingQuestion?.block,
-    }),
-    [sessionId, expandedToolIds, setToolExpanded, pendingQuestion],
-  );
-
   const beforeItems = useEarlierHistoryCursor();
+  const history = useHistoryLoading();
   const started = rows.length > 0 || beforeItems !== null;
 
   const paneRef = useRef<HTMLDivElement>(null);
@@ -164,6 +157,21 @@ export function ChatStream() {
   const [reveal, setReveal] = useTranscriptReveal();
   const reader = useTranscriptReader();
   const list = reader?.list;
+  const quoteToolId = useRevealTranscriptSource({
+    rows,
+    list,
+    history: { ...history, cursor: beforeItems },
+  });
+  const ctx = useMemo(
+    () => ({
+      sessionId,
+      expandedIds: expandedToolIds,
+      onExpandedChange: setToolExpanded,
+      questionInComposer: pendingQuestion?.block,
+      quoteToolId,
+    }),
+    [sessionId, expandedToolIds, setToolExpanded, pendingQuestion, quoteToolId],
+  );
   const root = useCurrentRootMaterial();
   const markRunOutcomeRead = useMarkRunOutcomeRead();
   const atEnd = reader?.atEnd === true;
@@ -197,7 +205,7 @@ export function ChatStream() {
   }, [visible, atEnd, root, sessionId, rows, markRunOutcomeRead]);
 
   useEffect(() => {
-    if (!visible || !reveal || !setReveal || reveal.kind === "childFailure") return;
+    if (!visible || !reveal || !setReveal || reveal.kind === "childFailure" || reveal.kind === "quote") return;
     if (reveal.kind === "interrupt" && !interruptMessageId) return;
     const isCurrentOutcome =
       reveal.kind === "runOutcome" && root.runId === reveal.runId && root.status === "finished";

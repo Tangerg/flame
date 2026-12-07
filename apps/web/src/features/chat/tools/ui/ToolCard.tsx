@@ -15,6 +15,7 @@ import { type ToolResultRendererSpec } from "@/features/chat/public/tools/types"
 import { ToolText } from "@/ui/agent/index";
 import { color, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { toolMetaInk } from "@/features/chat/tools/ui/toolMetaInk";
+import { TRANSCRIPT_TOOL_ITEM } from "@/ui/agent/transcript-source";
 import {
   ToolActionFailureLine,
   ToolFailureLine,
@@ -78,6 +79,7 @@ export function ToolCard({
   return (
     <div
       id={tool.id}
+      {...{ [TRANSCRIPT_TOOL_ITEM]: tool.id }}
       role={groupLabel !== undefined ? "group" : undefined}
       aria-label={groupLabel}
       tabIndex={approvalLabel ? -1 : undefined}

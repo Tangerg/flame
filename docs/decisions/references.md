@@ -30,5 +30,11 @@ names the saved revision and position. Flame opens that target through the
 original installed view, and copying the reference retains the link. Runtime
 continues to store the text as sent.
 
-Other readers need a domain to resolve their targets and report when a source
-has changed or been deleted. Local diff lines need a comparison-pinned source.
+Transcript references address the original Runtime Item in its Session and, if
+delegated, its child Run. The transcript resolves the Item to the current
+reading row, opens a folded tool when needed, and loads earlier pages until the
+source is found. Identical excerpts from different calls retain different
+addresses.
+
+Workspace file quotes still carry the captured text and its line range. Local
+diff lines need a comparison-pinned source.
