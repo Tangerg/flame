@@ -475,7 +475,7 @@ func TestScheduleLostRunNowReplyRetainsCapturedWorkOnStartup(t *testing.T) {
 	r.must(delivery.MCPServersReconnect, protocol.MCPServerRequest{Server: server}, "reconnect")
 	r.poMCPTools(&server, ready)
 	title, instructions := "edited title", "edited instructions"
-	r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateInput{Id: saved.Id, ExpectedRevision: generatedNumber(t, strconv.FormatUint(generatedInteger(t, saved.Revision)+1, 10)), Title: &title, Instructions: &instructions}), "edit-after-capture")
+	r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateCommand{Id: saved.Id, ExpectedRevision: generatedNumber(t, strconv.FormatUint(generatedInteger(t, saved.Revision)+1, 10)), Title: &title, Instructions: &instructions}), "edit-after-capture")
 	r = reopenPluginRuntime(t, r, &cfg)
 	r.poMCPTools(&server, ready)
 	workerCtx, cancelWorkers := context.WithCancel(t.Context())

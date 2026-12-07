@@ -27,35 +27,11 @@ type createScheduleArgs struct {
 	TimeZone        string `json:"time_zone,omitempty" jsonschema_description:"IANA time zone the cron is read in, for example Asia/Shanghai. Omit to use the user's local time zone."`
 }
 
-type updateScheduleArgs struct {
-	ProjectID        *string `json:"project_id,omitzero"`
-	ScheduleID       string  `json:"schedule_id" jsonschema:"minLength=1"`
-	ExpectedRevision uint64  `json:"expected_revision" jsonschema:"minimum=1" jsonschema_description:"The revision returned by list_schedules, create_schedule or update_schedule. Refresh after a revision conflict."`
-	Title            *string `json:"title,omitzero"`
-	Instructions     *string `json:"instructions,omitzero"`
-	WorkspacePath    *string `json:"workspace_path,omitzero"`
-	Provider         *string `json:"provider,omitzero" jsonschema_description:"Set with model only when the user chooses an exact pair; set both to empty strings to restore Runtime defaults."`
-	Model            *string `json:"model,omitzero"`
-	ReasoningEffort  *string `json:"reasoning_effort,omitzero"`
-	Cron             *string `json:"cron,omitzero" jsonschema_description:"Five-field cron read in the schedule's time zone."`
-	TimeZone         *string `json:"time_zone,omitzero" jsonschema_description:"IANA time zone the cron is read in."`
-	Enabled          *bool   `json:"enabled,omitzero" jsonschema_description:"False pauses future cron occurrences; already captured or accepted work is retained."`
-}
-
-type deleteScheduleArgs struct {
-	ScheduleID       string `json:"schedule_id" jsonschema:"minLength=1" jsonschema_description:"Exact schedule id from the inspected definition."`
-	ExpectedRevision uint64 `json:"expected_revision" jsonschema:"minimum=1" jsonschema_description:"Revision of the inspected definition. Review the current schedule again after a revision conflict."`
-}
-
-type listScheduleArgs struct {
-	Cursor string `json:"cursor,omitempty" jsonschema_description:"Opaque continuation returned by a previous list_schedules call. Omit for the first page."`
-}
-
 func buildSchedules(t toolCommands) ([]toolcontract.Tool, error) {
-	list, err := toolcontract.NewFunc[listScheduleArgs, wire.Page](
+	list, err := toolcontract.NewFunc[wire.ListInput, wire.Page](
 		toolcontract.FuncConfig{
 			Name:        listSchedulesTool,
-			Description: "List recurring Agent Run schedules and their ids, revisions, instructions, cron expressions, model choices, and next-run state. Each cron is read in the schedule's time zone. Read the current revision before editing.",
+			Description: "List recurring Agent Run schedules and their ids, revisions, instructions, cron expressions, model choices, and next-run state. Each cron is read in the schedule's time zone. Use projectId to filter, limit to bound the page, and nextCursor to continue. Read the current revision before editing.",
 		},
 		t.list,
 	)
@@ -73,17 +49,17 @@ func buildSchedules(t toolCommands) ([]toolcontract.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	update, err := toolcontract.NewFunc[updateScheduleArgs, schedule.Snapshot](
-		toolcontract.FuncConfig{Name: updateScheduleTool, Description: "Edit or pause/resume an existing recurring schedule using its observed revision. Omitted fields stay unchanged; supplied empty title/workspace clears them. Retains the schedule identity and captured work. Use only for changes the user requests."},
+	update, err := toolcontract.NewFunc[scheduling.UpdateCommand, schedule.Snapshot](
+		toolcontract.FuncConfig{Name: updateScheduleTool, Description: "Edit, pause, or resume a recurring schedule using its id and expectedRevision. Omitted fields keep their values. An empty title or cwd clears it. Set modelSelection.provider and modelSelection.model together to select a model, or clear both to restore Runtime defaults. After a revision conflict, read the schedule again. Use only for changes the user requests."},
 		t.update,
 	)
 	if err != nil {
 		return nil, err
 	}
-	deleteSchedule, err := toolcontract.NewFunc[deleteScheduleArgs, wire.DeleteResult](
+	deleteSchedule, err := toolcontract.NewFunc[wire.DeleteInput, wire.DeleteResult](
 		toolcontract.FuncConfig{
 			Name:        deleteScheduleTool,
-			Description: "Permanently delete one recurring Agent Run schedule at its inspected revision when the user requests removal. Captured and accepted work is retained. Use update_schedule to edit or pause a definition.",
+			Description: "Permanently delete one recurring Agent Run schedule using its id and expectedRevision when the user requests removal. Captured and accepted work is retained. Use update_schedule to edit or pause a definition.",
 		},
 		t.delete,
 	)
@@ -121,17 +97,6 @@ func (in createScheduleArgs) draft(hostTimeZone func() (string, error)) (schedul
 		TimeZone:       timeZone,
 		Enabled:        true,
 	}, nil
-}
-
-func (in updateScheduleArgs) command() scheduling.UpdateCommand {
-	return scheduling.UpdateCommand{
-		ID: in.ScheduleID, ExpectedRevision: in.ExpectedRevision,
-		Patch: schedule.Patch{
-			ProjectID: in.ProjectID, Title: in.Title, Instructions: in.Instructions, CWD: in.WorkspacePath,
-			Cron: in.Cron, TimeZone: in.TimeZone, Enabled: in.Enabled,
-			ModelSelection: flamemodel.Patch{Provider: in.Provider, Model: in.Model, ReasoningEffort: in.ReasoningEffort},
-		},
-	}
 }
 
 const (

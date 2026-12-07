@@ -37,7 +37,6 @@
               "title",
               "instructions",
               "cwd",
-              "modelSelection",
               "cron",
               "timeZone",
               "enabled"
@@ -100,7 +99,6 @@
           "title",
           "instructions",
           "cwd",
-          "modelSelection",
           "cron",
           "timeZone",
           "enabled"
@@ -384,9 +382,6 @@
                 "type": "string"
               }
             },
-            "required": [
-              "cursor"
-            ],
             "type": "object"
           }
         },
@@ -409,9 +404,6 @@
             "type": "string"
           }
         },
-        "required": [
-          "cursor"
-        ],
         "type": "object"
       },
       "kind": "query",
@@ -635,22 +627,7 @@
       "description": "Change one schedule using its inspected revision.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3dpcmU.TW9kZWxQYXRjaA": {
-            "additionalProperties": false,
-            "properties": {
-              "model": {
-                "type": "string"
-              },
-              "provider": {
-                "type": "string"
-              },
-              "reasoningEffort": {
-                "type": "string"
-              }
-            },
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3dpcmU.VXBkYXRlSW5wdXQ": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxpbmc.VXBkYXRlQ29tbWFuZA": {
             "additionalProperties": false,
             "properties": {
               "cron": {
@@ -678,7 +655,7 @@
                 "type": "string"
               },
               "modelSelection": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3dpcmU.TW9kZWxQYXRjaA"
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.UGF0Y2g"
               },
               "projectId": {
                 "type": "string"
@@ -692,9 +669,23 @@
             },
             "required": [
               "id",
-              "expectedRevision",
-              "modelSelection"
+              "expectedRevision"
             ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.UGF0Y2g": {
+            "additionalProperties": false,
+            "properties": {
+              "model": {
+                "type": "string"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "reasoningEffort": {
+                "type": "string"
+              }
+            },
             "type": "object"
           }
         },
@@ -726,7 +717,7 @@
             "type": "string"
           },
           "modelSelection": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3dpcmU.TW9kZWxQYXRjaA"
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.UGF0Y2g"
           },
           "projectId": {
             "type": "string"
@@ -740,8 +731,7 @@
         },
         "required": [
           "id",
-          "expectedRevision",
-          "modelSelection"
+          "expectedRevision"
         ],
         "type": "object"
       },

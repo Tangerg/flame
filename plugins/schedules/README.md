@@ -134,7 +134,7 @@ enabled: `go test ./...`, `go vet ./...`, and `go build ./...`.
 
 The installed tools expose `list_schedules`, `create_schedule`, `update_schedule`,
 `delete_schedule` and `run_schedule`. List/create/update return the current domain
-revision. Updates require that observed `expected_revision` and enter the same
+revision. Updates require that observed `expectedRevision` and enter the same
 Coordinator/Domain edit as typed operations. Omitted fields are retained; explicit
 empty title/workspace or `enabled: false` are real patches. Pausing stops future
 cron claims without deleting identity or rewriting captured/accepted work. A
@@ -142,7 +142,7 @@ changed or deleted definition returns a revision conflict before the edit resolv
 its workspace or applies its fields. The caller must read again and review a new edit.
 
 Deletion requires the inspected ID and revision. The component command is
-`flame.schedules/delete.v3` and the model supplies `expected_revision`. A changed
+`flame.schedules/delete.v3` and the model supplies `expectedRevision`. A changed
 or removed definition requires fresh review. The transaction stores the deleted
 ID and revision in its reply, so replay settles the original deletion.
 
@@ -154,7 +154,7 @@ entry opens the full catalog. Both catalogs resolve the latest accepted firing
 to its original Session and Run, using the existing cron and manual captures.
 The link remains available after closing the catalog or restarting Runtime.
 
-The typed operations and model tools return the same definition snapshot. Create and update return it directly. Lists return `rows` and `nextCursor`. Snapshots preserve storage milliseconds, group the model choice under `modelSelection`, and include `nextRunAt` only while enabled. Delete returns `id` and `revision`. A recovered tool result has the same shape and values as the live result.
+List, update and delete take the same inputs through typed operations and model tools. Omit the cursor on the first page. Both routes accept a limit and an optional projectId. An edit sends only its id, expected revision and changed fields. Omitting model selection on creation uses the Runtime default. The typed operations and model tools return the same definition snapshot. Create and update return it directly. Lists return `rows` and `nextCursor`. Each row may also include the latest accepted Run. Snapshots preserve storage milliseconds, group the model choice under `modelSelection`, and include `nextRunAt` only while enabled. Delete returns `id` and `revision`. A recovered tool result has the same shape and values as the live result.
 
 Metadata edits retain `NextRunAt` and `LastRunAt`, including an already-due
 occurrence. Only a changed cron or time zone while enabled, or a

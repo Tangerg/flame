@@ -31,13 +31,13 @@ func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
 		Title: "Reviewed schedule", Instructions: "Inspect reviewed work", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), "create-schedule")
 	const updatedTitle = "Edited after delete confirmation opened"
-	update := scheduleUpdateRequest(r, testsupport.SchedulesUpdateInput{
+	update := scheduleUpdateRequest(r, testsupport.SchedulesUpdateCommand{
 		Id: saved.Id, ExpectedRevision: saved.Revision, Title: new(updatedTitle),
 	})
 	if reply := r.must(delivery.PluginsCall, update, "edit-schedule").(*protocol.CallPluginResponse); reply.Failure != nil {
 		t.Fatal(reply.Failure)
 	}
-	staleEdit := scheduleUpdateRequest(r, testsupport.SchedulesUpdateInput{
+	staleEdit := scheduleUpdateRequest(r, testsupport.SchedulesUpdateCommand{
 		Id: saved.Id, ExpectedRevision: saved.Revision, Cwd: new(filepath.Join(t.TempDir(), "removed-workspace")),
 	})
 	if reply := r.must(delivery.PluginsCall, staleEdit, "edit-old-definition").(*protocol.CallPluginResponse); reply.Failure == nil || reply.Failure.Code != "revision" {
@@ -160,7 +160,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 		Instructions: "Reviewed recurring work", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), "create-schedule")
 	revision := generatedInteger(t, saved.Revision)
-	arguments <- fmt.Sprintf(`{"schedule_id":%q,"expected_revision":%d}`, saved.Id, revision)
+	arguments <- fmt.Sprintf(`{"id":%q,"expectedRevision":%d}`, saved.Id, revision)
 	close(arguments)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "session").(*protocol.Session)
 	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{

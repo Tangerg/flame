@@ -423,7 +423,6 @@ export function useSchedules(
         id: item.id,
         expectedRevision: item.revision,
         enabled: next,
-        modelSelection: {},
       },
       next ? t("command.enable") : t("command.disable"),
     );

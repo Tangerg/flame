@@ -253,7 +253,6 @@
         "title",
         "instructions",
         "cwd",
-        "modelSelection",
         "cron",
         "timeZone",
         "enabled"
@@ -291,9 +290,6 @@
           "type": "string"
         }
       },
-      "required": [
-        "cursor"
-      ],
       "type": "object"
     },
     "ListV2Input": {
@@ -341,21 +337,6 @@
       ],
       "type": "object"
     },
-    "ModelPatch": {
-      "additionalProperties": false,
-      "properties": {
-        "model": {
-          "type": "string"
-        },
-        "provider": {
-          "type": "string"
-        },
-        "reasoningEffort": {
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
     "Page": {
       "additionalProperties": false,
       "properties": {
@@ -373,6 +354,21 @@
         "rows",
         "nextCursor"
       ],
+      "type": "object"
+    },
+    "Patch": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "reasoningEffort": {
+          "type": "string"
+        }
+      },
       "type": "object"
     },
     "RunNowV2Input": {
@@ -397,7 +393,7 @@
       ],
       "type": "object"
     },
-    "UpdateInput": {
+    "UpdateCommand": {
       "additionalProperties": false,
       "properties": {
         "cron": {
@@ -425,7 +421,7 @@
           "type": "string"
         },
         "modelSelection": {
-          "$ref": "#/$defs/ModelPatch"
+          "$ref": "#/$defs/Patch"
         },
         "projectId": {
           "type": "string"
@@ -439,13 +435,12 @@
       },
       "required": [
         "id",
-        "expectedRevision",
-        "modelSelection"
+        "expectedRevision"
       ],
       "type": "object"
     },
     "UpdateV2Input": {
-      "$ref": "#/$defs/UpdateInput"
+      "$ref": "#/$defs/UpdateCommand"
     },
     "UpdateV2Output": {
       "$ref": "#/$defs/UpdateV2OutputScheduleSnapshot"

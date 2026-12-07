@@ -20,7 +20,7 @@ func TestInvalidScheduleDefinitionsReturnReplayableRefusals(t *testing.T) {
 		request protocol.CallPluginRequest
 	}{
 		{"invalid_cron", scheduleCreateRequest(r, draft)},
-		{"invalid_project", scheduleUpdateRequest(r, testsupport.SchedulesUpdateInput{
+		{"invalid_project", scheduleUpdateRequest(r, testsupport.SchedulesUpdateCommand{
 			Id: saved.Id, ExpectedRevision: saved.Revision, ProjectId: new("two words"),
 		})},
 	} {

@@ -268,7 +268,7 @@ func TestScheduleComponentUsesOwnBackendAndWithdrawalPreservesPrivateData(t *tes
 	query := protocol.PageQuery{Limit: new(1)}
 	seen := map[string]bool{}
 	for {
-		input, err := json.Marshal(testsupport.SchedulesListInput{Cursor: query.Cursor, Limit: schedulePageLimit(t, query.Limit)})
+		input, err := json.Marshal(query)
 		if err != nil {
 			t.Fatal(err)
 		}

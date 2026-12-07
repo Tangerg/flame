@@ -150,8 +150,8 @@ func admittedToolCommand(ctx context.Context) (admittedCommand, error) {
 	return admittedCommand{id: id, admitted: input}, err
 }
 
-func (t toolCommands) list(ctx context.Context, in listScheduleArgs) (wire.Page, error) {
-	page, err := listSchedules(ctx, t.store, wire.ListInput{Cursor: in.Cursor})
+func (t toolCommands) list(ctx context.Context, in wire.ListInput) (wire.Page, error) {
+	page, err := listSchedules(ctx, t.store, in)
 	if err != nil {
 		return wire.Page{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", listSchedulesTool, err))
 	}
@@ -173,13 +173,13 @@ func (t toolCommands) create(ctx context.Context, _ createScheduleArgs) (schedul
 	return value, commandFailure(createScheduleTool, err)
 }
 
-func (t toolCommands) update(ctx context.Context, _ updateScheduleArgs) (schedule.Snapshot, error) {
+func (t toolCommands) update(ctx context.Context, _ scheduling.UpdateCommand) (schedule.Snapshot, error) {
 	command, err := admittedToolCommand(ctx)
 	if err != nil {
 		return schedule.Snapshot{}, commandFailure(updateScheduleTool, err)
 	}
-	value, err := pluginstorage.Command(ctx, t.db, wire.Update, command.id, command.admitted, classify, func(ctx context.Context, input updateScheduleArgs) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
-		return definitionPlan(t.coordinator.PrepareUpdate(ctx, input.command()))
+	value, err := pluginstorage.Command(ctx, t.db, wire.Update, command.id, command.admitted, classify, func(ctx context.Context, input scheduling.UpdateCommand) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
+		return definitionPlan(t.coordinator.PrepareUpdate(ctx, input))
 	})
 	return value, commandFailure(updateScheduleTool, err)
 }
@@ -193,13 +193,13 @@ func (t toolCommands) run(ctx context.Context, _ wire.ItemInput) (scheduling.Run
 	return value, commandFailure(runScheduleTool, err)
 }
 
-func (t toolCommands) delete(ctx context.Context, _ deleteScheduleArgs) (wire.DeleteResult, error) {
+func (t toolCommands) delete(ctx context.Context, _ wire.DeleteInput) (wire.DeleteResult, error) {
 	command, err := admittedToolCommand(ctx)
 	if err != nil {
 		return wire.DeleteResult{}, commandFailure(deleteScheduleTool, err)
 	}
-	value, err := pluginstorage.Command(ctx, t.db, wire.Delete, command.id, command.admitted, classify, func(ctx context.Context, input deleteScheduleArgs) (pluginstorage.CommandPlan[wire.DeleteResult], error) {
-		return prepareScheduleDeletion(ctx, t.coordinator, wire.DeleteInput{ID: input.ScheduleID, ExpectedRevision: input.ExpectedRevision})
+	value, err := pluginstorage.Command(ctx, t.db, wire.Delete, command.id, command.admitted, classify, func(ctx context.Context, input wire.DeleteInput) (pluginstorage.CommandPlan[wire.DeleteResult], error) {
+		return prepareScheduleDeletion(ctx, t.coordinator, input)
 	})
 	return value, commandFailure(deleteScheduleTool, err)
 }

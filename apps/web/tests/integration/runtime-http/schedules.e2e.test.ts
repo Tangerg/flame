@@ -98,7 +98,6 @@ describe("Schedules commands over Runtime HTTP", () => {
         timeZone: "UTC",
         cwd: fixture.root,
         enabled: false,
-        modelSelection: { provider: "", model: "", reasoningEffort: "" },
       });
       if (!schedule) throw new Error("the initial Schedule was not submitted");
       const input = { id: schedule.id };
@@ -146,7 +145,7 @@ describe("Schedules commands over Runtime HTTP", () => {
       });
       const runs = await fixture.client.runs.list({ sessionId });
       expect(runs.data.map(({ id }) => id)).toEqual([receipt.runId]);
-      const catalog = await second.query(METHODS.list, { cursor: "" });
+      const catalog = await second.query(METHODS.list, {});
       const current = catalog.rows.find(({ id }) => id === schedule.id);
       expect(current?.latestRun).toEqual(receipt);
     } finally {
@@ -175,13 +174,11 @@ describe("Schedules commands over Runtime HTTP", () => {
           cron: "0 0 1 1 *",
           timeZone: "UTC",
           enabled: false,
-          modelSelection: { provider: "", model: "", reasoningEffort: "" },
         });
         if (!schedule) throw new Error("the Schedule was not saved");
         created.push(schedule.id);
       }
       const first = await schedules.query(METHODS.list, {
-        cursor: "",
         projectId: project.id,
         limit: 1,
       });
@@ -246,7 +243,6 @@ describe("Schedules commands over Runtime HTTP", () => {
         timeZone: "UTC",
         cwd: fixture.root,
         enabled: false,
-        modelSelection: { provider: "", model: "", reasoningEffort: "" },
       };
       const creating = first.submit(METHODS.create, draft);
       if (!creating) throw new Error("the original command was not reserved");
@@ -275,12 +271,12 @@ describe("Schedules commands over Runtime HTTP", () => {
       await expect(reply.json()).resolves.toMatchObject({
         error: { data: { problem: { type: "plugin_command_retired" } } },
       });
-      const page = await replacement.query(METHODS.list, { cursor: "" });
+      const page = await replacement.query(METHODS.list, {});
       expect(page.rows.some(({ title }) => title === draft.title)).toBe(false);
 
       const created = await replacement.submit(METHODS.create, draft);
       if (!created) throw new Error("the retired command kept the authoring slot occupied");
-      const current = await replacement.query(METHODS.list, { cursor: "" });
+      const current = await replacement.query(METHODS.list, {});
       expect(current.rows.filter(({ title }) => title === draft.title).map(({ id }) => id)).toEqual(
         [created.id],
       );
@@ -316,14 +312,12 @@ describe("Schedules commands over Runtime HTTP", () => {
         timeZone: "UTC",
         cwd: fixture.root,
         enabled: false,
-        modelSelection: { provider: "", model: "", reasoningEffort: "" },
       });
       if (!schedule) throw new Error("the fixture Schedule was not created");
       await expect(view.submit(METHODS.update, {
         id: schedule.id,
         title: "Conflicting update",
         expectedRevision: 2,
-        modelSelection: {},
       })).rejects.toSatisfy(mutationSettlementIsUnknown);
       const original = view.originalCommand();
       if (original?.state !== "recoverable") throw new Error("the update was not retained");
@@ -337,7 +331,7 @@ describe("Schedules commands over Runtime HTTP", () => {
         },
         retained: false,
       }]);
-      const current = await view.query(METHODS.list, { cursor: "" });
+      const current = await view.query(METHODS.list, {});
       expect(current.rows.find(({ id }) => id === schedule.id)).toEqual(schedule);
     } finally {
       stop();

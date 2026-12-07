@@ -27,9 +27,9 @@ type Selection struct {
 }
 
 type Patch struct {
-	Provider        *string
-	Model           *string
-	ReasoningEffort *string
+	Provider        *string `json:"provider,omitzero"`
+	Model           *string `json:"model,omitzero"`
+	ReasoningEffort *string `json:"reasoningEffort,omitzero"`
 }
 
 func (p Patch) Empty() bool {

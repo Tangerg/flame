@@ -7,7 +7,8 @@ import {
 import { METHODS, type AuthoringMethod } from "./methods";
 export type Schedule = MethodOutputs[typeof METHODS.list]["rows"][number];
 export type Page = MethodOutputs[typeof METHODS.list];
-export type Draft = MethodInputs[typeof METHODS.create];
+export type Draft = MethodInputs[typeof METHODS.create] &
+  Pick<Schedule, "modelSelection">;
 export type Command = {
   method: AuthoringMethod;
   label: string;

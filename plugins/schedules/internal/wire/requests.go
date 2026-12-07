@@ -3,7 +3,7 @@ package wire
 import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
-	flamemodel "github.com/Tangerg/flame/sdk/go/model"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 const (
@@ -14,22 +14,8 @@ const (
 	RunNow = "flame.schedules/runNow.v2"
 )
 
-type UpdateInput struct {
-	ProjectID        *string    `json:"projectId,omitzero"`
-	ID               string     `json:"id"`
-	ExpectedRevision uint64     `json:"expectedRevision"`
-	Title            *string    `json:"title,omitzero"`
-	Instructions     *string    `json:"instructions,omitzero"`
-	CWD              *string    `json:"cwd,omitzero"`
-	Cron             *string    `json:"cron,omitzero"`
-	TimeZone         *string    `json:"timeZone,omitzero"`
-	Enabled          *bool      `json:"enabled,omitzero"`
-	ModelSelection   ModelPatch `json:"modelSelection"`
-}
-
 type ListInput struct {
-	Cursor    string `json:"cursor"`
-	Limit     *int   `json:"limit,omitzero"`
+	protocol.PageQuery
 	ProjectID string `json:"projectId,omitempty"`
 }
 
@@ -59,14 +45,4 @@ type DeleteInput struct {
 type DeleteResult struct {
 	ID       string `json:"id"`
 	Revision uint64 `json:"revision"`
-}
-
-type ModelPatch struct {
-	Provider        *string `json:"provider,omitzero"`
-	Model           *string `json:"model,omitzero"`
-	ReasoningEffort *string `json:"reasoningEffort,omitzero"`
-}
-
-func (p ModelPatch) Patch() flamemodel.Patch {
-	return flamemodel.Patch{Provider: p.Provider, Model: p.Model, ReasoningEffort: p.ReasoningEffort}
 }

@@ -37,9 +37,9 @@ type Dependencies struct {
 }
 
 type UpdateCommand struct {
-	ID               string
-	Patch            schedule.Patch
-	ExpectedRevision uint64
+	ID               string `json:"id"`
+	ExpectedRevision uint64 `json:"expectedRevision"`
+	schedule.Patch
 }
 
 func New(deps Dependencies) (*Coordinator, error) {

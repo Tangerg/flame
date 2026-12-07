@@ -8,14 +8,14 @@ import (
 )
 
 type Patch struct {
-	ProjectID      *string
-	Title          *string
-	Instructions   *string
-	CWD            *string
-	ModelSelection flamemodel.Patch
-	Cron           *string
-	TimeZone       *string
-	Enabled        *bool
+	ProjectID      *string          `json:"projectId,omitzero"`
+	Title          *string          `json:"title,omitzero"`
+	Instructions   *string          `json:"instructions,omitzero"`
+	CWD            *string          `json:"cwd,omitzero"`
+	ModelSelection flamemodel.Patch `json:"modelSelection,omitzero"`
+	Cron           *string          `json:"cron,omitzero"`
+	TimeZone       *string          `json:"timeZone,omitzero"`
+	Enabled        *bool            `json:"enabled,omitzero"`
 }
 
 type Replacement struct {

@@ -20,14 +20,8 @@ func registerManagementCommands(backend *pluginmcp.Backend, db framesqlite.Datab
 		pluginstorage.RegisterCommand(backend, db, contracts.Create, classify, func(ctx context.Context, _ *sdk.ServerSession, input schedule.Draft) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
 			return definitionPlan(coordinator.PrepareCreate(ctx, input))
 		}),
-		pluginstorage.RegisterCommand(backend, db, contracts.Update, classify, func(ctx context.Context, _ *sdk.ServerSession, input wire.UpdateInput) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
-			return definitionPlan(coordinator.PrepareUpdate(ctx, scheduling.UpdateCommand{
-				ID: input.ID, ExpectedRevision: input.ExpectedRevision,
-				Patch: schedule.Patch{
-					ProjectID: input.ProjectID, Title: input.Title, Instructions: input.Instructions, CWD: input.CWD,
-					Cron: input.Cron, TimeZone: input.TimeZone, Enabled: input.Enabled, ModelSelection: input.ModelSelection.Patch(),
-				},
-			}))
+		pluginstorage.RegisterCommand(backend, db, contracts.Update, classify, func(ctx context.Context, _ *sdk.ServerSession, input scheduling.UpdateCommand) (pluginstorage.CommandPlan[schedule.Snapshot], error) {
+			return definitionPlan(coordinator.PrepareUpdate(ctx, input))
 		}),
 		pluginstorage.RegisterCommand(backend, db, contracts.Delete, classify, func(ctx context.Context, _ *sdk.ServerSession, input wire.DeleteInput) (pluginstorage.CommandPlan[wire.DeleteResult], error) {
 			return prepareScheduleDeletion(ctx, coordinator, input)

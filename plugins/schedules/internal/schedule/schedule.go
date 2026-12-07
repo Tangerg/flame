@@ -29,7 +29,7 @@ type Draft struct {
 	Title          string               `json:"title"`
 	Instructions   string               `json:"instructions"`
 	CWD            string               `json:"cwd"`
-	ModelSelection flamemodel.Selection `json:"modelSelection"`
+	ModelSelection flamemodel.Selection `json:"modelSelection,omitzero"`
 	Cron           string               `json:"cron"`
 	TimeZone       string               `json:"timeZone"`
 	Enabled        bool                 `json:"enabled"`

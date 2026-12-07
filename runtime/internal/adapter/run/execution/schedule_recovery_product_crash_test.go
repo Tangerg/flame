@@ -33,6 +33,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -470,6 +471,20 @@ func readScheduleOwner(t *testing.T, packages, dataDirectory string, original sd
 	page, err := testsupport.CallCapability[testsupport.SchedulesListInput, testsupport.SchedulesPage](t.Context(), session, contract, "schedules", testsupport.SchedulesListV2Method, "", testsupport.SchedulesListInput{}, sdk.ParamsBase{})
 	if err != nil || len(page.Rows) != 1 || page.NextCursor != "" || page.Rows[0].Id == "" || page.Rows[0].Title != title {
 		t.Fatalf("original backend creation: %+v, %v", page, err)
+	}
+	listed, err := session.CallTool(t.Context(), &sdk.CallToolParams{
+		Name: "list_schedules", Arguments: protocol.PageQuery{Limit: new(1)}, Meta: original.Meta,
+	})
+	if err != nil || listed.IsError {
+		t.Fatalf("list one schedule through the installed tool: %+v, %v", listed, err)
+	}
+	published, err := framevalue.EncodeJSON(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	toolPage, err := framevalue.EncodeJSON(listed.StructuredContent)
+	if err != nil || toolPage != published {
+		t.Fatalf("model and typed pages differ: tool=%s typed=%s err=%v", toolPage, published, err)
 	}
 	var invocation framecall.Invocation
 	if err := json.Unmarshal(original.Meta[pluginmcp.InvocationMetadataKey], &invocation, json.RejectUnknownMembers(true)); err != nil {

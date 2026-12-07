@@ -102,7 +102,7 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 	if err := db.QueryRowContext(ctx, `SELECT refusal FROM schedule_firings WHERE run_id = ?`, rejected).Scan(&reason); err != nil || !strings.Contains(reason, saved.Cwd) {
 		t.Fatalf("original refusal evidence = %q, %v", reason, err)
 	}
-	updated := r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateInput{
+	updated := r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateCommand{
 		Id: saved.Id, ExpectedRevision: readSchedulePage(r, protocol.PageQuery{}).Data[0].Revision, Cwd: &newWorkspace,
 	}), "repair-schedule-workspace").(*protocol.CallPluginResponse)
 	if updated.Failure != nil {

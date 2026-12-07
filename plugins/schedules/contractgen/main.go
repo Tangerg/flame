@@ -22,7 +22,7 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	updateMethod, err := pluginmcp.NewMethod[wire.UpdateInput, schedule.Snapshot](frame.MethodConfig{Name: wire.Update, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Change one schedule using its inspected revision."})
+	updateMethod, err := pluginmcp.NewMethod[scheduling.UpdateCommand, schedule.Snapshot](frame.MethodConfig{Name: wire.Update, Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Change one schedule using its inspected revision."})
 	if err != nil {
 		return nil, err
 	}

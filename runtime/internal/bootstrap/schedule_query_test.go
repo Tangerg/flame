@@ -3,8 +3,6 @@ package bootstrap
 import (
 	json "encoding/json/v2"
 	"slices"
-	"strconv"
-	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -13,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
 func scheduleToolsReady(tools []protocol.MCPTool) bool {
@@ -36,7 +33,7 @@ func scheduleQuery(r *poMCPRuntime, query protocol.PageQuery) protocol.CallPlugi
 			if installation.ID != provider.InstallationID {
 				continue
 			}
-			input, err := json.Marshal(testsupport.SchedulesListInput{Cursor: query.Cursor, Limit: schedulePageLimit(r.t, query.Limit)})
+			input, err := json.Marshal(query)
 			if err != nil {
 				r.t.Fatal(err)
 			}
@@ -97,9 +94,6 @@ func readScheduleRun(r *poMCPRuntime, request protocol.CallPluginRequest, key st
 func scheduleCreateRequest(r *poMCPRuntime, draft testsupport.SchedulesDraft) protocol.CallPluginRequest {
 	r.t.Helper()
 	request := scheduleQuery(r, protocol.PageQuery{})
-	if draft.ModelSelection == nil {
-		draft.ModelSelection = &testsupport.SchedulesCreateV2InputModelSelection{}
-	}
 	input, err := json.Marshal(draft)
 	if err != nil {
 		r.t.Fatal(err)
@@ -121,23 +115,13 @@ func readScheduleCreate(r *poMCPRuntime, request protocol.CallPluginRequest, key
 	return &snapshot
 }
 
-func scheduleUpdateRequest(r *poMCPRuntime, input testsupport.SchedulesUpdateInput) protocol.CallPluginRequest {
+func scheduleUpdateRequest(r *poMCPRuntime, input testsupport.SchedulesUpdateCommand) protocol.CallPluginRequest {
 	r.t.Helper()
 	request := scheduleQuery(r, protocol.PageQuery{})
-	if input.ModelSelection == nil {
-		input.ModelSelection = &testsupport.SchedulesModelPatch{}
-	}
 	encoded, err := json.Marshal(input)
 	if err != nil {
 		r.t.Fatal(err)
 	}
 	request.Route.Method, request.Input = testsupport.SchedulesUpdateV2Method, string(encoded)
 	return request
-}
-
-func schedulePageLimit(t testing.TB, limit *int) framevalue.Number {
-	if limit == nil {
-		return framevalue.Number{}
-	}
-	return generatedNumber(t, strconv.Itoa(*limit))
 }
