@@ -13,7 +13,7 @@ import { MessageTranscript } from "@/features/chat/public/message/rendering";
 import { space } from "@flame/ui/tokens.stylex";
 import { Button, handoffFocus } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
-import { useHistoryLoading } from "./useHistoryLoading";
+import { useHistoryLoading } from "./historyLoading";
 
 const ms = stylex.create({
   start: { paddingBlockStart: space.s4 },
@@ -39,7 +39,7 @@ export function MessageStream({ rows, ctx, sessionId, hasEarlier }: Props) {
   const [reader, setReader] = useState<TranscriptReader | null>(null);
   usePublishTranscriptReader(reader);
   const renderAll = useCompleteTranscriptRequired();
-  const { status, load } = useHistoryLoading(sessionId, renderAll);
+  const { status, load } = useHistoryLoading();
   const draftLoading = useComposer().useDraftLoading();
   const historyControl = useCallback((button: HTMLButtonElement | null) => {
     if (!button) return;
@@ -69,7 +69,7 @@ export function MessageStream({ rows, ctx, sessionId, hasEarlier }: Props) {
                 ref={historyControl}
                 variant="link"
                 disabled={status === "loading"}
-                onClick={() => load(renderAll)}
+                onClick={load}
               >
                 {status === "loading" ? t("common.loading") : t("chat.history.loadEarlier")}
               </Button>

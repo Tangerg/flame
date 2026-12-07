@@ -123,7 +123,7 @@ export interface AgentSessionViewPort {
     sessionId: string,
     anchor: AgentHistoryAnchor,
     page: AgentHistoryPage,
-  ): boolean;
+  ): void;
   dropMessage(sessionId: string, messageId: string): void;
   appendRetiredSteer(sessionId: string, steer: AgentSteerInput): void;
   projectSteerDelivery(

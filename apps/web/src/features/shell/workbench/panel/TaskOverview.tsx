@@ -15,7 +15,7 @@ import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { fmtTokens } from "@/lib/format";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
-import { useActiveSession, useActiveSessionId } from "@/features/agent/public/session";
+import { useActiveSession } from "@/features/agent/public/session";
 import {
   useActiveConversationRows,
   useEarlierHistoryCursor,
@@ -39,7 +39,7 @@ import {
 } from "@/features/workspace/public/navigation";
 import { EnvironmentDetails } from "./SessionEnvironment";
 import { taskOverviewEvidence } from "./taskOverviewEvidence";
-import { useHistoryLoading } from "./useHistoryLoading";
+import { useHistoryLoading } from "./historyLoading";
 
 export const TASK_OVERVIEW_ID = "task-overview";
 
@@ -81,10 +81,9 @@ export function TaskOverview() {
   const t = useT();
   const workspace = useWorkspace();
   const session = useActiveSession();
-  const sessionId = useActiveSessionId();
   const rows = useActiveConversationRows();
   const before = useEarlierHistoryCursor();
-  const history = useHistoryLoading(sessionId);
+  const history = useHistoryLoading();
   const plan = useActiveSessionPlan();
   const goal = useActiveGoalMaterial().value;
   const context = useContextUsage();
@@ -212,7 +211,7 @@ export function TaskOverview() {
                 size="sm"
                 className={stylex.props(styles.leadingAction).className}
                 disabled={history.status === "loading"}
-                onClick={() => history.load(false)}
+                onClick={history.load}
               >
                 {t(history.status === "loading" ? "common.loading" : "chat.history.loadEarlier")}
               </Button>

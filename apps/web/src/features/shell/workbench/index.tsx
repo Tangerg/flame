@@ -15,6 +15,7 @@ import { COMMAND } from "@/features/command/public/commands";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
 import { WORKSPACE_SETTINGS_VIEW, openWorkspaceView } from "@/features/workspace/public/navigation";
 import { TranscriptReaderProvider } from "@/ui/agent/transcript-reader";
+import { HistoryLoadingProvider } from "./panel/historyLoading";
 import { TASK_OVERVIEW_ID, TaskOverview } from "./panel/TaskOverview";
 
 function WorkbenchChat({ panel }: { panel: RefObject<ChatPanelHandle | null> }) {
@@ -24,7 +25,9 @@ function WorkbenchChat({ panel }: { panel: RefObject<ChatPanelHandle | null> }) 
   const sessionId = useActiveSessionId();
   return (
     <TranscriptReaderProvider sessionId={sessionId}>
-      <ChatPanel ref={panel} />
+      <HistoryLoadingProvider sessionId={sessionId}>
+        <ChatPanel ref={panel} />
+      </HistoryLoadingProvider>
     </TranscriptReaderProvider>
   );
 }

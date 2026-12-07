@@ -8,21 +8,29 @@ import {
   type Message,
 } from "@/features/agent/public/sessionView";
 
+export interface EarlierHistoryRead {
+  signal?: AbortSignal;
+  continueReading?: () => boolean;
+}
+
 export async function loadEarlierSessionHistory(
   agent: AgentDependencies,
   sessionId: string,
-  signal?: AbortSignal,
-): Promise<boolean> {
-  const entry = agent.view.getSession(sessionId);
-  const beforeItems = entry?.view.beforeItems;
-  if (!entry || !beforeItems || signal?.aborted) return false;
-  const page = await agent.runtime.loadSessionHistoryPage(sessionId, beforeItems, signal);
-  if (signal?.aborted) return false;
-  return agent.view.commitEarlierHistory(
-    sessionId,
-    { beforeItems, viewEpoch: entry.viewEpoch },
-    page,
-  );
+  { signal, continueReading }: EarlierHistoryRead = {},
+): Promise<void> {
+  let entry = agent.view.getSession(sessionId);
+  if (!entry) return;
+  const { viewEpoch } = entry;
+  while (entry?.viewEpoch === viewEpoch && entry.view.beforeItems && !signal?.aborted) {
+    const { beforeItems } = entry.view;
+    const page = await agent.runtime.loadSessionHistoryPage(sessionId, beforeItems, signal);
+    if (signal?.aborted) return;
+    if (page.beforeItems === beforeItems)
+      throw new Error("Session history page repeated its cursor");
+    agent.view.commitEarlierHistory(sessionId, { beforeItems, viewEpoch }, page);
+    if (!continueReading?.()) return;
+    entry = agent.view.getSession(sessionId);
+  }
 }
 
 export function prependEarlierHistory(

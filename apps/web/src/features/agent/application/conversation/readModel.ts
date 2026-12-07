@@ -1,7 +1,10 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useCallback } from "react";
 import { type Message } from "@/features/agent/public/sessionView";
-import { loadEarlierSessionHistory } from "@/features/agent/application/session/earlierHistory";
+import {
+  loadEarlierSessionHistory,
+  type EarlierHistoryRead,
+} from "@/features/agent/application/session/earlierHistory";
 
 import { type TranscriptRow } from "@/features/agent/application/conversation/transcriptRows";
 export function useActiveConversationMessages(): Message[] {
@@ -27,7 +30,7 @@ export function useEarlierHistoryCursor(): string | null {
 export function useLoadEarlierSessionHistory(sessionId: string) {
   const agent = useAgentDependencies();
   return useCallback(
-    (signal: AbortSignal) => loadEarlierSessionHistory(agent, sessionId, signal),
+    (options: EarlierHistoryRead) => loadEarlierSessionHistory(agent, sessionId, options),
     [agent, sessionId],
   );
 }

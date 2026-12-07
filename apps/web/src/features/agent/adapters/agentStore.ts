@@ -70,7 +70,7 @@ interface AgentStore {
     sessionId: string,
     anchor: AgentHistoryAnchor,
     page: AgentHistoryPage,
-  ) => boolean;
+  ) => void;
   beginViewRefresh: (sessionId: string, queued: QueuedRunEvents) => AgentViewRefreshToken | null;
   commitViewRefresh: (
     sessionId: string,
@@ -268,8 +268,7 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
           projectionGenerationSequence: viewEpoch,
         };
       }),
-    commitEarlierHistory: (sessionId, anchor, page) => {
-      let committed = false;
+    commitEarlierHistory: (sessionId, anchor, page) =>
       set((state) => {
         const entry = state.sessions[sessionId];
         if (
@@ -278,13 +277,10 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
           entry.view.beforeItems !== anchor.beforeItems
         )
           return state;
-        committed = true;
         return patchSessionState(state, sessionId, {
           view: prependEarlierHistory(entry.view, page),
         });
-      });
-      return committed;
-    },
+      }),
     beginViewRefresh: (sessionId, queued) => {
       let token: AgentViewRefreshToken | null = null;
       set((state) => {
