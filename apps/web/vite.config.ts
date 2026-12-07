@@ -1,5 +1,5 @@
 import { sharedRuntimePackages } from "./shared-runtime.mjs";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { STYLEX_CONDITIONS, stylexPlugin } from "./stylex.vite.mjs";
@@ -71,8 +71,40 @@ const CHUNK_RULES: readonly (readonly [chunk: string, paths: readonly string[]])
   ["mermaid", ["node_modules/pele/dist/esm/lazy.js"]],
 ];
 
+// WebKit can drop keyup after a Command chord. A new non-repeat press ends
+// the old recorder guard even if the matching keyup never arrived.
+const releaseRecordedKey = {
+  name: "flame:release-recorded-key",
+  transform: {
+    filter: { id: /[/\\]@tanstack[/\\]hotkeys[/\\]dist[/\\]_recording-guard\.js$/u },
+    handler(source) {
+      const guard = "if (!event.repeat) stopped.delete(id);";
+      if (!source.includes(guard)) {
+        this.error("Review the TanStack Hotkeys recording guard after upgrading.");
+      }
+      return {
+        code: source.replace(
+          guard,
+          "if (!event.repeat) { pending.delete(id); stopped.delete(id); cleanup(); }",
+        ),
+        map: null,
+      };
+    },
+  },
+} satisfies Plugin;
+
 export default defineConfig({
-  plugins: [react(), stylexPlugin(), pluginModules(), artifactGraph(), webArtifacts()],
+  plugins: [
+    releaseRecordedKey,
+    react(),
+    stylexPlugin(),
+    pluginModules(),
+    artifactGraph(),
+    webArtifacts(),
+  ],
+  optimizeDeps: {
+    rolldownOptions: { plugins: [releaseRecordedKey] },
+  },
   // Wails serves the webview through its OWN dev server on a different port, so the page
   // origin is NOT Vite's. Without `hmr.clientPort` the Vite HMR client in the WebView
   // opens its WebSocket against the page origin instead of Vite — the handshake fails
