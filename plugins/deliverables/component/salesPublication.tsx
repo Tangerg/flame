@@ -57,10 +57,12 @@ const zh: typeof en = {
 export function SalesPublication({
   state,
   document,
+  reading: readingDocument,
   locale,
 }: {
   state: DeliverablesState;
   document?: DocumentRead;
+  reading: boolean;
   locale: string;
 }) {
   const { context, signal } = state;
@@ -84,7 +86,7 @@ export function SalesPublication({
   const revision = document?.revision.id;
   useEffect(() => {
     const owner = context.binding;
-    if (!owner) return;
+    if (!owner || (readingDocument && !original)) return;
     const reader = new AbortController();
     const reading = AbortSignal.any([signal, reader.signal]);
     setCheck(undefined);
@@ -134,7 +136,7 @@ export function SalesPublication({
         else setError(failureText(cause));
       });
     return () => reader.abort();
-  }, [context, original, revision, signal]);
+  }, [context, original, readingDocument, revision, signal]);
   const retained = salesProcessing.safeParse(
     document?.processingJSON ? JSON.parse(document.processingJSON) : undefined,
   );
@@ -179,7 +181,7 @@ export function SalesPublication({
       state.selectRevision(revision, selection),
     );
   }
-  if (!available && !original && !error) return null;
+  if ((readingDocument && !original) || (!available && !original && !error)) return null;
   return (
     <Disclosure title={t.title}>
       {original && (
@@ -187,7 +189,7 @@ export function SalesPublication({
           {t[check?.revision === revision && check ? check.state : "checking"]}
         </Metadata>
       )}
-      {available && (
+      {available && (!readingDocument || update) && (
         <>
           <FormField label={t.source}>
             <TextArea
@@ -196,32 +198,38 @@ export function SalesPublication({
               onChange={(event) => setReference(event.target.value)}
             />
           </FormField>
-          <FormField label={t.documentTitle}>
-            <TextField
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </FormField>
-          <FormField label={t.format}>
-            <Select
-              label={t.format}
-              value={format}
-              onValueChange={(value) =>
-                setFormat(value === "xlsx" ? "xlsx" : "docx")
-              }
-              options={[
-                { value: "xlsx", label: "Excel (.xlsx)" },
-                { value: "docx", label: "Word (.docx)" },
-              ]}
-            />
-          </FormField>
+          {!readingDocument && (
+            <>
+              <FormField label={t.documentTitle}>
+                <TextField
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                />
+              </FormField>
+              <FormField label={t.format}>
+                <Select
+                  label={t.format}
+                  value={format}
+                  onValueChange={(value) =>
+                    setFormat(value === "xlsx" ? "xlsx" : "docx")
+                  }
+                  options={[
+                    { value: "xlsx", label: "Excel (.xlsx)" },
+                    { value: "docx", label: "Word (.docx)" },
+                  ]}
+                />
+              </FormField>
+            </>
+          )}
           <FormActions label={t.title}>
-            <Button
-              disabled={!reference.trim() || !title.trim() || state.blocked}
-              onClick={() => void submit(false)}
-            >
-              {t.create}
-            </Button>
+            {!readingDocument && (
+              <Button
+                disabled={!reference.trim() || !title.trim() || state.blocked}
+                onClick={() => void submit(false)}
+              >
+                {t.create}
+              </Button>
+            )}
             {update && (
               <Button
                 disabled={!reference.trim() || state.blocked}

@@ -288,9 +288,8 @@ export function RevisionHistory({
   state,
   dateTime,
   t,
-  entry,
   inspection,
-}: ArchiveProps & { entry: Ref<HTMLElement>; inspection?: Inspection }) {
+}: ArchiveProps & { inspection?: Inspection }) {
   const selection = state.selection;
   if (!selection) return null;
   const document = state.read?.value;
@@ -307,12 +306,7 @@ export function RevisionHistory({
     (revision) => revision.id === selection.revision,
   );
   return (
-    <PanelSection
-      ref={entry}
-      tabIndex={-1}
-      aria-label={t("history.title")}
-      title={t("history.title")}
-    >
+    <>
       <ArchiveReadStatus read={state.history} t={t} />
       <Select
         label={t("history.choose")}
@@ -348,6 +342,6 @@ export function RevisionHistory({
         inspection={inspection}
         t={t}
       />
-    </PanelSection>
+    </>
   );
 }

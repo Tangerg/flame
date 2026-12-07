@@ -8,14 +8,17 @@ import {
 import {
   type ComponentContext,
   type PluginComponentProps,
+  failureText,
   useTranslator,
 } from "@flame/component-sdk";
 import {
   Button,
   Callout,
+  Checkbox,
   Disclosure,
   Panel,
   PanelHeader,
+  PanelSection,
   Toolbar,
 } from "@flame/ui";
 import { CreateForm } from "./authoring";
@@ -39,6 +42,7 @@ import { SalesPublication } from "./salesPublication";
 import type { DraftFormat, DraftOperation } from "../contracts/content";
 import { DraftStore } from "./draft-storage";
 import type { DraftUpdate } from "./live-draft";
+import { useViewedRevision } from "./viewed-revision";
 
 export { DeliverableResult } from "./tool-result";
 
@@ -56,77 +60,50 @@ function Workspace({ context, locale }: PluginComponentProps) {
   const bodyViewport = useRef<HTMLDivElement>(null);
   const archiveSearchField = useRef<HTMLInputElement>(null);
   const archiveOrigin = useRef<{
-    documentId: string;
     element: HTMLElement;
     scrollTop: number;
   }>(null);
-  const historyEntry = useRef<HTMLElement>(null);
-  // The pending page may lack enough scroll range to reveal the reader fully.
-  const openingFocus = useRef<HTMLElement | null>(null);
+  const readerEntry = useRef<HTMLElement>(null);
+  const selection = state.selection;
+  const reading = selection !== undefined;
+  const readingId = selection?.id;
+  const previousDocument = useRef<string | undefined>(undefined);
   const openForReading: OpenForReading = (value, origin) => {
-    openingFocus.current = null;
     if (state.signal.aborted) return;
-    const ownedFocus = origin.ownerDocument.activeElement === origin;
-    const settled =
-      state.selection?.id === value.id &&
-      state.selection.revision === value.revision &&
-      state.read &&
-      !state.read.loading;
     state.open(value);
-    if (!ownedFocus) return;
-    const entry = historyEntry.current;
-    openingFocus.current = settled ? null : (entry ?? origin);
-    entry?.focus({ preventScroll: true });
-    if (settled) entry?.scrollIntoView({ block: "start", inline: "nearest" });
+    if (reading && origin.ownerDocument.activeElement === origin) {
+      readerEntry.current?.focus({ preventScroll: true });
+      readerEntry.current?.scrollIntoView({ block: "start", inline: "nearest" });
+    }
   };
   const openFromArchive: OpenForReading = (value, origin) => {
     const viewport = bodyViewport.current;
     if (viewport && !state.signal.aborted) {
       archiveOrigin.current = {
-        documentId: value.id,
         element: origin,
         scrollTop: viewport.scrollTop,
       };
     }
     openForReading(value, origin);
   };
-  const returnToArchive = () => {
-    openingFocus.current = null;
-    const viewport = bodyViewport.current;
-    const origin = archiveOrigin.current;
-    if (
-      viewport &&
-      origin &&
-      origin.documentId === state.selection?.id &&
-      viewport.contains(origin.element)
-    ) {
-      viewport.scrollTop = origin.scrollTop;
-      origin.element.focus({ preventScroll: true });
-      if (origin.element.ownerDocument.activeElement === origin.element) {
-        origin.element.scrollIntoView({ block: "nearest", inline: "nearest" });
-        return;
-      }
-    }
-    archiveSearchField.current?.focus();
-  };
   useLayoutEffect(() => {
-    const owner = openingFocus.current;
-    if (!owner) return;
-    if (state.signal.aborted || owner.ownerDocument.activeElement !== owner) {
-      openingFocus.current = null;
+    const viewport = bodyViewport.current;
+    if (!viewport || readingId === previousDocument.current) return;
+    previousDocument.current = readingId;
+    if (readingId) {
+      viewport.scrollTop = 0;
+      if (archiveOrigin.current) readerEntry.current?.focus({ preventScroll: true });
       return;
     }
-    const entry = historyEntry.current;
-    if (!entry) return;
-    if (owner !== entry) {
-      entry.focus({ preventScroll: true });
-      openingFocus.current = entry;
+    const origin = archiveOrigin.current;
+    archiveOrigin.current = null;
+    viewport.scrollTop = origin?.scrollTop ?? 0;
+    if (origin && viewport.contains(origin.element)) {
+      origin.element.focus({ preventScroll: true });
+      if (origin.element.ownerDocument.activeElement === origin.element) return;
     }
-    if (state.read && !state.read.loading) {
-      openingFocus.current = null;
-      entry.scrollIntoView({ block: "start", inline: "nearest" });
-    }
-  }, [state.selection, state.read, state.signal]);
+    archiveSearchField.current?.focus();
+  }, [readingId]);
   const catalog = useMemo(
     () => readCatalog(state.catalog?.value),
     [state.catalog?.value],
@@ -143,8 +120,10 @@ function Workspace({ context, locale }: PluginComponentProps) {
     () => inspectRevision(document),
     [document?.inspectionJSON, document?.revision.format],
   );
-  const refreshing = state.list?.loading || state.catalog?.loading;
+  const refreshing =
+    (reading ? state.read?.loading : state.list?.loading) || state.catalog?.loading;
   const catalogError = state.catalog?.error ?? catalog?.error;
+  const renderTarget = selection?.render;
   return (
     <Panel
       bodyViewportRef={bodyViewport}
@@ -152,8 +131,10 @@ function Workspace({ context, locale }: PluginComponentProps) {
       header={<PanelHeader title={t("panel.title")} />}
       controls={
         <Toolbar label={t("panel.controls")}>
-          {state.selection && (
-            <Button onClick={returnToArchive}>{t("list.back")}</Button>
+          {selection && (
+            <Button onClick={state.showArchive}>
+              {t("list.back")}
+            </Button>
           )}
           <Button
             pending={refreshing}
@@ -175,27 +156,46 @@ function Workspace({ context, locale }: PluginComponentProps) {
       )}
       <PendingCommands state={state} t={t} />
       {catalogError && <Callout kind="warning">{catalogError}</Callout>}
-      <Disclosure title={t("author.new")} keepMounted>
-        <CreateForm state={state} catalog={catalog?.formats} t={t} />
-      </Disclosure>
-      <Disclosure title={t("import.open")} keepMounted>
-        <ImportForm state={state} t={t} />
-      </Disclosure>
-      <SalesPublication state={state} document={document} locale={locale} />
-      <ArchiveList
-        state={state}
-        dateTime={dateTime}
-        onOpen={openFromArchive}
-        searchFieldRef={archiveSearchField}
-        t={t}
-      />
-      <RevisionHistory
-        state={state}
-        dateTime={dateTime}
-        t={t}
-        entry={historyEntry}
-        inspection={inspection.value}
-      />
+      <div hidden={reading} style={reading ? undefined : { display: "contents" }}>
+        <Disclosure title={t("author.new")} keepMounted>
+          <CreateForm state={state} catalog={catalog?.formats} t={t} />
+        </Disclosure>
+        <Disclosure title={t("import.open")} keepMounted>
+          <ImportForm state={state} t={t} />
+        </Disclosure>
+        <ArchiveList
+          state={state}
+          dateTime={dateTime}
+          onOpen={openFromArchive}
+          searchFieldRef={archiveSearchField}
+          t={t}
+        />
+        <Capabilities
+          catalog={catalog}
+          limits={state.catalog?.value?.limitsJSON}
+          t={t}
+        />
+      </div>
+      {reading && (
+        <PanelSection
+          ref={readerEntry}
+          tabIndex={-1}
+          title={document ? <bdi>{document.document.title}</bdi> : t("panel.title")}
+          description={document && (
+            document.revision.id === document.document.head
+              ? t(`format.${document.revision.format}`)
+              : `${t(`format.${document.revision.format}`)} · ${t("revision.historical")}`
+          )}
+          actions={document && (
+            <ViewedRevision
+              key={document.revision.id}
+              state={state}
+              document={document}
+              t={t}
+            />
+          )}
+        />
+      )}
       <ArchiveReadStatus
         read={studioDocument === document ? state.read : undefined}
         t={t}
@@ -233,9 +233,20 @@ function Workspace({ context, locale }: PluginComponentProps) {
           t={t}
         />
       )}
+      {reading && (
+        <Disclosure title={t("history.title")}>
+          <RevisionHistory
+            state={state}
+            dateTime={dateTime}
+            t={t}
+            inspection={inspection.value}
+          />
+        </Disclosure>
+      )}
+      <SalesPublication state={state} document={document} reading={reading} locale={locale} />
       {document && (
         <Inspector
-          key={document.revision.id}
+          key={JSON.stringify([document.revision.id, renderTarget?.id, renderTarget?.page])}
           state={state}
           document={document}
           inspection={inspection}
@@ -245,12 +256,42 @@ function Workspace({ context, locale }: PluginComponentProps) {
           t={t}
         />
       )}
-      <Capabilities
-        catalog={catalog}
-        limits={state.catalog?.value?.limitsJSON}
-        t={t}
-      />
     </Panel>
+  );
+}
+
+function ViewedRevision({
+  state,
+  document,
+  t,
+}: {
+  state: DeliverablesState;
+  document: DocumentRead;
+  t: ReturnType<typeof useTranslator>;
+}) {
+  const { viewed, setViewed } = useViewedRevision(
+    state.context,
+    document.revision.id,
+  );
+  const [error, setError] = useState<string>();
+  if (viewed === undefined) return null;
+  return (
+    <>
+      <Checkbox
+        label={t("viewed.done")}
+        checked={viewed}
+        onCheckedChange={(checked) => {
+          if (state.signal.aborted) return;
+          try {
+            setViewed(checked);
+            setError(undefined);
+          } catch (failure) {
+            setError(failureText(failure));
+          }
+        }}
+      />
+      {error && <Callout kind="warning">{t("viewed.failed")} {error}</Callout>}
+    </>
   );
 }
 

@@ -40,9 +40,12 @@ Inspection, rendered PDF, page images, checks and visual-review observations are
 derived evidence tied to an exact source revision and hash. A new revision has
 no inherited render or review. Structural validity, formula results, successful
 rendering and visual review are distinct observations. None establishes that
-the author's statements are true. The component owns selection and unsubmitted
-drafts only. File saving belongs to the host and does not advance a document's
-review or delivery state.
+the author's statements are true. A result opens its exact retained revision in
+the reader. The document list keeps its filter and position for the return.
+The component keeps an explicit viewed marker per revision in the graphical
+client's profile. Result cards show that marker alongside the format.
+File saving belongs to the host and does not advance a document's review or
+delivery state.
 
 A document records the Project it was created or imported in: the calling Run's
 captured Project for a model Tool, the active Session's Project for the workspace

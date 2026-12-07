@@ -8,7 +8,6 @@ import {
   FormActions,
   FormField,
   Metadata,
-  PanelSection,
   RecordBody,
   RecordGroup,
   RecordSummary,
@@ -308,13 +307,9 @@ export function Inspector({
     inspection.value?.items.filter((item) => item.kind === "sheet") ?? [];
   const sheetPart = csvSheet ?? sheets[0]?.id;
   return (
-    <PanelSection
-      title={document.document.title}
-      description={t(current ? "revision.current" : "revision.historical")}
-    >
+    <Disclosure title={t("revision.tools")} defaultOpen={render !== undefined} keepMounted>
       <Facts
         values={[
-          [t("author.format"), t(`format.${document.revision.format}`)],
           [
             t("revision.created"),
             formatTimestamp(document.revision.createdAt, dateTime),
@@ -410,7 +405,6 @@ export function Inspector({
         </>
       )}
       <EvidencePanel
-        key={render ? `${render.id}/${render.page}` : "renders"}
         state={state}
         document={document}
         target={render}
@@ -426,6 +420,6 @@ export function Inspector({
         setRemoval={setRemoval}
         t={t}
       />
-    </PanelSection>
+    </Disclosure>
   );
 }

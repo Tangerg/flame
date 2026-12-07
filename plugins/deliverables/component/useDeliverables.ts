@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useSyncExternalStore,
@@ -132,7 +133,7 @@ export function useDeliverables(context: ComponentContext) {
   );
 
   useEffect(() => () => owner.abort(), [owner]);
-  useEffect(
+  useLayoutEffect(
     () =>
       context.views?.subscribeTarget((value) => void navigation.openLink(value)),
     [context.views, navigation],
@@ -242,6 +243,7 @@ export function useDeliverables(context: ComponentContext) {
     selection,
     linkError,
     open: navigation.open,
+    showArchive: navigation.showArchive,
     selectRevision,
     refresh,
     page: (kind: "list" | "history", direction: PageDirection) =>

@@ -63,6 +63,12 @@ export class DocumentNavigation {
       this.#select();
   };
 
+  showArchive = () => {
+    if (this.signal.aborted) return;
+    this.#retireLink();
+    this.#select();
+  };
+
   async openLink(value: string) {
     if (this.signal.aborted) return;
     this.#retireLink();

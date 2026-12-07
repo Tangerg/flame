@@ -17,6 +17,7 @@ import { catalogs } from "./catalogs";
 import type { MethodOutputs } from "./methods.generated";
 import { bindDeliverableOperations } from "./operations";
 import { DELIVERABLES_VIEW, encodeTarget } from "./targets";
+import { useViewedRevision } from "./viewed-revision";
 
 // The model's text result for a command that produced a revision: the
 // revision summary the backend's model projection writes.
@@ -88,6 +89,7 @@ export function DeliverableResult({ context, locale }: PluginComponentProps) {
     return () => attempt.abort();
   }, [canRead, context, current, produced, setDescription, visible]);
   const document = current?.value;
+  const { viewed } = useViewedRevision(context, document ? produced.id : undefined);
   const format = t(`format.${produced.format}`);
   const views = context.views;
   return (
@@ -96,7 +98,9 @@ export function DeliverableResult({ context, locale }: PluginComponentProps) {
         title={document ? <bdi>{document.title}</bdi> : format}
         description={
           document
-            ? format
+            ? viewed === undefined
+              ? format
+              : `${format} · ${t(viewed ? "viewed.done" : "viewed.pending")}`
             : !canRead || current
               ? t("link.descriptionUnavailable")
               : t("reading")
