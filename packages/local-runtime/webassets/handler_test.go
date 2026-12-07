@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/v2"
-	"errors"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -12,23 +11,6 @@ import (
 	"testing"
 	"testing/fstest"
 )
-
-func TestUnpublishedPathsConcealSourceRefusals(t *testing.T) {
-	files := distribution(t)
-	h, err := New(func(name string) (fs.File, error) {
-		if name == "unpublished.txt" {
-			return nil, errors.New("private source refusal")
-		}
-		return files.Open(name)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	response := request(h, http.MethodGet, "/unpublished.txt", nil)
-	if response.Code != http.StatusNotFound || strings.Contains(response.Body.String(), "private source refusal") {
-		t.Fatalf("unpublished source refusal = %d %q", response.Code, response.Body.String())
-	}
-}
 
 func distribution(t *testing.T) fstest.MapFS {
 	t.Helper()
@@ -41,13 +23,12 @@ func distribution(t *testing.T) fstest.MapFS {
 		".private":         {Data: []byte("not public")},
 	}
 	p := policy{
-		Version:           policyVersion,
 		NoncePlaceholder:  "RESPONSE_NONCE",
 		DocumentPolicy:    "script-src 'nonce-RESPONSE_NONCE' 'strict-dynamic'; frame-src 'self' https://www.youtube-nocookie.com; frame-ancestors 'none'",
 		EmbeddedPolicy:    "script-src 'nonce-RESPONSE_NONCE' 'strict-dynamic'; frame-ancestors 'self'",
 		ReferrerPolicy:    "strict-origin-when-cross-origin",
 		PermissionsPolicy: "camera=(), microphone=()",
-		Files:             make(map[string]artifact),
+		Artifacts:         make(map[string]artifact),
 	}
 	for name, file := range files {
 		if !publicPath(name) {
@@ -61,11 +42,11 @@ func distribution(t *testing.T) fstest.MapFS {
 		case "preview.html":
 			identity.Document = "same-origin"
 		}
-		p.Files[name] = identity
+		p.Artifacts[name] = identity
 	}
-	app := p.Files["assets/app.js"]
+	app := p.Artifacts["assets/app.js"]
 	app.Fingerprint = "bundler"
-	p.Files["assets/app.js"] = app
+	p.Artifacts["assets/app.js"] = app
 	data, err := json.Marshal(p)
 	if err != nil {
 		t.Fatal(err)
@@ -122,7 +103,10 @@ func TestDocumentPairsFreshNonceWithUnconditionalBody(t *testing.T) {
 func TestDistributionRequiresCurrentCompletePolicyAndOriginalDocumentBytes(t *testing.T) {
 	for _, change := range []func(fstest.MapFS){
 		func(files fstest.MapFS) { delete(files, policyFile) },
-		func(files fstest.MapFS) { files[policyFile].Data = []byte(`{"version":0}`) },
+		func(files fstest.MapFS) {
+			previous := strings.Replace(string(files[policyFile].Data), `"artifacts":`, `"version":2,"files":`, 1)
+			files[policyFile].Data = []byte(previous)
+		},
 		func(files fstest.MapFS) { files["index.html"].Data = []byte("replacement document") },
 	} {
 		files := distribution(t)

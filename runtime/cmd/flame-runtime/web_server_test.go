@@ -28,6 +28,8 @@ func TestWebApplicationKeepsProtocolAuthenticationAndAssetConfinement(t *testing
 		"index.html":    `<!doctype html><title>flame browser</title><script nonce="TEST_NONCE" src="/assets/app.js"></script>`,
 		"preview.html":  "<!doctype html><p>same-origin preview</p>",
 		"assets/app.js": "export const application = 'flame'",
+		"assets/old.js": "must not be published",
+		"appearance.js": `globalThis.appearance = "light"`,
 		".private":      "must not be published",
 	} {
 		if err := os.WriteFile(filepath.Join(directory, name), []byte(content), 0o600); err != nil {
@@ -35,7 +37,7 @@ func TestWebApplicationKeepsProtocolAuthenticationAndAssetConfinement(t *testing
 		}
 	}
 	identities := map[string]any{}
-	for _, name := range []string{"index.html", "preview.html", "assets/app.js"} {
+	for _, name := range []string{"index.html", "preview.html", "assets/app.js", "appearance.js"} {
 		data, err := os.ReadFile(filepath.Join(directory, name))
 		if err != nil {
 			t.Fatal(err)
@@ -51,13 +53,12 @@ func TestWebApplicationKeepsProtocolAuthenticationAndAssetConfinement(t *testing
 		identities[name] = identity
 	}
 	policy, err := json.Marshal(map[string]any{
-		"version":           2,
 		"noncePlaceholder":  "TEST_NONCE",
 		"documentPolicy":    "script-src 'nonce-TEST_NONCE' 'strict-dynamic'; frame-ancestors 'none'",
 		"embeddedPolicy":    "script-src 'nonce-TEST_NONCE' 'strict-dynamic'; frame-ancestors 'self'",
 		"referrerPolicy":    "strict-origin-when-cross-origin",
 		"permissionsPolicy": "camera=(), microphone=()",
-		"files":             identities,
+		"artifacts":         identities,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +111,9 @@ func TestWebApplicationKeepsProtocolAuthenticationAndAssetConfinement(t *testing
 		{http.MethodGet, "/session/ses_browser", "text/html", "", http.StatusOK, "flame browser"},
 		{http.MethodGet, "/assets/app.js", "*/*", "", http.StatusOK, "export const"},
 		{http.MethodHead, "/assets/app.js", "*/*", "", http.StatusOK, ""},
+		{http.MethodGet, "/appearance.js", "*/*", "", http.StatusOK, "globalThis.appearance"},
 		{http.MethodGet, "/assets/missing.js", "text/html", "", http.StatusNotFound, ""},
+		{http.MethodGet, "/assets/old.js", "*/*", "", http.StatusNotFound, ""},
 		{http.MethodGet, "/assets", "text/html", "", http.StatusNotFound, ""},
 		{http.MethodGet, "/.private", "*/*", "", http.StatusNotFound, ""},
 		{http.MethodGet, "/.vite/flame-web-policy.json", "*/*", "", http.StatusNotFound, ""},

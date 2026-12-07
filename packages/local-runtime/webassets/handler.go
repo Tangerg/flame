@@ -30,24 +30,22 @@ func New(open func(string) (fs.File, error)) (*Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := h.verifyRequiredDocuments(); err != nil {
+	if err := h.verifyEntryDocument(); err != nil {
 		return nil, err
 	}
 	return h, nil
 }
 
-func (h *Handler) verifyRequiredDocuments() error {
-	for _, name := range []string{entryDocument} {
-		data, _, err := h.read(name)
-		if err != nil {
-			return fmt.Errorf("webassets: read required document: %w", err)
-		}
-		if !h.policy.Files[name].matches(data) {
-			return errors.New("webassets: required document differs from its artifact policy")
-		}
-		if name == entryDocument && !bytes.Contains(data, []byte(h.policy.NoncePlaceholder)) {
-			return errors.New("webassets: document has no response nonce placeholder")
-		}
+func (h *Handler) verifyEntryDocument() error {
+	data, _, err := h.read(entryDocument)
+	if err != nil {
+		return fmt.Errorf("webassets: read required document: %w", err)
+	}
+	if !h.policy.Artifacts[entryDocument].matches(data) {
+		return errors.New("webassets: required document differs from its artifact policy")
+	}
+	if !bytes.Contains(data, []byte(h.policy.NoncePlaceholder)) {
+		return errors.New("webassets: document has no response nonce placeholder")
 	}
 	return nil
 }
@@ -99,30 +97,29 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	name, data, info, err := h.readRequested(name, r.Header.Get(headerAccept))
-	identity, known := h.policy.Files[name]
+	name, identity, published := h.requestedArtifact(name, r.Header.Get(headerAccept))
+	if !published {
+		http.NotFound(w, r)
+		return
+	}
+	data, info, err := h.read(name)
 	if err != nil {
-		// Unpublished lookups must not reveal a refused source's existence.
-		if errors.Is(err, fs.ErrNotExist) || !known {
+		if errors.Is(err, fs.ErrNotExist) {
 			http.NotFound(w, r)
 		} else {
 			http.Error(w, "web artifact unavailable", http.StatusServiceUnavailable)
 		}
 		return
 	}
-	if known && !identity.matches(data) {
+	if !identity.matches(data) {
 		http.Error(w, "web artifact integrity check failed", http.StatusServiceUnavailable)
 		return
 	}
-	if isDocument(name) {
-		if !known {
-			http.NotFound(w, r)
-			return
-		}
+	if identity.Document != "" {
 		h.serveDocument(w, r, identity.Document, data)
 		return
 	}
-	setAssetHeaders(w.Header(), name, identity, known)
+	setAssetHeaders(w.Header(), name, identity)
 	http.ServeContent(w, r, name, info.ModTime(), bytes.NewReader(data))
 }
 
@@ -137,18 +134,23 @@ const (
 	cacheImmutable  = "public, max-age=31536000, immutable"
 )
 
-func (h *Handler) readRequested(name, accept string) (string, []byte, fs.FileInfo, error) {
-	data, info, err := h.read(name)
-	if errors.Is(err, fs.ErrNotExist) && path.Ext(name) == "" && strings.Contains(accept, "text/html") {
-		name = entryDocument
-		data, info, err = h.read(name)
+func (h *Handler) requestedArtifact(name, accept string) (string, artifact, bool) {
+	identity, published := h.policy.Artifacts[name]
+	if published || path.Ext(name) != "" || !strings.Contains(accept, "text/html") {
+		return name, identity, published
 	}
-	return name, data, info, err
+	prefix := name + "/"
+	for publishedName := range h.policy.Artifacts {
+		if strings.HasPrefix(publishedName, prefix) {
+			return name, artifact{}, false
+		}
+	}
+	return entryDocument, h.policy.Artifacts[entryDocument], true
 }
 
-func setAssetHeaders(header http.Header, name string, identity artifact, known bool) {
+func setAssetHeaders(header http.Header, name string, identity artifact) {
 	header.Set(headerCacheControl, cacheRevalidate)
-	if known && identity.Fingerprint != "" {
+	if identity.Fingerprint != "" {
 		header.Set(headerCacheControl, cacheImmutable)
 		header.Set(headerETag, `"`+identity.SHA256+`"`)
 	}

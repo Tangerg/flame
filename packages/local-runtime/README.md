@@ -15,9 +15,9 @@ Use `disttest.TempDirectory(t)` for a disposable Runtime home or runner director
 It keeps Unix socket paths short and removes read-only plugin contents at cleanup.
 
 `webassets` owns delivery of a built Web distribution for Runtime HTTP and the
-native embedded filesystem. It requires the current build policy, verifies the
-exact served bytes before granting immutable caching, and projects the same
-per-response nonce and main-document embedding rules in both hosts. Its opener
+native embedded filesystem. The build policy names every public artifact and
+binds it to the served bytes. Only published, verified assets can earn immutable
+caching. Both hosts use the same per-response nonce and main-document embedding rules. Its opener
 does not grant filesystem authority: Runtime retains `os.OpenInRoot` confinement;
 Desktop supplies its embedded subtree. Private manifest paths are never served.
 HTML is `no-store` with a fresh 200 response, so revalidation cannot pair a new

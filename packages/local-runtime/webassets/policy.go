@@ -12,7 +12,6 @@ import (
 
 const (
 	policyFile        = ".vite/flame-web-policy.json"
-	policyVersion     = 2
 	entryDocument     = "index.html"
 	documentExtension = ".html"
 )
@@ -71,13 +70,12 @@ func (a artifact) matches(data []byte) bool {
 }
 
 type policy struct {
-	Version           int                 `json:"version"`
 	NoncePlaceholder  string              `json:"noncePlaceholder"`
 	DocumentPolicy    string              `json:"documentPolicy"`
 	EmbeddedPolicy    string              `json:"embeddedPolicy"`
 	ReferrerPolicy    string              `json:"referrerPolicy"`
 	PermissionsPolicy string              `json:"permissionsPolicy"`
-	Files             map[string]artifact `json:"files"`
+	Artifacts         map[string]artifact `json:"artifacts"`
 }
 
 func parsePolicy(data []byte) (policy, error) {
@@ -92,7 +90,7 @@ func parsePolicy(data []byte) (policy, error) {
 }
 
 func (p policy) validate() error {
-	if p.Version != policyVersion || p.NoncePlaceholder == "" || strings.ContainsAny(p.NoncePlaceholder, "\r\n'\"<>&") {
+	if p.NoncePlaceholder == "" || strings.ContainsAny(p.NoncePlaceholder, "\r\n'\"<>&") {
 		return errors.New("webassets: invalid artifact policy")
 	}
 	for _, csp := range []string{p.DocumentPolicy, p.EmbeddedPolicy} {
@@ -105,12 +103,12 @@ func (p policy) validate() error {
 			return errors.New("webassets: invalid response header policy")
 		}
 	}
-	for name, file := range p.Files {
+	for name, file := range p.Artifacts {
 		if err := file.validate(name); err != nil {
 			return err
 		}
 	}
-	if p.Files[entryDocument].Document != mainDocument {
+	if p.Artifacts[entryDocument].Document != mainDocument {
 		return errors.New("webassets: missing required document identity")
 	}
 	return nil

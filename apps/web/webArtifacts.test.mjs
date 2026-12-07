@@ -106,13 +106,13 @@ test("the built document and import-map tags use the response nonce placeholder"
     policy,
     html,
     "first-response",
-    policy.files["index.html"].document,
+    policy.artifacts["index.html"].document,
   );
   const second = documentResponse(
     policy,
     html,
     "second-response",
-    policy.files["index.html"].document,
+    policy.artifacts["index.html"].document,
   );
   assert(!first.body.includes(NONCE_PLACEHOLDER));
   assert(first.body.includes('nonce="first-response"'));
@@ -128,7 +128,7 @@ test("the built document and import-map tags use the response nonce placeholder"
   assert.match(policy.permissionsPolicy, /camera=\(\)/);
   assert.notEqual(first.body, second.body);
   for (const role of ["component", "fixture"]) {
-    const kind = policy.files[`${role}.html`].document;
+    const kind = policy.artifacts[`${role}.html`].document;
     assert.equal(kind, "same-origin");
     const embedded = documentResponse(
       policy,
@@ -146,9 +146,10 @@ test("the built document and import-map tags use the response nonce placeholder"
 
 test("fingerprints come from emitted asset bytes or actual bundler hash placeholders", async (t) => {
   const { files, policy } = await fixture(t);
-  assert.equal(policy.version, 2);
-  assert.equal(policy.files["appearance.js"], undefined);
-  for (const [name, identity] of Object.entries(policy.files)) {
+  assert.deepEqual(policy.artifacts["appearance.js"], {
+    sha256: hash("document.documentElement.dataset.theme='light'"),
+  });
+  for (const [name, identity] of Object.entries(policy.artifacts)) {
     const file = files[name];
     const bytes = file.type === "chunk" ? file.code : file.source;
     assert.equal(identity.sha256, hash(bytes));
@@ -161,8 +162,8 @@ test("fingerprints come from emitted asset bytes or actual bundler hash placehol
       assert.notEqual(file.preliminaryFileName, file.fileName);
     }
   }
-  assert(Object.values(policy.files).some((file) => file.fingerprint === "bundler"));
-  assert(Object.values(policy.files).some((file) => file.fingerprint === "sha256"));
+  assert(Object.values(policy.artifacts).some((file) => file.fingerprint === "bundler"));
+  assert(Object.values(policy.artifacts).some((file) => file.fingerprint === "sha256"));
   const image = Object.values(files).find(
     (file) => file.type === "asset" && file.names.includes("proof.svg"),
   );
@@ -252,7 +253,7 @@ test("shared multi-entry CSS is addressed from the final emitted bytes", async (
   for (const file of Object.values(files)) {
     if (file.type !== "asset" || !file.fileName.endsWith(".css")) continue;
     assert.equal(file.fileName, `assets/${hash(file.source)}.css`);
-    assert.equal(policy.files[file.fileName].sha256, hash(file.source));
-    assert.equal(policy.files[file.fileName].fingerprint, "sha256");
+    assert.equal(policy.artifacts[file.fileName].sha256, hash(file.source));
+    assert.equal(policy.artifacts[file.fileName].fingerprint, "sha256");
   }
 });

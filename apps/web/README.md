@@ -44,8 +44,9 @@ identity, appearance, native packaging values, and localized startup copy.
 Edit their owners and run `make generate`.
 
 [The Web policy](webPolicy.mjs) defines document security headers.
-[The artifact build](webArtifacts.vite.mjs) records the policy with the
-final digests. Runtime and Wails serve that distribution through
+[The artifact build](webArtifacts.vite.mjs) records the policy with a complete
+inventory of the published files and their final digests. Runtime and Wails
+serve that distribution through
 [`local-runtime/webassets`](../../packages/local-runtime/webassets).
 Each main HTML response pairs a fresh script nonce with its CSP, prevents
 embedding, and uses `no-store`. Immutable assets require a build-owned
