@@ -14,9 +14,12 @@ other checkouts.
 3. Exercise the ordinary product entry against isolated Runtime data when the
    change touches startup, installation, persistence, or command delivery.
    Rebuild affected shared packages and installed component resources first.
+   Quit the verification app and stop its disposable Runtime and workers
+   once the check finishes. Remove its temporary bundle, Runtime profile,
+   and app caches.
 4. Run the relevant module checks. Record the repro, decision, and verification
    in the commit. Update the owning documentation when a lasting rule changes.
-   Keep transient captures in task-local storage.
+   Keep only captures needed to support the change in task-local storage.
 
 Review edges and elevation against the [shared boundary roles](DESIGN.md#boundary-roles).
 Compare the computed tokens and painted result across hover, selection, focus,
