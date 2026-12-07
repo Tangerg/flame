@@ -31,6 +31,7 @@ import {
 } from "@/features/chat/message-actions/public/messageActions";
 import { DraftContent } from "@/features/composer/domain/draft";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
+import { sessionSearchCatalog } from "../../../../../plugins/session-search/component/catalog";
 import { createSessionImport } from "../../../../../plugins/trajectory/component/importSession";
 import { queryClient } from "@/lib/queryClient";
 import {
@@ -89,6 +90,8 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       await collectRunEvents(originalOpeningEvents(started));
       const { artifact } = await client.sessions.export(id, "json");
       if (!artifact) throw new Error("missing completed Session artifact");
+      // Import into an empty slot so Runtime retains the source update instant.
+      await client.sessions.delete(id);
       await client.sessions.import({
         ...artifact,
         session: { ...artifact.session, favorite, createdAt, updatedAt },
@@ -98,6 +101,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     };
     const pinned = await create(true, origin + "Z", older);
     const recent = await create(false, later, later);
+    expect([pinned.updatedAt, recent.updatedAt]).toEqual([older, later]);
+    const catalog = sessionSearchCatalog([pinned, recent], "Untitled");
+    expect(catalog.matches("").map(({ id }) => id)).toEqual([recent.id, pinned.id]);
     expect(recent.lastRootOutcome?.finishedAt).toBe(older);
     const summaries = (await readRuntimeSessionSummaries(client, undefined)).filter(({ id }) => ids.includes(id));
     expect(summaries.find(({ id }) => id === recent.id)?.lastRootOutcome).toBeUndefined();

@@ -1,7 +1,10 @@
+import { mkdtemp } from "node:fs/promises";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { QueryObserver } from "@tanstack/react-query";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
-import { type FlameClient } from "@flame/runtime-client";
+import { asSessionId, type FlameClient } from "@flame/runtime-client";
 import { parseJSON, stringifyJSON } from "@frame/sdk/json";
 import {
   CAPABILITY_JSON,
@@ -16,9 +19,55 @@ import { PROJECTS_KEY, type ProjectSummary } from "@/features/projects/applicati
 import { queryClient } from "@/lib/queryClient";
 import { useRuntimeFixture } from "./fixture";
 import { within } from "./observation";
+import { openWebSession } from "./webSessionFixture";
 
 describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
   const fixture = useRuntimeFixture("projects");
+
+  it("creates a Project Session in the most recently active available workspace", async () => {
+    const project = await fixture.client.projects.create({ name: "Workspace activity precision" });
+    const first = await fixture.client.sessions.create({
+      projectId: project.id, workspace: { path: fixture.root },
+    });
+    const laterPath = await mkdtemp(join(fixture.root, "recent-"));
+    const later = await fixture.client.sessions.create({
+      projectId: project.id, workspace: { path: laterPath },
+    });
+
+    // Seed adjacent nanoseconds while the store is closed. Project edits normally advance the clock.
+    await fixture.stopRuntimeProcess();
+    try {
+      const database = new DatabaseSync(join(fixture.runtimeStore, "flame-frame.db"));
+      try {
+        const update = database.prepare(
+          "UPDATE sessions SET created_at = ?, updated_at = ?, favorite = ? WHERE id = ?",
+        );
+        const second = BigInt(Date.parse("2026-01-02T03:04:05Z")) * 1_000_000n;
+        update.run(second, second + 100_000_000n, 1, first.id);
+        update.run(second, second + 100_000_001n, 0, later.id);
+      } finally {
+        database.close();
+      }
+    } finally {
+      await fixture.startRuntimeProcess();
+    }
+    const listed = await fixture.client.sessions.list({ projectId: project.id });
+    expect(listed.data.map(({ id, updatedAt }) => [id, updatedAt])).toEqual([
+      [first.id, "2026-01-02T03:04:05.1Z"],
+      [later.id, "2026-01-02T03:04:05.100000001Z"],
+    ]);
+    const web = openWebSession(fixture.client, fixture.baseUrl, "");
+    try {
+      const created = await web.agent.access.createSession({ projectId: project.id });
+      expect(created.kind).toBe("selected");
+      if (created.kind === "selected") {
+        const session = await fixture.client.sessions.get(asSessionId(created.sessionId));
+        expect(session.workspace.ref.path).toBe(later.workspace.ref.path);
+      }
+    } finally {
+      web.dispose();
+    }
+  }, 30_000);
 
   it("keeps a newer observed Project when an earlier edit acknowledgement arrives", async () => {
     const created = await fixture.client.projects.create({

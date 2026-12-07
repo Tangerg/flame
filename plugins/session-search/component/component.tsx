@@ -17,7 +17,7 @@ import {
   formatRelative,
 } from "@flame/ui";
 import { color, font, fontSize, leading, space } from "@flame/ui/tokens.stylex";
-import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { sessionSearchCatalog } from "./catalog";
 import { en } from "./locales/en";
 import { de } from "./locales/de";
 import { es } from "./locales/es";
@@ -106,25 +106,10 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
   );
   const [catalog, setCatalog] = useContextState<Catalog>(context);
   const snapshot = catalog?.snapshot;
-  const { rows, repeatedNames, workspaces } = useMemo(() => {
-    const seenNames = new Set<string>();
-    const repeatedNames = new Set<string>();
-    const rows = (snapshot?.sessions ?? []).map((session) => {
-      const title = session.title.trim() ? session.title : t("untitled");
-      const path = session.workspace.ref.path;
-      const nameKey = JSON.stringify([path, title]);
-      if (seenNames.has(nameKey)) repeatedNames.add(nameKey);
-      else seenNames.add(nameKey);
-      return {
-        id: session.id,
-        title,
-        path,
-        nameKey,
-        time: session.updatedAt || session.createdAt,
-      };
-    });
-    return { rows, repeatedNames, workspaces: workspaceLabels(rows.map(({ path }) => path)) };
-  }, [snapshot?.sessions, t]);
+  const { matches, repeatedNames, workspaces } = useMemo(
+    () => sessionSearchCatalog(snapshot?.sessions ?? [], t("untitled")),
+    [snapshot?.sessions, t],
+  );
   const problem = openFailure
     ? { message: t("unavailable"), detail: openFailure.detail }
     : catalog?.failure
@@ -252,31 +237,8 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
           ? undefined
           : (problemView ?? <p role="status">{t("loading")}</p>)
       }
-      options={(query) => {
-        const terms = query
-          .trim()
-          .toLowerCase()
-          .split(/\s+/u)
-          .map((term) => ({ title: term, path: term.replaceAll("\\", "/") }));
-        const matches = rows
-          .flatMap((row) => {
-            const title = row.title.toLowerCase();
-            const path = row.path.replaceAll("\\", "/").toLowerCase();
-            const titleMatch = terms.every((term) => title.includes(term.title));
-            if (
-              !titleMatch &&
-              !terms.every((term) => title.includes(term.title) || path.includes(term.path))
-            )
-              return [];
-            return [{ ...row, titleMatch }];
-          })
-          .sort(
-            (first, next) =>
-              Number(next.titleMatch) - Number(first.titleMatch) ||
-              next.time.localeCompare(first.time),
-          )
-          .slice(0, 20);
-        return matches.map(({ id, title, path, nameKey, time }) => {
+      options={(query) =>
+        matches(query).map(({ id, title, path, nameKey, time }) => {
           const day = formatDay(locale, time);
           const clock = formatClock(locale, time, "second");
           const exactTime = `${day} ${clock}`.trim();
@@ -314,8 +276,8 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
               </span>
             ),
           };
-        });
-      }}
+        })
+      }
     />
   );
 }

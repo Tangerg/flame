@@ -1,4 +1,4 @@
-import { compareRuntimeInstants } from "@/lib/runtimeTime";
+import { compareRuntimeInstants } from "@flame/runtime-client";
 import {
   type AgentSessionChildFailure,
   type AgentSessionRootOutcome,

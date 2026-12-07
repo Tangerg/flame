@@ -1,5 +1,10 @@
-import { compareRuntimeInstants } from "@/lib/runtimeTime";
-import { asSessionId, isErrorType, type FlameClient, type Session } from "@flame/runtime-client";
+import {
+  asSessionId,
+  compareRuntimeInstants,
+  isErrorType,
+  type FlameClient,
+  type Session,
+} from "@flame/runtime-client";
 import { type ListSessionsRequest } from "@flame/runtime-client/wire";
 import { type AgentSessionSummary } from "@/features/agent/application/session/sessionQueries";
 
@@ -30,7 +35,7 @@ export function toAgentSessionSummary(session: Session): AgentSessionSummary {
   const outcome = session.lastRootOutcome;
   // A fork can inherit a finished Run from before this Session was created.
   const belongsToSession = ({ finishedAt }: { finishedAt: string }) =>
-    !session.createdAt || compareRuntimeInstants(finishedAt, session.createdAt) >= 0;
+    compareRuntimeInstants(finishedAt, session.createdAt) >= 0;
   const childFailures = session.childFailures?.filter(belongsToSession);
   return {
     id: session.id,
@@ -48,6 +53,6 @@ export function toAgentSessionSummary(session: Session): AgentSessionSummary {
     },
     ...(session.projectId ? { projectId: session.projectId } : {}),
     ...(session.favorite !== undefined ? { favorite: session.favorite } : {}),
-    time: session.updatedAt || session.createdAt,
+    time: session.updatedAt,
   };
 }

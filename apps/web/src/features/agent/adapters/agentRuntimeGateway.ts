@@ -1,15 +1,17 @@
 import type { ApprovalRuleDecision } from "@/foundation/protocolValues.generated";
-import { type FlameClient } from "@flame/runtime-client";
 import {
   asRunId,
   asSegmentId,
   asSessionId,
+  compareRuntimeInstants,
   createMutationSettler,
-  type MutationSettler,
   isErrorType,
+  mutationSettlementIsUnknown,
   RpcError,
+  type FlameClient,
+  type MutationSettler,
+  type Session,
 } from "@flame/runtime-client";
-import { mutationSettlementIsUnknown } from "@flame/runtime-client";
 import {
   type AgentRuntimeGateway,
   type AgentSessionCreation,
@@ -28,7 +30,6 @@ import {
 } from "@/features/agent/adapters/runtimeSessionMaterial";
 import { type AgentCommands } from "@/features/agent/application/agentCommandOwner";
 import {
-  readRuntimeSessionSummaries,
   readRuntimeSessionSummary,
   toAgentSessionSummary,
 } from "@/features/agent/adapters/runtimeSessionSummary";
@@ -85,12 +86,16 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
   }
 
   async loadProjectWorkspace(projectId: string) {
-    const sessions = await readRuntimeSessionSummaries(this.runtimeClient(), undefined, {
-      projectId,
-    });
-    return sessions
-      .filter((session) => session.workspace.availability === "available")
-      .sort((left, right) => right.time.localeCompare(left.time))[0]?.workspace.path;
+    let latest: Session | undefined;
+    for await (const session of this.runtimeClient().sessions.list({ projectId })) {
+      if (
+        session.workspace.availability === "available" &&
+        (!latest || compareRuntimeInstants(session.updatedAt, latest.updatedAt) > 0)
+      ) {
+        latest = session;
+      }
+    }
+    return latest?.workspace.ref.path;
   }
 
   async deleteSession(sessionId: string) {

@@ -1,3 +1,4 @@
+export { compareRuntimeInstants } from "./instant";
 export { readConfiguredModelCatalog, type ModelCatalog } from "./modelCatalog";
 export {
   isErrorType,

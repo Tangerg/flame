@@ -7,6 +7,7 @@
       "path": "component.js",
       "imports": [
         "@flame/component-sdk",
+        "@flame/runtime-client",
         "@flame/ui",
         "@flame/ui/tokens.stylex",
         "react",
@@ -20,6 +21,7 @@
   ],
   "sharedSpecifiers": [
     "@flame/component-sdk",
+    "@flame/runtime-client",
     "@flame/ui",
     "@flame/ui/tokens.stylex",
     "react",

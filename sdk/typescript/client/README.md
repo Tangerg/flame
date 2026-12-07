@@ -5,6 +5,10 @@ mutation identity, uncertain-response reconciliation and persistent command
 journals. Runtime's registry and protocol own operation shapes and semantics;
 `make generate` emits the package's `src/generated` projection.
 
+Use `compareRuntimeInstants(left, right)` to order RFC 3339 timestamps returned by
+Runtime. It compares their UTC instants at nanosecond precision across different
+offsets and fractional widths.
+
 `readConfiguredModelCatalog` queries the providers that Runtime marks as configured.
 It returns their models and identifies each failed provider. A failure to read the
 provider list or cancellation rejects the read.
