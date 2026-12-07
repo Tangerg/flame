@@ -73,7 +73,7 @@ export const es: Record<string, string> = {
   "file.status.renamed": "Renombrado",
   "file.status.untracked": "Sin seguimiento",
   "reader.region": "Diff desplazable de {{path}}",
-  "reader.updated": "Este archivo cambió desde la última visita. La revisión continúa desde el principio.",
+  "reader.updated": "La comparación cambió. La revisión vuelve al principio.",
   "details.file": "Archivo",
   "details.emptyTree":
     "Aún no hay commits. Los cambios se comparan con un árbol vacío.",

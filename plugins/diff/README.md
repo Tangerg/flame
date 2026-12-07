@@ -8,14 +8,16 @@ process, private application import, HTML carrier or own callable contribution.
 Comparison mode, file selection, layout and filters are presentation state retained
 for the captured Session and directory during the admitted component lifetime.
 A new explicit file focus starts from the working-tree comparison. Returning to
-a Session reads Git again before restoring the position. The reader uses the
-accepted baseline and file versions to restore the old offset or indicate that
-the file changed. When the selected file is no longer in the comparison, the
-overview reports its absence. Switching comparison
-cancels the prior read. Failed reads retain the accepted snapshot and label its
-actual comparison. Renames, binary evidence and partial reads retain their canonical
-meaning. File rows and the reader heading render the canonical Runtime file status
-through the package catalogs; the accepted read keeps its wire values. Host
+a Session reads Git again before restoring the position. Returning and refreshing
+both compare the accepted baseline and exact file patch. The same version keeps
+its scroll offset, including when another file changed. A changed patch returns
+the reader to the top and leaves a status while that file is open. When the
+selected file is no longer in the comparison, the overview reports its absence.
+Switching comparison cancels the prior read. Failed reads retain the accepted
+snapshot and label its actual comparison. Renames, binary evidence and partial
+reads retain their canonical meaning. File rows and the reader heading render
+the Runtime file status through the package catalogs. The accepted read keeps
+its wire values. Host
 target/focus replacement retires the render instance and joins SDK I/O.
 
 The general entry starts at a changed-file overview with aggregate text counts.
@@ -109,10 +111,11 @@ tracking collaborator and comparison query. Actual replacement, query changes
 and retirement retain their cancellation boundaries.
 Failures retain their original cause. Error and RPC detail text stays literal;
 a missing or unsupported cause uses the current display locale's fallback.
-Reading and failure messages, the reader's accepted comparison and partial-read
-notes share a compact group in the scrolling body. When a failure leaves an
-accepted result in view, the persistent toolbar exposes the full cause on demand
-beside Refresh. Dismissing the details keeps the reader's position.
+The first read and failure messages, the reader's accepted comparison and
+partial-read notes share a compact group in the scrolling body. Refreshing an
+accepted read uses the toolbar feedback without moving the file down. When a
+failure leaves an accepted result in view, the toolbar exposes the full cause
+on demand beside Refresh. Dismissing the details keeps the reader's position.
 The persistent filename and relative directory each take one line, with the
 full path available from the heading when either line is clipped. The complete
 current path and rename provenance remain selectable in the comparison details

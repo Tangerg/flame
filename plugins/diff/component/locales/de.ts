@@ -70,7 +70,7 @@ export const de: Record<string, string> = {
   "file.status.renamed": "Umbenannt",
   "file.status.untracked": "Nicht verfolgt",
   "reader.region": "Scrollbarer Diff für {{path}}",
-  "reader.updated": "Diese Datei wurde seit Ihrem letzten Besuch geändert. Die Prüfung beginnt oben.",
+  "reader.updated": "Der Diff hat sich geändert. Die Prüfung beginnt wieder oben.",
   "details.file": "Datei",
   "details.emptyTree":
     "Noch keine Commits. Änderungen werden mit einem leeren Baum verglichen.",

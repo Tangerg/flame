@@ -60,7 +60,7 @@ export const ja: Record<string, string> = {
   "file.status.renamed": "名前変更",
   "file.status.untracked": "未追跡",
   "reader.region": "{{path}} のスクロール可能な diff",
-  "reader.updated": "前回の閲覧以降にファイルが変更されたため、先頭から表示しています。",
+  "reader.updated": "差分が更新されたため、先頭を表示しています。",
   "details.file": "ファイル",
   "details.emptyTree":
     "まだコミットがありません。変更は空のツリーと比較されます。",

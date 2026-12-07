@@ -65,7 +65,7 @@ export const en: Record<string, string> = {
   "file.status.renamed": "Renamed",
   "file.status.untracked": "Untracked",
   "reader.region": "Scrollable diff for {{path}}",
-  "reader.updated": "This file changed since your last visit. Review resumes at the top.",
+  "reader.updated": "This diff changed. Review starts again at the top.",
   "details.file": "File",
   "details.emptyTree":
     "No commits yet. Changes are compared with an empty tree.",

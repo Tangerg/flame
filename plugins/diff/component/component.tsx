@@ -64,6 +64,7 @@ type Workspace = ReturnType<typeof diffWorkspace>;
 
 interface DiffPosition {
   version: string;
+  patch: string | undefined;
   filePath: string | undefined;
   top: number;
 }
@@ -161,9 +162,7 @@ function DiffPane({
       ? { view: "file", path: workspace.focusPath, returnTo: "source" }
       : { view: "files", path: null }),
   );
-  const [changedReader, setChangedReader] = useState<
-    { path: string; accepted: Read["accepted"] } | undefined
-  >();
+  const [changedReader, setChangedReader] = useState<string>();
 
   const bodyViewport = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLElement>(null);
@@ -171,8 +170,8 @@ function DiffPane({
   const heading = useRef<HTMLHeadingElement>(null);
   const refreshButton = useRef<HTMLButtonElement>(null);
   const overviewScroll = useRef(bookmark?.overviewTop ?? 0);
-  const resume = useRef(bookmark?.position);
   const position = useRef(bookmark?.position);
+  const positionedRead = useRef<Read["accepted"]>(undefined);
   const lastFocus = useRef<HTMLElement>(null);
   const pendingFocus = useRef<PendingFocus | null>(null);
   const reviewLine = useRef<(lines: DiffLineRange) => void>(null);
@@ -226,10 +225,6 @@ function DiffPane({
       : undefined;
   const overviewOutcome = hasFiles ? missingFile?.outcome : undefined;
   const filePath = file?.path;
-  const bodyScrollKey = useMemo(
-    () => (accepted ? { accepted, filePath, filter } : undefined),
-    [accepted, filePath, filter],
-  );
   const fileChanges = file ? t("file.changes", { path: file.path }) : undefined;
   const showingReader = file !== undefined;
   const patch = (showingReader ? filePatch : accepted?.clipboardPatch) ?? "";
@@ -313,10 +308,13 @@ function DiffPane({
     JSON.stringify([
       accepted.diff.baseline,
       accepted.query,
-      file
-        ? [file, readableRendering?.file.prevObjectId, readableRendering?.file.newObjectId]
-        : [filter, matching, truncated],
+      file ?? [filter, matching, truncated],
     ]);
+  const positionPatch = file && accepted?.rendered.get(file.path)?.source;
+  const bodyScrollKey = useMemo(
+    () => (positionVersion ? { positionVersion, positionPatch } : undefined),
+    [positionVersion, positionPatch],
+  );
 
   function filterFiles(next: string) {
     if (next === filter) return;
@@ -351,6 +349,7 @@ function DiffPane({
     if (workspaceQuery) setQuery(workspaceQuery);
   }
   useLayoutEffect(() => {
+    setChangedReader(undefined);
     if (filePath !== undefined && bodyViewport.current) {
       bodyViewport.current.scrollTop = 0;
     }
@@ -370,16 +369,23 @@ function DiffPane({
   );
   useLayoutEffect(() => {
     const body = bodyViewport.current;
-    // A previous viewport position applies only after a fresh read is visible.
     if (visible && body?.clientHeight && accepted && positionVersion !== undefined) {
-      const saved = resume.current;
-      resume.current = undefined;
-      if (saved?.version === positionVersion) {
-        body.scrollTop = saved.top;
-      } else if (saved && filePath !== undefined && saved.filePath === filePath) {
-        setChangedReader({ path: filePath, accepted });
+      const previous = position.current;
+      if (previous && positionedRead.current !== accepted) {
+        if (previous.version === positionVersion && previous.patch === positionPatch) {
+          body.scrollTop = previous.top;
+        } else if (filePath !== undefined && previous.filePath === filePath) {
+          body.scrollTop = 0;
+          setChangedReader(filePath);
+        }
       }
-      position.current = { version: positionVersion, filePath, top: body.scrollTop };
+      positionedRead.current = accepted;
+      position.current = {
+        version: positionVersion,
+        patch: positionPatch,
+        filePath,
+        top: body.scrollTop,
+      };
     }
     if (!sourceSignal.aborted) {
       bookmarks.set(scope, {
@@ -507,7 +513,7 @@ function DiffPane({
       <DiffReadFeedback
         t={t}
         mode={query.mode}
-        loading={read.loading}
+        loading={read.loading && !accepted}
         failure={readFailure}
         partial={hasFiles && truncated}
       />
@@ -530,14 +536,11 @@ function DiffPane({
             root={workspace.ref.path}
             timeFormat={timeFormat}
           />
-          {filePath !== undefined &&
-            changedReader?.path === filePath &&
-            changedReader.accepted === accepted && (
-              <Metadata role="status">{t("reader.updated")}</Metadata>
-            )}
-          {fileState === "changed" && (
+          {filePath !== undefined && changedReader === filePath ? (
+            <Metadata role="status">{t("reader.updated")}</Metadata>
+          ) : fileState === "changed" ? (
             <Metadata role="status">{t("review.updated")}</Metadata>
-          )}
+          ) : null}
           {hasFiles && (
             <div hidden={showingReader}>
               <DiffOverview

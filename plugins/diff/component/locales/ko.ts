@@ -61,7 +61,7 @@ export const ko: Record<string, string> = {
   "file.status.renamed": "이름 변경됨",
   "file.status.untracked": "추적되지 않음",
   "reader.region": "{{path}}의 스크롤 가능한 diff",
-  "reader.updated": "마지막으로 본 이후 파일이 변경되어 처음부터 표시합니다.",
+  "reader.updated": "변경 내용이 갱신되어 처음부터 표시합니다.",
   "details.file": "파일",
   "details.emptyTree":
     "아직 커밋이 없습니다. 변경 사항은 빈 트리와 비교됩니다.",

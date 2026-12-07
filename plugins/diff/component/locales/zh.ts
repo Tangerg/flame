@@ -59,7 +59,7 @@ export const zh: Record<string, string> = {
   "file.status.renamed": "已重命名",
   "file.status.untracked": "未跟踪",
   "reader.region": "{{path}} 的可滚动 diff",
-  "reader.updated": "此文件在离开后有更新，已从开头打开。",
+  "reader.updated": "此文件的差异已更新，已回到开头。",
   "details.file": "文件",
   "details.emptyTree": "尚无提交。更改将与空树进行比较。",
   "details.worktree": "比较已暂存、未暂存和未跟踪的内容与 HEAD，可能包含当前会话以外的改动。",
