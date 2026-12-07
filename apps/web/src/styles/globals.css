@@ -1067,7 +1067,12 @@ body:has([data-slot="notification-toast"])
   }
 }
 
-.agent-composer-glass {
+.agent-composer-surface {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-surface-card);
+}
+
+:root[data-layout="classic"] .agent-composer-surface {
   --composer-ring: color-mix(in oklab, var(--color-text) 14%, transparent);
   background: var(--app-composer-surface);
   -webkit-backdrop-filter: var(--composer-backdrop);
@@ -1077,17 +1082,24 @@ body:has([data-slot="notification-toast"])
     var(--shadow-composer-depth);
 }
 
-.agent-composer-glass:has([data-slot="composer-input"]:focus):not([data-dropping]) {
+:root[data-layout="classic"]
+  .agent-composer-surface:has([data-slot="composer-input"]:focus):not([data-dropping]) {
   --composer-ring: var(--color-control-edge);
   --composer-edge-width: 1px;
-
-  @media (forced-colors: active) {
-    outline: var(--focus-ring);
-  }
 }
 
-.agent-composer-glass[data-dropping] {
+:root[data-layout="classic"] .agent-composer-surface[data-dropping] {
   --composer-ring: var(--color-focus-ring);
+}
+
+@media (forced-colors: active) {
+  .agent-composer-surface {
+    outline: 1px solid CanvasText;
+  }
+
+  .agent-composer-surface:has([data-slot="composer-input"]:focus-visible) {
+    outline: var(--focus-ring);
+  }
 }
 
 [data-slot="mermaid-stage"] svg {

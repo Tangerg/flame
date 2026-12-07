@@ -61,7 +61,7 @@ export function AgentComposerSurface({
     <div
       {...props}
       ref={ref}
-      className={clsx("agent-composer-glass", stylex.props(styles.surface).className, className)}
+      className={clsx("agent-composer-surface", stylex.props(styles.surface).className, className)}
     >
       {children}
     </div>

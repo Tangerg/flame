@@ -208,8 +208,9 @@ those roles rather than drawing their own region boundaries.
   `--app-header-edge` under the toolbar. Region separation takes
   `border-strong`; a bar inside a region takes `border`.
   At 2x, half a pixel is one device pixel.
-- **Controls** — text fields, chips and the composer — have a real border.
-  A focused invalid field uses a thicker stroke on its error edge.
+- **Controls** use a visible edge on text fields, chips, and the Classic composer.
+  A focused invalid field uses a thicker stroke on its error edge. The Islands
+  composer uses a neutral surface and the shared contact shadow.
 - **Resource surfaces** group through fill and the shared contact shadow.
   **Floating overlays** use one optical ring with elevation, without a second
   border. Wells and row states use fill.
@@ -234,8 +235,9 @@ the on-tint ink (`--color-*-badge-text`). Titles read in natural case ("Note",
 "Warning"), and the body keeps the quote's paragraph rhythm.
 
 Forbidden: accent as a section or card fill, decorative borders, a second
-accent hue, and a bright ring or halo on input focus or click — inputs and the
-composer strengthen their border instead.
+accent hue, and a bright ring or halo on input focus or click. Bordered inputs
+strengthen their edge on focus. The Islands composer locates editing focus with
+the text caret.
 
 ### Semantic palette
 
@@ -1057,7 +1059,7 @@ tool-call success (use `success`), input focus rings, or decorative fills.
 - **Don't use weight 700+ for display.** 600 is the ceiling, Linear and Vercel both forbid this.
 - **Don't add call-site shadows.** Workbench regions stay flush. Resource groups and forms use the shared contact-shadow token; overlays use their elevation role.
 - **Don't hardcode canvas colors at call sites.** The default achromatic canvas reaches call sites only through `--color-bg`.
-- **Don't flash a bright accent ring/halo on focus or click.** Keyboard focus is one thin stroke; inputs/composer just strengthen their border. The loud glow read as cheap.
+- **Don't flash a bright accent ring or halo on focus or click.** Keyboard focus uses the control's focus cue.
 - **Don't introduce a second chromatic accent.** Flame has one accent scale + four status scales. No more.
 - **Don't use accent decoratively, or a raw step in a component.** Use the role tokens §2 names; a missing role is added to the palette, not mixed at a call site.
 - **Don't set body paragraphs in mono.** Mono is for the technical layer only.
