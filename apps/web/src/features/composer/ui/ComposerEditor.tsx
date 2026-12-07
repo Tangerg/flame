@@ -337,7 +337,7 @@ function Suggestions() {
   const cwd = resolvedWorkspaceCwd(useActiveSessionWorkspace());
   const listing = useWorkspaceListFiles(
     query !== null && kind === "file" && cwd !== undefined
-      ? { cwd, recursive: true, nameQuery: query, limit: 8 }
+      ? { cwd, nameQuery: query, limit: 8 }
       : undefined,
   );
   // Prefix slash-separated paths so backslashes inside relative names stay literal.

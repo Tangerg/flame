@@ -19,15 +19,20 @@ import (
 
 type FileBrowser struct{ Git git.Workspace }
 
-func (b FileBrowser) List(ctx context.Context, root string, options workspaceapp.FileListOptions) ([]workspaceapp.FileEntry, error) {
-	scope, err := resolveFileSelection(root, options.Path)
+func (b FileBrowser) ListCatalog(ctx context.Context, root string, plan workspaceapp.FileCatalogPlan) (_ workspaceapp.FilePage, err error) {
+	scope, err := resolveFileSelection(root, plan.Path)
 	if err != nil {
-		return nil, err
+		return workspaceapp.FilePage{}, err
 	}
 	if !scope.directory {
-		return nil, fmt.Errorf("%w: %q is not a directory", workspaceapp.ErrInvalidFileListPath, options.Path)
+		return workspaceapp.FilePage{}, fmt.Errorf("%w: %q is not a directory", workspaceapp.ErrInvalidFileListPath, plan.Path)
 	}
-	return scope.list(ctx, b.Git, options)
+	catalog, err := scope.openCatalog(ctx, b.Git, plan.Glob, plan.IncludeIgnored)
+	if err != nil {
+		return workspaceapp.FilePage{}, err
+	}
+	defer func() { err = errors.Join(err, catalog.scope.handle.Close()) }()
+	return plan.ReadPage(ctx, catalog.paths, catalog.scope.inspect)
 }
 
 func openFailure(path string, err error) error {

@@ -31,41 +31,88 @@ var backstopExclude = map[string]bool{
 	".cache": true, "coverage": true, ".turbo": true, ".svn": true, ".hg": true,
 }
 
-func (b FileBrowser) SearchFiles(ctx context.Context, root, selected, glob string) ([]workspaceapp.FileEntry, error) {
+func (b FileBrowser) SearchFiles(ctx context.Context, root, selected, glob string) (_ []workspaceapp.FileEntry, err error) {
 	scope, err := resolveFileSelection(root, selected)
 	if err != nil {
 		return nil, err
 	}
-	return scope.list(ctx, b.Git, workspaceapp.FileListOptions{Recursive: true, Glob: glob})
+	catalog, err := scope.openCatalog(ctx, b.Git, glob, false)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, catalog.scope.handle.Close()) }()
+	slices.Sort(catalog.paths)
+	entries := make([]workspaceapp.FileEntry, 0, len(catalog.paths))
+	for _, candidate := range catalog.paths {
+		if err := frame.ContextError(ctx); err != nil {
+			return nil, err
+		}
+		entry, exists, err := catalog.scope.inspect(candidate)
+		if err != nil {
+			return nil, err
+		}
+		if exists {
+			entries = append(entries, entry)
+		}
+	}
+	return entries, nil
 }
 
-func (scope fileSelection) list(ctx context.Context, backend git.Workspace, opts workspaceapp.FileListOptions) (_ []workspaceapp.FileEntry, err error) {
+type fileCatalog struct {
+	scope fileSelection
+	paths []string
+}
+
+func (scope fileSelection) openCatalog(ctx context.Context, backend git.Workspace, pattern string, includeIgnored bool) (_ fileCatalog, err error) {
 	if err := frame.ContextError(ctx); err != nil {
-		return nil, err
+		return fileCatalog{}, err
 	}
-	rootHandle, err := os.OpenRoot(scope.root)
+	glob, err := compileGlob(pattern)
 	if err != nil {
-		return nil, fmt.Errorf("open listing root %q: %w", scope.root, err)
+		return fileCatalog{}, fmt.Errorf("%w: %w", workspaceapp.ErrInvalidFileGlob, err)
+	}
+	scope.handle, err = os.OpenRoot(scope.root)
+	if err != nil {
+		return fileCatalog{}, fmt.Errorf("open listing root %q: %w", scope.root, err)
 	}
 	defer func() {
-		err = errors.Join(err, rootHandle.Close())
+		if err != nil {
+			err = errors.Join(err, scope.handle.Close())
+		}
 	}()
-	scope.handle = rootHandle
-	glob, err := compileGlob(opts.Glob)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", workspaceapp.ErrInvalidFileGlob, err)
-	}
 	if insideGitMetadata(scope.physical) {
-		return []workspaceapp.FileEntry{}, nil
+		return fileCatalog{scope: scope}, nil
 	}
-	files, tracked, err := scope.trackedFiles(ctx, backend, opts.IncludeIgnored)
+	paths, tracked, err := scope.trackedFiles(ctx, backend, includeIgnored)
 	if err != nil {
-		return nil, err
+		return fileCatalog{}, err
 	}
 	if !tracked {
-		return scope.listUntracked(ctx, opts, glob)
+		switch {
+		case !includeIgnored && scope.backstopExcluded():
+			return fileCatalog{scope: scope}, nil
+		case !scope.directory:
+			paths = []string{scope.logical}
+		default:
+			paths, err = walkFiles(ctx, scope, includeIgnored, maxListEntries)
+			if err != nil {
+				return fileCatalog{}, err
+			}
+		}
 	}
-	return scope.entries(ctx, files, opts, glob)
+	if len(glob) > 0 {
+		matches := paths[:0]
+		for _, candidate := range paths {
+			if err := frame.ContextError(ctx); err != nil {
+				return fileCatalog{}, err
+			}
+			if relative, ok := listingRelativePath(candidate, scope.logical); ok && glob.matches(relative) {
+				matches = append(matches, candidate)
+			}
+		}
+		paths = matches
+	}
+	return fileCatalog{scope: scope, paths: paths}, nil
 }
 
 func (scope fileSelection) trackedFiles(ctx context.Context, backend git.Workspace, includeIgnored bool) ([]string, bool, error) {
@@ -100,27 +147,6 @@ func (scope fileSelection) trackedFiles(ctx context.Context, backend git.Workspa
 	return files, true, nil
 }
 
-func (scope fileSelection) listUntracked(ctx context.Context, opts workspaceapp.FileListOptions, glob fileGlob) ([]workspaceapp.FileEntry, error) {
-	if !opts.IncludeIgnored && scope.backstopExcluded() {
-		return []workspaceapp.FileEntry{}, nil
-	}
-	// Walking the whole subtree first would defeat lazy loading: a home-directory
-	// workspace could hit an unreadable descendant or the safety limit before
-	// returning its immediate children.
-	if !opts.Recursive && opts.Glob == "" {
-		return levelFilesystemEntries(ctx, scope, opts.IncludeIgnored)
-	}
-	files := []string{scope.logical}
-	if scope.directory {
-		walked, err := walkFiles(ctx, scope, opts.IncludeIgnored, maxListEntries)
-		if err != nil {
-			return nil, err
-		}
-		files = walked
-	}
-	return scope.entries(ctx, files, opts, glob)
-}
-
 func (scope fileSelection) backstopExcluded() bool {
 	directory := scope.physical
 	if !scope.directory {
@@ -132,16 +158,6 @@ func (scope fileSelection) backstopExcluded() bool {
 		}
 	}
 	return false
-}
-
-func (scope fileSelection) entries(ctx context.Context, files []string, opts workspaceapp.FileListOptions, glob fileGlob) ([]workspaceapp.FileEntry, error) {
-	if len(files) > maxListEntries {
-		return nil, fmt.Errorf("%w: more than %d files", workspaceapp.ErrFileListTooLarge, maxListEntries)
-	}
-	if opts.Recursive || opts.Glob != "" {
-		return recursiveFiles(ctx, scope, files, glob)
-	}
-	return levelEntries(scope, files)
 }
 
 type fileSelection struct {
@@ -214,42 +230,31 @@ func (scope fileSelection) inspect(logical string) (workspaceapp.FileEntry, bool
 			physical = path.Join(scope.physical, relative)
 		}
 	}
-	entry, exists, err := inspectEntry(scope.handle, physical)
-	if err != nil || !exists {
-		return entry, exists, err
+	info, err := scope.handle.Lstat(filepath.FromSlash(physical))
+	if errors.Is(err, os.ErrNotExist) {
+		// git ls-files includes tracked deletions.
+		return workspaceapp.FileEntry{}, false, nil
 	}
-	entry.Path = logical
-	entry.Name = path.Base(logical)
-	return entry, true, nil
-}
-
-func levelFilesystemEntries(ctx context.Context, scope fileSelection, includeIgnored bool) ([]workspaceapp.FileEntry, error) {
-	if err := frame.ContextError(ctx); err != nil {
-		return nil, err
-	}
-	children, err := readDirectoryEntries(scope.handle, scope.physical, maxListEntries)
 	if err != nil {
-		return nil, err
+		return workspaceapp.FileEntry{}, false, fmt.Errorf("inspect %q: %w", logical, err)
 	}
-	entries := make([]workspaceapp.FileEntry, 0, len(children))
-	for _, child := range children {
-		if err := frame.ContextError(ctx); err != nil {
-			return nil, err
-		}
-		if child.Name() == git.MetadataDirectory || (child.IsDir() && !includeIgnored && backstopExclude[child.Name()]) {
-			continue
-		}
-		rel := path.Join(scope.logical, child.Name())
-		entry, exists, err := scope.inspect(rel)
-		if err != nil {
-			return nil, err
-		}
-		if exists {
-			entries = append(entries, entry)
-		}
+	var kind workspaceapp.FileEntryKind
+	switch {
+	case info.Mode()&os.ModeSymlink != 0:
+		kind = workspaceapp.FileEntrySymlink
+	case info.IsDir():
+		kind = workspaceapp.FileEntryDir
+	case info.Mode().IsRegular():
+		kind = workspaceapp.FileEntryFile
+	default:
+		return workspaceapp.FileEntry{}, false, nil
 	}
-	sortFileEntries(entries)
-	return entries, nil
+	return workspaceapp.FileEntry{
+		Path:       logical,
+		Kind:       kind,
+		SizeBytes:  info.Size(),
+		ModifiedAt: info.ModTime(),
+	}, true, nil
 }
 
 func readDirectoryEntries(root *os.Root, directory string, limit int) (_ []fs.DirEntry, err error) {
@@ -280,9 +285,6 @@ func readDirectoryEntries(root *os.Root, directory string, limit int) (_ []fs.Di
 	if len(children) > limit {
 		return nil, fmt.Errorf("%w: more than %d entries in %q", workspaceapp.ErrFileListTooLarge, limit, directory)
 	}
-	slices.SortFunc(children, func(left, right fs.DirEntry) int {
-		return strings.Compare(left.Name(), right.Name())
-	})
 	return children, nil
 }
 
@@ -327,33 +329,6 @@ func walkFiles(ctx context.Context, scope fileSelection, includeIgnored bool, ma
 	return files, nil
 }
 
-func recursiveFiles(ctx context.Context, scope fileSelection, files []string, glob fileGlob) ([]workspaceapp.FileEntry, error) {
-	out := make([]workspaceapp.FileEntry, 0, len(files))
-	for _, f := range files {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		if len(glob) > 0 {
-			candidate, ok := listingRelativePath(f, scope.logical)
-			if !ok {
-				continue
-			}
-			if !glob.matches(candidate) {
-				continue
-			}
-		}
-		entry, exists, err := scope.inspect(f)
-		if err != nil {
-			return nil, err
-		}
-		if exists {
-			out = append(out, entry)
-		}
-	}
-	sortFileEntries(out)
-	return out, nil
-}
-
 func listingRelativePath(file, sub string) (string, bool) {
 	if sub == "" {
 		return file, true
@@ -364,87 +339,11 @@ func listingRelativePath(file, sub string) (string, bool) {
 	return strings.CutPrefix(file, sub+"/")
 }
 
-func levelEntries(scope fileSelection, files []string) ([]workspaceapp.FileEntry, error) {
-	prefix := ""
-	if scope.logical != "" {
-		prefix = scope.logical + "/"
-	}
-	seenDir := map[string]bool{}
-	var children []string
-	for _, f := range files {
-		rel := f
-		if prefix != "" {
-			tail, ok := strings.CutPrefix(f, prefix)
-			if !ok {
-				continue
-			}
-			rel = tail
-		}
-		if name, _, nested := strings.Cut(rel, "/"); nested {
-			if !seenDir[name] {
-				seenDir[name] = true
-				children = append(children, path.Join(scope.logical, name))
-			}
-			continue
-		}
-		children = append(children, f)
-	}
-	entries := make([]workspaceapp.FileEntry, 0, len(children))
-	for _, child := range children {
-		entry, exists, err := scope.inspect(child)
-		if err != nil {
-			return nil, err
-		}
-		if exists {
-			entries = append(entries, entry)
-		}
-	}
-	sortFileEntries(entries)
-	return entries, nil
-}
-
-func inspectEntry(root *os.Root, rel string) (workspaceapp.FileEntry, bool, error) {
-	info, err := root.Lstat(filepath.FromSlash(rel))
-	if errors.Is(err, os.ErrNotExist) {
-		// git ls-files includes tracked deletions. They are not current workspace
-		// entries, so omit them from the filesystem view.
-		return workspaceapp.FileEntry{}, false, nil
-	}
-	if err != nil {
-		return workspaceapp.FileEntry{}, false, fmt.Errorf("inspect %q: %w", rel, err)
-	}
-
-	var kind workspaceapp.FileEntryKind
-	switch {
-	case info.Mode()&os.ModeSymlink != 0:
-		kind = workspaceapp.FileEntrySymlink
-	case info.IsDir():
-		kind = workspaceapp.FileEntryDir
-	case info.Mode().IsRegular():
-		kind = workspaceapp.FileEntryFile
-	default:
-		return workspaceapp.FileEntry{}, false, nil
-	}
-	return workspaceapp.FileEntry{
-		Path:       rel,
-		Name:       path.Base(rel),
-		Kind:       kind,
-		SizeBytes:  info.Size(),
-		ModifiedAt: info.ModTime(),
-	}, true, nil
-}
-
 func rootPath(relative string) string {
 	if relative == "" {
 		return "."
 	}
 	return relative
-}
-
-func sortFileEntries(entries []workspaceapp.FileEntry) {
-	slices.SortFunc(entries, func(a, b workspaceapp.FileEntry) int {
-		return strings.Compare(a.OrderKey(), b.OrderKey())
-	})
 }
 
 const (

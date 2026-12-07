@@ -1,13 +1,10 @@
 package workspace
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"path"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -43,34 +40,19 @@ const (
 
 type FileEntry struct {
 	Path       string
-	Name       string
 	Kind       FileEntryKind
 	SizeBytes  int64
 	ModifiedAt time.Time
-	orderKey   string
 }
 
-func (f FileEntry) OrderKey() string {
-	if f.orderKey != "" {
-		return f.orderKey
-	}
-	class := "1"
-	if f.Kind == FileEntryDir {
-		class = "0"
-	}
-	return class + ":" + f.Path
-}
-
-type FileListOptions struct {
+type FileCatalogSelection struct {
 	Path           string
 	Glob           string
-	NameQuery      *string
-	Recursive      bool
 	IncludeIgnored bool
 }
 
 type fileBrowser interface {
-	List(ctx context.Context, root string, options FileListOptions) ([]FileEntry, error)
+	ListCatalog(ctx context.Context, root string, plan FileCatalogPlan) (FilePage, error)
 	ListDirectory(ctx context.Context, root string, plan DirectoryListPlan) (DirectoryPage, error)
 	Read(ctx context.Context, root string, plan FileReadPlan) (FileReadResult, error)
 	Grep(ctx context.Context, root string, input GrepPlan) (GrepResult, error)
@@ -78,9 +60,11 @@ type fileBrowser interface {
 
 type FileListInput struct {
 	CWD string
-	FileListOptions
-	Cursor string
-	Limit  pagination.RequestedLimit
+	FileCatalogSelection
+	NameQuery *string
+	Recursive bool
+	Cursor    string
+	Limit     pagination.RequestedLimit
 }
 
 type FileListCoverage struct {
@@ -173,7 +157,6 @@ func (c GrepCoverage) Complete() bool { return c.SkippedFiles == 0 && c.Remainin
 
 const (
 	defaultFileListPageLimit = 1000
-	fileListPageNamespace    = "workspace.files"
 	directoryPageNamespace   = "workspace.directory"
 )
 
@@ -245,37 +228,15 @@ func (f *Files) List(ctx context.Context, input FileListInput) (FilePage, error)
 			return FilePage{}, err
 		}
 	}
-	if input.NameQuery != nil && len(*input.NameQuery) > maxNameQueryBytes {
-		return FilePage{}, ErrInvalidFileNameQuery
-	}
 	if !input.Recursive && input.Glob == "" && input.NameQuery == nil {
 		return f.listDirectory(ctx, root, path, input)
 	}
-	entries, err := f.files.List(ctx, root, FileListOptions{
-		Path: path, Glob: input.Glob, Recursive: input.Recursive || input.NameQuery != nil, IncludeIgnored: input.IncludeIgnored,
-	})
+	input.Path = path
+	plan, err := newFileCatalogPlan(root, input)
 	if err != nil {
 		return FilePage{}, err
 	}
-	filters := []string{
-		root,
-		path,
-		input.Glob,
-		strconv.FormatBool(input.Recursive),
-		strconv.FormatBool(input.IncludeIgnored),
-	}
-	if input.NameQuery != nil {
-		filters = append(filters, *input.NameQuery)
-		entries, err = rankedFileNames(ctx, entries, *input.NameQuery)
-		if err != nil {
-			return FilePage{}, err
-		}
-	}
-	page, next, err := pageFileEntries(entries, filters, input.Cursor, input.Limit)
-	if err != nil {
-		return FilePage{}, err
-	}
-	return FilePage{Entries: page, NextCursor: next, FileListCoverage: FileListCoverage{ScannedEntries: len(entries)}}, nil
+	return f.files.ListCatalog(ctx, root, plan)
 }
 
 func (f *Files) Read(ctx context.Context, cwd string, input FileReadInput) (FileReadResult, error) {
@@ -321,101 +282,4 @@ func (f *Files) Grep(ctx context.Context, cwd string, input GrepInput) (GrepResu
 		}
 	}
 	return f.files.Grep(ctx, root, GrepPlan{Path: input.Path, Pattern: pattern, Limit: input.Limit.Matches(), ScanAll: input.ScanAll})
-}
-
-func pageFileEntries(entries []FileEntry, filters []string, cursor string, limit pagination.RequestedLimit) ([]FileEntry, string, error) {
-	size, err := limit.Resolve(defaultFileListPageLimit)
-	if err != nil {
-		return nil, "", fmt.Errorf("%w: %w", ErrPageLimit, err)
-	}
-	slices.SortFunc(entries, func(a, b FileEntry) int { return cmp.Compare(a.OrderKey(), b.OrderKey()) })
-	anchor, err := pagination.Decode(cursor, fileListPageNamespace, filters)
-	if err != nil {
-		return nil, "", fmt.Errorf("%w: %w", ErrPageCursor, err)
-	}
-	if len(anchor) > 0 {
-		if len(anchor) != 1 {
-			return nil, "", ErrPageCursor
-		}
-		start := len(entries)
-		for index, entry := range entries {
-			if candidate := entry.OrderKey(); candidate >= anchor[0] {
-				start = index
-				if candidate == anchor[0] {
-					start++
-				}
-				break
-			}
-		}
-		entries = entries[start:]
-	}
-	end := min(size, len(entries))
-	page := slices.Clone(entries[:end])
-	if end == len(entries) {
-		return page, "", nil
-	}
-	nextCursor, err := pagination.Encode(fileListPageNamespace, filters, []string{entries[end-1].OrderKey()})
-	if err != nil {
-		return nil, "", fmt.Errorf("%w: %w", ErrPageCursor, err)
-	}
-	return page, nextCursor, nil
-}
-
-const maxNameQueryBytes = 4096
-
-func rankedFileNames(ctx context.Context, entries []FileEntry, raw string) ([]FileEntry, error) {
-	query := []rune(strings.ToLower(raw))
-	ranked := entries[:0]
-	for _, entry := range entries {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		if entry.Kind != FileEntryFile {
-			continue
-		}
-		if len(query) > 0 {
-			name := strings.ToLower(entry.Path)
-			score := subsequenceScore(query, path.Base(name))
-			group := 1
-			if score == 0 {
-				group = 2
-				score = subsequenceScore(query, name)
-			}
-			if score == 0 {
-				continue
-			}
-			if entry.Path == raw {
-				group = 0
-			}
-			const maximumRuneScore = 6
-			entry.orderKey = fmt.Sprintf("%d:%08x:%08x:%s", group, maximumRuneScore*len(query)-score, utf8.RuneCountInString(entry.Path), entry.Path)
-		}
-		ranked = append(ranked, entry)
-	}
-	return ranked, nil
-}
-
-func subsequenceScore(query []rune, name string) int {
-	var matched, score int
-	boundary, adjacent := true, false
-	for _, ch := range name {
-		if ch == query[matched] {
-			score++
-			if adjacent {
-				score += 3
-			}
-			if boundary {
-				score += 2
-			}
-			matched++
-			if matched == len(query) {
-				return score
-			}
-			adjacent = true
-		} else {
-			adjacent = false
-		}
-		boundary = strings.ContainsRune("/._-", ch)
-	}
-	return 0
 }

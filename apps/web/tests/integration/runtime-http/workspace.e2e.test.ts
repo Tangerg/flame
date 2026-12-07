@@ -1034,6 +1034,9 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       ]),
     );
     expect(listed.some((entry) => entry.path === "ignored.log")).toBe(false);
+    await expect(workspace.files.list({ nameQuery: "brv", limit: 1 })).resolves.toMatchObject({
+      data: [{ path: "nested/bravo.txt", name: "bravo.txt", type: "file" }],
+    });
     const includingIgnored = await workspace.files
       .list({ recursive: true, includeIgnored: true, limit: 1 })
       .autoPagingToArray();

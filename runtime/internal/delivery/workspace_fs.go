@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/sdk/go/pagination"
@@ -18,11 +19,13 @@ func (s *Handler) ListWorkspaceFiles(ctx context.Context, in protocol.ListFilesR
 	}
 	page, err := s.workspaceFiles.List(ctx, workspaceapp.FileListInput{
 		CWD: in.Workspace.Path,
-		FileListOptions: workspaceapp.FileListOptions{
-			Path: in.Path, Glob: in.Glob, NameQuery: in.NameQuery, Recursive: in.Recursive, IncludeIgnored: in.IncludeIgnored,
+		FileCatalogSelection: workspaceapp.FileCatalogSelection{
+			Path: in.Path, Glob: in.Glob, IncludeIgnored: in.IncludeIgnored,
 		},
-		Cursor: in.Cursor,
-		Limit:  limit,
+		NameQuery: in.NameQuery,
+		Recursive: in.Recursive,
+		Cursor:    in.Cursor,
+		Limit:     limit,
 	})
 	if err != nil {
 		return nil, wireWorkspaceError(err)
@@ -38,7 +41,7 @@ func (s *Handler) ListWorkspaceFiles(ctx context.Context, in protocol.ListFilesR
 			sizeBytes = &entry.SizeBytes
 		}
 		data = append(data, protocol.FileEntry{
-			Path: entry.Path, Name: entry.Name, Type: kind, SizeBytes: sizeBytes,
+			Path: entry.Path, Name: path.Base(entry.Path), Type: kind, SizeBytes: sizeBytes,
 			ModifiedAt: entry.ModifiedAt,
 		})
 	}

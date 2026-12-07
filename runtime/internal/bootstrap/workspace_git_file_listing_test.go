@@ -231,3 +231,62 @@ func TestWorkspaceDirectoryListingTreatsNamesAsLiteralPaths(t *testing.T) {
 		t.Fatalf("directory listing = %q; want %q", paths, want)
 	}
 }
+
+func TestWorkspaceFileCatalogContinuesAcrossDeletedMatches(t *testing.T) {
+	workspace, git := taskWorktreeTestRepository(t)
+	for _, name := range []string{
+		"needle", "needle-a", "needle-b", "needle-c", "needle-d", "where-needle/data.txt", "unrelated.txt",
+	} {
+		target := filepath.Join(workspace, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, []byte(name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git("add", "--all")
+	if err := os.Remove(filepath.Join(workspace, "needle-b")); err != nil {
+		t.Fatal(err)
+	}
+	cfg := testRuntimeConfig(t)
+	cfg.defaultWorkspacePath = workspace
+	r := poMCPOpen(t, cfg)
+	ctx := protocolLifecycleContext(t.Context())
+	request := protocol.ListFilesRequest{
+		Workspace: protocol.WorkspaceRef{Path: workspace}, Recursive: true,
+		NameQuery: new("needle"), PageQuery: protocol.PageQuery{Limit: new(2)},
+	}
+	first, err := r.api.ListWorkspaceFiles(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.NextCursor == "" || len(first.Data) != 2 || first.Data[0].Path != "needle" || first.Data[1].Path != "needle-a" {
+		t.Fatalf("first catalog page = %+v", first)
+	}
+	if first.Data[1].Name != "needle-a" || first.Data[1].SizeBytes == nil || *first.Data[1].SizeBytes != int64(len("needle-a")) {
+		t.Fatalf("catalog metadata = %+v", first.Data[1])
+	}
+	coverage := protocol.FileListCoverage{ScannedEntries: 3, ExcludedEntries: 1}
+	if first.Coverage != coverage {
+		t.Fatalf("first catalog coverage = %+v, want %+v", first.Coverage, coverage)
+	}
+	for _, name := range []string{"needle-a", "needle-d"} {
+		if err := os.Remove(filepath.Join(workspace, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	request.Recursive = false
+	request.Cursor = first.NextCursor
+	last, err := r.api.ListWorkspaceFiles(ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last.NextCursor != "" || len(last.Data) != 2 || last.Data[0].Path != "needle-c" || last.Data[1].Path != "where-needle/data.txt" || last.Coverage != coverage {
+		t.Fatalf("last catalog page = %+v", last)
+	}
+	request.NameQuery = new("unrelated")
+	if _, err := r.api.ListWorkspaceFiles(ctx, request); !errors.Is(err, protocol.ErrInvalidParams) {
+		t.Fatalf("catalog accepted a cursor for another query: %v", err)
+	}
+}
