@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { vocab } from "@flame/ui";
 import { AgentRow } from "@/ui/agent/index";
-import { DataView } from "@/ui/index";
+import { DataError } from "@/ui/atoms/data-error";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { useT } from "@/lib/i18n/index";
 import { usePendingRunInputs } from "@/features/agent/public/run";
@@ -15,6 +15,7 @@ import {
   selectWorkspaceChat,
 } from "@/features/workspace/public/navigation";
 import { useWorkspace } from "@/features/workspace/public/workspace";
+import { space } from "@flame/ui/tokens.stylex";
 import { CollectionSection } from "./CollectionSection";
 
 const styles = stylex.create({
@@ -31,7 +32,9 @@ export function AttentionSection() {
   const workspace = useWorkspace();
   const [, setReveal] = useTranscriptReveal();
   const sessionById = new Map(sessions.map((session) => [session.id, session]));
-  const pendingInputs = inputs.data?.flatMap((input) => {
+  const inputFailure = available ? inputs.error : null;
+  const currentInputs = inputs.isError ? undefined : inputs.data;
+  const pendingInputs = currentInputs?.flatMap((input) => {
     const session = sessionById.get(input.sessionId);
     if (!session) return [];
     const action = input.type === "question"
@@ -91,34 +94,42 @@ export function AttentionSection() {
   });
   const pending = [...pendingInputs, ...failures, ...childFailures, ...pendingReviews];
 
-  if (pending.length === 0 && !(available && inputs.isError)) return null;
+  if (pending.length === 0 && !inputFailure) return null;
 
   return (
-    <CollectionSection title={t("workIndex.section.pending")} collapsible defaultOpen>
-      <DataView
-        items={pending}
-        isLoading={false}
-        failure={inputs.error}
-        error={{ title: t("workIndex.pending.loadFailed"), size: "compact" }}
-        onRetry={() => void inputs.refetch()}
-      >
-        {(items) => (
-          <ul role="list" {...stylex.props(styles.list, vocab.column)}>
-            {items.map(({ id, title, detail, open }) => (
-              <li key={id}>
-                <AgentRow
-                  look="quiet"
-                  revealOverflow
-                  detail={<bdi>{detail}</bdi>}
-                  onClick={({ currentTarget }) => open(currentTarget)}
-                >
-                  {title}
-                </AgentRow>
-              </li>
-            ))}
-          </ul>
-        )}
-      </DataView>
+    <CollectionSection
+      title={t("workIndex.section.pending")}
+      collapsible
+      defaultOpen
+      collapsedCount={pending.length}
+    >
+      {pending.length > 0 && (
+        <ul role="list" {...stylex.props(styles.list, vocab.column)}>
+          {pending.map(({ id, title, detail, open }) => (
+            <li key={id}>
+              <AgentRow
+                look="quiet"
+                revealOverflow
+                detail={<bdi>{detail}</bdi>}
+                onClick={({ currentTarget }) => open(currentTarget)}
+              >
+                {title}
+              </AgentRow>
+            </li>
+          ))}
+        </ul>
+      )}
+      {inputFailure && (
+        <DataError
+          failure={inputFailure}
+          title={t("workIndex.pending.loadFailed")}
+          sub=""
+          size="compact"
+          align="start"
+          style={{ paddingInline: space.s2 }}
+          onRetry={() => void inputs.refetch()}
+        />
+      )}
     </CollectionSection>
   );
 }

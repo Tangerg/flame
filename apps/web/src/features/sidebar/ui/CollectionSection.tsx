@@ -22,6 +22,7 @@ const styles = stylex.create({
   },
   plain: { paddingInlineStart: space.s2 },
   trigger: { paddingInline: space.s2, borderWidth: 0, color: color.fgMuted },
+  count: { fontVariantNumeric: "tabular-nums", flexShrink: 0 },
   content: { paddingBlockStart: space.s1 },
 });
 
@@ -30,12 +31,14 @@ export function CollectionSection({
   action,
   collapsible = false,
   defaultOpen = false,
+  collapsedCount = 0,
   children,
 }: {
   title: string;
   action?: { label: string; showLabel: boolean; disabled: boolean; run(): void };
   collapsible?: boolean;
   defaultOpen?: boolean;
+  collapsedCount?: number;
   children?: ReactNode;
 }) {
   const contentId = useId();
@@ -59,6 +62,9 @@ export function CollectionSection({
               onClick={() => setOpen((value) => !value)}
             >
               <span {...stylex.props(vocab.truncate)}>{title}</span>
+              {!open && collapsedCount > 0 && (
+                <span {...stylex.props(styles.count)}>{collapsedCount}</span>
+              )}
               <Icon name={open ? "chevron-down" : "chevron-right"} size="xs" />
             </Button>
           ) : (

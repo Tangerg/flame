@@ -422,7 +422,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   Operation notices remain in notification history. The Runtime supplies the
   current outcome and the client remembers the result read in that Session.
   A deliverable opens the exact retained version from the Session that produced
-  it. The review reader and the Work Index read the same viewed mark.
+  it. The review reader and the Work Index read the same viewed mark. A collapsed
+  section counts the items it can show. If the questions and approvals read fails,
+  the section shows a retry alongside the available failures and reviews.
 - **Single-line session rows** use one trailing status. A new result is read
   when its conversation is at the end in the active window. A failure is read
   when its details are brought into focus. The review reader keeps its own
