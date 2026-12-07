@@ -25,7 +25,7 @@ const styles = stylex.create({
 });
 
 export interface ComposerQuestionHandle {
-  open(origin: Element | null): void;
+  open(): void;
 }
 
 export function ComposerQuestion({
@@ -41,8 +41,11 @@ export function ComposerQuestion({
   const cardId = useId();
   const [opening, setOpening] = useState<{ origin: Element | null } | null>(null);
   const open = opening !== null;
-  useImperativeHandle(ref, () => ({ open: (origin) => setOpening({ origin }) }), []);
   const toggle = useRef<HTMLButtonElement>(null);
+  const openQuestion = useCallback(() => {
+    setOpening({ origin: toggle.current?.ownerDocument.activeElement ?? null });
+  }, []);
+  useImperativeHandle(ref, () => ({ open: openQuestion }), [openQuestion]);
   const retainFocus = useCallback((source: HTMLDivElement | null) => {
     if (!source) return;
     const conversation = source.closest<HTMLElement>('[role="region"]');
@@ -77,12 +80,7 @@ export function ComposerQuestion({
           size="sm"
           aria-controls={cardId}
           aria-expanded={open}
-          onClick={
-            open
-              ? close
-              : ({ currentTarget }) =>
-                  setOpening({ origin: currentTarget.ownerDocument.activeElement })
-          }
+          onClick={open ? close : openQuestion}
         >
           {t(open ? "question.action.close" : "question.action.open")}
         </Button>

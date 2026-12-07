@@ -15,5 +15,6 @@ export { readingColumn } from "@/features/chat/message/ui/readingColumn";
 export {
   revealTranscriptInterrupt,
   revealTranscriptRunOutcome,
+  transcriptInterruptMessageId,
 } from "@/features/chat/message/ui/revealTranscriptTarget";
 export { approvalHeadline } from "@/features/chat/message/ui/cards/approvalHeadline";

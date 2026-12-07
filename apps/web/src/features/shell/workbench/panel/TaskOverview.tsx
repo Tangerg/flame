@@ -157,22 +157,18 @@ export function TaskOverview() {
       {evidence.awaiting.length > 0 && session && (
         <PanelSection title={t("taskOverview.awaiting")}>
           <RecordGroup variant="list">
-            {evidence.awaiting.map(({ block, itemId, messageId, runId }) => (
+            {evidence.awaiting.map(({ block, itemId, childRunId }) => (
               <RecordButton
                 key={itemId}
                 onClick={({ currentTarget }) => {
-                  if (runId) {
-                    openWorkspaceSubagentRun(workspace, runId, currentTarget);
-                    return;
-                  }
                   setReveal?.({
                     kind: "interrupt",
                     sessionId: session.id,
                     itemId,
-                    messageId,
-                    origin: currentTarget.ownerDocument.activeElement,
+                    childRunId,
                   });
-                  if (fullPane) selectWorkspaceChat(workspace, "hide-dock");
+                  if (childRunId) openWorkspaceSubagentRun(workspace, childRunId, currentTarget);
+                  else if (fullPane) selectWorkspaceChat(workspace, "hide-dock");
                 }}
               >
                 <RecordSummary

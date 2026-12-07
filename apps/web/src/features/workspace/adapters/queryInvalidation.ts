@@ -1,6 +1,7 @@
 import { type AgentAccess } from "@/features/agent/public/agent";
 import { queryClient, replaceCachedRead } from "@/lib/queryClient";
 import { invalidateAgentSessions } from "@/features/agent/public/session";
+import { PENDING_RUN_INPUTS_KEY } from "@/features/agent/public/run";
 
 import {
   APPROVAL_MODE_KEY,
@@ -33,6 +34,7 @@ const QUERY_KEYS: Record<
   fileRead: WORKSPACE_READ_FILE_KEY,
   filesChanged: WORKSPACE_FILES_CHANGED_KEY,
   models: MODELS_KEY,
+  pendingRunInputs: PENDING_RUN_INPUTS_KEY,
   projects: PROJECTS_KEY,
   providers: PROVIDERS_KEY,
   sessionApprovalMode: SESSION_APPROVAL_MODE_KEY,

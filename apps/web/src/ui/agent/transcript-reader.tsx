@@ -18,7 +18,11 @@ export interface TranscriptReader {
 }
 
 type TranscriptReveal = { sessionId: string } & (
-  | { kind: "interrupt"; messageId: string; itemId: string; origin: Element | null }
+  | {
+      kind: "interrupt";
+      itemId: string;
+      childRunId: string | null;
+    }
   | { kind: "runOutcome"; runId: string }
 );
 

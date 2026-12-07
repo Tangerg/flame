@@ -9,6 +9,7 @@ export type WorkspaceInvalidationTarget =
   | "fileRead"
   | "filesChanged"
   | "models"
+  | "pendingRunInputs"
   | "projects"
   | "providers"
   | "sessionApprovalMode"
@@ -121,7 +122,7 @@ const TOPIC_INVALIDATIONS = {
   "mcp.changed": ["approvalRules"],
   "sessions.changed": ["sessions"],
   "runs.changed": ["sessionUsage", "agentSessionProjection"],
-  "interrupts.changed": ["agentSessionProjection"],
+  "interrupts.changed": ["agentSessionProjection", "pendingRunInputs"],
   "goals.changed": ["agentSessionProjection"],
   "plan.changed": ["agentSessionProjection"],
   "hooks.changed": [],

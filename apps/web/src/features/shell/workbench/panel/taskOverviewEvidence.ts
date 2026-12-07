@@ -14,19 +14,19 @@ export type TaskSource = {
 export function taskOverviewEvidence(rows: readonly TranscriptRow[]) {
   const awaiting = new Map<
     string,
-    { messageId: string; itemId: string; runId?: string; block: AwaitableBlock }
+    { itemId: string; childRunId: string | null; block: AwaitableBlock }
   >();
   const successfulTools = new Map<string, ToolCall>();
   const children = subagentEntries(rows);
   const sources: TaskSource[] = [];
   let imageNumber = 0;
 
-  const addInterrupts = (message: Message, facts: TurnFacts, childRunId?: string) => {
+  const addInterrupts = (message: Message, facts: TurnFacts, childRunId: string | null = null) => {
     for (const block of message.blocks) {
       if (block.kind !== "question" && block.kind !== "approval") continue;
       const { itemId } = block;
       if (!itemId || !facts.awaiting.has(itemId)) continue;
-      awaiting.set(itemId, { block, itemId, messageId: message.id, runId: childRunId });
+      awaiting.set(itemId, { block, itemId, childRunId });
     }
   };
 

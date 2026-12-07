@@ -9,7 +9,7 @@ import { type WorkSession } from "@/features/navigation/public/workIndex";
 import { sessionDisplayTitle } from "@/features/agent/public/session";
 import { SessionActionsMenu } from "@/features/navigation/public/SessionActionsMenu";
 import { sessionIsRunning, sessionIsWaiting } from "@/features/navigation/public/workIndex";
-import { color } from "@flame/ui/tokens.stylex";
+import { color, type as typeStep } from "@flame/ui/tokens.stylex";
 const sr = stylex.create({
   host: { position: "relative", userSelect: "none" },
   waiting: { color: color.fgMuted },
@@ -82,12 +82,15 @@ export function SessionRow({
             indent={indented ? "nested" : "none"}
             revealOverflow
             look="quiet"
-            detail={
-              waiting ? <span {...stylex.props(sr.waiting)}>{attentionLabel}</span> : undefined
-            }
             action={more}
             trailing={
-              sessionIsRunning(session) && <StatusDot tone="running" ring label={accessibleStatus} />
+              waiting ? (
+                <span {...stylex.props(sr.waiting, typeStep.uiXs)}>{attentionLabel}</span>
+              ) : (
+                sessionIsRunning(session) && (
+                  <StatusDot tone="running" ring label={accessibleStatus} />
+                )
+              )
             }
           >
             {title}

@@ -1,6 +1,16 @@
 import type { ReadingListHandle } from "@flame/ui";
 import { isConcealed } from "@flame/ui";
+import type { TranscriptRow } from "@/features/agent/public/conversation";
 import { BLOCK_ANCHOR_ATTR, interruptBlockAnchor } from "../application/renderUnitAnchor";
+
+export function transcriptInterruptMessageId(rows: readonly TranscriptRow[], itemId: string) {
+  return rows.find(({ message }) =>
+    message.blocks.some(
+      (block) =>
+        (block.kind === "approval" || block.kind === "question") && block.itemId === itemId,
+    ),
+  )?.message.id;
+}
 
 export function revealTranscriptInterrupt(
   list: ReadingListHandle,

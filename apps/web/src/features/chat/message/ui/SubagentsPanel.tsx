@@ -5,6 +5,7 @@ import * as stylex from "@stylexjs/stylex";
 import {
   Activity,
   Component,
+  useEffect,
   useId,
   useState,
   useLayoutEffect,
@@ -54,6 +55,9 @@ import {
   SubagentStopButton,
 } from "@/features/chat/message/ui/SubagentStopButton";
 import { SubagentReadingSurface } from "./SubagentReadingSurface";
+import { revealTranscriptInterrupt, transcriptInterruptMessageId } from "./revealTranscriptTarget";
+import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
+import { useNotifications } from "@/features/notifications/public/notifier";
 const styles = stylex.create({
   header: {
     display: "flex",
@@ -446,6 +450,26 @@ function SubagentTranscript({
   const { narrative, facts } = entry;
   const rows = useMemo(() => delegatedTranscriptRows(narrative, facts), [narrative, facts]);
   const hasRunDetails = Boolean(summary.detail || narrative.run.outcome?.unresolvedEffects?.length);
+  const { messages } = useNotifications();
+  const [reveal, setReveal] = useTranscriptReveal();
+  const request =
+    reveal?.kind === "interrupt" && reveal.childRunId === narrative.run.id ? reveal : null;
+  const messageId = request ? transcriptInterruptMessageId(rows, request.itemId) : undefined;
+  const list = reader?.list;
+  useEffect(() => {
+    if (!visible || !request || !setReveal || !messageId || !list) return;
+    const attempt = new AbortController();
+    const settle = (shown: boolean) => {
+      if (attempt.signal.aborted) return;
+      setReveal((current) => (current === request ? null : current));
+      if (!shown) messages.notify("info", t("taskOverview.requestUnavailable"));
+    };
+    void revealTranscriptInterrupt(list, messageId, request.itemId, attempt.signal).then(
+      settle,
+      () => settle(false),
+    );
+    return () => attempt.abort();
+  }, [visible, request, setReveal, messageId, list, messages, t]);
   return (
     <SubagentReadingSurface
       reader={reader?.list ?? null}

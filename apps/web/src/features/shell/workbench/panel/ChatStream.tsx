@@ -28,6 +28,7 @@ import {
   pendingQuestionRequest,
   revealTranscriptInterrupt,
   revealTranscriptRunOutcome,
+  transcriptInterruptMessageId,
 } from "@/features/chat/public/message/rendering";
 import { useTranscriptReveal, useTranscriptReader } from "@/ui/agent/transcript-reader";
 import { useNotifications } from "@/features/notifications/public/notifier";
@@ -161,6 +162,10 @@ export function ChatStream() {
   const [reveal, setReveal] = useTranscriptReveal();
   const list = useTranscriptReader()?.list;
   const composerQuestionId = pendingQuestion?.itemId;
+  const interruptMessageId =
+    reveal?.kind === "interrupt" && reveal.childRunId === null
+      ? transcriptInterruptMessageId(rows, reveal.itemId)
+      : undefined;
   const outcomeMessageId =
     reveal?.kind === "runOutcome"
       ? rows.findLast((row) => row.terminalRun && row.message.runId === reveal.runId)?.message.id
@@ -168,13 +173,14 @@ export function ChatStream() {
 
   useEffect(() => {
     if (!visible || !reveal || !setReveal) return;
+    if (reveal.kind === "interrupt" && !interruptMessageId) return;
     const complete = () => setReveal((current) => (current === reveal ? null : current));
     if (
       reveal.kind === "interrupt" &&
       reveal.itemId === composerQuestionId &&
       composerQuestion.current
     ) {
-      composerQuestion.current.open(reveal.origin);
+      composerQuestion.current.open();
       complete();
       return;
     }
@@ -190,15 +196,14 @@ export function ChatStream() {
       complete();
       if (!shown) messages.notify("info", unavailable);
     };
-    const shown =
-      reveal.kind === "interrupt"
-        ? revealTranscriptInterrupt(list, reveal.messageId, reveal.itemId, attempt.signal)
-        : outcomeMessageId
-          ? revealTranscriptRunOutcome(list, outcomeMessageId, reveal.runId, attempt.signal)
-          : Promise.resolve(false);
+    const shown = reveal.kind === "interrupt" && interruptMessageId
+      ? revealTranscriptInterrupt(list, interruptMessageId, reveal.itemId, attempt.signal)
+      : reveal.kind === "runOutcome" && outcomeMessageId
+        ? revealTranscriptRunOutcome(list, outcomeMessageId, reveal.runId, attempt.signal)
+        : Promise.resolve(false);
     void shown.then(settle, () => settle(false));
     return () => attempt.abort();
-  }, [visible, reveal, setReveal, list, composerQuestionId, outcomeMessageId, messages, t]);
+  }, [visible, reveal, setReveal, list, composerQuestionId, interruptMessageId, outcomeMessageId, messages, t]);
 
   useLayoutEffect(() => {
     if (!visible) return;

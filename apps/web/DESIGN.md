@@ -408,6 +408,11 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   follows Runtime activity across Projects and folders. Pinned reads the
   existing pin. Switching views preserves the grouped disclosure state. The
   footer keeps Settings, notifications, and appearance in reach at the bottom.
+- **Needs attention** appears when Runtime has questions or approvals waiting.
+  Each request keeps its Session title and a single line of context. Opening
+  it focuses the matching card in the conversation or in its subagent reader.
+  The section follows the Runtime's pending requests across Session switches.
+  The notification history continues to report individual operations.
 - **Single-line session rows**: title, then one trailing mark (pin, running or
   waiting state, or time). A "…" button on hover or focus opens the same
   Session actions as the context menu and conversation title. Copy actions

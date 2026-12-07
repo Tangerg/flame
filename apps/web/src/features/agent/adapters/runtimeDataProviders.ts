@@ -2,6 +2,10 @@ import { type Contributor } from "@/extensions/definePlugin";
 import { DATA_PROVIDER, requiredParams } from "@/extensions/dataProvider";
 import { asSessionId, type FlameClient } from "@flame/runtime-client";
 import {
+  PENDING_RUN_INPUTS_KEY,
+  type PendingRunInput,
+} from "@/features/agent/application/run/pendingInputs";
+import {
   APPROVAL_MODE_KEY,
   APPROVAL_RULES_KEY,
   SESSION_APPROVAL_MODE_KEY,
@@ -31,6 +35,31 @@ export function registerAgentDataProviders(
         runtimeClient(),
         requiredParams<string>(AGENT_SESSION_SUMMARY_KEY, params),
         signal,
+      ),
+  });
+  ctx.add(DATA_PROVIDER, {
+    key: PENDING_RUN_INPUTS_KEY,
+    fetcher: async (_params, signal): Promise<PendingRunInput[]> =>
+      (
+        await runtimeClient().interrupts.list(undefined, signal).autoPagingToArray()
+      ).flatMap(({ sessionId, rootRunId, interrupts }) =>
+        interrupts.map(({ itemId, runId, ...interrupt }): PendingRunInput => ({
+          sessionId,
+          itemId,
+          childRunId: runId === rootRunId ? null : runId,
+          ...(interrupt.type === "question"
+            ? {
+                type: interrupt.type,
+                prompt: interrupt.payload.question.fields[0]?.prompt ?? "",
+              }
+            : {
+                type: interrupt.type,
+                tool: {
+                  name: interrupt.payload.tool.name,
+                  category: interrupt.payload.tool.category,
+                },
+              }),
+        })),
       ),
   });
   registerApprovalPolicyDataProviders(ctx, runtimeClient);
