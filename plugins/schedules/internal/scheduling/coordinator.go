@@ -4,18 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-	"github.com/Tangerg/flame/sdk/go/pagination"
 	"github.com/samber/lo"
 )
 
 var ErrWorkspaceUnavailable = errors.New("schedules: workspace is unavailable")
 
 type ManagementStore interface {
-	ListPage(ctx context.Context, afterCreatedAt time.Time, afterID string, limit int) ([]schedule.Schedule, error)
 	Get(ctx context.Context, id string) (schedule.Schedule, error)
 	Insert(ctx context.Context, scheduled schedule.Schedule) error
 	Update(ctx context.Context, replacement schedule.Replacement) error
@@ -64,44 +61,6 @@ func New(deps Dependencies) (*Coordinator, error) {
 		newScheduleID: deps.NewScheduleID,
 		now:           time.Now,
 	}, nil
-}
-
-const listPageNamespace = "schedules-created-ms"
-
-const listPageLimit = 100
-
-func (c *Coordinator) ListPage(ctx context.Context, cursor string, limit pagination.RequestedLimit) (pagination.Page[schedule.Schedule], error) {
-	anchor, err := pagination.Decode(cursor, listPageNamespace, nil)
-	if err != nil {
-		return pagination.Page[schedule.Schedule]{}, err
-	}
-	var afterCreatedAt time.Time
-	var afterID string
-	if len(anchor) > 0 {
-		if len(anchor) != 2 {
-			return pagination.Page[schedule.Schedule]{}, pagination.ErrInvalidCursor
-		}
-		afterCreatedAtMillis, parseErr := strconv.ParseInt(anchor[0], 10, 64)
-		if parseErr != nil {
-			return pagination.Page[schedule.Schedule]{}, pagination.ErrInvalidCursor
-		}
-		afterCreatedAt = time.UnixMilli(afterCreatedAtMillis).UTC()
-		afterID = anchor[1]
-		if err := schedule.ValidateID(afterID); err != nil {
-			return pagination.Page[schedule.Schedule]{}, pagination.ErrInvalidCursor
-		}
-	}
-	size, err := limit.Resolve(listPageLimit)
-	if err != nil {
-		return pagination.Page[schedule.Schedule]{}, err
-	}
-	rows, err := c.store.ListPage(ctx, afterCreatedAt, afterID, size+1)
-	if err != nil {
-		return pagination.Page[schedule.Schedule]{}, err
-	}
-	return pagination.PageOf(rows, size, listPageNamespace, nil, func(scheduled schedule.Schedule) []string {
-		return []string{strconv.FormatInt(scheduled.CreatedAt().UnixMilli(), 10), scheduled.ID()}
-	})
 }
 
 func (c *Coordinator) PrepareCreate(ctx context.Context, draft schedule.Draft) (ScheduleMutation, error) {

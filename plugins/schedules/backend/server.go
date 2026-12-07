@@ -23,6 +23,7 @@ import (
 
 type store interface {
 	scheduling.ManagementStore
+	ListPage(context.Context, string, pagination.RequestedLimit) (pagination.Page[schedule.Schedule], error)
 	scheduling.WorkerStore
 	scheduling.ManualQueue
 	scheduling.DispatchStore
@@ -61,7 +62,7 @@ func registerServer(server *sdk.Server, db framesqlite.Database, store store, pa
 	if err != nil {
 		return nil, err
 	}
-	handlers := scheduleServer{db: db, store: store, coordinator: coordinator, scanner: scanner}
+	handlers := scheduleServer{db: db, store: store, scanner: scanner}
 	if err := errors.Join(
 		pluginstorage.RegisterReceipts(backend, db),
 		toolReceipts.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[pluginmcp.ReceiptRequest]) (pluginsdk.ToolReceipt, error) {
@@ -88,10 +89,9 @@ func registerServer(server *sdk.Server, db framesqlite.Database, store store, pa
 }
 
 type scheduleServer struct {
-	db          framesqlite.Database
-	store       store
-	coordinator *scheduling.Coordinator
-	scanner     *scheduling.Scanner
+	db      framesqlite.Database
+	store   store
+	scanner *scheduling.Scanner
 }
 
 func (s scheduleServer) list(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ListInput]) (wire.Page, error) {
@@ -100,7 +100,7 @@ func (s scheduleServer) list(ctx context.Context, _ *sdk.ServerSession, command 
 	if err != nil {
 		return wire.Page{}, err
 	}
-	page, err := s.coordinator.ListPage(ctx, input.Cursor, limit)
+	page, err := s.store.ListPage(ctx, input.Cursor, limit)
 	rows := make([]schedule.Snapshot, len(page.Rows))
 	for i, value := range page.Rows {
 		rows[i] = value.Snapshot()
@@ -131,10 +131,6 @@ type toolCommands struct {
 	coordinator *scheduling.Coordinator
 	db          framesqlite.Database
 	store       store
-}
-
-func (t toolCommands) ListPage(ctx context.Context, cursor string, limit pagination.RequestedLimit) (pagination.Page[schedule.Schedule], error) {
-	return t.coordinator.ListPage(ctx, cursor, limit)
 }
 
 func (t toolCommands) Create(ctx context.Context, _ createScheduleArgs) (schedule.Schedule, error) {

@@ -146,6 +146,8 @@ Deletion requires the inspected ID and revision. The component command is
 or removed definition requires fresh review. The transaction stores the deleted
 ID and revision in its reply, so replay settles the original deletion.
 
+Definition pages are ordered by creation millisecond and schedule ID, both descending. The catalog index uses the same pair as its cursor, including when the last returned definition has since been deleted.
+
 Metadata edits retain `NextRunAt` and `LastRunAt`, including an already-due
 occurrence. Only a changed cron or time zone while enabled, or a
 disable/re-enable transition, recomputes the scheduling cursor. A disabled cron edit retains its zero cursor.

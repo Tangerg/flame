@@ -38,6 +38,7 @@ func Open(ctx context.Context, path string) (sqlite.Database, error) {
 			created_at  INTEGER NOT NULL,
 			revision    INTEGER NOT NULL DEFAULT %d CHECK (revision BETWEEN %d AND %d)
 		)`, firstExactInteger, firstExactInteger, exactint.Maximum),
+		`CREATE INDEX IF NOT EXISTS idx_schedules_catalog ON schedules(` + catalogOrder + `)`,
 		`CREATE INDEX IF NOT EXISTS idx_schedules_due
 			ON schedules(next_run_at)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS schedule_firings (

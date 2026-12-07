@@ -97,29 +97,6 @@ func (s *ScheduleStore) Get(ctx context.Context, id string) (schedule.Schedule, 
 	return result, err
 }
 
-func (s *ScheduleStore) ListPage(ctx context.Context, afterCreatedAt time.Time, afterID string, limit int) ([]schedule.Schedule, error) {
-	if limit <= 0 {
-		return nil, errors.New("sqlite: schedule page limit must be positive")
-	}
-	if afterID != "" {
-		if err := schedule.ValidateID(afterID); err != nil {
-			return nil, fmt.Errorf("sqlite: schedule page anchor: %w", err)
-		}
-	}
-	query := `SELECT ` + scheduleColumns + `
-		 FROM schedules`
-	var args []any
-	if !afterCreatedAt.IsZero() || afterID != "" {
-		query += ` WHERE created_at < ? OR (created_at = ? AND id < ?)`
-		afterMillis := afterCreatedAt.UnixMilli()
-		args = append(args, afterMillis, afterMillis, afterID)
-	}
-	query += ` ORDER BY created_at DESC, id DESC`
-	query += ` LIMIT ?`
-	args = append(args, limit)
-	return s.query(ctx, "list schedules", query, args...)
-}
-
 func (s *ScheduleStore) Due(ctx context.Context, now time.Time, limit int) ([]schedule.Schedule, error) {
 	if limit <= 0 {
 		return nil, errors.New("sqlite: schedule due limit must be positive")

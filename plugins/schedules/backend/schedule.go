@@ -141,7 +141,7 @@ func buildSchedules(operations toolCommands) ([]toolcontract.Tool, error) {
 }
 
 func (s *scheduleManagementTools) list(ctx context.Context, in listScheduleArgs) (scheduleListResponse, error) {
-	page, err := s.operations.ListPage(ctx, in.Cursor, pagination.RequestedLimit{})
+	page, err := s.operations.store.ListPage(ctx, in.Cursor, pagination.RequestedLimit{})
 	if err != nil {
 		return scheduleListResponse{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", listSchedulesTool, err))
 	}
