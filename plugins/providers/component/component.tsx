@@ -146,6 +146,7 @@ function ProvidersPane({
           />
         }
       />
+      <Metadata>{t("providers.scope")}</Metadata>
       {onboarding.settings === settings &&
         onboarding.cameUnset &&
         providers !== undefined &&

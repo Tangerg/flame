@@ -1,4 +1,5 @@
 export const zhTW: Record<string, string> = {
+  "providers.scope": "儲存的金鑰和模型角色屬於目前的 Runtime。新的模型連線會使用儲存後的連線設定。",
   "providers.connection.remove": "清除已儲存的連線",
   "providers.connection.remove.title": "清除已儲存的連線？",
   "providers.connection.remove.body": "Flame 會清除 {{provider}} 已儲存的基礎 URL 和 API 金鑰。",

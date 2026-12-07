@@ -1,4 +1,5 @@
 export const ko: Record<string, string> = {
+  "providers.scope": "저장된 자격 증명과 모델 역할은 이 Runtime에 속합니다. 연결 변경 사항은 새 모델 연결에 적용됩니다.",
   "providers.connection.remove": "저장된 연결 삭제",
   "providers.connection.remove.title": "저장된 연결을 삭제할까요?",
   "providers.connection.remove.body": "Flame이 {{provider}}의 저장된 기본 URL과 API 키를 삭제합니다.",

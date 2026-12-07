@@ -371,13 +371,15 @@ receipt leads back to the exact installed row. It keeps the current filter when
 that row already matches and reveals the row when review needs a new query.
 Plugin configuration presents the selected release's declared inputs, servers,
 and skills. Saved secrets show their presence and offer replacement or removal.
-Save applies edits to the release opened for review and returns focus to its
-Configure action.
+The dialog names the Runtime that owns the installation. Save applies edits to
+the release opened for review and returns focus to its Configure action. A new
+Runtime connection retires the previous connection's open plugin editor.
 
 Provider setup leads with the directory. Once a provider is configured, its
 group and the model roles appear ahead of the providers available to add.
 Search narrows the view to providers while retaining their open editors and
-drafts.
+drafts. The pane states where the settings are saved and when new model
+connections use them.
 
 Approval choices mark the last policy read from Runtime and show an in-flight
 change on the requested row until the policy is read again. Each tool gate

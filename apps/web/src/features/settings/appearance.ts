@@ -17,6 +17,7 @@ export default definePlugin({
     registerSettingsPane(ctx.contributions, {
       id: APPEARANCE_PANE,
       label: "settings.pane.appearance",
+      description: "settings.appearance.scope",
       keywords: [
         "settings.appearance.colors",
         "settings.appearance.typography",

@@ -1,4 +1,5 @@
 export const en: Record<string, string> = {
+  "providers.scope": "Saved credentials and model roles belong to this Runtime. Connection changes apply to new model connections.",
   "providers.connection.remove": "Remove saved connection",
   "providers.connection.remove.title": "Remove the saved connection?",
   "providers.connection.remove.body": "Flame will remove the saved base URL and API key for {{provider}}.",

@@ -1,4 +1,5 @@
 export const ja: Record<string, string> = {
+  "providers.scope": "保存した認証情報とモデルの役割はこの Runtime に属します。接続設定の変更は新しいモデル接続に適用されます。",
   "providers.connection.remove": "保存済みの接続を削除",
   "providers.connection.remove.title": "保存済みの接続を削除しますか？",
   "providers.connection.remove.body": "Flame は {{provider}} の保存済みベース URL と API キーを削除します。",

@@ -1,4 +1,5 @@
 export const fr: Record<string, string> = {
+  "providers.scope": "Les identifiants enregistrés et les rôles des modèles appartiennent à ce Runtime. Les modifications s’appliquent aux nouvelles connexions aux modèles.",
   "providers.connection.remove": "Supprimer la connexion enregistrée",
   "providers.connection.remove.title": "Supprimer la connexion enregistrée ?",
   "providers.connection.remove.body": "Flame supprimera l’URL de base et la clé API enregistrées pour {{provider}}.",

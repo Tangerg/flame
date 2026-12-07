@@ -49,13 +49,17 @@ const styles = stylex.create({
 
 export type PackageConfigurationEdit = {
   installation: PluginInstallation;
+  runtime: string;
   values: ReadonlyMap<string, PluginValueChange>;
   servers: ReadonlyMap<string, PluginComponentChange>;
   skills: ReadonlyMap<string, PluginComponentChange>;
 };
 
-export function packageConfigurationEdit(installation: PluginInstallation): PackageConfigurationEdit {
-  return { installation, values: new Map(), servers: new Map(), skills: new Map() };
+export function packageConfigurationEdit(
+  installation: PluginInstallation,
+  runtime: string,
+): PackageConfigurationEdit {
+  return { installation, runtime, values: new Map(), servers: new Map(), skills: new Map() };
 }
 
 function updateDraft<T>(
@@ -109,6 +113,7 @@ export function PackageConfigurationDialog({
         if (!open) onClose();
       }}
       title={title}
+      description={edit && t("packages.configuration.scope", { runtime: edit.runtime })}
       closeLabel={t("common.close")}
       dismissible={!busy}
       bodyRef={body}

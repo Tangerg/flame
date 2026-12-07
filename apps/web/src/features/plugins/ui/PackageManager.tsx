@@ -13,6 +13,7 @@ import {
 import { useLocale, useT, type MessageKey, type Translate } from "@/lib/i18n/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { useWorkspace } from "@/features/workspace/public/workspace";
+import { useRuntime } from "@/features/connection/public/runtime";
 import { useWorkspaceViews } from "@/features/workspace/public/views";
 import { openWorkspaceView } from "@/features/workspace/public/navigation";
 import { useCodeActionLabels } from "@/ui/index";
@@ -98,7 +99,7 @@ type PackageEditDraft =
 
 // The dialog presents the identity captured when the edit opened, so a live
 // catalog replacement cannot relabel a task that still submits the old target.
-type PackageEdit = PackageEditDraft & { name: string; version?: string };
+type PackageEdit = PackageEditDraft & { name: string; version?: string; signal: AbortSignal };
 
 type TextEdit = Exclude<PackageEdit, { type: "configure" }>;
 
@@ -505,7 +506,12 @@ function PackageRow({
   refresh: () => Promise<unknown>;
 }) {
   const t = useT();
-  const [edit, setEdit] = useState<PackageEdit>();
+  const runtime = useRuntime();
+  const [capturedEdit, setEdit] = useState<PackageEdit>();
+  const edit = capturedEdit?.signal === operations.signal && !operations.signal.aborted
+    ? capturedEdit
+    : undefined;
+  if (capturedEdit && !edit) setEdit(undefined);
   const configuration = edit?.type === "configure" ? edit : undefined;
   const textEdit = edit?.type !== "configure" ? edit : undefined;
   const editTrigger = useRef<HTMLButtonElement>(null);
@@ -526,16 +532,26 @@ function PackageRow({
   const configurable = inputs.length + servers.length + skills.length > 0;
   const enablementLabel = enabled ? "packages.disable" : "packages.enable";
   const openEdit = (opener: HTMLButtonElement, next: PackageEditDraft) => {
+    if (operations.signal.aborted) return;
     editTrigger.current = opener;
     reset();
-    setEdit({ ...identity, ...next });
+    setEdit({ ...identity, ...next, signal: operations.signal });
+  };
+  const openConfiguration = (opener: HTMLButtonElement) => {
+    const endpoint = runtime.endpoint.currentRuntimeEndpoint();
+    const registration = runtime.endpoint.trustedRuntime();
+    const name = registration?.endpoint === endpoint ? registration.name : endpoint;
+    openEdit(opener, {
+      type: "configure",
+      draft: packageConfigurationEdit(installation, name),
+    });
   };
   const run = (label: string, operation: () => Promise<unknown>) =>
     runFeedback(async () => {
       await operation();
       if (operations.signal.aborted) return { ok: true };
       await refresh();
-      setEdit(undefined);
+      setEdit((current) => current === edit ? undefined : current);
       return { ok: true };
     }, label);
   const save = () => {
@@ -585,14 +601,7 @@ function PackageRow({
             items={[
               ...(onOpen ? [{ label: t("packages.openView"), onSelect: onOpen }] : []),
               ...(configurable
-                ? [{
-                    label: configureLabel,
-                    onSelect: (opener: HTMLButtonElement) =>
-                      openEdit(opener, {
-                        type: "configure",
-                        draft: packageConfigurationEdit(installation),
-                      }),
-                  }]
+                ? [{ label: configureLabel, onSelect: openConfiguration }]
                 : []),
               {
                 label: t(enablementLabel),

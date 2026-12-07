@@ -1,4 +1,5 @@
 export const es: Record<string, string> = {
+  "providers.scope": "Las credenciales guardadas y los roles de modelo pertenecen a este Runtime. Los cambios de conexión se aplican a conexiones nuevas.",
   "providers.connection.remove": "Quitar conexión guardada",
   "providers.connection.remove.title": "¿Quitar la conexión guardada?",
   "providers.connection.remove.body": "Flame eliminará la URL base y la clave de API guardadas para {{provider}}.",
