@@ -1,6 +1,6 @@
 import { useRef, type RefObject } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { layout, space } from "@flame/ui/tokens.stylex";
+import { space } from "@flame/ui/tokens.stylex";
 import { CatalogList, type CatalogPickerGroup } from "@/ui/atoms/index";
 const styles = stylex.create({
   root: {
@@ -8,12 +8,8 @@ const styles = stylex.create({
     minHeight: 0,
     height: "100%",
     flexDirection: "column",
-    // Dock views sit inside a reserved focus edge; the catalog adds it so its text
-    // starts on the same line as theirs and the tab labels', and its search field
-    // sits where a panel's controls row puts its own.
-    paddingInline: `calc(${layout.compactGutter} + var(--focus-inset-edge))`,
-    paddingTop: `calc(${layout.compactGutter} + var(--focus-inset-edge) + ${layout.controlGap})`,
-    paddingBottom: space.s4,
+    paddingInline: "var(--dock-content-edge)",
+    paddingBlock: `var(--dock-content-edge) ${space.s4}`,
   },
   // Search and option fills bleed by the rows' inset; their text keeps the column edge.
   catalog: { display: "flex", flex: 1, minHeight: 0, marginInline: `calc(-1 * ${space.s2})` },

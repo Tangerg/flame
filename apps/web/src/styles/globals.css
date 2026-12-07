@@ -283,6 +283,7 @@ html.theme-dark {
   --window-sidebar-start: max(var(--reading-gutter), var(--window-controls-gutter));
   --window-sidebar-control-span: calc(var(--control-height-sm) + var(--spacing) * 2.5);
   --dock-control-span: calc(var(--control-height-sm) + var(--spacing) * 2.5);
+  --dock-content-edge: calc(var(--layout-compact-gutter) + var(--focus-inset-edge));
   --dock-tab-inset: calc(var(--spacing) * 2);
   --notification-gutter: 1rem;
   --notification-list-padding: calc(var(--spacing) * 2);
@@ -829,10 +830,7 @@ body:has([data-slot="notification-toast"])
 /* Dock bodies reserve the inset focus edge, so tab labels add it to land on the body text edge. */
 .agent-context-dock > .agent-surface-header:first-child {
   gap: calc(var(--spacing) * 1);
-  padding-inline: calc(
-      var(--layout-compact-gutter) + var(--focus-inset-edge) - var(--dock-tab-inset)
-    )
-    var(--dock-control-span);
+  padding-inline: calc(var(--dock-content-edge) - var(--dock-tab-inset)) var(--dock-control-span);
 }
 
 :root[data-layout="classic"] .agent-context-dock > .agent-surface-header:first-child {

@@ -92,6 +92,7 @@ const styles = stylex.create({
     },
     minWidth: 0,
   },
+  compactControls: { paddingBlock: 0 },
   body: {
     display: "flex",
     flexDirection: "column",
@@ -589,7 +590,10 @@ export function Panel({
         {header}
         <HeadingLevel>
           {controls != null && (
-            <div data-slot="panel-controls" {...stylex.props(styles.controls)}>
+            <div
+              data-slot="panel-controls"
+              {...stylex.props(styles.controls, compact && styles.compactControls)}
+            >
               {controls}
             </div>
           )}

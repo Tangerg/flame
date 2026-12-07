@@ -535,6 +535,10 @@ chevron visible before hover, so the route from summary to evidence is clear.
 Shared panels grow with their content inside the host scroller. The Dock
 toolbar remains on the window floor while its work surface clips the reader
 to the corners described in [Boundary roles](#boundary-roles).
+The tab strip and directory share the leading text edge with the compact
+panels. A return control sits with the trailing controls so it cannot shift
+that edge. Directory search, compact panel controls and the file tree start
+at the same inset below the top of the work surface.
 
 Subagent detail keeps the selected task's identity, status, way back and stop
 action above its scrolling narrative. Overview counts belong to the list. The

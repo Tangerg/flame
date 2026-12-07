@@ -160,7 +160,6 @@ export function DockHeader({
   const showingCatalog = activeViewId === WORKSPACE_DOCK_CATALOG;
   return (
     <AgentSurfaceHeader divider={false}>
-      {returnAction && <ReturnButton label={returnAction.label} onReturn={returnAction.onReturn} />}
       {showingCatalog && (
         <span aria-hidden="true" {...stylex.props(styles.catalogTitle, vocab.truncate, typeStep.uiMd)}>
           {t("dock.catalog.title")}
@@ -181,6 +180,7 @@ export function DockHeader({
           moveRightLabel: t("dock.tabs.moveRight"),
         }}
       />
+      {returnAction && <ReturnButton label={returnAction.label} onReturn={returnAction.onReturn} />}
       {!showingCatalog && (
         <WorkspaceViewPicker
           triggerRef={pickerRef}

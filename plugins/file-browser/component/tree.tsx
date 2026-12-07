@@ -65,7 +65,7 @@ const styles = {
     flex: "1 1 0",
     minHeight: 0,
     overflow: "auto",
-    paddingBlock: space.s2,
+    paddingBlock: layout.compactGutter,
   },
   row: {
     display: "grid",
