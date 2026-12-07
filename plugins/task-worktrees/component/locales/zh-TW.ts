@@ -1,7 +1,9 @@
 export const zhTW: Record<string, string> = {
   scope: "查詢範圍",
   allWorktrees: "此 Runtime 的所有工作樹",
-  currentSource: "目前來源 · {{name}}",
+  currentSource: "目前的儲存庫",
+  noCurrentRepository: "目前的工作區沒有 Git 儲存庫。",
+  taskActions: "工作樹操作",
   sourceCheckout: "來源檢出目錄",
   worktreesLoading: "正在讀取任務工作樹…",
   emptyRuntime: "此 Runtime 中沒有任務工作樹。",

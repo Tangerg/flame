@@ -14,15 +14,18 @@ import {
   watchRuntimeTopics,
 } from "@flame/component-sdk";
 import {
+  ActionMenu,
   Button,
   Disclosure,
+  Facts,
   FormActions,
   FormField,
   isImeKey,
+  ListRow,
   Metadata,
   Panel,
+  PanelHeader,
   PanelTitle,
-  RecordBody,
   RecordGroup,
   Select,
   TextArea,
@@ -58,6 +61,7 @@ type Preview =
 type Opening = { phase: "opening" } | { phase: "failed"; error: unknown };
 
 const ALL_WORKTREES = "";
+const CURRENT_REPOSITORY = "current";
 
 export function TaskWorktrees({ context, locale }: PluginComponentProps) {
   const { runtime, signal, track } = context;
@@ -80,32 +84,58 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
   const presenting = previewState !== undefined;
   const workspacePath = context.workspace?.ref.path;
   const location = source ?? workspacePath ?? "";
-  const scopedWorkspace = sourceFilter === undefined ? workspacePath : undefined;
+  const scopedWorkspace =
+    sourceFilter === undefined || sourceFilter === CURRENT_REPOSITORY
+      ? workspacePath
+      : undefined;
+  const scopedSource =
+    sourceFilter && sourceFilter !== CURRENT_REPOSITORY
+      ? sourceFilter
+      : undefined;
   const request = useMemo<TaskWorktreeCatalogRequest>(() => {
     if (scopedWorkspace) return { workspace: { path: scopedWorkspace } };
-    if (sourceFilter) return { source: { path: sourceFilter } };
+    if (scopedSource) return { source: { path: scopedSource } };
     return {};
-  }, [scopedWorkspace, sourceFilter]);
+  }, [scopedWorkspace, scopedSource]);
   const requestKey = scopedWorkspace
     ? `workspace:${scopedWorkspace}`
-    : sourceFilter
-      ? `source:${sourceFilter}`
+    : scopedSource
+      ? `source:${scopedSource}`
       : ALL_WORKTREES;
   const matchingCatalog = catalog?.key === requestKey ? catalog : undefined;
   const tasks = matchingCatalog?.result?.tasks;
-  const currentSource = scopedWorkspace ? matchingCatalog?.result?.source?.path : undefined;
-  const scope = sourceFilter ?? currentSource ?? ALL_WORKTREES;
+  const currentSource = scopedWorkspace
+    ? matchingCatalog?.result?.source?.path
+    : undefined;
+  const scope = scopedWorkspace
+    ? CURRENT_REPOSITORY
+    : (scopedSource ?? ALL_WORKTREES);
   const sources = new Set(catalog?.result?.sources.map(({ path }) => path));
   if (currentSource) sources.add(currentSource);
-  if (scope) sources.add(scope);
+  if (scopedSource) sources.add(scopedSource);
+  const sourceLabels = workspaceLabels([...sources].sort());
   const scopeOptions = [
+    ...(workspacePath
+      ? [
+          {
+            value: CURRENT_REPOSITORY,
+            label: t("currentSource"),
+            detail: currentSource ? sourceLabels.get(currentSource) : undefined,
+            title: currentSource,
+          },
+        ]
+      : []),
     { value: ALL_WORKTREES, label: t("allWorktrees") },
-    ...Array.from(workspaceLabels([...sources].sort()), ([path, name]) => ({
-      value: path,
-      label: path === currentSource ? t("currentSource", { name }) : name,
-      title: path,
-    })),
+    ...[...sourceLabels]
+      .filter(([path]) => path !== currentSource)
+      .map(([path, name]) => ({ value: path, label: name, title: path })),
   ];
+  const emptyMessage =
+    scopedWorkspace && !currentSource
+      ? "noCurrentRepository"
+      : scope
+        ? "emptySource"
+        : "emptyRuntime";
   const commandError =
     command.phase === "failed" || command.phase === "unconfirmed"
       ? command.error
@@ -257,7 +287,22 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
     commandError ?? (opening?.phase === "failed" ? opening.error : undefined);
 
   const worktreeCatalog = (
-    <Panel label={t("title")} header={<PanelTitle>{t("title")}</PanelTitle>}>
+    <Panel
+      label={t("title")}
+      header={<PanelHeader title={t("title")} />}
+      controls={
+        <search aria-label={t("scope")}>
+          <FormField label={t("scope")}>
+            <Select
+              label={t("scope")}
+              value={scope}
+              onValueChange={setSourceFilter}
+              options={scopeOptions}
+            />
+          </FormField>
+        </search>
+      }
+    >
       {error !== undefined && (
         <p role="alert">{failureText(error, t("failed"))}</p>
       )}
@@ -271,14 +316,6 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
         <p role="status">{t("created")}</p>
       )}
       {recovery}
-      <FormField label={t("scope")}>
-        <Select
-          label={t("scope")}
-          value={scope}
-          onValueChange={setSourceFilter}
-          options={scopeOptions}
-        />
-      </FormField>
       <Disclosure title={t("create")} indicator="trailing">
         <form
           onSubmit={(event) => {
@@ -329,70 +366,79 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
         <Metadata role="status">{t("worktreesLoading")}</Metadata>
       )}
       {tasks?.length === 0 && matchingCatalog?.error === undefined && (
-        <Metadata role="status">
-          {t(scope ? "emptySource" : "emptyRuntime")}
-        </Metadata>
+        <Metadata role="status">{t(emptyMessage)}</Metadata>
       )}
-      {tasks?.map((task) => (
-        <RecordGroup key={task.id}>
-          <RecordBody>
-            <bdi dir="ltr">
-              <code>{task.workspace.path}</code>
-            </bdi>
-          </RecordBody>
-          <Metadata>
-            {t("sourceCheckout")}{" "}
-            <bdi dir="ltr">
-              <code style={{ overflowWrap: "anywhere" }}>
-                {task.source.path}
-              </code>
-            </bdi>
-          </Metadata>
-          <Metadata>
-            <code>{task.base}</code>
-          </Metadata>
-          {task.setup && (
-            <details>
-              <summary>
-                {t("setup")}
-                {task.setup.exitCode === undefined
-                  ? ""
-                  : ` · ${task.setup.exitCode}`}
-              </summary>
-              <pre className="whitespace-pre-wrap break-all">
-                {task.setup.command}
-                {"\n"}
-                {task.setup.output}
-              </pre>
-            </details>
-          )}
-          <FormActions label={t("title")}>
-            <Button
-              disabled={disabled || !task.available || !context.openSession}
-              onClick={() => void open(task)}
-            >
-              {t("open")}
-            </Button>
-            <Button
-              disabled={disabled || !task.available}
-              onClick={(event) => {
-                previewTrigger.current = event.currentTarget;
-                void showPreview(task);
-              }}
-            >
-              {t("preview")}
-            </Button>
-            <Button
-              disabled={disabled}
-              onClick={() =>
-                void settle("release", () => commands.release(task.id))
-              }
-            >
-              {t("release")}
-            </Button>
-          </FormActions>
+      {tasks && tasks.length > 0 && (
+        <RecordGroup variant="list" aria-label={t("title")}>
+          {tasks.map((task) => (
+            <ListRow key={task.id} aria-label={task.workspace.path}>
+              <Facts
+                values={[
+                  [
+                    t("sourceCheckout"),
+                    <bdi dir="ltr">{task.source.path}</bdi>,
+                  ],
+                  [
+                    t("taskCheckout"),
+                    <bdi dir="ltr">{task.workspace.path}</bdi>,
+                  ],
+                  [
+                    t("base"),
+                    task.available ? undefined : (
+                      <code dir="ltr">{task.base}</code>
+                    ),
+                  ],
+                ]}
+              />
+              {task.setup && (
+                <details>
+                  <summary>
+                    {t("setup")}
+                    {task.setup.exitCode === undefined
+                      ? ""
+                      : ` · ${task.setup.exitCode}`}
+                  </summary>
+                  <pre className="whitespace-pre-wrap break-all">
+                    {task.setup.command}
+                    {"\n"}
+                    {task.setup.output}
+                  </pre>
+                </details>
+              )}
+              <FormActions label={t("taskActions")}>
+                <Button
+                  variant="soft"
+                  size="sm"
+                  disabled={disabled || !task.available || !context.openSession}
+                  onClick={() => void open(task)}
+                >
+                  {t("open")}
+                </Button>
+                <ActionMenu
+                  label={t("taskActions")}
+                  disabled={disabled}
+                  items={[
+                    {
+                      label: t("preview"),
+                      disabled: !task.available,
+                      onSelect: (opener) => {
+                        previewTrigger.current = opener;
+                        void showPreview(task);
+                      },
+                    },
+                    {
+                      label: t("release"),
+                      tone: "negative",
+                      onSelect: () =>
+                        void settle("release", () => commands.release(task.id)),
+                    },
+                  ]}
+                />
+              </FormActions>
+            </ListRow>
+          ))}
         </RecordGroup>
-      ))}
+      )}
     </Panel>
   );
 

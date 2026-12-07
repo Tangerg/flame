@@ -1,7 +1,9 @@
 export const es: Record<string, string> = {
   scope: "Ámbito de los árboles de trabajo",
   allWorktrees: "Todos los árboles de trabajo de este Runtime",
-  currentSource: "Origen actual · {{name}}",
+  currentSource: "Repositorio actual",
+  noCurrentRepository: "El espacio de trabajo actual no tiene un repositorio Git.",
+  taskActions: "Acciones del árbol de trabajo",
   sourceCheckout: "Copia de origen",
   worktreesLoading: "Cargando árboles de trabajo…",
   emptyRuntime: "No hay árboles de trabajo de tareas en este Runtime.",

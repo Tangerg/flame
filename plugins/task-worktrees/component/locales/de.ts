@@ -1,7 +1,9 @@
 export const de: Record<string, string> = {
   scope: "Worktree-Bereich",
   allWorktrees: "Alle Worktrees in dieser Runtime",
-  currentSource: "Aktuelle Quelle · {{name}}",
+  currentSource: "Aktuelles Repository",
+  noCurrentRepository: "Der aktuelle Arbeitsbereich enthält kein Git-Repository.",
+  taskActions: "Worktree-Aktionen",
   sourceCheckout: "Quell-Checkout",
   worktreesLoading: "Aufgaben-Worktrees werden gelesen…",
   emptyRuntime: "In dieser Runtime gibt es keine Aufgaben-Worktrees.",

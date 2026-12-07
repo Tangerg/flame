@@ -1,7 +1,9 @@
 export const ja: Record<string, string> = {
   scope: "表示範囲",
   allWorktrees: "この Runtime のすべての作業ツリー",
-  currentSource: "現在の作成元 · {{name}}",
+  currentSource: "現在のリポジトリ",
+  noCurrentRepository: "現在のワークスペースに Git リポジトリがありません。",
+  taskActions: "作業ツリーの操作",
   sourceCheckout: "作成元のチェックアウト",
   worktreesLoading: "タスクの作業ツリーを読み込み中…",
   emptyRuntime: "この Runtime にタスクの作業ツリーはありません。",

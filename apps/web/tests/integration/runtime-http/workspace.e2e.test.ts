@@ -403,8 +403,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
     const source = join(fixture.root, "catalog-source");
     const nested = join(source, "nested");
     const otherSource = join(fixture.root, "catalog-other-source");
+    const plainFolder = join(fixture.root, "catalog-without-git");
     await mkdir(nested, { recursive: true });
     await mkdir(otherSource);
+    await mkdir(plainFolder);
     for (const path of [source, otherSource]) {
       const git = workspaceGit(path);
       await git("init", "--quiet", "--template=", "--initial-branch=main");
@@ -432,6 +434,10 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: workspace", () => {
       await expect(tasks.list({ workspace: { path: nested } })).resolves.toEqual(expected);
       await expect(tasks.list({ workspace: selected.workspace })).resolves.toEqual(expected);
       await expect(tasks.list({ source: selected.source })).resolves.toEqual(expected);
+      await expect(tasks.list({ workspace: { path: plainFolder } })).resolves.toEqual({
+        sources,
+        tasks: [],
+      });
     } finally {
       await writeFile(marker, originalMarker);
       await tasks.release(other.id);

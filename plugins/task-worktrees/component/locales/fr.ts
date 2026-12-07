@@ -1,7 +1,9 @@
 export const fr: Record<string, string> = {
   scope: "Périmètre des arbres de travail",
   allWorktrees: "Tous les arbres de travail de ce Runtime",
-  currentSource: "Source actuelle · {{name}}",
+  currentSource: "Dépôt actuel",
+  noCurrentRepository: "L’espace de travail actuel ne contient aucun dépôt Git.",
+  taskActions: "Actions de l’arbre de travail",
   sourceCheckout: "Copie source",
   worktreesLoading: "Chargement des arbres de travail…",
   emptyRuntime: "Ce Runtime ne contient aucun arbre de travail de tâche.",

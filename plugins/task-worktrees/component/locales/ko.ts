@@ -1,7 +1,9 @@
 export const ko: Record<string, string> = {
   scope: "조회 범위",
   allWorktrees: "이 Runtime의 모든 워크트리",
-  currentSource: "현재 소스 · {{name}}",
+  currentSource: "현재 저장소",
+  noCurrentRepository: "현재 작업 공간에 Git 저장소가 없습니다.",
+  taskActions: "워크트리 작업",
   sourceCheckout: "소스 체크아웃",
   worktreesLoading: "작업 워크트리를 불러오는 중…",
   emptyRuntime: "이 Runtime에 작업 워크트리가 없습니다.",

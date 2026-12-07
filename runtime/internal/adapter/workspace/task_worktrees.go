@@ -119,8 +119,9 @@ func (b *TaskWorktrees) List(ctx context.Context, scope work.TaskWorktreeCatalog
 		}
 	}
 	catalog.Sources = slices.Sorted(maps.Keys(sources))
+	scoped := scope.Workspace != nil || scope.Source != nil
 	for _, record := range records {
-		if catalog.Source != "" && record.Source != catalog.Source {
+		if scoped && record.Source != catalog.Source {
 			continue
 		}
 		if err := ctx.Err(); err != nil {

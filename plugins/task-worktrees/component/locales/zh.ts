@@ -1,7 +1,9 @@
 export const zh: Record<string, string> = {
   scope: "查询范围",
   allWorktrees: "此 Runtime 的全部工作树",
-  currentSource: "当前来源 · {{name}}",
+  currentSource: "当前仓库",
+  noCurrentRepository: "当前工作区没有 Git 仓库。",
+  taskActions: "工作树操作",
   sourceCheckout: "源检出目录",
   worktreesLoading: "正在读取任务工作树…",
   emptyRuntime: "此 Runtime 中没有任务工作树。",

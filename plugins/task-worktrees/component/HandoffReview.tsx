@@ -166,6 +166,9 @@ export function HandoffReview({
               ],
             ]}
           />
+          <Metadata>
+            {t("base")} <code dir="ltr">{handoff.worktree.base}</code>
+          </Metadata>
           <Facts
             values={[
               [
