@@ -928,6 +928,8 @@
   "file.range.noTotal": "第 {{start}}–{{end}} 行",
   "file.range.single.noTotal": "第 {{line}} 行",
   "file.copyPath": "复制路径",
+  "file.browser.show": "显示文件列表",
+  "file.browser.hide": "隐藏文件列表",
   "file.reveal": "在 Finder 中显示",
   "file.openFailed": "无法打开 {{path}}。请重试。",
   "file.revealFailed": "无法在 Finder 中显示 {{path}}。请重试。",

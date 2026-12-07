@@ -24,6 +24,7 @@ export {
   useSetWorkspaceToolExpanded,
   useWorkspaceFileViewer,
   useWorkspaceSettingsPaneTarget,
+  inspectionSourceViewId,
   resolveInspectionReturn,
 } from "@/features/workspace/application/navigation";
 export { WORKSPACE_SETTINGS_VIEW } from "@/lib/navigation";

@@ -976,6 +976,8 @@
   "file.range.noTotal": "Líneas {{start}}–{{end}}",
   "file.range.single.noTotal": "Línea {{line}}",
   "file.copyPath": "Copiar ruta",
+  "file.browser.show": "Mostrar lista de archivos",
+  "file.browser.hide": "Ocultar lista de archivos",
   "file.reveal": "Mostrar en Finder",
   "file.openFailed": "No se pudo abrir {{path}}. Inténtalo de nuevo.",
   "file.revealFailed": "No se pudo mostrar {{path}} en Finder. Inténtalo de nuevo.",

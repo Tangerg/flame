@@ -928,6 +928,8 @@
   "file.range.noTotal": "{{start}}–{{end}}줄",
   "file.range.single.noTotal": "{{line}}번째 줄",
   "file.copyPath": "경로 복사",
+  "file.browser.show": "파일 목록 표시",
+  "file.browser.hide": "파일 목록 숨기기",
   "file.reveal": "Finder에서 보기",
   "file.openFailed": "{{path}}을(를) 열 수 없습니다. 다시 시도하세요.",
   "file.revealFailed": "Finder에서 {{path}}을(를) 표시할 수 없습니다. 다시 시도하세요.",

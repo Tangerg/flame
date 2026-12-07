@@ -18,7 +18,6 @@ import { DataError, DataView, SkeletonList } from "@/ui/index";
 import { Segmented, SystemMessage } from "@flame/ui";
 import { Icon, fileIconName } from "@/ui/index";
 import {
-  BackButton,
   Button,
   EmptyState,
   handoffFocus,
@@ -33,7 +32,6 @@ import { face } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { WorkspaceViewLayout } from "@/features/workspace/ui/WorkspaceViewLayout";
 import { type ActiveSessionWorkspaceSelection } from "@/features/agent/public/session";
-import { closeWorkspaceFile } from "@/features/workspace/public/navigation";
 import {
   type WorkspaceFileMode,
   type WorkspaceFileViewer,
@@ -298,12 +296,12 @@ function FileReadNotice({
 export function FilePreview({
   workspace,
   viewer,
-  backRef,
+  navigation,
   fileActions,
 }: {
   workspace: ActiveSessionWorkspaceSelection;
   viewer: WorkspaceFileViewer;
-  backRef?: Ref<HTMLButtonElement>;
+  navigation?: ReactNode;
   fileActions: LocalFileActions;
 }) {
   const workspaceAccess = useWorkspace();
@@ -445,16 +443,7 @@ export function FilePreview({
           <FilePageAction edge="earlier" paging={sourcePaging} />
         </>
       }
-      navigation={
-        backRef && (
-          <BackButton
-            ref={backRef}
-            aria-label={t("dock.tabs.close", { title: t("workspace.view.title.filePreview") })}
-            data-chrome-focus=""
-            onClick={closeWorkspaceFile.bind(null, workspaceAccess)}
-          />
-        )
-      }
+      navigation={navigation}
       icon={<Icon name={icon} size="sm" />}
       identity={
         <Tooltip label={<span dir="ltr">{path}</span>} disabled={!nameClamped}>

@@ -1,8 +1,15 @@
 import * as stylex from "@stylexjs/stylex";
 import { clsx } from "clsx";
-import { Activity } from "react";
+import { Activity, useId, useLayoutEffect, useRef, useState } from "react";
 import { PanelHost } from "@flame/ui/panel";
+import { layout } from "@flame/ui/tokens.stylex";
 import { ContentVisibility } from "@/ui/index";
+import { useWorkspace } from "@/features/workspace/public/workspace";
+import {
+  FileBrowserContext,
+  fileBrowserCompanionAttribute,
+  type FileBrowserControls,
+} from "@/features/workspace/public/fileBrowser";
 import { useContextDockCatalog } from "@/features/workspace/public/contextDockCatalog";
 import { dockViewMarker, WORKSPACE_DOCK_CATALOG } from "@/features/workspace/public/navigation";
 import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
@@ -15,6 +22,18 @@ import {
 } from "@/features/shell/workbench/panel/workspacePresentation";
 import { DockCatalogPage } from "@/features/shell/workbench/panel/DockHeader";
 import { paneStyles } from "@/features/shell/workbench/panel/ConversationPane";
+
+// Reserve the reader's usable width after the tree and gutter are allocated.
+const FILE_SPLIT_MIN_WIDTH = 656;
+const styles = stylex.create({
+  split: {
+    display: "grid",
+    gridTemplateColumns: "clamp(11rem, 23%, 15rem) minmax(0, 1fr)",
+    gridTemplateRows: "minmax(0, 1fr)",
+    gap: layout.compactGutter,
+  },
+  column: { position: "relative", inset: "auto", minWidth: 0, minHeight: 0 },
+});
 
 export function WorkspaceViewStack({
   presentation,
@@ -46,10 +65,66 @@ export function WorkspaceViewStack({
   openViewIds: ReadonlySet<string>;
 }) {
   const t = useT();
+  const workspace = useWorkspace();
   const main = presentation === "main";
   const mainViewId = main ? presentedViewId : null;
+  const browserViewId = [...viewsById.values()].find((view) => view.fileBrowser)?.id;
+  const readingFile = browserViewId !== undefined && shown && presentedViewId === "file";
+  const stack = useRef<HTMLDivElement>(null);
+  const browser = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const browserRegion = useId();
+  const [fitsFileSplit, setFitsFileSplit] = useState(false);
+  const [browserCollapsed, setBrowserCollapsed] = useState(false);
+  const split = readingFile && fitsFileSplit && !browserCollapsed;
+
+  useLayoutEffect(() => {
+    const element = stack.current;
+    if (!element || !readingFile) return;
+    const measure = () => {
+      const fits = element.clientWidth >= FILE_SPLIT_MIN_WIDTH;
+      const focused = element.ownerDocument.activeElement;
+      if (!fits && (browser.current?.contains(focused) || focused === trigger.current)) {
+        presentationRef.current?.focus({ preventScroll: true });
+      }
+      setFitsFileSplit(fits);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [readingFile, presentationRef]);
+
+  const fileBrowser: FileBrowserControls | null =
+    readingFile && browserViewId
+      ? {
+          viewId: browserViewId,
+          disclosure: fitsFileSplit ? { expanded: split, controls: browserRegion } : undefined,
+          trigger,
+          activate(origin) {
+            if (fitsFileSplit) {
+              if (browser.current?.contains(origin.ownerDocument.activeElement))
+                origin.focus({ preventScroll: true });
+              setBrowserCollapsed((collapsed) => !collapsed);
+            } else {
+              workspace.navigation.openView(browserViewId, { origin, placement: presentation });
+            }
+          },
+        }
+      : null;
+  const retainBrowser = browserViewId !== undefined &&
+    (mountedViewIds.has(browserViewId) || mountedViewIds.has("file"));
+  const viewIds = [
+    ...(retainBrowser ? [browserViewId] : []),
+    ...[...mountedViewIds].filter((id) => id !== browserViewId).sort(),
+  ];
+
   return (
-    <div className={clsx("agent-workspace-surface", stylex.props(sh.anchor).className)}>
+    <div
+      ref={stack}
+      data-file-split={split ? "" : undefined}
+      className={clsx("agent-workspace-surface", stylex.props(sh.anchor, split && styles.split).className)}
+    >
       <Activity mode={presentedViewId === WORKSPACE_DOCK_CATALOG ? "visible" : "hidden"}>
         <div
           ref={mainViewId === WORKSPACE_DOCK_CATALOG ? mainViewRef : undefined}
@@ -64,26 +139,35 @@ export function WorkspaceViewStack({
         </div>
       </Activity>
       {/* Moving retained readers with the tab strip can reset their WebKit scroll positions. */}
-      {[...mountedViewIds].sort().map((viewId) => {
-        const visible = viewId === presentedViewId && shown;
+      {viewIds.map((viewId) => {
+        const isBrowser = viewId === browserViewId;
+        const companion = split && isBrowser;
+        const column = split && (isBrowser || viewId === "file");
+        const visible = companion || (viewId === presentedViewId && shown);
         return (
           <div
             key={viewId}
+            ref={isBrowser ? browser : undefined}
+            id={isBrowser ? browserRegion : undefined}
+            data-file-split-column={column ? "" : undefined}
             inert={!visible}
             aria-hidden={!visible || undefined}
             {...dockViewMarker(addressable ? viewId : undefined)}
-            {...stylex.props(sh.overlay, !visible && paneStyles.inactiveView)}
+            {...(companion ? { [fileBrowserCompanionAttribute]: "" } : {})}
+            {...stylex.props(sh.overlay, column && styles.column, !visible && paneStyles.inactiveView)}
           >
             <ContentVisibility visible={visible} fallbackFocus={presentationRef}>
-              <PanelHost density={main ? "page" : "compact"}>
-                <WorkspaceViewBody
-                  ref={viewId === mainViewId ? mainViewRef : undefined}
-                  viewId={viewId}
-                  component={viewsById.get(viewId)?.component}
-                  title={viewTitle(viewId)}
-                  loading={isViewLoading(viewId)}
-                  presentation={presentation}
-                />
+              <PanelHost density={main && !companion ? "page" : "compact"}>
+                <FileBrowserContext value={viewId === "file" ? fileBrowser : null}>
+                  <WorkspaceViewBody
+                    ref={viewId === mainViewId ? mainViewRef : undefined}
+                    viewId={viewId}
+                    component={viewsById.get(viewId)?.component}
+                    title={viewTitle(viewId)}
+                    loading={isViewLoading(viewId)}
+                    presentation={companion ? "companion" : presentation}
+                  />
+                </FileBrowserContext>
               </PanelHost>
             </ContentVisibility>
           </div>

@@ -199,7 +199,7 @@ export function AgentDockPanel({
   ...props
 }: Omit<ComponentProps<"div">, "role" | "hidden" | "inert"> & {
   value: string;
-  presentation: "dock" | "main";
+  presentation: "dock" | "main" | "companion";
 }) {
   return (
     <TabsPrimitive.Panel
@@ -208,7 +208,8 @@ export function AgentDockPanel({
       keepMounted
       // The host retains inactive layout so WebKit preserves native scroll positions.
       hidden={false}
-      role={presentation === "main" ? "region" : "tabpanel"}
+      role={presentation === "dock" ? "tabpanel" : "region"}
+      {...(presentation === "companion" ? { inert: false } : {})}
     />
   );
 }

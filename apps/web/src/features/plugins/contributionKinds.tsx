@@ -58,10 +58,10 @@ const materialDockPlacement = new Map<string, DockPlacement>([
   ["usage-live", runtimeView],
 ]);
 
-const installedPanelDockPlacement = new Map<string, DockPlacement>([
-  [tupleKey("flame.file-browser", "files"), workspaceReader],
-  [tupleKey("flame.task-worktrees", "tasks"), workspaceReader],
-  [tupleKey("flame.trajectory", "trajectory"), { defaultPlacement: "dock", group: "session" }],
+const installedWorkspaceViews = new Map<string, Pick<WorkspaceViewSpec, "dock" | "fileBrowser">>([
+  [tupleKey("flame.file-browser", "files"), { dock: workspaceReader, fileBrowser: true }],
+  [tupleKey("flame.task-worktrees", "tasks"), { dock: workspaceReader }],
+  [tupleKey("flame.trajectory", "trajectory"), { dock: { defaultPlacement: "dock", group: "session" } }],
 ]);
 
 export function operationBinding(
@@ -353,6 +353,9 @@ function contributePlacedComponent(
       { key: id },
     );
   }
+  const installedView = placement === "workspaceView"
+    ? installedWorkspaceViews.get(tupleKey(installation.selected.name, entry.id))
+    : undefined;
   lifetime.add(
     WORKSPACE_VIEW,
     {
@@ -361,9 +364,9 @@ function contributePlacedComponent(
       localizedTitles: entry.localizedTitles,
       material: entry.material,
       dock: placement === "workspaceView"
-        ? (entry.material ? materialDockPlacement.get(entry.material) : undefined) ??
-          installedPanelDockPlacement.get(tupleKey(installation.selected.name, entry.id))
+        ? (entry.material ? materialDockPlacement.get(entry.material) : undefined) ?? installedView?.dock
         : undefined,
+      fileBrowser: installedView?.fileBrowser,
       projectView: placement === "projectView",
       component: PlacedComponent,
     },

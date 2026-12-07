@@ -1011,6 +1011,8 @@ export const en = {
   "file.range.noTotal": "Lines {{start}}–{{end}}",
   "file.range.single.noTotal": "Line {{line}}",
   "file.copyPath": "Copy path",
+  "file.browser.show": "Show file list",
+  "file.browser.hide": "Hide file list",
 
   "file.reveal": "Show in Finder",
   "file.goToLine": "Go to line",

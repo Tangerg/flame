@@ -928,6 +928,8 @@
   "file.range.noTotal": "{{start}}–{{end}} 行目",
   "file.range.single.noTotal": "{{line}} 行目",
   "file.copyPath": "パスをコピー",
+  "file.browser.show": "ファイル一覧を表示",
+  "file.browser.hide": "ファイル一覧を非表示",
   "file.reveal": "Finder で表示",
   "file.goToLine": "行へ移動",
   "file.goToLine.pending": "{{line}} 行目に移動中",

@@ -1,15 +1,20 @@
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useRef } from "react";
+import { use, useLayoutEffect, useRef } from "react";
+import { BackButton, IconButton } from "@flame/ui";
+import { iconGlyph } from "@/ui/icons/index";
 import { openLocalFile, revealLocalFile } from "@/features/workspace/application/localFileActions";
 import { useT } from "@/lib/i18n/index";
 import { WorkspaceViewLayout } from "@/features/workspace/ui/WorkspaceViewLayout";
 import { useActiveSessionWorkspace } from "@/features/agent/public/session";
 import {
+  closeWorkspaceFile,
+  inspectionSourceViewId,
   useWorkspaceFileViewer,
   useWorkspaceInspection,
 } from "@/features/workspace/public/navigation";
+import { FileBrowserContext } from "@/features/workspace/public/fileBrowser";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import { type LocalFileActions } from "@/features/workspace/ui/files/LocalFileFeedback";
 import { FilePreview } from "@/features/workspace/ui/files/FilePreview";
@@ -33,7 +38,11 @@ export function FileWorkspace() {
   const { feedback, run, reset } = useAsyncFeedback();
   const viewer = useWorkspaceFileViewer();
   const path = viewer?.intent.path;
-  const inspecting = useWorkspaceInspection()?.viewId === "file";
+  const inspection = useWorkspaceInspection();
+  const inspecting = inspection?.viewId === "file";
+  const browser = use(FileBrowserContext);
+  const backToBrowser = inspecting && inspectionSourceViewId(inspection.returnSource) === browser?.viewId;
+  const browse = browser && (browser.disclosure !== undefined || !backToBrowser);
   const workspace = useActiveSessionWorkspace();
   const panelRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
@@ -76,7 +85,25 @@ export function FileWorkspace() {
         ])}
         workspace={workspace}
         viewer={viewer}
-        backRef={inspecting ? undefined : backRef}
+        navigation={browse ? (
+          <IconButton
+            ref={browser.trigger}
+            icon={iconGlyph("panel-l")}
+            size="sm"
+            aria-label={t(browser.disclosure?.expanded ? "file.browser.hide" : "file.browser.show")}
+            aria-expanded={browser.disclosure?.expanded}
+            aria-controls={browser.disclosure?.controls}
+            data-chrome-focus=""
+            onClick={({ currentTarget }) => browser.activate(currentTarget)}
+          />
+        ) : !inspecting ? (
+          <BackButton
+            ref={backRef}
+            aria-label={t("dock.tabs.close", { title: t("workspace.view.title.filePreview") })}
+            data-chrome-focus=""
+            onClick={() => closeWorkspaceFile(workspaceAccess)}
+          />
+        ) : undefined}
         fileActions={fileActions}
       />
     </div>

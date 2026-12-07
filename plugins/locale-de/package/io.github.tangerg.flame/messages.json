@@ -952,6 +952,8 @@
   "file.range.noTotal": "Zeilen {{start}}–{{end}}",
   "file.range.single.noTotal": "Zeile {{line}}",
   "file.copyPath": "Pfad kopieren",
+  "file.browser.show": "Dateiliste anzeigen",
+  "file.browser.hide": "Dateiliste ausblenden",
   "file.reveal": "Im Finder zeigen",
   "file.openFailed": "{{path}} konnte nicht geöffnet werden. Versuche es erneut.",
   "file.revealFailed": "{{path}} konnte nicht im Finder gezeigt werden. Versuche es erneut.",

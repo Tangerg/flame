@@ -28,7 +28,7 @@ interface Props {
   component?: ComponentType;
   loading?: boolean;
   title: string;
-  presentation: "dock" | "main";
+  presentation: "dock" | "main" | "companion";
   insetFocusEdge?: boolean;
   ref?: Ref<HTMLDivElement>;
 }
@@ -116,7 +116,7 @@ export function WorkspaceViewBody({
     <AgentDockPanel
       value={viewId}
       presentation={presentation}
-      aria-label={presentation === "main" ? title : undefined}
+      aria-label={presentation === "dock" ? undefined : title}
       {...scroll}
       ref={attach}
       tabIndex={presentation === "dock" ? 0 : (scroll.tabIndex ?? -1)}

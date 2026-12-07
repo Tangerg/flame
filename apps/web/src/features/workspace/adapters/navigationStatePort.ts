@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { WORKSPACE_VIEW } from "@/features/workspace/public/views";
+import { fileBrowserCompanionAttribute } from "@/features/workspace/public/fileBrowser";
 import {
   compactSidebarMatches,
   type ShellLayoutStore,
@@ -396,10 +397,14 @@ export function createWorkspaceNavigation(
     setSettingsPane: (pane) => navigation.go({ settings: pane }),
     focusFile: (path) => useContextDockStore.getState().focusFile(path),
     openFile: (path, line, origin, restoreOrigin) => {
-      inspectFrom("file", origin, restoreOrigin);
+      const location = navigation.get();
+      const readingBesideTree =
+        (location.view ?? location.dock) === "file" &&
+        origin?.closest(`[${fileBrowserCompanionAttribute}]`) != null;
+      if (!readingBesideTree) inspectFrom("file", origin, restoreOrigin);
       const intent = { path, line: line ?? 0 };
       useContextDockStore.getState().setFileViewer({ intent });
-      openView("file");
+      if (!readingBesideTree) openView("file");
       return intent;
     },
     updateFileViewer: (intent, update) =>

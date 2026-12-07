@@ -1003,7 +1003,9 @@ body:has([data-slot="notification-toast"])
   :is(.agent-conversation-pane, .agent-context-dock):focus-visible
   > .agent-workspace-surface::after,
 .agent-dock-row
-  .agent-workspace-surface:has([data-slot="workspace-view-body"]:focus-visible)::after {
+  .agent-workspace-surface:not([data-file-split]):has([data-slot="workspace-view-body"]:focus-visible)::after,
+.agent-dock-row
+  [data-file-split-column]:has(> [data-slot="workspace-view-body"]:focus-visible)::after {
   content: "";
   position: absolute;
   inset-block-start: calc(var(--spacing) * 4);

@@ -35,6 +35,7 @@ export interface WorkspaceViewSpec {
     defaultPlacement: "dock" | "main";
     group?: ContextDockGroupId;
   };
+  fileBrowser?: true;
   projectView?: boolean;
   component: ComponentType;
 }

@@ -509,6 +509,11 @@ pane. Opening a file from the tree moves focus to its return action; returning
 restores the tree cursor. Selection changes preserve focus already placed in
 another region. Copy feedback appears only after the clipboard accepts the
 current path and resets when that path changes.
+When the file reader has room for two columns, the existing Files tree sits
+beside it with an independent scroll position and a quiet show or hide control.
+Selecting a file from the adjacent tree updates the reader in place and keeps
+keyboard focus in the tree. With less room the reader uses the Files view as a
+separate step. Both layouts keep the same expanded folders and selected path.
 Source uses the file preview's reading plane. The pinned gutter uses the same
 plane and muted ink so line numbers stay readable during horizontal scrolling.
 Paging through source starts at the edge nearest the previous view. An earlier
