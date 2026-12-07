@@ -62,7 +62,6 @@ export function FolderRow({
       aria-describedby={showPath ? pathId : undefined}
       aria-expanded={open}
       aria-label={folder.cwdMissing ? `${folder.name} — ${t("folder.row.missing")}` : undefined}
-      keepActionVisible
       trailing={
         !open && (
           <span {...stylex.props(pr.trailing)}>
@@ -79,14 +78,13 @@ export function FolderRow({
         )
       }
       action={
-        !folder.cwdMissing && (
+        !folder.cwdMissing && canCreateSession && (
           <IconButton
             icon={iconGlyph("plus")}
             size="sm"
             quiet
             data-chrome-focus=""
             aria-label={t("workIndex.row.newSession", { name: folder.name })}
-            disabled={!canCreateSession}
             onClick={() => onNewSession(folder)}
           />
         )

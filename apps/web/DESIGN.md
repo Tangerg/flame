@@ -417,8 +417,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   Clipped session and project titles show the full title on hover or keyboard focus.
 - An empty Project or Folder section offers its first action in the heading.
   A populated section uses the compact add button above its rows.
-- Each project and folder row keeps its new-session button visible beside the
-  name. A Project's name always opens its home. The chevron in the leading
+- Project and folder names share the text edge of their Session rows. Their
+  new-session button shares the trailing action slot and appears on hover or
+  keyboard focus. A Project's name opens its home. The chevron in the leading
   icon slot controls the Session list. Moving a Session to a Project shows
   the working folder that it keeps. The dialog focuses the current project
   and exposes every destination as a button.

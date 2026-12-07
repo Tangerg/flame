@@ -14,7 +14,7 @@ const rowStyles = stylex.create({
     gap: "var(--density-row-gap)",
     paddingInline: space.s2,
     borderWidth: 0,
-    textAlign: "left",
+    textAlign: "start",
     color: {
       default: color.fg,
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.fg,
@@ -48,9 +48,9 @@ const rowStyles = stylex.create({
     alignItems: "flex-start",
     paddingBlock: space.s2,
   },
-  nested: { paddingLeft: "var(--nested-row-indent)" },
+  nested: { paddingInlineStart: "var(--nested-row-indent)" },
   actioned: {
-    paddingRight: {
+    paddingInlineEnd: {
       default: "calc(var(--spacing) * (2 + 6 * var(--reveal, 1)))",
       "@media (hover: none)": space.s8,
     },
@@ -70,17 +70,20 @@ const rowStyles = stylex.create({
   trailing: { flexShrink: 0 },
   detail: { minWidth: 0, lineHeight: leading.body, color: color.fgFaint },
   host: { position: "relative", userSelect: "none" },
-  persistentAction: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) auto",
+  leadingActionSlot: {
+    position: "absolute",
+    insetBlock: 0,
+    insetInlineStart: space.s2,
+    inlineSize: "var(--icon-md)",
+    zIndex: 1,
+    display: "flex",
     alignItems: "center",
-    paddingInlineEnd: space.s1,
-    userSelect: "none",
+    justifyContent: "center",
   },
   actionSlot: {
     position: "absolute",
     insetBlock: 0,
-    right: space.s1,
+    insetInlineEnd: space.s1,
     display: "grid",
     placeItems: "center",
   },
@@ -110,8 +113,8 @@ interface AgentRowProps extends Omit<ButtonProps, "children" | "variant" | "size
   icon?: IconName;
   detail?: ReactNode;
   trailing?: ReactNode;
+  leadingAction?: ReactNode;
   action?: ReactNode;
-  keepActionVisible?: boolean;
   indent?: "none" | "nested";
   look?: "row" | "quiet" | "search";
   revealOverflow?: boolean;
@@ -186,8 +189,8 @@ export function AgentRow({
   icon,
   detail,
   trailing,
+  leadingAction,
   action,
-  keepActionVisible = false,
   indent = "none",
   look = "row",
   revealOverflow = false,
@@ -199,7 +202,7 @@ export function AgentRow({
 }: AgentRowProps) {
   const trackItem = useHoverTrackItem();
   const track = look === "search" ? null : trackItem;
-  const revealsAction = Boolean(action) && !keepActionVisible;
+  const revealsAction = Boolean(action);
   const overflowText = revealOverflow && typeof children === "string" ? children : undefined;
   const labelRef = useRef<HTMLSpanElement>(null);
   const tooltipActions = useRef<TooltipActions>(null);
@@ -223,14 +226,19 @@ export function AgentRow({
         track?.onPointerEnter();
       }}
       styles={[
-        rowSkin({ stacked: Boolean(detail), indent, actioned: revealsAction, look }),
+        rowSkin({
+          stacked: Boolean(detail),
+          indent: leadingAction ? "nested" : indent,
+          actioned: revealsAction,
+          look,
+        }),
         track ? rowStyles.tracked : null,
         callerStyles,
       ]}
       className={clsx("agent-row", className)}
     >
       {track?.hovered && <ItemHighlight layoutId={track.layoutId} />}
-      {icon && (
+      {icon && !leadingAction && (
         <Icon
           name={icon}
           size="md"
@@ -271,24 +279,20 @@ export function AgentRow({
     button
   );
 
-  if (!action) return row;
-  if (keepActionVisible)
-    return (
-      <div {...stylex.props(rowStyles.persistentAction)}>
-        {row}
-        {action}
-      </div>
-    );
+  if (!action && !leadingAction) return row;
 
   return (
     <div className={stylex.props(rowStyles.host, ROW_GROUP).className}>
+      {leadingAction && <span {...stylex.props(rowStyles.leadingActionSlot)}>{leadingAction}</span>}
       {row}
-      <span
-        data-reveal="hover"
-        className={stylex.props(rowStyles.actionSlot, HOVER_ACTION).className}
-      >
-        {action}
-      </span>
+      {action && (
+        <span
+          data-reveal="hover"
+          className={stylex.props(rowStyles.actionSlot, HOVER_ACTION).className}
+        >
+          {action}
+        </span>
+      )}
     </div>
   );
 }

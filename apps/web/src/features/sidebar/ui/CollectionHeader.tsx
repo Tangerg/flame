@@ -28,7 +28,7 @@ export function CollectionHeader({
         <Tooltip label={actionLabel} disabled={empty || disabled}>
           <Button
             variant="ghost"
-            size={empty ? "xs" : "icon-xs"}
+            size={empty ? "xs" : "icon-sm"}
             quiet={!empty}
             aria-label={actionLabel}
             disabled={disabled}
