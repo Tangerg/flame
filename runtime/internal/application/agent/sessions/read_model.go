@@ -38,40 +38,29 @@ type View struct {
 	Revision        uint64
 }
 
-// Reading the durable Run projection rather than the admission gate keeps
-// sessions.list linearized with the change notifications.
-func (c *Coordinator) Activities(ctx context.Context, sessionIDs []identity.SessionID) (map[identity.SessionID]Activity, error) {
+type RunState struct {
+	SessionID identity.SessionID
+	State     run.State
+}
+
+// Read committed Run state so the observed activity follows the change notifications.
+func (c *Coordinator) activities(ctx context.Context, sessionIDs []identity.SessionID) (map[identity.SessionID]Activity, error) {
 	activities := make(map[identity.SessionID]Activity, len(sessionIDs))
-	if len(sessionIDs) == 0 {
-		return activities, nil
-	}
-	requested := make(map[identity.SessionID]struct{}, len(sessionIDs))
 	for _, id := range sessionIDs {
-		requested[id] = struct{}{}
 		activities[id] = activityIdle
 	}
-	activeRuns, err := c.runs.ListNonTerminalRuns(ctx)
+	states, err := c.runs.NonTerminalStates(ctx, sessionIDs)
 	if err != nil {
 		return nil, err
 	}
-	for _, activeRun := range activeRuns {
-		sessionID := activeRun.SessionID()
-		if _, ok := requested[sessionID]; !ok {
-			continue
-		}
-		if activeRun.State() == run.Finished {
-			return nil, fmt.Errorf(
-				"sessions: non-terminal Run read returned finished Run %q",
-				activeRun.ID(),
-			)
-		}
-		activities[sessionID] = activities[sessionID].with(activeRun)
+	for _, state := range states {
+		activities[state.SessionID] = activities[state.SessionID].with(state.State)
 	}
 	return activities, nil
 }
 
-func (a Activity) with(value run.Run) Activity {
-	switch value.State() {
+func (a Activity) with(state run.State) Activity {
+	switch state {
 	case run.Running:
 		return ActivityRunning
 	case run.Waiting:
@@ -170,7 +159,7 @@ func (c *Coordinator) View(ctx context.Context, id identity.SessionID) (View, er
 }
 
 func (c *Coordinator) viewForSession(ctx context.Context, value session.Session) (View, error) {
-	activities, err := c.Activities(ctx, []identity.SessionID{value.ID()})
+	activities, err := c.activities(ctx, []identity.SessionID{value.ID()})
 	if err != nil {
 		return View{}, err
 	}
@@ -182,28 +171,41 @@ func (c *Coordinator) views(ctx context.Context, values []session.Session) ([]Vi
 	for index, value := range values {
 		ids[index] = value.ID()
 	}
-	activities, err := c.Activities(ctx, ids)
+	activities, err := c.activities(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
 	views := make([]View, 0, len(values))
+	inspections := make(map[string]workspaceapp.DirectoryInspection)
 	for _, value := range values {
-		view, err := c.view(value, activities[value.ID()])
-		if err != nil {
-			return nil, err
+		path := value.Workspace().Path()
+		inspection, found := inspections[path]
+		if !found {
+			inspection, err = c.inspectWorkspace(path)
+			if err != nil {
+				return nil, err
+			}
+			inspections[path] = inspection
 		}
-		views = append(views, view)
+		views = append(views, sessionView(value, inspection, activities[value.ID()]))
 	}
 	return views, nil
 }
 
 func (c *Coordinator) view(value session.Session, activity Activity) (View, error) {
-	path := value.Workspace().Path()
-	inspection, err := c.paths.Inspect(path)
+	inspection, err := c.inspectWorkspace(value.Workspace().Path())
 	if err != nil {
-		return View{}, fmt.Errorf("sessions: inspect workspace %q: %w", path, err)
+		return View{}, err
 	}
 	return sessionView(value, inspection, activity), nil
+}
+
+func (c *Coordinator) inspectWorkspace(path string) (workspaceapp.DirectoryInspection, error) {
+	inspection, err := c.paths.Inspect(path)
+	if err != nil {
+		return workspaceapp.DirectoryInspection{}, fmt.Errorf("sessions: inspect workspace %q: %w", path, err)
+	}
+	return inspection, nil
 }
 
 func sessionView(value session.Session, inspection workspaceapp.DirectoryInspection, activity Activity) View {

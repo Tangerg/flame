@@ -7,10 +7,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 )
 
-func (r *RunStore) ListNonTerminalRuns(ctx context.Context) ([]run.Run, error) {
-	return r.listNonTerminalRuns(ctx, "")
-}
-
 // Both resume and subtree cancellation retain the accepted transition here
 // until the original execution has taken ownership again.
 const withoutAcceptedContinuation = ` AND NOT EXISTS (
@@ -18,13 +14,14 @@ const withoutAcceptedContinuation = ` AND NOT EXISTS (
 	WHERE accepted.root_run_id = COALESCE(NULLIF(r.root_run_id, ''), r.run_id)
 )`
 
-func (r *RunStore) listNonTerminalRuns(ctx context.Context, restriction string) ([]run.Run, error) {
-	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]run.Run, error) {
-		rows, err := r.db.connection(ctx).QueryContext(ctx, `SELECT `+runColumns+`
+func (p *RecoveryStore) ListRecoveryCandidates(ctx context.Context) ([]run.Run, error) {
+	db := p.runs.db
+	return scopedValue(ctx, db.read, func(ctx context.Context) ([]run.Run, error) {
+		rows, err := db.connection(ctx).QueryContext(ctx, `SELECT `+runColumns+`
 		   FROM runs AS r
 		   `+runReadJoins+`
-		  WHERE r.state != ?`+restriction+`
-		  ORDER BY r.created_at, r.run_id`, string(run.Finished))
+		  WHERE r.`+nonTerminalRunPredicate+withoutAcceptedContinuation+`
+		  ORDER BY r.created_at, r.run_id`)
 		if err != nil {
 			return nil, fmt.Errorf("sqlite: list non-terminal Runs: %w", err)
 		}

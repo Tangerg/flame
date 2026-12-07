@@ -12,6 +12,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 )
 
+const sessionCatalogOrder = `favorite DESC, updated_at DESC, id DESC`
+
 func (s *SessionStore) List(ctx context.Context) ([]session.Session, error) {
 	return s.list(ctx, session.AllCatalogEntries(), nil, 0)
 }
@@ -35,9 +37,8 @@ func (s *SessionStore) list(ctx context.Context, filter session.CatalogFilter, a
 		var predicates []string
 		var args []any
 		if search, present := filter.Search(); present {
-			pattern := "%" + escapeSessionLikePattern(search) + "%"
-			predicates = append(predicates, `(title_search LIKE ? ESCAPE '\' OR workspace_search LIKE ? ESCAPE '\')`)
-			args = append(args, pattern, pattern)
+			predicates = append(predicates, `(instr(title_search, ?) > 0 OR instr(workspace_search, ?) > 0)`)
+			args = append(args, search, search)
 		}
 		if prefix, present := filter.IDPrefix(); present {
 			predicates = append(predicates, `instr(id, ?) = 1`)
@@ -52,17 +53,13 @@ func (s *SessionStore) list(ctx context.Context, filter session.CatalogFilter, a
 			args = append(args, project.String())
 		}
 		if after != nil {
-			favorite := boolToInt(after.Favorite())
-			updatedAt := after.UpdatedAt().UnixNano()
-			predicates = append(predicates, `(favorite < ?
-			OR (favorite = ? AND updated_at < ?)
-			OR (favorite = ? AND updated_at = ? AND id < ?))`)
-			args = append(args, favorite, favorite, updatedAt, favorite, updatedAt, after.ID())
+			predicates = append(predicates, `(favorite, updated_at, id) < (?, ?, ?)`)
+			args = append(args, boolToInt(after.Favorite()), after.UpdatedAt().UnixNano(), after.ID())
 		}
 		if len(predicates) > 0 {
 			query += ` WHERE ` + strings.Join(predicates, ` AND `)
 		}
-		query += ` ORDER BY favorite DESC, updated_at DESC, id DESC`
+		query += ` ORDER BY ` + sessionCatalogOrder
 		if limit > 0 {
 			query += ` LIMIT ?`
 			args = append(args, limit)
@@ -85,10 +82,6 @@ func (s *SessionStore) list(ctx context.Context, filter session.CatalogFilter, a
 		}
 		return out, nil
 	})
-}
-
-func escapeSessionLikePattern(value string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(value)
 }
 
 func (s *SessionStore) Exists(ctx context.Context, id identity.SessionID) (bool, error) {

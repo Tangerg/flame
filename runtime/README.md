@@ -146,6 +146,11 @@ error data and the original command identity. See
 
 ## Read history and evidence
 
+`sessions.list` orders favorites first, followed by the most recently updated
+Sessions and then descending Session IDs. Its cursor continues that order
+within the original filters. Search matches literal text in the Session title
+or stored workspace path, ignoring case. Activity follows committed Run state.
+
 `sessions.snapshot` returns a coherent recent history window and open
 interrupts. Continue older Items using `beforeItems` with a Session-scoped
 `items.list` in descending order. Merge by Item ID. `runs.list` reads the

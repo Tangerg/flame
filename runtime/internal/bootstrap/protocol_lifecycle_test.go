@@ -251,6 +251,7 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 	case <-time.After(lifecycleWaitBudget(p.t)):
 		p.t.Fatal("timed out waiting for first model call")
 	}
+	p.requireCatalogStatus(p.api, protocol.SessionStatusRunning)
 
 	commandEndpoint := p.host.Endpoint()
 	options := runCommandOptions(commandEndpoint, "protocol-lifecycle-steer", protocol.InterruptQuestion)
@@ -278,6 +279,7 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 	if waiting.Status != protocol.RunStatusWaiting || waiting.Outcome != nil || waiting.ActiveSegmentID != "" {
 		p.t.Fatalf("waiting run = %+v, want waiting without outcome or active segment", waiting)
 	}
+	p.requireCatalogStatus(p.api, protocol.SessionStatusWaiting)
 	pending, err := p.api.ListInterrupts(p.ctx, protocol.ListInterruptsRequest{
 		RootRunID: started.RunID,
 	})
@@ -292,6 +294,17 @@ func (p *protocolLifecycleFixture) startAndPark(steerContext context.Context) pr
 		p.t.Fatalf("pending interrupt = %+v, want this run's question", question)
 	}
 	return question
+}
+
+func (p *protocolLifecycleFixture) requireCatalogStatus(api *delivery.Handler, status protocol.SessionStatus) {
+	p.t.Helper()
+	page, err := api.ListSessions(p.ctx, protocol.ListSessionsRequest{IDPrefix: p.sessionID})
+	if err != nil {
+		p.t.Fatalf("sessions.list for %s: %v", p.sessionID, err)
+	}
+	if len(page.Data) != 1 || page.Data[0].ID != p.sessionID || page.Data[0].Status != status {
+		p.t.Fatalf("sessions.list for %s = %+v; want status %s", p.sessionID, page.Data, status)
+	}
 }
 
 func (p *protocolLifecycleFixture) domainFailureDiagnostic(runID string) string {
@@ -391,6 +404,7 @@ func (p *protocolLifecycleFixture) resumeAndCancelWith(
 		p.t.Fatalf("runs.cancel result = %+v, want finished(canceled) root", canceled)
 	}
 	waitForRunEvents(p.t, resumeEventsDone, "canceled segment")
+	p.requireCatalogStatus(api, protocol.SessionStatusIdle)
 	if closeFirst {
 		p.closeFirstRuntime()
 	}

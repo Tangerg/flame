@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	rundomain "github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 )
@@ -29,7 +30,8 @@ const runReadJoins = `LEFT JOIN interrupts AS i
 		        ELSE r.root_run_id
 		      END`
 const rootRunPredicate = `root_run_id = ''`
-const activeRootRunPredicate = `state != '` + string(rundomain.Finished) + `' AND ` + rootRunPredicate
+const nonTerminalRunPredicate = `state != '` + string(rundomain.Finished) + `'`
+const activeRootRunPredicate = nonTerminalRunPredicate + ` AND ` + rootRunPredicate
 
 func (r *RunStore) HasRootRun(ctx context.Context, sessionID identity.SessionID) (bool, error) {
 	if err := validateResource("check Session for root Runs", sessionID); err != nil {
@@ -70,6 +72,42 @@ func (r *RunStore) ActiveRoot(ctx context.Context, sessionID identity.SessionID)
 			return nil, fmt.Errorf("sqlite: %s in Session %q: %w", operation, sessionID, err)
 		}
 		return &active, nil
+	})
+}
+
+func (r *RunStore) NonTerminalStates(ctx context.Context, sessionIDs []identity.SessionID) ([]sessions.RunState, error) {
+	if len(sessionIDs) == 0 {
+		return nil, nil
+	}
+	args := make([]any, len(sessionIDs))
+	for i, id := range sessionIDs {
+		args[i] = id
+	}
+	parameters := strings.Repeat("?, ", len(args)-1) + "?"
+	return scopedValue(ctx, r.db.read, func(ctx context.Context) ([]sessions.RunState, error) {
+		rows, err := r.db.connection(ctx).QueryContext(ctx, `SELECT DISTINCT session_id, state FROM runs
+			WHERE `+nonTerminalRunPredicate+` AND session_id IN (`+parameters+`)`, args...)
+		if err != nil {
+			return nil, fmt.Errorf("sqlite: read Session Run states: %w", err)
+		}
+		defer rows.Close()
+		var states []sessions.RunState
+		for rows.Next() {
+			var value sessions.RunState
+			var state string
+			if err := rows.Scan(&value.SessionID, &state); err != nil {
+				return nil, fmt.Errorf("sqlite: read Session Run states: %w", err)
+			}
+			value.State, err = parseRunState(state)
+			if err != nil {
+				return nil, err
+			}
+			states = append(states, value)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, fmt.Errorf("sqlite: read Session Run states: %w", err)
+		}
+		return states, nil
 	})
 }
 

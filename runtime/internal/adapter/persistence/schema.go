@@ -110,12 +110,14 @@ func currentSchema() []string {
 			isolated    INTEGER NOT NULL DEFAULT %[4]d CHECK (isolated IN (%[4]d, %[5]d)),
 			revision    INTEGER NOT NULL DEFAULT %[1]d CHECK (revision BETWEEN %[2]d AND %[3]d)
 		)`, firstExactInteger, firstExactInteger, exactint.Maximum, storedFalse, storedTrue),
-		`CREATE INDEX IF NOT EXISTS idx_sessions_updated_at
-			ON sessions(updated_at DESC)`,
+		`CREATE INDEX IF NOT EXISTS idx_sessions_catalog
+			ON sessions(` + sessionCatalogOrder + `)`,
 		`CREATE INDEX IF NOT EXISTS idx_sessions_parent
 			ON sessions(parent_id)`,
-		`CREATE INDEX IF NOT EXISTS idx_sessions_project
-			ON sessions(project_id) WHERE project_id IS NOT NULL`,
+		`CREATE INDEX IF NOT EXISTS idx_sessions_project_catalog
+			ON sessions(project_id, ` + sessionCatalogOrder + `) WHERE project_id IS NOT NULL`,
+		`CREATE INDEX IF NOT EXISTS idx_sessions_workspace_catalog
+			ON sessions(workspace_path, ` + sessionCatalogOrder + `)`,
 		`CREATE TABLE IF NOT EXISTS executor_checkpoints (
 			root_member_id TEXT    PRIMARY KEY,
 			session_id      TEXT    NOT NULL,
@@ -191,6 +193,8 @@ func currentSchema() []string {
 		),
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_runs_session_active
 			ON runs(session_id) WHERE ` + activeRootRunPredicate,
+		`CREATE INDEX IF NOT EXISTS idx_runs_session_non_terminal
+			ON runs(session_id, state) WHERE ` + nonTerminalRunPredicate,
 		`CREATE INDEX IF NOT EXISTS idx_runs_session
 			ON runs(session_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_runs_root
