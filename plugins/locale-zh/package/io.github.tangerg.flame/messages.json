@@ -627,6 +627,7 @@
   "taskOverview.step.pending": "待处理",
   "session.environment.label": "运行环境",
   "session.environment.directory": "工作目录",
+  "session.environment.openFolder": "在 Finder 中打开工作目录",
   "session.environment.branch": "Git 分支",
   "session.environment.worktree": "工作树分支",
   "session.environment.detached": "分离 HEAD",

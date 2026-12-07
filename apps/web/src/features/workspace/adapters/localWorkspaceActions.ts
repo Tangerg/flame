@@ -16,7 +16,7 @@ export function createLocalWorkspaceActions(
     },
     reveal(cwd, path) {
       if (!canAccessLocalWorkspace()) return Promise.resolve(false);
-      return host.revealPath(absoluteWorkspacePath(cwd, path));
+      return host.revealPath(path === undefined ? cwd : absoluteWorkspacePath(cwd, path));
     },
   };
 }

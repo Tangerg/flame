@@ -600,6 +600,7 @@
   "taskOverview.step.pending": "En attente",
   "session.environment.label": "Environnement de travail",
   "session.environment.directory": "Répertoire de travail",
+  "session.environment.openFolder": "Ouvrir le répertoire de travail dans le Finder",
   "session.environment.branch": "Branche Git",
   "session.environment.worktree": "Branche de l’arbre de travail",
   "session.environment.detached": "HEAD détachée",

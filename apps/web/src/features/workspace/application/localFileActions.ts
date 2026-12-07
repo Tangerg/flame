@@ -39,16 +39,16 @@ export function openLocalFile(
   );
 }
 
-export function revealLocalFile(
+export function revealLocalPath(
   notifications: NotificationFeed,
   workspaceAccess: WorkspaceAccess,
   cwd: string,
-  path: string,
+  path?: string,
 ): Promise<LocalFileActionResult> {
   return runLocalFileAction(
     notifications,
     () => workspaceAccess.local.reveal(cwd, path),
     "file.revealFailed",
-    path,
+    path ?? cwd,
   );
 }

@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync/atomic"
+	"time"
 	"unsafe"
 
 	"github.com/Tangerg/flame/apps/desktop/internal/bridge"
@@ -21,10 +24,6 @@ type workingDirectoryPicker interface {
 	ChooseWorkingDirectory() (string, error)
 }
 
-type pathRevealer interface {
-	OpenFileManager(path string, selectFile bool) error
-}
-
 type pathOpener interface {
 	OpenFile(path string) error
 }
@@ -32,7 +31,6 @@ type pathOpener interface {
 type nativeShell struct {
 	window        nativeWindow
 	reveal        func()
-	pathRevealer  pathRevealer
 	pathOpener    pathOpener
 	directories   workingDirectoryPicker
 	exports       exportDestinationPicker
@@ -89,7 +87,7 @@ func (d *DesktopHost) bind(shell nativeShell) error {
 	if d.shell != nil {
 		return errors.New("desktop host: native shell is already bound")
 	}
-	if shell.window == nil || shell.reveal == nil || shell.pathRevealer == nil || shell.pathOpener == nil ||
+	if shell.window == nil || shell.reveal == nil || shell.pathOpener == nil ||
 		shell.directories == nil || shell.exports == nil || shell.notifications == nil {
 		return errors.New("desktop host: native shell is incomplete")
 	}
@@ -137,11 +135,18 @@ func (d *DesktopHost) RevealPath(path string) error {
 	if d.shell == nil {
 		return errShellUnbound
 	}
-	clean, err := existingAbsolutePath(path)
+	clean, info, err := existingAbsolutePath(path)
 	if err != nil {
 		return fmt.Errorf("desktop host: reveal path: %w", err)
 	}
-	if err := d.shell.pathRevealer.OpenFileManager(clean, true); err != nil {
+	args := []string{"-R"}
+	if info.IsDir() {
+		args = []string{"-b", "com.apple.finder"}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	// Launch Finder with the captured path unchanged by environment expansion.
+	if err := exec.CommandContext(ctx, "/usr/bin/open", append(args, clean)...).Run(); err != nil {
 		return fmt.Errorf("desktop host: reveal path: %w", err)
 	}
 	return nil
@@ -151,7 +156,7 @@ func (d *DesktopHost) OpenPath(path string) error {
 	if d.shell == nil {
 		return errShellUnbound
 	}
-	clean, err := existingAbsolutePath(path)
+	clean, _, err := existingAbsolutePath(path)
 	if err != nil {
 		return fmt.Errorf("desktop host: open path: %w", err)
 	}
@@ -161,15 +166,16 @@ func (d *DesktopHost) OpenPath(path string) error {
 	return nil
 }
 
-func existingAbsolutePath(path string) (string, error) {
+func existingAbsolutePath(path string) (string, os.FileInfo, error) {
 	if !filepath.IsAbs(path) {
-		return "", fmt.Errorf("%q is not absolute", path)
+		return "", nil, fmt.Errorf("%q is not absolute", path)
 	}
 	clean := filepath.Clean(path)
-	if _, err := os.Stat(clean); err != nil {
-		return "", err
+	info, err := os.Stat(clean)
+	if err != nil {
+		return "", nil, err
 	}
-	return clean, nil
+	return clean, info, nil
 }
 
 // An empty selection means cancellation and must not become the process working directory.

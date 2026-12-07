@@ -28,10 +28,9 @@ func main() {
 			window.Show()
 			window.Focus()
 		},
-		pathRevealer: app.Env,
-		pathOpener:   app.Browser,
-		directories:  wailsWorkingDirectoryPicker{dialogs: app.Dialog, window: window},
-		exports:      wailsExportPicker{dialogs: app.Dialog, window: window},
+		pathOpener:  app.Browser,
+		directories: wailsWorkingDirectoryPicker{dialogs: app.Dialog, window: window},
+		exports:     wailsExportPicker{dialogs: app.Dialog, window: window},
 		notifications: wailsNotifications{
 			service: notifications.New(),
 			opened: func(target bridge.NotificationTarget) {

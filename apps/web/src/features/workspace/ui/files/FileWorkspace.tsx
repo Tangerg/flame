@@ -4,7 +4,7 @@ import * as stylex from "@stylexjs/stylex";
 import { use, useLayoutEffect, useRef } from "react";
 import { BackButton, IconButton } from "@flame/ui";
 import { iconGlyph } from "@/ui/icons/index";
-import { openLocalFile, revealLocalFile } from "@/features/workspace/application/localFileActions";
+import { openLocalFile, revealLocalPath } from "@/features/workspace/application/localFileActions";
 import { useT } from "@/lib/i18n/index";
 import { WorkspaceViewLayout } from "@/features/workspace/ui/WorkspaceViewLayout";
 import { useActiveSessionWorkspace } from "@/features/agent/public/session";
@@ -55,7 +55,7 @@ export function FileWorkspace() {
     },
     reveal(cwd, path) {
       void run(
-        () => revealLocalFile(messages, workspaceAccess, cwd, path),
+        () => revealLocalPath(messages, workspaceAccess, cwd, path),
         t("file.revealFailed", { path }),
       );
     },

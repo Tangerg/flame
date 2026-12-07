@@ -578,6 +578,7 @@
   "taskOverview.step.pending": "未着手",
   "session.environment.label": "作業環境",
   "session.environment.directory": "作業ディレクトリ",
+  "session.environment.openFolder": "作業ディレクトリを Finder で開く",
   "session.environment.branch": "Git ブランチ",
   "session.environment.worktree": "作業ツリーのブランチ",
   "session.environment.detached": "分離された HEAD",

@@ -482,7 +482,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   summary. Material navigation controls belong to the readers. The summary
   shows the captured working directory, connected Runtime, checkout, changes and
   available source material in the Dock. Change rows open their contributed
-  review view. Source rows open captured references and images. Reading the
+  review view. Source rows open captured references and images. The directory
+  row opens the captured working directory in Finder for a connected local
+  Runtime. It keeps the worktree path distinct from the Git root. Reading the
   summary uses the existing session and workspace facts.
 - Message stream + composer both cap at **`--content-max`**, centered between the
   rails, with a `--reading-gutter` inset.

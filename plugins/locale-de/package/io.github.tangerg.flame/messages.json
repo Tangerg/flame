@@ -589,6 +589,7 @@
   "taskOverview.step.pending": "Ausstehend",
   "session.environment.label": "Arbeitsumgebung",
   "session.environment.directory": "Arbeitsverzeichnis",
+  "session.environment.openFolder": "Arbeitsverzeichnis im Finder öffnen",
   "session.environment.branch": "Git-Branch",
   "session.environment.worktree": "Worktree-Branch",
   "session.environment.detached": "Abgelöster HEAD",

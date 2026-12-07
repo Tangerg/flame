@@ -658,6 +658,7 @@ export const en = {
   "taskOverview.step.pending": "Pending",
   "session.environment.label": "Working environment",
   "session.environment.directory": "Working directory",
+  "session.environment.openFolder": "Open working directory in Finder",
   "session.environment.branch": "Git branch",
   "session.environment.worktree": "Worktree branch",
   "session.environment.detached": "Detached HEAD",

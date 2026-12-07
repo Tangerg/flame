@@ -7,7 +7,7 @@ import {
   useWorkspaceDirectory,
   useWorkspaceFileChanges,
 } from "@/features/workspace/public/queries";
-import { revealLocalFile, type WorkspaceAccess } from "@/features/workspace/public/workspace";
+import { revealLocalPath, type WorkspaceAccess } from "@/features/workspace/public/workspace";
 
 export function captureWorkspaceFiles(
   workspace: WorkspaceAccess,
@@ -52,7 +52,7 @@ export function captureWorkspaceFiles(
       ? (path: string) =>
           track(async () => {
             signal.throwIfAborted();
-            const result = await revealLocalFile(messages, workspace, cwd, path);
+            const result = await revealLocalPath(messages, workspace, cwd, path);
             if (!result.ok) throw new Error(result.error);
           })
       : undefined,

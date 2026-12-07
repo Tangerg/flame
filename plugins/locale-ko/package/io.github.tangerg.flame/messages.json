@@ -578,6 +578,7 @@
   "taskOverview.step.pending": "대기 중",
   "session.environment.label": "작업 환경",
   "session.environment.directory": "작업 디렉터리",
+  "session.environment.openFolder": "Finder에서 작업 디렉터리 열기",
   "session.environment.branch": "Git 브랜치",
   "session.environment.worktree": "작업 트리 브랜치",
   "session.environment.detached": "분리된 HEAD",
