@@ -44,7 +44,7 @@ func (s *Handler) GetDiscoveredSkill(ctx context.Context, in protocol.SkillDetai
 	return &protocol.SkillDetail{Skill: value, Path: detail.Path, Revision: detail.Revision, Instructions: detail.Instructions}, nil
 }
 
-func (s *Handler) ListManagedSkills(ctx context.Context) (*protocol.Page[protocol.ManagedSkill], error) {
+func (s *Handler) ListManagedSkills(ctx context.Context) (*protocol.List[protocol.ManagedSkill], error) {
 	entries, err := s.workspaceSkills.Managed(ctx)
 	if err != nil {
 		return nil, err
@@ -61,7 +61,7 @@ func (s *Handler) ListManagedSkills(ctx context.Context) (*protocol.Page[protoco
 			Lifecycle:   lifecycle,
 		})
 	}
-	return protocol.NewPage(out), nil
+	return protocol.NewList(out), nil
 }
 
 func presentSkillLifecycle(lifecycle skills.Lifecycle) (protocol.SkillLifecycle, bool) {
@@ -91,7 +91,7 @@ func mapSkillError(err error) error {
 	return protocol.NewFailure(kind, detail, err)
 }
 
-func (s *Handler) ListSkillProposals(ctx context.Context, in protocol.WorkspaceQuery) (*protocol.Page[protocol.SkillProposal], error) {
+func (s *Handler) ListSkillProposals(ctx context.Context, in protocol.WorkspaceQuery) (*protocol.List[protocol.SkillProposal], error) {
 	proposals, err := s.workspaceSkills.Proposals(ctx, in.Workspace.Path)
 	if err != nil {
 		return nil, mapSkillProposalErr(err)
@@ -117,7 +117,7 @@ func (s *Handler) ListSkillProposals(ctx context.Context, in protocol.WorkspaceQ
 			Revises:       proposal.Revises,
 		})
 	}
-	return protocol.NewPage(out), nil
+	return protocol.NewList(out), nil
 }
 
 func skillProposalRef(in protocol.SkillProposalRef) (skills.ProposalRef, error) {

@@ -60,6 +60,25 @@ import type {
   ListModelEndpointsRequest,
   ListModelInvocationsRequest,
   ListModelsRequest,
+  ListOfAgentDoc,
+  ListOfMCPServer,
+  ListOfMCPTool,
+  ListOfManagedSkill,
+  ListOfModel,
+  ListOfPluginBrowserRetention,
+  ListOfPluginCollaborator,
+  ListOfPluginComposition,
+  ListOfPluginInstallation,
+  ListOfPluginOperationBinding,
+  ListOfPluginPointBinding,
+  ListOfPluginProviderSelection,
+  ListOfProvider,
+  ListOfSessionShell,
+  ListOfSkillProposal,
+  ListOfTaskWorktree,
+  ListOfToolSpec,
+  ListOfWorkspaceFileChange,
+  ListOfWorkspaceSummary,
   ListProjectsRequest,
   ListRunsRequest,
   ListSessionTrajectoryRequest,
@@ -73,32 +92,13 @@ import type {
   MCPTestResult,
   MCPToolExposure,
   OpenPluginBrowserRealmRequest,
-  PageOfAgentDoc,
-  PageOfMCPServer,
-  PageOfMCPTool,
-  PageOfManagedSkill,
-  PageOfModel,
   PageOfModelEndpointInvocation,
   PageOfModelInvocation,
   PageOfPendingInterruptSet,
-  PageOfPluginBrowserRetention,
-  PageOfPluginCollaborator,
-  PageOfPluginComposition,
-  PageOfPluginInstallation,
-  PageOfPluginOperationBinding,
-  PageOfPluginPointBinding,
-  PageOfPluginProviderSelection,
   PageOfProject,
-  PageOfProvider,
   PageOfRunRef,
   PageOfSession,
-  PageOfSessionShell,
-  PageOfSkillProposal,
-  PageOfTaskWorktree,
-  PageOfToolSpec,
   PageOfTrajectoryEntry,
-  PageOfWorkspaceFileChange,
-  PageOfWorkspaceSummary,
   Plan,
   PluginBrowserSession,
   PluginBrowserUseGrant,
@@ -1673,7 +1673,7 @@ export const WIRE_CAPABILITY_POLICY: {
 /** The frames each method carries. */
 export interface WireShapes {
   "runtime.discover": { params: Record<string, never>; result: DiscoverResponse };
-  "sessions.shells.list": { params: GetSessionRequest; result: PageOfSessionShell };
+  "sessions.shells.list": { params: GetSessionRequest; result: ListOfSessionShell };
   "sessions.shells.read": { params: ReadSessionShellRequest; result: SessionShellOutput };
   "sessions.shells.stop": { params: SessionShellRequest };
   "sessions.shells.release": { params: SessionShellRequest };
@@ -1710,14 +1710,14 @@ export interface WireShapes {
   "plan.get": { params: GetPlanRequest; result: Plan };
   "items.list": { params: ListItemsRequest; result: ListItemsResponse };
   "workspaces.tasks.create": { params: CreateTaskWorktreeRequest; result: TaskWorktree };
-  "workspaces.tasks.list": { params: Record<string, never>; result: PageOfTaskWorktree };
+  "workspaces.tasks.list": { params: Record<string, never>; result: ListOfTaskWorktree };
   "workspaces.tasks.handoff.preview": { params: TaskWorktreeRequest; result: WorktreeHandoff };
   "workspaces.tasks.handoff.apply": { params: ApplyWorktreeHandoffRequest; result: WorktreeHandoff };
   "workspaces.tasks.release": { params: TaskWorktreeRequest };
   "workspaces.resolve": { params: ResolveWorkspaceRequest; result: WorkspaceInfo };
-  "workspaces.list": { params: Record<string, never>; result: PageOfWorkspaceSummary };
+  "workspaces.list": { params: Record<string, never>; result: ListOfWorkspaceSummary };
   "workspace.checkout.get": { params: WorkspaceQuery; result: WorkspaceCheckoutResult };
-  "workspace.changes.list": { params: WorkspaceQuery; result: PageOfWorkspaceFileChange };
+  "workspace.changes.list": { params: WorkspaceQuery; result: ListOfWorkspaceFileChange };
   "workspace.diff.get": { params: GetDiffRequest; result: Diff };
   "workspace.files.search": { params: GrepRequest; result: GrepResult };
   "workspace.files.list": { params: ListFilesRequest; result: FileListPage };
@@ -1725,21 +1725,21 @@ export interface WireShapes {
   "runtime.subscribe": { params: RuntimeSubscribeRequest; result: RuntimeSubscribeResponse };
   "skills.discovered.list": { params: WorkspaceQuery; result: SkillDiscovery };
   "skills.discovered.get": { params: SkillDetailRequest; result: SkillDetail };
-  "skills.library.list": { params: Record<string, never>; result: PageOfManagedSkill };
+  "skills.library.list": { params: Record<string, never>; result: ListOfManagedSkill };
   "skills.library.archive": { params: SkillNameRequest };
   "skills.library.restore": { params: SkillNameRequest };
-  "skills.proposals.list": { params: WorkspaceQuery; result: PageOfSkillProposal };
+  "skills.proposals.list": { params: WorkspaceQuery; result: ListOfSkillProposal };
   "skills.proposals.approve": { params: SkillProposalRef };
   "skills.proposals.reject": { params: SkillProposalRef };
-  "agentDocs.list": { params: WorkspaceQuery; result: PageOfAgentDoc };
+  "agentDocs.list": { params: WorkspaceQuery; result: ListOfAgentDoc };
   "mcp.tools.exposure": { params: MCPServerRequest; result: MCPToolExposure };
   "mcp.tools.setExposure": { params: SetMCPToolExposureRequest };
-  "mcp.servers.list": { params: Record<string, never>; result: PageOfMCPServer };
+  "mcp.servers.list": { params: Record<string, never>; result: ListOfMCPServer };
   "mcp.servers.create": { params: MCPServerCandidate };
   "mcp.servers.update": { params: UpdateMCPServerRequest };
   "mcp.servers.delete": { params: MCPDirectoryTarget };
   "mcp.servers.test": { params: MCPServerCandidate; result: MCPTestResult };
-  "mcp.tools.list": { params: MCPListToolsRequest; result: PageOfMCPTool };
+  "mcp.tools.list": { params: MCPListToolsRequest; result: ListOfMCPTool };
   "mcp.servers.reconnect": { params: MCPServerRequest };
   "mcp.authorizationAttempts.create": { params: CreateMCPAuthorizationAttemptRequest; result: MCPAuthorizationAttemptRef };
   "mcp.authorizationAttempts.get": { params: MCPAuthorizationAttemptRef; result: MCPAuthorizationAttempt };
@@ -1752,16 +1752,16 @@ export interface WireShapes {
   "plugins.notifyChange": { params: PluginChangeNotice };
   "plugins.readResource": { params: ReadPluginResourceRequest; result: PluginResource };
   "plugins.readLocale": { params: ReadPluginLocaleRequest; result: PluginLocaleCatalog };
-  "plugins.resolvePoint": { params: ResolvePluginPointRequest; result: PageOfPluginPointBinding };
-  "plugins.resolveRequirements": { params: ResolvePluginRequirementsRequest; result: PageOfPluginCollaborator };
+  "plugins.resolvePoint": { params: ResolvePluginPointRequest; result: ListOfPluginPointBinding };
+  "plugins.resolveRequirements": { params: ResolvePluginRequirementsRequest; result: ListOfPluginCollaborator };
   "plugins.call": { params: CallPluginRequest; result: CallPluginResponse };
-  "plugins.listProviders": { params: Record<string, never>; result: PageOfPluginProviderSelection };
+  "plugins.listProviders": { params: Record<string, never>; result: ListOfPluginProviderSelection };
   "plugins.selectProvider": { params: SelectPluginProviderRequest; result: PluginProviderSelection };
-  "plugins.listCompositions": { params: Record<string, never>; result: PageOfPluginComposition };
+  "plugins.listCompositions": { params: Record<string, never>; result: ListOfPluginComposition };
   "plugins.setComposition": { params: SetPluginCompositionRequest; result: PluginComposition };
-  "plugins.resolveComposition": { params: ResolvePluginCompositionRequest; result: PageOfPluginOperationBinding };
-  "plugins.listBrowserRetention": { params: Record<string, never>; result: PageOfPluginBrowserRetention };
-  "plugins.list": { params: Record<string, never>; result: PageOfPluginInstallation };
+  "plugins.resolveComposition": { params: ResolvePluginCompositionRequest; result: ListOfPluginOperationBinding };
+  "plugins.listBrowserRetention": { params: Record<string, never>; result: ListOfPluginBrowserRetention };
+  "plugins.list": { params: Record<string, never>; result: ListOfPluginInstallation };
   "plugins.install": { params: InstallPluginRequest; result: PluginReleaseRef };
   "plugins.stage": { params: StagePluginRequest; result: PluginReleaseRef };
   "plugins.select": { params: PluginReleaseRef; result: PluginReleaseRef };
@@ -1783,15 +1783,15 @@ export interface WireShapes {
   "goals.get": { params: GetGoalRequest; result: Goal | null };
   "goals.stop": { params: GoalTarget };
   "goals.resume": { params: GoalTarget; result: Goal };
-  "providers.list": { params: Record<string, never>; result: PageOfProvider };
+  "providers.list": { params: Record<string, never>; result: ListOfProvider };
   "providers.update": { params: UpdateProviderRequest; result: Provider };
   "providers.test": { params: TestProviderRequest; result: ProviderTestResult };
-  "models.list": { params: ListModelsRequest; result: PageOfModel };
+  "models.list": { params: ListModelsRequest; result: ListOfModel };
   "models.getUtilityRole": { params: Record<string, never>; result: UtilityRole };
   "models.setUtilityRole": { params: UtilityRole; result: UtilityRole };
   "models.getEmbeddingRole": { params: Record<string, never>; result: EmbeddingRole };
   "models.setEmbeddingRole": { params: EmbeddingRole; result: EmbeddingRole };
-  "tools.list": { params: Record<string, never>; result: PageOfToolSpec };
+  "tools.list": { params: Record<string, never>; result: ListOfToolSpec };
   "tools.invoke": { params: InvokeToolRequest; result: unknown };
   "usage.session": { params: SessionUsageRequest; result: SessionUsage };
   "usage.summary": { params: UsageSummaryRequest; result: UsageSummary };

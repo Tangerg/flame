@@ -65,7 +65,7 @@ func TestAcceptedMCPDisableSurvivesCallerCancellation(t *testing.T) {
 		if listed.Failure != nil {
 			t.Fatalf("list withdrawn MCP tools: %v", listed.Failure)
 		}
-		tools := listed.Value.(*protocol.Page[protocol.MCPTool])
+		tools := listed.Value.(*protocol.List[protocol.MCPTool])
 		if len(tools.Data) != 0 {
 			t.Errorf("disabled server still advertises tools: %+v", tools.Data)
 		}

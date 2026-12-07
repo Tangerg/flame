@@ -107,7 +107,7 @@ func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
 	assertPresentation(installed.Selected)
 
 	r = reopenPluginRuntime(t, r, &cfg)
-	restored := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation])
+	restored := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
 	for _, candidate := range restored.Data {
 		if candidate.ID == installed.ID {
 			assertPresentation(candidate.Selected)

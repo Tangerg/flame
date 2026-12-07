@@ -391,10 +391,8 @@ func paginationOf(params, result reflect.Type) (PaginationKind, error) {
 		return paginationNone, fmt.Errorf("%s has a cursor request field but its result is not a page", params)
 	case !page:
 		return paginationNone, nil
-	case hasCursor != hasLimit:
-		return paginationNone, fmt.Errorf("%s must declare cursor and limit together", params)
-	case !hasCursor:
-		return paginationNone, nil
+	case !hasCursor || !hasLimit:
+		return paginationNone, fmt.Errorf("%s has a page result and must declare cursor and limit", params)
 	case cursor.Type.Kind() != reflect.String || !cursor.Optional:
 		return paginationNone, fmt.Errorf("%s.cursor must be an optional string", params)
 	case limit.Type.Kind() != reflect.Pointer || limit.Type.Elem().Kind() != reflect.Int || !limit.Optional:
@@ -412,14 +410,13 @@ func isPageResult(result reflect.Type) (bool, error) {
 		return false, fmt.Errorf("invalid result declaration: %w", err)
 	}
 	result = protocol.WireBaseType(result)
-	data, hasData := protocol.WireFieldNamed(result, dataField)
 	nextCursor, hasNextCursor := protocol.WireFieldNamed(result, nextCursorField)
-	switch {
-	case !hasData && !hasNextCursor:
+	if !hasNextCursor {
 		return false, nil
-	case !hasData || !hasNextCursor:
-		return false, fmt.Errorf("page results require data and nextCursor together; result=%s", result)
-	case data.Type.Kind() != reflect.Slice || data.Optional:
+	}
+	data, hasData := protocol.WireFieldNamed(result, dataField)
+	switch {
+	case !hasData || data.Type.Kind() != reflect.Slice || data.Optional:
 		return false, fmt.Errorf("%s.data must be a required array", result)
 	case nextCursor.Type.Kind() != reflect.String || !nextCursor.Optional:
 		return false, fmt.Errorf("%s.nextCursor must be an optional string", result)

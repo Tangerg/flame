@@ -96,7 +96,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 		t.Helper()
 		deadline := time.Now().Add(5 * time.Second)
 		for {
-			tools := fixture.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.Page[protocol.MCPTool])
+			tools := fixture.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.List[protocol.MCPTool])
 			if len(tools.Data) == 1 {
 				return tools.Data[0]
 			}
@@ -185,7 +185,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	fixture.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable-for-update")
 	before := sessions.Load()
 	selected := fixture.must(delivery.PluginsSelect, *staged, "select").(*protocol.PluginReleaseRef)
-	page := fixture.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation])
+	page := fixture.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
 	if *selected != *staged || len(page.Data) != 1 || page.Data[0].Selected.Digest != staged.Digest || page.Data[0].Enabled || page.Data[0].Presentation != protocol.PluginPresentationWithheld {
 		t.Fatalf("release switch changed explicit disablement: %+v", page.Data)
 	}
@@ -196,7 +196,7 @@ func TestPluginAcceptanceApprovalStaleAfterReleaseChange(t *testing.T) {
 	if sessions.Load() != before {
 		t.Fatal("release switch launched disabled code")
 	}
-	if tools := fixture.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.Page[protocol.MCPTool]); len(tools.Data) != 0 {
+	if tools := fixture.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.List[protocol.MCPTool]); len(tools.Data) != 0 {
 		t.Fatalf("release switch left the old release's tools live: %+v", tools.Data)
 	}
 	fixture.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: true}, "enable-second")

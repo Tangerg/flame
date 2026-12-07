@@ -100,13 +100,13 @@ func registerPlugins(r *Registry) {
 		return s.ReadPluginLocale(ctx, in)
 	})
 	r.query(MethodMeta{Name: PluginsResolvePoint, GoName: "ResolvePluginPoint", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ResolvePluginPoint(context.Context, protocol.ResolvePluginPointRequest) (*protocol.Page[protocol.PluginPointBinding], error)
-	}, ctx context.Context, in protocol.ResolvePluginPointRequest) (*protocol.Page[protocol.PluginPointBinding], error) {
+		ResolvePluginPoint(context.Context, protocol.ResolvePluginPointRequest) (*protocol.List[protocol.PluginPointBinding], error)
+	}, ctx context.Context, in protocol.ResolvePluginPointRequest) (*protocol.List[protocol.PluginPointBinding], error) {
 		return s.ResolvePluginPoint(ctx, in)
 	})
 	r.query(MethodMeta{Name: pluginsResolveRequirements, GoName: "ResolvePluginRequirements", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ResolvePluginRequirements(context.Context, protocol.ResolvePluginRequirementsRequest) (*protocol.Page[protocol.PluginCollaborator], error)
-	}, ctx context.Context, in protocol.ResolvePluginRequirementsRequest) (*protocol.Page[protocol.PluginCollaborator], error) {
+		ResolvePluginRequirements(context.Context, protocol.ResolvePluginRequirementsRequest) (*protocol.List[protocol.PluginCollaborator], error)
+	}, ctx context.Context, in protocol.ResolvePluginRequirementsRequest) (*protocol.List[protocol.PluginCollaborator], error) {
 		return s.ResolvePluginRequirements(ctx, in)
 	})
 	r.extension(MethodMeta{Name: PluginsCall, GoName: "CallPlugin", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
@@ -115,8 +115,8 @@ func registerPlugins(r *Registry) {
 		return s.PreparePluginCall(ctx, in)
 	})
 	r.query(MethodMeta{Name: PluginsListProviders, GoName: "ListPluginProviders", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ListPluginProviders(context.Context) (*protocol.Page[protocol.PluginProviderSelection], error)
-	}, ctx context.Context, _ struct{}) (*protocol.Page[protocol.PluginProviderSelection], error) {
+		ListPluginProviders(context.Context) (*protocol.List[protocol.PluginProviderSelection], error)
+	}, ctx context.Context, _ struct{}) (*protocol.List[protocol.PluginProviderSelection], error) {
 		return s.ListPluginProviders(ctx)
 	})
 	r.command(MethodMeta{Name: PluginsSelectProvider, GoName: "SelectPluginProvider", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
@@ -125,8 +125,8 @@ func registerPlugins(r *Registry) {
 		return s.SelectPluginProvider(ctx, in)
 	}).withOwnedReplay(atomicReplay((*Handler).commitPluginProviderSelection))
 	r.query(MethodMeta{Name: pluginsListCompositions, GoName: "ListPluginCompositions", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ListPluginCompositions(context.Context) (*protocol.Page[protocol.PluginComposition], error)
-	}, ctx context.Context, _ struct{}) (*protocol.Page[protocol.PluginComposition], error) {
+		ListPluginCompositions(context.Context) (*protocol.List[protocol.PluginComposition], error)
+	}, ctx context.Context, _ struct{}) (*protocol.List[protocol.PluginComposition], error) {
 		return s.ListPluginCompositions(ctx)
 	})
 	r.command(MethodMeta{Name: PluginsSetComposition, GoName: "SetPluginComposition", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
@@ -135,19 +135,19 @@ func registerPlugins(r *Registry) {
 		return s.SetPluginComposition(ctx, in)
 	}).withOwnedReplay(atomicReplay((*Handler).commitPluginComposition))
 	r.query(MethodMeta{Name: pluginsResolveComposition, GoName: "ResolvePluginComposition", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ResolvePluginComposition(context.Context, protocol.ResolvePluginCompositionRequest) (*protocol.Page[protocol.PluginOperationBinding], error)
-	}, ctx context.Context, in protocol.ResolvePluginCompositionRequest) (*protocol.Page[protocol.PluginOperationBinding], error) {
+		ResolvePluginComposition(context.Context, protocol.ResolvePluginCompositionRequest) (*protocol.List[protocol.PluginOperationBinding], error)
+	}, ctx context.Context, in protocol.ResolvePluginCompositionRequest) (*protocol.List[protocol.PluginOperationBinding], error) {
 		return s.ResolvePluginComposition(ctx, in)
 	})
 
 	r.query(MethodMeta{Name: PluginsListBrowserRetention, GoName: "ListPluginBrowserRetention", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ListPluginBrowserRetention(context.Context) (*protocol.Page[protocol.PluginBrowserRetention], error)
-	}, ctx context.Context, _ struct{}) (*protocol.Page[protocol.PluginBrowserRetention], error) {
+		ListPluginBrowserRetention(context.Context) (*protocol.List[protocol.PluginBrowserRetention], error)
+	}, ctx context.Context, _ struct{}) (*protocol.List[protocol.PluginBrowserRetention], error) {
 		return s.ListPluginBrowserRetention(ctx)
 	})
 	r.query(MethodMeta{Name: PluginsList, GoName: "ListPlugins", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {
-		ListPlugins(context.Context) (*protocol.Page[protocol.PluginInstallation], error)
-	}, ctx context.Context, _ struct{}) (*protocol.Page[protocol.PluginInstallation], error) {
+		ListPlugins(context.Context) (*protocol.List[protocol.PluginInstallation], error)
+	}, ctx context.Context, _ struct{}) (*protocol.List[protocol.PluginInstallation], error) {
 		return s.ListPlugins(ctx)
 	})
 	r.command(MethodMeta{Name: PluginsInstall, GoName: "InstallPlugin", CapabilityRules: requires(protocol.FeaturePlugins), Errors: pluginErrors()}, func(s interface {

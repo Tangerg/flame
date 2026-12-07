@@ -94,10 +94,7 @@ func (r *Connection) Providers(ctx context.Context) ([]models.Provider, error) {
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	values, err := requireCompletePage("list providers", result)
-	if err != nil {
-		return nil, err
-	}
+	values := result.Data
 	providers, err := projectUniqueValuesFallible("list providers", values, projectProvider, func(provider models.Provider) string {
 		return provider.ID()
 	})

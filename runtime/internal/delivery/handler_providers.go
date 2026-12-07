@@ -10,7 +10,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) ListProviders(ctx context.Context) (*protocol.Page[protocol.Provider], error) {
+func (s *Handler) ListProviders(ctx context.Context) (*protocol.List[protocol.Provider], error) {
 	providers, err := s.models.ListProviders(ctx)
 	if err != nil {
 		return nil, err
@@ -23,7 +23,7 @@ func (s *Handler) ListProviders(ctx context.Context) (*protocol.Page[protocol.Pr
 		}
 		out = append(out, wire)
 	}
-	return protocol.NewPage(out), nil
+	return protocol.NewList(out), nil
 }
 
 func (s *Handler) UpdateProvider(ctx context.Context, in protocol.UpdateProviderRequest) (*protocol.Provider, error) {

@@ -19,7 +19,7 @@ func presentProviderSelection(value plugin.ProviderSelection) *protocol.PluginPr
 	return &protocol.PluginProviderSelection{Role: record.Role, InstallationID: record.Installation.String(), Contribution: record.Contribution.String()}
 }
 
-func (s *Handler) ListPluginProviders(ctx context.Context) (*protocol.Page[protocol.PluginProviderSelection], error) {
+func (s *Handler) ListPluginProviders(ctx context.Context) (*protocol.List[protocol.PluginProviderSelection], error) {
 	selections, err := s.pluginSelections.List(ctx)
 	if err != nil {
 		return nil, wirePluginError(err)
@@ -28,7 +28,7 @@ func (s *Handler) ListPluginProviders(ctx context.Context) (*protocol.Page[proto
 	for _, selection := range selections {
 		result = append(result, *presentProviderSelection(selection))
 	}
-	return protocol.NewPage(result), nil
+	return protocol.NewList(result), nil
 }
 
 func (s *Handler) SelectPluginProvider(ctx context.Context, in protocol.SelectPluginProviderRequest) (*protocol.PluginProviderSelection, error) {
@@ -108,7 +108,7 @@ func wirePluginError(err error) error {
 	}
 }
 
-func (s *Handler) ListPlugins(ctx context.Context) (*protocol.Page[protocol.PluginInstallation], error) {
+func (s *Handler) ListPlugins(ctx context.Context) (*protocol.List[protocol.PluginInstallation], error) {
 	records, err := s.plugins.List(ctx)
 	if err != nil {
 		return nil, wirePluginError(err)
@@ -121,7 +121,7 @@ func (s *Handler) ListPlugins(ctx context.Context) (*protocol.Page[protocol.Plug
 		}
 		result = append(result, *value)
 	}
-	return protocol.NewPage(result), nil
+	return protocol.NewList(result), nil
 }
 
 func (s *Handler) InstallPlugin(ctx context.Context, in protocol.InstallPluginRequest) (*protocol.PluginReleaseRef, error) {

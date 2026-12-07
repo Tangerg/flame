@@ -12,7 +12,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) ListMCPServers(ctx context.Context) (*protocol.Page[protocol.MCPServer], error) {
+func (s *Handler) ListMCPServers(ctx context.Context) (*protocol.List[protocol.MCPServer], error) {
 	servers, err := s.mcp.Servers(ctx)
 	if err != nil {
 		return nil, err
@@ -25,7 +25,7 @@ func (s *Handler) ListMCPServers(ctx context.Context) (*protocol.Page[protocol.M
 		}
 		out = append(out, wire)
 	}
-	return protocol.NewPage(out), nil
+	return protocol.NewList(out), nil
 }
 
 func (s *Handler) createMCPServer(ctx context.Context, in protocol.MCPServerCandidate, receipt operation.ReplayClaim) error {
@@ -79,7 +79,7 @@ func (s *Handler) TestMCPServer(ctx context.Context, in protocol.MCPServerCandid
 	}
 }
 
-func (s *Handler) ListMCPTools(ctx context.Context, in protocol.MCPListToolsRequest) (*protocol.Page[protocol.MCPTool], error) {
+func (s *Handler) ListMCPTools(ctx context.Context, in protocol.MCPListToolsRequest) (*protocol.List[protocol.MCPTool], error) {
 	var name *mcpserver.ID
 	if in.Server != nil {
 		parsed, err := mcpServerIDFromWire(*in.Server)
@@ -100,7 +100,7 @@ func (s *Handler) ListMCPTools(ctx context.Context, in protocol.MCPListToolsRequ
 		}
 		out = append(out, projected)
 	}
-	return protocol.NewPage(out), nil
+	return protocol.NewList(out), nil
 }
 
 func (s *Handler) ReconnectMCPServer(ctx context.Context, server protocol.MCPServerID) error {

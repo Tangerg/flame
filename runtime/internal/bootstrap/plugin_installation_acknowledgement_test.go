@@ -30,7 +30,7 @@ func TestPluginInstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	}
 
 	r = reopenPluginRuntime(t, r, &cfg)
-	if page := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation]); len(page.Data) != 0 {
+	if page := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation]); len(page.Data) != 0 {
 		t.Fatalf("%d installations escaped the acknowledgement transaction", len(page.Data))
 	}
 	first := r.must(delivery.PluginsInstall, request, key).(*protocol.PluginReleaseRef)
@@ -42,7 +42,7 @@ func TestPluginInstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	if *replayed != *first {
 		t.Fatal("install replay changed the original release identity")
 	}
-	if page := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation]); len(page.Data) != 0 {
+	if page := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation]); len(page.Data) != 0 {
 		t.Fatal("install replay restored the removed installation")
 	}
 }

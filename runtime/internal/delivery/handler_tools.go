@@ -8,7 +8,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) ListTools(ctx context.Context) (*protocol.Page[protocol.ToolSpec], error) {
+func (s *Handler) ListTools(ctx context.Context) (*protocol.List[protocol.ToolSpec], error) {
 	internal, err := s.tools.List(ctx)
 	if err != nil {
 		return nil, err
@@ -26,7 +26,7 @@ func (s *Handler) ListTools(ctx context.Context) (*protocol.Page[protocol.ToolSp
 			SafetyClass: safetyClasses.mustWire(t.SafetyClass),
 		})
 	}
-	return protocol.NewPage(out), nil
+	return protocol.NewList(out), nil
 }
 
 func (s *Handler) InvokeTool(ctx context.Context, in protocol.InvokeToolRequest) (any, error) {

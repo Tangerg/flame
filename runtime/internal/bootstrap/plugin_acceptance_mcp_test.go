@@ -137,7 +137,7 @@ func requireReplayablePluginRefusal(t *testing.T, r *poMCPRuntime, request proto
 
 func (r *poMCPRuntime) pluginInstallation(id string) *protocol.PluginInstallation {
 	r.t.Helper()
-	page := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation])
+	page := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
 	for _, installation := range page.Data {
 		if installation.ID == id {
 			return &installation
@@ -165,7 +165,7 @@ func (r *poMCPRuntime) createUserServer(candidate protocol.MCPServerCandidate, k
 
 func (r *poMCPRuntime) userServerTarget(id protocol.MCPServerID) protocol.MCPDirectoryTarget {
 	r.t.Helper()
-	catalog := r.must(delivery.MCPServersList, struct{}{}, "").(*protocol.Page[protocol.MCPServer])
+	catalog := r.must(delivery.MCPServersList, struct{}{}, "").(*protocol.List[protocol.MCPServer])
 	for _, server := range catalog.Data {
 		if server.ID == id && server.Revision != "" {
 			return protocol.MCPDirectoryTarget{Server: id, ExpectedRevision: server.Revision}
@@ -333,7 +333,7 @@ func TestPluginAcceptanceMCPInvalidServerKeepsSiblingsAcrossRestart(t *testing.T
 		t.Fatalf("packaged process authorization was not rejected: %+v", refused)
 	}
 	restarted := reopenPluginRuntime(t, first, &cfg)
-	listed := restarted.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation])
+	listed := restarted.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
 	if len(listed.Data) != 1 {
 		t.Fatalf("restart lost the installation: %+v", listed.Data)
 	}
@@ -343,7 +343,7 @@ func TestPluginAcceptanceMCPInvalidServerKeepsSiblingsAcrossRestart(t *testing.T
 		t.Fatalf("restart changed the installation: %+v, want %+v", cold, enabled)
 	}
 	restarted.poMCPTools(&sibling, hasRecord)
-	servers := restarted.must(delivery.MCPServersList, struct{}{}, "").(*protocol.Page[protocol.MCPServer])
+	servers := restarted.must(delivery.MCPServersList, struct{}{}, "").(*protocol.List[protocol.MCPServer])
 	for _, server := range servers.Data {
 		if server.ID.Name == "broken" {
 			t.Fatalf("invalid declaration became a server after restart: %+v", server)

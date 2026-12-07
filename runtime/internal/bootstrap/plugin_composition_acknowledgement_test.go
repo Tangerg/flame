@@ -37,13 +37,13 @@ func TestPluginCompositionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 	}
 
 	r = reopenPluginRuntime(t, r, &cfg)
-	page := r.must(listCompositions, struct{}{}, "").(*protocol.Page[protocol.PluginComposition])
+	page := r.must(listCompositions, struct{}{}, "").(*protocol.List[protocol.PluginComposition])
 	if len(page.Data) != 0 {
 		t.Fatalf("%d compositions escaped the acknowledgement transaction", len(page.Data))
 	}
 	first := r.must(delivery.PluginsSetComposition, request, key).(*protocol.PluginComposition)
 	resolution := protocol.ResolvePluginCompositionRequest{Contract: request.Contract}
-	bindings := r.must(resolveComposition, resolution, "").(*protocol.Page[protocol.PluginOperationBinding])
+	bindings := r.must(resolveComposition, resolution, "").(*protocol.List[protocol.PluginOperationBinding])
 	if len(bindings.Data) != 1 || bindings.Data[0].InstallationID != installed.ID || bindings.Data[0].Digest != installed.Selected.Digest {
 		t.Fatal("composition did not resolve the exact installed release")
 	}
@@ -54,11 +54,11 @@ func TestPluginCompositionCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 		!slices.Equal(first.Members, request.Members) || !slices.Equal(replayed.Members, first.Members) {
 		t.Fatalf("original composition members = %+v, replayed = %+v", first.Members, replayed.Members)
 	}
-	page = r.must(listCompositions, struct{}{}, "").(*protocol.Page[protocol.PluginComposition])
+	page = r.must(listCompositions, struct{}{}, "").(*protocol.List[protocol.PluginComposition])
 	if len(page.Data) != 1 || page.Data[0].Contract != request.Contract || len(page.Data[0].Members) != 0 {
 		t.Fatal("replay changed the later cleared composition")
 	}
-	if bindings := r.must(resolveComposition, resolution, "").(*protocol.Page[protocol.PluginOperationBinding]); len(bindings.Data) != 0 {
+	if bindings := r.must(resolveComposition, resolution, "").(*protocol.List[protocol.PluginOperationBinding]); len(bindings.Data) != 0 {
 		t.Fatal("replay restored the original executable composition")
 	}
 }

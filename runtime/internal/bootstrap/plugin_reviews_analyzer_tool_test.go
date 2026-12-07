@@ -35,7 +35,7 @@ func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
 		id := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: name}
 		deadline := time.Now().Add(10 * time.Second)
 		for {
-			page := r.must(delivery.MCPServersList, struct{}{}, "").(*protocol.Page[protocol.MCPServer])
+			page := r.must(delivery.MCPServersList, struct{}{}, "").(*protocol.List[protocol.MCPServer])
 			for _, server := range page.Data {
 				if server.ID == id && server.Status.Type == protocol.MCPServerConnected {
 					return

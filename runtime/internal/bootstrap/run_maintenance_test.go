@@ -86,7 +86,7 @@ Use the current test command.
 				run()
 			}
 			target := protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}
-			proposals := r.must(delivery.SkillsProposalsList, protocol.WorkspaceQuery{Workspace: target}, "").(*protocol.Page[protocol.SkillProposal]).Data
+			proposals := r.must(delivery.SkillsProposalsList, protocol.WorkspaceQuery{Workspace: target}, "").(*protocol.List[protocol.SkillProposal]).Data
 			if name == "missing" {
 				if model.calls != 1 {
 					t.Fatalf("unavailable document reached revision generation: %d model calls", model.calls)
@@ -112,7 +112,7 @@ Use the current test command.
 			if !strings.Contains(current.Instructions, "Run go test ./...") {
 				t.Fatalf("approved revision = %+v", current)
 			}
-			managed := r.must(delivery.SkillsLibraryList, struct{}{}, "").(*protocol.Page[protocol.ManagedSkill]).Data
+			managed := r.must(delivery.SkillsLibraryList, struct{}{}, "").(*protocol.List[protocol.ManagedSkill]).Data
 			if len(managed) != 1 || managed[0].Name != proposal.Name || managed[0].Lifecycle != protocol.SkillLifecycleActive {
 				t.Fatalf("revised personal library = %+v", managed)
 			}

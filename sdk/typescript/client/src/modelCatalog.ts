@@ -16,8 +16,8 @@ export async function readConfiguredModelCatalog(
       .filter((provider) => provider.configured)
       .map(async ({ id }): Promise<ModelCatalog> => {
         try {
-          const page = await client.models.list(id, signal);
-          return { models: page.data, failures: [] };
+          const list = await client.models.list(id, signal);
+          return { models: list.data, failures: [] };
         } catch (error) {
           signal?.throwIfAborted();
           return { models: [], failures: [{ provider: id, error }] };

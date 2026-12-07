@@ -59,7 +59,7 @@ func TestMCPReconnectRequiresACommittedReceipt(t *testing.T) {
 	host.poMCPTools(&serverID, ready)
 	requireVisible := func(phase string) {
 		t.Helper()
-		tools := host.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.Page[protocol.MCPTool])
+		tools := host.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.List[protocol.MCPTool])
 		if !ready(tools.Data) {
 			t.Fatalf("%s tools = %+v, want the current connection", phase, tools.Data)
 		}

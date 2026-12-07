@@ -84,7 +84,7 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 			}
 			restarted := &poMCPRuntime{t: t, Instance: host, api: api}
 			waitStartupSignal(t, entered, "restarted blocked connection")
-			page := restarted.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation])
+			page := restarted.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
 			if len(page.Data) != 1 || page.Data[0].ID != installed.ID {
 				t.Fatalf("plugin management became unavailable: %+v", page.Data)
 			}
@@ -92,7 +92,7 @@ func TestEnabledPluginCannotBlockRuntimeManagementAfterRestart(t *testing.T) {
 			cancel()
 			restarted.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: installed.ID, Enabled: false}, "disable")
 			waitStartupSignal(t, settled, "disabled connection retirement")
-			tools := restarted.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{}, "").(*protocol.Page[protocol.MCPTool])
+			tools := restarted.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{}, "").(*protocol.List[protocol.MCPTool])
 			if len(tools.Data) != 0 {
 				t.Fatal("blocked source published executable tools")
 			}

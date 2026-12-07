@@ -36,14 +36,11 @@ func (r *Connection) RetirePluginCommand(ctx context.Context, request protocol.P
 }
 
 func (r *Connection) ListPluginCompositions(ctx context.Context) ([]protocol.PluginComposition, error) {
-	page, err := r.client.ListPluginCompositions(ctx, r.callOptions())
+	result, err := r.client.ListPluginCompositions(ctx, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	values, err := requireCompletePage("list plugin compositions", page)
-	if err != nil {
-		return nil, err
-	}
+	values := result.Data
 	if err := requireUniqueIdentities("list plugin compositions", values, func(value protocol.PluginComposition) string { return value.Contract }); err != nil {
 		return nil, err
 	}
@@ -74,27 +71,27 @@ func (r *Connection) SetPluginComposition(ctx context.Context, request protocol.
 }
 
 func (r *Connection) ResolvePluginComposition(ctx context.Context, request protocol.ResolvePluginCompositionRequest) ([]protocol.PluginOperationBinding, error) {
-	page, err := r.client.ResolvePluginComposition(ctx, request, r.callOptions())
+	result, err := r.client.ResolvePluginComposition(ctx, request, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	return requireCompletePage("resolve plugin composition", page)
+	return result.Data, nil
 }
 
 func (r *Connection) ResolvePluginPoint(ctx context.Context, request protocol.ResolvePluginPointRequest) ([]protocol.PluginPointBinding, error) {
-	page, err := r.client.ResolvePluginPoint(ctx, request, r.callOptions())
+	result, err := r.client.ResolvePluginPoint(ctx, request, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	return requireCompletePage("resolve plugin point", page)
+	return result.Data, nil
 }
 
 func (r *Connection) ResolvePluginRequirements(ctx context.Context, request protocol.ResolvePluginRequirementsRequest) ([]protocol.PluginCollaborator, error) {
-	page, err := r.client.ResolvePluginRequirements(ctx, request, r.callOptions())
+	result, err := r.client.ResolvePluginRequirements(ctx, request, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	return requireCompletePage("resolve plugin requirements", page)
+	return result.Data, nil
 }
 
 func (r *Connection) CallPlugin(ctx context.Context, request protocol.CallPluginRequest, commandID authoring.CommandID) (*protocol.CallPluginResponse, error) {
@@ -135,14 +132,11 @@ func (r *Connection) CallPlugin(ctx context.Context, request protocol.CallPlugin
 }
 
 func (r *Connection) ListPluginProviders(ctx context.Context) ([]protocol.PluginProviderSelection, error) {
-	page, err := r.client.ListPluginProviders(ctx, r.callOptions())
+	result, err := r.client.ListPluginProviders(ctx, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	values, err := requireCompletePage("list plugin providers", page)
-	if err != nil {
-		return nil, err
-	}
+	values := result.Data
 	if err := requireUniqueIdentities("list plugin providers", values, func(value protocol.PluginProviderSelection) string { return value.Role }); err != nil {
 		return nil, err
 	}
@@ -165,14 +159,11 @@ func (r *Connection) SelectPluginProvider(ctx context.Context, request protocol.
 }
 
 func (r *Connection) ListPlugins(ctx context.Context) ([]protocol.PluginInstallation, error) {
-	page, err := r.client.ListPlugins(ctx, r.callOptions())
+	result, err := r.client.ListPlugins(ctx, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	installations, err := requireCompletePage("list plugins", page)
-	if err != nil {
-		return nil, err
-	}
+	installations := result.Data
 	if err := requireUniqueIdentities("list plugins", installations, func(installation protocol.PluginInstallation) string {
 		return installation.ID
 	}); err != nil {

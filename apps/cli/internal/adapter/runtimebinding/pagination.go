@@ -1,19 +1,5 @@
 package runtimebinding
 
-import "github.com/Tangerg/flame/sdk/go/protocol"
-
-// These requests have no continuation cursor, so accepting NextCursor would
-// silently truncate the projection.
-func requireCompletePage[T any](operation string, page *protocol.Page[T]) ([]T, error) {
-	if page == nil {
-		return nil, runtimeContractViolation("%s returned a nil page", operation)
-	}
-	if page.NextCursor != "" {
-		return nil, runtimeContractViolation("%s returned an unusable continuation cursor", operation)
-	}
-	return page.Data, nil
-}
-
 func projectUniqueValues[Source any, Target any](
 	operation string,
 	values []Source,

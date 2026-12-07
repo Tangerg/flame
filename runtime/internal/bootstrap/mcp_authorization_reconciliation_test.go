@@ -124,7 +124,7 @@ func TestMCPFailedAuthorizationPreservesConnectedTools(t *testing.T) {
 
 func requireMCPRecordTool(t *testing.T, r *poMCPRuntime, server protocol.MCPServerID) {
 	t.Helper()
-	catalog := r.must(delivery.MCPServersList, struct{}{}, "").(*protocol.Page[protocol.MCPServer])
+	catalog := r.must(delivery.MCPServersList, struct{}{}, "").(*protocol.List[protocol.MCPServer])
 	var state protocol.MCPServerStateType
 	for _, entry := range catalog.Data {
 		if entry.ID == server {
@@ -135,7 +135,7 @@ func requireMCPRecordTool(t *testing.T, r *poMCPRuntime, server protocol.MCPServ
 	if state != protocol.MCPServerConnected {
 		t.Fatalf("authorization changed the connection status to %q", state)
 	}
-	tools := r.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &server}, "").(*protocol.Page[protocol.MCPTool])
+	tools := r.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &server}, "").(*protocol.List[protocol.MCPTool])
 	if len(tools.Data) != 1 || tools.Data[0].Name != "record" {
 		t.Fatalf("authorization withdrew the connected server's tools: %+v", tools.Data)
 	}

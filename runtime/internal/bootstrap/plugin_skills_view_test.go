@@ -128,7 +128,7 @@ func TestSkillsComponentUsesCanonicalOwnersAndWithdrawalPreservesCuration(t *tes
 	refuse(delivery.SkillsDiscoveredGet, missing, "", protocol.ErrSkillNotFound)
 	r.must(delivery.SkillsLibraryArchive, protocol.SkillNameRequest{Name: "verify"}, "archive")
 	refuse(delivery.SkillsDiscoveredGet, detail, "", protocol.ErrSkillNotFound)
-	archived := r.must(delivery.SkillsLibraryList, struct{}{}, "").(*protocol.Page[protocol.ManagedSkill])
+	archived := r.must(delivery.SkillsLibraryList, struct{}{}, "").(*protocol.List[protocol.ManagedSkill])
 	foundArchived := false
 	for _, item := range archived.Data {
 		if item.Name == "verify" && item.Lifecycle == "archived" {
@@ -160,7 +160,7 @@ func TestSkillsComponentUsesCanonicalOwnersAndWithdrawalPreservesCuration(t *tes
 	waitCallContributorState(t, r, other.ID, protocol.MCPServerConnected)
 	proposal.Instructions = "Only the replacement provider owns these instructions."
 	replacement := submit("other-decision", proposal)
-	originals := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal])
+	originals := r.must(delivery.SkillsProposalsList, query, "").(*protocol.List[protocol.SkillProposal])
 	if len(originals.Data) != 2 || replacement == outstanding {
 		t.Fatalf("source switch merged independent proposals: %+v", originals)
 	}

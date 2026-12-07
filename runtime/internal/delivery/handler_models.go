@@ -14,7 +14,7 @@ import (
 	"github.com/Tangerg/scope/models/catalog"
 )
 
-func (s *Handler) ListModels(ctx context.Context, in protocol.ListModelsRequest) (*protocol.Page[protocol.Model], error) {
+func (s *Handler) ListModels(ctx context.Context, in protocol.ListModelsRequest) (*protocol.List[protocol.Model], error) {
 	models, err := s.models.ListModels(ctx, in.Provider)
 	if err != nil {
 		return nil, mapModelError(err)
@@ -26,7 +26,7 @@ func (s *Handler) ListModels(ctx context.Context, in protocol.ListModelsRequest)
 		presented.Default = model.Provider() == defaultSelection.Provider() && model.ID() == defaultSelection.Model()
 		out = append(out, presented)
 	}
-	return protocol.NewPage(out), nil
+	return protocol.NewList(out), nil
 }
 
 func (s *Handler) GetUtilityRole(ctx context.Context) (*protocol.UtilityRole, error) {

@@ -57,7 +57,7 @@ func (s *Handler) RetirePluginCommand(ctx context.Context, in protocol.PluginCom
 	return wirePluginError(s.pluginCalls.RetireCommand(ctx, identity))
 }
 
-func (s *Handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePluginPointRequest) (*protocol.Page[protocol.PluginPointBinding], error) {
+func (s *Handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePluginPointRequest) (*protocol.List[protocol.PluginPointBinding], error) {
 	contract, err := plugincontract.ParsePoint([]byte(in.Contract))
 	if err != nil {
 		return nil, protocol.InvalidParameters(err)
@@ -82,10 +82,10 @@ func (s *Handler) ResolvePluginPoint(ctx context.Context, in protocol.ResolvePlu
 	for _, value := range values {
 		result = append(result, protocol.PluginPointBinding{InstallationID: value.Reference.Installation.String(), Digest: value.Digest.String(), Contribution: value.Reference.Contribution.String(), Value: string(value.Value.Bytes())})
 	}
-	return protocol.NewPage(result), nil
+	return protocol.NewList(result), nil
 }
 
-func (s *Handler) ResolvePluginRequirements(ctx context.Context, in protocol.ResolvePluginRequirementsRequest) (*protocol.Page[protocol.PluginCollaborator], error) {
+func (s *Handler) ResolvePluginRequirements(ctx context.Context, in protocol.ResolvePluginRequirementsRequest) (*protocol.List[protocol.PluginCollaborator], error) {
 	id, digest, err := parseInstallationRelease(in.InstallationID, in.Digest)
 	if err != nil {
 		return nil, err
@@ -106,7 +106,7 @@ func (s *Handler) ResolvePluginRequirements(ctx context.Context, in protocol.Res
 		}
 		values = append(values, value)
 	}
-	return protocol.NewPage(values), nil
+	return protocol.NewList(values), nil
 }
 
 func (s *Handler) PreparePluginCall(ctx context.Context, in protocol.CallPluginRequest) (frame.MethodKind, func(context.Context) (*protocol.CallPluginResponse, error), error) {

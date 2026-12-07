@@ -89,7 +89,7 @@ func wireBrowserUse(value framebrowser.UseGrant) protocol.PluginBrowserUseGrant 
 	}
 }
 
-func (s *Handler) ListPluginBrowserRetention(ctx context.Context) (*protocol.Page[protocol.PluginBrowserRetention], error) {
+func (s *Handler) ListPluginBrowserRetention(ctx context.Context) (*protocol.List[protocol.PluginBrowserRetention], error) {
 	retained, err := s.pluginBrowser.Retained(ctx)
 	if err != nil {
 		return nil, wirePluginError(err)
@@ -102,5 +102,5 @@ func (s *Handler) ListPluginBrowserRetention(ctx context.Context) (*protocol.Pag
 		}
 		items = append(items, protocol.PluginBrowserRetention{Realm: wireBrowserRealm(item.Realm), ExecutionID: item.ExecutionID, UseID: item.UseID, Releases: releases})
 	}
-	return protocol.NewPage(items), nil
+	return protocol.NewList(items), nil
 }

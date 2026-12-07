@@ -163,6 +163,25 @@ export type WireTypeName =
   | "ListModelEndpointsRequest"
   | "ListModelInvocationsRequest"
   | "ListModelsRequest"
+  | "ListOfAgentDoc"
+  | "ListOfMCPServer"
+  | "ListOfMCPTool"
+  | "ListOfManagedSkill"
+  | "ListOfModel"
+  | "ListOfPluginBrowserRetention"
+  | "ListOfPluginCollaborator"
+  | "ListOfPluginComposition"
+  | "ListOfPluginInstallation"
+  | "ListOfPluginOperationBinding"
+  | "ListOfPluginPointBinding"
+  | "ListOfPluginProviderSelection"
+  | "ListOfProvider"
+  | "ListOfSessionShell"
+  | "ListOfSkillProposal"
+  | "ListOfTaskWorktree"
+  | "ListOfToolSpec"
+  | "ListOfWorkspaceFileChange"
+  | "ListOfWorkspaceSummary"
   | "ListProjectsRequest"
   | "ListRunsRequest"
   | "ListSessionTrajectoryRequest"
@@ -213,33 +232,14 @@ export type WireTypeName =
   | "ModelUsage"
   | "OpenPluginBrowserRealmRequest"
   | "PageContinuation"
-  | "PageOfAgentDoc"
   | "PageOfItem"
-  | "PageOfMCPServer"
-  | "PageOfMCPTool"
-  | "PageOfManagedSkill"
-  | "PageOfModel"
   | "PageOfModelEndpointInvocation"
   | "PageOfModelInvocation"
   | "PageOfPendingInterruptSet"
-  | "PageOfPluginBrowserRetention"
-  | "PageOfPluginCollaborator"
-  | "PageOfPluginComposition"
-  | "PageOfPluginInstallation"
-  | "PageOfPluginOperationBinding"
-  | "PageOfPluginPointBinding"
-  | "PageOfPluginProviderSelection"
   | "PageOfProject"
-  | "PageOfProvider"
   | "PageOfRunRef"
   | "PageOfSession"
-  | "PageOfSessionShell"
-  | "PageOfSkillProposal"
-  | "PageOfTaskWorktree"
-  | "PageOfToolSpec"
   | "PageOfTrajectoryEntry"
-  | "PageOfWorkspaceFileChange"
-  | "PageOfWorkspaceSummary"
   | "PageQuery"
   | "PatchResult"
   | "PendingInterruptSet"
@@ -2169,6 +2169,63 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ListModelsRequest: object({
     provider: allOf([text(), maxLength(64), pattern("^[^\\p{C}\\p{Z}]*$")]),
   }, ["provider"]),
+  ListOfAgentDoc: object({
+    data: array(ref(() => CHECKS.AgentDoc)),
+  }, ["data"], true),
+  ListOfMCPServer: object({
+    data: array(ref(() => CHECKS.MCPServer)),
+  }, ["data"], true),
+  ListOfMCPTool: object({
+    data: array(ref(() => CHECKS.MCPTool)),
+  }, ["data"], true),
+  ListOfManagedSkill: object({
+    data: array(ref(() => CHECKS.ManagedSkill)),
+  }, ["data"], true),
+  ListOfModel: object({
+    data: array(ref(() => CHECKS.Model)),
+  }, ["data"], true),
+  ListOfPluginBrowserRetention: object({
+    data: array(ref(() => CHECKS.PluginBrowserRetention)),
+  }, ["data"], true),
+  ListOfPluginCollaborator: object({
+    data: array(ref(() => CHECKS.PluginCollaborator)),
+  }, ["data"], true),
+  ListOfPluginComposition: object({
+    data: array(ref(() => CHECKS.PluginComposition)),
+  }, ["data"], true),
+  ListOfPluginInstallation: object({
+    data: array(ref(() => CHECKS.PluginInstallation)),
+  }, ["data"], true),
+  ListOfPluginOperationBinding: object({
+    data: array(ref(() => CHECKS.PluginOperationBinding)),
+  }, ["data"], true),
+  ListOfPluginPointBinding: object({
+    data: array(ref(() => CHECKS.PluginPointBinding)),
+  }, ["data"], true),
+  ListOfPluginProviderSelection: object({
+    data: array(ref(() => CHECKS.PluginProviderSelection)),
+  }, ["data"], true),
+  ListOfProvider: object({
+    data: array(ref(() => CHECKS.Provider)),
+  }, ["data"], true),
+  ListOfSessionShell: object({
+    data: array(ref(() => CHECKS.SessionShell)),
+  }, ["data"], true),
+  ListOfSkillProposal: object({
+    data: array(ref(() => CHECKS.SkillProposal)),
+  }, ["data"], true),
+  ListOfTaskWorktree: object({
+    data: array(ref(() => CHECKS.TaskWorktree)),
+  }, ["data"], true),
+  ListOfToolSpec: object({
+    data: array(ref(() => CHECKS.ToolSpec)),
+  }, ["data"], true),
+  ListOfWorkspaceFileChange: object({
+    data: array(ref(() => CHECKS.WorkspaceFileChange)),
+  }, ["data"], true),
+  ListOfWorkspaceSummary: object({
+    data: array(ref(() => CHECKS.WorkspaceSummary)),
+  }, ["data"], true),
   ListProjectsRequest: object({
     archived: flag(),
     cursor: allOf([text(), maxLength(65536)]),
@@ -2725,28 +2782,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   PageContinuation: object({
     nextCursor: allOf([text(), maxLength(65536)]),
   }, []),
-  PageOfAgentDoc: object({
-    data: array(ref(() => CHECKS.AgentDoc)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
   PageOfItem: object({
     data: array(ref(() => CHECKS.Item)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfMCPServer: object({
-    data: array(ref(() => CHECKS.MCPServer)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfMCPTool: object({
-    data: array(ref(() => CHECKS.MCPTool)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfManagedSkill: object({
-    data: array(ref(() => CHECKS.ManagedSkill)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfModel: object({
-    data: array(ref(() => CHECKS.Model)),
     nextCursor: allOf([text(), maxLength(65536)]),
   }, ["data"]),
   PageOfModelEndpointInvocation: object({
@@ -2761,40 +2798,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     data: array(ref(() => CHECKS.PendingInterruptSet)),
     nextCursor: allOf([text(), maxLength(65536)]),
   }, ["data"]),
-  PageOfPluginBrowserRetention: object({
-    data: array(ref(() => CHECKS.PluginBrowserRetention)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfPluginCollaborator: object({
-    data: array(ref(() => CHECKS.PluginCollaborator)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfPluginComposition: object({
-    data: array(ref(() => CHECKS.PluginComposition)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfPluginInstallation: object({
-    data: array(ref(() => CHECKS.PluginInstallation)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfPluginOperationBinding: object({
-    data: array(ref(() => CHECKS.PluginOperationBinding)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfPluginPointBinding: object({
-    data: array(ref(() => CHECKS.PluginPointBinding)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfPluginProviderSelection: object({
-    data: array(ref(() => CHECKS.PluginProviderSelection)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
   PageOfProject: object({
     data: array(ref(() => CHECKS.Project)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfProvider: object({
-    data: array(ref(() => CHECKS.Provider)),
     nextCursor: allOf([text(), maxLength(65536)]),
   }, ["data"]),
   PageOfRunRef: object({
@@ -2805,32 +2810,8 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     data: array(ref(() => CHECKS.Session)),
     nextCursor: allOf([text(), maxLength(65536)]),
   }, ["data"]),
-  PageOfSessionShell: object({
-    data: array(ref(() => CHECKS.SessionShell)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfSkillProposal: object({
-    data: array(ref(() => CHECKS.SkillProposal)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfTaskWorktree: object({
-    data: array(ref(() => CHECKS.TaskWorktree)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfToolSpec: object({
-    data: array(ref(() => CHECKS.ToolSpec)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
   PageOfTrajectoryEntry: object({
     data: array(ref(() => CHECKS.TrajectoryEntry)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfWorkspaceFileChange: object({
-    data: array(ref(() => CHECKS.WorkspaceFileChange)),
-    nextCursor: allOf([text(), maxLength(65536)]),
-  }, ["data"]),
-  PageOfWorkspaceSummary: object({
-    data: array(ref(() => CHECKS.WorkspaceSummary)),
     nextCursor: allOf([text(), maxLength(65536)]),
   }, ["data"]),
   PageQuery: object({
@@ -5586,7 +5567,7 @@ export function validateMethodParams(method: WireMethodName, value: unknown): Wi
 
 const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "runtime.discover": ref(() => CHECKS.DiscoverResponse),
-  "sessions.shells.list": ref(() => CHECKS.PageOfSessionShell),
+  "sessions.shells.list": ref(() => CHECKS.ListOfSessionShell),
   "sessions.shells.read": ref(() => CHECKS.SessionShellOutput),
   "sessions.shells.stop": object({}, []),
   "sessions.shells.release": object({}, []),
@@ -5623,14 +5604,14 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "plan.get": ref(() => CHECKS.Plan),
   "items.list": ref(() => CHECKS.ListItemsResponse),
   "workspaces.tasks.create": ref(() => CHECKS.TaskWorktree),
-  "workspaces.tasks.list": ref(() => CHECKS.PageOfTaskWorktree),
+  "workspaces.tasks.list": ref(() => CHECKS.ListOfTaskWorktree),
   "workspaces.tasks.handoff.preview": ref(() => CHECKS.WorktreeHandoff),
   "workspaces.tasks.handoff.apply": ref(() => CHECKS.WorktreeHandoff),
   "workspaces.tasks.release": object({}, []),
   "workspaces.resolve": ref(() => CHECKS.WorkspaceInfo),
-  "workspaces.list": ref(() => CHECKS.PageOfWorkspaceSummary),
+  "workspaces.list": ref(() => CHECKS.ListOfWorkspaceSummary),
   "workspace.checkout.get": ref(() => CHECKS.WorkspaceCheckoutResult),
-  "workspace.changes.list": ref(() => CHECKS.PageOfWorkspaceFileChange),
+  "workspace.changes.list": ref(() => CHECKS.ListOfWorkspaceFileChange),
   "workspace.diff.get": ref(() => CHECKS.Diff),
   "workspace.files.search": ref(() => CHECKS.GrepResult),
   "workspace.files.list": ref(() => CHECKS.FileListPage),
@@ -5638,21 +5619,21 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "runtime.subscribe": ref(() => CHECKS.RuntimeSubscribeResponse),
   "skills.discovered.list": ref(() => CHECKS.SkillDiscovery),
   "skills.discovered.get": ref(() => CHECKS.SkillDetail),
-  "skills.library.list": ref(() => CHECKS.PageOfManagedSkill),
+  "skills.library.list": ref(() => CHECKS.ListOfManagedSkill),
   "skills.library.archive": object({}, []),
   "skills.library.restore": object({}, []),
-  "skills.proposals.list": ref(() => CHECKS.PageOfSkillProposal),
+  "skills.proposals.list": ref(() => CHECKS.ListOfSkillProposal),
   "skills.proposals.approve": object({}, []),
   "skills.proposals.reject": object({}, []),
-  "agentDocs.list": ref(() => CHECKS.PageOfAgentDoc),
+  "agentDocs.list": ref(() => CHECKS.ListOfAgentDoc),
   "mcp.tools.exposure": ref(() => CHECKS.MCPToolExposure),
   "mcp.tools.setExposure": object({}, []),
-  "mcp.servers.list": ref(() => CHECKS.PageOfMCPServer),
+  "mcp.servers.list": ref(() => CHECKS.ListOfMCPServer),
   "mcp.servers.create": object({}, []),
   "mcp.servers.update": object({}, []),
   "mcp.servers.delete": object({}, []),
   "mcp.servers.test": ref(() => CHECKS.MCPTestResult),
-  "mcp.tools.list": ref(() => CHECKS.PageOfMCPTool),
+  "mcp.tools.list": ref(() => CHECKS.ListOfMCPTool),
   "mcp.servers.reconnect": object({}, []),
   "mcp.authorizationAttempts.create": ref(() => CHECKS.MCPAuthorizationAttemptRef),
   "mcp.authorizationAttempts.get": ref(() => CHECKS.MCPAuthorizationAttempt),
@@ -5665,16 +5646,16 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "plugins.notifyChange": object({}, []),
   "plugins.readResource": ref(() => CHECKS.PluginResource),
   "plugins.readLocale": ref(() => CHECKS.PluginLocaleCatalog),
-  "plugins.resolvePoint": ref(() => CHECKS.PageOfPluginPointBinding),
-  "plugins.resolveRequirements": ref(() => CHECKS.PageOfPluginCollaborator),
+  "plugins.resolvePoint": ref(() => CHECKS.ListOfPluginPointBinding),
+  "plugins.resolveRequirements": ref(() => CHECKS.ListOfPluginCollaborator),
   "plugins.call": ref(() => CHECKS.CallPluginResponse),
-  "plugins.listProviders": ref(() => CHECKS.PageOfPluginProviderSelection),
+  "plugins.listProviders": ref(() => CHECKS.ListOfPluginProviderSelection),
   "plugins.selectProvider": ref(() => CHECKS.PluginProviderSelection),
-  "plugins.listCompositions": ref(() => CHECKS.PageOfPluginComposition),
+  "plugins.listCompositions": ref(() => CHECKS.ListOfPluginComposition),
   "plugins.setComposition": ref(() => CHECKS.PluginComposition),
-  "plugins.resolveComposition": ref(() => CHECKS.PageOfPluginOperationBinding),
-  "plugins.listBrowserRetention": ref(() => CHECKS.PageOfPluginBrowserRetention),
-  "plugins.list": ref(() => CHECKS.PageOfPluginInstallation),
+  "plugins.resolveComposition": ref(() => CHECKS.ListOfPluginOperationBinding),
+  "plugins.listBrowserRetention": ref(() => CHECKS.ListOfPluginBrowserRetention),
+  "plugins.list": ref(() => CHECKS.ListOfPluginInstallation),
   "plugins.install": ref(() => CHECKS.PluginReleaseRef),
   "plugins.stage": ref(() => CHECKS.PluginReleaseRef),
   "plugins.select": ref(() => CHECKS.PluginReleaseRef),
@@ -5696,15 +5677,15 @@ const METHOD_RESULTS: Record<WireMethodName, WireCheck> = {
   "goals.get": nullable(ref(() => CHECKS.Goal)),
   "goals.stop": object({}, []),
   "goals.resume": ref(() => CHECKS.Goal),
-  "providers.list": ref(() => CHECKS.PageOfProvider),
+  "providers.list": ref(() => CHECKS.ListOfProvider),
   "providers.update": ref(() => CHECKS.Provider),
   "providers.test": ref(() => CHECKS.ProviderTestResult),
-  "models.list": ref(() => CHECKS.PageOfModel),
+  "models.list": ref(() => CHECKS.ListOfModel),
   "models.getUtilityRole": ref(() => CHECKS.UtilityRole),
   "models.setUtilityRole": ref(() => CHECKS.UtilityRole),
   "models.getEmbeddingRole": ref(() => CHECKS.EmbeddingRole),
   "models.setEmbeddingRole": ref(() => CHECKS.EmbeddingRole),
-  "tools.list": ref(() => CHECKS.PageOfToolSpec),
+  "tools.list": ref(() => CHECKS.ListOfToolSpec),
   "tools.invoke": anything(),
   "usage.session": ref(() => CHECKS.SessionUsage),
   "usage.summary": ref(() => CHECKS.UsageSummary),

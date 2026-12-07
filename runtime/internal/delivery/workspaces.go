@@ -20,7 +20,7 @@ func (s *Handler) ResolveWorkspace(_ context.Context, in protocol.ResolveWorkspa
 	return &out, nil
 }
 
-func (s *Handler) ListWorkspaces(ctx context.Context) (*protocol.Page[protocol.WorkspaceSummary], error) {
+func (s *Handler) ListWorkspaces(ctx context.Context) (*protocol.List[protocol.WorkspaceSummary], error) {
 	workspaces, err := s.workspaceDiscovery.Workspaces(ctx)
 	if err != nil {
 		return nil, wireWorkspaceError(err)
@@ -33,7 +33,7 @@ func (s *Handler) ListWorkspaces(ctx context.Context) (*protocol.Page[protocol.W
 			Name:      summary.Name, SessionCount: summary.SessionCount, LastActiveAt: &lastActiveAt,
 		})
 	}
-	return protocol.NewPage(out), nil
+	return protocol.NewList(out), nil
 }
 
 func presentWorkspaceInfo(workspace workspaceapp.Info) protocol.WorkspaceInfo {

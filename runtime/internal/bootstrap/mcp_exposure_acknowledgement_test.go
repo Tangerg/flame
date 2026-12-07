@@ -72,7 +72,7 @@ func TestMCPToolExposureAndItsReceiptCommitTogether(t *testing.T) {
 		t.Fatal("tool exposure did not commit")
 	}
 	exposure(toolName)
-	tools := host.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &other}, "").(*protocol.Page[protocol.MCPTool])
+	tools := host.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &other}, "").(*protocol.List[protocol.MCPTool])
 	close(release)
 	if failure := <-written; failure != nil {
 		t.Fatal(failure)

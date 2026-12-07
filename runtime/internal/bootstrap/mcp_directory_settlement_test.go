@@ -30,7 +30,7 @@ func TestMCPExternalWritesRequireCallerIdentity(t *testing.T) {
 	}
 	exists := func(name string) bool {
 		t.Helper()
-		page := host.must(delivery.MCPServersList, struct{}{}, "").(*protocol.Page[protocol.MCPServer])
+		page := host.must(delivery.MCPServersList, struct{}{}, "").(*protocol.List[protocol.MCPServer])
 		for _, entry := range page.Data {
 			if entry.ID.Origin.Type == protocol.MCPOriginUser && entry.ID.Name == name {
 				return true
@@ -120,7 +120,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			if !errors.Is(result.Failure, protocol.ErrIdempotencyInProgress) {
 				t.Fatalf("withdrawal hid the local storage failure: %+v", result)
 			}
-			catalog := runtime.must(delivery.MCPServersList, struct{}{}, "").(*protocol.Page[protocol.MCPServer])
+			catalog := runtime.must(delivery.MCPServersList, struct{}{}, "").(*protocol.List[protocol.MCPServer])
 			found := false
 			for _, stored := range catalog.Data {
 				if stored.ID == serverID {
@@ -133,7 +133,7 @@ func TestCommittedMCPWithdrawalDetachesToolsEvenIfLocalSettlementFails(t *testin
 			if found == scenario.removed {
 				t.Fatalf("stored server present = %t after %s", found, scenario.method)
 			}
-			tools := runtime.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.Page[protocol.MCPTool])
+			tools := runtime.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &serverID}, "").(*protocol.List[protocol.MCPTool])
 			if len(tools.Data) != 0 {
 				t.Errorf("withdrawn MCP server still advertises %d tools", len(tools.Data))
 			}

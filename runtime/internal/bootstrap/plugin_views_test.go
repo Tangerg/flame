@@ -294,7 +294,7 @@ func TestScheduleComponentUsesOwnBackendAndWithdrawalPreservesPrivateData(t *tes
 	}
 
 	r = reopenPluginRuntime(t, r, &cfg)
-	restarted := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation])
+	restarted := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
 	if !reflect.DeepEqual(restarted.Data[0].Selected.Components, installed.Selected.Components) {
 		t.Fatal("restart changed admitted components")
 	}

@@ -66,7 +66,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfSessionShell"
+          "$ref": "schema.json#/$defs/ListOfSessionShell"
         }
       },
       "errors": [
@@ -3227,7 +3227,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfTaskWorktree"
+          "$ref": "schema.json#/$defs/ListOfTaskWorktree"
         }
       },
       "errors": [
@@ -3550,7 +3550,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfWorkspaceSummary"
+          "$ref": "schema.json#/$defs/ListOfWorkspaceSummary"
         }
       },
       "x-flame-kind": "unary",
@@ -3663,7 +3663,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfWorkspaceFileChange"
+          "$ref": "schema.json#/$defs/ListOfWorkspaceFileChange"
         }
       },
       "errors": [
@@ -4378,7 +4378,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfManagedSkill"
+          "$ref": "schema.json#/$defs/ListOfManagedSkill"
         }
       },
       "errors": [
@@ -4567,7 +4567,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfSkillProposal"
+          "$ref": "schema.json#/$defs/ListOfSkillProposal"
         }
       },
       "errors": [
@@ -4825,7 +4825,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfAgentDoc"
+          "$ref": "schema.json#/$defs/ListOfAgentDoc"
         }
       },
       "errors": [
@@ -5015,7 +5015,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfMCPServer"
+          "$ref": "schema.json#/$defs/ListOfMCPServer"
         }
       },
       "errors": [
@@ -5477,7 +5477,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfMCPTool"
+          "$ref": "schema.json#/$defs/ListOfMCPTool"
         }
       },
       "errors": [
@@ -6676,7 +6676,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfPluginPointBinding"
+          "$ref": "schema.json#/$defs/ListOfPluginPointBinding"
         }
       },
       "errors": [
@@ -6786,7 +6786,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfPluginCollaborator"
+          "$ref": "schema.json#/$defs/ListOfPluginCollaborator"
         }
       },
       "errors": [
@@ -6960,7 +6960,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfPluginProviderSelection"
+          "$ref": "schema.json#/$defs/ListOfPluginProviderSelection"
         }
       },
       "errors": [
@@ -7140,7 +7140,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfPluginComposition"
+          "$ref": "schema.json#/$defs/ListOfPluginComposition"
         }
       },
       "errors": [
@@ -7332,7 +7332,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfPluginOperationBinding"
+          "$ref": "schema.json#/$defs/ListOfPluginOperationBinding"
         }
       },
       "errors": [
@@ -7409,7 +7409,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfPluginBrowserRetention"
+          "$ref": "schema.json#/$defs/ListOfPluginBrowserRetention"
         }
       },
       "errors": [
@@ -7485,7 +7485,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfPluginInstallation"
+          "$ref": "schema.json#/$defs/ListOfPluginInstallation"
         }
       },
       "errors": [
@@ -9276,7 +9276,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfProvider"
+          "$ref": "schema.json#/$defs/ListOfProvider"
         }
       },
       "errors": [
@@ -9463,7 +9463,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfModel"
+          "$ref": "schema.json#/$defs/ListOfModel"
         }
       },
       "errors": [
@@ -9714,7 +9714,7 @@
       "result": {
         "name": "result",
         "schema": {
-          "$ref": "schema.json#/$defs/PageOfToolSpec"
+          "$ref": "schema.json#/$defs/ListOfToolSpec"
         }
       },
       "x-flame-kind": "unary",

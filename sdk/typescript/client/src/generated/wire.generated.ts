@@ -238,6 +238,10 @@ export const NOTIFICATIONS_PLUGIN_STREAM = "notifications.plugin.stream";
 export const NOTIFICATIONS_RUN_EVENT = "notifications.run.event";
 export const NOTIFICATIONS_RUNTIME_EVENT = "notifications.runtime.event";
 
+export interface List<T> {
+  data: T[];
+}
+
 export interface Page<T> {
   data: T[];
   nextCursor?: string;
@@ -1029,6 +1033,44 @@ export interface ListModelsRequest {
   provider: string;
 }
 
+export type ListOfAgentDoc = List<AgentDoc>;
+
+export type ListOfMCPServer = List<MCPServer>;
+
+export type ListOfMCPTool = List<MCPTool>;
+
+export type ListOfManagedSkill = List<ManagedSkill>;
+
+export type ListOfModel = List<Model>;
+
+export type ListOfPluginBrowserRetention = List<PluginBrowserRetention>;
+
+export type ListOfPluginCollaborator = List<PluginCollaborator>;
+
+export type ListOfPluginComposition = List<PluginComposition>;
+
+export type ListOfPluginInstallation = List<PluginInstallation>;
+
+export type ListOfPluginOperationBinding = List<PluginOperationBinding>;
+
+export type ListOfPluginPointBinding = List<PluginPointBinding>;
+
+export type ListOfPluginProviderSelection = List<PluginProviderSelection>;
+
+export type ListOfProvider = List<Provider>;
+
+export type ListOfSessionShell = List<SessionShell>;
+
+export type ListOfSkillProposal = List<SkillProposal>;
+
+export type ListOfTaskWorktree = List<TaskWorktree>;
+
+export type ListOfToolSpec = List<ToolSpec>;
+
+export type ListOfWorkspaceFileChange = List<WorkspaceFileChange>;
+
+export type ListOfWorkspaceSummary = List<WorkspaceSummary>;
+
 export interface ListProjectsRequest {
   archived?: boolean;
   cursor?: string;
@@ -1302,17 +1344,7 @@ export interface PageContinuation {
   nextCursor?: string;
 }
 
-export type PageOfAgentDoc = Page<AgentDoc>;
-
 export type PageOfItem = Page<Item>;
-
-export type PageOfMCPServer = Page<MCPServer>;
-
-export type PageOfMCPTool = Page<MCPTool>;
-
-export type PageOfManagedSkill = Page<ManagedSkill>;
-
-export type PageOfModel = Page<Model>;
 
 export type PageOfModelEndpointInvocation = Page<ModelEndpointInvocation>;
 
@@ -1320,41 +1352,13 @@ export type PageOfModelInvocation = Page<ModelInvocation>;
 
 export type PageOfPendingInterruptSet = Page<PendingInterruptSet>;
 
-export type PageOfPluginBrowserRetention = Page<PluginBrowserRetention>;
-
-export type PageOfPluginCollaborator = Page<PluginCollaborator>;
-
-export type PageOfPluginComposition = Page<PluginComposition>;
-
-export type PageOfPluginInstallation = Page<PluginInstallation>;
-
-export type PageOfPluginOperationBinding = Page<PluginOperationBinding>;
-
-export type PageOfPluginPointBinding = Page<PluginPointBinding>;
-
-export type PageOfPluginProviderSelection = Page<PluginProviderSelection>;
-
 export type PageOfProject = Page<Project>;
-
-export type PageOfProvider = Page<Provider>;
 
 export type PageOfRunRef = Page<RunRef>;
 
 export type PageOfSession = Page<Session>;
 
-export type PageOfSessionShell = Page<SessionShell>;
-
-export type PageOfSkillProposal = Page<SkillProposal>;
-
-export type PageOfTaskWorktree = Page<TaskWorktree>;
-
-export type PageOfToolSpec = Page<ToolSpec>;
-
 export type PageOfTrajectoryEntry = Page<TrajectoryEntry>;
-
-export type PageOfWorkspaceFileChange = Page<WorkspaceFileChange>;
-
-export type PageOfWorkspaceSummary = Page<WorkspaceSummary>;
 
 export interface PageQuery {
   cursor?: string;

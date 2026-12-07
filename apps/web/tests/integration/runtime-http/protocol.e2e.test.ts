@@ -94,6 +94,25 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: protocol delivery", () => {
     }
   });
 
+  it("rejects a continuation in a complete provider catalog", async () => {
+    const providers = await fixture.client.providers.list();
+    expect(providers.data.length).toBeGreaterThan(0);
+
+    const client = fixture.createRuntimeClient(async (input, init) => {
+      const response = await fetch(input, init);
+      const request = JSON.parse(String(init?.body)) as { method: string };
+      if (request.method !== "providers.list") return response;
+
+      const reply = (await response.json()) as { result: typeof providers };
+      return Response.json({ ...reply, result: { ...reply.result, nextCursor: "unusable" } });
+    });
+    try {
+      await expect(client.providers.list()).rejects.toBeInstanceOf(RpcProtocolError);
+    } finally {
+      await client.close();
+    }
+  });
+
   it("rejects a mismatched unary reply without settling the request it names", async () => {
     const first = await fixture.client.sessions.create({ title: "Mismatched reply origin" });
     const second = await fixture.client.sessions.create({ title: "Matching reply origin" });

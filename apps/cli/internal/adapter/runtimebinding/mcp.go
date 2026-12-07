@@ -13,15 +13,11 @@ import (
 )
 
 func (r *Connection) Servers(ctx context.Context) ([]protocol.MCPServer, error) {
-	page, err := r.client.ListMCPServers(ctx, r.callOptions())
+	result, err := r.client.ListMCPServers(ctx, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	values, err := requireCompletePage("list MCP servers", page)
-	if err != nil {
-		return nil, err
-	}
-	return values, nil
+	return result.Data, nil
 }
 
 func (r *Connection) CreateServer(ctx context.Context, commandID authoring.CommandID, candidate protocol.MCPServerCandidate) error {
@@ -74,14 +70,11 @@ func (r *Connection) Tools(ctx context.Context, server *protocol.MCPServerID) ([
 	if err := protocol.ValidateWireTree(request); err != nil {
 		return nil, fmt.Errorf("list MCP tools: %w", err)
 	}
-	page, err := r.client.ListMCPTools(ctx, request, r.callOptions())
+	result, err := r.client.ListMCPTools(ctx, request, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	values, err := requireCompletePage("list MCP tools", page)
-	if err != nil {
-		return nil, err
-	}
+	values := result.Data
 	for _, tool := range values {
 		if server != nil && tool.Server != *server {
 			return nil, runtimeContractViolation("list MCP tools for %q returned a tool from %q", mcp.ServerLabel(*server), mcp.ServerLabel(tool.Server))

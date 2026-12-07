@@ -14,7 +14,7 @@ import (
 )
 
 type PointResolver interface {
-	ResolvePluginPoint(context.Context, protocol.ResolvePluginPointRequest, protocol.CallOptions) (*protocol.Page[protocol.PluginPointBinding], error)
+	ResolvePluginPoint(context.Context, protocol.ResolvePluginPointRequest, protocol.CallOptions) (*protocol.List[protocol.PluginPointBinding], error)
 }
 
 type PointValue[T any] struct {
@@ -39,18 +39,18 @@ func ResolvePointValues[T any](ctx context.Context, caller PointResolver, contra
 	if order == nil {
 		order = []protocol.PluginPointReference{}
 	}
-	page, err := caller.ResolvePluginPoint(ctx, protocol.ResolvePluginPointRequest{Contract: string(contract.Identity().Bytes()), Target: target, Attributes: string(contextJSON.Bytes()), Order: order}, options)
+	bindings, err := caller.ResolvePluginPoint(ctx, protocol.ResolvePluginPointRequest{Contract: string(contract.Identity().Bytes()), Target: target, Attributes: string(contextJSON.Bytes()), Order: order}, options)
 	if err != nil {
 		return nil, err
 	}
-	if page == nil || page.NextCursor != "" {
+	if bindings == nil {
 		return nil, protocol.ErrInvalidResponse
 	}
-	if err := protocol.ValidateWireTree(*page); err != nil {
+	if err := protocol.ValidateWireTree(*bindings); err != nil {
 		return nil, errors.Join(protocol.ErrInvalidResponse, err)
 	}
-	values := make([]PointValue[T], 0, len(page.Data))
-	for _, binding := range page.Data {
+	values := make([]PointValue[T], 0, len(bindings.Data))
+	for _, binding := range bindings.Data {
 		value, err := decodePointValue[T](contract, binding.Value)
 		if err != nil {
 			return nil, errors.Join(protocol.ErrInvalidResponse, err)

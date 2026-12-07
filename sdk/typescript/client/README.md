@@ -261,6 +261,9 @@ observer has cleared the journal entry.
 Run `npm run check --workspace @flame/runtime-client` from the root after
 `make setup`. Independent author checks consume the packed public package.
 
+Complete catalogs return `List<T>` with the rows in `data`. Cursor queries
+return a page with an optional continuation and support automatic traversal.
+
 Workspace `listFiles` returns `FileListPage`, including `complete`, `coverage` and
 `nextCursor`. A non-recursive unfiltered request enumerates only that directory.
 Native enumeration cursors are bound to the root, path, ignore policy and directory

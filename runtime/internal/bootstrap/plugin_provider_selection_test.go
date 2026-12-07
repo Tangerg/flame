@@ -42,7 +42,7 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 			t.Fatalf("invalid role/contribution accepted: %+v, %v", invalid, response.Failure)
 		}
 	}
-	choices := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.Page[protocol.PluginProviderSelection])
+	choices := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
 	if len(choices.Data) != 0 {
 		t.Fatalf("refused choice changed configuration: %+v", choices.Data)
 	}
@@ -79,7 +79,7 @@ func TestProviderChoiceDoesNotFollowEnablementAndNeverRetargetsOriginalCommand(t
 	if response := list(); !errors.Is(response.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("disabled selection chose another enabled provider: %v", response.Failure)
 	}
-	choices = r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.Page[protocol.PluginProviderSelection])
+	choices = r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
 	if len(choices.Data) != 1 || choices.Data[0].InstallationID != second.ID {
 		t.Fatalf("availability changed composition: %+v", choices.Data)
 	}

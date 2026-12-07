@@ -15,8 +15,8 @@ const (
 func registerProviders(registry *Registry) {
 	registry.query(MethodMeta{Name: providersList, GoName: "ListProviders", Errors: pluginProviderErrors()},
 		func(service interface {
-			ListProviders(context.Context) (*protocol.Page[protocol.Provider], error)
-		}, ctx context.Context, _ struct{}) (*protocol.Page[protocol.Provider], error) {
+			ListProviders(context.Context) (*protocol.List[protocol.Provider], error)
+		}, ctx context.Context, _ struct{}) (*protocol.List[protocol.Provider], error) {
 			return service.ListProviders(ctx)
 		})
 

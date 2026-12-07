@@ -48,9 +48,9 @@ func TestIndependentComponentPackagesComposeThroughInstallationLifecycle(t *test
 				t.Fatalf("missing point %s/%s", name, point)
 				return protocol.ResolvePluginPointRequest{}
 			}
-			resolve := func(name, point string, want int) *protocol.Page[protocol.PluginPointBinding] {
+			resolve := func(name, point string, want int) *protocol.List[protocol.PluginPointBinding] {
 				t.Helper()
-				rows := r.must(delivery.PluginsResolvePoint, request(name, point), "").(*protocol.Page[protocol.PluginPointBinding])
+				rows := r.must(delivery.PluginsResolvePoint, request(name, point), "").(*protocol.List[protocol.PluginPointBinding])
 				if len(rows.Data) != want {
 					t.Fatalf("%s/%s has %d contributions, want %d", name, point, len(rows.Data), want)
 				}
@@ -73,12 +73,12 @@ func TestIndependentComponentPackagesComposeThroughInstallationLifecycle(t *test
 				t.Fatal("reverse contribution was not independently installed")
 			}
 			frames := request("consumer", "frames", protocol.PluginPointReference{InstallationID: provider.ID, Contribution: "outer"}, protocol.PluginPointReference{InstallationID: provider.ID, Contribution: "inner"})
-			ordered := r.must(delivery.PluginsResolvePoint, frames, "").(*protocol.Page[protocol.PluginPointBinding])
+			ordered := r.must(delivery.PluginsResolvePoint, frames, "").(*protocol.List[protocol.PluginPointBinding])
 			if len(ordered.Data) != 2 || ordered.Data[0].Contribution != "outer" || ordered.Data[1].Contribution != "inner" {
 				t.Fatal("consumer's decoration order was not preserved")
 			}
 			summary := request("consumer", "summary", protocol.PluginPointReference{InstallationID: provider.ID, Contribution: "summary"})
-			if len(r.must(delivery.PluginsResolvePoint, summary, "").(*protocol.Page[protocol.PluginPointBinding]).Data) != 1 {
+			if len(r.must(delivery.PluginsResolvePoint, summary, "").(*protocol.List[protocol.PluginPointBinding]).Data) != 1 {
 				t.Fatal("selection failed")
 			}
 			resource := protocol.ReadPluginResourceRequest{PluginReleaseRef: protocol.PluginReleaseRef{InstallationID: provider.ID, Digest: provider.Selected.Digest}, ComponentID: "panel", Path: "io.github.tangerg.flame/components/component.js"}

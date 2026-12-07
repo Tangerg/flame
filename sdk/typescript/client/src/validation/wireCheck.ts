@@ -56,6 +56,7 @@ export function distinctViolations(violations: readonly WireViolation[]): WireVi
 export function object(
   properties: Record<string, WireCheck>,
   required: readonly string[],
+  closed = false,
 ): WireCheck {
   const stated = fields(properties, required);
   return withProjection(
@@ -64,7 +65,7 @@ export function object(
         out.push({ path, detail: "expected an object" });
         return;
       }
-      if (boundary === "request") {
+      if (closed || boundary === "request") {
         for (const name of Object.keys(value)) {
           if (!Object.hasOwn(properties, name))
             out.push({ path: `${path}.${name}`, detail: "must not be present" });

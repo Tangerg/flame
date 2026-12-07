@@ -1,6 +1,6 @@
 import {
   type ManagedSkill,
-  type Page,
+  type List,
   type SkillDetail,
   type SkillDiscovery,
   type SkillProposal,
@@ -65,7 +65,7 @@ export function visualSkillDiscovery(documents: readonly SkillDetail[]): SkillDi
   };
 }
 
-export const VISUAL_SKILL_LIBRARY: Page<ManagedSkill> = {
+export const VISUAL_SKILL_LIBRARY: List<ManagedSkill> = {
   data: [
     {
       name: "risk-first-review",
@@ -76,7 +76,7 @@ export const VISUAL_SKILL_LIBRARY: Page<ManagedSkill> = {
   ],
 };
 
-export const VISUAL_SKILL_PROPOSALS: Page<SkillProposal> = {
+export const VISUAL_SKILL_PROPOSALS: List<SkillProposal> = {
   data: [
     {
       name: "risk-first-review",

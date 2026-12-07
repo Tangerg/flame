@@ -50,6 +50,9 @@ error. Use those members to check whether a field was sent. `protocol.InspectWir
 offers the same checks for a Go request using its encoded JSON representation.
 The Runtime contract generator and Go wire validation read the same compiled
 enum vocabulary, generated from the SDK's marked typed constants.
+Complete catalog responses use `protocol.List[T]`. Queries with cursor and
+limit parameters use `protocol.Page[T]` or a page with feature-specific
+metadata. A continuation is valid only on a cursor query.
 `protocol.DecodeRPCFailure` decodes JSON-RPC error data. Its ordinary problem
 and recorded outcome evidence are available through the decoded failure.
 

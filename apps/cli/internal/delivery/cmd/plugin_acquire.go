@@ -25,7 +25,7 @@ func newPluginSearchCommand() *cobra.Command {
 			if len(args) != 0 {
 				query = args[0]
 			}
-			return writePage(cmd, index.Search(query))
+			return writeList(cmd, index.Search(query))
 		},
 	}
 	command.Flags().StringVar(&source, "catalog", "", "HTTPS release catalog URL")

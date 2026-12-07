@@ -12,14 +12,11 @@ import (
 )
 
 func (r *Connection) ListDiagnosticTools(ctx context.Context) ([]workspace.DiagnosticToolDescriptor, error) {
-	page, err := r.client.ListTools(ctx, r.callOptions())
+	result, err := r.client.ListTools(ctx, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	values, err := requireCompletePage("list diagnostic tools", page)
-	if err != nil {
-		return nil, err
-	}
+	values := result.Data
 	tools := make([]workspace.DiagnosticToolDescriptor, 0, len(values))
 	seen := make(map[string]struct{}, len(values))
 	for index, value := range values {

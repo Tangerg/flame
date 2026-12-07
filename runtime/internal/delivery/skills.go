@@ -44,8 +44,8 @@ func registerSkills(registry *Registry) {
 		Name: SkillsLibraryList, GoName: "ListManagedSkills",
 		CapabilityRules: requires(protocol.FeatureSkills),
 	}, func(service interface {
-		ListManagedSkills(context.Context) (*protocol.Page[protocol.ManagedSkill], error)
-	}, ctx context.Context, _ struct{}) (*protocol.Page[protocol.ManagedSkill], error) {
+		ListManagedSkills(context.Context) (*protocol.List[protocol.ManagedSkill], error)
+	}, ctx context.Context, _ struct{}) (*protocol.List[protocol.ManagedSkill], error) {
 		return service.ListManagedSkills(ctx)
 	})
 
@@ -57,8 +57,8 @@ func registerSkills(registry *Registry) {
 		Errors:          []string{protocol.ErrWorkspaceUnavailable.Error()},
 		CapabilityRules: requires(protocol.FeatureSkills),
 	}, func(service interface {
-		ListSkillProposals(context.Context, protocol.WorkspaceQuery) (*protocol.Page[protocol.SkillProposal], error)
-	}, ctx context.Context, request protocol.WorkspaceQuery) (*protocol.Page[protocol.SkillProposal], error) {
+		ListSkillProposals(context.Context, protocol.WorkspaceQuery) (*protocol.List[protocol.SkillProposal], error)
+	}, ctx context.Context, request protocol.WorkspaceQuery) (*protocol.List[protocol.SkillProposal], error) {
 		return service.ListSkillProposals(ctx, request)
 	})
 

@@ -11,8 +11,8 @@ import (
 func (r *Runtime) Discover(ctx context.Context, options protocol.CallOptions) (*protocol.DiscoverResponse, error) {
 	return r.invoke[struct{}, *protocol.DiscoverResponse](ctx, delivery.Name("runtime.discover"), struct{}{}, options.Metadata())
 }
-func (r *Runtime) ListSessionShells(ctx context.Context, request protocol.GetSessionRequest, options protocol.CallOptions) (*protocol.Page[protocol.SessionShell], error) {
-	return r.invoke[protocol.GetSessionRequest, *protocol.Page[protocol.SessionShell]](ctx, delivery.Name("sessions.shells.list"), request, options.Metadata())
+func (r *Runtime) ListSessionShells(ctx context.Context, request protocol.GetSessionRequest, options protocol.CallOptions) (*protocol.List[protocol.SessionShell], error) {
+	return r.invoke[protocol.GetSessionRequest, *protocol.List[protocol.SessionShell]](ctx, delivery.Name("sessions.shells.list"), request, options.Metadata())
 }
 func (r *Runtime) ReadSessionShell(ctx context.Context, request protocol.ReadSessionShellRequest, options protocol.CallOptions) (*protocol.SessionShellOutput, error) {
 	return r.invoke[protocol.ReadSessionShellRequest, *protocol.SessionShellOutput](ctx, delivery.Name("sessions.shells.read"), request, options.Metadata())
@@ -122,8 +122,8 @@ func (r *Runtime) ListItems(ctx context.Context, request protocol.ListItemsReque
 func (r *Runtime) CreateTaskWorktree(ctx context.Context, request protocol.CreateTaskWorktreeRequest, options protocol.CommandOptions) (*protocol.TaskWorktree, error) {
 	return r.invoke[protocol.CreateTaskWorktreeRequest, *protocol.TaskWorktree](ctx, delivery.Name("workspaces.tasks.create"), request, options.Metadata())
 }
-func (r *Runtime) ListTaskWorktrees(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.TaskWorktree], error) {
-	return r.invoke[struct{}, *protocol.Page[protocol.TaskWorktree]](ctx, delivery.Name("workspaces.tasks.list"), struct{}{}, options.Metadata())
+func (r *Runtime) ListTaskWorktrees(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.TaskWorktree], error) {
+	return r.invoke[struct{}, *protocol.List[protocol.TaskWorktree]](ctx, delivery.Name("workspaces.tasks.list"), struct{}{}, options.Metadata())
 }
 func (r *Runtime) PreviewWorktreeHandoff(ctx context.Context, request protocol.TaskWorktreeRequest, options protocol.CallOptions) (*protocol.WorktreeHandoff, error) {
 	return r.invoke[protocol.TaskWorktreeRequest, *protocol.WorktreeHandoff](ctx, delivery.Name("workspaces.tasks.handoff.preview"), request, options.Metadata())
@@ -137,14 +137,14 @@ func (r *Runtime) ReleaseTaskWorktree(ctx context.Context, request protocol.Task
 func (r *Runtime) ResolveWorkspace(ctx context.Context, request protocol.ResolveWorkspaceRequest, options protocol.CallOptions) (*protocol.WorkspaceInfo, error) {
 	return r.invoke[protocol.ResolveWorkspaceRequest, *protocol.WorkspaceInfo](ctx, delivery.Name("workspaces.resolve"), request, options.Metadata())
 }
-func (r *Runtime) ListWorkspaces(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.WorkspaceSummary], error) {
-	return r.invoke[struct{}, *protocol.Page[protocol.WorkspaceSummary]](ctx, delivery.Name("workspaces.list"), struct{}{}, options.Metadata())
+func (r *Runtime) ListWorkspaces(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.WorkspaceSummary], error) {
+	return r.invoke[struct{}, *protocol.List[protocol.WorkspaceSummary]](ctx, delivery.Name("workspaces.list"), struct{}{}, options.Metadata())
 }
 func (r *Runtime) GetWorkspaceCheckout(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.WorkspaceCheckoutResult, error) {
 	return r.invoke[protocol.WorkspaceQuery, *protocol.WorkspaceCheckoutResult](ctx, delivery.Name("workspace.checkout.get"), request, options.Metadata())
 }
-func (r *Runtime) ListWorkspaceFileChanges(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.Page[protocol.WorkspaceFileChange], error) {
-	return r.invoke[protocol.WorkspaceQuery, *protocol.Page[protocol.WorkspaceFileChange]](ctx, delivery.Name("workspace.changes.list"), request, options.Metadata())
+func (r *Runtime) ListWorkspaceFileChanges(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.List[protocol.WorkspaceFileChange], error) {
+	return r.invoke[protocol.WorkspaceQuery, *protocol.List[protocol.WorkspaceFileChange]](ctx, delivery.Name("workspace.changes.list"), request, options.Metadata())
 }
 func (r *Runtime) GetWorkspaceDiff(ctx context.Context, request protocol.GetDiffRequest, options protocol.CallOptions) (*protocol.Diff, error) {
 	return r.invoke[protocol.GetDiffRequest, *protocol.Diff](ctx, delivery.Name("workspace.diff.get"), request, options.Metadata())
@@ -167,8 +167,8 @@ func (r *Runtime) ListDiscoveredSkills(ctx context.Context, request protocol.Wor
 func (r *Runtime) GetDiscoveredSkill(ctx context.Context, request protocol.SkillDetailRequest, options protocol.CallOptions) (*protocol.SkillDetail, error) {
 	return r.invoke[protocol.SkillDetailRequest, *protocol.SkillDetail](ctx, delivery.Name("skills.discovered.get"), request, options.Metadata())
 }
-func (r *Runtime) ListManagedSkills(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.ManagedSkill], error) {
-	return r.invoke[struct{}, *protocol.Page[protocol.ManagedSkill]](ctx, delivery.Name("skills.library.list"), struct{}{}, options.Metadata())
+func (r *Runtime) ListManagedSkills(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.ManagedSkill], error) {
+	return r.invoke[struct{}, *protocol.List[protocol.ManagedSkill]](ctx, delivery.Name("skills.library.list"), struct{}{}, options.Metadata())
 }
 func (r *Runtime) ArchiveSkill(ctx context.Context, request protocol.SkillNameRequest, options protocol.CommandOptions) error {
 	return r.invokeAck[protocol.SkillNameRequest](ctx, delivery.Name("skills.library.archive"), request, options.Metadata())
@@ -176,8 +176,8 @@ func (r *Runtime) ArchiveSkill(ctx context.Context, request protocol.SkillNameRe
 func (r *Runtime) RestoreSkill(ctx context.Context, request protocol.SkillNameRequest, options protocol.CommandOptions) error {
 	return r.invokeAck[protocol.SkillNameRequest](ctx, delivery.Name("skills.library.restore"), request, options.Metadata())
 }
-func (r *Runtime) ListSkillProposals(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.Page[protocol.SkillProposal], error) {
-	return r.invoke[protocol.WorkspaceQuery, *protocol.Page[protocol.SkillProposal]](ctx, delivery.Name("skills.proposals.list"), request, options.Metadata())
+func (r *Runtime) ListSkillProposals(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.List[protocol.SkillProposal], error) {
+	return r.invoke[protocol.WorkspaceQuery, *protocol.List[protocol.SkillProposal]](ctx, delivery.Name("skills.proposals.list"), request, options.Metadata())
 }
 func (r *Runtime) ApproveSkillProposal(ctx context.Context, request protocol.SkillProposalRef, options protocol.CommandOptions) error {
 	return r.invokeAck[protocol.SkillProposalRef](ctx, delivery.Name("skills.proposals.approve"), request, options.Metadata())
@@ -185,8 +185,8 @@ func (r *Runtime) ApproveSkillProposal(ctx context.Context, request protocol.Ski
 func (r *Runtime) RejectSkillProposal(ctx context.Context, request protocol.SkillProposalRef, options protocol.CommandOptions) error {
 	return r.invokeAck[protocol.SkillProposalRef](ctx, delivery.Name("skills.proposals.reject"), request, options.Metadata())
 }
-func (r *Runtime) ListAgentDocs(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.Page[protocol.AgentDoc], error) {
-	return r.invoke[protocol.WorkspaceQuery, *protocol.Page[protocol.AgentDoc]](ctx, delivery.Name("agentDocs.list"), request, options.Metadata())
+func (r *Runtime) ListAgentDocs(ctx context.Context, request protocol.WorkspaceQuery, options protocol.CallOptions) (*protocol.List[protocol.AgentDoc], error) {
+	return r.invoke[protocol.WorkspaceQuery, *protocol.List[protocol.AgentDoc]](ctx, delivery.Name("agentDocs.list"), request, options.Metadata())
 }
 func (r *Runtime) GetMCPToolExposure(ctx context.Context, request protocol.MCPServerRequest, options protocol.CallOptions) (*protocol.MCPToolExposure, error) {
 	return r.invoke[protocol.MCPServerRequest, *protocol.MCPToolExposure](ctx, delivery.Name("mcp.tools.exposure"), request, options.Metadata())
@@ -194,8 +194,8 @@ func (r *Runtime) GetMCPToolExposure(ctx context.Context, request protocol.MCPSe
 func (r *Runtime) SetMCPToolExposure(ctx context.Context, request protocol.SetMCPToolExposureRequest, options protocol.CommandOptions) error {
 	return r.invokeAck[protocol.SetMCPToolExposureRequest](ctx, delivery.Name("mcp.tools.setExposure"), request, options.Metadata())
 }
-func (r *Runtime) ListMCPServers(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.MCPServer], error) {
-	return r.invoke[struct{}, *protocol.Page[protocol.MCPServer]](ctx, delivery.Name("mcp.servers.list"), struct{}{}, options.Metadata())
+func (r *Runtime) ListMCPServers(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.MCPServer], error) {
+	return r.invoke[struct{}, *protocol.List[protocol.MCPServer]](ctx, delivery.Name("mcp.servers.list"), struct{}{}, options.Metadata())
 }
 func (r *Runtime) CreateMCPServer(ctx context.Context, request protocol.MCPServerCandidate, options protocol.CommandOptions) error {
 	return r.invokeAck[protocol.MCPServerCandidate](ctx, delivery.Name("mcp.servers.create"), request, options.Metadata())
@@ -209,8 +209,8 @@ func (r *Runtime) DeleteMCPServer(ctx context.Context, request protocol.MCPDirec
 func (r *Runtime) TestMCPServer(ctx context.Context, request protocol.MCPServerCandidate, options protocol.CallOptions) (*protocol.MCPTestResult, error) {
 	return r.invoke[protocol.MCPServerCandidate, *protocol.MCPTestResult](ctx, delivery.Name("mcp.servers.test"), request, options.Metadata())
 }
-func (r *Runtime) ListMCPTools(ctx context.Context, request protocol.MCPListToolsRequest, options protocol.CallOptions) (*protocol.Page[protocol.MCPTool], error) {
-	return r.invoke[protocol.MCPListToolsRequest, *protocol.Page[protocol.MCPTool]](ctx, delivery.Name("mcp.tools.list"), request, options.Metadata())
+func (r *Runtime) ListMCPTools(ctx context.Context, request protocol.MCPListToolsRequest, options protocol.CallOptions) (*protocol.List[protocol.MCPTool], error) {
+	return r.invoke[protocol.MCPListToolsRequest, *protocol.List[protocol.MCPTool]](ctx, delivery.Name("mcp.tools.list"), request, options.Metadata())
 }
 func (r *Runtime) ReconnectMCPServer(ctx context.Context, request protocol.MCPServerRequest, options protocol.CommandOptions) error {
 	return r.invokeAck[protocol.MCPServerRequest](ctx, delivery.Name("mcp.servers.reconnect"), request, options.Metadata())
@@ -248,35 +248,35 @@ func (r *Runtime) ReadPluginResource(ctx context.Context, request protocol.ReadP
 func (r *Runtime) ReadPluginLocale(ctx context.Context, request protocol.ReadPluginLocaleRequest, options protocol.CallOptions) (*protocol.PluginLocaleCatalog, error) {
 	return r.invoke[protocol.ReadPluginLocaleRequest, *protocol.PluginLocaleCatalog](ctx, delivery.Name("plugins.readLocale"), request, options.Metadata())
 }
-func (r *Runtime) ResolvePluginPoint(ctx context.Context, request protocol.ResolvePluginPointRequest, options protocol.CallOptions) (*protocol.Page[protocol.PluginPointBinding], error) {
-	return r.invoke[protocol.ResolvePluginPointRequest, *protocol.Page[protocol.PluginPointBinding]](ctx, delivery.Name("plugins.resolvePoint"), request, options.Metadata())
+func (r *Runtime) ResolvePluginPoint(ctx context.Context, request protocol.ResolvePluginPointRequest, options protocol.CallOptions) (*protocol.List[protocol.PluginPointBinding], error) {
+	return r.invoke[protocol.ResolvePluginPointRequest, *protocol.List[protocol.PluginPointBinding]](ctx, delivery.Name("plugins.resolvePoint"), request, options.Metadata())
 }
-func (r *Runtime) ResolvePluginRequirements(ctx context.Context, request protocol.ResolvePluginRequirementsRequest, options protocol.CallOptions) (*protocol.Page[protocol.PluginCollaborator], error) {
-	return r.invoke[protocol.ResolvePluginRequirementsRequest, *protocol.Page[protocol.PluginCollaborator]](ctx, delivery.Name("plugins.resolveRequirements"), request, options.Metadata())
+func (r *Runtime) ResolvePluginRequirements(ctx context.Context, request protocol.ResolvePluginRequirementsRequest, options protocol.CallOptions) (*protocol.List[protocol.PluginCollaborator], error) {
+	return r.invoke[protocol.ResolvePluginRequirementsRequest, *protocol.List[protocol.PluginCollaborator]](ctx, delivery.Name("plugins.resolveRequirements"), request, options.Metadata())
 }
 func (r *Runtime) CallPlugin(ctx context.Context, request protocol.CallPluginRequest, options protocol.PluginCallOptions) (*protocol.CallPluginResponse, error) {
 	return r.invoke[protocol.CallPluginRequest, *protocol.CallPluginResponse](ctx, delivery.Name("plugins.call"), request, options.Metadata())
 }
-func (r *Runtime) ListPluginProviders(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.PluginProviderSelection], error) {
-	return r.invoke[struct{}, *protocol.Page[protocol.PluginProviderSelection]](ctx, delivery.Name("plugins.listProviders"), struct{}{}, options.Metadata())
+func (r *Runtime) ListPluginProviders(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.PluginProviderSelection], error) {
+	return r.invoke[struct{}, *protocol.List[protocol.PluginProviderSelection]](ctx, delivery.Name("plugins.listProviders"), struct{}{}, options.Metadata())
 }
 func (r *Runtime) SelectPluginProvider(ctx context.Context, request protocol.SelectPluginProviderRequest, options protocol.CommandOptions) (*protocol.PluginProviderSelection, error) {
 	return r.invoke[protocol.SelectPluginProviderRequest, *protocol.PluginProviderSelection](ctx, delivery.Name("plugins.selectProvider"), request, options.Metadata())
 }
-func (r *Runtime) ListPluginCompositions(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.PluginComposition], error) {
-	return r.invoke[struct{}, *protocol.Page[protocol.PluginComposition]](ctx, delivery.Name("plugins.listCompositions"), struct{}{}, options.Metadata())
+func (r *Runtime) ListPluginCompositions(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.PluginComposition], error) {
+	return r.invoke[struct{}, *protocol.List[protocol.PluginComposition]](ctx, delivery.Name("plugins.listCompositions"), struct{}{}, options.Metadata())
 }
 func (r *Runtime) SetPluginComposition(ctx context.Context, request protocol.SetPluginCompositionRequest, options protocol.CommandOptions) (*protocol.PluginComposition, error) {
 	return r.invoke[protocol.SetPluginCompositionRequest, *protocol.PluginComposition](ctx, delivery.Name("plugins.setComposition"), request, options.Metadata())
 }
-func (r *Runtime) ResolvePluginComposition(ctx context.Context, request protocol.ResolvePluginCompositionRequest, options protocol.CallOptions) (*protocol.Page[protocol.PluginOperationBinding], error) {
-	return r.invoke[protocol.ResolvePluginCompositionRequest, *protocol.Page[protocol.PluginOperationBinding]](ctx, delivery.Name("plugins.resolveComposition"), request, options.Metadata())
+func (r *Runtime) ResolvePluginComposition(ctx context.Context, request protocol.ResolvePluginCompositionRequest, options protocol.CallOptions) (*protocol.List[protocol.PluginOperationBinding], error) {
+	return r.invoke[protocol.ResolvePluginCompositionRequest, *protocol.List[protocol.PluginOperationBinding]](ctx, delivery.Name("plugins.resolveComposition"), request, options.Metadata())
 }
-func (r *Runtime) ListPluginBrowserRetention(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.PluginBrowserRetention], error) {
-	return r.invoke[struct{}, *protocol.Page[protocol.PluginBrowserRetention]](ctx, delivery.Name("plugins.listBrowserRetention"), struct{}{}, options.Metadata())
+func (r *Runtime) ListPluginBrowserRetention(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.PluginBrowserRetention], error) {
+	return r.invoke[struct{}, *protocol.List[protocol.PluginBrowserRetention]](ctx, delivery.Name("plugins.listBrowserRetention"), struct{}{}, options.Metadata())
 }
-func (r *Runtime) ListPlugins(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.PluginInstallation], error) {
-	return r.invoke[struct{}, *protocol.Page[protocol.PluginInstallation]](ctx, delivery.Name("plugins.list"), struct{}{}, options.Metadata())
+func (r *Runtime) ListPlugins(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.PluginInstallation], error) {
+	return r.invoke[struct{}, *protocol.List[protocol.PluginInstallation]](ctx, delivery.Name("plugins.list"), struct{}{}, options.Metadata())
 }
 func (r *Runtime) InstallPlugin(ctx context.Context, request protocol.InstallPluginRequest, options protocol.CommandOptions) (*protocol.PluginReleaseRef, error) {
 	return r.invoke[protocol.InstallPluginRequest, *protocol.PluginReleaseRef](ctx, delivery.Name("plugins.install"), request, options.Metadata())
@@ -341,8 +341,8 @@ func (r *Runtime) StopGoal(ctx context.Context, request protocol.GoalTarget, opt
 func (r *Runtime) ResumeGoal(ctx context.Context, request protocol.GoalTarget, options protocol.CommandOptions) (*protocol.Goal, error) {
 	return r.invoke[protocol.GoalTarget, *protocol.Goal](ctx, delivery.Name("goals.resume"), request, options.Metadata())
 }
-func (r *Runtime) ListProviders(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.Provider], error) {
-	return r.invoke[struct{}, *protocol.Page[protocol.Provider]](ctx, delivery.Name("providers.list"), struct{}{}, options.Metadata())
+func (r *Runtime) ListProviders(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.Provider], error) {
+	return r.invoke[struct{}, *protocol.List[protocol.Provider]](ctx, delivery.Name("providers.list"), struct{}{}, options.Metadata())
 }
 func (r *Runtime) UpdateProvider(ctx context.Context, request protocol.UpdateProviderRequest, options protocol.CommandOptions) (*protocol.Provider, error) {
 	return r.invoke[protocol.UpdateProviderRequest, *protocol.Provider](ctx, delivery.Name("providers.update"), request, options.Metadata())
@@ -350,8 +350,8 @@ func (r *Runtime) UpdateProvider(ctx context.Context, request protocol.UpdatePro
 func (r *Runtime) TestProvider(ctx context.Context, request protocol.TestProviderRequest, options protocol.CallOptions) (*protocol.ProviderTestResult, error) {
 	return r.invoke[protocol.TestProviderRequest, *protocol.ProviderTestResult](ctx, delivery.Name("providers.test"), request, options.Metadata())
 }
-func (r *Runtime) ListModels(ctx context.Context, request protocol.ListModelsRequest, options protocol.CallOptions) (*protocol.Page[protocol.Model], error) {
-	return r.invoke[protocol.ListModelsRequest, *protocol.Page[protocol.Model]](ctx, delivery.Name("models.list"), request, options.Metadata())
+func (r *Runtime) ListModels(ctx context.Context, request protocol.ListModelsRequest, options protocol.CallOptions) (*protocol.List[protocol.Model], error) {
+	return r.invoke[protocol.ListModelsRequest, *protocol.List[protocol.Model]](ctx, delivery.Name("models.list"), request, options.Metadata())
 }
 func (r *Runtime) GetUtilityRole(ctx context.Context, options protocol.CallOptions) (*protocol.UtilityRole, error) {
 	return r.invoke[struct{}, *protocol.UtilityRole](ctx, delivery.Name("models.getUtilityRole"), struct{}{}, options.Metadata())
@@ -365,8 +365,8 @@ func (r *Runtime) GetEmbeddingRole(ctx context.Context, options protocol.CallOpt
 func (r *Runtime) SetEmbeddingRole(ctx context.Context, request protocol.EmbeddingRole, options protocol.CommandOptions) (*protocol.EmbeddingRole, error) {
 	return r.invoke[protocol.EmbeddingRole, *protocol.EmbeddingRole](ctx, delivery.Name("models.setEmbeddingRole"), request, options.Metadata())
 }
-func (r *Runtime) ListTools(ctx context.Context, options protocol.CallOptions) (*protocol.Page[protocol.ToolSpec], error) {
-	return r.invoke[struct{}, *protocol.Page[protocol.ToolSpec]](ctx, delivery.Name("tools.list"), struct{}{}, options.Metadata())
+func (r *Runtime) ListTools(ctx context.Context, options protocol.CallOptions) (*protocol.List[protocol.ToolSpec], error) {
+	return r.invoke[struct{}, *protocol.List[protocol.ToolSpec]](ctx, delivery.Name("tools.list"), struct{}{}, options.Metadata())
 }
 func (r *Runtime) InvokeTool(ctx context.Context, request protocol.InvokeToolRequest, options protocol.CallOptions) (interface{}, error) {
 	return r.invoke[protocol.InvokeToolRequest, interface{}](ctx, delivery.Name("tools.invoke"), request, options.Metadata())

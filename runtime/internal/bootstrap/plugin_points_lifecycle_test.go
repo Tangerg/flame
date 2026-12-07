@@ -84,7 +84,7 @@ func TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetim
 	read(1)
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: analyzer.ID}, "disable-analyzer")
 	withdrawnPoint := protocol.ResolvePluginPointRequest{Contract: consumer.Selected.Points[0].Contract, Target: request.Route.Target, Attributes: `{"reviewStatus":"open"}`, Order: []protocol.PluginPointReference{}}
-	withdrawn := r.must(delivery.PluginsResolvePoint, withdrawnPoint, "").(*protocol.Page[protocol.PluginPointBinding])
+	withdrawn := r.must(delivery.PluginsResolvePoint, withdrawnPoint, "").(*protocol.List[protocol.PluginPointBinding])
 	if len(withdrawn.Data) != 0 {
 		t.Fatalf("disabled analyzer remains publicly selectable: %+v", withdrawn.Data)
 	}
@@ -138,7 +138,7 @@ func TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetim
 		t.Fatalf("disabled consumer borrowed another installation's declaration: %v", result.Failure)
 	}
 	point.Target.Reference = other.ID
-	values := r.must(delivery.PluginsResolvePoint, point, "").(*protocol.Page[protocol.PluginPointBinding])
+	values := r.must(delivery.PluginsResolvePoint, point, "").(*protocol.List[protocol.PluginPointBinding])
 	if len(values.Data) != 2 {
 		t.Fatalf("current consumer lost independent point contributors: %+v", values.Data)
 	}

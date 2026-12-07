@@ -30,8 +30,8 @@ func registerWorkspace(registry *Registry) {
 
 	registry.query(MethodMeta{Name: workspacesList, GoName: "ListWorkspaces"},
 		func(service interface {
-			ListWorkspaces(context.Context) (*protocol.Page[protocol.WorkspaceSummary], error)
-		}, ctx context.Context, _ struct{}) (*protocol.Page[protocol.WorkspaceSummary], error) {
+			ListWorkspaces(context.Context) (*protocol.List[protocol.WorkspaceSummary], error)
+		}, ctx context.Context, _ struct{}) (*protocol.List[protocol.WorkspaceSummary], error) {
 			return service.ListWorkspaces(ctx)
 		})
 
@@ -53,8 +53,8 @@ func registerWorkspace(registry *Registry) {
 		},
 		CapabilityRules: requires(protocol.FeatureGit),
 	}, func(service interface {
-		ListWorkspaceFileChanges(context.Context, protocol.WorkspaceQuery) (*protocol.Page[protocol.WorkspaceFileChange], error)
-	}, ctx context.Context, request protocol.WorkspaceQuery) (*protocol.Page[protocol.WorkspaceFileChange], error) {
+		ListWorkspaceFileChanges(context.Context, protocol.WorkspaceQuery) (*protocol.List[protocol.WorkspaceFileChange], error)
+	}, ctx context.Context, request protocol.WorkspaceQuery) (*protocol.List[protocol.WorkspaceFileChange], error) {
 		return service.ListWorkspaceFileChanges(ctx, request)
 	})
 

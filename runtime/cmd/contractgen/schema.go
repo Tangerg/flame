@@ -227,6 +227,10 @@ func (s *schemaSet) reserve(t reflect.Type, body *wiregen.Schema) {
 
 func (s *schemaSet) object(t reflect.Type, collections map[reflect.Type]bool) *wiregen.Schema {
 	out := &wiregen.Schema{Type: wiregen.SchemaTypeObject, Properties: make(map[string]any)}
+	list := reflect.TypeFor[protocol.List[struct{}]]()
+	if t.PkgPath() == list.PkgPath() && genericBaseOf(t) == genericBaseOf(list) {
+		out.UnevaluatedProps = new(false)
+	}
 	s.defineEmbeddedOwners(t)
 	constraints := s.valueConstraints(t)
 	for _, field := range protocol.WireFields(t) {

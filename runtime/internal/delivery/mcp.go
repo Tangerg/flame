@@ -39,8 +39,8 @@ func registerMCP(registry *Registry) {
 		Name: MCPServersList, GoName: "ListMCPServers",
 		CapabilityRules: requires(protocol.FeatureMCP),
 	}, func(service interface {
-		ListMCPServers(context.Context) (*protocol.Page[protocol.MCPServer], error)
-	}, ctx context.Context, _ struct{}) (*protocol.Page[protocol.MCPServer], error) {
+		ListMCPServers(context.Context) (*protocol.List[protocol.MCPServer], error)
+	}, ctx context.Context, _ struct{}) (*protocol.List[protocol.MCPServer], error) {
 		return service.ListMCPServers(ctx)
 	})
 
@@ -76,8 +76,8 @@ func registerMCP(registry *Registry) {
 		Name: MCPToolsList, GoName: "ListMCPTools",
 		CapabilityRules: requires(protocol.FeatureMCP),
 	}, func(service interface {
-		ListMCPTools(context.Context, protocol.MCPListToolsRequest) (*protocol.Page[protocol.MCPTool], error)
-	}, ctx context.Context, request protocol.MCPListToolsRequest) (*protocol.Page[protocol.MCPTool], error) {
+		ListMCPTools(context.Context, protocol.MCPListToolsRequest) (*protocol.List[protocol.MCPTool], error)
+	}, ctx context.Context, request protocol.MCPListToolsRequest) (*protocol.List[protocol.MCPTool], error) {
 		return service.ListMCPTools(ctx, request)
 	})
 

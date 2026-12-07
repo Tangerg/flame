@@ -91,7 +91,7 @@ func TestMCPConnectorSelectionAndAcknowledgementCommitTogether(t *testing.T) {
 		t.Fatalf("unexpected candidate receipt: %+v, %v", captured.Value, err)
 	}
 	r := poMCPOpen(t, testRuntimeConfigAt(t, home, runnerDir))
-	selections := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.Page[protocol.PluginProviderSelection])
+	selections := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
 	if len(selections.Data) != 1 || selections.Data[0].InstallationID != string(previous) {
 		t.Fatalf("a choice escaped its acknowledgement transaction: %+v; previous=%s", selections.Data, previous)
 	}
@@ -119,7 +119,7 @@ func TestMCPConnectorKeepsItsConnectionsUntilAChoiceCommits(t *testing.T) {
 	r.poMCPTools(&server, ready)
 	requireVisible := func() {
 		t.Helper()
-		tools := r.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &server}, "").(*protocol.Page[protocol.MCPTool])
+		tools := r.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &server}, "").(*protocol.List[protocol.MCPTool])
 		if !ready(tools.Data) {
 			t.Fatalf("original connector tools = %+v", tools.Data)
 		}
@@ -134,7 +134,7 @@ func TestMCPConnectorKeepsItsConnectionsUntilAChoiceCommits(t *testing.T) {
 	if failed.Failure == nil {
 		t.Fatal("connector selection succeeded without its receipt")
 	}
-	selections := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.Page[protocol.PluginProviderSelection])
+	selections := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
 	if len(selections.Data) != 1 || selections.Data[0].InstallationID != original.ID {
 		t.Fatalf("refused receipt changed the connector owner: %+v", selections.Data)
 	}

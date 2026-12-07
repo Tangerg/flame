@@ -1,7 +1,7 @@
 import { type MutationPromise } from "@flame/runtime-client";
 import {
   type ManagedSkill,
-  type Page,
+  type List,
   type Skill,
   type SkillDetail,
   type SkillDiscovery,
@@ -9,8 +9,8 @@ import {
 } from "@flame/runtime-client/wire";
 export type SkillSnapshot =
   | { type: "available"; data: SkillDiscovery }
-  | { type: "library"; data: Page<ManagedSkill> }
-  | { type: "review"; data: Page<SkillProposal> };
+  | { type: "library"; data: List<ManagedSkill> }
+  | { type: "review"; data: List<SkillProposal> };
 export type SkillRecord = Skill | ManagedSkill | SkillProposal;
 export type Target = SkillSnapshot["type"];
 export type Read = {

@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) ResolvePluginComposition(ctx context.Context, in protocol.ResolvePluginCompositionRequest) (*protocol.Page[protocol.PluginOperationBinding], error) {
+func (s *Handler) ResolvePluginComposition(ctx context.Context, in protocol.ResolvePluginCompositionRequest) (*protocol.List[protocol.PluginOperationBinding], error) {
 	contract, err := plugincontract.ParseCapability([]byte(in.Contract))
 	if err != nil {
 		return nil, protocol.InvalidParameters(err)
@@ -22,7 +22,7 @@ func (s *Handler) ResolvePluginComposition(ctx context.Context, in protocol.Reso
 	for index, binding := range bindings {
 		rows[index] = protocol.PluginOperationBinding{InstallationID: binding.InstallationID.String(), Digest: binding.Digest.String(), Contribution: binding.ContributionID.String(), Contract: string(binding.Contract.Bytes())}
 	}
-	return protocol.NewPage(rows), nil
+	return protocol.NewList(rows), nil
 }
 
 func presentComposition(value plugin.OrderedComposition) *protocol.PluginComposition {
@@ -34,7 +34,7 @@ func presentComposition(value plugin.OrderedComposition) *protocol.PluginComposi
 	return &protocol.PluginComposition{Contract: value.ContractIdentity().String(), Members: members}
 }
 
-func (s *Handler) ListPluginCompositions(ctx context.Context) (*protocol.Page[protocol.PluginComposition], error) {
+func (s *Handler) ListPluginCompositions(ctx context.Context) (*protocol.List[protocol.PluginComposition], error) {
 	values, err := s.pluginCompositions.List(ctx)
 	if err != nil {
 		return nil, wirePluginError(err)
@@ -43,7 +43,7 @@ func (s *Handler) ListPluginCompositions(ctx context.Context) (*protocol.Page[pr
 	for index, value := range values {
 		rows[index] = *presentComposition(value)
 	}
-	return protocol.NewPage(rows), nil
+	return protocol.NewList(rows), nil
 }
 
 func (s *Handler) SetPluginComposition(ctx context.Context, in protocol.SetPluginCompositionRequest) (*protocol.PluginComposition, error) {

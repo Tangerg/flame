@@ -36,7 +36,7 @@ func TestPluginUninstallCommitsWithItsOriginalAcknowledgement(t *testing.T) {
 		t.Fatal("a refused uninstall changed the original installation")
 	}
 	r.must(delivery.PluginsUninstall, request, key)
-	page := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation])
+	page := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
 	if len(page.Data) != 0 {
 		t.Fatal("an acknowledged uninstall left the original installation")
 	}

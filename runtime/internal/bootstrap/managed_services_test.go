@@ -125,11 +125,11 @@ func TestMemoryServiceHasOneSelectedOwnerAndReenableRetainsItsPrivateFacts(t *te
 	if enabled.Failure != nil || !enabled.Value.(*protocol.PluginEnablement).Enabled {
 		t.Fatalf("second candidate was not enabled: %v", enabled.Failure)
 	}
-	choices := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.Page[protocol.PluginProviderSelection])
+	choices := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
 	if len(choices.Data) != 1 || choices.Data[0].InstallationID != first.ID {
 		t.Fatalf("enabling another candidate changed the owner: %+v", choices.Data)
 	}
-	secondState := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation])
+	secondState := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
 	for _, installation := range secondState.Data {
 		if installation.ID == second.ID && !installation.Enabled {
 			t.Fatal("independent candidate lost enablement")

@@ -71,7 +71,7 @@ func installCallContributor(t *testing.T, r *poMCPRuntime, binary, mode, trace s
 
 func requireDisconnectedBackend(t *testing.T, r *poMCPRuntime, installation string) {
 	t.Helper()
-	page := r.must(delivery.MCPServersList, struct{}{}, "").(*protocol.Page[protocol.MCPServer])
+	page := r.must(delivery.MCPServersList, struct{}{}, "").(*protocol.List[protocol.MCPServer])
 	for _, server := range page.Data {
 		if server.ID.Origin.InstallationID == installation {
 			if server.Status.Type != protocol.MCPServerDisconnected {

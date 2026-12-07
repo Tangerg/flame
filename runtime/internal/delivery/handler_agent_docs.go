@@ -8,7 +8,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
-func (s *Handler) ListAgentDocs(ctx context.Context, in protocol.WorkspaceQuery) (*protocol.Page[protocol.AgentDoc], error) {
+func (s *Handler) ListAgentDocs(ctx context.Context, in protocol.WorkspaceQuery) (*protocol.List[protocol.AgentDoc], error) {
 	docs, err := s.workspaceDiscovery.AgentDocs(ctx, in.Workspace.Path)
 	if err != nil {
 		return nil, wireWorkspaceError(err)
@@ -21,7 +21,7 @@ func (s *Handler) ListAgentDocs(ctx context.Context, in protocol.WorkspaceQuery)
 		}
 		out = append(out, protocol.AgentDoc{Path: doc.Path, Scope: scope})
 	}
-	return protocol.NewPage(out), nil
+	return protocol.NewList(out), nil
 }
 
 func presentAgentDocScope(scope workspaceapp.AgentDocScope) (protocol.AgentDocScope, bool) {

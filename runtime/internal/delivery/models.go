@@ -17,8 +17,8 @@ const (
 func registerModels(registry *Registry) {
 	registry.query(MethodMeta{Name: modelsList, GoName: "ListModels", Errors: pluginProviderErrors(protocol.ErrProviderError.Error())},
 		func(service interface {
-			ListModels(context.Context, protocol.ListModelsRequest) (*protocol.Page[protocol.Model], error)
-		}, ctx context.Context, request protocol.ListModelsRequest) (*protocol.Page[protocol.Model], error) {
+			ListModels(context.Context, protocol.ListModelsRequest) (*protocol.List[protocol.Model], error)
+		}, ctx context.Context, request protocol.ListModelsRequest) (*protocol.List[protocol.Model], error) {
 			return service.ListModels(ctx, request)
 		})
 

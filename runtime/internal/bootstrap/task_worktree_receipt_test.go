@@ -131,7 +131,7 @@ func TestTaskWorktreeReceiptsSurviveRequestCancellation(t *testing.T) {
 				t.Fatalf("restart changed the accepted receipt: %+v; want %+v", result.Value, initial.Value)
 			}
 			if releasing {
-				tasks := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.Page[protocol.TaskWorktree])
+				tasks := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
 				if len(tasks.Data) != 0 {
 					t.Fatalf("release receipt left registered worktrees: %+v", tasks.Data)
 				}
@@ -215,7 +215,7 @@ func TestTaskWorktreeCreationSettlesAcrossRequestCancellation(t *testing.T) {
 				t.Fatalf("retry with the original creation key after %s = %v", boundary, result.Failure)
 			}
 			task := result.Value.(*protocol.TaskWorktree)
-			published := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.Page[protocol.TaskWorktree])
+			published := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
 			if paths := registered(); !task.Available || len(paths) != 2 || paths[1] != task.Workspace.Path ||
 				len(published.Data) != 1 || !reflect.DeepEqual(published.Data[0], *task) {
 				t.Fatalf("creation receipt = %+v; registrations = %q; catalog = %+v", task, paths, published.Data)

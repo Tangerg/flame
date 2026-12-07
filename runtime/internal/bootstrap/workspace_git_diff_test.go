@@ -110,7 +110,7 @@ func TestWorkspaceGitDiffRecognizesTheStoredLFSContent(t *testing.T) {
 	r := poMCPOpen(t, cfg)
 	workspace := protocol.WorkspaceRef{Path: nested}
 	changes := func() []protocol.WorkspaceFileChange {
-		return r.must(delivery.WorkspaceChangesList, protocol.WorkspaceQuery{Workspace: workspace}, "").(*protocol.Page[protocol.WorkspaceFileChange]).Data
+		return r.must(delivery.WorkspaceChangesList, protocol.WorkspaceQuery{Workspace: workspace}, "").(*protocol.List[protocol.WorkspaceFileChange]).Data
 	}
 	if listed := changes(); len(listed) != 0 {
 		t.Fatalf("the original LFS object appeared changed after a metadata update: %+v", listed)
@@ -161,7 +161,7 @@ func TestWorkspaceChangesUseTheSameGitComparisonAsDiff(t *testing.T) {
 			if visual == nil || visual.Truncated || len(visual.Manifest) != 2 {
 				t.Fatalf("worktree comparison = %+v; want both files", visual)
 			}
-			listed := r.must(delivery.WorkspaceChangesList, protocol.WorkspaceQuery{Workspace: workspace}, "").(*protocol.Page[protocol.WorkspaceFileChange])
+			listed := r.must(delivery.WorkspaceChangesList, protocol.WorkspaceQuery{Workspace: workspace}, "").(*protocol.List[protocol.WorkspaceFileChange])
 			if !reflect.DeepEqual(listed.Data, visual.Manifest) {
 				t.Fatalf("change list = %+v; want Git comparison %+v", listed.Data, visual.Manifest)
 			}
@@ -272,7 +272,7 @@ func TestWorkspaceGitDiffPreservesFileIdentities(t *testing.T) {
 	if diff.Visual == nil || len(diff.Visual.Manifest) != len(want) {
 		t.Fatalf("workspace diff has the wrong set of files: %+v", diff.Visual)
 	}
-	listed := r.must(delivery.WorkspaceChangesList, protocol.WorkspaceQuery{Workspace: workspace}, "").(*protocol.Page[protocol.WorkspaceFileChange])
+	listed := r.must(delivery.WorkspaceChangesList, protocol.WorkspaceQuery{Workspace: workspace}, "").(*protocol.List[protocol.WorkspaceFileChange])
 	if !reflect.DeepEqual(listed.Data, diff.Visual.Manifest) {
 		t.Errorf("change list = %+v; want Git comparison %+v", listed.Data, diff.Visual.Manifest)
 	}
@@ -311,7 +311,7 @@ func TestWorkspaceGitDiffProjectsTypeChangesAsOneFile(t *testing.T) {
 	cfg.defaultWorkspacePath = source
 	r := poMCPOpen(t, cfg)
 	request := protocol.GetDiffRequest{Workspace: protocol.WorkspaceRef{Path: source}, Format: protocol.DiffFormatRows}
-	listed := r.must(delivery.WorkspaceChangesList, protocol.WorkspaceQuery{Workspace: request.Workspace}, "").(*protocol.Page[protocol.WorkspaceFileChange])
+	listed := r.must(delivery.WorkspaceChangesList, protocol.WorkspaceQuery{Workspace: request.Workspace}, "").(*protocol.List[protocol.WorkspaceFileChange])
 	if len(listed.Data) != 1 || listed.Data[0].Path != name || listed.Data[0].Status != protocol.FileStatusModified ||
 		listed.Data[0].Added == nil || *listed.Data[0].Added != 1 || listed.Data[0].Removed == nil || *listed.Data[0].Removed != 1 {
 		t.Errorf("change list should contain one type change with both line counts: %+v", listed.Data)

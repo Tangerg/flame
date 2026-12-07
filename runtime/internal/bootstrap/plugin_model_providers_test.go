@@ -168,7 +168,7 @@ func TestSelectedModelAdaptersCoexistPerProvider(t *testing.T) {
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: other.ID, Enabled: true}, "other-enable")
 	r.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{Role: extension.ModelProviderRole("openai"), InstallationID: other.ID, Contribution: "model-provider"}, "other-openai")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: first.ID, Enabled: false}, "withdraw-first")
-	result := r.must("providers.list", struct{}{}, "").(*protocol.Page[protocol.Provider])
+	result := r.must("providers.list", struct{}{}, "").(*protocol.List[protocol.Provider])
 	if len(result.Data) != 1 || result.Data[0].ID != "openai" {
 		t.Fatalf("available providers after withdrawal = %+v", result.Data)
 	}

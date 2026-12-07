@@ -47,8 +47,8 @@ func newTypeScript(set *schemaSet, notifications []string) string {
 
 	names := slices.Sorted(maps.Keys(set.defs))
 	generics := genericBases(set)
-	for genericName, instantiations := range generics {
-		emitter.generic(genericName, instantiations)
+	for _, genericName := range slices.Sorted(maps.Keys(generics)) {
+		emitter.generic(genericName, generics[genericName])
 	}
 	for _, name := range names {
 		if _, aliased := generics[genericBaseOf(set.origin[name])]; aliased && isInstantiation(set.origin[name]) {

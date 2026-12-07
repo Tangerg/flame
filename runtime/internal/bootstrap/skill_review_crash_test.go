@@ -128,13 +128,13 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 			}
 			cfg := skillReviewCrashConfig(t, home, runnerDir)
 			r := poMCPOpen(t, cfg)
-			installations := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation]).Data
+			installations := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation]).Data
 			if len(installations) != 1 {
 				t.Fatalf("restored review provider = %+v", installations)
 			}
 			waitCallContributorState(t, r, installations[0].ID, protocol.MCPServerConnected)
 			query := protocol.WorkspaceQuery{Workspace: original.Workspace}
-			items := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal]).Data
+			items := r.must(delivery.SkillsProposalsList, query, "").(*protocol.List[protocol.SkillProposal]).Data
 			if test.beforeConfirmation {
 				if len(items) != 1 || items[0].Revision != original.Revision {
 					t.Fatalf("prepared confirmation should still own the open proposal: %+v", items)
@@ -178,7 +178,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 			} else {
 				replacement := stageSkillReview(t, r, cfg, "new-proposal", "Keep the replacement review open.")
 				defer func() {
-					items := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal]).Data
+					items := r.must(delivery.SkillsProposalsList, query, "").(*protocol.List[protocol.SkillProposal]).Data
 					if len(items) != 1 || items[0].Revision != replacement.Revision {
 						t.Errorf("public rejection replay changed another proposal: %+v", items)
 					}
@@ -186,7 +186,7 @@ func TestSkillReviewAcknowledgementSurvivesAbruptExit(t *testing.T) {
 			}
 			r.must(test.method, original, skillReviewCrashKey)
 			if test.beforeConfirmation {
-				if items := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal]).Data; len(items) != 0 {
+				if items := r.must(delivery.SkillsProposalsList, query, "").(*protocol.List[protocol.SkillProposal]).Data; len(items) != 0 {
 					t.Fatalf("the resumed confirmation did not close the proposal: %+v", items)
 				}
 			}
@@ -208,7 +208,7 @@ func TestSkillReviewsRequireCallerIdentity(t *testing.T) {
 				t.Errorf("%s without a key = %+v, %v; want invalid params", method, result.Value, result.Failure)
 			}
 			query := protocol.WorkspaceQuery{Workspace: ref.Workspace}
-			pending := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal]).Data
+			pending := r.must(delivery.SkillsProposalsList, query, "").(*protocol.List[protocol.SkillProposal]).Data
 			if len(pending) != 1 || pending[0].Revision != ref.Revision {
 				t.Errorf("review without a caller key consumed the proposal: %+v", pending)
 			}
@@ -257,7 +257,7 @@ func TestCommittedSkillReviewAllowsShutdownBeforeAcknowledgement(t *testing.T) {
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
 	r.must(delivery.SkillsProposalsApprove, ref, key)
 	query := protocol.WorkspaceQuery{Workspace: ref.Workspace}
-	if remaining := r.must(delivery.SkillsProposalsList, query, "").(*protocol.Page[protocol.SkillProposal]); len(remaining.Data) != 0 {
+	if remaining := r.must(delivery.SkillsProposalsList, query, "").(*protocol.List[protocol.SkillProposal]); len(remaining.Data) != 0 {
 		t.Fatalf("replay reopened the original review: %+v", remaining.Data)
 	}
 	if current, err := os.ReadFile(path); err != nil || string(current) != string(published) {

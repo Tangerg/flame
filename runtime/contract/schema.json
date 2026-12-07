@@ -5033,6 +5033,291 @@
         "provider"
       ]
     },
+    "ListOfAgentDoc": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentDoc"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfMCPServer": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MCPServer"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfMCPTool": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MCPTool"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfManagedSkill": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ManagedSkill"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfModel": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Model"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfPluginBrowserRetention": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginBrowserRetention"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfPluginCollaborator": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginCollaborator"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfPluginComposition": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginComposition"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfPluginInstallation": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginInstallation"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfPluginOperationBinding": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginOperationBinding"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfPluginPointBinding": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginPointBinding"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfPluginProviderSelection": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PluginProviderSelection"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfProvider": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provider"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfSessionShell": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionShell"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfSkillProposal": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SkillProposal"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfTaskWorktree": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TaskWorktree"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfToolSpec": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolSpec"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfWorkspaceFileChange": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkspaceFileChange"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
+    "ListOfWorkspaceSummary": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkspaceSummary"
+          }
+        }
+      },
+      "unevaluatedProperties": false,
+      "required": [
+        "data"
+      ]
+    },
     "ListProjectsRequest": {
       "type": "object",
       "properties": {
@@ -6796,96 +7081,6 @@
         "resumeToken"
       ]
     },
-    "PageOfAgentDoc": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/AgentDoc"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfMCPServer": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/MCPServer"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfMCPTool": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/MCPTool"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfManagedSkill": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/ManagedSkill"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfModel": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Model"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
     "PageOfModelEndpointInvocation": {
       "type": "object",
       "properties": {
@@ -6940,132 +7135,6 @@
         "data"
       ]
     },
-    "PageOfPluginBrowserRetention": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/PluginBrowserRetention"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfPluginCollaborator": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/PluginCollaborator"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfPluginComposition": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/PluginComposition"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfPluginInstallation": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/PluginInstallation"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfPluginOperationBinding": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/PluginOperationBinding"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfPluginPointBinding": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/PluginPointBinding"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfPluginProviderSelection": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/PluginProviderSelection"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
     "PageOfProject": {
       "type": "object",
       "properties": {
@@ -7073,24 +7142,6 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Project"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfProvider": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Provider"
           }
         },
         "nextCursor": {
@@ -7138,78 +7189,6 @@
         "data"
       ]
     },
-    "PageOfSessionShell": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/SessionShell"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfSkillProposal": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/SkillProposal"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfTaskWorktree": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/TaskWorktree"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfToolSpec": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/ToolSpec"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
     "PageOfTrajectoryEntry": {
       "type": "object",
       "properties": {
@@ -7217,42 +7196,6 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/TrajectoryEntry"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfWorkspaceFileChange": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/WorkspaceFileChange"
-          }
-        },
-        "nextCursor": {
-          "type": "string",
-          "maxLength": 65536
-        }
-      },
-      "required": [
-        "data"
-      ]
-    },
-    "PageOfWorkspaceSummary": {
-      "type": "object",
-      "properties": {
-        "data": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/WorkspaceSummary"
           }
         },
         "nextCursor": {

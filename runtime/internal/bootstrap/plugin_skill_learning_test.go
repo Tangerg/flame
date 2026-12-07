@@ -83,11 +83,11 @@ func TestCompletedRunsUseSelectedSkillLearningAndHumanPublication(t *testing.T) 
 	for i := range 2 {
 		run(i)
 	}
-	if proposals := r.must(delivery.SkillsProposalsList, protocol.WorkspaceQuery{Workspace: target}, "").(*protocol.Page[protocol.SkillProposal]).Data; len(proposals) != 0 || miningCalls.Load() != 0 {
+	if proposals := r.must(delivery.SkillsProposalsList, protocol.WorkspaceQuery{Workspace: target}, "").(*protocol.List[protocol.SkillProposal]).Data; len(proposals) != 0 || miningCalls.Load() != 0 {
 		t.Fatal("learning cadence was bypassed")
 	}
 	run(2)
-	proposals := r.must(delivery.SkillsProposalsList, protocol.WorkspaceQuery{Workspace: target}, "").(*protocol.Page[protocol.SkillProposal]).Data
+	proposals := r.must(delivery.SkillsProposalsList, protocol.WorkspaceQuery{Workspace: target}, "").(*protocol.List[protocol.SkillProposal]).Data
 	if len(proposals) != 1 || proposals[0].Origin != protocol.SkillProposalOriginMined || proposals[0].SourceSession != session.ID || proposals[0].Scope != protocol.SkillProposalScopeUser || proposals[0].Revises {
 		t.Fatalf("learning proposal = %+v", proposals)
 	}
@@ -108,7 +108,7 @@ func TestCompletedRunsUseSelectedSkillLearningAndHumanPublication(t *testing.T) 
 	r.must(delivery.Name("sessions.fork"), protocol.ForkSessionRequest{SessionID: session.ID, Title: "Fork holding the same review"}, "fork-review")
 	r = reopenPluginRuntime(t, r, &cfg)
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	again := r.must(delivery.SkillsProposalsList, protocol.WorkspaceQuery{Workspace: target}, "").(*protocol.Page[protocol.SkillProposal]).Data
+	again := r.must(delivery.SkillsProposalsList, protocol.WorkspaceQuery{Workspace: target}, "").(*protocol.List[protocol.SkillProposal]).Data
 	if len(again) != 1 || again[0] != proposal {
 		t.Fatalf("fork/restart changed original proposal: %+v", again)
 	}

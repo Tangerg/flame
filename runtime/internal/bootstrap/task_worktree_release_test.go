@@ -35,7 +35,7 @@ func TestTaskWorktreeReleaseUsesItsOwnGitRegistration(t *testing.T) {
 	if _, err := os.Stat(parent.Workspace.Path); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("parent checkout survived release: %v", err)
 	}
-	catalog := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.Page[protocol.TaskWorktree])
+	catalog := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
 	if len(catalog.Data) != 1 || catalog.Data[0].ID != child.ID || !catalog.Data[0].Available {
 		t.Fatalf("child checkout lost its registration when its source was released: %+v", catalog.Data)
 	}
@@ -91,7 +91,7 @@ func TestTaskWorktreeReleaseRemovesRegistrationWithoutCheckout(t *testing.T) {
 	if registrations := git("worktree", "list", "--porcelain"); strings.Count(registrations, "worktree ") != 1 {
 		t.Errorf("release acknowledged an existing Git registration: %s", registrations)
 	}
-	catalog := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.Page[protocol.TaskWorktree])
+	catalog := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
 	if len(catalog.Data) != 0 {
 		t.Errorf("release left the task in the catalog: %+v", catalog.Data)
 	}
@@ -122,7 +122,7 @@ func TestTaskWorktreeReleaseReceiptIgnoresFilesOutsideCheckout(t *testing.T) {
 	if result.Failure != nil {
 		t.Errorf("Git removed the checkout but release returned %v", result.Failure)
 	}
-	catalog := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.Page[protocol.TaskWorktree])
+	catalog := r.must(delivery.TaskWorktreesList, struct{}{}, "").(*protocol.List[protocol.TaskWorktree])
 	if len(catalog.Data) != 0 {
 		t.Errorf("release left a task in the catalog: %+v", catalog.Data)
 	}

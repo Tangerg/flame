@@ -117,7 +117,7 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 		}
 	}
 	target := protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}
-	proposals := runtime.must(delivery.SkillsProposalsList, protocol.WorkspaceQuery{Workspace: target}, "").(*protocol.Page[protocol.SkillProposal]).Data
+	proposals := runtime.must(delivery.SkillsProposalsList, protocol.WorkspaceQuery{Workspace: target}, "").(*protocol.List[protocol.SkillProposal]).Data
 	if len(proposals) != 1 || proposals[0].Name != skillName || proposals[0].SourceSession != session.ID ||
 		proposals[0].Origin != protocol.SkillProposalOriginMined || script.miningCalls.Load() != 1 {
 		t.Errorf("skill from three complex Runs = %+v, model requests = %d", proposals, script.miningCalls.Load())

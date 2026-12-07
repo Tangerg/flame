@@ -7,16 +7,13 @@ import (
 )
 
 func (r *Connection) ListAgentDocuments(ctx context.Context, workspacePath string) ([]protocol.AgentDoc, error) {
-	page, err := r.client.ListAgentDocs(ctx, protocol.WorkspaceQuery{
+	result, err := r.client.ListAgentDocs(ctx, protocol.WorkspaceQuery{
 		Workspace: protocol.WorkspaceRef{Path: workspacePath},
 	}, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	documents, err := requireCompletePage("list agent documents", page)
-	if err != nil {
-		return nil, err
-	}
+	documents := result.Data
 	if err := requireUniqueIdentities("list agent documents", documents, func(document protocol.AgentDoc) string {
 		return document.Path
 	}); err != nil {

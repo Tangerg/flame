@@ -45,16 +45,13 @@ func (r *Connection) InspectSkill(ctx context.Context, workspacePath, name strin
 }
 
 func (r *Connection) Proposals(ctx context.Context, workspacePath string) ([]workspace.SkillProposal, error) {
-	page, err := r.client.ListSkillProposals(ctx, protocol.WorkspaceQuery{
+	result, err := r.client.ListSkillProposals(ctx, protocol.WorkspaceQuery{
 		Workspace: protocol.WorkspaceRef{Path: workspacePath},
 	}, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	values, err := requireCompletePage("list skill proposals", page)
-	if err != nil {
-		return nil, err
-	}
+	values := result.Data
 	projected := make([]workspace.SkillProposal, 0, len(values))
 	seen := make(map[string]struct{}, len(values))
 	for _, value := range values {

@@ -93,7 +93,7 @@ func pluginListCommand[T any](provider runtimeProvider, use, short string, list 
 		if err != nil {
 			return err
 		}
-		return writePage(cmd, values)
+		return writeList(cmd, values)
 	}}
 }
 
@@ -112,17 +112,14 @@ func pluginResolveCommand[R, T any](provider runtimeProvider, use, short, reques
 		if err != nil {
 			return err
 		}
-		return writePage(cmd, values)
+		return writeList(cmd, values)
 	}}
 	command.Flags().StringVar(&input, requestFlag, "{}", requestHelp)
 	return command
 }
 
-func writePage[T any](cmd *cobra.Command, values []T) error {
-	if values == nil {
-		values = []T{}
-	}
-	return writeJSONLine(cmd.OutOrStdout(), protocol.Page[T]{Data: values})
+func writeList[T any](cmd *cobra.Command, values []T) error {
+	return writeJSONLine(cmd.OutOrStdout(), protocol.NewList(values))
 }
 
 func originalPluginCommand(provider runtimeProvider, name, description string, run func(pluginRuntime, *cobra.Command, protocol.PluginCommandRequest) error) *cobra.Command {

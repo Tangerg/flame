@@ -332,6 +332,9 @@ func (c *checkEmitter) value(node *wiregen.Schema) string {
 			}
 			return c.call("record", c.compile(child))
 		}
+		if node.UnevaluatedProps != nil && !*node.UnevaluatedProps {
+			return c.call("object", c.properties(node), values(node.Required), "true")
+		}
 		return c.call("object", c.properties(node), values(node.Required))
 	case wiregen.SchemaTypeArray:
 		return c.call("array", c.compile(node.Items))

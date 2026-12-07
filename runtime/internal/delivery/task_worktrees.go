@@ -32,8 +32,8 @@ func registerTaskWorktrees(registry *Registry) {
 	}, (*Handler).replayCreateTaskWorktree)
 	registry.query(MethodMeta{Name: TaskWorktreesList, GoName: "ListTaskWorktrees", CapabilityRules: git},
 		func(service interface {
-			ListTaskWorktrees(context.Context) (*protocol.Page[protocol.TaskWorktree], error)
-		}, ctx context.Context, _ struct{}) (*protocol.Page[protocol.TaskWorktree], error) {
+			ListTaskWorktrees(context.Context) (*protocol.List[protocol.TaskWorktree], error)
+		}, ctx context.Context, _ struct{}) (*protocol.List[protocol.TaskWorktree], error) {
 			return service.ListTaskWorktrees(ctx)
 		})
 	registry.query(MethodMeta{Name: TaskWorktreesPreview, GoName: "PreviewWorktreeHandoff", CapabilityRules: git, Errors: readErrors},
@@ -97,7 +97,7 @@ func (s *Handler) replayCreateTaskWorktree(ctx context.Context, in protocol.Crea
 	return result
 }
 
-func (s *Handler) ListTaskWorktrees(ctx context.Context) (*protocol.Page[protocol.TaskWorktree], error) {
+func (s *Handler) ListTaskWorktrees(ctx context.Context) (*protocol.List[protocol.TaskWorktree], error) {
 	tasks, err := s.taskWorktrees.List(ctx)
 	if err != nil {
 		return nil, taskWorktreeError(err)
@@ -106,7 +106,7 @@ func (s *Handler) ListTaskWorktrees(ctx context.Context) (*protocol.Page[protoco
 	for _, task := range tasks {
 		out = append(out, presentTaskWorktree(task))
 	}
-	return protocol.NewPage(out), nil
+	return protocol.NewList(out), nil
 }
 
 func (s *Handler) PreviewWorktreeHandoff(ctx context.Context, in protocol.TaskWorktreeRequest) (*protocol.WorktreeHandoff, error) {

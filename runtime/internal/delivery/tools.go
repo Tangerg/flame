@@ -14,8 +14,8 @@ const (
 func registerTools(registry *Registry) {
 	registry.query(MethodMeta{Name: toolsList, GoName: "ListTools"},
 		func(service interface {
-			ListTools(context.Context) (*protocol.Page[protocol.ToolSpec], error)
-		}, ctx context.Context, _ struct{}) (*protocol.Page[protocol.ToolSpec], error) {
+			ListTools(context.Context) (*protocol.List[protocol.ToolSpec], error)
+		}, ctx context.Context, _ struct{}) (*protocol.List[protocol.ToolSpec], error) {
 			return service.ListTools(ctx)
 		})
 

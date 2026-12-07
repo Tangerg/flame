@@ -33,14 +33,11 @@ func (r *Connection) Resolve(ctx context.Context, path string) (workspace.Worksp
 }
 
 func (r *Connection) List(ctx context.Context) ([]workspace.Summary, error) {
-	page, err := r.client.ListWorkspaces(ctx, r.callOptions())
+	result, err := r.client.ListWorkspaces(ctx, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	values, err := requireCompletePage("list workspaces", page)
-	if err != nil {
-		return nil, err
-	}
+	values := result.Data
 	summaries, err := projectUniqueValues(
 		"list workspaces",
 		values,
@@ -64,16 +61,13 @@ func (r *Connection) Changes(ctx context.Context, path string) ([]workspace.Chan
 	if err := r.requireFeature(protocol.FeatureGit); err != nil {
 		return nil, err
 	}
-	page, err := r.client.ListWorkspaceFileChanges(ctx, protocol.WorkspaceQuery{
+	result, err := r.client.ListWorkspaceFileChanges(ctx, protocol.WorkspaceQuery{
 		Workspace: protocol.WorkspaceRef{Path: path},
 	}, r.callOptions())
 	if err != nil {
 		return nil, classifyError(err)
 	}
-	values, err := requireCompletePage("list workspace changes", page)
-	if err != nil {
-		return nil, err
-	}
+	values := result.Data
 	changes, err := projectUniqueValues(
 		"list workspace changes",
 		values,

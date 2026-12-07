@@ -67,7 +67,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 			t.Fatalf("%s package input lost its validation category: %v", test.name, result.Failure)
 		}
 	}
-	if installed := fixture.must(delivery.PluginsList, struct{}{}, "").(*protocol.Page[protocol.PluginInstallation]); len(installed.Data) != 0 {
+	if installed := fixture.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation]); len(installed.Data) != 0 {
 		t.Fatal("invalid package input created an installation")
 	}
 	source := t.TempDir()
@@ -164,7 +164,7 @@ func TestPluginReleaseUsesExistingMCPPolicySkillsAndReplay(t *testing.T) {
 		independent.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: added.ID, Enabled: true}, "enable-independent-catalog")
 		waitCallContributorState(t, independent, added.ID, protocol.MCPServerConnected)
 		id := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: added.ID}, Name: serverName}
-		if tools := independent.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &id}, "").(*protocol.Page[protocol.MCPTool]); len(tools.Data) == 0 {
+		if tools := independent.must(delivery.MCPToolsList, protocol.MCPListToolsRequest{Server: &id}, "").(*protocol.List[protocol.MCPTool]); len(tools.Data) == 0 {
 			t.Fatal("independent catalog did not publish its tool")
 		}
 		independent.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: added.ID}, "remove-independent-catalog")

@@ -54,7 +54,7 @@ func (s *Handler) shellSession(ctx context.Context, id string) (identity.Session
 	return sessionID, wireSessionErr(err)
 }
 
-func (s *Handler) ListSessionShells(ctx context.Context, in protocol.GetSessionRequest) (*protocol.Page[protocol.SessionShell], error) {
+func (s *Handler) ListSessionShells(ctx context.Context, in protocol.GetSessionRequest) (*protocol.List[protocol.SessionShell], error) {
 	sessionID, err := s.shellSession(ctx, in.SessionID)
 	if err != nil {
 		return nil, err
@@ -64,7 +64,7 @@ func (s *Handler) ListSessionShells(ctx context.Context, in protocol.GetSessionR
 	for i, shell := range retained {
 		data[i] = protocol.SessionShell{ID: shell.ID, Command: shell.Command, Directory: shell.Directory, StartedAt: shell.StartedAt, Exit: presentShellExit(shell.Exit)}
 	}
-	return protocol.NewPage(data), nil
+	return protocol.NewList(data), nil
 }
 
 func (s *Handler) ReadSessionShell(ctx context.Context, in protocol.ReadSessionShellRequest) (*protocol.SessionShellOutput, error) {

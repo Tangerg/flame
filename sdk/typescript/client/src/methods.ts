@@ -92,6 +92,7 @@ import type {
   MCPTool,
   Model,
   PendingInterruptSet,
+  List,
   Page,
   Provider,
   ProviderTestResult,
@@ -180,7 +181,7 @@ interface WorkspaceMethods {
     get: (signal?: AbortSignal) => Promise<WorkspaceCheckoutResult>;
   };
   changes: {
-    list: (signal?: AbortSignal) => Promise<Page<WorkspaceFileChange>>;
+    list: (signal?: AbortSignal) => Promise<List<WorkspaceFileChange>>;
   };
   diff: {
     get: (params?: Omit<GetDiffRequest, "workspace">, signal?: AbortSignal) => Promise<Diff>;
@@ -201,7 +202,7 @@ interface WorkspaceMethods {
   skills: {
     listDiscovered: (signal?: AbortSignal) => Promise<SkillDiscovery>;
     getDiscovered: (name: string, signal?: AbortSignal) => Promise<SkillDetail>;
-    listProposals: (signal?: AbortSignal) => Promise<Page<SkillProposal>>;
+    listProposals: (signal?: AbortSignal) => Promise<List<SkillProposal>>;
     approveProposal: (ref: Omit<SkillProposalRef, "workspace">) => MutationPromise<void>;
     rejectProposal: (ref: Omit<SkillProposalRef, "workspace">) => MutationPromise<void>;
   };
@@ -220,7 +221,7 @@ export interface Methods {
   };
   sessions: {
     shells: {
-      list: (sessionId: SessionId, signal?: AbortSignal) => Promise<Page<SessionShell>>;
+      list: (sessionId: SessionId, signal?: AbortSignal) => Promise<List<SessionShell>>;
       read: (params: ReadSessionShellRequest, signal?: AbortSignal) => Promise<SessionShellOutput>;
       stop: (params: SessionShellRequest, signal?: AbortSignal) => Promise<void>;
       release: (params: SessionShellRequest, signal?: AbortSignal) => Promise<void>;
@@ -326,10 +327,10 @@ export interface Methods {
   };
   workspaces: {
     resolve: (ref?: WorkspaceRef, signal?: AbortSignal) => Promise<WorkspaceInfo>;
-    list: (signal?: AbortSignal) => Promise<Page<WorkspaceSummary>>;
+    list: (signal?: AbortSignal) => Promise<List<WorkspaceSummary>>;
     open: (ref?: WorkspaceRef, signal?: AbortSignal) => Promise<WorkspaceMethods>;
     tasks: {
-      list: (signal?: AbortSignal) => Promise<Page<TaskWorktree>>;
+      list: (signal?: AbortSignal) => Promise<List<TaskWorktree>>;
       create: (
         request: CreateTaskWorktreeRequest,
         signal?: AbortSignal,
@@ -354,17 +355,17 @@ export interface Methods {
     setTrust: (repositoryRoot: string, trusted: boolean) => MutationPromise<void>;
   };
   skills: {
-    listLibrary: (signal?: AbortSignal) => Promise<Page<ManagedSkill>>;
+    listLibrary: (signal?: AbortSignal) => Promise<List<ManagedSkill>>;
     archive: (name: string) => MutationPromise<void>;
     restore: (name: string) => MutationPromise<void>;
   };
   mcp: {
-    list: (signal?: AbortSignal) => Promise<Page<MCPServer>>;
+    list: (signal?: AbortSignal) => Promise<List<MCPServer>>;
     create: (params: MCPServerCandidate) => MutationPromise<void>;
     update: (params: UpdateMCPServerRequest) => MutationPromise<void>;
     delete: (target: MCPDirectoryTarget) => MutationPromise<void>;
     test: (params: MCPServerCandidate, signal?: AbortSignal) => Promise<MCPTestResult>;
-    listTools: (server?: MCPServerID, signal?: AbortSignal) => Promise<Page<MCPTool>>;
+    listTools: (server?: MCPServerID, signal?: AbortSignal) => Promise<List<MCPTool>>;
     toolExposure: (server: MCPServerID, signal?: AbortSignal) => Promise<MCPToolExposure>;
     setToolExposure: (params: SetMCPToolExposureRequest) => MutationPromise<void>;
     reconnect: (server: MCPServerID) => MutationPromise<void>;
@@ -377,7 +378,7 @@ export interface Methods {
     };
   };
   plugins: {
-    listBrowserRetention: (signal?: AbortSignal) => Promise<Page<PluginBrowserRetention>>;
+    listBrowserRetention: (signal?: AbortSignal) => Promise<List<PluginBrowserRetention>>;
     openBrowserRealm: (
       request: OpenPluginBrowserRealmRequest,
       signal?: AbortSignal,
@@ -417,8 +418,8 @@ export interface Methods {
       decode: (output: unknown) => T,
       signal?: AbortSignal,
     ) => Promise<T>;
-    listProviders: (signal?: AbortSignal) => Promise<Page<PluginProviderSelection>>;
-    listCompositions: (signal?: AbortSignal) => Promise<Page<PluginComposition>>;
+    listProviders: (signal?: AbortSignal) => Promise<List<PluginProviderSelection>>;
+    listCompositions: (signal?: AbortSignal) => Promise<List<PluginComposition>>;
     setComposition: (
       request: SetPluginCompositionRequest,
       signal?: AbortSignal,
@@ -426,7 +427,7 @@ export interface Methods {
     resolveComposition: (
       request: ResolvePluginCompositionRequest,
       signal?: AbortSignal,
-    ) => Promise<Page<PluginOperationBinding>>;
+    ) => Promise<List<PluginOperationBinding>>;
     selectProvider: (
       request: SelectPluginProviderRequest,
       signal?: AbortSignal,
@@ -442,16 +443,16 @@ export interface Methods {
     resolvePoint: (
       request: ResolvePluginPointRequest,
       signal?: AbortSignal,
-    ) => Promise<Page<PluginPointBinding>>;
+    ) => Promise<List<PluginPointBinding>>;
     resolveRequirements: (
       request: ResolvePluginRequirementsRequest,
       signal?: AbortSignal,
-    ) => Promise<Page<PluginCollaborator>>;
+    ) => Promise<List<PluginCollaborator>>;
     call: (
       request: CallPluginRequest,
       options?: RpcCallOptions,
     ) => Promise<CallPluginResponse> | MutationPromise<CallPluginResponse>;
-    list: (signal?: AbortSignal) => Promise<Page<PluginInstallation>>;
+    list: (signal?: AbortSignal) => Promise<List<PluginInstallation>>;
     install: (params: InstallPluginRequest) => MutationPromise<PluginReleaseRef>;
     stage: (params: StagePluginRequest) => MutationPromise<PluginReleaseRef>;
     select: (params: PluginReleaseRef) => MutationPromise<PluginReleaseRef>;
@@ -463,12 +464,12 @@ export interface Methods {
     uninstall: (installationId: string) => MutationPromise<void>;
   };
   providers: {
-    list: (signal?: AbortSignal) => Promise<Page<Provider>>;
+    list: (signal?: AbortSignal) => Promise<List<Provider>>;
     update: (params: UpdateProviderRequest) => MutationPromise<Provider>;
     test: (provider: string, signal?: AbortSignal) => Promise<ProviderTestResult>;
   };
   models: {
-    list: (provider: string, signal?: AbortSignal) => Promise<Page<Model>>;
+    list: (provider: string, signal?: AbortSignal) => Promise<List<Model>>;
     getUtilityRole: (signal?: AbortSignal) => Promise<UtilityRole>;
     setUtilityRole: (params: UtilityRole) => MutationPromise<UtilityRole>;
     getEmbeddingRole: (signal?: AbortSignal) => Promise<EmbeddingRole>;

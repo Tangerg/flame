@@ -40,7 +40,7 @@ func (s *Handler) GetWorkspaceCheckout(ctx context.Context, in protocol.Workspac
 	return result, nil
 }
 
-func (s *Handler) ListWorkspaceFileChanges(ctx context.Context, in protocol.WorkspaceQuery) (*protocol.Page[protocol.WorkspaceFileChange], error) {
+func (s *Handler) ListWorkspaceFileChanges(ctx context.Context, in protocol.WorkspaceQuery) (*protocol.List[protocol.WorkspaceFileChange], error) {
 	changes, err := s.workspaceVCS.Changes(ctx, in.Workspace.Path)
 	if err != nil {
 		return nil, wireWorkspaceError(err)
@@ -53,7 +53,7 @@ func (s *Handler) ListWorkspaceFileChanges(ctx context.Context, in protocol.Work
 		}
 		out = append(out, entry)
 	}
-	return protocol.NewPage(out), nil
+	return protocol.NewList(out), nil
 }
 
 func (s *Handler) GetWorkspaceDiff(ctx context.Context, in protocol.GetDiffRequest) (*protocol.Diff, error) {

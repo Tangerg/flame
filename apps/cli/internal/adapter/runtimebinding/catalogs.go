@@ -22,7 +22,7 @@ func (r *Connection) ListModels(ctx context.Context) ([]protocol.Model, error) {
 			continue
 		}
 		id := provider.ID()
-		page, err := r.client.ListModels(ctx, protocol.ListModelsRequest{Provider: id}, r.callOptions())
+		result, err := r.client.ListModels(ctx, protocol.ListModelsRequest{Provider: id}, r.callOptions())
 		if err != nil {
 			err = classifyError(err)
 			if ctx.Err() != nil {
@@ -35,10 +35,7 @@ func (r *Connection) ListModels(ctx context.Context) ([]protocol.Model, error) {
 			discoveryErrors = append(discoveryErrors, fmt.Errorf("%s: %w", id, err))
 			continue
 		}
-		values, err := requireCompletePage("list models for "+id, page)
-		if err != nil {
-			return nil, err
-		}
+		values := result.Data
 		seenModels := make(map[string]struct{}, len(values))
 		for _, value := range values {
 			if value.Provider != id {
