@@ -5,6 +5,7 @@ import { sessionDisplayTitle } from "@/features/agent/public/session";
 import { approvalHeadline } from "@/features/chat/public/message/rendering";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkspace } from "@/features/workspace/public/workspace";
+import { useOpenInterrupt } from "@/features/workspace/public/useOpenInterrupt";
 import {
   openWorkspaceSubagentRun,
   selectWorkspaceChat,
@@ -20,6 +21,7 @@ export function useWorkAttention(sessions: readonly WorkSession[]) {
   const available = useRuntimeCommandsAvailable();
   const actions = useWorkIndexActions();
   const workspace = useWorkspace();
+  const openInterrupt = useOpenInterrupt();
   const [, setReveal] = useTranscriptReveal();
   const sessionById = new Map(sessions.map((session) => [session.id, session]));
   const inputFailure = available ? inputs.error : null;
@@ -42,14 +44,7 @@ export function useWorkAttention(sessions: readonly WorkSession[]) {
           detail: input.childRunId ? t("workIndex.pending.subagent", { action }) : action,
           open: (origin: HTMLElement) => {
             actions.selectSession(input.sessionId);
-            setReveal?.({
-              kind: "interrupt",
-              sessionId: input.sessionId,
-              itemId: input.itemId,
-              childRunId: input.childRunId,
-            });
-            if (input.childRunId) openWorkspaceSubagentRun(workspace, input.childRunId, origin);
-            else selectWorkspaceChat(workspace, "hide-dock");
+            openInterrupt?.(input, origin);
           },
         },
       ];

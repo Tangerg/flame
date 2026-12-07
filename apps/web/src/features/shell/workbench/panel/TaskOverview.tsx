@@ -18,6 +18,7 @@ import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { fmtTokens } from "@/lib/format";
 import { Icon } from "@/ui/index";
+import { DataError } from "@/ui/atoms/data-error";
 import { StatusDot } from "@/ui/atoms/status-dot";
 import { Slot } from "@/extensions/host/Slot";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
@@ -26,7 +27,7 @@ import {
   useActiveSession,
   useChildFailureReads,
 } from "@/features/agent/public/session";
-import { hasRunOutcomeDetails, useCurrentRootMaterial } from "@/features/agent/public/run";
+import { hasRunOutcomeDetails, useCurrentRootMaterial, usePendingRunInputs } from "@/features/agent/public/run";
 import {
   useActiveConversationRows,
   useEarlierHistoryCursor,
@@ -41,12 +42,13 @@ import {
 import { delegatedRunSummary } from "@/features/chat/public/message/subagents";
 import { InlineToolResult, useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
 import { useActiveGoalMaterial } from "@/features/goal/public/goals";
+import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkspace } from "@/features/workspace/public/workspace";
+import { useOpenInterrupt } from "@/features/workspace/public/useOpenInterrupt";
 import {
   collapseWorkspaceDock,
   openWorkspaceSubagentRun,
   openWorkspaceViewInDock,
-  selectWorkspaceChat,
   useWorkspaceDock,
 } from "@/features/workspace/public/navigation";
 import { EnvironmentDetails } from "./SessionEnvironment";
@@ -89,10 +91,14 @@ export function TaskOverviewAction({ ref }: { ref: Ref<HTMLButtonElement> }) {
   const t = useT();
   const workspace = useWorkspace();
   const dock = useWorkspaceDock();
+  const session = useActiveSession();
+  const childFailureReads = useChildFailureReads();
+  const hasChildFailure = Boolean(session && unreadChildFailures(session, childFailureReads).length);
   const waiting = useCurrentRootMaterial().status === "waiting";
+  const attention = waiting || hasChildFailure;
   const open = dock.open && dock.activeViewId === TASK_OVERVIEW_ID;
   const title = t("taskOverview.title");
-  const label = waiting ? `${title} · ${t("session.status.waiting")}` : title;
+  const label = attention ? `${title} · ${t("workIndex.section.pending")}` : title;
   return (
     <Tooltip label={label} side="bottom">
       <Button
@@ -108,7 +114,7 @@ export function TaskOverviewAction({ ref }: { ref: Ref<HTMLButtonElement> }) {
         }}
       >
         <Icon name="list" size="sm" />
-        {waiting && (
+        {attention && (
           <StatusDot tone="waiting" className={stylex.props(styles.attention).className} />
         )}
       </Button>
@@ -122,6 +128,10 @@ export function TaskOverview() {
   const session = useActiveSession();
   const childFailureReads = useChildFailureReads();
   const childFailures = session ? unreadChildFailures(session, childFailureReads) : [];
+  const inputs = usePendingRunInputs();
+  const available = useRuntimeCommandsAvailable();
+  const inputFailure = available ? inputs.error : null;
+  const pendingInputs = inputs.isError ? [] : inputs.data?.filter(({ sessionId }) => sessionId === session?.id) ?? [];
   const root = useCurrentRootMaterial();
   const rows = useActiveConversationRows();
   const before = useEarlierHistoryCursor();
@@ -130,6 +140,7 @@ export function TaskOverview() {
   const goal = useActiveGoalMaterial().value;
   const context = useContextUsage();
   const [, setReveal] = useTranscriptReveal();
+  const openInterrupt = useOpenInterrupt();
   const fullPane = usePanelHostDensity() === "page";
   const resolveRenderer = useStandaloneToolResult();
   const evidence = useMemo(() => taskOverviewEvidence(rows), [rows]);
@@ -147,7 +158,8 @@ export function TaskOverview() {
   const folder = session?.workspace;
   const runEnded = root.status === "finished" && !hasRunOutcomeDetails(root.outcome);
   const hasEvidence =
-    evidence.awaiting.length ||
+    pendingInputs.length ||
+    inputFailure ||
     childFailures.length ||
     goal ||
     steps.length ||
@@ -161,34 +173,28 @@ export function TaskOverview() {
 
   return (
     <Panel label={t("taskOverview.title")} className={stylex.props(styles.summary).className}>
-      {session && (evidence.awaiting.length > 0 || childFailures.length > 0) && (
-        <PanelSection title={t("taskOverview.awaiting")}>
-          <RecordGroup variant="list">
-            {evidence.awaiting.map(({ block, itemId, childRunId }) => (
-              <RecordButton
-                key={itemId}
-                onClick={({ currentTarget }) => {
-                  setReveal?.({
-                    kind: "interrupt",
-                    sessionId: session.id,
-                    itemId,
-                    childRunId,
+      {session && (pendingInputs.length > 0 || childFailures.length > 0 || inputFailure) && (
+        <PanelSection title={t(childFailures.length || inputFailure ? "workIndex.section.pending" : "taskOverview.awaiting")}>
+          <RecordGroup variant="list" hidden={!pendingInputs.length && !childFailures.length}>
+            {pendingInputs.map((input) => {
+              const action = input.type === "question"
+                ? input.prompt || t("question.action.open")
+                : t("workIndex.pending.approval", {
+                    action: approvalHeadline(t, input.tool.name, input.tool.category),
                   });
-                  if (childRunId) openWorkspaceSubagentRun(workspace, childRunId, currentTarget);
-                  else if (fullPane) selectWorkspaceChat(workspace, "hide-dock");
-                }}
-              >
-                <RecordSummary
-                  title={
-                    <bdi>
-                      {block.kind === "question"
-                        ? block.questions[0]?.prompt || t("question.action.open")
-                        : approvalHeadline(t, block.tool.name, block.tool.category)}
-                    </bdi>
+              return (
+                <RecordButton
+                  key={input.itemId}
+                  onClick={({ currentTarget }) =>
+                    openInterrupt?.(input, currentTarget, fullPane ? "hide-dock" : "preserve-dock")
                   }
-                />
-              </RecordButton>
-            ))}
+                >
+                  <RecordSummary
+                    title={<bdi>{input.childRunId ? t("workIndex.pending.subagent", { action }) : action}</bdi>}
+                  />
+                </RecordButton>
+              );
+            })}
             {childFailures.map(({ runId, taskLabel }) => (
               <RecordButton
                 key={runId}
@@ -205,6 +211,16 @@ export function TaskOverview() {
               </RecordButton>
             ))}
           </RecordGroup>
+          {inputFailure && (
+            <DataError
+              failure={inputFailure}
+              title={t("workIndex.pending.loadFailed")}
+              sub=""
+              size="compact"
+              align="start"
+              onRetry={() => void inputs.refetch()}
+            />
+          )}
         </PanelSection>
       )}
       {runEnded && <Metadata>{t("agent.runOutcome.ended")}</Metadata>}

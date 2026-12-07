@@ -94,6 +94,7 @@ export const fr = {
   inboxPaused: "Les prochaines exécutions en arrière-plan sont suspendues.",
   inboxGap: "Page PDF {{page}} illisible",
   inboxWaiting: "En attente de réponse",
+  inboxApproval: "Approbation demandée · {{tool}}",
   inboxFailed: "Échec de l’exécution",
   inboxTimedOut: "Délai d’exécution dépassé",
   inboxLost: "Résultat de l’exécution perdu",

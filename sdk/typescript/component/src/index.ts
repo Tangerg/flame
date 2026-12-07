@@ -357,6 +357,10 @@ export interface SystemNotificationChannel {
 }
 
 export type ComponentSessionOpenOutcome = "opened" | "missing" | "superseded";
+export interface ComponentSessionOpenOptions {
+  readonly refreshHistory?: boolean;
+  readonly interrupt?: { readonly itemId: string; readonly childRunId: string | null };
+}
 
 export interface SessionReview {
   readonly id: string;
@@ -381,7 +385,7 @@ export interface ComponentContext extends OperationContext {
   readonly sessionTarget?: CapturedSession;
   readonly openSession?: (
     sessionId: string,
-    options?: { readonly refreshHistory?: boolean },
+    options?: ComponentSessionOpenOptions,
   ) => Promise<ComponentSessionOpenOutcome>;
   readonly views?: ComponentViews;
   // Client effects supply the pending versions their own reader can open.

@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import {
   failureText,
   type ComponentContext,
+  type ComponentSessionOpenOptions,
   type Translate,
 } from "@flame/component-sdk";
 import {
@@ -97,34 +98,40 @@ export function InboxSessionLink({
   context,
   sessionId,
   label,
+  description,
+  interrupt,
   t,
 }: {
   context: ComponentContext;
   sessionId: string;
   label: string;
+  description?: string;
+  interrupt?: ComponentSessionOpenOptions["interrupt"];
   t: Translate;
 }) {
   const { openSession, signal } = context;
   const [error, setError] = useState<string>();
+  const open = () => {
+    setError(undefined);
+    void openSession?.(sessionId, interrupt ? { interrupt } : { refreshHistory: true }).then(
+      (outcome) => {
+        if (outcome === "missing" && !signal.aborted)
+          setError(t("inboxSessionMissing"));
+      },
+      (cause) => {
+        if (!signal.aborted) setError(failureText(cause));
+      },
+    );
+  };
   return (
     <>
-      <Button
-        disabled={!openSession}
-        onClick={() => {
-          setError(undefined);
-          void openSession?.(sessionId, { refreshHistory: true }).then(
-            (outcome) => {
-              if (outcome === "missing" && !signal.aborted)
-                setError(t("inboxSessionMissing"));
-            },
-            (cause) => {
-              if (!signal.aborted) setError(failureText(cause));
-            },
-          );
-        }}
-      >
-        {label}
-      </Button>
+      {description ? (
+        <RecordButton disabled={!openSession} onClick={open}>
+          <RecordSummary title={<bdi>{label}</bdi>} description={<bdi>{description}</bdi>} />
+        </RecordButton>
+      ) : (
+        <Button disabled={!openSession} onClick={open}>{label}</Button>
+      )}
       {error && <Metadata role="alert">{error}</Metadata>}
     </>
   );

@@ -93,6 +93,7 @@ export const en = {
   inboxPaused: "Future background Runs are paused.",
   inboxGap: "Unreadable PDF page {{page}}",
   inboxWaiting: "Waiting for input",
+  inboxApproval: "Approval requested · {{tool}}",
   inboxFailed: "Run failed",
   inboxTimedOut: "Run timed out",
   inboxLost: "Run outcome lost",

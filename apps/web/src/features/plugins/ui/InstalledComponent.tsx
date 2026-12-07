@@ -51,6 +51,7 @@ import {
 } from "@/features/agent/public/session";
 import { tupleKey } from "@/lib/tupleKey";
 import { useWorkspaceFileFocus } from "@/features/workspace/public/navigation";
+import { useOpenInterrupt } from "@/features/workspace/public/useOpenInterrupt";
 import { useAgent, type AgentAccess } from "@/features/agent/public/agent";
 import { registerSessionReviews } from "@/features/navigation/public/sessionReviews";
 import { readingColumn } from "@/features/chat/public/message/rendering";
@@ -329,7 +330,7 @@ class ComponentInstance {
     ]);
     const track: ComponentContext["track"] = (operation) =>
       this.sources.lifetime.lifetime.track(() => operation(signal));
-    const { captureFocusReturn, openSession } = this.sources;
+    const { captureFocusReturn, captureSessionId, openSession, openInterrupt } = this.sources;
     const component = Object.freeze({ ...this.sources.component });
     const runtime = this.sources.runtime;
     const workspace = this.sources.workspace && capturedWorkspace(this.sources.workspace);
@@ -384,7 +385,15 @@ class ComponentInstance {
         }),
       openSession: (sessionId, options) => {
         signal.throwIfAborted();
-        return track((reading) => openSession(sessionId, reading, options));
+        const interrupt = options?.interrupt && { ...options.interrupt, sessionId };
+        if (interrupt && !openInterrupt) return Promise.resolve("superseded");
+        return track(async (reading) => {
+          const outcome = await openSession(sessionId, reading, options);
+          if (outcome !== "opened" || !interrupt) return outcome;
+          if (captureSessionId() !== sessionId) return "superseded";
+          openInterrupt?.(interrupt);
+          return outcome;
+        });
       },
       views:
         this.sources.views &&
@@ -538,6 +547,7 @@ export function RenderingComponent(
     Omit<
       ComponentSources,
       | "openSession"
+      | "openInterrupt"
       | "views"
       | "workspaceAccess"
       | "captureSessionId"
@@ -553,6 +563,7 @@ export function RenderingComponent(
     getActiveSessionId: captureSessionId,
     subscribeRootRunSettlements,
   } = useAgent();
+  const openInterrupt = useOpenInterrupt();
   const notificationAccess = useNotifications();
   const workspaceAccess = useOptionalWorkspace();
   const views = workspaceAccess?.navigation;
@@ -600,6 +611,7 @@ export function RenderingComponent(
         compose,
         saveFile,
         openSession,
+        openInterrupt,
         views,
         workspaceAccess,
         captureSessionId,
@@ -630,6 +642,7 @@ export function RenderingComponent(
       compose,
       saveFile,
       openSession,
+      openInterrupt,
       captureSessionId,
       captureAddReference,
       captureFocusReturn,
@@ -694,6 +707,7 @@ type ComponentSources = Pick<
   composer?: ComposerAccess;
   sessionTarget?: CapturedSession;
   openSession: AgentAccess["openExistingAgentSession"];
+  openInterrupt: ReturnType<typeof useOpenInterrupt>;
   views?: ViewNavigation;
   captureSessionId: () => string | undefined;
   captureAddReference?: ComposerAccess["captureAddReference"];

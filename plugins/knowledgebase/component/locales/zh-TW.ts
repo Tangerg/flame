@@ -87,6 +87,7 @@ export const zhTW = {
   inboxPaused: "已暫停背景工作的後續觸發。",
   inboxGap: "無法讀取 PDF 第 {{page}} 頁",
   inboxWaiting: "等待輸入",
+  inboxApproval: "要求核准 · {{tool}}",
   inboxFailed: "執行失敗",
   inboxTimedOut: "執行逾時",
   inboxLost: "執行結果遺失",

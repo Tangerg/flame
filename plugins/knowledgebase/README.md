@@ -19,9 +19,10 @@ the current Project background pause policy. Selecting a decision or source
 opens the retained revision. Selecting a Run opens its original Session, where
 the Runtime owns the pending reply or cancellation.
 
-Open **Work inbox** from the workspace view catalog to see pending root Runs
-and recent execution issues across Sessions. Select a Run to read its exact
-outcome and open its original Session. Expand a Project to see its pause policy,
+Open **Work inbox** from the workspace view catalog to see pending requests
+and recent execution issues across Sessions. Select a question or approval
+to open its original conversation or Subagent transcript at the request.
+Select an execution issue to inspect the Run outcome. Expand a Project to see its pause policy,
 source gaps, claim rechecks and reviewed deliverables. Each research entry
 opens the exact retained revision. The view makes no changes to Runs, evidence,
 acceptances or files.

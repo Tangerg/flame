@@ -7,7 +7,7 @@ import {
 import type { RuntimeSubscribeRequest } from "@flame/runtime-client/wire";
 
 type Topics = RuntimeSubscribeRequest["topics"];
-export const runTopics: Topics = ["runs.changed", "sessions.changed"];
+export const runTopics: Topics = ["runs.changed", "sessions.changed", "interrupts.changed"];
 export const projectTopics: Topics = ["projects.changed"];
 export const researchTopics: Topics = [
   "plugins.dataChanged",

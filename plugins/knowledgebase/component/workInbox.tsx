@@ -3,14 +3,15 @@ import type { ComponentContext, Translate } from "@flame/component-sdk";
 import { asRunId, asSessionId } from "@flame/runtime-client";
 import type { RunOutcome, RunRef } from "@flame/runtime-client/wire";
 import {
-  Button,
   Disclosure,
   Metadata,
   Panel,
   PanelSection,
   PanelTitle,
   RecordBody,
+  RecordButton,
   RecordGroup,
+  RecordSummary,
 } from "@flame/ui";
 import { projectNumber } from "@frame/sdk/json";
 import {
@@ -55,21 +56,25 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
 
   const readRuns = useCallback(
     async (signal: AbortSignal) => {
-      const [waiting, recent, sessions] = await Promise.all([
-        context.runtime.runs
-          .list({ statuses: ["waiting"] }, signal)
-          .autoPagingToArray(),
+      const [pending, recent, sessions] = await Promise.all([
+        context.runtime.interrupts.list(undefined, signal).autoPagingToArray(),
         context.runtime.runs.list({ statuses: ["finished"] }, signal),
         context.runtime.sessions.list({}, signal),
       ]);
       const titles = new Map(sessions.data.map(({ id, title }) => [id, title]));
-      const runs = new Map(
-        [...waiting, ...recent.data].map((run) => [run.id, run]),
+      const requests = pending.flatMap(({ sessionId, rootRunId, interrupts }) =>
+        interrupts.map((interrupt) => ({
+          sessionId,
+          title: titles.get(sessionId) || sessionId,
+          childRunId: interrupt.runId === rootRunId ? null : interrupt.runId,
+          interrupt,
+        })),
       );
-      return [...runs.values()].flatMap((run) => {
+      const issues = recent.data.flatMap((run) => {
         const state = attention(run);
         return state ? [{ run, state, title: titles.get(run.sessionId) }] : [];
       });
+      return { requests, issues };
     },
     [context.runtime],
   );
@@ -82,6 +87,7 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
   );
   const runs = useInboxRead(context, runTopics, readRuns);
   const projects = useInboxRead(context, projectTopics, readProjects);
+  const hasRuns = Boolean(runs.value?.requests.length || runs.value?.issues.length);
 
   return (
     <Panel
@@ -93,25 +99,37 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
           <RunReview key={selected} runId={selected} context={context} t={t} />
         )}
         {runs.error && <Metadata role="alert">{runs.error}</Metadata>}
-        {runs.value?.map(({ run, state, title }) => (
-          <RecordGroup key={run.id}>
-            <Button
-              onClick={(event) =>
-                context.views?.open(
-                  context.component.componentId,
-                  run.id,
-                  event.currentTarget,
-                )
+        <RecordGroup variant="list" hidden={!hasRuns}>
+          {runs.value?.requests.map(({ sessionId, title, childRunId, interrupt }) => (
+            <InboxSessionLink
+              key={interrupt.itemId}
+              context={context}
+              sessionId={sessionId}
+              label={interrupt.type === "question"
+                ? interrupt.payload.question.fields[0]?.prompt || t("inboxWaiting")
+                : t("inboxApproval", { tool: interrupt.payload.tool.name })}
+              description={title}
+              interrupt={{ itemId: interrupt.itemId, childRunId }}
+              t={t}
+            />
+          ))}
+          {runs.value?.issues.map(({ run, state, title }) => (
+            <RecordButton
+              key={run.id}
+              disabled={!context.views}
+              aria-current={selected === run.id || undefined}
+              onClick={({ currentTarget }) =>
+                context.views?.open(context.component.componentId, run.id, currentTarget)
               }
             >
-              {title || run.id}
-            </Button>
-            <Metadata>
-              {t(state)} · {run.provider} · {run.model}
-            </Metadata>
-          </RecordGroup>
-        ))}
-        {!runs.error && !runs.value?.length && (
+              <RecordSummary
+                title={<bdi>{title || run.id}</bdi>}
+                description={`${t(state)} · ${run.provider} · ${run.model}`}
+              />
+            </RecordButton>
+          ))}
+        </RecordGroup>
+        {!runs.error && !hasRuns && (
           <Metadata>{t(runs.value ? "inboxEmpty" : "loading")}</Metadata>
         )}
       </PanelSection>

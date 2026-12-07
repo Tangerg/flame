@@ -324,7 +324,10 @@ publishing the selection and resolves to `opened`, `missing` or `superseded`.
 A later navigation selection or a retired scope withdraws an in-flight open.
 The action refuses after the captured component signal ends. Hosts without
 Session navigation omit it so the receipt remains readable. Opening selects a
-conversation and may retire the source component.
+conversation and may retire the source component. For a request returned by
+`interrupts.list`, pass `interrupt: { itemId, childRunId }` to reveal that item
+in the conversation or its Subagents panel. Use `childRunId: null` for a root
+request. This only opens the request for inspection.
 
 The graphical Host also supplies optional `context.views` for a plugin's own
 workspace views. `open(componentId, target?, origin?)` opens a view in the

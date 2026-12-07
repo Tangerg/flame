@@ -96,6 +96,7 @@ export const de = {
   inboxPaused: "Künftige Hintergrundläufe sind pausiert.",
   inboxGap: "PDF-Seite {{page}} ist unlesbar",
   inboxWaiting: "Wartet auf Eingabe",
+  inboxApproval: "Genehmigung angefordert · {{tool}}",
   inboxFailed: "Lauf fehlgeschlagen",
   inboxTimedOut: "Zeitlimit des Laufs erreicht",
   inboxLost: "Laufergebnis verloren",
