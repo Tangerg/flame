@@ -6,6 +6,7 @@ import {
   readdir,
   readFile,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
@@ -13,7 +14,7 @@ import { tmpdir } from "node:os";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { moduleArtifacts } from "./go-modules.mjs";
-import { root } from "./repository.mjs";
+import { root, run } from "./repository.mjs";
 
 async function copyWorkspaceTool(repository) {
   await cp(join(root, "tooling"), join(repository, "tooling"), {
@@ -27,6 +28,21 @@ async function copyWorkspaceTool(repository) {
     join(repository, "packages/local-runtime/node-release.json"),
   );
 }
+
+test("Go resolves workspace packages when the shell enters through a directory alias", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "flame-workspace-alias-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const alias = join(directory, "checkout");
+  await symlink(root, alias, "junction");
+  const packages = run(
+    "go",
+    ["list", "-f", "{{.Name}}", "./sdk/go/identity/..."],
+    root,
+    { ...process.env, PWD: alias, GOWORK: join(root, "go.work") },
+    true,
+  );
+  assert.equal(packages.toString().trim(), "identity");
+});
 
 test("the setup coordinator loads without installed npm dependencies", async () => {
   const repository = await mkdtemp(join(tmpdir(), "flame-clean-setup-"));
