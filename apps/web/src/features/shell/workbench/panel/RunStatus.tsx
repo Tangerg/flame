@@ -3,6 +3,7 @@ import { StatusDot } from "@/ui/atoms/status-dot";
 import { durationText } from "@/lib/format";
 import {
   describeSessionProblem,
+  hasRunOutcomeDetails,
   isAgentRunFailure,
   runFailureProblem,
   useCurrentRootMaterial,
@@ -11,14 +12,11 @@ import {
   agentRunPresentationState,
   type AgentRunPresentationState,
 } from "@/features/agent/public/runPresentation";
-import { openWorkspaceViewInDock } from "@/features/workspace/public/navigation";
-import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { useElapsedMillis } from "@/lib/useElapsedMillis";
 import { useT } from "@/lib/i18n/index";
 import { Button, Tooltip } from "@flame/ui";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
-import { TASK_OVERVIEW_ID } from "./TaskOverview";
 
 const styles = stylex.create({
   label: {
@@ -43,20 +41,16 @@ const statusKeys = {
 
 export function RunStatus({ sessionId }: { sessionId: string }) {
   const t = useT();
-  const workspace = useWorkspace();
   const [, setReveal] = useTranscriptReveal();
   const { runId, running, status, startedAt, maxModelCalls, outcome } = useCurrentRootMaterial();
   const elapsed = useElapsedMillis(running ? startedAt : null);
-  if (!runId || status === "idle") return null;
+  if (!runId || status === "idle" || status === "waiting") return null;
+  if (status === "finished" && !hasRunOutcomeDetails(outcome)) return null;
 
   const state = agentRunPresentationState({ status, outcome });
   const failure = isAgentRunFailure(outcome)
     ? describeSessionProblem(t, runFailureProblem(outcome)).headline
     : null;
-  const gotoOverview = state === "waiting";
-  const hasOutcomeDetails =
-    status === "finished" &&
-    (failure !== null || outcome?.type === "canceled" || !!outcome?.unresolvedEffects?.length);
   const tooltip = [
     running && startedAt !== null ? durationText(t, startedAt, startedAt + elapsed) : null,
     maxModelCalls !== null ? t("agent.run.modelCallLimit", { limit: maxModelCalls }) : null,
@@ -66,23 +60,17 @@ export function RunStatus({ sessionId }: { sessionId: string }) {
     .join(" · ");
   const content = (
     <>
-      <StatusDot tone={running ? "running" : gotoOverview ? "waiting" : failure ? "err" : "idle"} />
+      <StatusDot tone={running ? "running" : failure ? "err" : "idle"} />
       {t(statusKeys[state])}
     </>
   );
   return (
     <Tooltip label={tooltip} side="bottom">
-      {gotoOverview || hasOutcomeDetails ? (
+      {status === "finished" ? (
         <Button
           size="sm"
           styles={styles.label}
-          onClick={(event) => {
-            if (gotoOverview) {
-              openWorkspaceViewInDock(workspace, TASK_OVERVIEW_ID, event.currentTarget);
-            } else {
-              setReveal?.({ kind: "runOutcome", sessionId, runId });
-            }
-          }}
+          onClick={() => setReveal?.({ kind: "runOutcome", sessionId, runId })}
         >
           {content}
         </Button>

@@ -3,7 +3,7 @@ import { useMemo, useState, type Ref } from "react";
 import {
   Button,
   Disclosure,
-  IconButton,
+  Metadata,
   Panel,
   PanelSection,
   RecordBody,
@@ -17,10 +17,12 @@ import { usePanelHostDensity } from "@flame/ui/panel";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { fmtTokens } from "@/lib/format";
-import { iconGlyph } from "@/ui/icons/index";
+import { Icon } from "@/ui/index";
+import { StatusDot } from "@/ui/atoms/status-dot";
 import { Slot } from "@/extensions/host/Slot";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { useActiveSession } from "@/features/agent/public/session";
+import { hasRunOutcomeDetails, useCurrentRootMaterial } from "@/features/agent/public/run";
 import {
   useActiveConversationRows,
   useEarlierHistoryCursor,
@@ -65,6 +67,8 @@ const styles = stylex.create({
     "--layout-row-padding": space.s2,
     "--disclosure-row-padding": space.s1,
   },
+  trigger: { position: "relative" },
+  attention: { position: "absolute", insetBlockStart: space.s0_5, insetInlineEnd: space.s0_5 },
   steps: { listStyle: "none", padding: 0, margin: 0, display: "grid", gap: space.s2 },
   leadingAction: { "--ghost-hang": 1 },
   step: {
@@ -81,14 +85,16 @@ export function TaskOverviewAction({ ref }: { ref: Ref<HTMLButtonElement> }) {
   const t = useT();
   const workspace = useWorkspace();
   const dock = useWorkspaceDock();
+  const waiting = useCurrentRootMaterial().status === "waiting";
   const open = dock.open && dock.activeViewId === TASK_OVERVIEW_ID;
-  const label = t("taskOverview.title");
+  const title = t("taskOverview.title");
+  const label = waiting ? `${title} · ${t("session.status.waiting")}` : title;
   return (
     <Tooltip label={label} side="bottom">
-      <IconButton
+      <Button
         ref={ref}
-        icon={iconGlyph("list")}
-        size="sm"
+        size="icon-sm"
+        styles={styles.trigger}
         active={open}
         aria-label={label}
         aria-expanded={open}
@@ -96,7 +102,12 @@ export function TaskOverviewAction({ ref }: { ref: Ref<HTMLButtonElement> }) {
           if (open) collapseWorkspaceDock(workspace);
           else openWorkspaceViewInDock(workspace, TASK_OVERVIEW_ID, event.currentTarget);
         }}
-      />
+      >
+        <Icon name="list" size="sm" />
+        {waiting && (
+          <StatusDot tone="waiting" className={stylex.props(styles.attention).className} />
+        )}
+      </Button>
     </Tooltip>
   );
 }
@@ -105,6 +116,7 @@ export function TaskOverview() {
   const t = useT();
   const workspace = useWorkspace();
   const session = useActiveSession();
+  const root = useCurrentRootMaterial();
   const rows = useActiveConversationRows();
   const before = useEarlierHistoryCursor();
   const history = useHistoryLoading();
@@ -127,6 +139,7 @@ export function TaskOverview() {
 
   const steps = plan?.steps ?? [];
   const folder = session?.workspace;
+  const runEnded = root.status === "finished" && !hasRunOutcomeDetails(root.outcome);
   const hasEvidence =
     evidence.awaiting.length ||
     goal ||
@@ -136,6 +149,7 @@ export function TaskOverview() {
     before ||
     evidence.running.length ||
     folder?.path ||
+    runEnded ||
     context;
 
   return (
@@ -175,6 +189,7 @@ export function TaskOverview() {
           </RecordGroup>
         </PanelSection>
       )}
+      {runEnded && <Metadata>{t("agent.runOutcome.ended")}</Metadata>}
       {folder?.path && (
         <PanelSection title={t("session.environment.label")}>
           <EnvironmentDetails path={folder.path} available={folder.availability === "available"} />

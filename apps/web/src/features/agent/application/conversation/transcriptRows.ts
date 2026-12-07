@@ -14,6 +14,7 @@ import {
   selectRootNarrativeMessages,
 } from "@/features/agent/application/view/runTree";
 import { selectAwaitingInterrupts } from "@/features/agent/application/view/awaitingInterrupts";
+import { hasRunOutcomeDetails } from "@/features/agent/application/view/runOutcome";
 import {
   hasSettledSteerFeedback,
   steerInputFeedback,
@@ -153,8 +154,7 @@ function terminalRunRows(
     if (!message.runId) continue;
     const run = view.runsById.get(message.runId);
     const outcome = run?.outcome;
-    if (run?.status !== "finished" || !outcome) continue;
-    if (outcome.type === "completed" && !outcome.unresolvedEffects?.length) continue;
+    if (run?.status !== "finished" || !outcome || !hasRunOutcomeDetails(outcome)) continue;
     let entry = runs.get(message.runId);
     if (!entry) {
       entry = { lastMessageId: message.id, outcome };

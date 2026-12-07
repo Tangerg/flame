@@ -455,9 +455,10 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 
 ### Chat measure
 
-- The conversation toolbar shows the session title, its menu and the latest
-  run status. A pending run opens the summary and a run with outcome details
-  jumps to its transcript entry.
+- The conversation toolbar shows the session title, its menu and status for
+  active execution or an outcome with details. The outcome opens its transcript
+  entry. The summary control marks a run waiting for input and the summary
+  reports the end of a run with no details to review.
 - The summary control sits beside the Dock toggle and opens and closes the
   summary. Material navigation controls belong to the readers. The summary
   shows the captured working directory, connected Runtime, checkout, changes and

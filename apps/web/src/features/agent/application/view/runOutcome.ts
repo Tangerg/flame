@@ -9,6 +9,10 @@ export function isAgentRunFailure(
   return outcome?.type === "timedOut" || outcome?.type === "failed" || outcome?.type === "lost";
 }
 
+export function hasRunOutcomeDetails(outcome: AgentRunOutcome | null | undefined): boolean {
+  return outcome != null && (outcome.type !== "completed" || !!outcome.unresolvedEffects?.length);
+}
+
 export function runFailureProblem(outcome: AgentRunFailureOutcome): AgentProblem {
   return outcome.type === "lost" ? { lossReason: outcome.loss.reason } : outcome.error;
 }
