@@ -11,7 +11,6 @@ import (
 
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
-	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
@@ -165,34 +164,11 @@ func (l *library) readForModel(ctx context.Context, project string, input wire.T
 	return result, err
 }
 
-func (l *library) list(ctx context.Context, input wire.ListInput) ([]knowledge.Summary, error) {
-	documents, err := l.visible(ctx, input.Project)
-	if err != nil {
-		return nil, err
-	}
-	summaries := make([]knowledge.Summary, len(documents))
-	for i, document := range documents {
-		summaries[i] = document.Summary()
-	}
-	return summaries, nil
-}
-
-func (l *library) visible(ctx context.Context, project string) ([]knowledge.Document, error) {
-	if _, err := identity.ParseOptionalProject(project); err != nil {
-		return nil, errInvalidProject
-	}
-	documents, err := l.store.documents(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return slices.DeleteFunc(documents, func(document knowledge.Document) bool { return !document.VisibleIn(project) }), nil
-}
-
 func (l *library) search(ctx context.Context, input wire.SearchInput) ([]knowledge.Match, error) {
 	if strings.TrimSpace(input.Query) == "" || utf8.RuneCountInString(input.Query) > knowledge.MaxQueryRunes || input.Limit < 1 || input.Limit > knowledge.MaxResults {
 		return nil, errInvalidSearch
 	}
-	documents, err := l.visible(ctx, input.Project)
+	documents, err := l.store.indexedDocuments(ctx, input.Project)
 	if err != nil {
 		return nil, err
 	}

@@ -108,7 +108,7 @@ func newServer(library *library) (*sdk.Server, error) {
 			return library.store.prepareDeletion(ctx, input.ID, input.ExpectedRevision)
 		}),
 		contracts.List.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ListInput]) ([]knowledge.Summary, error) {
-			return library.list(ctx, command.Input)
+			return library.store.summaries(ctx, command.Input.Project)
 		}),
 		contracts.Read.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ReadInput]) (wire.DocumentRead, error) {
 			return library.read(ctx, command.Input)
@@ -153,7 +153,7 @@ func knowledgeTools(library *library, contracts rpc.Contracts) ([]tool.Tool, err
 		if err != nil {
 			return nil, err
 		}
-		return library.list(ctx, wire.ListInput{Project: project})
+		return library.store.summaries(ctx, project)
 	})
 	if err != nil {
 		return nil, err

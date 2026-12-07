@@ -47,11 +47,12 @@ func (s *store) resolveSource(ctx context.Context, project, id string, revision 
 	if _, err := identity.ParseOptionalProject(project); err != nil {
 		return current, source, errInvalidProject
 	}
-	document, err := s.read(ctx, id)
+	document, err := scanDocument(id, s.db.Executor(ctx).QueryRowContext(ctx,
+		`SELECT source FROM documents WHERE id=? AND `+visibleProject, id, project))
 	if err != nil {
 		return current, source, err
 	}
-	if !document.VisibleIn(project) {
+	if !document.Exists() {
 		return current, source, knowledge.ErrNotFound
 	}
 	current = sourceOf(document)

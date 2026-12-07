@@ -8,6 +8,7 @@ import (
 
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
+	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
 	"github.com/Tangerg/frame/sdk/go/sqlite"
@@ -17,6 +18,8 @@ type store struct{ db sqlite.Database }
 
 var errStoredDocument = errors.New("knowledge base: invalid stored document")
 
+const visibleProject = `project IN ('', ?)`
+
 func openStore(ctx context.Context, path string) (*store, error) {
 	db, err := sqlite.OpenSchema(ctx, path, []string{
 		pluginstorage.CommandsSchema,
@@ -24,7 +27,12 @@ func openStore(ctx context.Context, path string) (*store, error) {
 		researchSchema,
 		methodSchema,
 		workSchema,
-		`CREATE TABLE IF NOT EXISTS documents (id TEXT PRIMARY KEY, snapshot TEXT NOT NULL CHECK(json_valid(snapshot)))`,
+		`CREATE TABLE IF NOT EXISTS documents (
+			id TEXT PRIMARY KEY,
+			source TEXT NOT NULL CHECK(json_valid(source)),
+			project TEXT GENERATED ALWAYS AS (coalesce(json_extract(source,'$.content.project'),'')) STORED,
+			vectors TEXT NOT NULL CHECK(json_valid(vectors))
+		)`,
 		// Retiring an identity prevents an old revision from matching a later reimport.
 		`CREATE TABLE IF NOT EXISTS retired_documents (id TEXT PRIMARY KEY)`,
 	})
@@ -34,11 +42,17 @@ func openStore(ctx context.Context, path string) (*store, error) {
 	return &store{db: db}, nil
 }
 
-func (s *store) read(ctx context.Context, id string) (knowledge.Document, error) {
-	var raw string
-	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
-		return reader.QueryRowContext(ctx, `SELECT snapshot FROM documents WHERE id=?`, id).Scan(&raw)
+func (s *store) read(ctx context.Context, id string) (document knowledge.Document, err error) {
+	err = s.db.Read(ctx, func(reader sqlite.Reader) error {
+		document, err = scanDocument(id, reader.QueryRowContext(ctx, `SELECT source FROM documents WHERE id=?`, id))
+		return err
 	})
+	return document, err
+}
+
+func scanDocument(id string, row *sqlite.Row) (knowledge.Document, error) {
+	var raw string
+	err := row.Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return knowledge.Document{}, nil
 	}
@@ -49,34 +63,33 @@ func (s *store) read(ctx context.Context, id string) (knowledge.Document, error)
 }
 
 func decodeDocument(id, raw string) (knowledge.Document, error) {
-	var snapshot knowledge.Snapshot
+	var snapshot knowledge.SourceSnapshot
 	if err := json.Unmarshal([]byte(raw), &snapshot, json.RejectUnknownMembers(true)); err != nil {
 		return knowledge.Document{}, errors.Join(errStoredDocument, err)
 	}
 	if snapshot.Content.ID != id {
 		return knowledge.Document{}, errStoredDocument
 	}
-	document, err := knowledge.Restore(snapshot)
+	document, err := knowledge.RestoreSource(snapshot)
 	if err != nil {
 		return knowledge.Document{}, errors.Join(errStoredDocument, err)
 	}
 	return document, nil
 }
 
-func (s *store) documents(ctx context.Context) ([]knowledge.Document, error) {
-	documents := make([]knowledge.Document, 0)
+func readVisible[T any](ctx context.Context, s *store, project, columns string, scan func(*sql.Rows) (T, error)) ([]T, error) {
+	if _, err := identity.ParseOptionalProject(project); err != nil {
+		return nil, errInvalidProject
+	}
+	documents := make([]T, 0)
 	err := s.db.Read(ctx, func(reader sqlite.Reader) error {
-		rows, err := reader.QueryContext(ctx, `SELECT id,snapshot FROM documents ORDER BY id LIMIT ?`, knowledge.MaxDocuments+1)
+		rows, err := reader.QueryContext(ctx, `SELECT `+columns+` FROM documents WHERE `+visibleProject+` ORDER BY id LIMIT ?`, project, knowledge.MaxDocuments+1)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var id, raw string
-			if err := rows.Scan(&id, &raw); err != nil {
-				return err
-			}
-			document, err := decodeDocument(id, raw)
+			document, err := scan(rows)
 			if err != nil {
 				return err
 			}
@@ -91,6 +104,43 @@ func (s *store) documents(ctx context.Context) ([]knowledge.Document, error) {
 		return nil, errors.New("knowledge base: stored document capacity exceeded")
 	}
 	return documents, nil
+}
+
+func (s *store) summaries(ctx context.Context, project string) ([]knowledge.Summary, error) {
+	return readVisible(ctx, s, project, "id,source", func(rows *sql.Rows) (knowledge.Summary, error) {
+		var id, source string
+		if err := rows.Scan(&id, &source); err != nil {
+			return knowledge.Summary{}, err
+		}
+		document, err := decodeDocument(id, source)
+		if err != nil {
+			return knowledge.Summary{}, err
+		}
+		return document.Summary(), nil
+	})
+}
+
+func (s *store) indexedDocuments(ctx context.Context, project string) ([]knowledge.IndexedDocument, error) {
+	return readVisible(ctx, s, project, "id,source,vectors", func(rows *sql.Rows) (knowledge.IndexedDocument, error) {
+		var id, source string
+		var raw []byte
+		if err := rows.Scan(&id, &source, &raw); err != nil {
+			return knowledge.IndexedDocument{}, err
+		}
+		document, err := decodeDocument(id, source)
+		if err != nil {
+			return knowledge.IndexedDocument{}, err
+		}
+		var vectors [][]float32
+		if err := json.Unmarshal(raw, &vectors); err != nil {
+			return knowledge.IndexedDocument{}, errors.Join(errStoredDocument, err)
+		}
+		indexed, err := document.WithVectors(vectors)
+		if err != nil {
+			return knowledge.IndexedDocument{}, errors.Join(errStoredDocument, err)
+		}
+		return indexed, nil
+	})
 }
 
 func (s *store) indexTarget(ctx context.Context, id string, expected int64) (knowledge.Document, error) {
@@ -133,7 +183,15 @@ func (s *store) prepareReplacement(ctx context.Context, expected int64, indexed 
 	if err != nil {
 		return pluginstorage.CommandPlan[knowledge.Header]{}, err
 	}
-	return s.prepareSourceWrite(ctx, current, next)
+	vectors, err := json.Marshal(indexed.Vectors())
+	if err != nil {
+		return pluginstorage.CommandPlan[knowledge.Header]{}, err
+	}
+	return s.prepareSourceWrite(current, next, func(ctx context.Context, source string) error {
+		_, err := s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO documents(id,source,vectors) VALUES(?,?,?)
+			ON CONFLICT(id) DO UPDATE SET source=excluded.source,vectors=excluded.vectors`, indexed.ID(), source, string(vectors))
+		return err
+	})
 }
 
 func (s *store) prepareMove(ctx context.Context, input wire.MoveInput) (pluginstorage.CommandPlan[knowledge.Header], error) {
@@ -145,11 +203,14 @@ func (s *store) prepareMove(ctx context.Context, input wire.MoveInput) (pluginst
 	if err != nil {
 		return pluginstorage.CommandPlan[knowledge.Header]{}, err
 	}
-	return s.prepareSourceWrite(ctx, current, next)
+	return s.prepareSourceWrite(current, next, func(ctx context.Context, source string) error {
+		_, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE documents SET source=? WHERE id=?`, source, input.ID)
+		return err
+	})
 }
 
-func (s *store) prepareSourceWrite(ctx context.Context, current, next knowledge.Document) (pluginstorage.CommandPlan[knowledge.Header], error) {
-	encoded, err := json.Marshal(next.Snapshot())
+func (s *store) prepareSourceWrite(current, next knowledge.Document, write func(context.Context, string) error) (pluginstorage.CommandPlan[knowledge.Header], error) {
+	encoded, err := json.Marshal(next.SourceSnapshot())
 	if err != nil {
 		return pluginstorage.CommandPlan[knowledge.Header]{}, err
 	}
@@ -157,8 +218,7 @@ func (s *store) prepareSourceWrite(ctx context.Context, current, next knowledge.
 		if err := s.retainSource(ctx, current); err != nil {
 			return err
 		}
-		_, err := s.db.Executor(ctx).ExecContext(ctx, `INSERT INTO documents(id,snapshot) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot`, next.Header().ID, string(encoded))
-		return err
+		return write(ctx, string(encoded))
 	})
 }
 

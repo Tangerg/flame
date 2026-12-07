@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	json "encoding/json/v2"
 	"errors"
 	"maps"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -25,31 +28,27 @@ import (
 	"github.com/Tangerg/scope/core/chat"
 )
 
+func TestMain(tests *testing.M) {
+	if os.Getenv("FLAME_TEST_KNOWLEDGE_PROCESS") == "1" {
+		main()
+		return
+	}
+	os.Exit(tests.Run())
+}
+
 func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testing.T) {
-	store, err := openStore(t.Context(), filepath.Join(t.TempDir(), "knowledge.db"))
+	data := t.TempDir()
+	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = store.db.Close() })
-	library, err := newLibrary(store, remoteEmbedding)
-	if err != nil {
-		t.Fatal(err)
-	}
-	server, err := newServer(library)
-	if err != nil {
-		t.Fatal(err)
-	}
+	command := exec.Command(executable)
+	command.Env = append(os.Environ(), "FLAME_TEST_KNOWLEDGE_PROCESS=1", "PLUGIN_DATA="+data)
 	client := sdk.NewClient(&sdk.Implementation{Name: "knowledge-test"}, nil)
 	if err := pluginmcp.RegisterClient(client); err != nil {
 		t.Fatal(err)
 	}
-	a, b := sdk.NewInMemoryTransports()
-	backend, err := server.Connect(t.Context(), a, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = backend.Close() })
-	session, err := client.Connect(t.Context(), b, nil)
+	session, err := client.Connect(t.Context(), &sdk.CommandTransport{Command: command}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,6 +233,68 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 			t.Fatalf("%s context performed user retrieval: %+v calls=%d error=%v", use, result, calls.Load(), err)
 		}
 	}
+	t.Run("source access and repair with a damaged Project index", func(t *testing.T) {
+		ctx := t.Context()
+		private := wire.ImportInput{Content: knowledge.Content{ID: "private", Project: "beta", Title: "Private", Source: "private.md", Text: "apple"}}
+		encoded, err := framevalue.EncodeJSON(private)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := importMethod.InvokeWithMetadata(owner, "import-private", encoded, metadata); err != nil {
+			t.Fatal(err)
+		}
+		db, err := sql.Open("sqlite", filepath.Join(data, "knowledgebase.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		if _, err := db.ExecContext(ctx, `UPDATE documents SET vectors='[]' WHERE id='private'`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := searchMethod.InvokeWithMetadata(owner, "", queryJSON, metadata); err != nil {
+			t.Fatalf("another Project blocked shared search: %v", err)
+		}
+		listMethod, err := contracts.List.Bind(exported)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if summaries, err := listMethod.Call(ctx, wire.ListInput{Project: "beta"}); err != nil || len(summaries) != 2 || summaries[1].ID != "private" {
+			t.Fatalf("source catalog: %+v, %v", summaries, err)
+		}
+		at := wire.ReadInput{Project: "beta", ReadSelection: wire.ReadSelection{ID: "private", Page: 1}}
+		if document, err := readMethod.Call(ctx, at); err != nil || document.Text != private.Content.Text {
+			t.Fatalf("source read: %+v, %v", document, err)
+		}
+		projectQuery, err := framevalue.EncodeJSON(wire.SearchInput{Project: "beta", Query: "apple", Limit: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := searchMethod.InvokeWithMetadata(owner, "", projectQuery, metadata); err == nil {
+			t.Fatal("damaged visible index returned search results")
+		}
+		reindex, err := exported.Method(contracts.Reindex.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		repair, err := framevalue.EncodeJSON(wire.DocumentInput{ID: "private", ExpectedRevision: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := reindex.InvokeWithMetadata(owner, "repair-private", repair, metadata); err != nil {
+			t.Fatal(err)
+		}
+		result, err := searchMethod.InvokeWithMetadata(owner, "", projectQuery, metadata)
+		var hits []knowledge.Match
+		if err != nil || result.Decode(&hits) != nil || len(hits) != 2 {
+			t.Fatalf("rebuilt search: %v, %v", result, err)
+		}
+		for _, hit := range hits {
+			if hit.Document.ID == "private" && hit.Document.Revision == 2 {
+				return
+			}
+		}
+		t.Fatal("rebuilt revision missing from search")
+	})
 	space.Store("space-b")
 	if _, err := searchMethod.InvokeWithMetadata(owner, "", queryJSON, metadata); err == nil {
 		t.Fatal("changed space became a successful retrieval")

@@ -112,16 +112,16 @@ func TestImportPublishesItsOnlyReceiptAndNeverRepeatsAnUnconfirmedEmbedding(t *t
 	if err != nil || receipt.Found {
 		t.Fatalf("uncertainty invented a receipt: %+v, %v", receipt, err)
 	}
-	if summaries, err := library.list(t.Context(), wire.ListInput{}); err != nil || len(summaries) != 1 || summaries[0].Header != first {
+	if summaries, err := reopened.summaries(t.Context(), ""); err != nil || len(summaries) != 1 || summaries[0].Header != first {
 		t.Fatalf("failed publication changed the document: %+v, %v", summaries, err)
 	}
 	if err := reopened.db.RunInTx(t.Context(), func(ctx context.Context) error {
-		_, err := reopened.db.Executor(ctx).ExecContext(ctx, `UPDATE documents SET snapshot='{"content":{}}'`)
+		_, err := reopened.db.Executor(ctx).ExecContext(ctx, `UPDATE documents SET source='{"content":{}}'`)
 		return err
 	}); err != nil {
 		t.Fatal(err)
 	}
-	_, err = library.list(t.Context(), wire.ListInput{})
+	_, err = reopened.summaries(t.Context(), "")
 	if _, refused := classify(err); err == nil || refused {
 		t.Fatalf("corruption became a business refusal: %v", err)
 	}

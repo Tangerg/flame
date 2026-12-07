@@ -3,7 +3,10 @@
 Knowledge base owns imported user documents, revisions, deterministic Unicode-safe
 chunks and their vector index in `PLUGIN_DATA/knowledgebase.db`. Runtime owns model
 construction, embedding dispatch/evidence, execution, approval and accounting.
-There is no Session store or provider client in the backend.
+The document catalog and citation reads load source material independently of
+its embeddings. Searches load vectors for shared documents and the requested
+Project. Development databases using the former combined snapshot schema
+require a fresh plugin data directory and reimport of the original material.
 
 Build this package with the ordinary first-party builder documented in
 [`../README.md`](../README.md). Installation requires the built package, including

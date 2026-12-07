@@ -74,13 +74,12 @@ type Summary struct {
 	MissingPDFPages []int `json:"missingPdfPages,omitzero"`
 }
 
-type Snapshot struct {
-	Content   Content     `json:"content"`
-	Revision  int64       `json:"revision"`
-	Space     string      `json:"space"`
-	ChunkEnds []int       `json:"chunkEnds"`
-	Vectors   [][]float32 `json:"vectors"`
-	PDF       *PDFSource  `json:"pdf,omitzero"`
+type SourceSnapshot struct {
+	Content   Content    `json:"content"`
+	Revision  int64      `json:"revision"`
+	Space     string     `json:"space"`
+	ChunkEnds []int      `json:"chunkEnds"`
+	PDF       *PDFSource `json:"pdf,omitzero"`
 }
 
 type Draft struct {
@@ -126,43 +125,46 @@ func (d Draft) Texts() []string {
 
 func (d Draft) Content() Content { return d.content }
 
-type index struct {
+type IndexedDraft struct {
+	draft   Draft
 	space   string
 	vectors [][]float32
-}
-
-type IndexedDraft struct {
-	draft Draft
-	index index
 }
 
 func (d IndexedDraft) ID() string { return d.draft.content.ID }
 
 func (d Draft) Index(space string, vectors [][]float32) (IndexedDraft, error) {
-	if space == "" || len(vectors) == 0 || len(vectors) != len(d.chunkEnds) {
+	if space == "" || !validVectors(vectors, len(d.chunkEnds)) {
 		return IndexedDraft{}, ErrInvalidIndex
+	}
+	return IndexedDraft{draft: d, space: space, vectors: cloneVectors(vectors)}, nil
+}
+
+func validVectors(vectors [][]float32, chunks int) bool {
+	if len(vectors) == 0 || len(vectors) != chunks {
+		return false
 	}
 	for _, vector := range vectors {
 		if len(vector) != len(vectors[0]) || vectorNorm(vector) == 0 {
-			return IndexedDraft{}, ErrInvalidIndex
+			return false
 		}
 	}
-	return IndexedDraft{draft: d, index: index{space: space, vectors: cloneVectors(vectors)}}, nil
+	return true
 }
 
 type Document struct {
 	draft    Draft
 	revision int64
-	index    index
+	space    string
 }
 
-func Restore(snapshot Snapshot) (Document, error) {
+func RestoreSource(snapshot SourceSnapshot) (Document, error) {
 	if err := validateContent(snapshot.Content); err != nil {
 		return Document{}, err
 	}
 	// Vectors describe these exact source ranges. Re-running the latest
 	// chunker here could silently attach retained vectors to different text.
-	if len(snapshot.ChunkEnds) == 0 || len(snapshot.ChunkEnds) > MaxChunks {
+	if snapshot.Space == "" || len(snapshot.ChunkEnds) == 0 || len(snapshot.ChunkEnds) > MaxChunks {
 		return Document{}, ErrInvalidIndex
 	}
 	length, start := utf8.RuneCountInString(snapshot.Content.Text), 0
@@ -179,14 +181,10 @@ func Restore(snapshot Snapshot) (Document, error) {
 		return Document{}, ErrInvalidDocument
 	}
 	draft := Draft{content: snapshot.Content, chunkEnds: slices.Clone(snapshot.ChunkEnds), pdf: snapshot.PDF.clone()}
-	indexed, err := draft.Index(snapshot.Space, snapshot.Vectors)
-	if err != nil {
-		return Document{}, err
-	}
 	if snapshot.Revision <= 0 || snapshot.Revision > exactint.Maximum {
 		return Document{}, ErrInvalidDocument
 	}
-	return Document{draft: draft, revision: snapshot.Revision, index: indexed.index}, nil
+	return Document{draft: draft, revision: snapshot.Revision, space: snapshot.Space}, nil
 }
 
 func (d Document) Replace(expected int64, indexed IndexedDraft) (Document, error) {
@@ -196,8 +194,10 @@ func (d Document) Replace(expected int64, indexed IndexedDraft) (Document, error
 	if err := d.CheckDraftReplacement(expected, indexed.draft); err != nil {
 		return Document{}, err
 	}
-	return Document{draft: indexed.draft, revision: d.revision + 1, index: indexed.index}, nil
+	return Document{draft: indexed.draft, revision: d.revision + 1, space: indexed.space}, nil
 }
+
+func (d IndexedDraft) Vectors() [][]float32 { return cloneVectors(d.vectors) }
 
 func (d Document) Move(expected int64, from, to string) (Document, error) {
 	if !d.Exists() || d.draft.content.Project != from || from == "" {
@@ -273,15 +273,11 @@ func (d Document) Content() Content { return d.draft.content }
 
 func (d Document) Exists() bool { return d.revision != 0 }
 
-func (d Document) VisibleIn(project string) bool {
-	return d.Exists() && (d.draft.content.Project == "" || d.draft.content.Project == project)
-}
-
 func (d Document) Header() Header {
 	content := d.draft.content
 	return Header{
 		ID: content.ID, Title: content.Title, Source: content.Source, Project: content.Project,
-		Revision: d.revision, Chunks: len(d.draft.chunkEnds), Space: d.index.space, PDF: d.draft.pdf.clone(),
+		Revision: d.revision, Chunks: len(d.draft.chunkEnds), Space: d.space, PDF: d.draft.pdf.clone(),
 	}
 }
 
@@ -298,8 +294,8 @@ func (d Document) Summary() Summary {
 	return summary
 }
 
-func (d Document) Snapshot() Snapshot {
-	return Snapshot{Content: d.draft.content, Revision: d.revision, Space: d.index.space, ChunkEnds: slices.Clone(d.draft.chunkEnds), Vectors: cloneVectors(d.index.vectors), PDF: d.draft.pdf.clone()}
+func (d Document) SourceSnapshot() SourceSnapshot {
+	return SourceSnapshot{Content: d.draft.content, Revision: d.revision, Space: d.space, ChunkEnds: slices.Clone(d.draft.chunkEnds), PDF: d.draft.pdf.clone()}
 }
 
 type Match struct {
@@ -310,19 +306,32 @@ type Match struct {
 	Score    similarity     `json:"score"`
 }
 
-func (d Document) Search(space string, query []float32) ([]Match, error) {
-	if space != d.index.space {
+type IndexedDocument struct {
+	document Document
+	vectors  [][]float32
+}
+
+// WithVectors takes ownership of vectors decoded for this exact revision.
+func (d Document) WithVectors(vectors [][]float32) (IndexedDocument, error) {
+	if !validVectors(vectors, len(d.draft.chunkEnds)) {
+		return IndexedDocument{}, ErrInvalidIndex
+	}
+	return IndexedDocument{document: d, vectors: vectors}, nil
+}
+
+func (d IndexedDocument) Search(space string, query []float32) ([]Match, error) {
+	if space != d.document.space {
 		return nil, ErrEmbeddingSpace
 	}
 	queryNorm := vectorNorm(query)
-	if queryNorm == 0 || len(query) != len(d.index.vectors[0]) {
+	if queryNorm == 0 || len(d.vectors) == 0 || len(query) != len(d.vectors[0]) {
 		return nil, ErrInvalidIndex
 	}
-	texts := d.draft.Texts()
+	texts := d.document.draft.Texts()
 	matches := make([]Match, 0, len(texts))
-	header := d.Header()
+	header := d.document.Header()
 	position := SourcePosition{PageLine: PageLine{Page: 1, Line: 1}, Column: 1}
-	for i, vector := range d.index.vectors {
+	for i, vector := range d.vectors {
 		var dot float64
 		for j, value := range vector {
 			dot += float64(value) * float64(query[j])
