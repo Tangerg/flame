@@ -3,47 +3,38 @@ package persistence
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 )
 
-const sessionAnnotationPredicate = `session_id = ?
-	OR run_id IN (SELECT run_id FROM runs WHERE session_id = ?)
-	OR item_id IN (SELECT item_id FROM history_items WHERE session_id = ?)`
-
 func (s *SessionStore) TrajectoryExportSize(ctx context.Context, sessionID identity.SessionID) (records, bytes int64, err error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (records, bytes int64, err error) {
-		query := `SELECT COALESCE(SUM(records), 0), COALESCE(SUM(bytes), 0) FROM (
-		SELECT COUNT(*) records, SUM(length(CAST(title AS BLOB)) + length(CAST(workspace_path AS BLOB))
-			+ length(CAST(id AS BLOB)) + length(CAST(parent_id AS BLOB)) + length(CAST(reasoning_effort AS BLOB))
-			+ length(CAST(provider AS BLOB)) + length(CAST(model AS BLOB))) bytes FROM sessions WHERE id = ?
-		UNION ALL SELECT COUNT(*), SUM(length(CAST(message AS BLOB))) FROM messages WHERE session_id = ?
-		UNION ALL SELECT COUNT(*), SUM(length(CAST(payload AS BLOB)) + length(CAST(item_id AS BLOB))
-			+ length(CAST(run_id AS BLOB)) + length(CAST(session_id AS BLOB))) FROM history_items WHERE session_id = ?
-		UNION ALL SELECT COUNT(*), SUM(length(CAST(ending AS BLOB))
-			+ length(CAST(unresolved_effects AS BLOB)) + length(CAST(usage AS BLOB)) + length(CAST(capabilities AS BLOB))
-			+ length(CAST(run_id AS BLOB)) + length(CAST(session_id AS BLOB)) + length(CAST(spawned_by_item_id AS BLOB))
-			+ length(CAST(parent_run_id AS BLOB)) + length(CAST(root_run_id AS BLOB)) + length(CAST(reasoning_effort AS BLOB))
-			+ length(CAST(state AS BLOB)) + length(CAST(outcome AS BLOB))
-			+ length(CAST(provider AS BLOB)) + length(CAST(model AS BLOB))) FROM runs WHERE session_id = ?
-		UNION ALL SELECT COUNT(*), SUM(length(CAST(body AS BLOB))
-			+ length(CAST(id AS BLOB))) FROM tool_result_blobs WHERE session_id = ?
-		UNION ALL SELECT COUNT(*), SUM(length(CAST(steps AS BLOB))) FROM session_plans JOIN plan_documents ON digest = document WHERE session_id = ?
-		UNION ALL SELECT COUNT(*), SUM(COALESCE(length(CAST(outcome_evidence AS BLOB)), 0) + length(CAST(call_id AS BLOB))
-			+ COALESCE(length(CAST(run_id AS BLOB)),0) + COALESCE(length(CAST(segment_id AS BLOB)),0) + length(CAST(state AS BLOB))
-			+ COALESCE(length(CAST(endpoint_json AS BLOB)),0) + length(CAST(endpoint_failure AS BLOB))) FROM model_invocations WHERE session_id = ?
-		UNION ALL SELECT COUNT(*), SUM(length(CAST(call_id AS BLOB)) + length(CAST(item_id AS BLOB))
-			+ length(CAST(run_id AS BLOB)) + length(CAST(segment_id AS BLOB)) + length(CAST(state AS BLOB))) FROM tool_invocations WHERE session_id = ?
-		UNION ALL SELECT COUNT(*), SUM(length(CAST(content AS BLOB)) + length(CAST(session_id AS BLOB))
-			+ length(CAST(run_id AS BLOB)) + length(CAST(item_id AS BLOB)) + length(CAST(command_id AS BLOB))
-			+ length(installation)+length(release)+length(contribution)+length(contract)) FROM session_annotations WHERE ` + sessionAnnotationPredicate + `
+		const query = `SELECT COALESCE(SUM(records), 0), COALESCE(SUM(bytes), 0) FROM (
+		SELECT COUNT(*) records, SUM(octet_length(title) + octet_length(workspace_path)
+			+ octet_length(id) + octet_length(parent_id) + octet_length(reasoning_effort)
+			+ octet_length(provider) + octet_length(model)) bytes FROM sessions WHERE id = ?1
+		UNION ALL SELECT COUNT(*), SUM(octet_length(message)) FROM messages WHERE session_id = ?1
+		UNION ALL SELECT COUNT(*), SUM(octet_length(payload) + octet_length(item_id)
+			+ octet_length(run_id) + octet_length(session_id)) FROM history_items WHERE session_id = ?1
+		UNION ALL SELECT COUNT(*), SUM(octet_length(ending)
+			+ octet_length(unresolved_effects) + octet_length(usage) + octet_length(capabilities)
+			+ octet_length(run_id) + octet_length(session_id) + octet_length(spawned_by_item_id)
+			+ octet_length(parent_run_id) + octet_length(root_run_id) + octet_length(reasoning_effort)
+			+ octet_length(state) + octet_length(outcome)
+			+ octet_length(provider) + octet_length(model)) FROM runs WHERE session_id = ?1
+		UNION ALL SELECT COUNT(*), SUM(octet_length(body)
+			+ octet_length(id)) FROM tool_result_blobs WHERE session_id = ?1
+		UNION ALL SELECT COUNT(*), SUM(octet_length(steps)) FROM session_plans JOIN plan_documents ON digest = document WHERE session_id = ?1
+		UNION ALL SELECT COUNT(*), SUM(COALESCE(octet_length(outcome_evidence), 0) + octet_length(call_id)
+			+ COALESCE(octet_length(run_id),0) + COALESCE(octet_length(segment_id),0) + octet_length(state)
+			+ COALESCE(octet_length(endpoint_json),0) + octet_length(endpoint_failure)) FROM model_invocations WHERE session_id = ?1
+		UNION ALL SELECT COUNT(*), SUM(octet_length(call_id) + octet_length(item_id)
+			+ octet_length(run_id) + octet_length(segment_id) + octet_length(state)) FROM tool_invocations WHERE session_id = ?1
+		UNION ALL SELECT COUNT(*), SUM(octet_length(content) + octet_length(session_id)
+			+ octet_length(run_id) + octet_length(item_id) + octet_length(command_id)
+			+ octet_length(installation)+octet_length(release)+octet_length(contribution)+octet_length(contract)) FROM session_annotations WHERE ` + sessionAnnotationPredicate + `
 	)`
-		args := make([]any, strings.Count(query, "?"))
-		for i := range args {
-			args[i] = sessionID
-		}
-		if err = s.db.connection(ctx).QueryRowContext(ctx, query, args...).Scan(&records, &bytes); err != nil {
+		if err = s.db.connection(ctx).QueryRowContext(ctx, query, sessionID).Scan(&records, &bytes); err != nil {
 			err = fmt.Errorf("sqlite: measure trajectory export: %w", err)
 		}
 		return records, bytes, err

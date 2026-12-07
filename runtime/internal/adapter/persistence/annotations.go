@@ -34,10 +34,14 @@ func (s *annotationStore) Append(ctx context.Context, e annotation.Entry) error 
 	})
 }
 
+const sessionAnnotationPredicate = `session_id = ?1
+	OR run_id IN (SELECT run_id FROM runs WHERE session_id = ?1)
+	OR item_id IN (SELECT item_id FROM history_items WHERE session_id = ?1)`
+
 func (s *annotationStore) ListSession(ctx context.Context, sessionID identity.SessionID) ([]annotation.Entry, error) {
 	return scopedValue(ctx, s.db.read, func(ctx context.Context) ([]annotation.Entry, error) {
 		rows, err := s.db.connection(ctx).QueryContext(ctx, `SELECT command_id,installation,release,contribution,contract,
-	session_id,run_id,item_id,content,created_at_ns FROM session_annotations WHERE `+sessionAnnotationPredicate+` ORDER BY created_at_ns,command_id`, sessionID, sessionID, sessionID)
+	session_id,run_id,item_id,content,created_at_ns FROM session_annotations WHERE `+sessionAnnotationPredicate+` ORDER BY created_at_ns,command_id`, sessionID)
 		if err != nil {
 			return nil, err
 		}

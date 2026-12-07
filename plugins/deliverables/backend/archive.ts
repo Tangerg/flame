@@ -180,11 +180,11 @@ export class Archive {
     const usage = this.#db
       .prepare(
         `SELECT
-      (SELECT coalesce(sum(length(bytes)+length(CAST(inspection AS BLOB))+length(CAST(metadata AS BLOB))+coalesce(length(CAST(processing AS BLOB)),0)),0) FROM revisions) +
-      (SELECT coalesce(sum(length(bytes)+length(CAST(metadata AS BLOB))),0) FROM assets) +
-      (SELECT coalesce(sum(length(CAST(payload AS BLOB))),0) FROM assessments) +
-      (SELECT coalesce(sum(length(CAST(payload AS BLOB))),0) FROM threads) +
-      (SELECT coalesce(sum(length(CAST(payload AS BLOB))),0) FROM suggestions) +
+      (SELECT coalesce(sum(length(bytes)+octet_length(inspection)+octet_length(metadata)+coalesce(octet_length(processing),0)),0) FROM revisions) +
+      (SELECT coalesce(sum(length(bytes)+octet_length(metadata)),0) FROM assets) +
+      (SELECT coalesce(sum(octet_length(payload)),0) FROM assessments) +
+      (SELECT coalesce(sum(octet_length(payload)),0) FROM threads) +
+      (SELECT coalesce(sum(octet_length(payload)),0) FROM suggestions) +
       (SELECT coalesce(sum(size),0) FROM uploads) AS used`,
       )
       .get()!;
