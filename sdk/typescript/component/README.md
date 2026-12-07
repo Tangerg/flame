@@ -79,6 +79,14 @@ notification and plugin diagnostics while its source remains current.
 Search workbench owns the default Mod+K binding. Users can assign a shortcut to
 any installed command in Keyboard shortcuts.
 
+Workbench and installed Session search use `createSessionSearchCatalog` from
+`@flame/component-sdk/session-search`. Supply the displayed title, workspace path,
+update instant and any displayed project. Matches prioritize titles, then
+combinations of title, project and path, newest first within each group. The
+catalog supplies unambiguous workspace labels and flags titles repeated in the
+same project and workspace. An empty query returns up to twenty recent Sessions;
+the workbench requests five.
+
 Client effects can register a `ComposerSlashHint` with the command text and
 its description. The hint contributes to Composer completion for the lifetime
 of the installation. The Composer inserts the selected text and owns the draft

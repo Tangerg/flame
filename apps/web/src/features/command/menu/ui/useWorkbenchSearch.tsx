@@ -9,10 +9,7 @@ import {
   useActiveSession,
   useAgentSessions,
 } from "@/features/agent/public/session";
-import {
-  matchSessions,
-  sessionSearchRows,
-} from "@/features/command/menu/application/sessionMatches";
+import { workbenchSessionCatalog } from "@/features/command/menu/application/sessionMatches";
 import { useRuntime } from "@/features/connection/public/runtime";
 import {
   runtimeCommandsAvailable,
@@ -28,6 +25,7 @@ import { failureMessage } from "@/lib/diagnostics";
 import { basename, splitFilePath } from "@/lib/path";
 
 const FILE_LIMIT = 12;
+const RECENT_SESSIONS = 5;
 const styles = stylex.create({
   notice: {
     display: "grid",
@@ -75,9 +73,13 @@ export function useWorkbenchSearch(open: boolean, query: string) {
   const cwd = active?.workspace.availability === "available" ? active.workspace.path : undefined;
   const sessions = useAgentSessions();
   const projects = useProjects();
+  const searchSessions = open && available;
   const catalog = useMemo(
-    () => sessionSearchRows(sessions.data ?? [], projects.data ?? [], t),
-    [sessions.data, projects.data, t],
+    () =>
+      searchSessions
+        ? workbenchSessionCatalog(sessions.data ?? [], projects.data ?? [], t)
+        : undefined,
+    [searchSessions, sessions.data, projects.data, t],
   );
   const term = query.trim();
   const [settledQuery] = useDebouncedValue(term, { wait: 160 });
@@ -137,39 +139,38 @@ export function useWorkbenchSearch(open: boolean, query: string) {
     }
   };
 
-  const sessionItems =
-    available && open
-      ? matchSessions(catalog, term).map((session) => {
-          const project =
-            session.project ?? t(session.projectId ? "projects.unknown" : "projects.move.none");
-          const exactTime =
-            `${formatDay(locale, session.time)} ${formatClock(locale, session.time, "second")}`.trim();
-          return {
-            key: `session:${session.id}`,
-            onSelect: () => void selectSession(session.id),
-            children: (
-              <span {...stylex.props(styles.row)}>
-                <span {...stylex.props(styles.heading)}>
-                  <span {...stylex.props(styles.title)}>{session.title}</span>
-                  <time
-                    dateTime={session.time}
-                    title={exactTime}
-                    {...stylex.props(styles.stamp, type.uiXs)}
-                  >
-                    {session.repeatedTitle ? exactTime : formatRelative(locale, session.time)}
-                  </time>
-                </span>
-                <span
-                  title={session.path}
-                  {...stylex.props(styles.detail, type.uiXs, vocab.truncate)}
+  const sessionItems = catalog
+    ? catalog.matches(term, RECENT_SESSIONS).map((session) => {
+        const project =
+          session.project ?? t(session.projectId ? "projects.unknown" : "projects.move.none");
+        const exactTime =
+          `${formatDay(locale, session.time)} ${formatClock(locale, session.time, "second")}`.trim();
+        return {
+          key: `session:${session.id}`,
+          onSelect: () => void selectSession(session.id),
+          children: (
+            <span {...stylex.props(styles.row)}>
+              <span {...stylex.props(styles.heading)}>
+                <span {...stylex.props(styles.title)}>{session.title}</span>
+                <time
+                  dateTime={session.time}
+                  title={exactTime}
+                  {...stylex.props(styles.stamp, type.uiXs)}
                 >
-                  {project} · <bdi>{session.workspace}</bdi>
-                </span>
+                  {session.repeatedTitle ? exactTime : formatRelative(locale, session.time)}
+                </time>
               </span>
-            ),
-          };
-        })
-      : [];
+              <span
+                title={session.path}
+                {...stylex.props(styles.detail, type.uiXs, vocab.truncate)}
+              >
+                {project} · <bdi>{session.workspace}</bdi>
+              </span>
+            </span>
+          ),
+        };
+      })
+    : [];
   const fileItems = (filePage?.data ?? []).map(({ name, path }) => ({
     key: `file:${path}`,
     onSelect: (origin?: HTMLElement) => void openFile(path, origin),

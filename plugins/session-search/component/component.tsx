@@ -106,9 +106,10 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
   );
   const [catalog, setCatalog] = useContextState<Catalog>(context);
   const snapshot = catalog?.snapshot;
-  const { matches, repeatedNames, workspaces } = useMemo(
-    () => sessionSearchCatalog(snapshot?.sessions ?? [], t("untitled")),
-    [snapshot?.sessions, t],
+  const sessions = snapshot?.sessions;
+  const search = useMemo(
+    () => sessions && sessionSearchCatalog(sessions, t("untitled")),
+    [sessions, t],
   );
   const problem = openFailure
     ? { message: t("unavailable"), detail: openFailure.detail }
@@ -236,11 +237,10 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
           : (problemView ?? <p role="status">{t("loading")}</p>)
       }
       options={(query) =>
-        matches(query).map(({ id, title, path, nameKey, time }) => {
+        (search?.matches(query) ?? []).map(({ id, title, path, time, workspace, repeatedTitle }) => {
           const day = formatDay(locale, time);
           const clock = formatClock(locale, time, "second");
           const exactTime = `${day} ${clock}`.trim();
-          const showExactTime = repeatedNames.has(nameKey);
           return {
             key: id,
             onSelect: () => {
@@ -260,15 +260,15 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
                   <span style={styles.title}>{title}</span>
                   <time
                     dateTime={time}
-                    title={showExactTime ? undefined : exactTime}
+                    title={repeatedTitle ? undefined : exactTime}
                     style={styles.stamp}
                   >
-                    {showExactTime ? exactTime : formatRelative(locale, time)}
+                    {repeatedTitle ? exactTime : formatRelative(locale, time)}
                   </time>
                 </span>
                 {path && (
                   <span dir="ltr" title={path} style={styles.workspace}>
-                    {workspaces.get(path) ?? path}
+                    {workspace}
                   </span>
                 )}
               </span>
