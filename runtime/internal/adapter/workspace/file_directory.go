@@ -69,6 +69,7 @@ func (b FileBrowser) ListDirectory(ctx context.Context, root string, plan worksp
 }
 
 const (
+	minimumDirectoryRead = 64
 	minimumDirectoryScan = 256
 	directoryScanPerItem = 4
 )
@@ -76,21 +77,42 @@ const (
 func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, directory *os.File, plan workspaceapp.DirectoryListPlan, position workspaceapp.DirectoryPosition) (workspaceapp.DirectoryPage, error) {
 	var result workspaceapp.DirectoryPage
 	budget := max(minimumDirectoryScan, plan.Limit*directoryScanPerItem)
+	var unread bool
 	for result.ScannedEntries < budget && len(result.Entries) < plan.Limit {
 		if err := context.Cause(ctx); err != nil {
 			return workspaceapp.DirectoryPage{}, err
 		}
-		children, readErr := directory.ReadDir(min(plan.Limit-len(result.Entries), budget-result.ScannedEntries))
+		readSize := max(minimumDirectoryRead, plan.Limit-len(result.Entries))
+		children, readErr := directory.ReadDir(min(readSize, budget-result.ScannedEntries))
 		if readErr != nil && !errors.Is(readErr, io.EOF) {
 			return workspaceapp.DirectoryPage{}, fmt.Errorf("read directory page: %w", readErr)
 		}
-		if err := scope.appendDirectoryEntries(ctx, backend, children, plan.IncludeIgnored, &result); err != nil {
+		before := result.ScannedEntries
+		if err := scope.appendDirectoryEntries(ctx, backend, children, plan, &result); err != nil {
 			return workspaceapp.DirectoryPage{}, err
+		}
+		if result.ScannedEntries-before < len(children) {
+			unread = true
+			break
 		}
 		if errors.Is(readErr, io.EOF) {
 			return result, nil
 		}
 	}
+	if err := context.Cause(ctx); err != nil {
+		return workspaceapp.DirectoryPage{}, err
+	}
+	if !unread {
+		_, err := directory.ReadDir(1)
+		switch {
+		case err == nil:
+		case errors.Is(err, io.EOF):
+			return result, nil
+		default:
+			return workspaceapp.DirectoryPage{}, fmt.Errorf("check directory continuation: %w", err)
+		}
+	}
+	// The next page reopens at the first unprocessed directory entry.
 	position.Offset += result.ScannedEntries
 	result.Next = &position
 	result.BudgetExhausted = result.ScannedEntries >= budget
@@ -114,18 +136,49 @@ func seekDirectory(ctx context.Context, directory *os.File, offset int) error {
 	return nil
 }
 
-func (s fileSelection) appendDirectoryEntries(ctx context.Context, backend git.Workspace, children []os.DirEntry, includeIgnored bool, result *workspaceapp.DirectoryPage) error {
-	excluded, err := s.excludedChildren(ctx, backend, children, includeIgnored)
-	if err != nil {
-		return err
+func (s fileSelection) appendDirectoryEntries(ctx context.Context, backend git.Workspace, children []os.DirEntry, plan workspaceapp.DirectoryListPlan, result *workspaceapp.DirectoryPage) error {
+	directory := s.selectedPath()
+	var ignored map[string]bool
+	repository := false
+	if !plan.IncludeIgnored && len(children) > 0 {
+		names := make([]string, len(children))
+		for index, child := range children {
+			names[index] = child.Name()
+		}
+		var err error
+		ignored, err = backend.IgnoredChildren(ctx, directory, names)
+		switch {
+		case err == nil:
+			repository = true
+		case errors.Is(err, git.ErrNotRepo), errors.Is(err, git.ErrUnavailable):
+		default:
+			return err
+		}
 	}
-	for index, child := range children {
+	for _, child := range children {
+		if len(result.Entries) == plan.Limit {
+			break
+		}
+		name := child.Name()
 		result.ScannedEntries++
-		if excluded[index] {
+		var excluded bool
+		switch {
+		case name == git.MetadataDirectory:
+			excluded = true
+		case ignored[name] && child.IsDir():
+			tracked, err := backend.HasTrackedFiles(ctx, directory, name)
+			if err != nil {
+				return err
+			}
+			excluded = !tracked
+		default:
+			excluded = ignored[name] || (!repository && !plan.IncludeIgnored && child.IsDir() && backstopExclude[name])
+		}
+		if excluded {
 			result.ExcludedEntries++
 			continue
 		}
-		entry, exists, err := s.inspect(path.Join(s.logical, child.Name()))
+		entry, exists, err := s.inspect(path.Join(s.logical, name))
 		if err != nil {
 			return err
 		}
@@ -136,43 +189,4 @@ func (s fileSelection) appendDirectoryEntries(ctx context.Context, backend git.W
 		result.Entries = append(result.Entries, entry)
 	}
 	return nil
-}
-
-func (s fileSelection) excludedChildren(ctx context.Context, backend git.Workspace, children []os.DirEntry, includeIgnored bool) ([]bool, error) {
-	names := make([]string, len(children))
-	for index, child := range children {
-		names[index] = child.Name()
-	}
-	directory := s.selectedPath()
-	ignored := map[string]bool{}
-	repository := false
-	if !includeIgnored && len(names) > 0 {
-		var err error
-		ignored, err = backend.IgnoredChildren(ctx, directory, names)
-		switch {
-		case err == nil:
-			repository = true
-		case errors.Is(err, git.ErrNotRepo), errors.Is(err, git.ErrUnavailable):
-		default:
-			return nil, err
-		}
-	}
-	excluded := make([]bool, len(children))
-	for index, child := range children {
-		switch {
-		case child.Name() == git.MetadataDirectory:
-			excluded[index] = true
-		case ignored[names[index]] && child.IsDir():
-			tracked, err := backend.HasTrackedFiles(ctx, directory, names[index])
-			if err != nil {
-				return nil, err
-			}
-			excluded[index] = !tracked
-		case ignored[names[index]]:
-			excluded[index] = true
-		default:
-			excluded[index] = !repository && !includeIgnored && child.IsDir() && backstopExclude[child.Name()]
-		}
-	}
-	return excluded, nil
 }

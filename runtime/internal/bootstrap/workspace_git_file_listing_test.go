@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -73,8 +74,9 @@ func TestWorkspaceDirectoryCursorRejectsReplacedDirectory(t *testing.T) {
 		t.Fatalf("accepted the original cursor on a different directory: %+v, %v", page, err)
 	}
 	request.Cursor = ""
+	want := []string{"d.txt", "e.txt", "f.txt"}
 	var names []string
-	for range 4 {
+	for range want {
 		page, err := r.api.ListWorkspaceFiles(ctx, request)
 		if err != nil {
 			t.Fatal(err)
@@ -88,8 +90,55 @@ func TestWorkspaceDirectoryCursorRejectsReplacedDirectory(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	if request.Cursor != "" || !slices.Equal(names, []string{"d.txt", "e.txt", "f.txt"}) {
-		t.Fatalf("expected a complete fresh listing of the replacement, got %q", names)
+	if request.Cursor != "" || !slices.Equal(names, want) {
+		t.Fatalf("expected a complete fresh listing of the replacement, got %q, continuation %t", names, request.Cursor != "")
+	}
+}
+
+func TestWorkspaceDirectoryCursorReportsRemainingScanWork(t *testing.T) {
+	workspace, git := taskWorktreeTestRepository(t)
+	git("commit", "--quiet", "--allow-empty", "-m", "initial checkout")
+	const directory, entriesAtBudget = "generated", 256
+	if err := os.WriteFile(filepath.Join(workspace, ".gitignore"), []byte("/generated/*\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(workspace, directory), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeEntry := func(index int) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(workspace, directory, strconv.Itoa(index)), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range entriesAtBudget {
+		writeEntry(i)
+	}
+
+	cfg := testRuntimeConfig(t)
+	cfg.defaultWorkspacePath = workspace
+	r := poMCPOpen(t, cfg)
+	ctx := protocolLifecycleContext(t.Context())
+	request := protocol.ListFilesRequest{
+		Workspace: protocol.WorkspaceRef{Path: workspace}, Path: directory,
+		PageQuery: protocol.PageQuery{Limit: new(1)},
+	}
+	page, err := r.api.ListWorkspaceFiles(ctx, request)
+	covered := protocol.FileListCoverage{ScannedEntries: entriesAtBudget, ExcludedEntries: entriesAtBudget}
+	if err != nil || len(page.Data) != 0 || page.NextCursor != "" || page.Coverage != covered {
+		t.Fatalf("directory ending at the scan budget = %+v, %v; want complete coverage", page, err)
+	}
+
+	writeEntry(entriesAtBudget)
+	page, err = r.api.ListWorkspaceFiles(ctx, request)
+	covered.BudgetExhausted = true
+	if err != nil || len(page.Data) != 0 || page.NextCursor == "" || page.Coverage != covered {
+		t.Fatalf("directory extending beyond the scan budget = %+v, %v; want continuation", page, err)
+	}
+	request.Cursor = page.NextCursor
+	page, err = r.api.ListWorkspaceFiles(ctx, request)
+	if err != nil || len(page.Data) != 0 || page.NextCursor != "" || page.Coverage != (protocol.FileListCoverage{ScannedEntries: 1, ExcludedEntries: 1}) {
+		t.Fatalf("resumed directory listing = %+v, %v; want the last excluded entry", page, err)
 	}
 }
 
