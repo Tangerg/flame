@@ -7,6 +7,7 @@ import (
 	"iter"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -47,38 +48,49 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sources, err := os.ReadDir(deployment.PluginDirectory())
+	directory := deployment.PluginDirectory()
+	data, err := os.ReadFile(filepath.Join(directory, "preset.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	packages := 0
-	for _, source := range sources {
-		if source.IsDir() {
-			packages++
-		}
+	var preset struct {
+		Packages map[string]bool `json:"packages"`
 	}
-	if len(initial.Data) != packages {
-		t.Fatalf("default catalog installed %d of %d supplied packages", len(initial.Data), packages)
+	if err := json.Unmarshal(data, &preset); err != nil {
+		t.Fatal(err)
 	}
-	ids := map[string]string{}
+	if len(initial.Data) != len(preset.Packages) {
+		t.Fatalf("default catalog installed %d of %d supplied packages", len(initial.Data), len(preset.Packages))
+	}
 	installed := map[string]protocol.PluginInstallation{}
 	backends := map[protocol.MCPServerID]protocol.MCPServerStateType{}
 	for _, item := range initial.Data {
 		name := item.Selected.Name
-		ids[name] = item.ID
 		installed[name] = item
-		if name == "flame.icon-gallery" {
-			if item.Enabled || item.Presentation != protocol.PluginPresentationWithheld {
-				t.Fatalf("gallery should be available to enable: %+v", item)
-			}
-		} else if !item.Enabled || item.Presentation != protocol.PluginPresentationAdmitted {
-			t.Fatalf("default installation = %+v", item)
+		source, err := filepath.Rel(directory, item.Source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		enabled, declared := preset.Packages[source]
+		if !declared {
+			t.Fatalf("unexpected or duplicate installation from %q", item.Source)
+		}
+		delete(preset.Packages, source)
+		presentation := protocol.PluginPresentationWithheld
+		if enabled {
+			presentation = protocol.PluginPresentationAdmitted
+		}
+		if item.Enabled != enabled || item.Presentation != presentation {
+			t.Fatalf("%s enabled = %t, presentation = %s; want %t, %s", name, item.Enabled, item.Presentation, enabled, presentation)
 		}
 		status := protocol.MCPServerConnected
 		switch name {
 		case "flame.feedback", "flame.goals", "flame.guardrails", "flame.hooks",
 			"flame.modelrouter", "flame.plans", "flame.trajectory":
 			status = protocol.MCPServerDisconnected
+		}
+		if !enabled {
+			status = protocol.MCPServerDisabled
 		}
 		for _, server := range item.Selected.Servers {
 			backends[protocol.MCPServerID{
@@ -96,6 +108,9 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		PluginReleaseRef: protocol.PluginReleaseRef{InstallationID: gallery.ID, Digest: gallery.Selected.Digest},
 		ComponentID:      component.ID,
 		Path:             component.Entry,
+	}
+	if _, err := current.SetPluginEnablement(t.Context(), protocol.SetPluginEnablementRequest{InstallationID: gallery.ID, Enabled: false}, protocol.CommandOptions{}); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := current.ReadPluginResource(t.Context(), readGallery, protocol.CallOptions{}); !errors.Is(err, protocol.ErrPluginDisabled) {
 		t.Fatalf("disabled gallery component could be read: %v", err)
@@ -143,7 +158,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		t.Fatalf("first on-demand Markdown export: %+v, %v", export, err)
 	}
 	for id := range backends {
-		if id.Origin.InstallationID == ids["flame.trajectory"] {
+		if id.Origin.InstallationID == installed["flame.trajectory"].ID {
 			backends[id] = protocol.MCPServerConnected
 		}
 	}
@@ -205,7 +220,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 		t.Fatalf("restart restored an uninstalled default: %d", len(restarted.Data))
 	}
 	for _, item := range restarted.Data {
-		if ids[item.Selected.Name] != item.ID {
+		if installed[item.Selected.Name].ID != item.ID {
 			t.Fatal("restart duplicated a default installation")
 		}
 		if item.Selected.Name == "flame.memory" && item.Enabled != false {
