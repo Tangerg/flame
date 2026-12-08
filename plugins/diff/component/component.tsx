@@ -535,6 +535,11 @@ function DiffPane({
             file={file}
             root={workspace.ref.path}
             timeFormat={timeFormat}
+            terminal={
+              context.workspaceFiles?.openTerminal
+                ? { open: context.workspaceFiles.openTerminal, refresh }
+                : undefined
+            }
           />
           {filePath !== undefined && changedReader === filePath ? (
             <Metadata role="status">{t("reader.updated")}</Metadata>

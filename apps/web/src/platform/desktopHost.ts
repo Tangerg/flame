@@ -149,6 +149,9 @@ export function createDesktopHostClient(binding: DesktopHostBinding): ClientHost
         throw new Error(`desktop host path open failed: ${errorMessage(error)}`);
       }
     },
+    async openTerminal(directory) {
+      await callDesktop(binding, "OpenTerminal", directory);
+    },
     async notificationAuthorization() {
       const host = binding;
       return readAuthorization(host, "NotificationAuthorization");

@@ -166,6 +166,26 @@ func (d *DesktopHost) OpenPath(path string) error {
 	return nil
 }
 
+func (d *DesktopHost) OpenTerminal(directory string) error {
+	if d.shell == nil {
+		return errShellUnbound
+	}
+	path, info, err := existingAbsolutePath(directory)
+	if err != nil {
+		return fmt.Errorf("desktop host: open terminal: %w", err)
+	}
+	// Terminal also opens executable documents. This action can only open directories.
+	if !info.IsDir() {
+		return errors.New("desktop host: terminal requires a directory")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := exec.CommandContext(ctx, "/usr/bin/open", "-b", "com.apple.Terminal", path).Run(); err != nil {
+		return fmt.Errorf("desktop host: open terminal: %w", err)
+	}
+	return nil
+}
+
 func existingAbsolutePath(path string) (string, os.FileInfo, error) {
 	if !filepath.IsAbs(path) {
 		return "", nil, fmt.Errorf("%q is not absolute", path)

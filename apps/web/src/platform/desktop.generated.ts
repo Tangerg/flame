@@ -75,6 +75,7 @@ interface DesktopHostMethods {
   FinishFileSave: { args: [id: string]; result: void };
   NotificationAuthorization: { args: []; result: NotificationAuthorization };
   OpenPath: { args: [path: string]; result: void };
+  OpenTerminal: { args: [directory: string]; result: void };
   RequestNotificationAuthorization: { args: []; result: NotificationAuthorization };
   RevealPath: { args: [path: string]; result: void };
   RevealWindow: { args: []; result: void };
@@ -121,6 +122,11 @@ export const DesktopMethods = {
   },
   OpenPath: {
     name: "main.DesktopHost.OpenPath",
+    args: z.tuple([z.string()]),
+    result: z.void(),
+  },
+  OpenTerminal: {
+    name: "main.DesktopHost.OpenTerminal",
     args: z.tuple([z.string()]),
     result: z.void(),
   },

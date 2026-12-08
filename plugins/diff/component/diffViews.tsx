@@ -1,6 +1,6 @@
 import * as token from "@flame/ui/tokens.stylex";
-import { type ReactNode, type RefObject, useId } from "react";
-import { type Translate } from "@flame/component-sdk";
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
+import { failureText, type Translate } from "@flame/component-sdk";
 import {
   ArrowLeft,
   ChevronDown,
@@ -31,6 +31,7 @@ import {
   Popover,
   Select,
   Toolbar,
+  useContentVisible,
   type DiffFileSummary,
   type DiffLineRange,
 } from "@flame/ui";
@@ -532,6 +533,7 @@ export function DiffDetails({
   file,
   root,
   timeFormat,
+  terminal,
 }: {
   t: Translate;
   accepted: NonNullable<Read["accepted"]>;
@@ -539,6 +541,7 @@ export function DiffDetails({
   file?: DiffFile;
   root: string;
   timeFormat: Intl.DateTimeFormat;
+  terminal?: { open(): Promise<void>; refresh(): Promise<void> };
 }) {
   const baseline = accepted.diff.baseline;
   const baselineArgs =
@@ -589,6 +592,70 @@ export function DiffDetails({
           {t("read.at", { time: timeFormat.format(new Date(accepted.at)) })}
         </time>
       </Metadata>
+      {terminal && <DiffTerminalHandoff t={t} open={terminal.open} refresh={terminal.refresh} />}
     </Disclosure>
+  );
+}
+
+function DiffTerminalHandoff({
+  t,
+  open,
+  refresh,
+}: {
+  t: Translate;
+  open(): Promise<void>;
+  refresh(): Promise<void>;
+}) {
+  const visible = useContentVisible();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const waitingForReturn = useRef(false);
+  const [outcome, setOutcome] = useState<
+    { kind: "opening" | "opened" } | { kind: "failed"; reason: unknown }
+  >();
+  useEffect(() => {
+    const host = trigger.current?.ownerDocument.defaultView;
+    if (!visible || !host) return;
+    const onReturn = () => {
+      if (!waitingForReturn.current) return;
+      waitingForReturn.current = false;
+      void refresh();
+    };
+    host.addEventListener("focus", onReturn);
+    return () => host.removeEventListener("focus", onReturn);
+  }, [visible, refresh]);
+
+  const launchTerminal = async () => {
+    setOutcome({ kind: "opening" });
+    waitingForReturn.current = true;
+    try {
+      await open();
+      setOutcome({ kind: "opened" });
+    } catch (reason) {
+      waitingForReturn.current = false;
+      setOutcome({ kind: "failed", reason });
+    }
+  };
+
+  const opening = outcome?.kind === "opening";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        ref={trigger}
+        variant="ghost"
+        size="sm"
+        focusableWhenDisabled
+        disabled={opening}
+        aria-busy={opening}
+        onClick={() => void launchTerminal()}
+      >
+        {t("terminal.open")}
+      </Button>
+      {outcome?.kind === "opened" && <Metadata role="status">{t("terminal.opened")}</Metadata>}
+      {outcome?.kind === "failed" && (
+        <Metadata role="alert" title={failureText(outcome.reason, "")}>
+          {t("terminal.failed")}
+        </Metadata>
+      )}
+    </div>
   );
 }

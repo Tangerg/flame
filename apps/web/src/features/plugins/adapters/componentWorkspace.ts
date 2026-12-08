@@ -17,6 +17,7 @@ export function captureWorkspaceFiles(
   track: ComponentContext["track"],
   folderVisitId?: string,
 ): CapturedWorkspaceFiles {
+  const openTerminal = workspace.local.available() && workspace.local.openTerminal;
   return Object.freeze({
     useDirectory(path: string, visible: boolean) {
       const query = useWorkspaceDirectory({ cwd, path, limit: 100 }, visible && !signal.aborted);
@@ -56,6 +57,13 @@ export function captureWorkspaceFiles(
             signal.throwIfAborted();
             const result = await revealLocalPath(messages, workspace, cwd, path);
             if (!result.ok) throw new Error(result.error);
+          })
+      : undefined,
+    openTerminal: openTerminal
+      ? () =>
+          track(async () => {
+            signal.throwIfAborted();
+            await openTerminal(cwd);
           })
       : undefined,
   });

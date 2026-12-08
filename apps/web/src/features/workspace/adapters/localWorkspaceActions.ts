@@ -5,9 +5,10 @@ function absoluteWorkspacePath(cwd: string, path: string): string {
 }
 
 export function createLocalWorkspaceActions(
-  host: Pick<ClientHost, "openPath" | "revealPath">,
+  host: Pick<ClientHost, "openPath" | "revealPath" | "openTerminal">,
   canAccessLocalWorkspace: () => boolean,
 ): LocalWorkspace {
+  const openTerminal = host.openTerminal?.bind(host);
   return {
     available: canAccessLocalWorkspace,
     open(cwd, path) {
@@ -18,5 +19,11 @@ export function createLocalWorkspaceActions(
       if (!canAccessLocalWorkspace()) return Promise.resolve(false);
       return host.revealPath(path === undefined ? cwd : absoluteWorkspacePath(cwd, path));
     },
+    openTerminal: openTerminal
+      ? async (cwd) => {
+          if (!canAccessLocalWorkspace()) throw new Error("The current workspace is no longer local.");
+          await openTerminal(cwd);
+        }
+      : undefined,
   };
 }

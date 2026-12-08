@@ -84,6 +84,9 @@ export const fr: Record<string, string> = {
   "baseline.emptyTree": "Base : arbre vide",
   "baseline.label": "Base : {{ref}} · {{commit}}",
   "baseline.head": "HEAD",
+  "terminal.open": "Ouvrir le dossier de travail dans Terminal",
+  "terminal.opened": "Ce dossier de travail a été ouvert dans Terminal.",
+  "terminal.failed": "Impossible d’ouvrir ce dossier de travail dans Terminal.",
   "baseline.mergeBase": "base de fusion",
   "budget.empty":
     "Aucun fichier complet ne tient dans la limite de cette lecture",

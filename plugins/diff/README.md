@@ -86,6 +86,10 @@ next to it when a different comparison remains on screen. Comparison details
 holds the workspace path, the real baseline and the read time. Read time records
 when the client accepted the response. During a pending or failed request,
 the accepted comparison and details stay with the content they describe.
+On the connected native Runtime, the comparison details can open Terminal at
+the displayed working directory. Returning to Flame refreshes the current
+comparison through its existing read path. The launch status describes the
+handoff while Runtime reports any changes to Git.
 The review action stages feedback for the open Session and directory. Open it
 from the file toolbar or the line gutter. The toolbar also accepts a line range
 from the keyboard. Each saved note captures the accepted comparison, patch and

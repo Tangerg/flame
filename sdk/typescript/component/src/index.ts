@@ -88,6 +88,7 @@ export interface CapturedWorkspaceFiles {
   // Return true once the source takes focus, including while its file row loads.
   open(path: string, origin: HTMLElement, restoreFocus?: () => boolean): void;
   readonly reveal?: (path: string) => Promise<void>;
+  readonly openTerminal?: () => Promise<void>;
 }
 
 export interface CapturedFile {

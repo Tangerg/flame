@@ -349,6 +349,9 @@ changes. Use `hasNextPage` for continuation. File selection opens the workbench'
 raw reader, and native reveal is available when the host owns a local filesystem
 connection. The workbench retains file navigation and expanded directories for
 the current Session.
+`workspaceFiles.openTerminal()` is available on the native host for the
+connected local Runtime. It opens the captured working directory and accepts
+no path or command from the component.
 
 Client, workspace and Session components can receive optional `context.composer`,
 a frozen `CapturedComposer` bound to the Composer draft that was current when the
