@@ -250,7 +250,14 @@ export function useDeliverables(context: ComponentContext) {
     operations,
     signal,
     scoped,
+    documentTitle: (id) => {
+      const document = values[METHODS.read]?.value?.document;
+      return document?.id === id
+        ? document.title
+        : list?.value?.entries.find((entry) => entry.id === id)?.title;
+    },
     settle,
+    canceled: (method) => tell({ kind: "canceled", method }),
     fail,
   });
   const assets = useAssetSave(context, operations, signal, tell);

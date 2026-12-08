@@ -68,6 +68,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
     scrollTop: number;
   }>(null);
   const readerEntry = useRef<HTMLElement>(null);
+  const feedback = useRef<HTMLElement>(null);
   const selection = state.selection;
   const archiveOpen = state.archiveOpen;
   const readingId = selection?.id;
@@ -185,13 +186,18 @@ function Workspace({ context, locale }: PluginComponentProps) {
         </Toolbar>
       }
     >
-      <Notices state={state} onOpen={openForReading} t={t} />
+      <Notices
+        state={state}
+        feedback={feedback}
+        onOpen={openForReading}
+        t={t}
+      />
       {state.link?.status === "failed" && (
         <Callout kind="warning">
           {t("link.unavailable")} {state.link.message}
         </Callout>
       )}
-      <PendingCommands state={state} t={t} />
+      <PendingCommands state={state} feedback={feedback} t={t} />
       <div
         hidden={!archiveOpen}
         style={archiveOpen ? { display: "contents" } : undefined}

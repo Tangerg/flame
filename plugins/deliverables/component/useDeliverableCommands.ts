@@ -71,13 +71,17 @@ export function useDeliverableCommands({
   operations,
   signal,
   scoped,
+  documentTitle,
   settle,
+  canceled,
   fail,
 }: {
   operations: DeliverableOperations;
   signal: AbortSignal;
   scoped: { project?: string };
+  documentTitle(id: string): string | undefined;
   settle(method: CommandMethod, result: unknown, followUp?: () => void): void;
+  canceled(method: CommandMethod): void;
   fail(error: unknown): void;
 }) {
   const version = useSyncExternalStore(
@@ -88,10 +92,13 @@ export function useDeliverableCommands({
     () => (signal.aborted ? [] : operations.commands(...commandMethods)),
     [operations, signal, version],
   );
-  const authored = useRef(new Set<string>());
-  const [errors, setErrors] = useState<ReadonlyMap<string, string>>(
-    () => new Map(),
-  );
+  const authored = useRef(new Map<string, string | undefined>());
+  const [errors, setErrors] = useState<
+    ReadonlyMap<
+      string,
+      { action: "submit" | "recover" | "retire"; text: string }
+    >
+  >(() => new Map());
   useEffect(() => {
     const keys = new Set(originals.map((command) => command.idempotencyKey));
     setErrors((previous) => {
@@ -106,23 +113,35 @@ export function useDeliverableCommands({
       .find((command) => command.idempotencyKey === id);
   }
 
-  function reportFailure(id: string, method: CommandMethod, error: unknown) {
-    if (originalCommand(id, method)?.state === "recoverable")
-      setErrors((previous) => new Map(previous).set(id, failureText(error)));
-    else fail(error);
+  function reportFailure(
+    id: string,
+    method: CommandMethod,
+    error: unknown,
+    action: "submit" | "recover" | "retire",
+  ) {
+    if (originalCommand(id, method)?.state === "recoverable") {
+      const cause = error instanceof Error ? error.cause : undefined;
+      setErrors((previous) =>
+        new Map(previous).set(id, {
+          action,
+          text: failureText(cause ?? error),
+        }),
+      );
+    } else fail(error);
   }
 
   async function observe<T>(
     id: string,
     method: CommandMethod,
     attempt: () => Promise<T>,
+    action: "submit" | "recover",
     onConfirmed?: (result: T) => void,
   ): Promise<T | undefined> {
     let result: T;
     try {
       result = await attempt();
     } catch (error) {
-      if (!signal.aborted) reportFailure(id, method, error);
+      if (!signal.aborted) reportFailure(id, method, error, action);
       return;
     }
     if (signal.aborted) return;
@@ -160,12 +179,19 @@ export function useDeliverableCommands({
         },
         signal,
       );
-      authored.current.add(id);
+      const title =
+        "title" in input
+          ? input.title
+          : "id" in input
+            ? documentTitle(input.id)
+            : undefined;
+      authored.current.set(id, title);
       try {
         return await observe(
           id,
           method,
           () => result,
+          "submit",
           (value) => {
             stop();
             authored.current.delete(id);
@@ -195,6 +221,7 @@ export function useDeliverableCommands({
         id,
         method,
         () => original.recover(signal),
+        "recover",
         authored.current.has(id) ? undefined : (value) => settle(method, value),
       );
     } catch (error) {
@@ -207,9 +234,12 @@ export function useDeliverableCommands({
     try {
       const original = originalCommand(id, method);
       if (original?.state !== "recoverable") return;
-      await original.retire(signal).catch((error: unknown) => {
-        if (!signal.aborted) reportFailure(id, method, error);
-      });
+      try {
+        await original.retire(signal);
+        if (!signal.aborted) canceled(method);
+      } catch (error) {
+        if (!signal.aborted) reportFailure(id, method, error, "retire");
+      }
     } catch (error) {
       if (!signal.aborted) fail(error);
     }
@@ -220,6 +250,7 @@ export function useDeliverableCommands({
       id,
       method,
       state,
+      title: authored.current.get(id),
       error: state === "recoverable" ? errors.get(id) : undefined,
     })),
     blocked: originals.length > 0,

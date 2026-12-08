@@ -27,8 +27,8 @@ export const de = {
   resync: "Neu synchronisiert",
   coverageGap:
     "Beobachtungslücke. Alle erforderlichen Dateien wurden erneut geprüft.",
-  pending: "Wartet auf Laufannahme",
-  admitted: "Lauf angenommen",
+  pending: "Warte auf Bestätigung des Aufgabenstarts",
+  admitted: "Aufgabe angenommen",
   running: "Läuft",
   waiting: "Wartet auf Eingabe",
   finished: "Beendet",

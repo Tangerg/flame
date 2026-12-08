@@ -1,14 +1,18 @@
+import { type RefObject } from "react";
 import { type Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
+  CodeBlock,
+  Disclosure,
+  handoffFocus,
   Metadata,
+  RecordBody,
   PanelSection,
   RecordGroup,
   Toolbar,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
-import { Source } from "./provenance";
 import { type OpenForReading } from "./archive";
 import type { CommandMethod } from "./types";
 import type { DeliverablesState } from "./useDeliverables";
@@ -42,64 +46,130 @@ const commandLabel = (method: CommandMethod, t: Translate) =>
 
 export function PendingCommands({
   state,
+  feedback,
   t,
 }: {
   state: Pick<DeliverablesState, "commands" | "recover" | "retire">;
+  feedback: RefObject<HTMLElement | null>;
   t: Translate;
 }) {
   if (!state.commands.length) return null;
+  const hasUnconfirmed = state.commands.some(
+    ({ state }) => state === "recoverable",
+  );
   return (
-    <PanelSection title={t("command.title")} description={t("command.help")}>
-      {state.commands.map((command) => (
-        <RecordGroup key={command.id}>
-          <Metadata role="status">
-            {commandLabel(command.method, t)} ·{" "}
-            {t(
-              command.state === "active"
-                ? "command.running"
-                : "command.unknown",
+    <PanelSection
+      title={t(hasUnconfirmed ? "command.title" : "command.actions")}
+      description={hasUnconfirmed ? t("command.help") : undefined}
+    >
+      {state.commands.map((command) => {
+        const action = commandLabel(command.method, t);
+        return (
+          <RecordGroup key={command.id} aria-label={action}>
+            <RecordBody>
+              {action}
+              {command.title && (
+                <>
+                  {" "}
+                  · <bdi>{command.title}</bdi>
+                </>
+              )}
+            </RecordBody>
+            <Metadata role="status">
+              {t(
+                command.state === "active"
+                  ? "command.running"
+                  : command.error?.action === "retire"
+                    ? "command.notCanceled"
+                    : command.error?.action === "recover"
+                      ? "command.recoveryFailed"
+                      : "command.unknown",
+              )}
+            </Metadata>
+            {command.state === "recoverable" && (
+              <>
+                <Toolbar label={t("command.actions")}>
+                  <Button
+                    onClick={(event) => {
+                      handoffFocus(event.currentTarget, feedback.current);
+                      void state.recover(command.id, command.method);
+                    }}
+                    variant="secondary"
+                    size="sm"
+                  >
+                    {t("command.recover")}
+                  </Button>
+                  <Button
+                    onClick={(event) => {
+                      handoffFocus(event.currentTarget, feedback.current);
+                      void state.retire(command.id, command.method);
+                    }}
+                    variant="ghost"
+                    size="sm"
+                  >
+                    {t("command.retire")}
+                  </Button>
+                </Toolbar>
+                <Disclosure>
+                  <Disclosure.Heading>
+                    <Disclosure.Trigger>
+                      {t("command.details")}
+                      <Disclosure.Indicator />
+                    </Disclosure.Trigger>
+                  </Disclosure.Heading>
+                  <Disclosure.Content>
+                    <Disclosure.Body>
+                      <CodeBlock
+                        label={t("command.details")}
+                        labels={{
+                          copy: t("command.copyDetails"),
+                          wrap: t("command.wrapDetails"),
+                          unwrap: t("command.unwrapDetails"),
+                        }}
+                      >
+                        {JSON.stringify(
+                          {
+                            idempotencyKey: command.id,
+                            method: command.method,
+                            error: command.error?.text,
+                          },
+                          null,
+                          2,
+                        )}
+                      </CodeBlock>
+                    </Disclosure.Body>
+                  </Disclosure.Content>
+                </Disclosure>
+              </>
             )}
-          </Metadata>
-          {command.state === "recoverable" && command.error && (
-            <Callout kind="warning">{command.error}</Callout>
-          )}
-          <Toolbar label={t("command.actions")}>
-            <Button
-              disabled={command.state !== "recoverable"}
-              onClick={() => void state.recover(command.id, command.method)}
-              variant="ghost"
-            >
-              {t("command.recover")}
-            </Button>
-            <Button
-              disabled={command.state !== "recoverable"}
-              onClick={() => void state.retire(command.id, command.method)}
-              variant="ghost"
-            >
-              {t("command.retire")}
-            </Button>
-          </Toolbar>
-          <Source label={t("command.identity")} value={command.id} />
-        </RecordGroup>
-      ))}
+          </RecordGroup>
+        );
+      })}
     </PanelSection>
   );
 }
 
 export function Notices({
   state,
+  feedback,
   onOpen,
   t,
 }: {
   state: DeliverablesState;
+  feedback: RefObject<HTMLElement | null>;
   onOpen: OpenForReading;
   t: Translate;
 }) {
   const notice = state.notice;
   return (
-    <RecordGroup aria-live="polite">
+    <RecordGroup ref={feedback} tabIndex={-1} aria-live="polite">
       {notice?.kind === "error" && (
         <Callout kind="warning">{notice.text}</Callout>
+      )}
+      {notice?.kind === "canceled" && (
+        <Metadata>
+          {t("command.canceled", { action: commandLabel(notice.method, t) })}
+        </Metadata>
       )}
       {notice?.kind === "save" && (
         <Metadata>

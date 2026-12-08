@@ -27,8 +27,8 @@ export const es = {
   resync: "Resincronización",
   coverageGap:
     "Hubo una interrupción. Se revisaron todos los archivos requeridos.",
-  pending: "En espera de aceptación",
-  admitted: "Ejecución aceptada",
+  pending: "Esperando confirmación del inicio de la tarea",
+  admitted: "Tarea recibida",
   running: "En ejecución",
   waiting: "En espera de una respuesta",
   finished: "Finalizada",

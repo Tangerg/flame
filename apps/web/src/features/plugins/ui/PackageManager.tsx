@@ -333,6 +333,7 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   };
   return (
     <>
+      {operations && <PendingCommands operations={operations} installations={catalog.data} />}
       <PanelSection
         title={
           <span id={catalogTitleId} ref={catalogTitle} tabIndex={-1}>
@@ -442,7 +443,6 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
           </DataView>
         </PinnedList>
       </PanelSection>
-      {operations && <PendingCommands operations={operations} />}
       <Disclosure>
         <Disclosure.Heading>
           <Disclosure.Trigger>

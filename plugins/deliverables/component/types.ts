@@ -37,6 +37,7 @@ export type Notice =
       asset?: Asset;
       revision?: Revision;
     }
+  | { kind: "canceled"; method: CommandMethod }
   | { kind: "error"; text: string }
   | {
       kind: "save";

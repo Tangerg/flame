@@ -27,8 +27,8 @@ export const fr = {
   resync: "Resynchronisation",
   coverageGap:
     "Le suivi a été interrompu. Tous les fichiers requis ont été revérifiés.",
-  pending: "En attente d’admission",
-  admitted: "Exécution acceptée",
+  pending: "En attente de confirmation du démarrage de la tâche",
+  admitted: "Tâche reçue",
   running: "En cours",
   waiting: "En attente de saisie",
   finished: "Terminée",

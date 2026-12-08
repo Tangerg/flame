@@ -10,12 +10,20 @@ type PendingRead<Command> =
   | { readonly type: "ready"; readonly commands: readonly Command[] }
   | { readonly type: "failed"; readonly error: unknown };
 
-export type PluginCommandOutcome =
-  | { readonly type: "confirmed"; readonly key: string; readonly output: string }
-  | { readonly type: "retired"; readonly key: string }
-  | { readonly type: "refused" | "unknown"; readonly key: string; readonly error: unknown };
+type ObservedCommand = {
+  readonly key: string;
+  readonly action: "recover" | "retire";
+  readonly binding: PluginCommandRecovery["binding"];
+};
 
-type Observation = { readonly type: "checking"; readonly key: string } | PluginCommandOutcome;
+export type PluginCommandOutcome = ObservedCommand &
+  (
+    | { readonly type: "confirmed"; readonly output: string }
+    | { readonly type: "retired" }
+    | { readonly type: "refused" | "unknown"; readonly error: unknown }
+  );
+
+type Observation = (ObservedCommand & { readonly type: "checking" }) | PluginCommandOutcome;
 type PendingCommand = Pick<PluginCommandRecovery, "idempotencyKey" | "binding">;
 type PendingSnapshot = Readonly<{
   read: PendingRead<PendingCommand>;
@@ -28,10 +36,7 @@ export class PendingPluginCommands {
 
   constructor(
     private readonly signal: AbortSignal,
-    private readonly journal: Pick<
-      Methods["plugins"],
-      "commands" | "subscribeCommands"
-    >,
+    private readonly journal: Pick<Methods["plugins"], "commands" | "subscribeCommands">,
     private readonly track: <P extends Promise<unknown>>(
       operation: (signal: AbortSignal) => P,
     ) => P,
@@ -65,20 +70,21 @@ export class PendingPluginCommands {
       this.#publish(read, this.#snapshot?.observation);
       return;
     }
-    this.#publish(read, { type: "checking", key });
+    const command = { key, action, binding: original.binding };
+    this.#publish(read, { type: "checking", ...command });
     let outcome: PluginCommandOutcome;
     try {
       if (action === "retire") {
         await this.track((signal) => original.retire(signal));
-        outcome = { type: "retired", key };
+        outcome = { type: "retired", ...command };
       } else {
         const output = await this.track((signal) => original.recover(stringifyJSON, signal));
-        outcome = { type: "confirmed", key, output };
+        outcome = { type: "confirmed", ...command, output };
       }
     } catch (error) {
       outcome = isErrorType(error, "plugin_command_retired")
-        ? { type: "retired", key }
-        : { type: error instanceof OperationFailure ? "refused" : "unknown", key, error };
+        ? { type: "retired", ...command }
+        : { type: error instanceof OperationFailure ? "refused" : "unknown", ...command, error };
     }
     if (!this.signal.aborted) this.#publish(this.#read(), outcome);
   }
