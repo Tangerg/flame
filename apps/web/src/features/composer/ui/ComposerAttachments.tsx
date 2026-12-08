@@ -113,7 +113,7 @@ export function ComposerAttachments({
           : "composer.image.ready",
       { name: nameOf(image) },
     );
-  const chip = (part: ComposerAttachment) => {
+  const renderAttachment = (part: ComposerAttachment) => {
     const remove = () => {
       onRemove(part.id);
       composerInput.current?.focus();
@@ -132,20 +132,39 @@ export function ComposerAttachments({
             onRestore={(text) => onMoveTextToEditor(part.id, text)}
           />
         );
-      case "image":
+      case "image": {
         if (part.status === "ready")
           return <ImageThumb image={part} name={nameOf(part)} onRemove={remove} />;
+        const status = imageStatus(part);
+        const removeLabel = t("composer.removeImage", { name: nameOf(part) });
+        if (part.status === "failed") {
+          return (
+            <>
+              <span {...stylex.props(composerStyles.attachmentFailureText)}>{status}</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className={stylex.props(composerStyles.attachmentFailureAction).className}
+                aria-label={removeLabel}
+                onClick={remove}
+              >
+                {t("common.remove")}
+              </Button>
+            </>
+          );
+        }
         return (
           <Chip
             icon="file-text"
             kind="attached"
-            title={imageStatus(part)}
+            title={status}
             onClose={remove}
-            closeLabel={t("composer.removeImage", { name: nameOf(part) })}
+            closeLabel={removeLabel}
           >
-            {imageStatus(part)}
+            {status}
           </Chip>
         );
+      }
     }
   };
   return (
@@ -154,7 +173,7 @@ export function ComposerAttachments({
         {parts
           .filter((part) => part.kind === "image")
           .map(imageStatus)
-          .join(". ")}
+          .join(" ")}
       </span>
       {parts.length > 0 && (
         <div data-slot="composer-attachments" {...stylex.props(composerStyles.tray)}>
@@ -163,9 +182,14 @@ export function ComposerAttachments({
               <motion.div
                 key={part.id}
                 {...chipPresence}
-                {...stylex.props(composerStyles.attachment)}
+                {...stylex.props(
+                  composerStyles.attachment,
+                  part.kind === "image" &&
+                    part.status === "failed" &&
+                    composerStyles.attachmentFailure,
+                )}
               >
-                {chip(part)}
+                {renderAttachment(part)}
               </motion.div>
             ))}
           </AnimatePresence>
