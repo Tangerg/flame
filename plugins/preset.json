@@ -50,7 +50,8 @@
     "turn-navigation": true,
     "usage": true,
     "usagereports": true,
-    "web": true
+    "web": true,
+    "workspace-console": false
   },
   "providers": [
     { "package": "flame.goals", "contribution": "goal-workflow" },

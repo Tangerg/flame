@@ -1,0 +1,154 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sync"
+	"time"
+
+	"github.com/go-rod/rod/lib/cdp"
+	"github.com/go-rod/rod/lib/proto"
+)
+
+type chromePipe struct {
+	reader *bufio.Reader
+	writer *os.File
+	mu     sync.Mutex
+}
+
+func (p *chromePipe) Send(data []byte) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err := p.writer.SetWriteDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		return err
+	}
+	_, err := p.writer.Write(append(data, 0))
+	return err
+}
+
+func (p *chromePipe) Read() ([]byte, error) {
+	var data []byte
+	for {
+		part, err := p.reader.ReadSlice(0)
+		if len(data)+len(part) > 8<<20 {
+			return nil, errors.New("browser protocol response exceeds the frame limit")
+		}
+		data = append(data, part...)
+		if err == nil {
+			return data[:len(data)-1], nil
+		}
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return nil, err
+		}
+	}
+}
+
+type chromium struct {
+	cmd           *exec.Cmd
+	exited        chan struct{}
+	reader, input *os.File
+	directory     string
+	client        *cdp.Client
+}
+
+func chromeExecutable(configured string) (string, error) {
+	if configured != "" {
+		if !filepath.IsAbs(configured) {
+			return "", errors.New("configure Chrome with an absolute executable path")
+		}
+		return configured, nil
+	}
+	if runtime.GOOS == "darwin" {
+		const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+		if _, err := os.Stat(chrome); err == nil {
+			return chrome, nil
+		}
+	}
+	for _, name := range []string{"google-chrome", "chromium", "chromium-browser"} {
+		if path, err := exec.LookPath(name); err == nil {
+			return path, nil
+		}
+	}
+	return "", errors.New("install Chrome or configure its executable in the Workspace Console plugin")
+}
+
+func startChromium(ctx context.Context, data, configured string) (_ *chromium, err error) {
+	executable, err := chromeExecutable(configured)
+	if err != nil {
+		return nil, err
+	}
+	directory, err := os.MkdirTemp(data, "browser-")
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, os.RemoveAll(directory))
+		}
+	}()
+	commands, input, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	defer commands.Close()
+	reader, replies, err := os.Pipe()
+	if err != nil {
+		return nil, errors.Join(err, input.Close())
+	}
+	defer replies.Close()
+
+	// Chrome's control channel is inherited by the child. Websites and other
+	// processes cannot connect to a listening DevTools port.
+	cmd := exec.CommandContext(ctx, executable,
+		"--headless", "--remote-debugging-pipe", "--user-data-dir="+directory,
+		"--no-first-run", "--no-default-browser-check", "--disable-background-networking",
+		"--disable-extensions", "--disable-sync", "--no-startup-window",
+	)
+	cmd.Env = childEnvironment()
+	cmd.ExtraFiles = []*os.File{commands, replies}
+	if err := cmd.Start(); err != nil {
+		return nil, errors.Join(fmt.Errorf("start Chrome: %w", err), reader.Close(), input.Close())
+	}
+	client := cdp.New().Start(&chromePipe{reader: bufio.NewReader(reader), writer: input})
+	process := &chromium{cmd: cmd, reader: reader, input: input, directory: directory, client: client, exited: make(chan struct{})}
+	go func() {
+		for range client.Event() {
+		}
+	}()
+	go func() {
+		_ = cmd.Wait()
+		close(process.exited)
+	}()
+	return process, nil
+}
+
+type debugger struct {
+	*cdp.Client
+	ctx     context.Context
+	session proto.TargetSessionID
+}
+
+func (d debugger) GetSessionID() proto.TargetSessionID { return d.session }
+func (d debugger) GetContext() context.Context         { return d.ctx }
+
+func (p *chromium) close() error {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	_ = (proto.BrowserClose{}).Call(debugger{Client: p.client, ctx: ctx})
+	var err error
+	select {
+	case <-p.exited:
+	case <-ctx.Done():
+		if kill := p.cmd.Process.Kill(); !errors.Is(kill, os.ErrProcessDone) {
+			err = kill
+		}
+		<-p.exited
+	}
+	return errors.Join(err, p.input.Close(), p.reader.Close(), os.RemoveAll(p.directory))
+}

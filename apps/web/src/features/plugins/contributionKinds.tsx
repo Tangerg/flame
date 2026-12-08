@@ -62,6 +62,8 @@ const materialDockPlacement = new Map<string, DockPlacement>([
 const installedWorkspaceViews = new Map<string, Pick<WorkspaceViewSpec, "dock" | "fileBrowser">>([
   [tupleKey("flame.file-browser", "files"), { dock: fileReader, fileBrowser: true }],
   [tupleKey("flame.task-worktrees", "tasks"), { dock: fileReader }],
+  [tupleKey("flame.workspace-console", "terminal"), { dock: fileReader }],
+  [tupleKey("flame.workspace-console", "browser"), { dock: fileReader }],
   [tupleKey("flame.trajectory", "trajectory"), { dock: { defaultPlacement: "dock", group: "activity" } }],
 ]);
 

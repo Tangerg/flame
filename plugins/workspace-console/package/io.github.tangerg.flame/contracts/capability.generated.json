@@ -1,0 +1,100 @@
+{
+  "composition": "collection",
+  "methods": [
+    {
+      "description": "Prepare a one-time local channel for a human-operated workspace surface.",
+      "input": {
+        "$defs": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd29ya3NwYWNlLWNvbnNvbGUvaW50ZXJuYWwvY29udHJhY3Q.Q2hhbm5lbFJlcXVlc3Q": {
+            "additionalProperties": false,
+            "properties": {
+              "directory": {
+                "type": "string"
+              },
+              "origin": {
+                "type": "string"
+              },
+              "project": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "surface": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sessionId",
+              "directory",
+              "project",
+              "surface",
+              "origin"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "surface": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId",
+          "directory",
+          "project",
+          "surface",
+          "origin"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "name": "flame.workspace-console/channel.v1",
+      "output": {
+        "$defs": {
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd29ya3NwYWNlLWNvbnNvbGUvaW50ZXJuYWwvY29udHJhY3Q.Q2hhbm5lbEFkZHJlc3M": {
+            "additionalProperties": false,
+            "properties": {
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "target": "installation"
+    }
+  ],
+  "protocol": "io.github.tangerg.flame/plugin/1",
+  "reference": "flame.workspace-console.v1",
+  "scope": "installation"
+}

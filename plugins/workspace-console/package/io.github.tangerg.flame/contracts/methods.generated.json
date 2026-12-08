@@ -1,0 +1,10 @@
+[
+  {
+    "name": "flame.workspace-console/channel.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Prepare a one-time local channel for a human-operated workspace surface.",
+    "input": "schema.json#/$defs/ChannelV1Input",
+    "output": "schema.json#/$defs/ChannelV1Output"
+  }
+]

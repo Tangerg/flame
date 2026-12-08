@@ -1,0 +1,31 @@
+package main
+
+type packet struct {
+	Type      string  `json:"type"`
+	Data      string  `json:"data"`
+	Key       string  `json:"key"`
+	URL       string  `json:"url"`
+	Width     int     `json:"width"`
+	Height    int     `json:"height"`
+	X         float64 `json:"x"`
+	Y         float64 `json:"y"`
+	DX        float64 `json:"dx"`
+	DY        float64 `json:"dy"`
+	Modifiers int     `json:"modifiers"`
+	Enabled   bool    `json:"enabled"`
+}
+
+type event struct {
+	Type      string `json:"type"`
+	Data      []byte `json:"data,omitempty"`
+	Message   string `json:"message,omitempty"`
+	Reference string `json:"reference,omitempty"`
+	URL       string `json:"url,omitempty"`
+	Title     string `json:"title,omitempty"`
+	Width     int    `json:"width,omitempty"`
+	Height    int    `json:"height,omitempty"`
+	Back      bool   `json:"back,omitempty"`
+	Forward   bool   `json:"forward,omitempty"`
+}
+
+func problem(err error) event { return event{Type: "error", Message: err.Error()} }

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ChannelAddress": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "type": "object"
+    },
+    "ChannelRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "directory": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "surface": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "directory",
+        "project",
+        "surface",
+        "origin"
+      ],
+      "type": "object"
+    },
+    "ChannelV1Input": {
+      "$ref": "#/$defs/ChannelRequest"
+    },
+    "ChannelV1Output": {
+      "$ref": "#/$defs/ChannelAddress"
+    }
+  }
+}
