@@ -485,6 +485,10 @@ and installed components. It also owns the browser targets, component export nam
 and module graph filename and version. The generated TypeScript, JSON and Go
 projections are rebuilt together by `make generate`.
 
+The Host compiles the shared UI StyleX declarations and serves their stylesheet.
+The component runtime profile versions the shared JavaScript contract. Compatible
+updates to the shared stylesheet use the current profile.
+
 Components can import `validateWire` from the shared
 `@flame/runtime-client/validation` entry. Their input checks then use the same
 generated protocol rules as the running Host.

@@ -42,7 +42,13 @@ export function stylexPlugin() {
     transformIndexHtml: {
       order: "post",
       handler(html, context) {
-        if (config.command !== "build") return plugin.transformIndexHtml?.(html, context);
+        if (config.command !== "build") {
+          return [
+            // Vite injects imported document CSS after loading the development entry.
+            { tag: "style", children: "@layer theme, base, components;", injectTo: "head-prepend" },
+            ...(plugin.transformIndexHtml?.(html, context) ?? []),
+          ];
+        }
         if (!stylesheet) return;
         const asset = Object.values(context.bundle).find(
           (file) => file.type === "asset" && file.names.includes("stylex.css"),

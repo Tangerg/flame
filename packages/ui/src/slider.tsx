@@ -2,9 +2,7 @@ import { Slider as BaseSlider } from "@base-ui/react/slider";
 import type { ComponentPropsWithRef } from "react";
 import { composeClassName } from "./class-name";
 import { FieldContext } from "./field-text";
-import { sliderVariants } from "./styles/components/slider.styles";
-
-const slots = sliderVariants();
+import { sliderClasses } from "./slider.styles";
 
 const SLIDER_FIELD = { Label: BaseSlider.Label };
 
@@ -20,7 +18,7 @@ function SliderRoot<Value extends number | readonly number[]>({
       <BaseSlider.Root
         data-slot="slider"
         {...props}
-        className={composeClassName(slots.base(), className)}
+        className={composeClassName(sliderClasses.root, className)}
       />
     </FieldContext>
   );
@@ -34,7 +32,7 @@ function SliderOutput({
     <BaseSlider.Value
       data-slot="slider-output"
       {...props}
-      className={composeClassName(slots.output(), className)}
+      className={composeClassName(sliderClasses.output, className)}
     />
   );
 }
@@ -51,9 +49,11 @@ function SliderTrack({
       data-slot="slider-track"
       data-fill-start=""
       {...props}
-      className={composeClassName(slots.track(), className)}
+      className={composeClassName(sliderClasses.track, className)}
     >
-      <BaseSlider.Track style={{ position: "relative", height: "100%", width: "100%" }}>
+      <BaseSlider.Track
+        style={{ position: "relative", height: "100%", width: "100%" }}
+      >
         {children}
       </BaseSlider.Track>
     </BaseSlider.Control>
@@ -68,7 +68,7 @@ function SliderFill({
     <BaseSlider.Indicator
       data-slot="slider-fill"
       {...props}
-      className={composeClassName(slots.fill(), className)}
+      className={composeClassName(sliderClasses.fill, className)}
     />
   );
 }
@@ -81,7 +81,7 @@ function SliderThumb({
     <BaseSlider.Thumb
       data-slot="slider-thumb"
       {...props}
-      className={composeClassName(slots.thumb(), className)}
+      className={composeClassName(sliderClasses.thumb, className)}
     />
   );
 }
@@ -93,4 +93,3 @@ export const Slider = Object.assign(SliderRoot, {
   Fill: SliderFill,
   Thumb: SliderThumb,
 });
-

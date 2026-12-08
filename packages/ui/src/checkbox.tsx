@@ -8,10 +8,7 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
-import {
-  checkboxVariants,
-  type CheckboxVariants,
-} from "./styles/components/checkbox.styles";
+import { checkboxVariants, type CheckboxVariants } from "./checkbox.stylex";
 
 interface CheckboxState {
   slots: ReturnType<typeof checkboxVariants>;
@@ -28,7 +25,11 @@ function useCheckbox(): CheckboxState {
 }
 
 export interface CheckboxProps
-  extends Omit<BaseCheckbox.Root.Props, "className" | "render" | "children" | "style">,
+  extends
+    Omit<
+      BaseCheckbox.Root.Props,
+      "className" | "render" | "children" | "style"
+    >,
     CheckboxVariants {
   children: ReactNode;
   className?: string;
@@ -71,7 +72,7 @@ function CheckboxRoot({
         data-indeterminate={control.indeterminate ? "" : undefined}
         data-disabled={control.disabled ? "" : undefined}
         style={style}
-        className={clsx(slots.base(), className)}
+        className={clsx(slots.base(control.disabled), className)}
       >
         {children}
       </div>
@@ -82,7 +83,10 @@ function CheckboxRoot({
 function CheckboxContent({
   className,
   ...props
-}: Omit<ComponentPropsWithRef<typeof BaseCheckbox.Root>, keyof BaseCheckbox.Root.Props> & {
+}: Omit<
+  ComponentPropsWithRef<typeof BaseCheckbox.Root>,
+  keyof BaseCheckbox.Root.Props
+> & {
   className?: string;
   children?: ReactNode;
 }) {
@@ -97,13 +101,24 @@ function CheckboxContent({
   );
 }
 
-function CheckboxControl({ className, ...props }: ComponentPropsWithRef<"span">) {
-  const { slots } = useCheckbox();
+function CheckboxControl({
+  className,
+  ...props
+}: ComponentPropsWithRef<"span">) {
+  const { slots, isSelected, control } = useCheckbox();
   return (
     <span
       data-slot="checkbox-control"
       {...props}
-      className={clsx(slots.control(), className)}
+      className={clsx(
+        slots.control(
+          isSelected,
+          control.indeterminate,
+          control["aria-invalid"] === true ||
+            control["aria-invalid"] === "true",
+        ),
+        className,
+      )}
     />
   );
 }
@@ -115,7 +130,7 @@ function CheckboxIndicator({
 }: Omit<ComponentPropsWithRef<"span">, "children"> & {
   children?: ReactNode | ((state: { isSelected: boolean }) => ReactNode);
 }) {
-  const { slots, isSelected } = useCheckbox();
+  const { slots, isSelected, control } = useCheckbox();
   return (
     <span
       aria-hidden="true"
@@ -132,6 +147,7 @@ function CheckboxIndicator({
           <svg
             aria-hidden="true"
             data-slot="checkbox-default-indicator--checkmark"
+            className={slots.checkmark(isSelected && !control.indeterminate)}
             fill="none"
             role="presentation"
             stroke="currentColor"
@@ -147,6 +163,7 @@ function CheckboxIndicator({
           <svg
             aria-hidden="true"
             data-slot="checkbox-default-indicator--indeterminate"
+            className={slots.indeterminateMark(control.indeterminate)}
             fill="none"
             role="presentation"
             stroke="currentColor"

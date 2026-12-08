@@ -19,8 +19,8 @@ captured link:
 - `/lab/?panel=business&story=business-agent-scenarios&variant=waiting&mode=inspect`
 - `/lab/fixture.html?fixture=workspace&state=dock-review`
 
-The Lab uses normal package exports. After editing icons or shared UI, rebuild
-the affected package and reload. After editing an installed component,
+The Lab compiles shared UI and local StyleX from source. Rebuild icons after
+editing them. After editing an installed component,
 regenerate its published ESM through the [plugin build](../../../plugins/README.md#shared-page-resources).
 If Vite keeps an old linked icons bundle, start the Lab with
 `npm run lab --workspace @flame/web -- --force`.

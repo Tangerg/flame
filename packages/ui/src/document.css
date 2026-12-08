@@ -4,18 +4,100 @@
 }
 
 @layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    box-sizing: border-box;
+    border: 0 solid var(--border, currentColor);
+  }
+
   html {
     color: var(--foreground);
     background-color: var(--color-canvas);
     font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    tab-size: 4;
+    -webkit-tap-highlight-color: transparent;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
+    margin: 0;
     font-size: var(--fs-ui-md);
     font-weight: var(--fw-regular);
     line-height: var(--leading-body);
+  }
+
+  :where(h1, h2, h3, h4, h5, h6, p, pre, blockquote, figure, dl, dd) {
+    margin: 0;
+  }
+
+  :where(h1, h2, h3, h4, h5, h6) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  :where(ul, ol, menu) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  :where(a) {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  :where(code, kbd, samp, pre) {
+    font-family: var(--font-mono);
+    font-size: 1em;
+  }
+
+  :where(img, svg, video, canvas, iframe) {
+    display: block;
+    vertical-align: middle;
+  }
+
+  :where(img, video) {
+    max-width: 100%;
+    height: auto;
+  }
+
+  :where(table) {
+    border-collapse: collapse;
+    text-indent: 0;
+  }
+
+  :where(button, input, select, textarea) {
+    margin: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    background-color: transparent;
+    border-radius: 0;
+  }
+
+  :where(textarea) {
+    resize: vertical;
+  }
+
+  ::placeholder {
+    opacity: 1;
+  }
+
+  :where([hidden]:not([hidden="until-found"])) {
+    display: none !important;
+  }
+
+  :root {
+    view-transition-name: none;
+  }
+
+  ::view-transition {
+    pointer-events: none;
   }
 
   [data-control="button"] {
@@ -36,71 +118,7 @@
     border-width: 0;
   }
 }
-/* Translated labels can outgrow a narrow container, which HeroUI's single-line, fixed-height
-   button would overflow. Its heights become minimums so an over-long label wraps and the button
-   grows; a label that fits renders exactly as HeroUI's. */
-@layer components {
-  .button:not(.button--icon-only) {
-    max-width: 100%;
-    height: auto;
-    min-height: calc(var(--spacing) * 10);
-    /* Stays under every size's minimum on one line, so only a wrapped label grows. */
-    padding-block: calc(var(--spacing) * 1.5);
-    white-space: normal;
-    /* Unlike anywhere, a squeezed button keeps whole words in its minimum width. */
-    overflow-wrap: break-word;
-    @media (width >= 48rem) {
-      min-height: calc(var(--spacing) * 9);
-    }
-  }
-  .button--sm:not(.button--icon-only) {
-    min-height: calc(var(--spacing) * 9);
-    @media (width >= 48rem) {
-      min-height: calc(var(--spacing) * 8);
-    }
-  }
-  .button--lg:not(.button--icon-only) {
-    min-height: calc(var(--spacing) * 11);
-    @media (width >= 48rem) {
-      min-height: calc(var(--spacing) * 10);
-    }
-  }
-}
-
-/* Alerts carry recorded identifiers and translated actions. The row wraps so an action that no
-   longer fits moves below the message instead of squeezing it, and an unbroken identifier wraps
-   inside the message instead of pushing past the alert. */
-@layer components {
-  .alert {
-    flex-wrap: wrap;
-  }
-  .alert__content {
-    flex: 1 1 0;
-    /* HeroUI's full height would resolve against the wrapped alert and push the action out. */
-    height: auto;
-    min-width: min(12rem, 100%);
-    overflow-wrap: anywhere;
-  }
-  .alert > .button {
-    flex-shrink: 0;
-  }
-}
-
-/* Dialog bodies stack a description, fields and feedback; HeroUI leaves that rhythm to every
-   caller. A grid keeps a single paragraph exactly as HeroUI renders it, and its rows never
-   shrink inside a scrolling body the way flex items would. */
-@layer components {
-  .modal__body,
-  .alert-dialog__body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-    gap: var(--layout-field-gap);
-  }
-}
-
-/* HeroUI parts draw their own ring and clear the outline from the components layer, so the
-   document-wide outline only reaches elements no component styles. */
+/* Component focus styles can replace the document's default outline. */
 @layer base {
   :focus-visible:not([data-chrome-focus]):not([contenteditable]),
   [data-chrome-focus][aria-invalid="true"]:focus-visible:not([contenteditable]),
@@ -636,4 +654,16 @@
   grid-row: span 2;
   grid-template-rows: subgrid;
   align-self: stretch;
+}
+
+@property --scroll-shadow-start-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --scroll-shadow-end-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }

@@ -1,11 +1,10 @@
-import { readFile, writeFile, mkdir, readdir, rm } from "node:fs/promises";
+import { writeFile, mkdir, readdir, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import * as babel from "@babel/core";
 import stylexPlugin from "@stylexjs/babel-plugin";
-import postcss from "postcss";
-import tailwind from "@tailwindcss/postcss";
+import { bundleAsync } from "lightningcss";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 async function files(dir) {
@@ -25,10 +24,9 @@ await mkdir(path.join(root, "dist"), { recursive: true });
 const sources = (await files(path.join(root, "src"))).filter(
   (file) => /\.tsx?$/.test(file) && !file.includes("/generated/"),
 );
-const stylesheet = path.join(root, "src/styles.css");
-const { css: documentStyles } = await postcss([
-  tailwind({ base: root, optimize: { minify: false } }),
-]).process(await readFile(stylesheet, "utf8"), { from: stylesheet });
+const { code: documentStyles } = await bundleAsync({
+  filename: path.join(root, "src/styles.css"),
+});
 const rules = [];
 for (const file of sources) {
   const result = await babel.transformFileAsync(file, {

@@ -10,11 +10,12 @@ import { clsx } from "clsx";
 import {
   buttonGroupVariants,
   type ButtonGroupVariants,
-} from "./styles/components/button-group.styles";
-import type { ButtonVariants } from "./styles/components/button.styles";
+} from "./button-group.styles";
+import type { ButtonVariants } from "./button.styles";
 
 interface ButtonGroupContext {
   slots?: ReturnType<typeof buttonGroupVariants>;
+  orientation?: "horizontal" | "vertical";
   size?: ButtonVariants["size"];
   variant?: ButtonVariants["variant"];
   fullWidth?: boolean;
@@ -27,8 +28,8 @@ export const ButtonGroupContext = createContext<ButtonGroupContext>({});
 export const BUTTON_GROUP_CHILD = "__button_group_child";
 
 export interface ButtonGroupProps
-  extends ComponentPropsWithRef<"div">,
-    ButtonGroupVariants {
+  extends ComponentPropsWithRef<"div">, ButtonGroupVariants {
+  orientation?: "horizontal" | "vertical";
   size?: ButtonVariants["size"];
   variant?: ButtonVariants["variant"];
   disabled?: boolean;
@@ -46,7 +47,16 @@ function ButtonGroupRoot({
 }: ButtonGroupProps) {
   const slots = buttonGroupVariants({ fullWidth, orientation });
   return (
-    <ButtonGroupContext value={{ slots, size, variant, fullWidth: fullWidth ?? undefined, disabled }}>
+    <ButtonGroupContext
+      value={{
+        slots,
+        size,
+        variant,
+        orientation,
+        fullWidth: fullWidth ?? undefined,
+        disabled,
+      }}
+    >
       <div
         role="group"
         aria-disabled={disabled || undefined}

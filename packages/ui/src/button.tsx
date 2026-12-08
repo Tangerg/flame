@@ -4,14 +4,16 @@ import { ButtonGroupContext, BUTTON_GROUP_CHILD } from "./button-group";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 import { Spinner } from "./spinner";
 import {
+  buttonClassName,
   buttonVariants,
   type ButtonVariants,
-} from "./styles/components/button.styles";
+} from "./button.styles";
 
 export { buttonVariants, type ButtonVariants };
 
 export interface ButtonProps extends ButtonPrimitiveProps, ButtonVariants {
   [BUTTON_GROUP_CHILD]?: boolean;
+  "data-pressed"?: string | boolean;
 }
 
 export function Button({
@@ -36,12 +38,21 @@ export function Button({
       isPending={isPending}
       disabled={disabled ?? context?.disabled}
       className={composeClassName(
-        buttonVariants({
-          fullWidth: fullWidth ?? context?.fullWidth,
-          isIconOnly,
-          size: size ?? context?.size,
-          variant: variant ?? context?.variant,
-        }),
+        (state) =>
+          buttonClassName(
+            {
+              fullWidth: fullWidth ?? context?.fullWidth,
+              isIconOnly,
+              size: size ?? context?.size,
+              variant: variant ?? context?.variant,
+            },
+            {
+              disabled: state.disabled,
+              pending: isPending,
+              pressed: props["data-pressed"] !== undefined,
+              orientation: context?.orientation,
+            },
+          ),
         className,
       )}
     >

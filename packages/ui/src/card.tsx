@@ -1,13 +1,7 @@
 import { createContext, use, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
-import {
-  cardVariants,
-  type CardVariants,
-} from "./styles/components/card.styles";
-import {
-  surfaceVariants,
-  type SurfaceVariants,
-} from "./styles/components/surface.styles";
+import { cardVariants, type CardVariants } from "./card.styles";
+import { surfaceVariants, type SurfaceVariants } from "./surface.styles";
 import { SurfaceContext } from "./surface-context";
 
 const CardContext = createContext(cardVariants());

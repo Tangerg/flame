@@ -18,10 +18,7 @@ import {
   IconChevronUp,
 } from "./icons";
 import { ScrollShadow } from "./scroll-shadow";
-import {
-  tabsVariants,
-  type TabsVariants,
-} from "./styles/components/tabs.styles";
+import { tabsVariants, type TabsVariants } from "./tabs.styles";
 
 interface TabsState {
   slots: ReturnType<typeof tabsVariants>;
@@ -55,8 +52,8 @@ function TabsRoot({
 }: TabsProps) {
   const indicatorTab = useRef<HTMLElement | null>(null);
   const slots = useMemo(
-    () => tabsVariants({ align, variant }),
-    [align, variant],
+    () => tabsVariants({ align, variant }, orientation === "vertical"),
+    [align, orientation, variant],
   );
   const state = useMemo(
     () => ({ slots, orientation, indicatorTab }),
@@ -93,7 +90,10 @@ function TabsList({
   const container = use(ListContainerContext);
   const scroller = useRef<HTMLDivElement | null>(null);
   const vertical = orientation === "vertical";
-  const listClassName = composeClassName(slots.tabList(), className);
+  const listClassName = composeClassName(
+    slots.tabList(Boolean(container)),
+    className,
+  );
 
   if (!container) {
     return (
@@ -158,6 +158,7 @@ function TabsList({
           </ScrollShadow>
           <button
             aria-label={vertical ? "Scroll tabs up" : "Scroll tabs left"}
+            data-tabs-scroll="prev"
             className={slots.scrollPrev()}
             tabIndex={-1}
             type="button"
@@ -167,6 +168,7 @@ function TabsList({
           </button>
           <button
             aria-label={vertical ? "Scroll tabs down" : "Scroll tabs right"}
+            data-tabs-scroll="next"
             className={slots.scrollNext()}
             tabIndex={-1}
             type="button"
@@ -184,6 +186,7 @@ export type TabProps = BaseTabs.Tab.Props;
 
 function Tab({ className, ...props }: TabProps) {
   const { slots } = useTabs();
+  const container = use(ListContainerContext);
   return (
     <BaseTabs.Tab
       data-slot="tabs-tab"
@@ -196,7 +199,10 @@ function Tab({ className, ...props }: TabProps) {
           </TabSelectedContext>
         </button>
       )}
-      className={composeClassName(slots.tab(), className)}
+      className={composeClassName(
+        (state) => slots.tab(state, Boolean(container)),
+        className,
+      )}
     />
   );
 }
@@ -204,6 +210,7 @@ function Tab({ className, ...props }: TabProps) {
 function TabsIndicator({ className, ...props }: ComponentPropsWithRef<"span">) {
   const { slots, indicatorTab } = useTabs();
   const selected = use(TabSelectedContext);
+  const container = use(ListContainerContext);
   const ref = useRef<HTMLSpanElement>(null);
 
   // Each selected tab mounts its own indicator, so the new one starts from the previous tab's
@@ -235,7 +242,7 @@ function TabsIndicator({ className, ...props }: ComponentPropsWithRef<"span">) {
       aria-hidden="true"
       data-slot="tabs-indicator"
       {...props}
-      className={clsx(slots.tabIndicator(), className)}
+      className={clsx(slots.tabIndicator(Boolean(container)), className)}
     />
   );
 }
@@ -248,7 +255,10 @@ function TabsPanel({ className, ...props }: TabsPanelProps) {
     <BaseTabs.Panel
       data-slot="tabs-panel"
       {...props}
-      className={composeClassName(slots.tabPanel(), className)}
+      className={composeClassName(
+        (state) => slots.tabPanel(state.transitionStatus === "ending"),
+        className,
+      )}
     />
   );
 }

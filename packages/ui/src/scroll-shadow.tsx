@@ -6,14 +6,15 @@ import {
   type RefObject,
 } from "react";
 import {
-  scrollShadowVariants,
+  scrollShadowClassName,
   type ScrollShadowVariants,
-} from "./styles/components/scroll-shadow.styles";
+} from "./scroll-shadow.styles";
 
 export interface ScrollShadowProps
   extends Omit<ComponentPropsWithoutRef<"div">, "size">, ScrollShadowVariants {
   ref: RefObject<HTMLDivElement | null>;
   size?: number;
+  "data-scroll-shadow-mode"?: "auto" | "controlled";
 }
 
 export function ScrollShadow({
@@ -24,6 +25,7 @@ export function ScrollShadow({
   size = 40,
   style,
   variant = "fade",
+  "data-scroll-shadow-mode": mode = "auto",
   ...props
 }: ScrollShadowProps) {
   useScrollEdges(ref, orientation === "vertical");
@@ -31,13 +33,16 @@ export function ScrollShadow({
     <div
       ref={ref}
       data-orientation={orientation}
-      data-scroll-shadow-mode="auto"
+      data-scroll-shadow-mode={mode}
       data-scroll-shadow-size={size}
       data-slot="scroll-shadow"
       style={{ "--scroll-shadow-size": `${size}px`, ...style } as CSSProperties}
       {...props}
       className={clsx(
-        scrollShadowVariants({ hideScrollBar, orientation, variant }).base(),
+        scrollShadowClassName(
+          { hideScrollBar, orientation, variant },
+          mode === "auto",
+        ),
         className,
       )}
     />

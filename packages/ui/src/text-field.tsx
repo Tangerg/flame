@@ -5,19 +5,14 @@ import { composeClassName } from "./class-name";
 import { BASE_FIELD, FieldContext } from "./field-text";
 import { useFieldVariant } from "./surface-context";
 import {
-  inputVariants,
+  fieldControlClassName,
   type InputVariants,
-} from "./styles/components/input.styles";
-import {
-  textAreaVariants,
-  type TextAreaVariants,
-} from "./styles/components/textarea.styles";
-import {
-  textFieldVariants,
-  type TextFieldVariants,
-} from "./styles/components/textfield.styles";
+} from "./field-control.styles";
+import { textFieldVariants, type TextFieldVariants } from "./textfield.styles";
 
 type Variant = InputVariants["variant"];
+
+const REQUIRED_FIELD = { ...BASE_FIELD, required: true };
 
 const VariantContext = createContext<Variant>(undefined);
 
@@ -37,13 +32,19 @@ export function TextField({
 }: TextFieldProps) {
   return (
     <VariantContext value={variant}>
-      <FieldContext value={BASE_FIELD}>
+      <FieldContext value={isRequired ? REQUIRED_FIELD : BASE_FIELD}>
         <BaseField.Root
           data-slot="textfield"
           data-required={isRequired ? "" : undefined}
           {...props}
           className={composeClassName(
-            textFieldVariants({ fullWidth }),
+            (state) =>
+              textFieldVariants(
+                { fullWidth },
+                state.valid === false ||
+                  props.invalid ||
+                  invalidMark(props["aria-invalid"]) !== undefined,
+              ),
             className,
           )}
         />
@@ -63,7 +64,20 @@ export function Input({ className, fullWidth, variant, ...props }: InputProps) {
       data-invalid={invalidMark(props["aria-invalid"])}
       {...props}
       className={composeClassName(
-        inputVariants({ fullWidth, variant: resolvedVariant }),
+        (state) =>
+          fieldControlClassName(
+            { fullWidth, variant: resolvedVariant },
+            {
+              disabled:
+                state.disabled ||
+                props.disabled ||
+                props["aria-disabled"] === true ||
+                props["aria-disabled"] === "true",
+              invalid:
+                state.valid === false ||
+                invalidMark(props["aria-invalid"]) !== undefined,
+            },
+          ),
         className,
       )}
     />
@@ -71,7 +85,7 @@ export function Input({ className, fullWidth, variant, ...props }: InputProps) {
 }
 
 export interface TextAreaProps
-  extends ComponentPropsWithRef<"textarea">, TextAreaVariants {}
+  extends ComponentPropsWithRef<"textarea">, InputVariants {}
 
 export function TextArea({
   className,
@@ -86,11 +100,24 @@ export function TextArea({
       data-slot="textarea"
       data-invalid={invalidMark(props["aria-invalid"])}
       {...(props as ComponentPropsWithRef<typeof BaseField.Control>)}
-      className={textAreaVariants({
-        fullWidth,
-        variant: resolvedVariant,
+      className={composeClassName(
+        (state) =>
+          fieldControlClassName(
+            { fullWidth, variant: resolvedVariant },
+            {
+              disabled:
+                state.disabled ||
+                props.disabled ||
+                props["aria-disabled"] === true ||
+                props["aria-disabled"] === "true",
+              invalid:
+                state.valid === false ||
+                invalidMark(props["aria-invalid"]) !== undefined,
+            },
+            true,
+          ),
         className,
-      })}
+      )}
       render={<textarea />}
     />
   );

@@ -1,32 +1,29 @@
 import { Toggle as BaseToggle } from "@base-ui/react/toggle";
 import { ToggleGroup as BaseToggleGroup } from "@base-ui/react/toggle-group";
-import {
-  createContext,
-  use,
-  useMemo,
-  type ComponentPropsWithRef,
-} from "react";
+import { createContext, use, useMemo, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
 import {
   toggleButtonGroupVariants,
   type ToggleButtonGroupVariants,
-} from "./styles/components/toggle-button-group.styles";
+} from "./toggle-button-group.styles";
 import {
   toggleButtonVariants,
   type ToggleButtonVariants,
-} from "./styles/components/toggle-button.styles";
+} from "./toggle-button.styles";
 
 interface GroupState {
   slots: ReturnType<typeof toggleButtonGroupVariants>;
   size?: ToggleButtonVariants["size"];
+  fullWidth?: boolean;
+  isDetached?: boolean;
+  orientation: "horizontal" | "vertical";
 }
 
 const GroupContext = createContext<GroupState | null>(null);
 
 export interface ToggleButtonProps
-  extends ComponentPropsWithRef<typeof BaseToggle>,
-    ToggleButtonVariants {}
+  extends ComponentPropsWithRef<typeof BaseToggle>, ToggleButtonVariants {}
 
 export function ToggleButton({
   className,
@@ -51,12 +48,17 @@ export function ToggleButton({
         />
       )}
       className={composeClassName(
-        toggleButtonVariants({
-          fullWidth,
-          isIconOnly,
-          size: size ?? group?.size,
-          variant,
-        }),
+        (state) =>
+          toggleButtonVariants(
+            {
+              fullWidth,
+              isIconOnly,
+              size: size ?? group?.size,
+              variant,
+            },
+            state,
+            group,
+          ),
         className,
       )}
     />
@@ -64,7 +66,8 @@ export function ToggleButton({
 }
 
 export interface ToggleButtonGroupProps<Value extends string>
-  extends Omit<BaseToggleGroup.Props<Value>, "orientation">,
+  extends
+    Omit<BaseToggleGroup.Props<Value>, "orientation">,
     ToggleButtonGroupVariants {
   size?: ToggleButtonVariants["size"];
   /** Keeps one button selected, as a segmented choice does. */
@@ -85,7 +88,10 @@ function ToggleButtonGroupRoot<Value extends string>({
     () => toggleButtonGroupVariants({ fullWidth, isDetached, orientation }),
     [fullWidth, isDetached, orientation],
   );
-  const state = useMemo(() => ({ slots, size }), [slots, size]);
+  const state = useMemo(
+    () => ({ slots, size, fullWidth, isDetached, orientation }),
+    [slots, size, fullWidth, isDetached, orientation],
+  );
   return (
     <GroupContext value={state}>
       <BaseToggleGroup

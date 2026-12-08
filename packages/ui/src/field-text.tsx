@@ -8,17 +8,15 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
-import { descriptionVariants } from "./styles/components/description.styles";
-import { fieldErrorVariants } from "./styles/components/field-error.styles";
-import { headerVariants } from "./styles/components/header.styles";
-import {
-  labelVariants,
-  type LabelVariants,
-} from "./styles/components/label.styles";
+import { descriptionVariants } from "./description.styles";
+import { fieldErrorVariants } from "./field-error.styles";
+import { headerVariants } from "./header.styles";
+import { labelVariants, type LabelVariants } from "./label.styles";
 
 interface FieldParts {
   Label: ElementType;
   Description?: ElementType;
+  required?: boolean;
 }
 
 /** Set by field roots so their text parts label and describe the control through Base UI. */
@@ -35,8 +33,7 @@ export const HeaderContext = createContext<
 >(null);
 
 export interface LabelProps
-  extends ComponentPropsWithRef<"label">,
-    LabelVariants {}
+  extends ComponentPropsWithRef<"label">, LabelVariants {}
 
 export function Label({
   className,
@@ -45,8 +42,14 @@ export function Label({
   isRequired,
   ...props
 }: LabelProps) {
-  const FieldLabel = use(FieldContext)?.Label;
-  const classes = labelVariants({ isDisabled, isInvalid, isRequired });
+  const field = use(FieldContext);
+  const FieldLabel = field?.Label;
+  const classes = (state?: Partial<BaseField.Label.State>) =>
+    labelVariants({
+      isDisabled: isDisabled || state?.disabled,
+      isInvalid: isInvalid || state?.valid === false,
+      isRequired: isRequired || field?.required,
+    });
   if (FieldLabel)
     return (
       <FieldLabel
@@ -59,7 +62,7 @@ export function Label({
     <span
       data-slot="label"
       {...(props as ComponentPropsWithRef<"span">)}
-      className={clsx(classes, className)}
+      className={clsx(classes(), className)}
     />
   );
 }

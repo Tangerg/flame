@@ -47,8 +47,8 @@ The whole system reduces to five decisions. Everything below elaborates them.
    One active Session; opened materials remain in the existing Dock tabs or a
    full-pane workspace view.
 
-Constant across all of it: the `@theme` token bridge, plugin-contributed chrome,
-accent _scarcity_, tabular numerals, keyboard-focus discipline, reduced-motion.
+Theme variables, plugin-contributed chrome, restrained accents, tabular numerals,
+keyboard focus and reduced motion apply across the workbench.
 
 ---
 
@@ -61,8 +61,10 @@ Light and dark are **equal first-class themes**; the default follows the OS (`pr
 The desktop workspace follows HeroSpace's continuous window canvas, local
 toolbars and task-specific work surfaces. HeroUI's React source guides the
 shared controls, and the published HeroUI Pro examples guide compositions
-such as the sidebar, conversation, composer and command picker. StyleX,
-Base UI and the existing Flame tokens implement those patterns.
+such as the sidebar, conversation, composer and command picker. Base UI owns
+interaction state. Shared StyleX declarations preserve HeroUI’s visual defaults
+in the components cascade layer, which gives local StyleX customizations
+precedence. Flame’s palette overrides the light and dark theme variables.
 [HeroSpace](https://hero.space/)
 [HeroUI](https://heroui.com/en/docs/react/components)
 [HeroUI Pro](https://heroui.pro/docs/react/components/app-layout)
@@ -872,7 +874,7 @@ multiplies through.
 | `menu-item-radius`      | `--radius` × 2                | Flame-owned menu rows (HeroUI's list-box item)          |
 
 HeroUI's components keep their own radii derived from `--radius`: buttons use
-HeroUI's `rounded-3xl`, and popovers and dialogs HeroUI's panel radius.
+three times `--radius`, and popovers and dialogs HeroUI's panel radius.
 
 Components consume semantic roles. The visual style maps those roles to the
 shape ladder; resizing a field does not choose another radius. Card padding,

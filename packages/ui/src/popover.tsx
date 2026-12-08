@@ -14,7 +14,7 @@ import {
   useHiddenPopupRelease,
   useHiddenRootRetirement,
 } from "./popup-visibility";
-import { popoverVariants } from "./styles/components/popover.styles";
+import { popoverVariants } from "./popover.styles";
 import { SurfaceContext } from "./surface-context";
 
 const slots = popoverVariants();
@@ -110,7 +110,7 @@ function PopoverContent({
           {...props}
           // A hidden owner cannot take focus back from its retired popup.
           finalFocus={visible ? finalFocus : false}
-          className={composeClassName(slots.base(), className)}
+          className={composeClassName(slots.base, className)}
         >
           <FieldContext value={null}>
             <SurfaceContext value>{children}</SurfaceContext>

@@ -19,7 +19,7 @@ import {
   useHiddenPopupRelease,
   useHiddenRootRetirement,
 } from "./popup-visibility";
-import { tooltipVariants } from "./styles/components/tooltip.styles";
+import { tooltipVariants } from "./tooltip.styles";
 
 export type TooltipActions = BaseTooltip.Root.Actions;
 
@@ -120,8 +120,10 @@ function TooltipTrigger({ className, ...props }: TooltipTriggerProps) {
   );
 }
 
-export interface TooltipContentProps
-  extends Omit<ComponentPropsWithRef<typeof BaseTooltip.Popup>, "children"> {
+export interface TooltipContentProps extends Omit<
+  ComponentPropsWithRef<typeof BaseTooltip.Popup>,
+  "children"
+> {
   children: ReactNode;
   placement?: Placement;
   offset?: number;
@@ -150,7 +152,7 @@ function TooltipContent({
           role="tooltip"
           data-slot="tooltip"
           {...props}
-          className={composeClassName(tooltipVariants().base(), className)}
+          className={composeClassName(tooltipVariants().base, className)}
         >
           {children}
         </BaseTooltip.Popup>

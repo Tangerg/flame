@@ -1,12 +1,11 @@
 import { createContext, use, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
-import { badgeVariants, type BadgeVariants } from "./styles/components/badge.styles";
+import { badgeVariants, type BadgeVariants } from "./badge.styles";
 
 const BadgeContext = createContext(badgeVariants());
 
 export interface BadgeProps
-  extends Omit<ComponentPropsWithRef<"span">, "color">,
-    BadgeVariants {}
+  extends Omit<ComponentPropsWithRef<"span">, "color">, BadgeVariants {}
 
 function BadgeRoot({
   children,
@@ -20,7 +19,11 @@ function BadgeRoot({
   const slots = badgeVariants({ color, placement, size, variant });
   return (
     <BadgeContext value={slots}>
-      <span data-slot="badge" {...props} className={clsx(slots.base(), className)}>
+      <span
+        data-slot="badge"
+        {...props}
+        className={clsx(slots.base(), className)}
+      >
         {typeof children === "string" || typeof children === "number" ? (
           <BadgeLabel>{children}</BadgeLabel>
         ) : (
@@ -34,7 +37,11 @@ function BadgeRoot({
 function BadgeLabel({ className, ...props }: ComponentPropsWithRef<"span">) {
   const slots = use(BadgeContext);
   return (
-    <span data-slot="badge-label" {...props} className={clsx(slots.label(), className)} />
+    <span
+      data-slot="badge-label"
+      {...props}
+      className={clsx(slots.label(), className)}
+    />
   );
 }
 

@@ -1,0 +1,122 @@
+import * as stylex from "@stylexjs/stylex";
+import { controlStyles } from "./control.styles";
+const styles = stylex.create({
+  base: {
+    "@layer components": {
+      "--field-fill": "var(--field-background, var(--default))",
+      "--field-hover-fill": "var(--field-hover)",
+      "--field-focus-fill": "var(--field-focus)",
+      "--field-control-shadow": "var(--field-shadow)",
+      "--field-focus-shadow": "0 0 0 2px var(--focus)",
+      "--field-current-fill": {
+        default: "var(--field-fill)",
+        "@media (hover: hover)": {
+          ":hover:not(:focus)": "var(--field-hover-fill)",
+        },
+        ":focus": "var(--field-focus-fill)",
+      },
+      borderRadius: "var(--field-radius)",
+      borderStyle: "solid",
+      borderWidth: "var(--field-border-width, var(--border-width))",
+      borderColor: {
+        default: "var(--field-border)",
+        "@media (hover: hover)": {
+          ":hover:not(:focus)": "var(--field-border-hover)",
+        },
+        ":focus": "var(--field-border-focus)",
+      },
+      backgroundColor: "var(--field-current-fill)",
+      paddingInline: "0.75rem",
+      paddingBlock: "0.5rem",
+      fontSize: {
+        default: "1rem",
+        "@media (min-width: 40rem)": "0.875rem",
+      },
+      lineHeight: {
+        default: 1.5,
+        "@media (min-width: 40rem)": "var(--control-line-height-sm)",
+      },
+      color: {
+        default: "var(--field-foreground, var(--foreground))",
+        "::placeholder": "var(--field-placeholder, var(--muted))",
+      },
+      outline: "none",
+      boxShadow: {
+        default: "var(--field-control-shadow)",
+        ":focus": "var(--field-focus-shadow), var(--field-control-shadow)",
+        ":is(:-webkit-autofill, :autofill)": {
+          default:
+            "0 0 0 1000px var(--field-current-fill) inset, var(--field-control-shadow)",
+          ":focus":
+            "0 0 0 1000px var(--field-current-fill) inset, var(--field-focus-shadow), var(--field-control-shadow)",
+        },
+      },
+      transition: {
+        default:
+          "background-color 150ms ease, border-color 150ms ease, box-shadow 150ms var(--ease-out)",
+        ":is(:-webkit-autofill, :autofill)":
+          "background-color 9999s ease-in-out, border-color 150ms ease",
+      },
+      WebkitTextFillColor: {
+        ":is(:-webkit-autofill, :autofill)":
+          "var(--field-foreground, var(--foreground))",
+      },
+      caretColor: {
+        ":is(:-webkit-autofill, :autofill)":
+          "var(--field-foreground, var(--foreground))",
+      },
+    },
+  },
+  secondary: {
+    "@layer components": {
+      "--field-fill": "var(--default)",
+      "--field-hover-fill": "var(--default-hover)",
+      "--field-focus-fill": "var(--default)",
+      "--field-control-shadow": "0 0 transparent",
+    },
+  },
+  invalid: {
+    "@layer components": {
+      "--field-fill": "var(--field-focus-fill)",
+      "--field-hover-fill": "var(--field-focus-fill)",
+      "--field-focus-shadow": "0 0 0 2px var(--danger)",
+      outline: "1px solid var(--danger)",
+    },
+  },
+  textarea: {
+    "@layer components": {
+      minHeight: 38,
+      resize: "vertical",
+    },
+  },
+  fullWidth: {
+    "@layer components": {
+      width: "100%",
+    },
+  },
+});
+export interface InputVariants {
+  fullWidth?: boolean;
+  variant?: "primary" | "secondary";
+}
+export function fieldControlClassName(
+  { fullWidth, variant }: InputVariants,
+  {
+    disabled,
+    invalid,
+  }: {
+    disabled?: boolean;
+    invalid?: boolean;
+  },
+  isTextArea = false,
+) {
+  return stylex.props(
+    styles.base,
+    variant === "secondary" && styles.secondary,
+    invalid && styles.invalid,
+    disabled && controlStyles.disabled,
+    isTextArea && styles.textarea,
+    fullWidth && styles.fullWidth,
+    controlStyles.reduceTransition,
+  ).className;
+}

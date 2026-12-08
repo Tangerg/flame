@@ -1,6 +1,6 @@
 import { createContext, use, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
-import { kbdVariants, type KbdVariants } from "./styles/components/kbd.styles";
+import { kbdVariants, type KbdVariants } from "./kbd.styles";
 
 const KbdContext = createContext(kbdVariants());
 
@@ -10,7 +10,11 @@ function KbdRoot({ className, variant, ...props }: KbdProps) {
   const slots = kbdVariants({ variant });
   return (
     <KbdContext value={slots}>
-      <kbd data-slot="kbd" {...props} className={clsx(slots.base(), className)} />
+      <kbd
+        data-slot="kbd"
+        {...props}
+        className={clsx(slots.base(), className)}
+      />
     </KbdContext>
   );
 }

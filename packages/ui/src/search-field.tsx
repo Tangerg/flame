@@ -19,7 +19,7 @@ import { useFieldVariant } from "./surface-context";
 import {
   searchFieldVariants,
   type SearchFieldVariants,
-} from "./styles/components/search-field.styles";
+} from "./search-field.styles";
 
 interface SearchState {
   slots: ReturnType<typeof searchFieldVariants>;
@@ -98,7 +98,10 @@ function SearchFieldRoot({
           invalid={invalid}
           disabled={disabled}
           {...props}
-          className={composeClassName(slots.base(), className)}
+          className={composeClassName(
+            (state) => slots.base(state.valid === false),
+            className,
+          )}
         />
       </FieldContext>
     </SearchContext>
@@ -117,7 +120,7 @@ function SearchFieldGroup({
       data-invalid={invalid ? "" : undefined}
       data-disabled={disabled ? "" : undefined}
       {...props}
-      className={clsx(slots.group(), className)}
+      className={clsx(slots.group(invalid, disabled), className)}
     />
   );
 }
@@ -194,7 +197,10 @@ function SearchFieldClearButton({
         search.clear(event.nativeEvent);
         search.input.current?.focus();
       }}
-      className={composeClassName(search.slots.clearButton(), className)}
+      className={composeClassName(
+        search.slots.clearButton(search.value === ""),
+        className,
+      )}
     />
   );
 }

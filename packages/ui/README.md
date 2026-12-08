@@ -3,25 +3,23 @@
 `@flame/ui` is HeroUI v3 rebuilt on Base UI. Component names, compound parts
 (`Modal.Header`, `Dropdown.Item`, `Tabs.Indicator`), variant vocabulary
 (`primary`, `secondary`, `tertiary`, `outline`, `ghost`, `danger`,
-`danger-soft`) and `data-slot` names follow HeroUI. `src/styles` vendors HeroUI's
-stylesheets (Apache-2.0, see `src/styles/LICENSE`) and their `tailwind-variants`
-slot tables. The only local edits translate React Aria state attributes to Base
-UI's (`data-open`, `data-starting-style`, `data-side`, `data-highlighted`), so the
-pixels stay HeroUI's. Copy a component's CSS and `*.styles.ts` from HeroUI when
-porting it; unused HeroUI components are not vendored.
+`danger-soft`) and `data-slot` names follow HeroUI. Each component's StyleX declarations
+carry over the dimensions, surfaces, interaction states and motion from HeroUI v3.
+Base UI supplies the interaction state for selecting styles.
+The design reference and theme variables are licensed under Apache-2.0
+([license](LICENSE-HeroUI)).
 
-`styles.css` declares `theme, base, components, utilities` layers. HeroUI's
-component CSS lives in `components`; StyleX output is unlayered and wins, so local
-adjustments override a part without editing the vendored rule. Button colors read
-`--button-bg`, `--button-bg-hover`, `--button-bg-pressed` and `--button-fg`, which
-a consumer may set from StyleX (see `mediaButton`).
+The `components` cascade layer contains the shared StyleX defaults. Consumer
+StyleX classes applied to a component part take precedence. Button colors read
+`--button-bg`, `--button-bg-hover`, `--button-bg-pressed` and `--button-fg`,
+which a consumer may set from StyleX (see `mediaButton`).
 
-HeroUI's `themes/default/variables.css` owns the theme variables (`--accent`,
-`--surface`, `--default`, `--field-*`, `--radius` and their derived, soft and
-status colors). A host overrides base variables on the root and switches schemes
-with `data-theme="light|dark"`; HeroUI's formulas derive the rest. Flame reads on
-the host's `--color-canvas` (`surface.canvas`); HeroUI's `--surface`, `--overlay`
-and `--field-background` stay the lifted plane of cards, popovers and fields.
+`src/theme.css` owns HeroUI's theme variables (`--accent`, `--surface`,
+`--default`, `--field-*`, `--radius` and their derived colors). A host
+overrides base variables on the root and switches schemes with
+`data-theme="light|dark"`. Flame reads on the host's `--color-canvas`
+(`surface.canvas`), and `--surface`, `--overlay` and `--field-background`
+color its cards, popovers and fields.
 
 Controls import Base UI directly at their implementation owner. A package-wide
 primitive alias layer would republish the same semantics without owning them.

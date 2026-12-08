@@ -10,7 +10,7 @@ import {
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
 import { IconChevronDown } from "./icons";
-import { disclosureVariants } from "./styles/components/disclosure.styles";
+import { disclosureVariants } from "./disclosure.styles";
 import { layout, space, weight } from "./tokens.stylex";
 
 const slots = disclosureVariants();
@@ -116,7 +116,7 @@ function DisclosureContent({
       data-slot="disclosure-content"
       data-expanded={expanded ? "" : undefined}
       {...props}
-      className={composeClassName(slots.content(), className)}
+      className={composeClassName(slots.content, className)}
     />
   );
 }
@@ -145,7 +145,7 @@ function DisclosureIndicator({
   };
   if (children)
     return (
-      <span {...state} className={clsx(slots.indicator(), className)}>
+      <span {...state} className={clsx(slots.indicator(expanded), className)}>
         {children}
       </span>
     );
@@ -153,7 +153,7 @@ function DisclosureIndicator({
     <IconChevronDown
       {...state}
       {...props}
-      className={clsx(slots.indicator(), className)}
+      className={clsx(slots.indicator(expanded), className)}
     />
   );
 }

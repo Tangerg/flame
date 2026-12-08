@@ -20,12 +20,12 @@ import {
   useHiddenPopupRelease,
   useHiddenRootRetirement,
 } from "./popup-visibility";
-import { dropdownVariants } from "./styles/components/dropdown.styles";
+import { dropdownVariants } from "./dropdown.styles";
 import {
   menuItemVariants,
-  type MenuItemVariants,
-} from "./styles/components/menu-item.styles";
-import { menuSectionVariants } from "./styles/components/menu-section.styles";
+  type OptionItemVariants,
+} from "./option-item.styles";
+import { menuSectionVariants } from "./menu-section.styles";
 
 const slots = dropdownVariants();
 
@@ -142,7 +142,7 @@ function DropdownPopover({
           {...props}
           finalFocus={visible ? finalFocus : false}
           style={{ maxHeight: "var(--available-height)", ...style }}
-          className={composeClassName(slots.popover(), className)}
+          className={composeClassName(slots.popover, className)}
         >
           <PositionerContext value={BaseMenu.Positioner}>
             <FieldContext value={null}>{children}</FieldContext>
@@ -281,7 +281,7 @@ function DropdownSection({
 export interface DropdownItemProps
   extends
     Omit<ComponentPropsWithRef<typeof BaseMenu.Item>, "id" | "label">,
-    MenuItemVariants {
+    OptionItemVariants {
   /** The key a selectable menu reports for this item. */
   id?: string;
   /** The text typeahead matches when the item's content is not plain text. */
@@ -311,7 +311,7 @@ function DropdownItem({
     "data-has-submenu": submenu ? "true" : undefined,
     label: textValue,
     ...props,
-    className: composeClassName(itemSlots.item(), className),
+    className: composeClassName(itemSlots.item, className),
     children: <ItemContext value={state}>{children}</ItemContext>,
   };
   if (submenu) return <BaseMenu.SubmenuTrigger {...shared} />;
@@ -353,6 +353,7 @@ function DropdownItemIndicator({
       <svg
         aria-hidden="true"
         data-slot="menu-item-indicator--dot"
+        className={(item?.slots ?? menuItemVariants()).dot(isSelected)}
         fill="currentColor"
         fillRule="evenodd"
         role="presentation"
@@ -369,6 +370,7 @@ function DropdownItemIndicator({
       <svg
         aria-hidden="true"
         data-slot="menu-item-indicator--checkmark"
+        className={(item?.slots ?? menuItemVariants()).checkmark()}
         fill="none"
         role="presentation"
         stroke="currentColor"

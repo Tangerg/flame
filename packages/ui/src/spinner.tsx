@@ -1,18 +1,15 @@
 import { useId, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
-import {
-  spinnerVariants,
-  type SpinnerVariants,
-} from "./styles/components/spinner.styles";
+import { spinnerVariants, type SpinnerVariants } from "./spinner.styles";
 
 export interface SpinnerProps
-  extends Omit<ComponentPropsWithRef<"span">, "color">,
-    SpinnerVariants {}
+  extends Omit<ComponentPropsWithRef<"span">, "color">, SpinnerVariants {}
 
 // An unlabeled spinner is decorative: the busy control or region around it carries the status.
 export function Spinner({ className, color, size, ...props }: SpinnerProps) {
   const id = useId();
-  const labeled = props["aria-label"] != null || props["aria-labelledby"] != null;
+  const labeled =
+    props["aria-label"] != null || props["aria-labelledby"] != null;
   return (
     <span
       role={labeled ? "status" : undefined}
@@ -23,11 +20,23 @@ export function Spinner({ className, color, size, ...props }: SpinnerProps) {
     >
       <svg aria-hidden data-slot="spinner-icon" viewBox="0 0 24 24">
         <defs>
-          <linearGradient id={`${id}-head`} x1="50%" x2="50%" y1="5.271%" y2="91.793%">
+          <linearGradient
+            id={`${id}-head`}
+            x1="50%"
+            x2="50%"
+            y1="5.271%"
+            y2="91.793%"
+          >
             <stop offset="0%" stopColor="currentColor" />
             <stop offset="100%" stopColor="currentColor" stopOpacity={0.55} />
           </linearGradient>
-          <linearGradient id={`${id}-tail`} x1="50%" x2="50%" y1="15.24%" y2="87.15%">
+          <linearGradient
+            id={`${id}-tail`}
+            x1="50%"
+            x2="50%"
+            y1="15.24%"
+            y2="87.15%"
+          >
             <stop offset="0%" stopColor="currentColor" stopOpacity={0} />
             <stop offset="100%" stopColor="currentColor" stopOpacity={0.55} />
           </linearGradient>

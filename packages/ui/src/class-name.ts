@@ -1,16 +1,18 @@
 import { clsx } from "clsx";
 
 type StateClassName<State> =
-  | string
-  | ((state: State) => string | undefined)
-  | undefined;
+  string | ((state: State) => string | undefined) | undefined;
 
-// HeroUI's BEM classes come first so a consumer class (including StyleX atoms) can refine them.
 export function composeClassName<State>(
-  base: string,
+  base: StateClassName<State>,
   className: StateClassName<State>,
 ): string | ((state: State) => string) {
-  return typeof className === "function"
-    ? (state: State) => clsx(base, className(state))
-    : clsx(base, className);
+  if (typeof base === "function" || typeof className === "function") {
+    return (state: State) =>
+      clsx(
+        typeof base === "function" ? base(state) : base,
+        typeof className === "function" ? className(state) : className,
+      );
+  }
+  return clsx(base, className);
 }

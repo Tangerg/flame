@@ -22,14 +22,11 @@ import {
 } from "./popup-visibility";
 import {
   listboxItemVariants,
-  type ListBoxItemVariants,
-} from "./styles/components/list-box-item.styles";
-import { listboxSectionVariants } from "./styles/components/list-box-section.styles";
-import { listboxVariants } from "./styles/components/list-box.styles";
-import {
-  selectVariants,
-  type SelectVariants,
-} from "./styles/components/select.styles";
+  type OptionItemVariants,
+} from "./option-item.styles";
+import { listboxSectionVariants } from "./list-box-section.styles";
+import { listboxVariants } from "./list-box.styles";
+import { selectVariants, type SelectVariants } from "./select.styles";
 import { useFieldVariant } from "./surface-context";
 
 /** An option of a `Select` whose `items` the `ListBox` renders, as React Aria's collections do. */
@@ -104,7 +101,10 @@ function SelectRoot<Value, Multiple extends boolean | undefined = false>({
           data-slot="select"
           invalid={invalid}
           disabled={props.disabled}
-          className={clsx(slots.base(), className)}
+          className={composeClassName(
+            (state) => slots.base(state.valid === false),
+            className,
+          )}
         >
           <BaseSelect.Root {...props} {...retirement}>
             {children}
@@ -130,7 +130,14 @@ function SelectTrigger({
         if (typeof ref === "function") return ref(element);
         if (ref) ref.current = element;
       }}
-      className={composeClassName(slots.trigger(), className)}
+      className={composeClassName(
+        (state) =>
+          slots.trigger({
+            disabled: state.disabled,
+            invalid: state.valid === false,
+          }),
+        className,
+      )}
     />
   );
 }
@@ -145,7 +152,10 @@ function SelectValue({
       data-slot="select-value"
       placeholder={placeholder}
       {...props}
-      className={composeClassName(slots.value(), className)}
+      className={composeClassName(
+        (state) => slots.value(state.placeholder),
+        className,
+      )}
     />
   );
 }
@@ -164,7 +174,7 @@ function SelectIndicator({
           {...iconProps}
           data-slot="select-indicator"
           data-open={state.open ? "" : undefined}
-          className={clsx(slots.indicator(), iconProps.className)}
+          className={clsx(slots.indicator(state.open), iconProps.className)}
         >
           {children ?? <IconChevronDown data-slot="select-default-indicator" />}
         </span>
@@ -239,7 +249,10 @@ function SelectPopover({
             return scrollingOwner(trigger) ?? false;
           }}
           style={{ maxHeight: "var(--available-height)", ...style }}
-          className={composeClassName(slots.popover(), className)}
+          className={composeClassName<BaseSelect.Popup.State>(
+            slots.popover,
+            className,
+          )}
         >
           <FieldContext value={null}>{children}</FieldContext>
         </BaseSelect.Popup>
@@ -335,7 +348,7 @@ export interface ListBoxItemProps
       ComponentPropsWithRef<typeof BaseSelect.Item>,
       "id" | "value" | "label"
     >,
-    ListBoxItemVariants {
+    OptionItemVariants {
   /** The value the select commits when this item is chosen. */
   id: unknown;
   /** The text typeahead matches when the item's content is not plain text. */
@@ -364,7 +377,7 @@ function ListBoxItem({
           </ItemContext>
         </div>
       )}
-      className={composeClassName(slots.item(), className)}
+      className={composeClassName(slots.item, className)}
     >
       {children}
     </BaseSelect.Item>
@@ -396,6 +409,7 @@ function ListBoxItemIndicator({
         <svg
           aria-hidden="true"
           data-slot="list-box-item-indicator--checkmark"
+          className={(item?.slots ?? listboxItemVariants()).checkmark()}
           fill="none"
           role="presentation"
           stroke="currentColor"

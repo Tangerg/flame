@@ -5,11 +5,10 @@ import { CloseIcon } from "./icons";
 import {
   closeButtonVariants,
   type CloseButtonVariants,
-} from "./styles/components/close-button.styles";
+} from "./close-button.styles";
 
 export interface CloseButtonProps
-  extends ComponentPropsWithRef<typeof BaseButton>,
-    CloseButtonVariants {
+  extends ComponentPropsWithRef<typeof BaseButton>, CloseButtonVariants {
   "aria-label": string;
 }
 
@@ -25,7 +24,10 @@ export function CloseButton({
       type={type}
       data-slot="close-button"
       {...props}
-      className={composeClassName(closeButtonVariants({ variant }), className)}
+      className={composeClassName(
+        (state) => closeButtonVariants({ variant }, state.disabled),
+        className,
+      )}
     >
       {children ?? <CloseIcon data-slot="close-button-icon" />}
     </BaseButton>

@@ -1,7 +1,6 @@
 import { sharedRuntimePackages } from "./shared-runtime.mjs";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
 import { STYLEX_CONDITIONS, stylexPlugin } from "./stylex.vite.mjs";
 import { pluginModules } from "./pluginModules.vite.mjs";
@@ -98,7 +97,6 @@ export default defineConfig({
   plugins: [
     releaseRecordedKey,
     react(),
-    tailwindcss(),
     stylexPlugin(),
     pluginModules(),
     artifactGraph(),

@@ -8,10 +8,7 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
-import {
-  switchVariants,
-  type SwitchVariants,
-} from "./styles/components/switch.styles";
+import { switchVariants, type SwitchVariants } from "./switch.stylex";
 
 interface SwitchState {
   slots: ReturnType<typeof switchVariants>;
@@ -27,7 +24,8 @@ function useSwitch(): SwitchState {
 }
 
 export interface SwitchProps
-  extends Omit<BaseSwitch.Root.Props, "className" | "render" | "children" | "style">,
+  extends
+    Omit<BaseSwitch.Root.Props, "className" | "render" | "children" | "style">,
     SwitchVariants {
   children: ReactNode;
   className?: string;
@@ -68,7 +66,7 @@ function SwitchRoot({
         data-selected={isSelected ? "" : undefined}
         data-disabled={control.disabled ? "" : undefined}
         style={style}
-        className={clsx(slots.base(), className)}
+        className={clsx(slots.base(control.disabled), className)}
       >
         {children}
       </div>
@@ -79,7 +77,10 @@ function SwitchRoot({
 function SwitchContent({
   className,
   ...props
-}: Omit<ComponentPropsWithRef<typeof BaseSwitch.Root>, keyof BaseSwitch.Root.Props> & {
+}: Omit<
+  ComponentPropsWithRef<typeof BaseSwitch.Root>,
+  keyof BaseSwitch.Root.Props
+> & {
   className?: string;
   children?: ReactNode;
 }) {
@@ -96,12 +97,15 @@ function SwitchContent({
 
 function part(slot: "control" | "thumb" | "icon") {
   function Part({ className, ...props }: ComponentPropsWithRef<"span">) {
-    const { slots } = useSwitch();
+    const { slots, control } = useSwitch();
     return (
       <span
         data-slot={`switch-${slot}`}
         {...props}
-        className={clsx(slots[slot](), className)}
+        className={clsx(
+          slots[slot](Boolean(control.checked), control.disabled),
+          className,
+        )}
       />
     );
   }

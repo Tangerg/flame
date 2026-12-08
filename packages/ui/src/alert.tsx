@@ -1,10 +1,7 @@
 import { createContext, use, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
 import { DangerIcon, InfoIcon, SuccessIcon, WarningIcon } from "./icons";
-import {
-  alertVariants,
-  type AlertVariants,
-} from "./styles/components/alert.styles";
+import { alertVariants, type AlertVariants } from "./alert.styles";
 
 type Status = NonNullable<AlertVariants["status"]>;
 

@@ -9,7 +9,8 @@
   "files": [
     "dist",
     "src",
-    "README.md"
+    "README.md",
+    "LICENSE-HeroUI"
   ],
   "exports": {
     ".": {
@@ -135,7 +136,6 @@
     "clsx": "^2.1.1",
     "react-aria-components": "1.23.0",
     "react-zoom-pan-pinch": "4.4.0",
-    "tailwind-variants": "^4.0.2",
     "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
@@ -144,16 +144,14 @@
     "@babel/preset-typescript": "^8.1.5",
     "@flame/icons": "*",
     "@stylexjs/babel-plugin": "^0.19.2",
-    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "lightningcss": "^1.33.0",
     "motion": "^15.0.1",
-    "postcss": "^8.5.34",
     "prettier": "^3.10.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
   }
 }

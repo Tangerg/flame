@@ -25,11 +25,9 @@ import { SurfaceContext } from "./surface-context";
 import {
   alertDialogVariants,
   type AlertDialogVariants,
-} from "./styles/components/alert-dialog.styles";
-import {
   modalVariants,
   type ModalVariants,
-} from "./styles/components/modal.styles";
+} from "./dialog.styles";
 
 type Slots = ReturnType<typeof modalVariants>;
 type Placement = "auto" | "top" | "center" | "bottom";
@@ -182,7 +180,7 @@ function dialogComponent<Variants extends DialogVariants>(
             <BaseDialog.Viewport
               data-slot={`${block}-backdrop`}
               {...props}
-              className={composeClassName(slots.backdrop(), className)}
+              className={composeClassName(slots.backdrop, className)}
             >
               {children}
             </BaseDialog.Viewport>
@@ -216,6 +214,7 @@ function dialogComponent<Variants extends DialogVariants>(
       <BaseDialog.Popup
         data-placement={placement}
         data-slot={`${block}-container`}
+        data-scroll={scroll}
         {...props}
         finalFocus={
           owner.visible
@@ -227,7 +226,10 @@ function dialogComponent<Variants extends DialogVariants>(
                   owner.fallbackFocus,
                 )
         }
-        className={composeClassName(slots.container(), className)}
+        className={composeClassName(
+          (state) => slots.container(state, placement),
+          className,
+        )}
       >
         <Context value={context}>{children}</Context>
       </BaseDialog.Popup>
@@ -248,7 +250,7 @@ function dialogComponent<Variants extends DialogVariants>(
           data-placement={placement}
           data-slot={`${block}-dialog`}
           {...props}
-          className={clsx(slots.dialog(), className)}
+          className={clsx(slots.dialog(placement), className)}
         />
       </SurfaceContext>
     );

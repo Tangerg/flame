@@ -5,17 +5,23 @@ import { FieldContext } from "./field-text";
 import {
   progressBarVariants,
   type ProgressBarVariants,
-} from "./styles/components/progress-bar.styles";
+} from "./progress-bar.styles";
 
 const ProgressContext = createContext(progressBarVariants());
 
 const PROGRESS_FIELD = { Label: BaseProgress.Label };
 
 export interface ProgressBarProps
-  extends Omit<ComponentPropsWithRef<typeof BaseProgress.Root>, "color">,
+  extends
+    Omit<ComponentPropsWithRef<typeof BaseProgress.Root>, "color">,
     ProgressBarVariants {}
 
-function ProgressBarRoot({ className, color, size, ...props }: ProgressBarProps) {
+function ProgressBarRoot({
+  className,
+  color,
+  size,
+  ...props
+}: ProgressBarProps) {
   const slots = progressBarVariants({ color, size });
   return (
     <ProgressContext value={slots}>
@@ -67,7 +73,10 @@ function ProgressBarFill({
     <BaseProgress.Indicator
       data-slot="progress-bar-fill"
       {...props}
-      className={composeClassName(slots.fill(), className)}
+      className={composeClassName(
+        (state) => slots.fill(state.status === "indeterminate"),
+        className,
+      )}
     />
   );
 }
