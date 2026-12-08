@@ -1,4 +1,3 @@
-import type { InputBlock } from "@flame/runtime-client/wire";
 import { DraftContent, type ImageReadResult } from "./draft";
 import { ComposerDraft, type DurableComposerDraft } from "./composerDraft";
 
@@ -93,13 +92,15 @@ export class Composer {
 
   consumeDraft(sessionId: string, draft: ComposerDraft): Composer {
     if (!draft.attachmentsReady || !this.drafts.has(sessionId)) return this;
-    const recorded = this.record(draft.value, sessionId);
-    if (this.drafts.get(sessionId) !== draft) return recorded;
-    return new Composer(
-      new Map(this.drafts).set(sessionId, ComposerDraft.empty()),
-      recorded.rings,
-      this.activeSessionId,
+    return this.record(draft.value, sessionId).detachDraft(sessionId, draft);
+  }
+
+  detachDraft(sessionId: string, draft: ComposerDraft): Composer {
+    if (this.drafts.get(sessionId) !== draft) return this;
+    return this.replaceDraft(
+      ComposerDraft.empty(),
       sessionId === this.activeSessionId ? NOT_RECALLING : this.recall,
+      sessionId,
     );
   }
 
@@ -123,14 +124,13 @@ export class Composer {
 
   recoverDraft(
     sessionId: string,
-    input: InputBlock[],
+    recovered: ComposerDraft,
     newId: () => string,
     replaceIfUnchanged?: ComposerDraft,
   ) {
     const current = this.drafts.get(sessionId);
     if (!current) return null;
     const replaced = current === replaceIfUnchanged;
-    const recovered = ComposerDraft.fromInput(input, newId);
     const draft = replaced ? recovered : current.prependRecoveredInput(recovered, newId);
     const recall = sessionId === this.activeSessionId ? NOT_RECALLING : this.recall;
     return { composer: this.replaceDraft(draft, recall, sessionId), replaced };

@@ -21,7 +21,11 @@ interface ComposerState {
   composer: Composer;
   modelPreferences: ReadonlyMap<string, ComposerModelPreference>;
   persistenceState: ComposerPersistenceState;
-  pendingInputDeliveries: ReadonlySet<string>;
+  pendingInputDeliveries: ReadonlyMap<string, InputDeliveryClaim>;
+}
+
+interface InputDeliveryClaim {
+  readonly detachedDraft?: ComposerDraft;
 }
 
 export interface DraftCapture {
@@ -82,6 +86,27 @@ interface DraftAuthoring {
 
 const newAttachmentId = () => crypto.randomUUID();
 
+function inputDeliveries(
+  state: ComposerState,
+  sessionId: string,
+  claim?: InputDeliveryClaim,
+): ReadonlyMap<string, InputDeliveryClaim> {
+  const deliveries = new Map(state.pendingInputDeliveries);
+  if (claim) deliveries.set(sessionId, claim);
+  else deliveries.delete(sessionId);
+  return deliveries;
+}
+
+function recoverableDrafts(state: ComposerState) {
+  let { composer } = state;
+  for (const [sessionId, { detachedDraft }] of state.pendingInputDeliveries) {
+    if (detachedDraft)
+      composer =
+        composer.recoverDraft(sessionId, detachedDraft, newAttachmentId)?.composer ?? composer;
+  }
+  return composer.durableDrafts();
+}
+
 export function createComposerStore() {
   const database = new DraftDatabase();
   const stores = new Map<string, RuntimeDrafts>();
@@ -93,7 +118,7 @@ export function createComposerStore() {
       composer: Composer.empty(),
       modelPreferences: new Map(),
       persistenceState: runtimeStore === null ? { status: "loading" } : SAVED,
-      pendingInputDeliveries: new Set(),
+      pendingInputDeliveries: new Map(),
     },
     hydration: runtimeStore === null ? "loaded" : "unread",
     writing: false,
@@ -110,13 +135,6 @@ export function createComposerStore() {
     if (disposed) return;
     if (owner === current) useComposerStore.setState(owner.state);
     for (const listener of persistenceListeners) listener();
-  }
-  function setInputDelivery(owner: RuntimeDrafts, sessionId: string, pending: boolean) {
-    const deliveries = new Set(owner.state.pendingInputDeliveries);
-    if (pending) deliveries.add(sessionId);
-    else deliveries.delete(sessionId);
-    owner.state = { ...owner.state, pendingInputDeliveries: deliveries };
-    present(owner);
   }
   function persistence(owner: RuntimeDrafts, state: ComposerPersistenceState) {
     owner.state = { ...owner.state, persistenceState: state };
@@ -226,8 +244,8 @@ export function createComposerStore() {
         sessionId: current.state.composer.activeSessionId,
         text: "compared",
       },
+      owner = current,
     ) => {
-      const owner = current;
       const beforeState = owner.state;
       const next = {
         ...beforeState,
@@ -256,7 +274,13 @@ export function createComposerStore() {
         }
         if (textChanged && owner.runtimeStore !== null) {
           owner.textTouched.add(sessionId);
-          owner.dirty.set(sessionId, after);
+          // A restart before the receipt must preserve both the submitted text
+          // and any subsequent typing in the saved draft.
+          const captured = next.pendingInputDeliveries.get(sessionId)?.detachedDraft;
+          owner.dirty.set(
+            sessionId,
+            captured ? after.prependRecoveredInput(captured, newAttachmentId) : after,
+          );
           if (
             owner.hydration === "loaded" &&
             next.persistenceState.status !== "failed" &&
@@ -321,8 +345,50 @@ export function createComposerStore() {
               pendingInputDeliveries.has(sessionId)
             )
               return null;
-            setInputDelivery(owner, sessionId, true);
-            return { sessionId, release: () => setInputDelivery(owner, sessionId, false) };
+            let claim: InputDeliveryClaim = {};
+            const ownsDelivery = () =>
+              !disposed && owner.state.pendingInputDeliveries.get(sessionId) === claim;
+            publish(
+              { pendingInputDeliveries: inputDeliveries(owner.state, sessionId, claim) },
+              null,
+            );
+            return {
+              sessionId,
+              detachDraft: () => {
+                if (!ownsDelivery()) return false;
+                const before = owner.state.composer;
+                const composer = before.detachDraft(sessionId, draft);
+                if (before === composer) return false;
+                claim = { detachedDraft: draft };
+                publish(
+                  {
+                    composer,
+                    pendingInputDeliveries: inputDeliveries(owner.state, sessionId, claim),
+                  },
+                  null,
+                  owner,
+                );
+                return current === owner && composer.activeSessionId === sessionId;
+              },
+              settle: (action) => {
+                if (!ownsDelivery()) return false;
+                const before = owner.state.composer;
+                let composer = before;
+                if (action === "consume") composer = before.consumeDraft(sessionId, draft);
+                else if (claim.detachedDraft)
+                  composer =
+                    before.recoverDraft(sessionId, claim.detachedDraft, newAttachmentId)
+                      ?.composer ?? before;
+                const changed =
+                  before.activate(sessionId).draft !== composer.activate(sessionId).draft;
+                publish(
+                  { composer, pendingInputDeliveries: inputDeliveries(owner.state, sessionId) },
+                  claim.detachedDraft || changed ? { sessionId, text: "replaced" } : null,
+                  owner,
+                );
+                return changed && current === owner && composer.activeSessionId === sessionId;
+              },
+            };
           },
           consume: () => {
             if (generation !== storageGeneration) return false;
@@ -363,7 +429,7 @@ export function createComposerStore() {
             if (generation !== storageGeneration) return "retired";
             const recovery = target.state.composer.recoverDraft(
               sessionId,
-              input,
+              ComposerDraft.fromInput(input, newAttachmentId),
               newAttachmentId,
               policy === "replaceCaptured" ? draft : undefined,
             );
@@ -428,7 +494,11 @@ export function createComposerStore() {
         const preferences = new Map(modelPreferences);
         preferences.delete(sessionId);
         publish(
-          { composer: composer.discardSession(sessionId), modelPreferences: preferences },
+          {
+            composer: composer.discardSession(sessionId),
+            modelPreferences: preferences,
+            pendingInputDeliveries: inputDeliveries(current.state, sessionId),
+          },
           {
             sessionId,
             text: "replaced",
@@ -503,7 +573,7 @@ export function createComposerStore() {
               owner.runtimeStore === null
                 ? undefined
                 : database.recoveryRecords(owner.runtimeStore),
-            drafts: Object.fromEntries(owner.state.composer.durableDrafts()),
+            drafts: Object.fromEntries(recoverableDrafts(owner.state)),
           })),
         },
         null,

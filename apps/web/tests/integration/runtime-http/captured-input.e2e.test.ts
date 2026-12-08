@@ -40,18 +40,21 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
     vi.unstubAllGlobals();
   });
 
-  it("recalls the accepted prompt and retains edits made while awaiting its receipt", async () => {
+  it.each([
+    { outcome: "accepted", refuse: false },
+    { outcome: "refused", refuse: true },
+  ])("keeps the next draft separate while the original input is $outcome", async ({ refuse }) => {
     const session = await fixture.client.sessions.create({
       workspace: { path: fixture.root },
       title: "Composer text",
     });
     const sessionId = asSessionId(session.id);
-    const committed = Promise.withResolvers<void>();
+    const replied = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const client = fixture.createRuntimeClient(async (url, init) => {
       const response = await fetch(url, init);
       if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "runs.start") {
-        committed.resolve();
+        replied.resolve();
         await release.promise;
       }
       return response;
@@ -78,24 +81,45 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       const next = "Unsent follow-up";
       const observedSessions: string[] = [];
       composer.access.checkpoint(DraftContent.fromText(prompt));
+      composer.access.captureAddReference()({ label: "notes.txt:1", text: "Captured context" });
+      const submission = composer.access.captureSubmission();
+      const original = submission.draft.toInput();
       submitComposer({
-        submission: composer.access.captureSubmission(),
-        sendInput: (id, input) => submitAgentInput(web.agent.dependencies, id, input),
+        submission,
+        sendInput: (id, input) =>
+          submitAgentInput(
+            web.agent.dependencies,
+            id,
+            input,
+            refuse ? { provider: "e2e-unavailable", model: "missing" } : {},
+          ),
         canSend: () => Boolean(web.agent.dependencies.view.getSession(sessionId)?.send),
         restoreFocus: () => {},
         onAccepted: (id) => observedSessions.push(id),
       });
-      await within(committed.promise, "the Runtime accepting the original input");
+      expect(composer.access.captureSubmission().draft.isEmpty).toBe(true);
+      await within(replied.promise, "the Runtime replying to the original input");
       expect(observedSessions).toEqual([]);
-      composer.access.checkpoint(DraftContent.fromText(next));
+      composer.access.checkpoint(composer.access.captureSubmission().draft.content.append(next));
       release.resolve();
       await within(settled.promise, "the Web receiving the captured input receipt");
-      expect(observedSessions).toEqual([sessionId]);
       const snapshot = await fixture.client.sessions.snapshot({ sessionId });
-      expect(snapshot.items.find((item) => item.type === "userMessage")).toMatchObject({
-        input: [{ type: "text", text: prompt }],
-      });
-      expect(composer.access.captureSubmission().draft.value).toBe(next);
+      const recorded = snapshot.items.find((item) => item.type === "userMessage");
+      if (refuse) {
+        expect(observedSessions).toEqual([]);
+        expect(recorded).toBeUndefined();
+        expect(composer.access.captureSubmission().draft.toInput()).toEqual([
+          ...original,
+          { type: "text", text: next },
+        ]);
+        expect(composer.access.recallPreviousHistory()).toBe(false);
+        return;
+      }
+      expect(observedSessions).toEqual([sessionId]);
+      expect(recorded).toMatchObject({ input: original });
+      expect(composer.access.captureSubmission().draft.toInput()).toEqual([
+        { type: "text", text: next },
+      ]);
       expect(composer.access.recallPreviousHistory()).toBe(true);
       expect(composer.access.captureSubmission().draft.value).toBe(prompt);
       expect(composer.access.recallNextHistory()).toBe(true);
@@ -412,7 +436,12 @@ describe("Go Runtime ↔ HTTP ↔ Web Agent: captured input", () => {
       const original = await submitCapturedAgentInput(
         web.agent.dependencies,
         sessionId,
-        [{ type: "text", text: "E2E_RUN retain the original input handle across the interrupted reply." }],
+        [
+          {
+            type: "text",
+            text: "E2E_RUN retain the original input handle across the interrupted reply.",
+          },
+        ],
         new AbortController().signal,
       );
       expect(original).toMatchObject({ status: "unknown" });

@@ -11,9 +11,15 @@ export interface ComposerModelPreference {
   reasoningEffort?: string;
 }
 
+export interface ComposerInputDelivery {
+  readonly sessionId: string;
+  detachDraft(): boolean;
+  settle(action: "consume" | "restore"): boolean;
+}
+
 export interface ComposerSubmission {
   readonly draft: ComposerDraft;
-  claimInputDelivery(): { readonly sessionId: string; release(): void } | null;
+  claimInputDelivery(): ComposerInputDelivery | null;
   consume(): boolean;
 }
 

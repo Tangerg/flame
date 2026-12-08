@@ -1,10 +1,7 @@
 import type { InputBlock } from "@flame/runtime-client/wire";
 import { type ComposerSubmission } from "@/features/composer/application/state";
 import { type AgentInputSettlement, type SubmitChatInput } from "@/features/agent/public/input";
-import {
-  lookupSlashCommandOwner,
-  SLASH_COMMAND,
-} from "@/features/composer/public/extensionPoints";
+import { lookupSlashCommandOwner, SLASH_COMMAND } from "@/features/composer/public/extensionPoints";
 import { lookupExtensionByKey } from "@/extensions/selectors/extensions";
 import { reportPluginError } from "@/extensions/errors";
 interface SubmitDeps {
@@ -39,17 +36,22 @@ export function submitComposer({
     try {
       pending = sendInput(delivery.sessionId, input);
       if (!pending) return false;
-      // A known refusal keeps the original editable draft. Uncertain delivery
-      // leaves the command journal responsible for its captured input.
-      void pending
-        .then((result) => {
+      void pending.then(
+        (result) => {
+          // An uncertain delivery leaves recovery with the command journal.
+          delivery.settle("consume");
           if (result.status === "accepted") onAccepted?.(result.sessionId);
-          accept();
-        }, restoreFocus)
-        .finally(delivery.release);
+          restoreFocus();
+        },
+        () => {
+          delivery.settle("restore");
+          restoreFocus();
+        },
+      );
+      delivery.detachDraft();
       return true;
     } finally {
-      if (!pending) delivery.release();
+      if (!pending) delivery.settle("restore");
     }
   };
 

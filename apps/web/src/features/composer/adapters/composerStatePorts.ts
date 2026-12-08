@@ -174,6 +174,23 @@ export function createComposer(
       const submission = useComposerStore.getState().captureSubmission();
       return {
         ...submission,
+        claimInputDelivery: () => {
+          const delivery = submission.claimInputDelivery();
+          if (!delivery) return null;
+          return {
+            sessionId: delivery.sessionId,
+            detachDraft: () => {
+              const detached = delivery.detachDraft();
+              if (detached) presentDraft();
+              return detached;
+            },
+            settle: (action) => {
+              const changed = delivery.settle(action);
+              if (changed) presentDraft();
+              return changed;
+            },
+          };
+        },
         consume: () => {
           const consumed = submission.consume();
           if (consumed) presentDraft();
