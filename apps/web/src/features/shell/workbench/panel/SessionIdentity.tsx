@@ -2,8 +2,12 @@ import * as stylex from "@stylexjs/stylex";
 import { type ReactElement, useRef } from "react";
 import { type AgentSessionSummary } from "@/features/agent/public/session";
 import { SessionActionsMenu } from "@/features/navigation/public/SessionActionsMenu";
-import { Tooltip, useClampedText } from "@flame/ui";
+import { Tooltip, useClampedText, vocab } from "@flame/ui";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { Icon } from "@/ui/icons/index";
+import { useT } from "@/lib/i18n/index";
+
 const si = stylex.create({
   header: {
     display: "flex",
@@ -26,6 +30,13 @@ const si = stylex.create({
     fontWeight: weight.medium,
     color: color.foreground,
   },
+  workspace: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s1,
+    minInlineSize: 0,
+    maxInlineSize: "min(30%, 13rem)",
+  },
 });
 
 interface Props {
@@ -34,10 +45,25 @@ interface Props {
 }
 
 export function SessionIdentity({ session, title }: Props): ReactElement {
+  const t = useT();
+  const path = session?.workspace.path;
   const header = (more?: ReactElement) => (
     <div {...stylex.props(si.header)}>
       <SessionHeading title={title} />
       {more}
+      {path && (
+        <span
+          title={
+            session.workspace.availability === "missing"
+              ? `${path}\n${t("folder.row.missing")}`
+              : path
+          }
+          {...stylex.props(si.workspace, vocab.muted, typeStep.uiSm)}
+        >
+          <Icon name="folder" size="sm" {...stylex.props(vocab.hold)} />
+          <bdi {...stylex.props(vocab.truncate)}>{workspaceLabels([path]).get(path) ?? path}</bdi>
+        </span>
+      )}
     </div>
   );
 

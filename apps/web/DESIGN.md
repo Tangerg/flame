@@ -494,10 +494,12 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 
 ### Chat measure
 
-- The conversation toolbar shows the session title, its menu and status for
-  active execution or an outcome with details. The outcome opens its transcript
-  entry. The summary control marks a run waiting for input and the summary
-  reports the end of a run with no details to review.
+- The conversation toolbar shows the session title, its menu, the working
+  folder name and status for active execution or an outcome with details. The
+  name uses the last path segment, with the full directory in the summary.
+  The outcome opens its transcript entry. The summary control marks a run
+  waiting for input and the summary reports the end of a run with no details
+  to review.
 - The summary control sits beside the Dock toggle and opens and closes the
   summary. Material navigation controls belong to the readers. The summary
   shows the captured working directory, connected Runtime, checkout, changes and

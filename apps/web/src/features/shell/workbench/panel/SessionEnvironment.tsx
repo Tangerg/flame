@@ -27,7 +27,7 @@ const styles = stylex.create({
   value: { margin: 0, minWidth: 0, overflowWrap: "anywhere", userSelect: "text" },
   directory: {
     display: "flex",
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "space-between",
     gap: space.s1,
   },
@@ -72,13 +72,13 @@ function useSessionEnvironment(path?: string) {
   const visible = useContentVisible();
   const request = canReadGit && visible && path && connection ? { path, connection } : undefined;
   const git = useWorkspaceCheckout(request);
-  const reading = request && (git.isPending || git.isFetching);
-  const checkout = request && git.isSuccess && !reading ? git.data : undefined;
-  const checkoutStatus = reading
-    ? "common.loading"
-    : request && git.isError
-      ? "session.environment.gitUnavailable"
-      : undefined;
+  const checkout = request && git.isSuccess ? git.data : undefined;
+  const checkoutStatus =
+    request && git.isPending
+      ? "common.loading"
+      : request && git.isError
+        ? "session.environment.gitUnavailable"
+        : undefined;
   const checkoutLabel = checkout?.linked
     ? "session.environment.worktree"
     : "session.environment.branch";
