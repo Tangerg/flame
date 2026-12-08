@@ -207,6 +207,7 @@
   "workspace.view.enablePlugin": "플러그인 활성화",
   "workspace.view.enableFailed": "플러그인을 활성화하지 못했습니다.",
   "workspace.view.managePlugins": "플러그인 관리",
+  "workspace.view.showPlugin": "플러그인 보기",
   "workspace.view.closePanel": "패널 닫기",
   "message.markdown.footnotes": "각주",
   "message.markdown.backReference": "참조 {{reference}}(으)로 돌아가기",

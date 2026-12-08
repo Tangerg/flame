@@ -207,6 +207,7 @@
   "workspace.view.enablePlugin": "Activer l’extension",
   "workspace.view.enableFailed": "Impossible d’activer l’extension.",
   "workspace.view.managePlugins": "Gérer les extensions",
+  "workspace.view.showPlugin": "Afficher le plugin",
   "workspace.view.closePanel": "Fermer le panneau",
   "message.markdown.footnotes": "Notes de bas de page",
   "message.markdown.backReference": "Retour à la référence {{reference}}",

@@ -247,6 +247,7 @@ export const en = {
   "workspace.view.enablePlugin": "Enable plugin",
   "workspace.view.enableFailed": "Couldn’t enable the plugin.",
   "workspace.view.managePlugins": "Manage plugins",
+  "workspace.view.showPlugin": "Show plugin",
   "workspace.view.closePanel": "Close panel",
   "message.markdown.footnotes": "Footnotes",
   "message.markdown.backReference": "Back to reference {{reference}}",

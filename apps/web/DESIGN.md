@@ -710,8 +710,9 @@ again. This address belongs to the tab in its Session and Runtime store and is
 discarded when the tab closes. An unavailable plugin panel keeps the tab and
 its address. After re-enabling a plugin, reload the window if Frame reports
 that its previous module has retired. The tab still addresses the original
-material. A missing installation, withdrawn panel, or failed release offers
-plugin management or closing that tab.
+material. A withdrawn panel or unavailable release with an identified
+installation opens that plugin's row in Settings. A missing installation
+opens the plugin list. Closing the material remains available in both cases.
 
 The main conversation and retained delegated readers follow the same rule.
 Hidden open trees keep their business subscriptions. A read-only inherited

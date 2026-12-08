@@ -14,7 +14,6 @@ import * as stylex from "@stylexjs/stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { Refresh } from "@flame/icons/react";
 import { SystemMessage, useContentVisible } from "@flame/ui";
-import { Button } from "@flame/ui/button";
 import { usePanelHostDensity } from "@flame/ui/panel";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { FrameError } from "@frame/sdk";
@@ -96,6 +95,7 @@ export function componentFailureScope(
 }
 
 type ComponentFailure = { kind: "render"; diagnostics?: string } | { kind: "reload_required" };
+type ComponentRecoveryState = ComponentFailure | { kind: "connection" };
 
 export class ComponentBoundary extends Component<
   {
@@ -143,10 +143,7 @@ export class ComponentBoundary extends Component<
     return (
       <>
         {this.props.fallback}
-        <ComponentRecovery failure={failure.kind} reload={this.props.reload} />
-        {failure.kind === "render" && failure.diagnostics && (
-          <FailureDetails diagnostics={failure.diagnostics} />
-        )}
+        <ComponentRecovery failure={failure} reload={this.props.reload} />
       </>
     );
   }
@@ -167,21 +164,21 @@ function ComponentRecovery({
   failure,
   reload,
 }: {
-  failure: ComponentFailure["kind"] | "connection";
+  failure: ComponentRecoveryState;
   reload?: () => Promise<void>;
 }) {
   const t = useT();
   const density = usePanelHostDensity();
   const visible = useContentVisible();
   const [pending, setPending] = useState(false);
-  const [diagnostics, setDiagnostics] = useState<string>();
+  const [reloadError, setReloadError] = useState<string>();
   const retry = async () => {
     if (!reload || pending) return;
     setPending(true);
     try {
       await reload();
     } catch (error) {
-      setDiagnostics(failureDiagnostics("installed component reload", error));
+      setReloadError(failureDiagnostics("installed component reload", error));
     } finally {
       setPending(false);
     }
@@ -189,37 +186,34 @@ function ComponentRecovery({
   const action = reload
     ? { label: t("packages.module.reload"), onClick: () => void retry(), pending }
     : undefined;
-  if (failure === "reload_required") {
-    return (
-      <div
-        role={diagnostics ? "alert" : "status"}
-        data-slot={visible && action ? "installed-component-reload" : undefined}
-        {...stylex.props(
-          recoveryStyles.notice,
-          density === "compact" && recoveryStyles.compact,
-          density === "page" && [readingColumn.box, readingColumn.gutter, recoveryStyles.page],
-        )}
-      >
-        <SystemMessage
-          variant={diagnostics ? "error" : "warning"}
-          icon={diagnostics ? undefined : Refresh}
-          role="presentation"
-          action={action}
-        >
-          {t("packages.reloadRequired")}
-        </SystemMessage>
-        {diagnostics && <FailureDetails diagnostics={diagnostics} />}
-      </div>
-    );
-  }
+  const reloadRequired = failure.kind === "reload_required";
+  const reloadWarning = reloadRequired && !reloadError;
+  const diagnostics = [failure.kind === "render" ? failure.diagnostics : undefined, reloadError]
+    .filter(Boolean)
+    .join("\n\n");
   return (
-    <div role="alert">
-      <p>{t(failure === "render" ? "packages.module.failed" : "packages.module.unavailable")}</p>
-      {action && (
-        <Button pending={action.pending} onClick={action.onClick}>
-          {action.label}
-        </Button>
+    <div
+      data-slot={reloadRequired && visible && action ? "installed-component-reload" : undefined}
+      {...stylex.props(
+        recoveryStyles.notice,
+        density === "compact" && recoveryStyles.compact,
+        density === "page" && [readingColumn.box, readingColumn.gutter, recoveryStyles.page],
       )}
+    >
+      <SystemMessage
+        variant={reloadWarning ? "warning" : "error"}
+        icon={reloadWarning ? Refresh : undefined}
+        role={reloadWarning ? "status" : "alert"}
+        action={action}
+      >
+        {t(
+          reloadRequired
+            ? "packages.reloadRequired"
+            : failure.kind === "render"
+              ? "packages.module.failed"
+              : "packages.module.unavailable",
+        )}
+      </SystemMessage>
       {diagnostics && <FailureDetails diagnostics={diagnostics} />}
     </div>
   );
@@ -539,7 +533,7 @@ function RenderingInstance({
   ) : (
     <>
       {fallback}
-      <ComponentRecovery failure="connection" reload={reload} />
+      <ComponentRecovery failure={{ kind: "connection" }} reload={reload} />
     </>
   );
 }

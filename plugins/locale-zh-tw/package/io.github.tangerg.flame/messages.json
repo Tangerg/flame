@@ -222,6 +222,7 @@
   "workspace.view.enablePlugin": "啟用外掛",
   "workspace.view.enableFailed": "無法啟用外掛。",
   "workspace.view.managePlugins": "管理外掛",
+  "workspace.view.showPlugin": "查看此外掛程式",
   "workspace.view.closePanel": "關閉面板",
   "message.markdown.footnotes": "註腳",
   "message.markdown.backReference": "返回引用 {{reference}}",

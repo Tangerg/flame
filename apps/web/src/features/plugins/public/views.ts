@@ -3,6 +3,7 @@ import { useRuntime } from "@/features/connection/public/runtime";
 import {
   installedWorkspaceViewTitle,
   PACKAGE_ID_PREFIX,
+  packageId,
   packageScopedId,
   type PackageRealizationFailure,
 } from "@/features/plugins/adapters/packages";
@@ -11,7 +12,7 @@ import { type WorkspaceViewTitle } from "@/features/workspace/public/views";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import { useT } from "@/lib/i18n/index";
 
-export type InstalledViewIssue = { title?: WorkspaceViewTitle } & (
+export type InstalledViewIssue = { title?: WorkspaceViewTitle; settingsTarget?: string } & (
   | { kind: "checking" | "uninstalled" | "removed" | "unverified" }
   | { kind: "disabled"; installationId: string }
   | { kind: "failed"; failure?: PackageRealizationFailure }
@@ -38,11 +39,15 @@ export function useInstalledViewIssues(): (id: string) => InstalledViewIssue | u
         (entry.placement === "workspaceView" || entry.placement === "projectView") &&
         packageScopedId(installation.id, entry.id) === id,
     );
-    const title = entry && installedWorkspaceViewTitle(installation, entry);
-    if (installation.realization.type === "releaseUnavailable") return { kind: "unverified", title };
-    if (!entry) return { kind: "removed" };
-    if (!installation.enabled) return { kind: "disabled", title, installationId: installation.id };
-    return { kind: "failed", title };
+    const source = {
+      title: entry && installedWorkspaceViewTitle(installation, entry),
+      settingsTarget: packageId(installation.id),
+    };
+    if (installation.realization.type === "releaseUnavailable") return { kind: "unverified", ...source };
+    if (!entry) return { kind: "removed", ...source };
+    if (!installation.enabled)
+      return { kind: "disabled", ...source, installationId: installation.id };
+    return { kind: "failed", ...source };
   };
 }
 

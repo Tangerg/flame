@@ -207,6 +207,7 @@
   "workspace.view.enablePlugin": "プラグインを有効にする",
   "workspace.view.enableFailed": "プラグインを有効にできませんでした。",
   "workspace.view.managePlugins": "プラグインを管理",
+  "workspace.view.showPlugin": "プラグインを表示",
   "workspace.view.closePanel": "パネルを閉じる",
   "message.markdown.footnotes": "脚注",
   "message.markdown.backReference": "参照 {{reference}} に戻る",

@@ -120,10 +120,15 @@ function WorkspaceViewRecovery({
                 size="sm"
                 variant="soft"
                 onClick={(event) =>
-                  openWorkspaceSettingsPane(workspace, PLUGINS_PANE, event.currentTarget)
+                  openWorkspaceSettingsPane(
+                    workspace,
+                    PLUGINS_PANE,
+                    event.currentTarget,
+                    issue.settingsTarget,
+                  )
                 }
               >
-                {t("workspace.view.managePlugins")}
+                {t(issue.settingsTarget ? "workspace.view.showPlugin" : "workspace.view.managePlugins")}
               </Button>
             ) : null}
             {onClose && (

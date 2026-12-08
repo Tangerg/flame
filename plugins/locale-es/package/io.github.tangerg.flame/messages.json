@@ -207,6 +207,7 @@
   "workspace.view.enablePlugin": "Activar complemento",
   "workspace.view.enableFailed": "No se pudo activar el complemento.",
   "workspace.view.managePlugins": "Gestionar complementos",
+  "workspace.view.showPlugin": "Mostrar plugin",
   "workspace.view.closePanel": "Cerrar panel",
   "message.markdown.footnotes": "Notas al pie",
   "message.markdown.backReference": "Volver a la referencia {{reference}}",
