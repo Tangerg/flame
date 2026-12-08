@@ -12,6 +12,7 @@ import {
 } from "@flame/runtime-client";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { startKernel, stopKernel } from "@/extensions/bootstrap";
+import { fetchParameterizedData } from "@/extensions/dataQuery";
 import { definePlugin } from "@/extensions/definePlugin";
 import { registerAgentDataProviders } from "@/features/agent/adapters/runtimeDataProviders";
 import {
@@ -19,6 +20,7 @@ import {
   toAgentSessionSummary,
 } from "@/features/agent/adapters/runtimeSessionSummary";
 import { editAgentSession } from "@/features/agent/application/session/editSession";
+import { APPROVAL_MODE_KEY } from "@/features/agent/public/approvalPolicy";
 import { buildWorkIndex } from "@/features/navigation/application/buildWorkIndex";
 import {
   AGENT_SESSIONS_KEY,
@@ -30,7 +32,9 @@ import {
   regenerateMessage,
 } from "@/features/chat/message-actions/public/messageActions";
 import { DraftContent } from "@/features/composer/domain/draft";
+import { createRuntimeConnectionProjection } from "@/features/connection/adapters/runtimeConnectionProjection";
 import { runtimeServiceInspector } from "@/features/connection/adapters/runtimeServiceInspector";
+import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import { sessionSearchCatalog } from "../../../../../plugins/session-search/component/catalog";
 import { createSessionImport } from "../../../../../plugins/trajectory/component/importSession";
 import { queryClient } from "@/lib/queryClient";
@@ -336,6 +340,59 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     }
   }, 30_000);
 
+  it("retires an approval policy read that completes after reconnection", async () => {
+    const received = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const client = fixture.createSharedClient(async (input, init) => {
+      const response = await fetch(input, init);
+      if (new Headers(init?.headers).get(HTTP_HEADERS.method) === "approval.getMode") {
+        received.resolve();
+        await release.promise;
+      }
+      return response;
+    });
+    const connection = createRuntimeConnectionProjection();
+    const sidecar = createSidecarClient({ baseUrl: fixture.baseUrl });
+    connection.start(
+      runtimeServiceInspector(() => ({ endpoint: fixture.baseUrl, client, sidecar })),
+    );
+    onTestFinished(async () => {
+      release.resolve();
+      connection.dispose();
+      await client.close();
+    });
+    const kernel = await startKernel([
+      definePlugin({
+        name: "flame.test.approval-policy-reconnection",
+        setup({ contributions }) {
+          registerAgentDataProviders(contributions, () => client, connection.stream.connectionGeneration);
+        },
+      }),
+    ]);
+    onTestFinished(() => stopKernel(kernel));
+
+    await connection.status.refresh();
+    const initial = connection.stream.connectionGeneration();
+    if (!initial) throw new Error("missing the initial Runtime connection");
+    const retired = expect(fetchParameterizedData(APPROVAL_MODE_KEY, initial)).rejects.toBeInstanceOf(
+      GenerationRetiredError,
+    );
+    try {
+      await within(received.promise, "the approval policy response");
+      connection.stream.reportConnectionLoss(initial);
+      await connection.status.refresh();
+    } finally {
+      release.resolve();
+    }
+    await retired;
+    const reconnected = connection.stream.connectionGeneration();
+    expect(reconnected).not.toBe(initial);
+    if (!reconnected) throw new Error("the Runtime did not reconnect");
+    await expect(fetchParameterizedData(APPROVAL_MODE_KEY, reconnected)).resolves.toEqual(
+      await fixture.client.approval.getMode(),
+    );
+  }, 30_000);
+
   it("opens a JSON import after reconnect and refreshes an existing view on reimport", async () => {
     const title = "Conversation imported before its view mounts";
     const source = await fixture.client.sessions.create({
@@ -396,7 +453,11 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
       definePlugin({
         name: "flame.test.session-summary-query",
         setup({ contributions }) {
-          registerAgentDataProviders(contributions, () => client);
+          registerAgentDataProviders(
+            contributions,
+            () => client,
+            web.connection.stream.connectionGeneration,
+          );
         },
       }),
     ]);

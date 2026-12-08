@@ -1,5 +1,6 @@
 export const zh: Record<string, string> = {
   "providers.scope": "保存的密钥和模型角色属于当前 Runtime。新的模型连接会使用保存后的连接设置。",
+  "providers.scope.named": "{{runtime}} 保存这些密钥和模型角色。新的模型连接会使用保存后的连接设置。",
   "providers.connection.remove": "清除已保存连接",
   "providers.connection.remove.title": "清除已保存的连接？",
   "providers.connection.remove.body": "Flame 会清除 {{provider}} 已保存的基础 URL 和 API 密钥。",

@@ -379,7 +379,7 @@
   "settings.pane.shortcuts": "Raccourcis clavier",
   "settings.pane.approvals": "Approbations",
   "approvals.mode": "Approbation par défaut du Runtime",
-  "approvals.mode.scope": "S’applique aux prochaines demandes d’outils de ce Runtime, y compris pendant les exécutions en cours. Les sessions en mode plan restent en lecture seule.",
+  "approvals.mode.scope": "Les prochaines demandes d’outils sur {{runtime}} utiliseront ce réglage par défaut, y compris pendant les exécutions en cours. Les sessions en mode plan restent en lecture seule.",
   "approvals.mode.currentSession": "Cette session · {{mode}}",
   "approvals.mode.plan": "Mode plan (lecture seule)",
   "approvals.mode.unavailable": "Indisponible",

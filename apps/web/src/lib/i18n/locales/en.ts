@@ -413,7 +413,7 @@ export const en = {
   "context.usage.tooltip": "{{used}} / {{window}} tokens used",
   "approvals.mode": "Runtime approval default",
   "approvals.mode.scope":
-    "Applies to upcoming tool requests across this Runtime, including in-progress runs. Sessions in Plan mode stay read-only.",
+    "Upcoming tool requests on {{runtime}} use this default, including in active runs. Plan mode stays read-only.",
   "approvals.mode.currentSession": "This session · {{mode}}",
   "approvals.mode.plan": "Plan mode (read-only)",
   "approvals.mode.unavailable": "Unavailable",

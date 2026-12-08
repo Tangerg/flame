@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { IconButton, SystemMessage, useContentVisible, vocab } from "@flame/ui";
 import { color, face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
-import { useRuntime } from "@/features/connection/public/runtime";
+import { runtimeName, useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useWorkspaceCheckout } from "@/features/workspace/public/queries";
 import { revealLocalPath, useWorkspace } from "@/features/workspace/public/workspace";
@@ -61,13 +61,9 @@ function EnvironmentFact({
 
 function useSessionEnvironment(path?: string) {
   const runtime = useRuntime();
-  const connection = useSyncExternalStore(
-    runtime.connection.subscribeConnection,
-    runtime.connection.connectionGeneration,
-  );
+  const connection = useRuntimeGeneration();
   const endpoint = connection?.endpoint;
-  const profile = runtime.endpoint.trustedRuntime();
-  const name = profile?.endpoint === endpoint ? profile?.name : undefined;
+  const name = connection ? runtimeName(runtime, connection) : undefined;
   const canReadGit = useRuntimeCapability("git");
   const visible = useContentVisible();
   const request = canReadGit && visible && path && connection ? { path, connection } : undefined;

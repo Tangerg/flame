@@ -402,7 +402,7 @@
   "context.usage.statusLeft": "{{percent}}% 已用（剩余 {{remaining}}%）",
   "context.usage.tooltip": "已用 {{used}} 标记，共 {{window}}",
   "approvals.mode": "Runtime 默认审批方式",
-  "approvals.mode.scope": "适用于此 Runtime 各会话后续的工具请求，包括正在运行的任务。处于计划模式的会话保持只读。",
+  "approvals.mode.scope": "{{runtime}} 的后续工具请求会采用此默认值，包括正在运行的任务。处于计划模式的会话保持只读。",
   "approvals.mode.currentSession": "当前会话 · {{mode}}",
   "approvals.mode.plan": "计划模式（只读）",
   "approvals.mode.unavailable": "暂时无法读取",

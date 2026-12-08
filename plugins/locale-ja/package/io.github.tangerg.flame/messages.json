@@ -367,7 +367,7 @@
   "settings.pane.shortcuts": "キーボードショートカット",
   "settings.pane.approvals": "承認",
   "approvals.mode": "Runtime の既定の承認方式",
-  "approvals.mode.scope": "この Runtime の今後のツール要求に適用され、実行中の処理も対象になります。プランモードのセッションは読み取り専用のままです。",
+  "approvals.mode.scope": "実行中の処理を含め、{{runtime}} の今後のツール要求にはこの既定値が適用されます。プランモードのセッションは読み取り専用のままです。",
   "approvals.mode.currentSession": "現在のセッション · {{mode}}",
   "approvals.mode.plan": "プランモード（読み取り専用）",
   "approvals.mode.unavailable": "取得できません",

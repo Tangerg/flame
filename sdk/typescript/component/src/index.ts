@@ -378,6 +378,7 @@ export interface SessionReview {
 
 export interface ComponentContext extends OperationContext {
   readonly component: Readonly<ComponentReference>;
+  readonly runtimeLabel?: string;
   readonly file?: Readonly<CapturedFile>;
   readonly toolResult?: Readonly<CapturedToolResult>;
   readonly message?: CapturedMessage;

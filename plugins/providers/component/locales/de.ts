@@ -1,5 +1,6 @@
 export const de: Record<string, string> = {
   "providers.scope": "Gespeicherte Zugangsdaten und Modellrollen gehören zu dieser Runtime. Verbindungsänderungen gelten für neue Modellverbindungen.",
+  "providers.scope.named": "Zugangsdaten und Modellrollen werden auf {{runtime}} gespeichert. Die gespeicherten Einstellungen gelten für neue Modellverbindungen.",
   "providers.connection.remove": "Gespeicherte Verbindung entfernen",
   "providers.connection.remove.title": "Gespeicherte Verbindung entfernen?",
   "providers.connection.remove.body": "Flame entfernt die gespeicherte Basis-URL und den API-Schlüssel für {{provider}}.",

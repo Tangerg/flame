@@ -68,6 +68,7 @@ import {
 } from "@flame/runtime-client/wire";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
+import { runtimeName, useRuntime } from "@/features/connection/public/runtime";
 import { useSubmitCapturedAgentInput } from "@/features/agent/public/input";
 import {
   type ComposerAccess,
@@ -340,6 +341,7 @@ class ComponentInstance {
           ? observeWorkspaceDiffReads(runtime, workspace.ref.path, signal)
           : runtime,
       component,
+      runtimeLabel: this.sources.runtimeLabel,
       sessionId: this.sources.sessionTarget?.id ?? this.sources.sessionId,
       sessionTarget: this.sources.sessionTarget
         ? Object.freeze({ ...this.sources.sessionTarget })
@@ -555,9 +557,11 @@ export function RenderingComponent(
       | "captureFocusReturn"
       | "notificationAccess"
       | "subscribeRootRunSettlements"
+      | "runtimeLabel"
     >,
 ) {
   const locale = useLocale();
+  const runtimeAccess = useRuntime();
   const {
     openExistingAgentSession: openSession,
     getActiveSessionId: captureSessionId,
@@ -590,10 +594,14 @@ export function RenderingComponent(
     saveFile,
     placement,
   } = props;
+  const runtimeLabel = placement === "settingsPane"
+    ? runtimeName(runtimeAccess, props.generation) ?? props.generation.endpoint
+    : undefined;
   const instance = useMemo(
     () =>
       new ComponentInstance({
         runtime,
+        runtimeLabel,
         binding,
         lifetime,
         resources,
@@ -625,6 +633,7 @@ export function RenderingComponent(
       views,
       workspaceAccess,
       runtime,
+      runtimeLabel,
       binding,
       lifetime,
       resources,
@@ -695,6 +704,7 @@ type ComponentSources = Pick<
   | "saveFile"
   | "placement"
 > & {
+  runtimeLabel?: string;
   workspace?: WorkspaceContext;
   folderVisitId?: string;
   workspaceAccess: WorkspaceAccess | null;

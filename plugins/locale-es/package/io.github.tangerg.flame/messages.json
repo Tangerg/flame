@@ -379,7 +379,7 @@
   "settings.pane.shortcuts": "Atajos de teclado",
   "settings.pane.approvals": "Aprobaciones",
   "approvals.mode": "Aprobación predeterminada del Runtime",
-  "approvals.mode.scope": "Se aplica a las próximas solicitudes de herramientas de este Runtime, incluso durante las ejecuciones en curso. Las sesiones en modo de planificación siguen siendo de solo lectura.",
+  "approvals.mode.scope": "Las próximas solicitudes de herramientas en {{runtime}} usarán este valor predeterminado, incluso durante las ejecuciones en curso. Las sesiones en modo de planificación siguen siendo de solo lectura.",
   "approvals.mode.currentSession": "Esta sesión · {{mode}}",
   "approvals.mode.plan": "Modo de planificación (solo lectura)",
   "approvals.mode.unavailable": "No disponible",

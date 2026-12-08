@@ -33,6 +33,7 @@ import { focusComposer } from "@/features/composer/public/focus";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
 import { ReasoningEffortPill } from "@/features/composer/ui/ReasoningEffortPill";
 import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
+import { runtimeName, useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
 
 const addMenu = stylex.create({
   line: {
@@ -227,6 +228,8 @@ const MODE_ICON: Record<ApprovalMode, IconName> = {
 function ApprovalModePill() {
   const { messages } = useNotifications();
   const agentAccess = useAgent();
+  const runtime = useRuntime();
+  const generation = useRuntimeGeneration();
 
   const t = useT();
   const locale = useLocale();
@@ -235,10 +238,11 @@ function ApprovalModePill() {
   const scopeId = useId();
   const sessionModeId = useId();
   const sessionId = useActiveSessionId();
-  const { data: approval, isError } = useApprovalMode();
-  const sessionApproval = useSessionApprovalMode(sessionId || undefined);
-  if (isError || approval === undefined) return null;
+  const { data: approval, isError } = useApprovalMode(generation ?? undefined);
+  const sessionApproval = useSessionApprovalMode(generation && sessionId ? { generation, sessionId } : undefined);
+  if (!generation || isError || approval === undefined) return null;
   const { mode, modes } = approval;
+  const scope = t("approvals.mode.scope", { runtime: runtimeName(runtime, generation) ?? generation.endpoint });
   const sessionMode = sessionApproval.isSuccess ? sessionApproval.data.mode : undefined;
   const sessionModeLabel =
     sessionMode === undefined
@@ -246,6 +250,7 @@ function ApprovalModePill() {
       : t(sessionMode === "plan" ? "approvals.mode.plan" : APPROVAL_MODE_LABEL_KEY[sessionMode]);
   const full = mode === "yolo";
   const onSelect = async (next: ApprovalMode) => {
+    if (runtime.connection.connectionGeneration() !== generation) return;
     const resumeDraft = popup.captureDraftResume();
     try {
       if (next !== mode) {
@@ -253,7 +258,7 @@ function ApprovalModePill() {
         messages.notify(
           "info",
           t("approvals.mode.changed", { mode: t(APPROVAL_MODE_LABEL_KEY[result.mode]) }),
-          { description: t("approvals.mode.scope"), source: "approvals" },
+          { description: scope, source: "approvals" },
         );
       }
       resumeDraft();
@@ -289,7 +294,7 @@ function ApprovalModePill() {
         <div {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
           <span id={titleId}>{t("approvals.mode")}</span>
           <span id={scopeId} {...stylex.props(toolbarStyles.optionDetail, styles.scope)}>
-            {t("approvals.mode.scope")}
+            {scope}
           </span>
           {sessionId && (
             <span id={sessionModeId} role="status" {...stylex.props(styles.sessionMode)}>

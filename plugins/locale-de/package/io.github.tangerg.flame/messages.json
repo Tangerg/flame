@@ -373,7 +373,7 @@
   "settings.pane.shortcuts": "Tastenkürzel",
   "settings.pane.approvals": "Genehmigungen",
   "approvals.mode": "Runtime-Standard für Freigaben",
-  "approvals.mode.scope": "Gilt für neue Tool-Anfragen in dieser Runtime, auch in laufenden Ausführungen. Sitzungen im Planmodus bleiben schreibgeschützt.",
+  "approvals.mode.scope": "Diese Voreinstellung gilt für neue Tool-Anfragen auf {{runtime}}, auch in laufenden Ausführungen. Sitzungen im Planmodus bleiben schreibgeschützt.",
   "approvals.mode.currentSession": "Diese Sitzung · {{mode}}",
   "approvals.mode.plan": "Planmodus (schreibgeschützt)",
   "approvals.mode.unavailable": "Nicht verfügbar",

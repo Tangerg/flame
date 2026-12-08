@@ -10,6 +10,8 @@ import {
 } from "@/features/agent/public/approvalPolicy";
 import { type ApprovalMode, type ApprovalModeResult } from "@/features/agent/public/approvalPolicy";
 import { useCommandAction } from "@/features/command/public/commandAction";
+import { useRuntime } from "@/features/connection/public/runtime";
+import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { APPROVAL_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { useT } from "@/lib/i18n/index";
 import { useId, useState } from "react";
@@ -23,14 +25,22 @@ const m = stylex.create({
   gate: { minWidth: 0, overflowWrap: "anywhere" },
 });
 
-export function ModeSection({ approval }: { approval: ApprovalModeResult | undefined }) {
+export function ModeSection({
+  approval,
+  generation,
+  runtimeLabel,
+}: {
+  approval: ApprovalModeResult | undefined;
+  generation: RuntimeConnectionGeneration;
+  runtimeLabel: string;
+}) {
   const t = useT();
   const labelId = useId();
   const scopeId = useId();
   return (
     <PanelSection
       title={<span id={labelId}>{t(APPROVAL_FIELDS.mode)}</span>}
-      description={<span id={scopeId}>{t("approvals.mode.scope")}</span>}
+      description={<span id={scopeId}>{t("approvals.mode.scope", { runtime: runtimeLabel })}</span>}
     >
       {approval === undefined ? (
         <SkeletonList
@@ -38,7 +48,7 @@ export function ModeSection({ approval }: { approval: ApprovalModeResult | undef
           label={t("common.loading")}
         />
       ) : (
-        <ModeChoices approval={approval} labelId={labelId} scopeId={scopeId} />
+        <ModeChoices approval={approval} generation={generation} labelId={labelId} scopeId={scopeId} />
       )}
     </PanelSection>
   );
@@ -46,14 +56,17 @@ export function ModeSection({ approval }: { approval: ApprovalModeResult | undef
 
 function ModeChoices({
   approval: { mode, modes },
+  generation,
   labelId,
   scopeId,
 }: {
   approval: ApprovalModeResult;
+  generation: RuntimeConnectionGeneration;
   labelId: string;
   scopeId: string;
 }) {
   const agentAccess = useAgent();
+  const { connection } = useRuntime();
   const t = useT();
   const { ref: selectedRef } = useSettingsField<HTMLButtonElement>(APPROVAL_FIELDS.mode);
   const [pending, setPending] = useState<ApprovalMode | null>(null);
@@ -64,7 +77,7 @@ function ModeChoices({
   });
 
   const onChange = (next: ApprovalMode) => {
-    if (pending !== null || next === mode) return;
+    if (pending !== null || next === mode || connection.connectionGeneration() !== generation) return;
     modeAction.run(async () => {
       setPending(next);
       try {

@@ -382,7 +382,7 @@
   "settings.pane.shortcuts": "鍵盤快速鍵",
   "settings.pane.approvals": "核准",
   "approvals.mode": "Runtime 預設核准方式",
-  "approvals.mode.scope": "適用於此 Runtime 各工作階段後續的工具要求，包括正在執行的工作。處於計畫模式的工作階段維持唯讀。",
+  "approvals.mode.scope": "{{runtime}} 後續的工具要求會採用此預設值，包括正在執行的工作。處於計畫模式的工作階段維持唯讀。",
   "approvals.mode.currentSession": "目前工作階段 · {{mode}}",
   "approvals.mode.plan": "計畫模式（唯讀）",
   "approvals.mode.unavailable": "暫時無法讀取",

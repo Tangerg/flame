@@ -418,7 +418,11 @@ const visualAgentSessions = (
     provides: { sessions: AGENT_SESSIONS },
     setup(ctx) {
       contributeAgentSurfaces(ctx.contributions);
-      registerApprovalPolicyDataProviders(ctx.contributions, runtimeClient);
+      registerApprovalPolicyDataProviders(
+        ctx.contributions,
+        runtimeClient,
+        visual.stream.connectionGeneration,
+      );
       ctx.contributions.add(DATA_PROVIDER, {
         key: AGENT_SESSIONS_KEY,
         fetcher: async () => [...sessions.values()],
@@ -569,10 +573,13 @@ export async function installVisualAgentFixture(
   queryClient.setQueryDefaults([WORKSPACE_FOLDERS_KEY], { staleTime: Infinity });
   queryClient.setQueryDefaults([APPROVAL_MODE_KEY], { staleTime: Infinity });
   queryClient.setQueryData<WorkspaceFolderSummary[]>([WORKSPACE_FOLDERS_KEY], []);
-  queryClient.setQueryData<ApprovalModeResult>(
-    [APPROVAL_MODE_KEY],
-    await runtimeClient().approval.getMode(),
-  );
+  const generation = visual.stream.connectionGeneration();
+  if (generation) {
+    queryClient.setQueryData<ApprovalModeResult>(
+      [APPROVAL_MODE_KEY, generation],
+      await runtimeClient().approval.getMode(),
+    );
+  }
   await loadPluginsForTest(
     flameLight(visual.theme.access.preference),
     defaultAccents,

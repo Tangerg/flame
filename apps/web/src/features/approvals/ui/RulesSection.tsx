@@ -13,7 +13,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -93,17 +92,13 @@ interface RemovalReceipt {
   incomplete: boolean;
 }
 
-export function RulesSection() {
+export function RulesSection({ generation }: { generation: RuntimeConnectionGeneration }) {
   const agentAccess = useAgent();
   const { connection } = useRuntime();
-  const generation = useSyncExternalStore(
-    connection.subscribeConnection,
-    connection.connectionGeneration,
-  );
 
   const t = useT();
   const sessionId = useActiveSessionId();
-  const { data, isPending, isSuccess, error, refetch } = useApprovalRules({ sessionId });
+  const { data, isPending, isSuccess, error, refetch } = useApprovalRules({ generation, sessionId });
   const { busy, run } = useCommandAction({
     wasRetired: wasGenerationRetired,
     fallback: t("approvals.error.forget"),
@@ -179,7 +174,7 @@ export function RulesSection() {
     <PanelSection
       title={<span id={titleId}>{label}</span>}
       actions={
-        isSuccess && data.length > 0 && generation ? (
+        isSuccess && data.length > 0 ? (
           <TextButton
             ref={reviewButton}
             pending={busy && removal?.kind === "batch"}
@@ -240,13 +235,15 @@ export function RulesSection() {
                       context={context}
                       current={() =>
                         source.current.agentAccess === agentAccess &&
-                        source.current.sessionId === sessionId
+                        source.current.sessionId === sessionId &&
+                        connection.connectionGeneration() === generation
                       }
                       name={t("approvals.forget", { tool: rule.modelName })}
                       descriptionId={descriptionId}
                       pending={busy && removal?.kind === "rule" && removal.id === rule.id}
                       disabled={busy}
                       onClick={() => {
+                        if (connection.connectionGeneration() !== generation) return;
                         setReceipt(null);
                         setRemoval({ kind: "rule", id: rule.id });
                         run(() => agentAccess.forgetRules([rule]));

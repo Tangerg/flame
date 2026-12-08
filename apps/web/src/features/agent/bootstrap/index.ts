@@ -14,7 +14,7 @@ export function createAgentBootstrapPlugin(agent: AgentOwner, runtimeClient: () 
     provides: { sessions: AGENT_SESSIONS },
     setup(ctx) {
       contributeAgentSurfaces(ctx.contributions);
-      registerAgentDataProviders(ctx.contributions, runtimeClient);
+      registerAgentDataProviders(ctx.contributions, runtimeClient, ctx.dependencies.runtime.connectionGeneration);
       agent.start();
       ctx.lifetime.defer(agent.dispose);
       return {
