@@ -13,7 +13,6 @@ const styles = stylex.create({
     color: color.foreground,
     backgroundColor: surface.floating,
     boxShadow: "var(--overlay-shadow)",
-    backdropFilter: "var(--floating-backdrop)",
   },
   motion: {
     transitionProperty: {

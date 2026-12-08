@@ -1171,7 +1171,7 @@ tool-call success (use `success`), input focus rings, or decorative fills.
 - **Don't use accent decoratively, or a raw step in a component.** Use the role tokens §2 names; a missing role is added to the palette, not mixed at a call site.
 - **Don't set body paragraphs in mono.** Mono is for the technical layer only.
 - **Don't apply atmospheric gradients, mesh backdrops, or dot grids** (the latter was discussed and rejected — Linear explicitly forbids "atmospheric gradients or spotlight cards").
-- **Don't add a fourth glass surface.** Blur is material, not decoration, and it belongs to exactly three tokens — `--floating-backdrop`, `--composer-backdrop`, `--composer-tray-backdrop` (see `DESKTOP_UI_POLISH.md` §Glass). ChatGPT blurs its own composer surface the same way. A raw `backdrop-blur-*` at a call site is how a fourth appears.
+- **Use blur with translucent composer surfaces.** The composer and its tray own the backdrop tokens. Floating overlays use the opaque overlay color and the shared elevation.
 
 ## 11. Light theme
 

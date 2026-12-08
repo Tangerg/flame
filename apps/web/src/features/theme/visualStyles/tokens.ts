@@ -53,7 +53,6 @@ type VisualStyleTokenName =
   | "composer-backdrop"
   | "composer-tray-backdrop"
   | "composer-tray-edge-color"
-  | "floating-backdrop"
   | "app-card-edge"
   | "app-island-gap"
   | "app-island-radius"
@@ -128,7 +127,6 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "composer-tray-backdrop": "blur(8px)",
   "composer-tray-edge-color": "color-mix(in oklab, var(--border) 80%, transparent)",
   "app-floating-surface": "var(--overlay)",
-  "floating-backdrop": "blur(8px) saturate(1.4)",
   "app-card-edge": "inset 0.5px 0 0 0",
   "app-island-gap": "calc(var(--spacing) * 2)",
   "app-island-radius": "var(--shape-xl)",
