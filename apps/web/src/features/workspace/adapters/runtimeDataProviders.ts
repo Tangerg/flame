@@ -2,6 +2,7 @@ import { type Contributor } from "@/extensions/definePlugin";
 import { DATA_PROVIDER, requiredParams, pageData } from "@/extensions/dataProvider";
 import { type FlameClient, type WorkspaceFileChange as RpcFileChange } from "@flame/runtime-client";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
+import { type RuntimeStream } from "@/features/connection/public/services";
 import {
   WORKSPACE_CHECKOUT_KEY,
   WORKSPACE_FOLDERS_KEY,
@@ -18,6 +19,7 @@ import {
 export function registerWorkspaceDataProviders(
   ctx: Contributor,
   runtimeClient: () => FlameClient,
+  connectionGeneration: RuntimeStream["connectionGeneration"],
 ): void {
   const workspace = (cwd: string | undefined, signal: AbortSignal | undefined) =>
     runtimeClient().workspaces.open(cwd ? { path: cwd } : undefined, signal);
@@ -79,15 +81,17 @@ export function registerWorkspaceDataProviders(
         WORKSPACE_READ_FILE_KEY,
         params,
       );
+      const connection = connectionGeneration();
       const resources = await workspace(cwd, signal);
       // Runtime clamps this request to its own maximum, which admits a complete legal line.
       const { startLine, endLine, ...file } = await resources.files.read(
-        { ...query, maxBytes: Number.MAX_SAFE_INTEGER }, signal,
+        { ...query, maxBytes: Number.MAX_SAFE_INTEGER },
+        signal,
       );
       if (startLine === undefined || endLine === undefined) {
         throw new Error("workspace file read omitted its served line window");
       }
-      return { ...file, startLine, endLine };
+      return { file: { ...file, startLine, endLine }, connection };
     },
   });
 }

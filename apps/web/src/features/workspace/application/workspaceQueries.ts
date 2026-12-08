@@ -68,6 +68,11 @@ export interface WorkspaceFileContent extends FileContent {
   endLine: number;
 }
 
+interface WorkspaceFileRead {
+  file: WorkspaceFileContent;
+  connection: RuntimeConnectionGeneration | null;
+}
+
 export const WORKSPACE_FOLDERS_KEY = "folders";
 
 export const WORKSPACE_CHECKOUT_KEY = "workspaceCheckout";
@@ -105,13 +110,13 @@ export const useWorkspaceListFiles = createParameterizedDataQuery<
 
 export const useWorkspaceReadFile = createParameterizedDataQuery<
   WorkspaceReadFileQuery,
-  WorkspaceFileContent
+  WorkspaceFileRead
 >(WORKSPACE_READ_FILE_KEY, {
   keepWhenContinuous: (previous, next) => previous.cwd === next.cwd && previous.path === next.path,
 });
 
 export function useCachedWorkspaceReadFile(params: WorkspaceReadFileQuery | undefined) {
-  return useCachedParameterizedData<WorkspaceReadFileQuery, WorkspaceFileContent>(
+  return useCachedParameterizedData<WorkspaceReadFileQuery, WorkspaceFileRead>(
     WORKSPACE_READ_FILE_KEY,
     params,
   );

@@ -234,12 +234,12 @@ function fileSubline({
   directory,
   range,
   statusLabel,
-  rejectedJump,
+  statusTone,
 }: {
   directory: string;
   range: string | undefined;
   statusLabel: string | undefined;
-  rejectedJump: boolean;
+  statusTone: "accent" | "danger" | "muted";
 }): ReactNode {
   if (!directory && !range && !statusLabel) return undefined;
   return (
@@ -248,10 +248,7 @@ function fileSubline({
       {range}
       {range && statusLabel && " "}
       {statusLabel && (
-        <span
-          aria-hidden="true"
-          {...stylex.props(styles.readStatus, rejectedJump ? vocab.danger : vocab.accent)}
-        >
+        <span aria-hidden="true" {...stylex.props(styles.readStatus, vocab[statusTone])}>
           {statusLabel}
         </span>
       )}
@@ -337,6 +334,7 @@ export function FilePreview({
     page,
     targetLine,
     data,
+    cached,
     loading,
     shown,
     unsupported,
@@ -402,8 +400,13 @@ export function FilePreview({
 
   const readable = data !== undefined && !unsupported;
   const canOpenFromStart = readable && targetLine > 0 && !wholeFile;
-  const statusLabel =
+  const navigationStatus =
     !page && targetLine === 0 && retainedPending ? t("common.loading") : jumpLabel;
+  const cachedStatus =
+    readable && cached && (!refreshFailed || pageError !== undefined)
+      ? t("file.readRefreshError.sub")
+      : undefined;
+  const statusLabel = navigationStatus ?? cachedStatus;
   const unsupportedTitle = unsupported
     ? t(fileKind(path) === "image" ? "file.unsupported.image" : "file.unsupported.binary")
     : undefined;
@@ -423,6 +426,7 @@ export function FilePreview({
     quotedVersion &&
     shown &&
     data &&
+    !cached &&
     !isFetching &&
     error == null &&
     (data.version.sha256 !== quotedVersion || data.version.path !== displayedViewer.intent.path)
@@ -497,7 +501,7 @@ export function FilePreview({
         directory,
         range: readable && (moreBefore || moreAfter) ? fileRangeText(t, data) : undefined,
         statusLabel,
-        rejectedJump,
+        statusTone: rejectedJump ? "danger" : navigationStatus ? "accent" : "muted",
       })}
       controls={
         modeSwitch ? (

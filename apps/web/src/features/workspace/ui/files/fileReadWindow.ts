@@ -1,4 +1,5 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
+import { useRuntimeGeneration } from "@/features/connection/public/runtime";
 import {
   useCallback,
   useLayoutEffect,
@@ -86,6 +87,7 @@ export function useFileReadWindow(
   },
 ) {
   const { navigation, errors } = useWorkspace();
+  const connection = useRuntimeGeneration();
   const { intent } = viewer;
   const cwd = resolvedWorkspaceCwd(workspace);
   const [transitionFor, setTransitionFor] = useState<{
@@ -98,19 +100,20 @@ export function useFileReadWindow(
   const resolving = isWorkspaceResolving(workspace);
   const request = resolving ? undefined : fileReadRequest(cwd, requestedViewer);
   const read = useWorkspaceReadFile(request);
-  const acceptedData = read.isPlaceholderData ? undefined : read.data;
-  const requestPending = request !== undefined && acceptedData === undefined && read.isFetching;
+  const acceptedRead = read.isPlaceholderData ? undefined : read.data;
+  const requestPending = request !== undefined && acceptedRead === undefined && read.isFetching;
   // Use the current viewer's exact read while its proposed replacement is unavailable.
   const previousRequest =
-    transition && acceptedData === undefined && !resolving
+    transition && acceptedRead === undefined && !resolving
       ? fileReadRequest(cwd, viewer)
       : undefined;
-  const previousData = useCachedWorkspaceReadFile(previousRequest);
-  const data = previousRequest ? previousData : read.data;
-  const retainedPrevious = previousData !== undefined;
+  const previousRead = useCachedWorkspaceReadFile(previousRequest);
+  const displayedRead = previousRequest ? previousRead : read.data;
+  const data = displayedRead?.file;
+  const retainedPrevious = previousRead !== undefined;
   const retainedPending = retainedPrevious && requestPending;
   const loading = resolving || (data === undefined && (read.isPending || read.isPlaceholderData));
-  const shown = acceptedData !== undefined || retainedPrevious;
+  const shown = acceptedRead !== undefined || retainedPrevious;
   const displayedViewer = retainedPrevious ? viewer : requestedViewer;
   const lines = shownLines(data);
   const moreBefore = lines.first > 1;
@@ -123,7 +126,7 @@ export function useFileReadWindow(
   const showRendered = modeSwitch && mode === "rendered";
 
   useLayoutEffect(() => {
-    if (!transitionFor || (transition && (!visible || acceptedData === undefined))) return;
+    if (!transitionFor || (transition && (!visible || acceptedRead === undefined))) return;
     if (transition) {
       navigation.updateFileViewer(
         intent,
@@ -132,7 +135,7 @@ export function useFileReadWindow(
       );
     }
     setTransitionFor((current) => (current === transitionFor ? undefined : current));
-  }, [acceptedData, folderVisitId, intent, navigation, transition, transitionFor, visible]);
+  }, [acceptedRead, folderVisitId, intent, navigation, transition, transitionFor, visible]);
 
   const arrival = displayedViewer.page ?? displayedViewer.intent;
   const placeLine = displayedViewer.page === undefined && displayedViewer.intent.line > 0;
@@ -218,6 +221,9 @@ export function useFileReadWindow(
     page,
     targetLine: requestedIntent.line,
     data,
+    cached:
+      displayedRead !== undefined &&
+      (connection === null || displayedRead.connection !== connection),
     loading,
     shown,
     unsupported,
@@ -234,7 +240,7 @@ export function useFileReadWindow(
     setDisplayedMode: (mode: WorkspaceFileMode) =>
       navigation.updateFileViewer(
         intent,
-        (current) => current.mode === mode ? current : { ...current, mode },
+        (current) => (current.mode === mode ? current : { ...current, mode }),
         folderVisitId,
       ),
     requestPending,
