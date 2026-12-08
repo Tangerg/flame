@@ -27,6 +27,7 @@ type WorkspaceWindowExit =
 
 export function WorkspaceWindowHeader({
   title,
+  titleHint,
   titleSlotRef,
   exit,
   onOpenInDock,
@@ -34,6 +35,7 @@ export function WorkspaceWindowHeader({
   children,
 }: {
   title: string;
+  titleHint?: string;
   titleSlotRef?: Ref<HTMLDivElement>;
   exit: WorkspaceWindowExit;
   onOpenInDock?: () => void;
@@ -57,7 +59,7 @@ export function WorkspaceWindowHeader({
         />
       )}
       <span
-        title={title}
+        title={titleHint ?? title}
         {...stylex.props(styles.title, styles.defaultTitle, vocab.truncate, typeStep.uiMd)}
       >
         {title}

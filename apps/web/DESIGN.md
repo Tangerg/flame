@@ -1033,8 +1033,9 @@ views. New session stays beside the project name, and Manage project holds the
 instructions editor, rename, and archival actions.
 
 Browse files opens the installed file tree for the directory explicitly chosen
-on Project Home. The full-width header shows that directory and offers to start
-a session there in the same Project. File reads and their navigation are scoped
+on Project Home. The full-width header uses the folder name. Hovering the title
+or focusing New session here reveals the full path. The action opens a session
+in that exact directory and Project. File reads and their navigation are scoped
 to the visit until the user creates a session.
 
 Use Select for a field value. Use Dropdown for commands on the current object.

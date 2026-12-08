@@ -1,7 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { Group, Panel } from "react-resizable-panels";
-import { Button, Icon } from "@flame/ui";
+import { Button, Icon, Tooltip } from "@flame/ui";
 import { PanelHost } from "@flame/ui/panel";
+import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useComposer } from "@/features/composer/public/composer";
 import { SettingsWindowTitleSlot } from "@/features/settings/public/windowTitle";
@@ -100,6 +101,7 @@ const PANEL_SIZES = {
 } as const;
 
 const styles = stylex.create({
+  pathHint: { wordBreak: "normal", overflowWrap: "anywhere" },
   // Cover the sidebar's retained slot while keeping Settings inside the workspace focus scope.
   settingsLayer: {
     position: "fixed",
@@ -192,14 +194,19 @@ function StartFolderSession({ folder }: { folder: WorkspaceFolderVisit }) {
   const t = useT();
   const { canCreateSession, startSessionInFolder } = useWorkIndexActions();
   return (
-    <Button
-      disabled={!canCreateSession}
-      onClick={() => startSessionInFolder(folder.cwd, folder.projectId)}
-      variant="tertiary"
-      size="sm"
-    >
-      {t("projects.home.startInFolder")}
-    </Button>
+    <Tooltip>
+      <Button
+        disabled={!canCreateSession}
+        onClick={() => startSessionInFolder(folder.cwd, folder.projectId)}
+        variant="tertiary"
+        size="sm"
+      >
+        {t("projects.home.startInFolder")}
+      </Button>
+      <Tooltip.Content placement="bottom end">
+        <bdi dir="ltr" {...stylex.props(styles.pathHint)}>{folder.cwd}</bdi>
+      </Tooltip.Content>
+    </Tooltip>
   );
 }
 
@@ -209,6 +216,7 @@ export function ChatPanel({ ref }: Props) {
   const workspaceAccess = useWorkspace();
   const folderVisit = workspaceAccess.navigation.useFolderVisit();
   const folder = folderVisit === "expired" ? null : folderVisit;
+  const folderName = folder ? (workspaceLabels([folder.cwd]).get(folder.cwd) ?? folder.cwd) : undefined;
 
   const activeMainView = useActiveWorkspaceViewId();
   const settingsSourceViewId = workspaceAccess.navigation.useSettingsSourceViewId();
@@ -347,7 +355,8 @@ export function ChatPanel({ ref }: Props) {
           {fullPaneViewId !== null && (
             <FullPaneHeader
               viewId={fullPaneViewId}
-              title={folder?.cwd ?? panelTitle(fullPaneViewId)}
+              title={folderName ?? panelTitle(fullPaneViewId)}
+              titleHint={folder?.cwd}
               dockAvailable={
                 folderVisit === null &&
                 hasDockOwner &&
