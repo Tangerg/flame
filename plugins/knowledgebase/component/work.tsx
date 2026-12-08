@@ -3,6 +3,7 @@ import {
   failureText,
   mutationSettlementIsUnknown,
   type ComponentContext,
+  type Translate,
 } from "@flame/component-sdk";
 import { projectNumber } from "@frame/sdk/json";
 import type { MutationPromise } from "@flame/runtime-client";
@@ -107,6 +108,7 @@ export function WorkReview({
   operations,
   context,
   locale,
+  translate,
   project,
   claims,
   refresh,
@@ -115,6 +117,7 @@ export function WorkReview({
   operations: ResearchOperations;
   context: ComponentContext;
   locale: string;
+  translate: Translate;
   project: string;
   claims: Claim[] | undefined;
   refresh: number;
@@ -324,7 +327,7 @@ export function WorkReview({
           {visible.claims.map((claim) => (
             <div key={claim.id}>
               <p>
-                {claim.statement || claim.id} · {claim.state}
+                {claim.statement || claim.id} · {translate(claim.state)}
               </p>
               {claim.evidence.map((item) => (
                 <Button

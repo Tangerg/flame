@@ -11,6 +11,8 @@ import { asRunId, type MutationPromise } from "@flame/runtime-client";
 import type { RunRef } from "@flame/runtime-client/wire";
 import {
   Button,
+  Checkbox,
+  Form,
   FormActions,
   FormField,
   Metadata,
@@ -23,6 +25,7 @@ import {
   TextArea,
   ListBox,
   Input,
+  Label,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -278,7 +281,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
           <Metadata>{t("chooseSession")}</Metadata>
         )}
         {editor && (
-          <form
+          <Form
             onSubmit={(submit) => {
               submit.preventDefault();
               if (locked) return;
@@ -300,6 +303,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
             <FormField label={t("method")}>
               <Input
                 required
+                disabled={locked}
                 value={editor.draft.title}
                 onChange={(change) =>
                   setEditor({
@@ -312,6 +316,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
             <FormField label={t("paths")}>
               <TextArea
                 required
+                disabled={locked}
                 value={editor.draft.paths.join("\n")}
                 onChange={(change) =>
                   setEditor({
@@ -327,6 +332,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
             <FormField label={t("instructions")}>
               <TextArea
                 required
+                disabled={locked}
                 value={editor.draft.instructions}
                 onChange={(change) =>
                   setEditor({
@@ -339,22 +345,23 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
                 }
               />
             </FormField>
-            <label>
-              <input
-                type="checkbox"
-                checked={editor.draft.capturePartitions ?? false}
-                onChange={(change) =>
-                  setEditor({
-                    ...editor,
-                    draft: {
-                      ...editor.draft,
-                      capturePartitions: change.target.checked,
-                    },
-                  })
-                }
-              />{" "}
-              {t("capture")}
-            </label>
+            <Checkbox
+              checked={editor.draft.capturePartitions ?? false}
+              disabled={locked}
+              onCheckedChange={(capturePartitions) =>
+                setEditor({
+                  ...editor,
+                  draft: { ...editor.draft, capturePartitions },
+                })
+              }
+            >
+              <Checkbox.Content>
+                <Checkbox.Control>
+                  <Checkbox.Indicator />
+                </Checkbox.Control>
+                <Label>{t("capture")}</Label>
+              </Checkbox.Content>
+            </Checkbox>
             <FormActions label={t("rule")}>
               <Button type="submit" disabled={locked} variant="ghost">
                 {t("enable")}
@@ -367,7 +374,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
                 {t("dismiss")}
               </Button>
             </FormActions>
-          </form>
+          </Form>
         )}
       </PanelSection>
       <PanelSection title={t("observations")}>

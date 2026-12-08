@@ -615,6 +615,7 @@ function Research({
         operations={operations}
         context={context}
         locale={locale}
+        translate={t}
         project={project.id}
         claims={loadedClaims}
         refresh={refresh}

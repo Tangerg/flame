@@ -8,6 +8,7 @@ import {
 } from "@flame/component-sdk";
 import {
   Button,
+  Checkbox,
   FormActions,
   FormField,
   Metadata,
@@ -17,6 +18,7 @@ import {
   Select,
   Input,
   ListBox,
+  Label,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -141,6 +143,7 @@ function ProjectTeam({
     ...operations.commands(revoke),
   ];
   const unconfirmed = commands.find((command) => command.state !== "active");
+  const sharingLocked = busy || Boolean(unconfirmed);
 
   useEffect(() => {
     const effect = new AbortController();
@@ -331,28 +334,34 @@ function ProjectTeam({
                 </Select.Popover>
               </Select>
             </FormField>
-            <label>
-              <input
-                type="checkbox"
-                checked={projectAccess}
-                onChange={(event) => setProjectAccess(event.target.checked)}
-              />{" "}
-              {t.projectAccess}
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={machineAccess}
-                onChange={(event) => setMachineAccess(event.target.checked)}
-              />{" "}
-              {t.machineAccess}
-            </label>
+            <Checkbox
+              checked={projectAccess}
+              disabled={sharingLocked}
+              onCheckedChange={setProjectAccess}
+            >
+              <Checkbox.Content>
+                <Checkbox.Control>
+                  <Checkbox.Indicator />
+                </Checkbox.Control>
+                <Label>{t.projectAccess}</Label>
+              </Checkbox.Content>
+            </Checkbox>
+            <Checkbox
+              checked={machineAccess}
+              disabled={sharingLocked}
+              onCheckedChange={setMachineAccess}
+            >
+              <Checkbox.Content>
+                <Checkbox.Control>
+                  <Checkbox.Indicator />
+                </Checkbox.Control>
+                <Label>{t.machineAccess}</Label>
+              </Checkbox.Content>
+            </Checkbox>
             <FormActions label={t.grant}>
               <Button
                 onClick={share}
-                disabled={
-                  busy || Boolean(unconfirmed) || !member.trim() || !delivery
-                }
+                disabled={sharingLocked || !member.trim() || !delivery}
                 variant="ghost"
               >
                 {t.grant}
