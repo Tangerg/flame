@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run/tool"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
+	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/samber/lo"
 )
@@ -136,7 +137,7 @@ func (d *Discovery) Call(ctx context.Context, invocation toolcontract.Invocation
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
-	matched, err := decodeDiscoveryResult(result)
+	matched, err := decodeDiscoveryResult(result.Output)
 	if err != nil {
 		return toolcontract.Result{}, err
 	}
@@ -146,14 +147,19 @@ func (d *Discovery) Call(ctx context.Context, invocation toolcontract.Invocation
 
 // The result carries the names actually selected after any argument rewrite.
 // Repeating a search from the original invocation would advertise a different set.
-func (d *Discovery) AdvertiseDeferred(_ toolcontract.Invocation, result toolcontract.Result) ([]string, error) {
-	matched, err := decodeDiscoveryResult(result)
-	return matched.Names, err
+func (d *Discovery) DiscoveryProjection() func(toolcontract.Output) (*chat.ToolDiscoveryResult, error) {
+	return func(output toolcontract.Output) (*chat.ToolDiscoveryResult, error) {
+		matched, err := decodeDiscoveryResult(output)
+		if err != nil {
+			return nil, err
+		}
+		return &chat.ToolDiscoveryResult{Loaded: append([]string{}, matched.Names...)}, nil
+	}
 }
 
-func decodeDiscoveryResult(result toolcontract.Result) (discoveryResult, error) {
+func decodeDiscoveryResult(output toolcontract.Output) (discoveryResult, error) {
 	var matched discoveryResult
-	if err := json.Unmarshal(result.Output.Details, &matched, json.RejectUnknownMembers(true)); err != nil {
+	if err := json.Unmarshal(output.Details, &matched, json.RejectUnknownMembers(true)); err != nil {
 		return discoveryResult{}, fmt.Errorf("search_tools: decode selected matches: %w", err)
 	}
 	return matched, nil

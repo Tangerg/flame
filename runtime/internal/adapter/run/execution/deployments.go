@@ -17,8 +17,6 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-var _ interaction.AdvertisingTool = (*toolset.Discovery)(nil)
-
 type interactionDeploymentSet struct {
 	// Connection publication can occur between group resolutions. Recovery must
 	// retain each group's authority rather than reconstructing their union.

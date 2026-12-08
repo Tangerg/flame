@@ -130,7 +130,7 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@flame/icons": "*",
-    "@legendapp/list": "3.9.2",
+    "@legendapp/list": "3.9.4",
     "@stylexjs/stylex": "^0.19.2",
     "@types/mdast": "^4.0.4",
     "clsx": "^2.1.1",
@@ -148,7 +148,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "lightningcss": "^1.33.0",
-    "motion": "^15.0.1",
+    "motion": "^15.0.2",
     "prettier": "^3.10.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

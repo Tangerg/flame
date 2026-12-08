@@ -97,7 +97,7 @@ func (t *transcriptView) delta(key string, delta conversation.BlockDelta) error 
 
 func (t *transcriptView) prepareLiveText(live *liveText) error {
 	var next *markdownBlock
-	prepared := live.document.Snapshot().Prepare(context.Background(), func(ctx context.Context, source string) (grid.Drawable, error) {
+	prepared := live.document.Snapshot().Prepare(context.Background(), func(ctx context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
 		block := &markdownBlock{theme: t.theme, speaker: live.block.speaker}
 		block.setSource(ctx, source, t.lookFor(live.kind))
 		next = block

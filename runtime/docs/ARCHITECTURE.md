@@ -264,7 +264,7 @@ Frame owns their admitted Browser executions and Uses. No HTML bridge or closed
 action enum supplies a parallel dispatch path. Diagnostic `tools.invoke` keeps
 its diagnostic contract and is not a plugin action entrance.
 
-Tool search reports its fixed initial catalog and the names selected by that invocation. Its structured result owns the executed matches, including after argument rewriting; `interaction.AdvertisingTool` reads those names without repeating a search from the original model proposal. Scope validates the exact deferred bindings and commits cumulative Tool visibility only after successful execution. Neither a frozen description nor one search result can say which other Tools remain unloaded.
+Tool search reports its fixed initial catalog and the names selected by that invocation. Its structured result owns the executed matches, including after argument rewriting. The Scope discovery projection derives visibility from that result and validates it against the exact deferred bindings.
 
 `run_script` runs a model-authored JavaScript program in the QuickJS machine of
 `infra/script`, which reaches nothing but the host calls it is given. Its host is
@@ -278,7 +278,7 @@ that a hook asks about, that the script was not approved for, or that needs inpu
 is refused. The script's structured result records every real call and every
 result the script received. See [Code Mode](../../docs/decisions/code-mode.md).
 
-Scope's `ToolSetConfig.DecorateDispatcher` applies the product Segment gate to the full Tool child dispatch boundary. The same gate decorates model dispatch; per-Tool wrappers own only product approval, preparation, result projection and resource policy. Recovery uses the original ToolSet's `SettleToolResult` without replaying the dispatcher or its decorator.
+Model and Tool dispatch wait for the active product Segment. Scope's dispatch middleware supplies the original Effect identity to the model port. Tool wrappers own product approval, preparation, result projection and resource policy. Recovery settles the result through the original Interaction's `SettleToolResult`.
 
 Model boundaries preserve Scope's `chat.CallFailure` and use `chat.ClassifyFailure` for the complete invocation. A nested cause cannot establish non-execution for earlier work. An adapter uses `CallFailureNotExecuted` only while it still holds proof that the model was never called. Scope settles known failures directly; Runtime keeps physical consumption and product failure classification without replacing a known failure with host cancellation. Validated generation and usage survive later product publication failures. Unknown provider outcomes retain their uncertain execution semantics and the existing product stop policy. An initial commit failure retains Scope's `StartError` with its attempted root, incarnation, sequence and digest; these are reconciliation evidence, never an acknowledged head or permission to repeat execution.
 
@@ -622,7 +622,13 @@ checkpoint, alongside the original background restrictions and installed
 Tool bindings. Restoration uses the captured offer. Runtime owns filesystem
 authority, per-call approval and direct workspace inspection.
 
-Context compaction is decided only at an imminent main-model call from that call's complete request footprint: instructions, durable and transient messages, Tools, model options, provider limits, and provider-native counting when available. Protocol message count and Run completion are not pressure signals. The Compactor computes an immutable proposal through a read-only port. After request preparation succeeds, the Application commits history replacement, exact Run-watermark replacements, and the Compaction Item through one acknowledged execution fact and one storage transaction. Events propagate that confirmed commit. Preparation failure writes nothing; subsequent provider or event-publication failure cannot erase the committed compaction.
+The Compactor computes an immutable proposal from the upcoming main-model call's
+complete request footprint. It uses the instructions, conversation, Tools,
+options, provider limits and provider-native token counts when available. Scope
+prepares a revised request when steering arrives during preparation. When Scope
+dispatches the model call, the Application commits the selected proposal's
+history replacement, Run watermarks and Compaction Item in one transaction
+before invoking the provider. Events report that confirmed commit.
 
 The root Exit and successful Run terminal commit include the outstanding
 maintenance targets and any conversation input those targets require. The live

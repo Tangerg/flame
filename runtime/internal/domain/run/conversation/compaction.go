@@ -63,4 +63,6 @@ func (c Compaction) RebaseMessageMark(mark int) (int, error) {
 }
 
 func (c Compaction) ExpectedCount() int       { return c.expectedCount }
+func (c Compaction) Cutoff() int              { return c.cutoff }
+func (c Compaction) PrefixAfter() int         { return c.prefixAfter }
 func (c Compaction) Messages() []chat.Message { return c.replacement.Messages() }

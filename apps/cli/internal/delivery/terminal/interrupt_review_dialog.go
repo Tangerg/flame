@@ -71,7 +71,6 @@ func (p *interruptPrompts) openInterruptSummary() {
 	dressed := kit.NewForm(form)
 	paragraph := kit.NewParagraph(interruptSummary(review), p.theme.Text)
 	viewport := base.NewViewport(base.ViewportConfig{Content: scene.NewElement(scene.Passive(paragraph))})
-	viewport.Scroll().SetWheel(p.wheel)
 	pane := &interruptSummaryPane{viewport: viewport, form: dressed}
 	summary.dialog = newPresentationDialog(p.stack, kit.DialogConfig{
 		Behavior: base.DialogConfig{

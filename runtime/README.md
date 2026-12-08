@@ -25,10 +25,11 @@ default origin is `http://127.0.0.1:17171`. Follow the
 
 `FLAME_HOME` selects an absolute product root. The default is `~/.flame`.
 Runtime state lives beneath its `runtime/` directory. One serving Runtime owns
-that physical directory until shutdown completes. Use a fresh absolute root for
-an isolated instance or an incompatible store. Preserve previous data with its
-own deployment when pending work must be settled. See the
-[pre-release data policy](../DEVELOPMENT.md#pre-release-data-policy).
+that physical directory until shutdown completes. Use a fresh absolute
+`FLAME_HOME` for an isolated instance or when upgrading an incompatible store.
+Frame v0.11 changes the format of `flame-frame.db`. Before upgrading, settle
+pending work with the previous Runtime and retain its data directory and
+matching distribution. See the [pre-release data policy](../DEVELOPMENT.md#pre-release-data-policy).
 
 The standalone process accepts no positional arguments. Its first interrupt
 starts graceful shutdown. A second interrupt exits immediately. Wait for graceful

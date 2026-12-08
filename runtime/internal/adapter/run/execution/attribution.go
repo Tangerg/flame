@@ -1,9 +1,7 @@
 package execution
 
 import (
-	"bytes"
 	"context"
-	json "encoding/json/v2"
 	"errors"
 	"fmt"
 	"slices"
@@ -14,10 +12,15 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-const (
-	preparationMetadataKey = "flame.execution.preparation"
-	steerMetadataKey       = "flame.execution.steer"
-)
+const steerMetadataKey = "flame.execution.steer"
+
+type dispatchRequestKey struct{}
+
+func bindDispatchRequest(next scoperun.Dispatcher) scoperun.Dispatcher {
+	return scoperun.DispatcherFunc(func(ctx context.Context, request scoperun.EffectRequest, emit scoperun.DeltaEmitter) (scoperun.Settlement, error) {
+		return next.Dispatch(context.WithValue(ctx, dispatchRequestKey{}, request), request, emit)
+	})
+}
 
 type modelCallSource struct {
 	process  scoperun.ProcessID
@@ -44,41 +47,8 @@ func (r preparedModelReference) valid() bool {
 	return r.Process.Valid() && r.Effect.Valid() && r.Effect.Process == r.Process && r.Sequence > 0
 }
 
-func modelPreparationReference(messages []corechat.Message) (preparedModelReference, int, error) {
-	var reference preparedModelReference
-	index := -1
-	for position := range messages {
-		candidate, found, err := messages[position].Metadata.Decode[preparedModelReference](preparationMetadataKey)
-		if err != nil {
-			return reference, -1, err
-		}
-		if !found {
-			continue
-		}
-		if index >= 0 || !candidate.valid() {
-			return reference, -1, errors.New("execution: model request has ambiguous preparation ownership")
-		}
-		reference, index = candidate, position
-	}
-	if index < 0 {
-		return reference, -1, errors.New("execution: model request has no committed preparation reference")
-	}
-	return reference, index, nil
-}
-
-func withoutPreparationReference(messages []corechat.Message) []corechat.Message {
-	messages = cloneChatMessages(messages)
-	for index := range messages {
-		delete(messages[index].Metadata, preparationMetadataKey)
-		if len(messages[index].Metadata) == 0 {
-			messages[index].Metadata = nil
-		}
-	}
-	return messages
-}
-
 func withoutExecutionMetadata(messages []corechat.Message) []corechat.Message {
-	messages = withoutPreparationReference(messages)
+	messages = cloneChatMessages(messages)
 	for index := range messages {
 		delete(messages[index].Metadata, steerMetadataKey)
 		if len(messages[index].Metadata) == 0 {
@@ -88,42 +58,21 @@ func withoutExecutionMetadata(messages []corechat.Message) []corechat.Message {
 	return messages
 }
 
-func (i *interactionSession) modelSource(ctx context.Context, reference preparedModelReference, request *corechat.Request) (modelCallSource, error) {
-	history, err := i.committedTree(ctx, reference.Process.Root())
+func dispatchedModelCall(ctx context.Context) (modelCallSource, *corechat.Request, error) {
+	request, exists := ctx.Value(dispatchRequestKey{}).(scoperun.EffectRequest)
+	if !exists || !request.Valid() {
+		return modelCallSource{}, nil, errors.New("execution: model call requires its committed dispatcher request")
+	}
+	intent, model, err := interaction.ModelCallFromEffect(request.Effect())
 	if err != nil {
-		return modelCallSource{}, err
+		return modelCallSource{}, nil, err
 	}
-	inspection, err := i.logCache.inspect(history)
-	if err != nil {
-		return modelCallSource{}, err
+	if !model {
+		return modelCallSource{}, nil, errors.New("execution: dispatcher Effect is not a model call")
 	}
-	owner, found := inspection.Process(reference.Process)
-	if !found {
-		return modelCallSource{}, errors.New("execution: model preparation has no committed process")
-	}
-	for _, pending := range owner.PendingEffects {
-		candidate, model, err := interaction.ModelCallFromEffect(pending.Request.Effect())
-		if err != nil {
-			return modelCallSource{}, err
-		}
-		if !model {
-			continue
-		}
-		if candidate.Sequence != reference.Sequence {
-			return modelCallSource{}, errors.New("execution: model preparation differs from committed call sequence")
-		}
-		left, err := json.Marshal(candidate.Request, json.Deterministic(true))
-		if err != nil {
-			return modelCallSource{}, err
-		}
-		right, err := json.Marshal(request, json.Deterministic(true))
-		if err != nil || !bytes.Equal(left, right) {
-			return modelCallSource{}, errors.Join(errors.New("execution: physical request differs from committed model intent"), err)
-		}
-		return modelCallSource{process: reference.Process, effect: pending.Request.ID(), program: owner.Program,
-			sequence: candidate.Sequence}, nil
-	}
-	return modelCallSource{}, errors.New("execution: model call has no committed effect")
+	return modelCallSource{
+		process: request.ID().Process, effect: request.ID(), program: request.ProgramRef(), sequence: intent.Sequence,
+	}, intent.Request, nil
 }
 
 type toolCallSource struct {

@@ -60,6 +60,99 @@
       ],
       "type": "object"
     },
+    "CallV1InputChatToolDiscovery": {
+      "additionalProperties": false,
+      "properties": {
+        "deferred": {
+          "items": {
+            "$ref": "#/$defs/CallV1InputToolDefinition"
+          },
+          "type": "array"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/CallV1InputChatToolGroup"
+          },
+          "type": "array"
+        },
+        "mode": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "deferred"
+      ],
+      "type": "object"
+    },
+    "CallV1InputChatToolDiscoveryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "is_error": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "loaded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "wire": true
+      },
+      "required": [
+        "provider",
+        "kind",
+        "wire"
+      ],
+      "type": "object"
+    },
+    "CallV1InputChatToolDiscoveryResult": {
+      "additionalProperties": false,
+      "properties": {
+        "loaded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "CallV1InputChatToolGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "aliases": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "tools"
+      ],
+      "type": "object"
+    },
     "CallV1InputContentCitation": {
       "additionalProperties": false,
       "properties": {
@@ -243,6 +336,9 @@
         "tool_call": {
           "$ref": "#/$defs/CallV1InputChatToolCall"
         },
+        "tool_discovery": {
+          "$ref": "#/$defs/CallV1InputChatToolDiscoveryItem"
+        },
         "tool_result": {
           "$ref": "#/$defs/CallV1InputScopewireChatToolResultWire"
         }
@@ -255,6 +351,9 @@
     "CallV1InputScopewireChatToolResultWire": {
       "additionalProperties": false,
       "properties": {
+        "discovery": {
+          "$ref": "#/$defs/CallV1InputChatToolDiscoveryResult"
+        },
         "id": {
           "type": "string"
         },
@@ -365,6 +464,9 @@
         "tool_choice": {
           "$ref": "#/$defs/CallV1InputChatToolChoice"
         },
+        "tool_discovery": {
+          "$ref": "#/$defs/CallV1InputChatToolDiscovery"
+        },
         "tools": {
           "items": {
             "$ref": "#/$defs/CallV1InputToolDefinition"
@@ -431,6 +533,45 @@
         "id",
         "name"
       ],
+      "type": "object"
+    },
+    "CallV1OutputChatToolDiscoveryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "is_error": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "loaded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "wire": true
+      },
+      "required": [
+        "provider",
+        "kind",
+        "wire"
+      ],
+      "type": "object"
+    },
+    "CallV1OutputChatToolDiscoveryResult": {
+      "additionalProperties": false,
+      "properties": {
+        "loaded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
       "type": "object"
     },
     "CallV1OutputChatUsage": {
@@ -619,6 +760,9 @@
         "tool_call": {
           "$ref": "#/$defs/CallV1OutputChatToolCall"
         },
+        "tool_discovery": {
+          "$ref": "#/$defs/CallV1OutputChatToolDiscoveryItem"
+        },
         "tool_result": {
           "$ref": "#/$defs/CallV1OutputScopewireChatToolResultWire"
         }
@@ -655,6 +799,9 @@
     "CallV1OutputScopewireChatToolResultWire": {
       "additionalProperties": false,
       "properties": {
+        "discovery": {
+          "$ref": "#/$defs/CallV1OutputChatToolDiscoveryResult"
+        },
         "id": {
           "type": "string"
         },
@@ -804,6 +951,9 @@
         },
         "tool_call": {
           "$ref": "#/$defs/ToolCallDelta"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/StreamV1ChunkChatToolDiscoveryItem"
         }
       },
       "required": [
@@ -904,6 +1054,99 @@
       },
       "required": [
         "mode"
+      ],
+      "type": "object"
+    },
+    "CountV1InputChatToolDiscovery": {
+      "additionalProperties": false,
+      "properties": {
+        "deferred": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputToolDefinition"
+          },
+          "type": "array"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputChatToolGroup"
+          },
+          "type": "array"
+        },
+        "mode": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "deferred"
+      ],
+      "type": "object"
+    },
+    "CountV1InputChatToolDiscoveryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "is_error": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "loaded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "wire": true
+      },
+      "required": [
+        "provider",
+        "kind",
+        "wire"
+      ],
+      "type": "object"
+    },
+    "CountV1InputChatToolDiscoveryResult": {
+      "additionalProperties": false,
+      "properties": {
+        "loaded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "CountV1InputChatToolGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "aliases": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "tools"
       ],
       "type": "object"
     },
@@ -1090,6 +1333,9 @@
         "tool_call": {
           "$ref": "#/$defs/CountV1InputChatToolCall"
         },
+        "tool_discovery": {
+          "$ref": "#/$defs/CountV1InputChatToolDiscoveryItem"
+        },
         "tool_result": {
           "$ref": "#/$defs/CountV1InputScopewireChatToolResultWire"
         }
@@ -1102,6 +1348,9 @@
     "CountV1InputScopewireChatToolResultWire": {
       "additionalProperties": false,
       "properties": {
+        "discovery": {
+          "$ref": "#/$defs/CountV1InputChatToolDiscoveryResult"
+        },
         "id": {
           "type": "string"
         },
@@ -1211,6 +1460,9 @@
         },
         "tool_choice": {
           "$ref": "#/$defs/CountV1InputChatToolChoice"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/CountV1InputChatToolDiscovery"
         },
         "tools": {
           "items": {
@@ -1783,6 +2035,33 @@
     "StreamV1Chunk": {
       "$ref": "#/$defs/ResponseDelta"
     },
+    "StreamV1ChunkChatToolDiscoveryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "is_error": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "loaded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "wire": true
+      },
+      "required": [
+        "provider",
+        "kind",
+        "wire"
+      ],
+      "type": "object"
+    },
     "StreamV1ChunkChatUsage": {
       "additionalProperties": false,
       "properties": {
@@ -2009,6 +2288,99 @@
       ],
       "type": "object"
     },
+    "StreamV1InputChatToolDiscovery": {
+      "additionalProperties": false,
+      "properties": {
+        "deferred": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputToolDefinition"
+          },
+          "type": "array"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputChatToolGroup"
+          },
+          "type": "array"
+        },
+        "mode": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "deferred"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputChatToolDiscoveryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "is_error": {
+          "type": "boolean"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "loaded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "wire": true
+      },
+      "required": [
+        "provider",
+        "kind",
+        "wire"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputChatToolDiscoveryResult": {
+      "additionalProperties": false,
+      "properties": {
+        "loaded": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "StreamV1InputChatToolGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "aliases": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "tools"
+      ],
+      "type": "object"
+    },
     "StreamV1InputContentCitation": {
       "additionalProperties": false,
       "properties": {
@@ -2192,6 +2564,9 @@
         "tool_call": {
           "$ref": "#/$defs/StreamV1InputChatToolCall"
         },
+        "tool_discovery": {
+          "$ref": "#/$defs/StreamV1InputChatToolDiscoveryItem"
+        },
         "tool_result": {
           "$ref": "#/$defs/StreamV1InputScopewireChatToolResultWire"
         }
@@ -2204,6 +2579,9 @@
     "StreamV1InputScopewireChatToolResultWire": {
       "additionalProperties": false,
       "properties": {
+        "discovery": {
+          "$ref": "#/$defs/StreamV1InputChatToolDiscoveryResult"
+        },
         "id": {
           "type": "string"
         },
@@ -2313,6 +2691,9 @@
         },
         "tool_choice": {
           "$ref": "#/$defs/StreamV1InputChatToolChoice"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/StreamV1InputChatToolDiscovery"
         },
         "tools": {
           "items": {

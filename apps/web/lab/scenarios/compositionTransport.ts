@@ -53,7 +53,7 @@ export async function createCompositionTransport(
   }
   const session: PluginBrowserSession = {
     authority: { id: "lab-composition", epoch: "1" },
-    realm: { id: "lab-document", epoch: "1" },
+    realm: "lab-document",
     credential: "recorded-lab-credential",
     controlEndpoint: new URL("/lab/composition-control", location.origin).href,
     maximumMessageBytes: 1 << 20,

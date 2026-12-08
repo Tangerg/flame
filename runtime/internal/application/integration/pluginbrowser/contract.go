@@ -14,7 +14,7 @@ import (
 
 type Session struct {
 	Authority           framebrowser.Authority
-	Realm               framebrowser.Realm
+	Realm               framehost.RealmID
 	Credential          string
 	ControlEndpoint     string
 	MaximumMessageBytes int
@@ -27,13 +27,13 @@ type Session struct {
 type OpenRequest struct {
 	OperationID string
 	ResumeToken string
-	Resume      *framebrowser.Realm
+	Resume      *framehost.RealmID
 }
 
 type ComponentRequest struct {
 	OperationID  string
 	ParentUseID  string
-	Realm        framebrowser.Realm
+	Realm        framehost.RealmID
 	Installation identity.InstallationID
 	Digest       framevalue.Digest
 	Component    plugin.ContributionID

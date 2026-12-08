@@ -3,14 +3,14 @@ module github.com/Tangerg/flame/sdk/go
 go 1.27.4
 
 require (
-	github.com/Tangerg/frame v0.9.0
-	github.com/Tangerg/go-sdk v1.9.1-scope.1
-	github.com/Tangerg/scope/core v0.67.0
-	github.com/Tangerg/scope/httpguard v0.67.0
-	github.com/Tangerg/scope/jsonschema v0.67.0
-	github.com/Tangerg/scope/mcp v0.67.0
-	github.com/Tangerg/scope/models/catalog v0.67.0
-	github.com/Tangerg/scope/tools v0.67.0
+	github.com/Tangerg/frame v0.11.0
+	github.com/Tangerg/go-sdk v1.9.1-scope.1.0.20261207193639-e15fd6d43cb1
+	github.com/Tangerg/scope/core v0.68.0
+	github.com/Tangerg/scope/httpguard v0.68.0
+	github.com/Tangerg/scope/jsonschema v0.68.0
+	github.com/Tangerg/scope/mcp v0.68.0
+	github.com/Tangerg/scope/models/catalog v0.68.0
+	github.com/Tangerg/scope/tools v0.68.0
 	github.com/Tangerg/sse v0.1.0
 	github.com/google/uuid v1.6.0
 	github.com/samber/lo v1.53.0
@@ -22,7 +22,7 @@ require (
 )
 
 require (
-	github.com/Tangerg/scope/otel v0.67.0 // indirect
+	github.com/Tangerg/scope/otel v0.68.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/buger/jsonparser v1.6.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
@@ -44,6 +44,7 @@ require (
 	go.opentelemetry.io/otel v1.48.0 // indirect
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
 	go.opentelemetry.io/otel/metric v1.48.0 // indirect
+	go.opentelemetry.io/otel/sdk v1.48.0 // indirect
 	go.opentelemetry.io/otel/trace v1.48.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Flame Runtime Protocol wire types",
-  "protocolVersion": "2026-12-07.1",
+  "protocolVersion": "2026-12-08.1",
   "$defs": {
     "AcquirePluginComponentRequest": {
       "type": "object",
@@ -26,7 +26,7 @@
           "type": "string"
         },
         "realm": {
-          "$ref": "#/$defs/PluginBrowserRealm"
+          "type": "string"
         }
       },
       "required": [
@@ -7094,7 +7094,7 @@
           "minLength": 1
         },
         "resume": {
-          "$ref": "#/$defs/PluginBrowserRealm"
+          "type": "string"
         },
         "resumeToken": {
           "type": "string",
@@ -7457,21 +7457,6 @@
         "objectId"
       ]
     },
-    "PluginBrowserRealm": {
-      "type": "object",
-      "properties": {
-        "epoch": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "epoch",
-        "id"
-      ]
-    },
     "PluginBrowserRetention": {
       "type": "object",
       "properties": {
@@ -7479,7 +7464,7 @@
           "type": "string"
         },
         "realm": {
-          "$ref": "#/$defs/PluginBrowserRealm"
+          "type": "string"
         },
         "releases": {
           "type": "array",
@@ -7531,7 +7516,7 @@
           "minimum": 1
         },
         "realm": {
-          "$ref": "#/$defs/PluginBrowserRealm"
+          "type": "string"
         }
       },
       "required": [
@@ -7574,7 +7559,7 @@
           "type": "string"
         },
         "realm": {
-          "$ref": "#/$defs/PluginBrowserRealm"
+          "type": "string"
         },
         "scopeGeneration": {
           "type": "string"

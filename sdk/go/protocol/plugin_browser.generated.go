@@ -41,10 +41,7 @@ type PluginBrowserObjectRef struct {
 	ObjectID string                   "json:\"objectId\""
 }
 
-type PluginBrowserRealm struct {
-	ID    string "json:\"id\""
-	Epoch string "json:\"epoch\""
-}
+type PluginBrowserRealmID string
 
 type PluginBrowserScopeRef struct {
 	ScopeID         string "json:\"scopeId\""
@@ -57,7 +54,7 @@ type PluginBrowserUseGrant struct {
 	ID            string                 "json:\"id\""
 	ApprovalToken string                 "json:\"approvalToken\""
 	Authority     PluginBrowserAuthority "json:\"authority\""
-	Realm         PluginBrowserRealm     "json:\"realm\""
+	Realm         PluginBrowserRealmID   "json:\"realm\""
 	Execution     PluginBrowserExecution "json:\"execution\""
 	PluginBrowserScopeRef
 	Objects []PluginBrowserObjectRef "json:\"objects\""

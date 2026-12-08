@@ -65,7 +65,7 @@ func (i *interactionModelContextReducer) PrepareContext(
 	ctx context.Context,
 	preparation interaction.ContextInvocation,
 	request *corechat.Request,
-) (messages []corechat.Message, err error) {
+) (_ []corechat.Message, err error) {
 	invocation := modelCallSource{process: preparation.Effect.ID().Process, effect: preparation.Effect.ID(),
 		program: preparation.Effect.ProgramRef(), sequence: preparation.Sequence}
 	if i == nil || i.session == nil || request == nil || !invocation.valid() {
@@ -78,7 +78,6 @@ func (i *interactionModelContextReducer) PrepareContext(
 		return nil, err
 	}
 	request = request.Clone()
-	request.Messages = withoutPreparationReference(request.Messages)
 	defer func() {
 		if err != nil {
 			if failure, ok := errors.AsType[*run.FailureError](err); ok && failure.Kind == run.FailureModelCallLimit {
@@ -86,15 +85,7 @@ func (i *interactionModelContextReducer) PrepareContext(
 			}
 			i.session.effectFailures.record(invocation.effect, err)
 			i.session.lifetime.wakeUnknown()
-			return
 		}
-		if len(messages) == 0 {
-			err = &interaction.ContextFailure{Cause: errors.New("execution: context preparation returned no messages")}
-			return
-		}
-		err = messages[len(messages)-1].Metadata.Set(preparationMetadataKey, preparedModelReference{
-			Process: invocation.process, Effect: invocation.effect, Sequence: invocation.sequence,
-		})
 	}()
 	if err := i.validateContextSources(ctx, request); err != nil {
 		return nil, err
@@ -103,7 +94,7 @@ func (i *interactionModelContextReducer) PrepareContext(
 	if err != nil {
 		return nil, err
 	}
-	return i.compactContext(calling, invocation, contextView, candidate, hasResumeInputs)
+	return i.compactContext(calling, preparation, invocation, contextView, candidate, hasResumeInputs)
 }
 
 func (i *interactionModelContextReducer) validateContextSources(ctx context.Context, request *corechat.Request) error {
@@ -163,12 +154,13 @@ func (i *interactionModelContextReducer) prepareContextView(ctx context.Context,
 			return nil, modelRequestContext{}, nil, false, err
 		}
 	}
-	candidate := append(slices.Clip(request.Messages[len(i.instructions):]), resumeMessages...)
-	contextView := modelRequestContext{request: request, instructions: i.instructions, fixed: cloneChatMessages(i.instructions), tail: append(cloneChatMessages(tail), cloneChatMessages(material)...)}
+	instructions := request.Messages[:len(i.instructions)]
+	candidate := append(slices.Clip(request.Messages[len(instructions):]), resumeMessages...)
+	contextView := modelRequestContext{request: request, instructions: instructions, tail: append(cloneChatMessages(tail), cloneChatMessages(material)...)}
 	return calling, contextView, candidate, len(resumeMessages) != 0, nil
 }
 
-func (i *interactionModelContextReducer) compactContext(calling context.Context, invocation modelCallSource, contextView modelRequestContext, candidate []corechat.Message, hasResumeInputs bool) ([]corechat.Message, error) {
+func (i *interactionModelContextReducer) compactContext(calling context.Context, preparation interaction.ContextInvocation, invocation modelCallSource, contextView modelRequestContext, candidate []corechat.Message, hasResumeInputs bool) ([]corechat.Message, error) {
 	preCompact := func(ctx context.Context) (bool, error) {
 		return i.session.compactionHook.BeforeCompaction(ctx, i.start.SessionID, i.start.WorkspaceCWD)
 	}
@@ -179,7 +171,7 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 		Selection:    i.start.ModelSelection,
 		Limits:       i.session.selectedChat.TokenLimits(),
 		RequestFits:  i.session.selectedChat.RequestFits,
-		Instructions: contextView.fixed,
+		Instructions: contextView.instructions,
 		Candidate:    candidate,
 		Trailer:      contextView.tail,
 		Tools:        contextView.request.Tools,
@@ -211,7 +203,7 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 		return nil, err
 	}
 	effective := contextView.canonical(result.Messages())
-	validation, err := i.admitContext(calling, contextView, result.Messages())
+	validation, err := i.admitContext(calling, preparation, effective, contextView.tail)
 	if err != nil {
 		return nil, err
 	}
@@ -222,40 +214,42 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 			return nil, err
 		}
 	}
-	if err := i.session.material.prepare(invocation, validation, estimate); err != nil {
+	boundary, err := prepareCompactionBoundary(compaction, result)
+	if err != nil {
 		return nil, err
 	}
-	if err := i.commitCompaction(calling, invocation.process, compaction, result); err != nil {
+	if err := i.session.material.prepare(invocation, validation, estimate, boundary); err != nil {
 		return nil, err
 	}
 	return effective, nil
 }
 
-func (i *interactionModelContextReducer) commitCompaction(ctx context.Context, process scoperun.ProcessID, compaction ModelContextCompaction, result ModelContextCompactionResult) error {
-	if result.Changed() {
-		summary := result.Summary()
-		if summary == "" {
-			summary = "Trimmed model context."
+func prepareCompactionBoundary(compaction ModelContextCompaction, result ModelContextCompactionResult) (*preparedCompaction, error) {
+	if !result.Changed() {
+		return nil, nil
+	}
+	summary := result.Summary()
+	if summary == "" {
+		summary = "Trimmed model context."
+	}
+	before, after := result.MessageCounts()
+	boundary := &preparedCompaction{Summary: summary, MessagesBefore: before, MessagesAfter: after}
+	if compaction.Durable() {
+		rewrite, found := result.Rewrite()
+		if !found {
+			return nil, errors.New("execution: durable compaction has no history proposal")
 		}
-		before, after := result.MessageCounts()
-		fact := runs.CompactionBoundary{Summary: summary, MessagesBefore: before, MessagesAfter: after}
-		if compaction.Durable() {
-			rewrite, found := result.Rewrite()
-			if !found {
-				return errors.New("execution: durable compaction has no history proposal")
-			}
-			fact.Rewrite = new(rewrite)
-		}
-		if err := i.session.commitFact(ctx, i.session.executorMember(process), fact); err != nil {
-			return err
+		boundary.Rewrite = &preparedConversationRewrite{
+			ExpectedCount: rewrite.ExpectedCount(), Cutoff: rewrite.Cutoff(), PrefixAfter: rewrite.PrefixAfter(),
+			Messages: rewrite.Messages(),
 		}
 	}
-	return nil
+	return boundary, nil
 }
 
 type modelRequestContext struct {
-	request                   *corechat.Request
-	instructions, fixed, tail []corechat.Message
+	request            *corechat.Request
+	instructions, tail []corechat.Message
 }
 
 func (c modelRequestContext) canonical(history []corechat.Message) []corechat.Message {
@@ -264,13 +258,17 @@ func (c modelRequestContext) canonical(history []corechat.Message) []corechat.Me
 
 func (c modelRequestContext) compose(history []corechat.Message) *corechat.Request {
 	request := c.request.Clone()
-	request.Messages = append(cloneChatMessages(c.fixed), cloneChatMessages(history)...)
+	request.Messages = c.canonical(cloneChatMessages(history))
 	request.Messages = append(request.Messages, cloneChatMessages(c.tail)...)
 	return request
 }
 
-func (i *interactionModelContextReducer) admitContext(ctx context.Context, view modelRequestContext, history []corechat.Message) (*corechat.Request, error) {
-	request := view.compose(history)
+func (i *interactionModelContextReducer) admitContext(ctx context.Context, preparation interaction.ContextInvocation, messages, tail []corechat.Message) (*corechat.Request, error) {
+	request, err := preparation.RequestWithMessages(messages)
+	if err != nil {
+		return nil, &interaction.ContextFailure{Cause: err}
+	}
+	request.Messages = append(request.Messages, cloneChatMessages(tail)...)
 	if err := request.Validate(); err != nil {
 		return nil, &interaction.ContextFailure{Cause: fmt.Errorf("execution: reduced model context: %w", err)}
 	}

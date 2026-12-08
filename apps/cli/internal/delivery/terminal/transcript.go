@@ -24,7 +24,6 @@ const minimumTranscriptRetain = 4
 type transcriptView struct {
 	theme  kit.Theme
 	glyphs kit.Glyphs
-	wheel  input.Wheel
 	look   markdown.Look
 	syntax highlight.Renderer
 
@@ -145,14 +144,13 @@ func newTranscriptView(
 	theme kit.Theme,
 	glyphs kit.Glyphs,
 	locale string,
-	wheel input.Wheel,
 	syntax highlight.Renderer,
 	retain int,
 	details bool,
 	clipboard base.Clipboard,
 ) *transcriptView {
 	c := &transcriptView{
-		theme: theme, glyphs: glyphs, wheel: wheel,
+		theme: theme, glyphs: glyphs,
 		look: markdownLook(theme, locale, syntax), syntax: syntax,
 		search: newTranscriptSearch(), retain: max(retain, minimumTranscriptRetain), details: details,
 		clipboard: clipboard, entries: make(map[transcriptEntryID]*transcriptEntry),

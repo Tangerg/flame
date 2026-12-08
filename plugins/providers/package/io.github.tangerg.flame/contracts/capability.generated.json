@@ -174,6 +174,9 @@
               "tool_call": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGw"
               },
+              "tool_discovery": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0"
+              },
               "tool_result": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl"
               }
@@ -198,6 +201,9 @@
               "tool_choice": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENob2ljZQ"
               },
+              "tool_discovery": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeQ"
+              },
               "tools": {
                 "items": {
                   "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg"
@@ -213,6 +219,9 @@
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl": {
             "additionalProperties": false,
             "properties": {
+              "discovery": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA"
+              },
               "id": {
                 "type": "string"
               },
@@ -365,6 +374,99 @@
             },
             "required": [
               "mode"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeQ": {
+            "additionalProperties": false,
+            "properties": {
+              "deferred": {
+                "items": {
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg"
+                },
+                "type": "array"
+              },
+              "groups": {
+                "items": {
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbEdyb3Vw"
+                },
+                "type": "array"
+              },
+              "mode": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "deferred"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0": {
+            "additionalProperties": false,
+            "properties": {
+              "is_error": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "loaded": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "wire": true
+            },
+            "required": [
+              "provider",
+              "kind",
+              "wire"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA": {
+            "additionalProperties": false,
+            "properties": {
+              "loaded": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbEdyb3Vw": {
+            "additionalProperties": false,
+            "properties": {
+              "aliases": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "description": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "tools": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "name",
+              "description",
+              "tools"
             ],
             "type": "object"
           },
@@ -593,6 +695,9 @@
               "tool_call": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGw"
               },
+              "tool_discovery": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0"
+              },
               "tool_result": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl"
               }
@@ -641,6 +746,9 @@
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl": {
             "additionalProperties": false,
             "properties": {
+              "discovery": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA"
+              },
               "id": {
                 "type": "string"
               },
@@ -770,6 +878,45 @@
               "id",
               "name"
             ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0": {
+            "additionalProperties": false,
+            "properties": {
+              "is_error": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "loaded": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "wire": true
+            },
+            "required": [
+              "provider",
+              "kind",
+              "wire"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA": {
+            "additionalProperties": false,
+            "properties": {
+              "loaded": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
             "type": "object"
           },
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VXNhZ2U": {
@@ -1073,6 +1220,9 @@
               "tool_call": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGw"
               },
+              "tool_discovery": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0"
+              },
               "tool_result": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl"
               }
@@ -1097,6 +1247,9 @@
               "tool_choice": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENob2ljZQ"
               },
+              "tool_discovery": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeQ"
+              },
               "tools": {
                 "items": {
                   "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg"
@@ -1112,6 +1265,9 @@
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl": {
             "additionalProperties": false,
             "properties": {
+              "discovery": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA"
+              },
               "id": {
                 "type": "string"
               },
@@ -1264,6 +1420,99 @@
             },
             "required": [
               "mode"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeQ": {
+            "additionalProperties": false,
+            "properties": {
+              "deferred": {
+                "items": {
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg"
+                },
+                "type": "array"
+              },
+              "groups": {
+                "items": {
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbEdyb3Vw"
+                },
+                "type": "array"
+              },
+              "mode": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "deferred"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0": {
+            "additionalProperties": false,
+            "properties": {
+              "is_error": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "loaded": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "wire": true
+            },
+            "required": [
+              "provider",
+              "kind",
+              "wire"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA": {
+            "additionalProperties": false,
+            "properties": {
+              "loaded": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbEdyb3Vw": {
+            "additionalProperties": false,
+            "properties": {
+              "aliases": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "description": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "tools": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "name",
+              "description",
+              "tools"
             ],
             "type": "object"
           },
@@ -2284,6 +2533,9 @@
               "tool_call": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGw"
               },
+              "tool_discovery": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0"
+              },
               "tool_result": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl"
               }
@@ -2308,6 +2560,9 @@
               "tool_choice": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENob2ljZQ"
               },
+              "tool_discovery": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeQ"
+              },
               "tools": {
                 "items": {
                   "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg"
@@ -2323,6 +2578,9 @@
           "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl": {
             "additionalProperties": false,
             "properties": {
+              "discovery": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA"
+              },
               "id": {
                 "type": "string"
               },
@@ -2475,6 +2733,99 @@
             },
             "required": [
               "mode"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeQ": {
+            "additionalProperties": false,
+            "properties": {
+              "deferred": {
+                "items": {
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg"
+                },
+                "type": "array"
+              },
+              "groups": {
+                "items": {
+                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbEdyb3Vw"
+                },
+                "type": "array"
+              },
+              "mode": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "deferred"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0": {
+            "additionalProperties": false,
+            "properties": {
+              "is_error": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "loaded": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "wire": true
+            },
+            "required": [
+              "provider",
+              "kind",
+              "wire"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA": {
+            "additionalProperties": false,
+            "properties": {
+              "loaded": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbEdyb3Vw": {
+            "additionalProperties": false,
+            "properties": {
+              "aliases": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "description": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "tools": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "name",
+              "description",
+              "tools"
             ],
             "type": "object"
           },
@@ -2667,6 +3018,9 @@
               },
               "tool_call": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGxEZWx0YQ"
+              },
+              "tool_discovery": {
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0"
               }
             },
             "required": [
@@ -2814,6 +3168,33 @@
             "required": [
               "id",
               "name"
+            ],
+            "type": "object"
+          },
+          "go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0": {
+            "additionalProperties": false,
+            "properties": {
+              "is_error": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "loaded": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "wire": true
+            },
+            "required": [
+              "provider",
+              "kind",
+              "wire"
             ],
             "type": "object"
           },

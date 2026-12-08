@@ -164,7 +164,7 @@ func markdownLook(theme kit.Theme, locale string, syntax highlight.Renderer) mar
 		Glyphs: markdown.GlyphsFor(locale),
 	}
 	look.RenderCode = markdownFences(syntax, nil)
-	look.RenderMath = func(_ context.Context, source string) (grid.Drawable, error) {
+	look.RenderMath = func(_ context.Context, source string, _ grid.Drawable) (grid.Drawable, error) {
 		formula := latex.Render(source, latex.Look{Text: theme.Text, Rule: theme.Subtle, Error: theme.Danger, Glyphs: latex.GlyphsFor(locale)})
 		return formula, formula.Err()
 	}

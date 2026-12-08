@@ -26,30 +26,23 @@ type observedInteractionModel struct {
 }
 
 type modelDispatch struct {
-	source       modelCallSource
-	callID       string
-	lateMessages []corechat.Message
+	source   modelCallSource
+	callID   string
+	prepared *corechat.Request
 }
 
 func (o *observedInteractionModel) request(dispatch modelDispatch) (*corechat.Request, error) {
-	sent, err := o.session.material.providerRequest(dispatch.source)
-	if err != nil {
+	if err := o.session.selectedChat.AdmitInput(dispatch.prepared); err != nil {
 		return nil, err
 	}
-	// Scope may accept steering while preparation is in flight. Those authored
-	// messages follow the preparation marker and must reach this physical call.
-	sent.Messages = append(sent.Messages, withoutExecutionMetadata(dispatch.lateMessages)...)
-	if err := o.session.selectedChat.AdmitInput(sent); err != nil {
-		return nil, err
-	}
-	return sent, nil
+	return dispatch.prepared, nil
 }
 
 func (o *observedInteractionModel) Call(
 	ctx context.Context,
-	request *corechat.Request,
+	_ *corechat.Request,
 ) (*corechat.Response, error) {
-	dispatch, err := o.begin(ctx, request)
+	dispatch, err := o.begin(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -81,11 +74,11 @@ func (o *observedInteractionModel) Call(
 
 func (o *observedInteractionModel) Stream(
 	ctx context.Context,
-	request *corechat.Request,
+	_ *corechat.Request,
 ) iter.Seq2[*corechat.ResponseDelta, error] {
 	return func(yield func(*corechat.ResponseDelta, error) bool) {
 		callCtx := ctx
-		dispatch, err := o.begin(callCtx, request)
+		dispatch, err := o.begin(callCtx)
 		if err != nil {
 			yield(nil, err)
 			return
@@ -239,19 +232,11 @@ func (o *observedInteractionModel) settleFailedCall(ctx context.Context, invocat
 
 func (o *observedInteractionModel) begin(
 	ctx context.Context,
-	request *corechat.Request,
 ) (_ modelDispatch, err error) {
 	if err := o.session.awaitDispatchSegment(ctx); err != nil {
 		return modelDispatch{}, err
 	}
-	if request == nil {
-		return modelDispatch{}, errors.New("execution: model request is nil")
-	}
-	reference, lastPrepared, err := modelPreparationReference(request.Messages)
-	if err != nil {
-		return modelDispatch{}, err
-	}
-	invocation, err := o.session.modelSource(ctx, reference, request)
+	invocation, request, err := dispatchedModelCall(ctx)
 	if err != nil {
 		return modelDispatch{}, err
 	}
@@ -262,23 +247,37 @@ func (o *observedInteractionModel) begin(
 			err = &coreinvocation.Failure{Kind: coreinvocation.FailureNotExecuted, Cause: err}
 		}
 	}()
+	prepared, err := o.session.material.providerRequest(invocation)
+	if err != nil {
+		return modelDispatch{}, err
+	}
 	callIdentity, err := modelInvocationID(invocation)
 	if err != nil {
 		return modelDispatch{}, err
 	}
 	callID := callIdentity.String()
 	member := o.session.executorMember(process)
+	// Scope can supersede preparation when new steering arrives. Only the
+	// dispatched model call adopts the compaction prepared for its input.
+	if prepared.compaction != nil {
+		boundary, err := prepared.compaction.fact()
+		if err != nil {
+			return modelDispatch{}, err
+		}
+		if err := o.session.commitFact(ctx, member, boundary); err != nil {
+			return modelDispatch{}, fmt.Errorf("execution: commit prepared context compaction: %w", err)
+		}
+	}
 	o.session.retireToolReceiptPrefix(member.MemberID)
-	late := request.Messages[lastPrepared+1:]
 	if process == o.session.rootID {
-		if err := o.session.commitAppliedInputs(ctx, member, request.Messages[:lastPrepared+1], late); err != nil {
+		if err := o.session.commitAppliedInputs(ctx, member, request.Messages); err != nil {
 			return modelDispatch{}, err
 		}
 	}
 	if err := o.session.commitFact(ctx, member, runs.ModelCallStarted{CallID: callID, Purpose: run.ModelConversation}); err != nil {
 		return modelDispatch{}, fmt.Errorf("execution: commit model call start: %w", err)
 	}
-	return modelDispatch{source: invocation, callID: callID, lateMessages: late}, nil
+	return modelDispatch{source: invocation, callID: callID, prepared: prepared.request}, nil
 }
 
 func (o *observedInteractionModel) complete(

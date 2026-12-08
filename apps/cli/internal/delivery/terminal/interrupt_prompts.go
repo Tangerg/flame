@@ -5,7 +5,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/oolong/extensions/highlight"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/program"
 	"github.com/Tangerg/oolong/ui/kit"
@@ -27,7 +26,6 @@ type interruptPrompts struct {
 	theme     kit.Theme
 	glyphs    kit.Glyphs
 	syntax    highlight.Renderer
-	wheel     input.Wheel
 	clipboard program.Clipboard
 
 	review *interruptReview
@@ -54,17 +52,16 @@ type interruptPromptsConfig struct {
 	theme       kit.Theme
 	glyphs      kit.Glyphs
 	syntax      highlight.Renderer
-	wheel       input.Wheel
 	clipboard   program.Clipboard
 }
 
 func newInterruptPrompts(cfg interruptPromptsConfig) *interruptPrompts {
 	p := &interruptPrompts{
 		run: cfg.run, editContext: cfg.editContext, remember: cfg.remember,
-		stack: cfg.stack, theme: cfg.theme, glyphs: cfg.glyphs, syntax: cfg.syntax, wheel: cfg.wheel, clipboard: cfg.clipboard,
+		stack: cfg.stack, theme: cfg.theme, glyphs: cfg.glyphs, syntax: cfg.syntax, clipboard: cfg.clipboard,
 	}
 	p.approvalPane = approvalPane{theme: cfg.theme, glyphs: cfg.glyphs, detail: kit.NewParagraph("", cfg.theme.Text)}
-	p.approvalPane.initialize(cfg.wheel)
+	p.approvalPane.initialize()
 	p.setApprovalForm(approvalAllowOnce)
 	p.approvalDialog = newPresentationDialog(cfg.stack, kit.DialogConfig{
 		Behavior: base.DialogConfig{

@@ -57,7 +57,6 @@ type readerPane struct {
 	theme     kit.Theme
 	glyphs    kit.Glyphs
 	syntax    highlight.Renderer
-	wheel     input.Wheel
 	clipboard base.Clipboard
 	keys      *keymap.Map
 
@@ -83,7 +82,7 @@ type readerPane struct {
 	observingSource bool
 }
 
-func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer, wheel input.Wheel, clipboard base.Clipboard) *readerPane {
+func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer, clipboard base.Clipboard) *readerPane {
 	keys := base.DefaultScrollKeys()
 	keys.Bind(readerFind, input.Ctrl.Rune('f'))
 	keys.Bind(readerNext, input.Chord{Code: input.F3})
@@ -91,7 +90,7 @@ func newReaderPane(theme kit.Theme, glyphs kit.Glyphs, syntax highlight.Renderer
 	keys.Bind(readerCopy, input.Alt.Rune('c'))
 	keys.Bind(readerClose, input.Chord{Code: input.Esc})
 	r := &readerPane{
-		theme: theme, glyphs: glyphs, syntax: syntax, wheel: wheel, clipboard: clipboard,
+		theme: theme, glyphs: glyphs, syntax: syntax, clipboard: clipboard,
 		keys: keys, search: newReadingSearch(), preferredMatch: -1,
 	}
 	r.body = scene.NewGroup(scene.GroupConfig{Overlay: true, Element: scene.ElementConfig{Key: "reader-body", Focusable: func() bool { return true }, Preview: func(event scene.Event) scene.EventResult {
@@ -186,7 +185,6 @@ func (r *readerPane) resetContent(blocks []grid.Drawable, placement readerPlacem
 	view := kit.NewTranscript(kit.TranscriptConfig{Behavior: base.TranscriptConfig{Key: "reader-window", MaxItems: max(len(blocks), 1), Keys: r.keys}, Scope: r.theme.Scope(), Glyphs: r.glyphs})
 	r.surface, r.content = view, view.Controller()
 	r.scroll, r.selection = r.content.Scroll(), r.content.Selection()
-	r.scroll.SetWheel(r.wheel)
 	for _, block := range blocks {
 		if _, err := r.content.Add(block); err != nil {
 			panic(err)

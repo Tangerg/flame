@@ -141,24 +141,31 @@ type terminalAppearance struct {
 	syntax highlight.Renderer
 }
 
-func newTerminalAppearance(loop *program.Runtime) terminalAppearance {
+func newTerminalAppearance(loop *program.Runtime) (terminalAppearance, error) {
 	ground := loop.Environment().Ground()
 	scheme := highlight.Scheme("github-dark")
 	if ground.Light() {
 		scheme = "github"
 	}
-	return terminalAppearance{
-		theme: kit.Suited(ground), glyphs: kit.GlyphsFor(loop.Environment().Locale()), syntax: highlight.New(scheme),
+	syntax, err := highlight.New(scheme)
+	if err != nil {
+		return terminalAppearance{}, fmt.Errorf("terminal appearance: %w", err)
 	}
+	return terminalAppearance{
+		theme: kit.Suited(ground), glyphs: kit.GlyphsFor(loop.Environment().Locale()), syntax: syntax,
+	}, nil
 }
 
 func newApp(loop *program.Runtime, cfg appConfig) (*app, error) {
+	appearance, err := newTerminalAppearance(loop)
+	if err != nil {
+		return nil, err
+	}
 	scope, err := loop.NewScope(program.ScopeConfig{Context: cfg.context})
 	if err != nil {
 		return nil, fmt.Errorf("terminal lifetime: %w", err)
 	}
-	appearance := newTerminalAppearance(loop)
-	transcript := newTranscriptView(appearance.theme, appearance.glyphs, loop.Environment().Locale(), loop.Environment().Wheel(), appearance.syntax, cfg.settings.UI.TranscriptRetain, cfg.settings.UI.ToolDetails, loop.Clipboard())
+	transcript := newTranscriptView(appearance.theme, appearance.glyphs, loop.Environment().Locale(), appearance.syntax, cfg.settings.UI.TranscriptRetain, cfg.settings.UI.ToolDetails, loop.Clipboard())
 	brand := newBrandBanner(
 		appearance.theme,
 		appearance.glyphs,
@@ -350,7 +357,7 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 	a.prompts = newInterruptPrompts(interruptPromptsConfig{
 		run: a.runs, editContext: a.contextEditors.open, remember: func() settings.RememberPreference { return a.settings.Approval.Remember },
 		stack: &a.stack, theme: theme, glyphs: glyphs, syntax: a.syntax,
-		wheel: a.loop.Environment().Wheel(), clipboard: a.loop.Clipboard(),
+		clipboard: a.loop.Clipboard(),
 	})
 	a.buildWorkspacePicker(theme, glyphs)
 	a.buildTimeline(theme, glyphs)
@@ -366,9 +373,9 @@ func (a *app) buildInterface(appearance terminalAppearance, editorKeys *keymap.M
 		},
 		choose: a.chooseCommand,
 	})
-	a.shortcuts = newShortcutGuide(&a.stack, theme, glyphs, a.loop.Environment().Wheel(), editorKeys, a.transcript.Keys())
+	a.shortcuts = newShortcutGuide(&a.stack, theme, glyphs, editorKeys, a.transcript.Keys())
 	a.search = newLiveSearch(&a.stack, theme, glyphs, a.tasks, a.currentTranscript, a.message)
-	a.confirm = &confirmPrompt{stack: &a.stack, theme: theme, glyphs: glyphs, wheel: a.loop.Environment().Wheel(), session: &a.lifecycle.state}
+	a.confirm = &confirmPrompt{stack: &a.stack, theme: theme, glyphs: glyphs, session: &a.lifecycle.state}
 	a.reader = newReaderSurface(readerSurfaceConfig{
 		theme: theme, glyphs: glyphs, syntax: a.syntax, stack: &a.stack, loop: a.loop,
 		tasks: a.tasks, status: a.status, message: a.message,

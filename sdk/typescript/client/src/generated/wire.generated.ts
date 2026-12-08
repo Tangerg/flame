@@ -9,7 +9,7 @@
 // in the generated validator and in schema.json.
 
 // The wire version this runtime serves; a client states it in request metadata.
-export const PROTOCOL_VERSION = "2026-12-07.1";
+export const PROTOCOL_VERSION = "2026-12-08.1";
 
 // The only Session Artifact version this runtime imports or exports.
 export const SESSION_ARTIFACT_VERSION = 35;
@@ -253,7 +253,7 @@ export interface AcquirePluginComponentRequest {
   installationId: string;
   operationId: string;
   parentUseId?: string;
-  realm: PluginBrowserRealm;
+  realm: string;
 }
 
 export interface ActiveRunRef {
@@ -1341,7 +1341,7 @@ export interface ModelUsage {
 
 export interface OpenPluginBrowserRealmRequest {
   operationId: string;
-  resume?: PluginBrowserRealm;
+  resume?: string;
   resumeToken: string;
 }
 
@@ -1433,14 +1433,9 @@ export interface PluginBrowserObjectRef {
   objectId: string;
 }
 
-export interface PluginBrowserRealm {
-  epoch: string;
-  id: string;
-}
-
 export interface PluginBrowserRetention {
   executionId: string;
-  realm: PluginBrowserRealm;
+  realm: string;
   releases: PluginReleaseRef[];
   useId?: string;
 }
@@ -1459,7 +1454,7 @@ export interface PluginBrowserSession {
   pollIntervalMilliseconds: number;
   preparationCapacity: number;
   proofCapacity: number;
-  realm: PluginBrowserRealm;
+  realm: string;
 }
 
 export interface PluginBrowserUseGrant {
@@ -1470,7 +1465,7 @@ export interface PluginBrowserUseGrant {
   objects: PluginBrowserObjectRef[];
   operationId: string;
   parentUseId?: string;
-  realm: PluginBrowserRealm;
+  realm: string;
   scopeGeneration: string;
   scopeId: string;
 }

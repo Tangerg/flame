@@ -56,7 +56,6 @@ func (t *transcriptView) resetWindow() {
 	})
 	t.surface, t.content = view, view.Controller()
 	t.scroll, t.selection = t.content.Scroll(), t.content.Selection()
-	t.scroll.SetWheel(t.wheel)
 	t.scroll.ToBottom()
 	t.nativeEntries = make(map[base.BlockID]transcriptEntryID)
 	view.Element().SetPaint(t.Draw)

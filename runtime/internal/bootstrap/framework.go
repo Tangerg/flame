@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -219,14 +220,17 @@ func buildFramework(ctx context.Context, cfg assemblyConfig, lifetime *runtimeLi
 }
 
 func restoreFramework(ctx context.Context, stores *persistence.Bundle, definitions *plugins.FrameworkDefinitions) error {
-	records, err := stores.Frame.RecoverInstallations(ctx)
+	records, err := stores.Frame.Installations(ctx)
 	if err != nil {
+		return err
+	}
+	if err := stores.PluginUses.RecoverPrepared(ctx); err != nil {
 		return err
 	}
 	if err := definitions.Restore(ctx, records, stores.PluginReleases); err != nil {
 		return fmt.Errorf("plugins: restore original framework records: %w", err)
 	}
-	return stores.RecoverPluginBindings(ctx)
+	return nil
 }
 
 type frameworkRecovery struct {
@@ -259,11 +263,13 @@ func (r *frameworkRecovery) restore(ctx context.Context) error {
 	// reloaded or closed window never sends their original proofs. Their execution
 	// protection still retains the release content they were planned from.
 	err = r.stores.Admission.Recover(ctx, func(ctx context.Context) error {
-		pending, err := r.stores.PluginUses.Pending(ctx)
+		attempts, err := r.stores.Frame.PendingAttempts(ctx)
 		if err != nil {
 			return err
 		}
-		if len(pending) != 0 {
+		if slices.ContainsFunc(attempts, func(record framehost.AttemptRecord) bool {
+			return record.Attempt.Profile == r.process.Profile()
+		}) {
 			return framehost.ErrRecoveryRequired
 		}
 		return nil

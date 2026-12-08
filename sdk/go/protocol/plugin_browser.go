@@ -3,15 +3,15 @@ package protocol
 //go:generate go run ./internal/browsergen
 
 type OpenPluginBrowserRealmRequest struct {
-	OperationID string              `json:"operationId"`
-	ResumeToken string              `json:"resumeToken"`
-	Resume      *PluginBrowserRealm `json:"resume,omitzero"`
+	OperationID string                `json:"operationId"`
+	ResumeToken string                `json:"resumeToken"`
+	Resume      *PluginBrowserRealmID `json:"resume,omitzero"`
 }
 
 type PluginBrowserSession struct {
 	PreparationCapacity      int                      `json:"preparationCapacity"`
 	Authority                PluginBrowserAuthority   `json:"authority"`
-	Realm                    PluginBrowserRealm       `json:"realm"`
+	Realm                    PluginBrowserRealmID     `json:"realm"`
 	Credential               string                   `json:"credential"`
 	ControlEndpoint          string                   `json:"controlEndpoint"`
 	MaximumMessageBytes      int                      `json:"maximumMessageBytes"`
@@ -22,10 +22,10 @@ type PluginBrowserSession struct {
 
 type AcquirePluginComponentRequest struct {
 	PluginReleaseRef
-	OperationID string             `json:"operationId"`
-	ParentUseID string             `json:"parentUseId,omitzero"`
-	Realm       PluginBrowserRealm `json:"realm"`
-	ComponentID string             `json:"componentId"`
+	OperationID string               `json:"operationId"`
+	ParentUseID string               `json:"parentUseId,omitzero"`
+	Realm       PluginBrowserRealmID `json:"realm"`
+	ComponentID string               `json:"componentId"`
 }
 
 type ClosePluginBrowserRealmRequest struct {
@@ -33,8 +33,8 @@ type ClosePluginBrowserRealmRequest struct {
 }
 
 type PluginBrowserRetention struct {
-	Realm       PluginBrowserRealm `json:"realm"`
-	ExecutionID string             `json:"executionId"`
-	UseID       string             `json:"useId,omitempty"`
-	Releases    []PluginReleaseRef `json:"releases"`
+	Realm       PluginBrowserRealmID `json:"realm"`
+	ExecutionID string               `json:"executionId"`
+	UseID       string               `json:"useId,omitempty"`
+	Releases    []PluginReleaseRef   `json:"releases"`
 }

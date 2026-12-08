@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -20,7 +19,6 @@ type confirmPrompt struct {
 	stack    *workspaceScene
 	theme    kit.Theme
 	glyphs   kit.Glyphs
-	wheel    input.Wheel
 	session  *sessionState
 	dialog   *presentationDialog
 	admitted func() bool
@@ -70,7 +68,6 @@ func (c *confirmPrompt) askWhile(title, question, action, content string, admitt
 	placement := layout.Placement{Width: standardDialogWidth, Height: confirmDialogHeight}
 	if content != "" {
 		viewport := base.NewViewport(base.ViewportConfig{Content: scene.NewElement(scene.Passive(kit.NewParagraph(content, c.theme.Text)))})
-		viewport.Scroll().SetWheel(c.wheel)
 		pane := &confirmationContentPane{viewport: viewport, form: formBody}
 		body = pane.Element()
 		placement = layout.Placement{Width: wideDialogWidth, Height: confirmDetailDialogHeight}

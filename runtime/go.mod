@@ -44,20 +44,20 @@ require (
 
 require (
 	github.com/Tangerg/flame/packages/local-runtime v0.1.23-dev.20261207.t7a274f278a25
-	github.com/Tangerg/flame/sdk/go v0.1.179-dev.20261208.t9bdfb4802cb4
-	github.com/Tangerg/frame v0.9.0
-	github.com/Tangerg/go-sdk v1.9.1-scope.1
-	github.com/Tangerg/scope/agent v0.67.0
-	github.com/Tangerg/scope/core v0.67.0
-	github.com/Tangerg/scope/httpguard v0.67.0
-	github.com/Tangerg/scope/jsonschema v0.67.0
-	github.com/Tangerg/scope/mcp v0.67.0
-	github.com/Tangerg/scope/models/catalog v0.67.0
-	github.com/Tangerg/scope/otel v0.67.0
-	github.com/Tangerg/scope/otel/agent v0.67.0
-	github.com/Tangerg/scope/skills v0.67.0
-	github.com/Tangerg/scope/tools v0.67.0
-	github.com/Tangerg/scope/tools/skills v0.67.0
+	github.com/Tangerg/flame/sdk/go v0.1.180-dev.20261208.t2a609c6f2ace
+	github.com/Tangerg/frame v0.11.0
+	github.com/Tangerg/go-sdk v1.9.1-scope.1.0.20261207193639-e15fd6d43cb1
+	github.com/Tangerg/scope/agent v0.68.0
+	github.com/Tangerg/scope/core v0.68.0
+	github.com/Tangerg/scope/httpguard v0.68.0
+	github.com/Tangerg/scope/jsonschema v0.68.0
+	github.com/Tangerg/scope/mcp v0.68.0
+	github.com/Tangerg/scope/models/catalog v0.68.0
+	github.com/Tangerg/scope/otel v0.68.0
+	github.com/Tangerg/scope/otel/agent v0.68.0
+	github.com/Tangerg/scope/skills v0.68.0
+	github.com/Tangerg/scope/tools v0.68.0
+	github.com/Tangerg/scope/tools/skills v0.68.0
 	github.com/Tangerg/sse v0.1.0
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/go-chi/chi/v5 v5.5.0
@@ -66,7 +66,7 @@ require (
 	github.com/samber/lo v1.53.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/spf13/viper v1.21.0
-	go.opentelemetry.io/contrib/bridges/otelslog v0.21.0
+	go.opentelemetry.io/contrib/bridges/otelslog v0.21.1
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/metric v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0

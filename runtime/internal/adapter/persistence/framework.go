@@ -21,8 +21,8 @@ func openFrameworkDatabase(ctx context.Context, path string) (sqlite.Store, fram
 	store, err := sqlite.Open(ctx, sqlite.Config{
 		Path: path, Admission: admission,
 		Owners: []sqlite.OwnerSchema{{
-			ID: flameOwner, Statements: currentSchema(),
-			References: referencedPluginReleases, ProjectInstallation: owner.projectInstallation,
+			ID: flameOwner, Statements: currentSchema(), References: referencedPluginReleases,
+			ProjectInstallation: owner.projectInstallation, ReclaimSettledOnCapacity: true,
 		}},
 	})
 	if err != nil {

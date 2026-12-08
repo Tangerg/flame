@@ -54,7 +54,7 @@ type readerSurfaceConfig struct {
 
 func newReaderSurface(cfg readerSurfaceConfig) *readerSurface {
 	r := &readerSurface{tasks: cfg.tasks, status: cfg.status, message: cfg.message}
-	r.pane = newReaderPane(cfg.theme, cfg.glyphs, cfg.syntax, cfg.loop.Environment().Wheel(), cfg.loop.Clipboard())
+	r.pane = newReaderPane(cfg.theme, cfg.glyphs, cfg.syntax, cfg.loop.Clipboard())
 	r.dialog = newPresentationDialog(cfg.stack, kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Reader",

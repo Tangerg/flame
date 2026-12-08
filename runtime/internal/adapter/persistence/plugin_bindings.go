@@ -127,31 +127,11 @@ func (b *Bundle) commitPluginWrite(ctx context.Context, request []byte, fn func(
 			return nil, err
 		}
 		return request, nil
-	}, nil)
-	if settlement.State == framehost.CommitIndeterminate || !settlement.Synchronized {
-		b.Admission.RequireRecovery(errors.Join(sqlite.ErrUnsettled, err))
+	})
+	if settlement.State == framehost.CommitIndeterminate || errors.Is(err, sqlite.ErrIndeterminate) {
 		return errors.Join(framehost.ErrRecoveryRequired, err)
 	}
-	return errors.Join(err, b.PluginUses.CompactSettledUnder(settling))
-}
-
-func (b *Bundle) RecoverPluginBindings(ctx context.Context) error {
-	if err := b.PluginUses.RecoverPrepared(ctx); err != nil {
-		return err
-	}
-	pending, err := b.PluginUses.Pending(ctx)
-	if err != nil {
-		return err
-	}
-	for _, settlement := range pending {
-		if settlement.State != framehost.Committed && settlement.State != framehost.NotCommitted {
-			return sqlite.ErrUnsettled
-		}
-		if err := b.PluginUses.Confirm(ctx, settlement.ID); err != nil {
-			return err
-		}
-	}
-	return b.PluginUses.CompactSettled(ctx)
+	return err
 }
 
 func (b *Bundle) RetainsPluginContent(ctx context.Context, digest framevalue.Digest) (bool, error) {

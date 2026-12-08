@@ -166,7 +166,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
       await expect(client.plugins.openBrowserRealm(opening)).rejects.toSatisfy(
         mutationSettlementIsUnknown,
       );
-      expect(original?.realm).toBeDefined();
+      expect(typeof original?.realm).toBe("string");
       const recovered = await client.plugins.openBrowserRealm(opening);
       expect(recovered.realm).toEqual(original?.realm);
       expect(requestKeys).toEqual([null, null]);

@@ -186,9 +186,9 @@ func (i *interactionSession) removePendingSteer(signalID scoperun.SignalID) {
 func (i *interactionSession) commitAppliedInputs(
 	ctx context.Context,
 	member runs.ExecutorMember,
-	prepared, late []corechat.Message,
+	messages []corechat.Message,
 ) error {
-	applied, err := i.captureAppliedInputs(prepared, late)
+	applied, err := i.captureAppliedInputs(messages)
 	if err != nil || len(applied.fact.Inputs) == 0 {
 		return err
 	}
@@ -210,7 +210,7 @@ type appliedInputs struct {
 	resumeCount int
 }
 
-func (i *interactionSession) captureAppliedInputs(prepared, late []corechat.Message) (appliedInputs, error) {
+func (i *interactionSession) captureAppliedInputs(messages []corechat.Message) (appliedInputs, error) {
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
 	if len(i.state.pendingSteers) == 0 && len(i.state.pendingResumeInputs) == 0 {
@@ -220,16 +220,11 @@ func (i *interactionSession) captureAppliedInputs(prepared, late []corechat.Mess
 		steers:      make(map[scoperun.SignalID]struct{}),
 		resumeCount: len(i.state.pendingResumeInputs),
 	}
-	if err := applied.appendSteers(prepared, i.state.pendingSteers); err != nil {
+	if err := applied.appendSteers(messages, i.state.pendingSteers); err != nil {
 		return appliedInputs{}, err
 	}
-	// Scope appends steering received during preparation after the prepared context,
-	// whose final messages are the queued Resume inputs.
 	for _, input := range i.state.pendingResumeInputs {
 		applied.fact.Inputs = append(applied.fact.Inputs, input)
-	}
-	if err := applied.appendSteers(late, i.state.pendingSteers); err != nil {
-		return appliedInputs{}, err
 	}
 	return applied, nil
 }

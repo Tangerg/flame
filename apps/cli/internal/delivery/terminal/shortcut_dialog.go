@@ -3,7 +3,6 @@ package terminal
 import (
 	"github.com/Tangerg/oolong/ui/base"
 	"github.com/Tangerg/oolong/ui/core/grid"
-	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/scene"
@@ -35,7 +34,7 @@ type shortcutGuide struct {
 	dialog   *presentationDialog
 }
 
-func newShortcutGuide(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, wheel input.Wheel, applicationKeys, transcriptKeys *keymap.Map) *shortcutGuide {
+func newShortcutGuide(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs, applicationKeys, transcriptKeys *keymap.Map) *shortcutGuide {
 	guideKeys := base.DefaultScrollKeys()
 	for _, binding := range base.DefaultDialogKeys().Keys(base.Close) {
 		guideKeys.Bind(base.Close, binding...)
@@ -60,7 +59,6 @@ func newShortcutGuide(stack *workspaceScene, theme kit.Theme, glyphs kit.Glyphs,
 	}
 	viewport := base.NewViewport(base.ViewportConfig{Content: scene.NewElement(scene.Passive(table))})
 	viewport.SetKeys(guideKeys)
-	viewport.Scroll().SetWheel(wheel)
 	return &shortcutGuide{viewport: viewport, dialog: newPresentationDialog(stack, kit.DialogConfig{
 		Behavior: base.DialogConfig{
 			Title:   "Shortcuts",

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -148,6 +149,88 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 		!strings.HasPrefix(history[0].Text(), "[Earlier conversation summary]") ||
 		history[len(history)-1].Text() != "long Run completed after compaction" {
 		t.Fatalf("durable history was not compacted in place: %#v", history)
+	}
+}
+
+func TestSteeringDuringContextPreparationReachesTheFirstModelCall(t *testing.T) {
+	const steer = "Use only the decisions in the newest summary."
+	home := disttest.TempDirectory(t)
+	t.Setenv("FLAME_HOME", home)
+	preparing, release, observed := make(chan struct{}), make(chan struct{}), make(chan struct{}, 1)
+	releasePreparation := sync.OnceFunc(func() { close(release) })
+	defer releasePreparation()
+	var firstPreparation sync.Once
+	model := &longContextModel{}
+	caller := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
+		if isCompactionRequest(request) {
+			firstPreparation.Do(func() { close(preparing) })
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		} else if requestContainsText(request, longContextCompactionSummary) {
+			if !requestContainsText(request, steer) {
+				return nil, errors.New("model dispatched a prepared context before applying the accepted steer")
+			}
+			observed <- struct{}{}
+			return completedTextResponse("Applied the newest guidance."), nil
+		}
+		return model.Call(ctx, request)
+	})}
+	host, api := openProtocolRuntime(t, caller)
+	t.Cleanup(func() {
+		if err := host.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	activateContinuityCompaction(t, host)
+	ctx := protocolLifecycleContext(t.Context())
+	session, err := api.CreateSession(ctx, protocol.CreateSessionRequest{
+		Workspace: &protocol.WorkspaceRef{Path: home},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, sequence, err := api.StartRun(ctx, protocol.StartRunRequest{
+		SessionID: session.ID,
+		Input:     []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Keep working until context preparation is needed."}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := collectRunEvents(sequence)
+	select {
+	case <-preparing:
+	case <-time.After(lifecycleWaitBudget(t)):
+		t.Fatal("the Run did not begin context preparation")
+	}
+	run, err := api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := api.SteerRun(ctx, protocol.SteerRunRequest{
+		RunID: started.RunID, ExpectedSegmentID: run.ActiveSegmentID,
+		Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: steer}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	releasePreparation()
+	waitForRunEvents(t, events, "steering during context preparation")
+	run, err = api.GetRun(ctx, protocol.GetRunRequest{RunID: started.RunID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Outcome == nil {
+		t.Fatal("the steered Run did not finish")
+	}
+	if run.Outcome.Type != runoutcome.Completed {
+		t.Fatalf("the steered Run ended with %s: %q, error=%+v, loss=%+v", run.Outcome.Type, run.Outcome.Detail, run.Outcome.Error, run.Outcome.Loss)
+	}
+	select {
+	case <-observed:
+	default:
+		t.Fatal("the accepted steer did not reach the next model call")
 	}
 }
 

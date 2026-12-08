@@ -11,6 +11,7 @@ import (
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
+	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -41,9 +42,16 @@ func (i *InteractionExecutor) bindInteractionToolGroup(ctx context.Context, mani
 	if slices.ContainsFunc(slices.Collect(maps.Values(observed)), func(tool *observedInteractionTool) bool { return tool.concurrent != nil }) {
 		revision = i.buildID.String() + ":" + group.authority
 	}
+	entries := make([]interaction.ToolEntry, 0, len(visible)+len(deferred))
+	for _, executable := range visible {
+		entries = append(entries, interaction.ToolEntry{Tool: executable, Loading: chat.ToolLoadingEager})
+	}
+	for _, executable := range deferred {
+		entries = append(entries, interaction.ToolEntry{Tool: executable, Loading: chat.ToolLoadingDeferred})
+	}
 	group.tools, err = interaction.NewToolSet(interaction.ToolSetConfig{
-		Revision: revision,
-		Tools:    visible, DeferredTools: deferred,
+		Revision:           revision,
+		Entries:            entries,
 		MaxConcurrentCalls: i.policy.maxConcurrentToolCalls,
 	})
 	if err != nil {

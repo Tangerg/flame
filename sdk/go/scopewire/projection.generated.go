@@ -41,21 +41,23 @@ type toolOutputWire struct {
 }
 
 type chatToolResultWire struct {
-	ID      string         `json:"id"`
-	Name    string         `json:"name"`
-	Output  toolOutputWire `json:"output"`
-	IsError bool           `json:"is_error,omitzero"`
+	ID        string                    `json:"id"`
+	Name      string                    `json:"name"`
+	Output    toolOutputWire            `json:"output"`
+	IsError   bool                      `json:"is_error,omitzero"`
+	Discovery *chat.ToolDiscoveryResult `json:"discovery,omitzero"`
 }
 
 type chatPartWire struct {
-	Kind           chat.PartKind       `json:"kind"`
-	Text           string              `json:"text,omitempty"`
-	Media          *mediaMediaWire     `json:"media,omitzero"`
-	ReasoningState string              `json:"reasoning_state,omitempty"`
-	ToolCall       *chat.ToolCall      `json:"tool_call,omitzero"`
-	ToolResult     *chatToolResultWire `json:"tool_result,omitzero"`
-	Citations      []content.Citation  `json:"citations,omitempty"`
-	Metadata       metadata.Map        `json:"metadata,omitzero"`
+	Kind           chat.PartKind           `json:"kind"`
+	Text           string                  `json:"text,omitempty"`
+	Media          *mediaMediaWire         `json:"media,omitzero"`
+	ReasoningState string                  `json:"reasoning_state,omitempty"`
+	ToolCall       *chat.ToolCall          `json:"tool_call,omitzero"`
+	ToolResult     *chatToolResultWire     `json:"tool_result,omitzero"`
+	Discovery      *chat.ToolDiscoveryItem `json:"tool_discovery,omitzero"`
+	Citations      []content.Citation      `json:"citations,omitempty"`
+	Metadata       metadata.Map            `json:"metadata,omitzero"`
 }
 
 type chatMessageWire struct {
@@ -79,10 +81,11 @@ type chatOptionsWire struct {
 }
 
 type chatRequestWire struct {
-	Messages   []chatMessageWire `json:"messages"`
-	Tools      []tool.Definition `json:"tools,omitempty"`
-	ToolChoice *chat.ToolChoice  `json:"tool_choice,omitzero"`
-	Options    chatOptionsWire   `json:"options,omitzero"`
+	Messages   []chatMessageWire   `json:"messages"`
+	Tools      []tool.Definition   `json:"tools,omitempty"`
+	Discovery  *chat.ToolDiscovery `json:"tool_discovery,omitzero"`
+	ToolChoice *chat.ToolChoice    `json:"tool_choice,omitzero"`
+	Options    chatOptionsWire     `json:"options,omitzero"`
 }
 
 type chatOutputWire struct {
@@ -105,14 +108,15 @@ type chatResponseWire struct {
 }
 
 type chatPartDeltaWire struct {
-	Index          int                 `json:"index,omitzero"`
-	Kind           chat.PartDeltaKind  `json:"kind"`
-	Text           string              `json:"text,omitempty"`
-	Media          *mediaMediaWire     `json:"media,omitzero"`
-	ReasoningState string              `json:"reasoning_state,omitempty"`
-	ToolCall       *chat.ToolCallDelta `json:"tool_call,omitzero"`
-	Citation       *content.Citation   `json:"citation,omitzero"`
-	Metadata       metadata.Map        `json:"metadata,omitzero"`
+	Index          int                     `json:"index,omitzero"`
+	Kind           chat.PartDeltaKind      `json:"kind"`
+	Text           string                  `json:"text,omitempty"`
+	Media          *mediaMediaWire         `json:"media,omitzero"`
+	ReasoningState string                  `json:"reasoning_state,omitempty"`
+	ToolCall       *chat.ToolCallDelta     `json:"tool_call,omitzero"`
+	Discovery      *chat.ToolDiscoveryItem `json:"tool_discovery,omitzero"`
+	Citation       *content.Citation       `json:"citation,omitzero"`
+	Metadata       metadata.Map            `json:"metadata,omitzero"`
 }
 
 type chatResponseDeltaWire struct {

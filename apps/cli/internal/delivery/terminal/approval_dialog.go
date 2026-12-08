@@ -13,7 +13,6 @@ import (
 	"github.com/Tangerg/flame/apps/cli/internal/domain/conversation"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/oolong/ui/base"
-	"github.com/Tangerg/oolong/ui/core/input"
 	"github.com/Tangerg/oolong/ui/core/keymap"
 	"github.com/Tangerg/oolong/ui/core/layout"
 	"github.com/Tangerg/oolong/ui/core/text"
@@ -61,7 +60,7 @@ func (a approvalDecisionDraft) answer(action approvalAction, override *conversat
 	return decision, true
 }
 
-func (a *approvalPane) initialize(wheel input.Wheel) {
+func (a *approvalPane) initialize() {
 	a.heading = scene.NewElement(scene.ElementConfig{Paint: func(frame scene.Frame) {
 		kit.Label{Text: a.title, Style: a.theme.Strong, Ellipsis: a.glyphs.Ellipsis}.Draw(frame.View)
 	}})
@@ -78,7 +77,7 @@ func (a *approvalPane) initialize(wheel input.Wheel) {
 		}
 		return (layout.Flow{Axis: layout.Down}).Rects(space, slots)
 	}})
-	a.replacePreview(nil, wheel)
+	a.replacePreview(nil)
 }
 
 func (a *approvalPane) Element() scene.Element { return a.group.Element() }
@@ -102,7 +101,7 @@ func (a *approvalPane) compose() {
 	}
 }
 
-func (a *approvalPane) replacePreview(blocks []grid.Drawable, wheel input.Wheel) {
+func (a *approvalPane) replacePreview(blocks []grid.Drawable) {
 	if a.preview != nil {
 		a.preview.Close()
 	}
@@ -110,7 +109,6 @@ func (a *approvalPane) replacePreview(blocks []grid.Drawable, wheel input.Wheel)
 	a.view, a.preview = view, view.Controller()
 	view.Element().SetFocusable(func() bool { return false })
 	a.scroll = a.preview.Scroll()
-	a.scroll.SetWheel(wheel)
 	a.scroll.ToTop()
 	for _, block := range blocks {
 		if _, err := a.preview.Add(block); err != nil {
@@ -219,7 +217,7 @@ func (p *interruptPrompts) setApprovalPreview(sections []toolSection) {
 	if len(blocks) == 0 {
 		blocks = append(blocks, &kit.Entry{Theme: p.approvalPane.theme, Body: kit.NewParagraph("This request has no additional preview.", p.approvalPane.theme.Text)})
 	}
-	p.approvalPane.replacePreview(blocks, p.wheel)
+	p.approvalPane.replacePreview(blocks)
 }
 
 func (p *interruptPrompts) open(interrupts []conversation.Interrupt) bool {
