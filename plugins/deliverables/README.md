@@ -41,7 +41,10 @@ derived evidence tied to an exact source revision and hash. A new revision has
 no inherited render or review. Structural validity, formula results, successful
 rendering and visual review are distinct observations. None establishes that
 the author's statements are true. A result opens its exact retained revision in
-the reader. The document list keeps its filter and position for the return.
+the reader. PDF revisions and links to retained render pages show their preview
+first. Render evidence is available on demand, with errors shown beside the
+preview. The document library keeps its filter and position for the return.
+The reader offers the current revision from a historical revision's title.
 The component keeps an explicit viewed marker per revision in the graphical
 client's profile. Result cards show that marker alongside the format. The
 preview uses Word body text, on-slide text or worksheet names from that revision.

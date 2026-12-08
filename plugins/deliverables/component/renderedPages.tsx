@@ -199,9 +199,9 @@ export function RenderedPages({
     asset.mime === ASSET_MIME.png &&
     asset.sha256 === selected.sha256;
   const installationId = state.context.binding?.installationId;
+  const hasRenderErrors = report.checks.some(({ severity }) => severity === "error");
   return (
     <RecordGroup>
-      <Metadata>{t("preview.help")}</Metadata>
       {report.pages.length ? (
         <Toolbar label={t("preview.navigation")}>
           <Button
@@ -249,7 +249,7 @@ export function RenderedPages({
       ) : (
         selected && <Callout kind="warning">{t("preview.invalid")}</Callout>
       )}
-      <Findings checks={report.checks} t={t} />
+      {hasRenderErrors && <Findings checks={report.checks} t={t} />}
       {document.revision.format === "pdf" &&
         document.document.project &&
         report.extractedText.trim() &&
@@ -276,8 +276,8 @@ export function RenderedPages({
             )}
           </FormActions>
         )}
-      <Metadata>{t("preview.fonts")}</Metadata>
       <Disclosure title={t("review.title")} keepMounted>
+        <Metadata>{t("preview.help")}</Metadata>
         <Metadata>{t("review.help")}</Metadata>
         <Toolbar label={t("review.pages")}>
           <Button
@@ -376,6 +376,8 @@ export function RenderedPages({
         </Form>
       </Disclosure>
       <Disclosure title={t("preview.details")}>
+        {!hasRenderErrors && <Findings checks={report.checks} t={t} />}
+        <Metadata>{t("preview.fonts")}</Metadata>
         <Facts
           values={[
             [t("revision.id"), report.sourceRevision],

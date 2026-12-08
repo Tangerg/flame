@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { type Translate } from "@flame/component-sdk";
 import {
   Button,
@@ -19,8 +19,7 @@ import {
 import { type FormatCatalog, type Inspection } from "../contracts/content";
 import { METHODS } from "../contracts/methods";
 import { RevisionEditor } from "./revisionEditor";
-import { formatTimestamp, type OpenForReading } from "./archive";
-import { EvidencePanel } from "./evidence";
+import { formatTimestamp } from "./archive";
 import { Findings } from "./renderedPages";
 import { type DeliverablesState } from "./useDeliverables";
 import type { DocumentRead } from "./types";
@@ -286,28 +285,29 @@ export function Inspector({
   document,
   inspection,
   catalog,
+  catalogError,
   dateTime,
-  onOpen,
+  preview,
   t,
 }: {
   state: DeliverablesState;
   document: DocumentRead;
   inspection: { value?: Inspection; error?: string };
   catalog?: FormatCatalog;
+  catalogError?: string;
   dateTime: Intl.DateTimeFormat;
-  onOpen: OpenForReading;
+  preview?: ReactNode;
   t: Translate;
 }) {
   const [removal, setRemoval] = useState<Removal>();
   const [csvSheet, setCSVSheet] = useState<string>();
-  const render = state.selection?.render;
   const current = document.document.head === document.revision.id;
   const provenance = document.revision.provenance;
   const sheets =
     inspection.value?.items.filter((item) => item.kind === "sheet") ?? [];
   const sheetPart = csvSheet ?? sheets[0]?.id;
   return (
-    <Disclosure title={t("revision.tools")} defaultOpen={render !== undefined} keepMounted>
+    <Disclosure title={t("revision.tools")} keepMounted>
       <Facts
         values={[
           [
@@ -374,20 +374,9 @@ export function Inspector({
             </Button>
           </>
         )}
-        {!current && (
-          <Button
-            onClick={(event) =>
-              onOpen(
-                { id: document.document.id, revision: document.document.head },
-                event.currentTarget,
-              )
-            }
-          >
-            {t("revision.openHead")}
-          </Button>
-        )}
       </Toolbar>
       <Metadata>{t("export.help")}</Metadata>
+      {catalogError && <Callout kind="warning">{catalogError}</Callout>}
       {inspection.error && <Callout kind="warning">{inspection.error}</Callout>}
       {inspection.value && (
         <>
@@ -404,12 +393,7 @@ export function Inspector({
           />
         </>
       )}
-      <EvidencePanel
-        state={state}
-        document={document}
-        target={render}
-        t={t}
-      />
+      {preview}
       <ProvenanceDisclosure provenance={provenance} t={t} />
       <CopyDisclosure state={state} document={document} t={t} />
       <RemovalDisclosure

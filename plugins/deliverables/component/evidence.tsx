@@ -208,6 +208,9 @@ export function EvidencePanel({
   const renders = document.assessments.filter(
     (entry) => entry.kind === "render",
   );
+  const hasRenderChoices = renders.some(
+    (entry) => entry.id !== (renderId ?? renders[0]?.id),
+  );
   useEffect(() => {
     if (!renderId && renders[0]) setRenderId(renders[0].id);
   }, [renderId, renders]);
@@ -243,7 +246,7 @@ export function EvidencePanel({
         )}
       </Toolbar>
       {!renders.length && <Metadata>{t("preview.notRendered")}</Metadata>}
-      {renders.length > 0 && (
+      {hasRenderChoices && (
         <Select
           label={t("preview.renderChoice")}
           value={renderId ?? null}

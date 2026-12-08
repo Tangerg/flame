@@ -16,6 +16,7 @@ import {
   Callout,
   Checkbox,
   Disclosure,
+  Metadata,
   Panel,
   PanelHeader,
   PanelSection,
@@ -38,6 +39,7 @@ import { catalogs } from "./catalogs";
 import { Capabilities, inspectRevision, readCatalog } from "./capabilities";
 import { Notices, PendingCommands } from "./notices";
 import { Inspector } from "./inspector";
+import { EvidencePanel } from "./evidence";
 import { SalesPublication } from "./salesPublication";
 import type { DraftFormat, DraftOperation } from "../contracts/content";
 import { DraftStore } from "./draft-storage";
@@ -66,15 +68,19 @@ function Workspace({ context, locale }: PluginComponentProps) {
   }>(null);
   const readerEntry = useRef<HTMLElement>(null);
   const selection = state.selection;
-  const reading = selection !== undefined;
+  const archiveOpen = state.archiveOpen;
   const readingId = selection?.id;
   const previousDocument = useRef<string | undefined>(undefined);
+  const previousArchive = useRef(archiveOpen);
   const openForReading: OpenForReading = (value, origin) => {
     if (state.signal.aborted) return;
     state.open(value);
-    if (reading && origin.ownerDocument.activeElement === origin) {
+    if (selection && origin.ownerDocument.activeElement === origin) {
       readerEntry.current?.focus({ preventScroll: true });
-      readerEntry.current?.scrollIntoView({ block: "start", inline: "nearest" });
+      readerEntry.current?.scrollIntoView({
+        block: "start",
+        inline: "nearest",
+      });
     }
   };
   const openFromArchive: OpenForReading = (value, origin) => {
@@ -89,11 +95,18 @@ function Workspace({ context, locale }: PluginComponentProps) {
   };
   useLayoutEffect(() => {
     const viewport = bodyViewport.current;
-    if (!viewport || readingId === previousDocument.current) return;
+    if (
+      !viewport ||
+      (readingId === previousDocument.current &&
+        archiveOpen === previousArchive.current)
+    )
+      return;
     previousDocument.current = readingId;
-    if (readingId) {
+    previousArchive.current = archiveOpen;
+    if (!archiveOpen) {
       viewport.scrollTop = 0;
-      if (archiveOrigin.current) readerEntry.current?.focus({ preventScroll: true });
+      if (archiveOrigin.current)
+        readerEntry.current?.focus({ preventScroll: true });
       return;
     }
     const origin = archiveOrigin.current;
@@ -104,16 +117,17 @@ function Workspace({ context, locale }: PluginComponentProps) {
       if (origin.element.ownerDocument.activeElement === origin.element) return;
     }
     archiveSearchField.current?.focus();
-  }, [readingId]);
+  }, [archiveOpen, readingId]);
   const catalog = useMemo(
     () => readCatalog(state.catalog?.value),
     [state.catalog?.value],
   );
   const document = state.read?.value;
   const studioDocument = useStudioDocument(state);
-  const focus = state.selection?.id === studioDocument?.document.id
-    ? state.selection
-    : undefined;
+  const focus =
+    state.selection?.id === studioDocument?.document.id
+      ? state.selection
+      : undefined;
   const slideDraft = useDocumentDraft(context, "pptx", studioDocument);
   const sheetDraft = useDocumentDraft(context, "xlsx", studioDocument);
   const docDraft = useDocumentDraft(context, "docx", studioDocument);
@@ -122,9 +136,27 @@ function Workspace({ context, locale }: PluginComponentProps) {
     [document?.inspectionJSON, document?.revision.format],
   );
   const refreshing =
-    (reading ? state.read?.loading : state.list?.loading) || state.catalog?.loading;
+    (archiveOpen ? state.list?.loading : state.read?.loading) ||
+    state.catalog?.loading;
   const catalogError = state.catalog?.error ?? catalog?.error;
   const renderTarget = selection?.render;
+  const preview = document && (
+    <EvidencePanel
+      key={JSON.stringify([
+        document.revision.id,
+        renderTarget?.id,
+        renderTarget?.page,
+      ])}
+      state={state}
+      document={document}
+      target={renderTarget}
+      t={t}
+    />
+  );
+  const previewFirst =
+    renderTarget !== undefined || document?.revision.format === "pdf";
+  const historical =
+    document && document.revision.id !== document.document.head;
   return (
     <Panel
       bodyViewportRef={bodyViewport}
@@ -132,32 +164,35 @@ function Workspace({ context, locale }: PluginComponentProps) {
       header={<PanelHeader title={t("panel.title")} />}
       controls={
         <Toolbar label={t("panel.controls")}>
-          {selection && (
-            <Button onClick={state.showArchive}>
-              {t("list.back")}
+          {!archiveOpen && (
+            <Button onClick={state.showArchive}>{t("list.back")}</Button>
+          )}
+          {(archiveOpen || selection) && (
+            <Button
+              pending={refreshing}
+              aria-busy={refreshing || undefined}
+              onClick={() => {
+                void state.refresh();
+              }}
+            >
+              {t("refresh")}
             </Button>
           )}
-          <Button
-            pending={refreshing}
-            aria-busy={refreshing || undefined}
-            onClick={() => {
-              void state.refresh();
-            }}
-          >
-            {t("refresh")}
-          </Button>
         </Toolbar>
       }
     >
       <Notices state={state} onOpen={openForReading} t={t} />
-      {state.linkError && (
+      {state.link?.status === "failed" && (
         <Callout kind="warning">
-          {t("link.unavailable")} {state.linkError}
+          {t("link.unavailable")} {state.link.message}
         </Callout>
       )}
       <PendingCommands state={state} t={t} />
-      {catalogError && <Callout kind="warning">{catalogError}</Callout>}
-      <div hidden={reading} style={reading ? undefined : { display: "contents" }}>
+      <div
+        hidden={!archiveOpen}
+        style={archiveOpen ? { display: "contents" } : undefined}
+      >
+        {catalogError && <Callout kind="warning">{catalogError}</Callout>}
         <Disclosure title={t("author.new")} keepMounted>
           <CreateForm state={state} catalog={catalog?.formats} t={t} />
         </Disclosure>
@@ -177,30 +212,57 @@ function Workspace({ context, locale }: PluginComponentProps) {
           t={t}
         />
       </div>
-      {reading && (
+      {!archiveOpen && (
         <PanelSection
           ref={readerEntry}
           tabIndex={-1}
-          title={document ? <bdi>{document.document.title}</bdi> : t("panel.title")}
-          description={document && (
-            document.revision.id === document.document.head
-              ? t(`format.${document.revision.format}`)
-              : `${t(`format.${document.revision.format}`)} · ${t("revision.historical")}`
-          )}
-          actions={document && (
-            <ViewedRevision
-              key={document.revision.id}
-              state={state}
-              document={document}
-              t={t}
-            />
-          )}
+          title={
+            document ? <bdi>{document.document.title}</bdi> : t("panel.title")
+          }
+          description={
+            document &&
+            (historical
+              ? `${t(`format.${document.revision.format}`)} · ${t("revision.historical")}`
+              : t(`format.${document.revision.format}`))
+          }
+          actions={
+            document && (
+              <>
+                {historical && (
+                  <Button
+                    size="sm"
+                    onClick={({ currentTarget }) =>
+                      openForReading(
+                        {
+                          id: document.document.id,
+                          revision: document.document.head,
+                        },
+                        currentTarget,
+                      )
+                    }
+                  >
+                    {t("revision.openHead")}
+                  </Button>
+                )}
+                <ViewedRevision
+                  key={document.revision.id}
+                  state={state}
+                  document={document}
+                  t={t}
+                />
+              </>
+            )
+          }
         />
+      )}
+      {state.link?.status === "opening" && (
+        <Metadata role="status">{t("reading")}</Metadata>
       )}
       <ArchiveReadStatus
         read={studioDocument === document ? state.read : undefined}
         t={t}
       />
+      {previewFirst && preview}
       {studioDocument?.revision.format === "pptx" && (
         <SlideStudio
           key={studioDocument.document.id}
@@ -234,7 +296,7 @@ function Workspace({ context, locale }: PluginComponentProps) {
           t={t}
         />
       )}
-      {reading && (
+      {selection && (
         <Disclosure title={t("history.title")}>
           <RevisionHistory
             state={state}
@@ -244,16 +306,22 @@ function Workspace({ context, locale }: PluginComponentProps) {
           />
         </Disclosure>
       )}
-      <SalesPublication state={state} document={document} reading={reading} locale={locale} />
+      <SalesPublication
+        state={state}
+        document={document}
+        reading={!archiveOpen}
+        locale={locale}
+      />
       {document && (
         <Inspector
-          key={JSON.stringify([document.revision.id, renderTarget?.id, renderTarget?.page])}
+          key={document.revision.id}
           state={state}
           document={document}
           inspection={inspection}
           catalog={catalog?.formats}
+          catalogError={catalogError}
           dateTime={dateTime}
-          onOpen={openForReading}
+          preview={previewFirst ? undefined : preview}
           t={t}
         />
       )}
@@ -291,7 +359,11 @@ function ViewedRevision({
           }
         }}
       />
-      {error && <Callout kind="warning">{t("viewed.failed")} {error}</Callout>}
+      {error && (
+        <Callout kind="warning">
+          {t("viewed.failed")} {error}
+        </Callout>
+      )}
     </>
   );
 }

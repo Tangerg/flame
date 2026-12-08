@@ -13,7 +13,7 @@ interface DocumentSelection extends Selection {
 
 interface NavigationSnapshot {
   readonly selection?: DocumentSelection;
-  readonly linkError?: string;
+  readonly link?: { status: "opening" } | { status: "failed"; message: string };
 }
 
 function sameSelection(a?: Selection, b?: Selection): boolean {
@@ -36,6 +36,10 @@ export class DocumentNavigation {
   ) {}
 
   snapshot = () => this.#view;
+
+  archiveOpen(): boolean {
+    return this.#view.selection === undefined && this.#view.link === undefined;
+  }
 
   subscribe = (listener: () => void) => {
     this.#listeners.add(listener);
@@ -60,7 +64,7 @@ export class DocumentNavigation {
 
   clear = (previous: Selection) => {
     if (!this.signal.aborted && sameSelection(this.#view.selection, previous))
-      this.#select();
+      this.#select(undefined, this.#view.link);
   };
 
   showArchive = () => {
@@ -74,13 +78,18 @@ export class DocumentNavigation {
     this.#retireLink();
     const target = parseTarget(value);
     if (!target) {
-      this.#publish({ ...this.#view, linkError: value });
+      this.#publish({
+        ...this.#view,
+        link: { status: "failed", message: value },
+      });
       return;
     }
     const request = new AbortController();
     this.#pendingLink = request;
     const signal = AbortSignal.any([this.signal, request.signal]);
     try {
+      if (target.revision === undefined)
+        this.#publish({ ...this.#view, link: { status: "opening" } });
       const revision =
         target.revision ?? (await this.readHead(target.document, signal));
       if (!signal.aborted)
@@ -92,7 +101,10 @@ export class DocumentNavigation {
         });
     } catch (error) {
       if (!signal.aborted)
-        this.#publish({ ...this.#view, linkError: failureText(error) });
+        this.#publish({
+          ...this.#view,
+          link: { status: "failed", message: failureText(error) },
+        });
     } finally {
       if (this.#pendingLink === request) this.#pendingLink = undefined;
     }
@@ -103,10 +115,10 @@ export class DocumentNavigation {
     this.#pendingLink = undefined;
   }
 
-  #select(selection?: DocumentSelection) {
+  #select(selection?: DocumentSelection, link?: NavigationSnapshot["link"]) {
     const previous = this.#view.selection;
     if (!sameSelection(previous, selection)) this.changed(previous, selection);
-    this.#publish({ selection });
+    this.#publish({ selection, link });
   }
 
   #publish(view: NavigationSnapshot) {

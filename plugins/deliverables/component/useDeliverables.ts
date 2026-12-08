@@ -92,10 +92,11 @@ export function useDeliverables(context: ComponentContext) {
       ),
     [signal, operations, abort],
   );
-  const { selection, linkError } = useSyncExternalStore(
+  const { selection, link } = useSyncExternalStore(
     navigation.subscribe,
     navigation.snapshot,
   );
+  const archiveOpen = navigation.archiveOpen();
   const selectedDocument = selection?.id;
   const historyPager = useMemo(
     () =>
@@ -135,7 +136,9 @@ export function useDeliverables(context: ComponentContext) {
   useEffect(() => () => owner.abort(), [owner]);
   useLayoutEffect(
     () =>
-      context.views?.subscribeTarget((value) => void navigation.openLink(value)),
+      context.views?.subscribeTarget(
+        (value) => void navigation.openLink(value),
+      ),
     [context.views, navigation],
   );
   const selectRevision = useCallback(
@@ -150,10 +153,17 @@ export function useDeliverables(context: ComponentContext) {
 
   useEffect(() => {
     void query(METHODS.catalog, {});
+  }, [query]);
+  useEffect(() => {
+    // A target delivered during layout may replace the initial archive render.
+    if (!archiveOpen || !navigation.archiveOpen()) return;
     void archivePager.refresh();
     void query(METHODS.uploads, {});
-    return archivePager.stop;
-  }, [query, archivePager]);
+    return () => {
+      archivePager.stop();
+      abort(METHODS.uploads);
+    };
+  }, [abort, archiveOpen, archivePager, navigation, query]);
   useEffect(() => {
     if (selection) {
       const { id, revision } = selection;
@@ -163,7 +173,10 @@ export function useDeliverables(context: ComponentContext) {
   useEffect(() => {
     if (!selectedDocument) return;
     void historyPager.refresh();
-    void query(METHODS.threads, { id: selectedDocument, limit: LIMITS.pageSize });
+    void query(METHODS.threads, {
+      id: selectedDocument,
+      limit: LIMITS.pageSize,
+    });
     void query(METHODS.suggestions, {
       id: selectedDocument,
       status: "pending",
@@ -176,12 +189,18 @@ export function useDeliverables(context: ComponentContext) {
     const captured = navigation.snapshot().selection;
     await Promise.all([
       query(METHODS.catalog, {}),
-      archivePager.refresh(),
-      query(METHODS.uploads, {}),
+      ...(navigation.archiveOpen()
+        ? [archivePager.refresh(), query(METHODS.uploads, {})]
+        : []),
       ...(captured
         ? [
-            query(METHODS.read, { id: captured.id, revision: captured.revision }),
-            ...(captured.id === selectedDocument ? [historyPager.refresh()] : []),
+            query(METHODS.read, {
+              id: captured.id,
+              revision: captured.revision,
+            }),
+            ...(captured.id === selectedDocument
+              ? [historyPager.refresh()]
+              : []),
             query(METHODS.threads, { id: captured.id, limit: LIMITS.pageSize }),
             query(METHODS.suggestions, {
               id: captured.id,
@@ -241,7 +260,8 @@ export function useDeliverables(context: ComponentContext) {
     signal,
     operations,
     selection,
-    linkError,
+    archiveOpen,
+    link,
     open: navigation.open,
     showArchive: navigation.showArchive,
     selectRevision,
