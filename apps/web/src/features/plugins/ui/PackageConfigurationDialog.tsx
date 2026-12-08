@@ -22,7 +22,6 @@ import {
   Input,
   vocab,
   Alert,
-  Icon,
   Modal,
 } from "@flame/ui";
 import { color, layout, type } from "@flame/ui/tokens.stylex";
@@ -43,6 +42,7 @@ const styles = stylex.create({
   },
   multiline: { maxHeight: "6lh" },
   fieldError: { gridColumn: "1 / -1", color: color.dangerSoftForeground, overflowWrap: "anywhere" },
+  editorSwitch: { marginInlineEnd: "auto" },
   toggle: {
     display: "flex",
     alignItems: "center",
@@ -185,7 +185,9 @@ export function PackageConfigurationDialog({
   const installation = edit?.installation;
   const release = installation?.selected;
   const initialFocus = () =>
-    body.current?.querySelector<HTMLElement>("[data-field-control], [role='switch']");
+    body.current?.querySelector<HTMLElement>(
+      '[data-slot="input"], [data-slot="textarea"], [role="switch"]',
+    );
   useLayoutEffect(() => {
     if (mode && previousMode.current && previousMode.current !== mode) initialFocus()?.focus();
     previousMode.current = mode;
@@ -255,7 +257,9 @@ export function PackageConfigurationDialog({
                 if (!formChanged || !form) return;
                 if (invalidInputs.size > 0) {
                   body.current
-                    ?.querySelector<HTMLElement>("[data-field-control][aria-invalid='true']")
+                    ?.querySelector<HTMLElement>(
+                      'input[aria-invalid="true"], textarea[aria-invalid="true"]',
+                    )
                     ?.focus();
                   return;
                 }
@@ -337,7 +341,11 @@ export function PackageConfigurationDialog({
                       />
                     </FormField>
                     {jsonError && (
-                      <span id={jsonErrorId} {...stylex.props(styles.fieldError, type.uiSm)}>
+                      <span
+                        id={jsonErrorId}
+                        role="alert"
+                        {...stylex.props(styles.fieldError, type.uiSm)}
+                      >
                         {jsonError}
                       </span>
                     )}
@@ -353,6 +361,21 @@ export function PackageConfigurationDialog({
                 )}
               </Modal.Body>
               <Modal.Footer>
+                {edit && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={switchEditor}
+                    {...stylex.props(styles.editorSwitch)}
+                  >
+                    {t(
+                      json
+                        ? "packages.configuration.backToForm"
+                        : "packages.configuration.advancedJson",
+                    )}
+                  </Button>
+                )}
                 <Button type="button" disabled={busy} onClick={onClose} variant="secondary">
                   {t("common.cancel")}
                 </Button>
@@ -404,12 +427,12 @@ function ConfigurationInput({
       : undefined;
   const field = {
     name: input.id,
-    font: "mono" as const,
     value,
     placeholder,
-    invalid,
+    "aria-invalid": invalid || undefined,
     "aria-describedby": invalid ? errorId : undefined,
-    pending: busy,
+    readOnly: busy,
+    "aria-disabled": busy || undefined,
     autoComplete: "off",
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const text = event.target.value;
@@ -420,11 +443,16 @@ function ConfigurationInput({
     <div {...stylex.props(styles.input, stored && styles.inputWithAction)}>
       <FormField label={label}>
         {input.target === "env" && !input.secret ? (
-          <TextArea {...field} rows={1} {...stylex.props(vocab.autosize, styles.multiline)} />
+          <TextArea
+            {...field}
+            rows={1}
+            {...stylex.props(vocab.mono, vocab.autosize, styles.multiline)}
+          />
         ) : (
           <Input
             {...field}
             type={input.secret ? "password" : "text"}
+            {...stylex.props(vocab.mono)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && isImeKey(event.nativeEvent)) event.preventDefault();
             }}
