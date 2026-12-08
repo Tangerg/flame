@@ -11,7 +11,7 @@ import {
 } from "@/features/agent/public/run";
 import {
   agentRunPresentationState,
-  type AgentRunPresentationState,
+  agentRunStatusLabel,
 } from "@/features/agent/public/runPresentation";
 import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { useElapsedMillis } from "@/lib/useElapsedMillis";
@@ -30,15 +30,6 @@ const styles = stylex.create({
   },
   readout: { paddingInline: space.s2, fontWeight: weight.medium },
 });
-
-const statusKeys = {
-  running: "session.status.running",
-  waiting: "session.status.waiting",
-  error: "agent.runOutcome.failed",
-  canceled: "session.status.stopped",
-  unconfirmed: "agent.runOutcome.ended",
-  finished: "agent.runOutcome.ended",
-} as const satisfies Record<AgentRunPresentationState, string>;
 
 export function RunStatus({ sessionId }: { sessionId: string }) {
   const t = useT();
@@ -65,7 +56,7 @@ export function RunStatus({ sessionId }: { sessionId: string }) {
   const content = (
     <>
       <StatusDot tone={running && !stopping ? "running" : failure ? "err" : "idle"} />
-      {t(stopping ? "composer.action.stopping" : statusKeys[state])}
+      {stopping ? t("composer.action.stopping") : agentRunStatusLabel(t, state)}
     </>
   );
   return (

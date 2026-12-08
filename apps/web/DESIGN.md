@@ -497,19 +497,21 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - The conversation toolbar shows the session title, its menu, the working
   folder name and status for active execution or an outcome with details. The
   name uses the last path segment, with the full directory in the task overview.
-  The outcome opens its transcript entry. The overview control marks a run
-  waiting for input and the overview reports the end of a run with no details
-  to review.
+  Pending actions appear first in the overview, followed by the latest
+  terminal outcome. The toolbar and the overview open the same transcript
+  entry for an outcome with details.
 - The task overview control sits beside the Dock toggle and opens and closes the
-  overview. Material navigation controls belong to the readers. The overview
-  shows the captured working directory, connected Runtime, checkout, changes and
+  overview. It marks a run waiting for input. Material navigation controls
+  belong to the readers. The overview shows the working directory, connected
+  Runtime, checkout, changes and
   available source material in the Dock. Change rows open their contributed
   review view. Source rows open captured references and images. The directory
   row opens the captured working directory in Finder for a connected local
   Runtime. It keeps the worktree path distinct from the Git root.
-- **Copy handoff summary** captures a timestamped text snapshot of the latest
-  run and the task's current plan and pending requests. The snapshot identifies
-  when the loaded history may omit earlier messages from that run. Transcript
+- **Copy handoff summary** follows the overview content and captures a
+  timestamped text snapshot of the latest run, current plan and pending
+  requests. The snapshot identifies when the loaded history may omit earlier
+  messages from that run. Transcript
   links open the exact messages and tool results in the connected Runtime.
   The overview offers earlier history beside its sources and outputs
   while more messages are available.

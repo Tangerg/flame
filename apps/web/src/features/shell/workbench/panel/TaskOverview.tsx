@@ -30,10 +30,17 @@ import {
   useChildFailureReads,
 } from "@/features/agent/public/session";
 import {
+  describeSessionProblem,
   hasRunOutcomeDetails,
+  isAgentRunFailure,
+  runFailureProblem,
   useCurrentRootMaterial,
   usePendingRunInputs,
 } from "@/features/agent/public/run";
+import {
+  agentRunPresentationState,
+  agentRunStatusLabel,
+} from "@/features/agent/public/runPresentation";
 import {
   useActiveConversationRows,
   useEarlierHistoryCursor,
@@ -227,8 +234,26 @@ export function TaskOverview() {
         : "",
     copyLabel,
   );
+  const canCopy =
+    session && (root.runId || goal || steps.length || requests.length || failures.length);
   const folder = session?.workspace;
-  const runEnded = root.status === "finished" && !hasRunOutcomeDetails(root.outcome);
+  const latestFinishedRun =
+    session && root.runId && root.status === "finished"
+      ? { sessionId: session.id, runId: root.runId, outcome: root.outcome }
+      : null;
+  const outcome = latestFinishedRun?.outcome;
+  const outcomeTitle =
+    outcome?.type === "completed" && outcome.unresolvedEffects?.length
+      ? t("agent.unresolved.summary")
+      : agentRunStatusLabel(
+          t,
+          agentRunPresentationState({ status: "finished", outcome: outcome ?? null }),
+        );
+  const outcomeReason = isAgentRunFailure(outcome)
+    ? describeSessionProblem(t, runFailureProblem(outcome)).headline
+    : outcome?.type === "canceled"
+      ? outcome.detail
+      : undefined;
   const hasEvidence =
     pendingInputs.length ||
     inputFailure ||
@@ -240,25 +265,13 @@ export function TaskOverview() {
     hasEarlier ||
     evidence.running.length ||
     folder?.path ||
-    runEnded ||
+    latestFinishedRun ||
     context;
 
   return (
     <Panel
       label={t("taskOverview.title")}
       className={stylex.props(styles.summary).className}
-      controls={
-        session && (root.runId || goal || steps.length || requests.length || failures.length) ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={copyHandoff}
-            {...stylex.props(styles.leadingAction)}
-          >
-            {copyLabel}
-          </Button>
-        ) : undefined
-      }
     >
       {session && (pendingInputs.length > 0 || childFailures.length > 0 || inputFailure) && (
         <PanelSection
@@ -303,7 +316,32 @@ export function TaskOverview() {
           )}
         </PanelSection>
       )}
-      {runEnded && <Metadata>{t("agent.runOutcome.ended")}</Metadata>}
+      {latestFinishedRun &&
+        (hasRunOutcomeDetails(outcome) && setReveal ? (
+          <RecordGroup variant="list">
+            <RecordButton
+              onClick={() => {
+                if (fullPane) workspace.navigation.selectChat("hide-dock");
+                setReveal({
+                  kind: "runOutcome",
+                  sessionId: latestFinishedRun.sessionId,
+                  runId: latestFinishedRun.runId,
+                });
+              }}
+            >
+              <RecordSummary
+                title={outcomeTitle}
+                description={
+                  outcomeReason && outcomeReason !== t("runError.unknown")
+                    ? <bdi>{outcomeReason}</bdi>
+                    : undefined
+                }
+              />
+            </RecordButton>
+          </RecordGroup>
+        ) : (
+          <Metadata>{outcomeTitle}</Metadata>
+        ))}
       {folder?.path && (
         <PanelSection title={t("session.environment.label")}>
           <EnvironmentDetails path={folder.path} available={folder.availability === "available"} />
@@ -434,6 +472,18 @@ export function TaskOverview() {
         </PanelSection>
       )}
       {!hasEvidence && <p {...stylex.props(styles.text, vocab.muted)}>{t("taskOverview.empty")}</p>}
+      {canCopy && (
+        <div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={copyHandoff}
+            {...stylex.props(styles.leadingAction)}
+          >
+            {copyLabel}
+          </Button>
+        </div>
+      )}
     </Panel>
   );
 }
