@@ -244,6 +244,8 @@ export const en = {
   "dock.tabs.close": "Close {{title}} view",
   "dock.tabs.closeAll": "Close all panels",
   "dock.tabs.closeOthers": "Close other panels",
+  "dock.tabs.pinFile": "Pin file",
+  "dock.tabs.pinnedFile": "Pinned file",
   "dock.tabs.moveLeft": "Move panel left",
   "dock.tabs.moveRight": "Move panel right",
   "dock.tabs.reorder": "Reorder {{title}}",

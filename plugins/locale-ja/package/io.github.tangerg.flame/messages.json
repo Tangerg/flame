@@ -202,6 +202,8 @@
   "dock.tabs.close": "{{title}}ビューを閉じる",
   "dock.tabs.closeAll": "すべてのパネルを閉じる",
   "dock.tabs.closeOthers": "他のパネルを閉じる",
+  "dock.tabs.pinFile": "ファイルを固定",
+  "dock.tabs.pinnedFile": "固定済みのファイル",
   "dock.tabs.moveLeft": "パネルを左に移動",
   "dock.tabs.moveRight": "パネルを右に移動",
   "dock.tabs.reorder": "「{{title}}」を並べ替え",

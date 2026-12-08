@@ -920,14 +920,14 @@ export async function installVisualWorkspaceFixture(
           ].map((viewId) => ({ viewId })),
     lastViewId: state === "dock-catalog" ? null : dockViewId,
     fileFocus: WorkspaceFileFocus.empty().moveTo(ACTIVE_DIFF_FILE),
-    fileViewer: null,
+    fileReaders: new Map(),
     memory: { expandedDirs: [], lastFilePath: null },
     expandedToolIds: new Set(),
   });
   // The viewer owner also records the path and parent folders used when returning to the tree.
   visual.workspace.dock.store
     .getState()
-    .setFileViewer(fileViewer && { intent: fileViewer, scroll: { current: null } });
+    .setFileViewer("file", fileViewer && { intent: fileViewer, scroll: { current: null } });
   visual.navigation.go({
     session: VISUAL_SESSION_ID,
     dock: dockViewId,

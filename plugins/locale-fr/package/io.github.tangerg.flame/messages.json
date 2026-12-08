@@ -202,6 +202,8 @@
   "dock.tabs.close": "Fermer la vue {{title}}",
   "dock.tabs.closeAll": "Fermer tous les panneaux",
   "dock.tabs.closeOthers": "Fermer les autres panneaux",
+  "dock.tabs.pinFile": "Épingler le fichier",
+  "dock.tabs.pinnedFile": "Fichier épinglé",
   "dock.tabs.moveLeft": "Déplacer le panneau à gauche",
   "dock.tabs.moveRight": "Déplacer le panneau à droite",
   "dock.tabs.reorder": "Réorganiser {{title}}",

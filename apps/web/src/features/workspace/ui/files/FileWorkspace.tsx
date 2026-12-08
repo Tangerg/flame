@@ -10,13 +10,12 @@ import { useT } from "@/lib/i18n/index";
 import { WorkspaceViewLayout } from "@/features/workspace/ui/WorkspaceViewLayout";
 import { useActiveSessionWorkspace } from "@/features/agent/public/session";
 import {
-  closeWorkspaceFile,
   inspectionSourceViewId,
-  useWorkspaceFileViewer,
   useWorkspaceInspection,
 } from "@/features/workspace/public/navigation";
 import {
   FileBrowserContext,
+  FileReaderViewContext,
   WorkspaceFolderContext,
 } from "@/features/workspace/public/fileBrowser";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
@@ -41,10 +40,11 @@ export function FileWorkspace() {
   const t = useT();
   const { feedback, run, reset } = useAsyncFeedback();
   const folder = use(WorkspaceFolderContext);
-  const viewer = useWorkspaceFileViewer(folder?.id);
+  const viewId = use(FileReaderViewContext);
+  const viewer = workspaceAccess.navigation.useFileViewer(viewId, folder?.id);
   const path = viewer?.intent.path;
   const inspection = useWorkspaceInspection();
-  const inspecting = inspection?.viewId === "file";
+  const inspecting = inspection?.viewId === viewId;
   const browser = use(FileBrowserContext);
   const backToBrowser =
     inspecting && inspectionSourceViewId(inspection.returnSource) === browser?.viewId;
@@ -121,7 +121,7 @@ export function FileWorkspace() {
                 ref={backRef}
                 aria-label={t("dock.tabs.close", { title: t("workspace.view.title.filePreview") })}
                 data-chrome-focus=""
-                onClick={() => closeWorkspaceFile(workspaceAccess, folder?.id)}
+                onClick={() => workspaceAccess.navigation.closeFile(viewId, folder?.id)}
                 variant="ghost"
                 isIconOnly
                 size="sm"

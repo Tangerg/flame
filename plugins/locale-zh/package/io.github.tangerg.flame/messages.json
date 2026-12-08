@@ -219,6 +219,8 @@
   "dock.tabs.close": "关闭“{{title}}”面板",
   "dock.tabs.closeAll": "关闭全部面板",
   "dock.tabs.closeOthers": "关闭其他面板",
+  "dock.tabs.pinFile": "固定文件",
+  "dock.tabs.pinnedFile": "已固定的文件",
   "dock.tabs.moveLeft": "向左移动面板",
   "dock.tabs.moveRight": "向右移动面板",
   "dock.tabs.reorder": "调整“{{title}}”的顺序",

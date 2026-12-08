@@ -35,5 +35,10 @@ it("retains only the names of known views that stay open when their registration
   const revised = new Map([["files", { title: { text: "Workspace files" } }]]);
   const returned = retainOpenViewTitles(withdrawn, revised, open);
   expect(returned.get("files")?.title).toEqual({ text: "Workspace files" });
+  expect(retainOpenViewTitles(
+    returned,
+    new Map([["files", { title: { text: "Workspace files" } }]]),
+    open,
+  )).toBe(returned);
   expect(retainOpenViewTitles(returned, empty, new Set()).size).toBe(0);
 });

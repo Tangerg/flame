@@ -1,5 +1,6 @@
 import { useComposer } from "@/features/composer/public/composer";
 import { useWorkspace } from "@/features/workspace/public/workspace";
+import { fileBrowserCompanionAttribute } from "@/features/workspace/public/fileBrowser";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { handoffFocus, isConcealed, isImeKey } from "@flame/ui";
 import { focusComposer as focusComposerTarget } from "@/features/composer/public/focus";
@@ -284,6 +285,7 @@ export function useInspectionFocus({
       settingsReturning.restore()
     )
       return;
+    if (active?.closest(`[${fileBrowserCompanionAttribute}]`) && !isConcealed(active)) return;
     // A presentation change hides owned content before WebKit settles focus:
     // Settings covers the workspace, including the header outside the two panes.
     // Other full-pane routes hide the conversation and Dock. Collapsing the

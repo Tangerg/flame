@@ -202,6 +202,8 @@
   "dock.tabs.close": "Cerrar la vista {{title}}",
   "dock.tabs.closeAll": "Cerrar todos los paneles",
   "dock.tabs.closeOthers": "Cerrar los demás paneles",
+  "dock.tabs.pinFile": "Fijar archivo",
+  "dock.tabs.pinnedFile": "Archivo fijado",
   "dock.tabs.moveLeft": "Mover panel a la izquierda",
   "dock.tabs.moveRight": "Mover panel a la derecha",
   "dock.tabs.reorder": "Reordenar {{title}}",

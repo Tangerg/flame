@@ -10,7 +10,6 @@ import {
   type WorkspaceDockSnapshot,
   type WorkspaceFileFocusSnapshot,
   type WorkspaceFileIntent,
-  type WorkspaceFileViewer,
   type WorkspaceInspection,
   type WorkspaceDockPresentation,
 } from "@/features/workspace/application/navigationState";
@@ -52,7 +51,7 @@ export function resolveInspectionReturn(
     target: viewId !== null ? (source?.returnTarget ?? null) : null,
     linkSource: viewId !== null ? (source?.returnLinkSource ?? null) : null,
     subagentRunId: viewId === "subagents" ? (source?.returnSubagentRunId ?? null) : null,
-    fileViewer: viewId === "file" ? (source?.returnFileViewer ?? null) : null,
+    fileViewer: viewId === null ? null : (source?.returnFileViewer ?? null),
   };
 }
 
@@ -85,12 +84,6 @@ export function useWorkspaceFileFocus(): WorkspaceFileFocusSnapshot {
   const workspaceAccess = useWorkspace();
 
   return workspaceAccess.navigation.useFileFocus();
-}
-
-export function useWorkspaceFileViewer(folderVisitId?: string): WorkspaceFileViewer | null {
-  const workspaceAccess = useWorkspace();
-
-  return workspaceAccess.navigation.useFileViewer(folderVisitId);
 }
 
 export function useWorkspaceSettingsPaneTarget(): string | null {
@@ -224,10 +217,6 @@ export function openWorkspaceFile(
   origin?: HTMLElement,
 ): WorkspaceFileIntent {
   return workspaceAccess.navigation.openFile(path, line, { origin });
-}
-
-export function closeWorkspaceFile(workspaceAccess: WorkspaceAccess, folderVisitId?: string): void {
-  workspaceAccess.navigation.closeFile(folderVisitId);
 }
 
 export function useWorkspaceSubagentRunId(): string | null {

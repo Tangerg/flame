@@ -8,6 +8,7 @@ import { ContentVisibility } from "@/ui/index";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import {
   FileBrowserContext,
+  FileReaderViewContext,
   WorkspaceFolderContext,
   fileBrowserCompanionAttribute,
   type FileBrowserControls,
@@ -60,6 +61,7 @@ export function WorkspaceViewStack({
   presentationRef,
   catalog,
   viewsById,
+  fileViewIds,
   viewTitle,
   issues,
   openPanels,
@@ -75,6 +77,7 @@ export function WorkspaceViewStack({
   presentationRef: InspectionFocus["presentationRef"];
   catalog: ContextDockDestinationGroup[];
   viewsById: ReadonlyMap<string, WorkspaceViewSpec>;
+  fileViewIds: ReadonlySet<string>;
   viewTitle: (id: string) => string;
   issues: ReadonlyMap<string, InstalledViewIssue>;
   openPanels: ReadonlyMap<string, string>;
@@ -91,7 +94,8 @@ export function WorkspaceViewStack({
     ? (viewsById.has(preferredBrowserId) ? preferredBrowserId : undefined)
     : [...viewsById.values()].find((view) => view.fileBrowser)?.id;
   const readingFile =
-    browserViewId !== undefined && shown && presentedViewId === "file" && !expiredFolder;
+    browserViewId !== undefined && shown && presentedViewId !== null &&
+    fileViewIds.has(presentedViewId) && !expiredFolder;
   const stack = useRef<HTMLDivElement>(null);
   const browser = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -139,7 +143,7 @@ export function WorkspaceViewStack({
         }
       : null;
   const retainBrowser = browserViewId !== undefined &&
-    (mountedViewIds.has(browserViewId) || mountedViewIds.has("file"));
+    (mountedViewIds.has(browserViewId) || [...fileViewIds].some((id) => mountedViewIds.has(id)));
   const viewIds = [
     ...(retainBrowser ? [browserViewId] : []),
     ...[...mountedViewIds].filter((id) => id !== browserViewId).sort(),
@@ -170,8 +174,9 @@ export function WorkspaceViewStack({
         const companion = split && isBrowser;
         const folderAtView =
           viewId === scopedFolder?.browserId || viewId === "file" ? scopedFolder : null;
-        const column = split && (isBrowser || viewId === "file");
         const visible = companion || (viewId === presentedViewId && shown);
+        const file = fileViewIds.has(viewId);
+        const column = split && visible && (isBrowser || file);
         return (
           <div
             key={viewId}
@@ -186,28 +191,30 @@ export function WorkspaceViewStack({
           >
             <ContentVisibility visible={visible} fallbackFocus={presentationRef}>
               <PanelHost density={main && !companion ? "page" : "compact"}>
-                <FileBrowserContext value={viewId === "file" ? fileBrowser : null}>
+                <FileBrowserContext value={file && visible ? fileBrowser : null}>
                   <WorkspaceFolderContext value={folderAtView}>
-                    <WorkspaceViewBody
-                      ref={viewId === mainViewId ? mainViewRef : undefined}
-                      viewId={viewId}
-                      component={
-                        expiredFolder && viewId === mainViewId
-                          ? ExpiredFolder
-                          : viewsById.get(viewId)?.component
-                      }
-                      title={viewTitle(viewId)}
-                      issue={issues.get(viewId)}
-                      presentation={companion ? "companion" : presentation}
-                      onClose={(origin) => {
-                        const navigation = workspace.navigation;
-                        handoffFocus(origin, presentationRef.current);
-                        if (navigation.activeViewId() === viewId) navigation.closeView(viewId);
-                        if (folderAtView === null &&
-                          navigation.dock().tabs.some((tab) => tab.viewId === viewId))
-                          navigation.closeDockView(viewId);
-                      }}
-                    />
+                    <FileReaderViewContext value={viewId}>
+                      <WorkspaceViewBody
+                        ref={viewId === mainViewId ? mainViewRef : undefined}
+                        viewId={viewId}
+                        component={
+                          expiredFolder && viewId === mainViewId
+                            ? ExpiredFolder
+                            : viewsById.get(viewId)?.component
+                        }
+                        title={viewTitle(viewId)}
+                        issue={issues.get(viewId)}
+                        presentation={companion ? "companion" : presentation}
+                        onClose={(origin) => {
+                          const navigation = workspace.navigation;
+                          handoffFocus(origin, presentationRef.current);
+                          if (navigation.activeViewId() === viewId) navigation.closeView(viewId);
+                          if (folderAtView === null &&
+                            navigation.dock().tabs.some((tab) => tab.viewId === viewId))
+                            navigation.closeDockView(viewId);
+                        }}
+                      />
+                    </FileReaderViewContext>
                   </WorkspaceFolderContext>
                 </FileBrowserContext>
               </PanelHost>

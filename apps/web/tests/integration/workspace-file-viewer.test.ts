@@ -1,14 +1,19 @@
 import { expect, it, onTestFinished, vi } from "vitest";
+import { startKernel, stopKernel } from "@/extensions/bootstrap";
 import { createContextDockStore } from "@/features/workspace/adapters/contextDockStore";
 import { createWorkspaceNavigation } from "@/features/workspace/adapters/navigationStatePort";
 import { createShellLayoutStore } from "@/features/workspace/adapters/shellLayoutStore";
+import { fileView } from "@/features/workspace/views";
 import { createMemoryNavigator } from "@/test/memoryNavigator";
 
-it("resumes a retained file on a plain open and honors an explicit line", () => {
+it("keeps a pinned file in its tab while plain opens reuse the preview", async () => {
+  const host = await startKernel([fileView]);
+  onTestFinished(() => stopKernel(host));
   const dock = createContextDockStore();
   dock.store.getState().activateSessionScope("reader");
+  const navigator = createMemoryNavigator({ session: "reader" });
   const workspace = createWorkspaceNavigation(
-    createMemoryNavigator({ session: "reader" }),
+    navigator,
     dock,
     createShellLayoutStore(),
     () => {
@@ -18,6 +23,8 @@ it("resumes a retained file on a plain open and honors an explicit line", () => 
   onTestFinished(workspace.dispose);
   const path = "docs/notes.md";
   const intent = workspace.openFile(path, undefined);
+  const [tab] = workspace.dock().tabs;
+  if (!tab) throw new Error("opening from the workspace did not create a Dock tab");
   const page = { startLine: 201, endLine: 400 };
   const position = {
     ...page,
@@ -36,18 +43,36 @@ it("resumes a retained file on a plain open and honors an explicit line", () => 
     undefined,
   );
 
+  expect(workspace.openFile(path, undefined)).toBe(intent);
+  workspace.pinFileView(tab.viewId);
+  workspace.openFile("README.md", undefined);
+  const preview = workspace.dock().activeViewId;
+  expect(preview).not.toBe(tab.viewId);
+  workspace.openFile("LICENSE", undefined);
+  expect(workspace.dock().activeViewId).toBe(preview);
+  expect(workspace.dock().tabs).toHaveLength(2);
+
   workspace.openFile(path, undefined);
-  expect(dock.store.getState().fileViewer).toMatchObject({
+  expect(workspace.dock().tabs[0]).toBe(tab);
+  expect(workspace.dock().activeViewId).toBe(tab.viewId);
+  expect(workspace.dock().fileReaders.get(tab.viewId)?.viewer).toMatchObject({
     mode: "source",
     page,
     scroll: { current: position },
   });
 
   workspace.openFile(path, 35);
-  expect(dock.store.getState().fileViewer).toEqual({
+  expect(workspace.dock().fileReaders.get(tab.viewId)?.viewer).toEqual({
     intent: { path, line: 35, expectedSha256: undefined },
     scroll: { current: null },
   });
+  workspace.closeDockView(tab.viewId);
+  navigator.back();
+  expect(workspace.dock().activeViewId).toBe(preview);
+  expect(workspace.dock().fileReaders.has(tab.viewId)).toBe(false);
+  workspace.openFile(path, undefined);
+  expect(workspace.dock().tabs).toHaveLength(1);
+  expect(workspace.dock().activeViewId).toBe(preview);
 });
 
 it("restores each Session's file viewer and ignores updates for a replaced intent", () => {
@@ -86,7 +111,7 @@ it("restores each Session's file viewer and ignores updates for a replaced inten
   const dock = createContextDockStore();
   dock.activate("runtime");
   dock.store.getState().activateSessionScope("first");
-  const original = dock.store.getState().fileViewer;
+  const original = dock.store.getState().fileReaders.get("file")?.viewer;
   if (!original) throw new Error("the legacy file intent did not restore");
   expect(original.intent).toEqual(address);
   expect(original.mode).toBeUndefined();
@@ -95,16 +120,17 @@ it("restores each Session's file viewer and ignores updates for a replaced inten
   dock.store
     .getState()
     .updateFileViewer(original.intent, (viewer) => ({ ...viewer, mode: "source", page }));
-  const inSource = dock.store.getState().fileViewer;
+  const inSource = dock.store.getState().fileReaders.get("file")?.viewer;
   expect(inSource?.intent).toBe(original.intent);
   expect(inSource?.mode).toBe("source");
   expect(inSource?.page).toBe(page);
-  dock.store.getState().setFileViewer(original);
-  expect(dock.store.getState().fileViewer).toBe(inSource);
+  dock.store.getState().setFileViewer("file", original);
+  expect(dock.store.getState().fileReaders.get("file")?.viewer).toBe(inSource);
+  dock.store.getState().pinFileView("file");
 
   dock.store.getState().activateSessionScope("second");
   const secondIntent = { ...address };
-  dock.store.getState().setFileViewer({ intent: secondIntent, scroll: { current: null } });
+  dock.store.getState().setFileViewer("file", { intent: secondIntent, scroll: { current: null } });
   const jumped = { ...secondIntent, line: 12 };
   dock.store.getState().updateFileViewer(secondIntent, () => ({
     intent: jumped,
@@ -112,7 +138,7 @@ it("restores each Session's file viewer and ignores updates for a replaced inten
   }));
   dock.store.getState().updateFileViewer(jumped, (viewer) => ({ ...viewer, mode: "rendered" }));
   dock.store.getState().activateSessionScope("first");
-  const firstAgain = dock.store.getState().fileViewer;
+  const firstAgain = dock.store.getState().fileReaders.get("file")?.viewer;
   expect(firstAgain?.mode).toBe("source");
   expect(firstAgain?.page).toEqual(page);
   expect(firstAgain?.intent).not.toBe(original.intent);
@@ -120,22 +146,24 @@ it("restores each Session's file viewer and ignores updates for a replaced inten
   const reloaded = createContextDockStore();
   reloaded.activate("runtime");
   reloaded.store.getState().activateSessionScope("second");
-  expect(reloaded.store.getState().fileViewer).toEqual({
+  expect(reloaded.store.getState().fileReaders.get("file")?.viewer).toEqual({
     intent: jumped,
     mode: "rendered",
     scroll: { current: null },
   });
   reloaded.store.getState().activateSessionScope("first");
-  const restored = reloaded.store.getState().fileViewer;
+  const reader = reloaded.store.getState().fileReaders.get("file");
+  expect(reader?.pinned).toBe(true);
+  const restored = reader?.viewer;
   if (!restored) throw new Error("the first Session did not restore its file");
   expect(restored).toEqual({ intent: address, mode: "source", scroll: { current: null } });
 
   const reopened = { ...address };
-  reloaded.store.getState().setFileViewer({ intent: reopened, scroll: { current: null } });
+  reloaded.store.getState().setFileViewer("file", { intent: reopened, scroll: { current: null } });
   reloaded.store
     .getState()
     .updateFileViewer(restored.intent, (viewer) => ({ ...viewer, mode: "source", page }));
-  const fresh = reloaded.store.getState().fileViewer;
+  const fresh = reloaded.store.getState().fileReaders.get("file")?.viewer;
   expect(fresh?.intent).toBe(reopened);
   expect(fresh?.mode).toBeUndefined();
   expect(fresh?.page).toBeUndefined();

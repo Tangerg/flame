@@ -49,6 +49,11 @@ export interface WorkspaceFileViewer {
   readonly scroll: { current: WorkspaceFileScrollPosition | null };
 }
 
+export interface WorkspaceFileReader {
+  readonly viewer: WorkspaceFileViewer;
+  readonly pinned: boolean;
+}
+
 // Inspection history uses this instance until the tab closes.
 export interface WorkspaceDockTab {
   readonly viewId: string;
@@ -114,6 +119,7 @@ export interface WorkspaceDrawer {
 export interface WorkspaceDockSnapshot {
   open: boolean;
   tabs: readonly WorkspaceDockTab[];
+  fileReaders: ReadonlyMap<string, WorkspaceFileReader>;
   activeViewId: string | null;
   reading: boolean;
 }
@@ -127,7 +133,7 @@ export interface WorkspaceNavigationPort {
   useFileFocus(): WorkspaceFileFocusSnapshot;
   useSubagentRunId(): string | null;
   openSubagentRun(runId: string | null, origin?: HTMLElement): void;
-  useFileViewer(folderVisitId?: string): WorkspaceFileViewer | null;
+  useFileViewer(viewId: string, folderVisitId?: string): WorkspaceFileViewer | null;
   useViewMemory(folderVisitId?: string): WorkspaceViewMemory;
   remember(change: Partial<WorkspaceViewMemory>, folderVisitId?: string): void;
   openFolder(browserId: string, cwd: string, projectId: string, origin: HTMLElement): boolean;
@@ -159,6 +165,7 @@ export interface WorkspaceNavigationPort {
   closeDockView(id: string): void;
   closeOtherDockViews(id: string): void;
   closeAllDockViews(): void;
+  pinFileView(id: string): void;
   reorderDockView(id: string, toIndex: number): DockTabPosition | null;
   collapseDock(): void;
   showDock(
@@ -181,5 +188,5 @@ export interface WorkspaceNavigationPort {
     update: (viewer: WorkspaceFileViewer) => WorkspaceFileViewer,
     folderVisitId?: string,
   ): void;
-  closeFile(folderVisitId?: string): void;
+  closeFile(viewId: string, folderVisitId?: string): void;
 }

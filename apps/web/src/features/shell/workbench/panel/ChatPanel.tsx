@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { Group, Panel } from "react-resizable-panels";
-import { Button } from "@flame/ui";
+import { Button, Icon } from "@flame/ui";
 import { PanelHost } from "@flame/ui/panel";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useComposer } from "@/features/composer/public/composer";
@@ -46,6 +46,8 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { useDockLayout } from "@/features/workspace/public/sidebarDrawer";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
+import { splitFilePath } from "@/lib/path";
+import { iconGlyph } from "@/ui/icons/index";
 import {
   CONVERSATION_READING_MIN_PX,
   fitDockAllocation,
@@ -155,6 +157,7 @@ function useDockAllocation(contentMinimum: number | undefined) {
 function useDockTabs(
   viewIds: readonly string[],
   viewsById: ReadonlyMap<string, WorkspaceViewSpec>,
+  fileReaders: ReturnType<typeof useWorkspaceDock>["fileReaders"],
   viewTitle: (id: string) => string,
   activeViewId: string | null,
 ) {
@@ -165,10 +168,15 @@ function useDockTabs(
     const view = viewsById.get(id);
     const title = viewTitle(id);
     const Badge = view?.badge;
+    const file = fileReaders.get(id);
     return {
       id,
       title,
-      badge: Badge ? <Badge /> : undefined,
+      badge: file?.pinned ? <Icon glyph={iconGlyph("pin")} size="xs" /> : Badge ? <Badge /> : undefined,
+      description: file?.pinned ? t("dock.tabs.pinnedFile") : undefined,
+      pin: file && !file.pinned
+        ? { label: t("dock.tabs.pinFile"), action: () => navigation.pinFileView(id) }
+        : undefined,
       active: id === activeViewId,
       onClose: () => navigation.closeDockView(id),
       closeLabel: t("dock.tabs.close", { title }),
@@ -219,6 +227,13 @@ export function ChatPanel({ ref }: Props) {
   // Settings covers the source presentation while its layout stays in place.
   const workspaceMainViewId = settingsOpen ? settingsSourceViewId : activeMainView;
   const viewsById = new Map(views.map((view) => [view.id, view]));
+  const fileView = viewsById.get("file");
+  if (fileView) {
+    for (const [id, { viewer }] of dock.fileReaders) {
+      const { name, directory } = splitFilePath(viewer.intent.path);
+      viewsById.set(id, { ...fileView, id, title: { text: name }, sourceTitle: directory || "." });
+    }
+  }
   const materialViewId = workspaceMainViewId ?? dock.activeViewId;
   const contentMinimum =
     materialViewId !== null ? viewsById.get(materialViewId)?.dock?.minInlineSize : undefined;
@@ -309,7 +324,7 @@ export function ChatPanel({ ref }: Props) {
   for (const id of openViewIds) {
     if (id !== WORKSPACE_DOCK_CATALOG) openPanels.set(id, panelTitle(id));
   }
-  const dockTabs = useDockTabs(ownedDockViewIds, viewsById, panelTitle, dock.activeViewId);
+  const dockTabs = useDockTabs(ownedDockViewIds, viewsById, dock.fileReaders, panelTitle, dock.activeViewId);
   const panelSizes =
     panelLayout === "dock" && dockAvailable
       ? { conversation: PANEL_SIZES.closed.conversation, dock: { minSize: dockAllocation } }
@@ -433,6 +448,7 @@ export function ChatPanel({ ref }: Props) {
                         presentationRef={presentationRef}
                         catalog={catalog}
                         viewsById={viewsById}
+                        fileViewIds={new Set(["file", ...dock.fileReaders.keys()])}
                         viewTitle={panelTitle}
                         issues={issues}
                         openPanels={openPanels}

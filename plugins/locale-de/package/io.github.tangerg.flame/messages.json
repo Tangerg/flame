@@ -202,6 +202,8 @@
   "dock.tabs.close": "{{title}}-Ansicht schließen",
   "dock.tabs.closeAll": "Alle Panels schließen",
   "dock.tabs.closeOthers": "Andere Panels schließen",
+  "dock.tabs.pinFile": "Datei anheften",
+  "dock.tabs.pinnedFile": "Angeheftete Datei",
   "dock.tabs.moveLeft": "Panel nach links verschieben",
   "dock.tabs.moveRight": "Panel nach rechts verschieben",
   "dock.tabs.reorder": "{{title}} neu anordnen",

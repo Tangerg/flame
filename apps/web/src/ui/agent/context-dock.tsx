@@ -99,6 +99,8 @@ export interface AgentDockTab {
   id: string;
   title: string;
   badge?: ReactNode;
+  description?: string;
+  pin?: { label: string; action: () => void };
   active?: boolean;
   onClose: () => void;
   closeLabel: string;
@@ -274,6 +276,7 @@ function DockTab({
         render={
           <TabsPrimitive.Tab
             value={tab.id}
+            aria-description={tab.description}
             data-dock-tab-id={tab.id}
             data-focus-inset=""
             onKeyDown={(event) => {
@@ -475,6 +478,12 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
               />
               <ContextMenu.Popover aria-label={tab.title} data-dock-tab-menu={tab.id}>
                 <ContextMenu.Menu>
+                  {tab.pin && (
+                    <ContextMenu.Item onClick={tab.pin.action}>
+                      <Icon glyph={iconGlyph("pin")} />
+                      <Label>{tab.pin.label}</Label>
+                    </ContextMenu.Item>
+                  )}
                   {reorder && (
                     <>
                       <ContextMenu.Item

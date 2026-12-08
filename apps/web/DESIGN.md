@@ -547,8 +547,11 @@ beside it with an independent scroll position and a quiet show or hide control.
 Selecting a file from the adjacent tree updates the reader in place and keeps
 keyboard focus in the tree. With less room the reader uses the Files view as a
 separate step. Both layouts keep the same expanded folders and selected path.
-Opening the retained file again resumes its range, reading mode and position.
-A file reference with a line or version opens its specific target.
+Each Session has one reusable file preview. Pin file in its Dock tab menu keeps
+that file in the same tab and gives the next file a new preview. A plain open
+of a pinned path selects its original tab and resumes its range, reading mode
+and position. A file reference with a line or version opens its specific target
+in that reader. Pins retain reading state for paths in the Session's workspace.
 Source uses the file preview's reading plane. The pinned gutter uses the same
 plane and muted ink so line numbers stay readable during horizontal scrolling.
 Paging through source starts at the edge nearest the previous view. An earlier

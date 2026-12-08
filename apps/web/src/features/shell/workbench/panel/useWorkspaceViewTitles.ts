@@ -28,9 +28,12 @@ export function retainOpenViewTitles(
   for (const id of open) {
     const current = registered.get(id);
     const retained = previous.get(id);
+    const sameLabel = current?.title === retained?.title ||
+      (typeof current?.title === "object" && typeof retained?.title === "object" &&
+        current.title.text === retained.title.text);
     if (
       current &&
-      (current.title !== retained?.title ||
+      (!sameLabel ||
         current.localizedTitles !== retained?.localizedTitles ||
         current.sourceTitle !== retained?.sourceTitle)
     ) {
