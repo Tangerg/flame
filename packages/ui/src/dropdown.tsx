@@ -15,7 +15,7 @@ import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
 import { FieldContext, HeaderContext } from "./field-text";
 import { IconChevronRight } from "./icons";
-import { useKeyboardPress } from "./keyboard-press";
+import { usePressFeedback } from "./press-feedback";
 import { positionerPlacement, type Placement } from "./overlay-placement";
 import {
   useHiddenPopupRelease,
@@ -92,7 +92,7 @@ function DropdownTrigger({
   className,
   ...props
 }: ComponentPropsWithRef<typeof BaseMenu.Trigger>) {
-  const press = useKeyboardPress(props);
+  const press = usePressFeedback(props);
   return (
     <BaseMenu.Trigger
       data-slot="dropdown-trigger"
@@ -306,6 +306,7 @@ function DropdownItem({
   const selection = use(SelectionContext);
   const submenu = use(SubmenuContext);
   const itemSlots = menuItemVariants({ variant });
+  const press = usePressFeedback(props);
   const selected = id !== undefined && selection.keys.has(id);
   const state = useMemo(
     () => ({ slots: itemSlots, selected, hasSubmenu: submenu }),
@@ -318,7 +319,11 @@ function DropdownItem({
     "data-has-submenu": submenu ? "true" : undefined,
     label: textValue,
     ...props,
-    className: composeClassName(itemSlots.item, className),
+    ...press.events,
+    className: composeClassName(
+      (state) => itemSlots.item(state, press.pressed),
+      className,
+    ),
     children: <ItemContext value={state}>{children}</ItemContext>,
   };
   if (submenu) return <BaseMenu.SubmenuTrigger {...shared} />;

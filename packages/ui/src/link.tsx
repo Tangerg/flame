@@ -2,6 +2,7 @@ import { useRender } from "@base-ui/react/use-render";
 import type { ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
 import { ExternalLinkIcon } from "./icons";
+import { usePressFeedback } from "./press-feedback";
 import { linkVariants } from "./link.styles";
 
 const slots = linkVariants();
@@ -11,13 +12,17 @@ export interface LinkProps extends ComponentPropsWithRef<"a"> {
 }
 
 function LinkRoot({ className, render, ...props }: LinkProps) {
+  const press = usePressFeedback(props, { allowSpace: false });
+  const disabled =
+    props["aria-disabled"] === true || props["aria-disabled"] === "true";
   return useRender({
     defaultTagName: "a",
     render,
     props: {
       "data-slot": "link",
       ...props,
-      className: clsx(slots.base(), className),
+      ...press.events,
+      className: clsx(slots.base(press.pressed && !disabled), className),
     },
   });
 }

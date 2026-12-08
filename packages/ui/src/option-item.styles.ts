@@ -50,7 +50,8 @@ const styles = stylex.create({
           "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
       },
       transform: {
-        ":active": "scale(0.98)",
+        ':where(:not(:disabled, [data-disabled], [aria-disabled="true"])):active':
+          "scale(0.98)",
       },
       backgroundColor: {
         "@media (hover: hover)": {
@@ -58,6 +59,9 @@ const styles = stylex.create({
         },
       },
     },
+  },
+  pressed: {
+    "@layer components": { transform: "scale(0.98)" },
   },
   menuItem: {
     "@layer components": {
@@ -186,12 +190,13 @@ type ItemState = {
 export function listboxItemVariants({ variant }: OptionItemVariants = {}) {
   const danger = variant === "danger";
   return {
-    item: (state: ItemState) =>
+    item: (state: ItemState, pressed: boolean) =>
       stylex.props(
         styles.item,
         styles.listItem,
         danger && styles.dangerLabel,
         state.highlighted && styles.highlighted,
+        pressed && !state.disabled && styles.pressed,
         state.disabled && controlStyles.disabled,
         controlStyles.reduceTransition,
       ).className,
@@ -213,12 +218,13 @@ export function listboxItemVariants({ variant }: OptionItemVariants = {}) {
 export function menuItemVariants({ variant }: OptionItemVariants = {}) {
   const danger = variant === "danger";
   return {
-    item: (state: ItemState) =>
+    item: (state: ItemState, pressed: boolean) =>
       stylex.props(
         styles.item,
         styles.menuItem,
         danger && styles.dangerLabel,
         state.highlighted && styles.highlighted,
+        pressed && !state.disabled && styles.pressed,
         state.disabled && controlStyles.disabled,
         controlStyles.reduceTransition,
       ).className,

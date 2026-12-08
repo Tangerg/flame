@@ -20,7 +20,7 @@ import { CloseButton, type CloseButtonProps } from "./close-button";
 import { DangerIcon, InfoIcon, SuccessIcon, WarningIcon } from "./icons";
 import { ContentVisibilityContext } from "./content-visibility";
 import { isImeKey } from "./keyboard";
-import { useKeyboardPress } from "./keyboard-press";
+import { usePressFeedback } from "./press-feedback";
 import { useHiddenRootRetirement } from "./popup-visibility";
 import { SurfaceContext } from "./surface-context";
 import {
@@ -136,7 +136,7 @@ function dialogComponent<Variants extends DialogVariants>(
 
   function Trigger({ className, ...props }: ComponentPropsWithRef<"div">) {
     const { slots } = use(Context);
-    const press = useKeyboardPress(props);
+    const press = usePressFeedback(props);
     return (
       <base.Trigger
         nativeButton={false}

@@ -8,6 +8,7 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
+import { usePressFeedback } from "./press-feedback";
 import { switchVariants, type SwitchVariants } from "./switch.stylex";
 
 interface SwitchState {
@@ -47,12 +48,14 @@ function SwitchRoot({
   const [uncontrolled, setUncontrolled] = useState(defaultChecked);
   const isSelected = checked ?? uncontrolled;
   const slots = switchVariants({ size });
+  const press = usePressFeedback(control);
   return (
     <SwitchContext
       value={{
         slots,
         control: {
           ...control,
+          ...press.events,
           checked: isSelected,
           onCheckedChange(next, details) {
             if (checked === undefined) setUncontrolled(next);
@@ -66,7 +69,7 @@ function SwitchRoot({
         data-selected={isSelected ? "" : undefined}
         data-disabled={control.disabled ? "" : undefined}
         style={style}
-        className={clsx(slots.base(control.disabled), className)}
+        className={clsx(slots.base(control.disabled, press.pressed), className)}
       >
         {children}
       </div>

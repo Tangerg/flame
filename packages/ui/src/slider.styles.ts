@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import type { Slider } from "@base-ui/react/slider";
 import { controlStyles } from "./control.styles";
+import { thumbPress } from "./thumb-press.stylex";
 
 const motionOff =
   ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)';
@@ -110,7 +111,7 @@ const styles = stylex.create({
       transition:
         "background-color 250ms var(--ease-smooth), transform 250ms var(--ease-out), box-shadow 150ms var(--ease-out)",
       "--slider-thumb-transition": {
-        default: "scale 150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        default: thumbPress.transition,
         [motionOff]: "none",
         "@media (prefers-reduced-motion: reduce)": "none",
       },
@@ -151,7 +152,7 @@ const styles = stylex.create({
     "@layer components": {
       cursor: "grabbing",
       "--slider-thumb-scale": {
-        default: 0.9,
+        default: thumbPress.scale,
         [motionOff]: 1,
         "@media (prefers-reduced-motion: reduce)": 1,
       },

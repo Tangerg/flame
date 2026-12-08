@@ -15,6 +15,7 @@ import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
 import { BASE_FIELD, FieldContext, HeaderContext } from "./field-text";
 import { IconChevronDown } from "./icons";
+import { usePressFeedback } from "./press-feedback";
 import { positionerPlacement, type Placement } from "./overlay-placement";
 import {
   useHiddenPopupRelease,
@@ -364,12 +365,14 @@ function ListBoxItem({
   ...props
 }: ListBoxItemProps) {
   const slots = listboxItemVariants({ variant });
+  const press = usePressFeedback(props);
   return (
     <BaseSelect.Item
       data-slot="list-box-item"
       value={id}
       label={textValue}
       {...props}
+      {...press.events}
       render={(itemProps, state) => (
         <div {...itemProps}>
           <ItemContext value={{ slots, selected: state.selected }}>
@@ -377,7 +380,10 @@ function ListBoxItem({
           </ItemContext>
         </div>
       )}
-      className={composeClassName(slots.item, className)}
+      className={composeClassName(
+        (state) => slots.item(state, press.pressed),
+        className,
+      )}
     >
       {children}
     </BaseSelect.Item>

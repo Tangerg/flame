@@ -3,7 +3,7 @@ import { ToggleGroup as BaseToggleGroup } from "@base-ui/react/toggle-group";
 import { createContext, use, useMemo, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
-import { useKeyboardPress } from "./keyboard-press";
+import { usePressFeedback } from "./press-feedback";
 import {
   toggleButtonGroupVariants,
   type ToggleButtonGroupVariants,
@@ -35,7 +35,7 @@ export function ToggleButton({
   ...props
 }: ToggleButtonProps) {
   const group = use(GroupContext);
-  const press = useKeyboardPress(props);
+  const press = usePressFeedback(props);
   return (
     <BaseToggle
       data-slot="toggle-button"

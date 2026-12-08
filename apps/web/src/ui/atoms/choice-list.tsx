@@ -1,12 +1,17 @@
 import * as stylex from "@stylexjs/stylex";
 import { type KeyboardEvent, type ReactNode, type Ref } from "react";
-import { corner, motion, radius, space, surface, type } from "@flame/ui/tokens.stylex";
+import { color, corner, motion, radius, space, surface, type } from "@flame/ui/tokens.stylex";
 import { CHOICE_SURFACE, ButtonPrimitive } from "@flame/ui";
 import { Icon } from "@/ui/icons/index";
 import { CheckboxGroup as CheckboxGroupPrimitive } from "@base-ui/react/checkbox-group";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
+
+const activeChoice = ':where(:not(:disabled, [aria-disabled="true"], [data-disabled])):active';
+const motionOff =
+  ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)';
+const reducedMotion = "@media (prefers-reduced-motion: reduce)";
 
 const styles = stylex.create({
   // Rows bleed by their inset so the mark starts on the column edge.
@@ -50,10 +55,49 @@ const styles = stylex.create({
       ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": surface.hover,
     },
   },
+  radioRow: {
+    "--choice-radio-press": { default: 1, [activeChoice]: 0.95 },
+    "--choice-radio-dot": { default: 1, [activeChoice]: 8 / 6 },
+    "--choice-radio-fill": { default: color.accent, [activeChoice]: "var(--accent-hover)" },
+  },
 
   // The mark centers on the label's first line, not on a wrapped label or its description.
   markLine: { display: "flex", height: "1lh", flexShrink: 0, alignItems: "center" },
-  dot: { display: "block", height: space.s1_5, width: space.s1_5, backgroundColor: "currentColor" },
+  markMotion: {
+    transition:
+      "background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), scale 100ms var(--ease-out)",
+  },
+  radioMark: {
+    scale: { default: "var(--choice-radio-press)", [motionOff]: 1, [reducedMotion]: 1 },
+  },
+  radioMarkChecked: { backgroundColor: "var(--choice-radio-fill)" },
+  markLayer: { gridArea: "1 / 1" },
+  ordinal: { transition: "opacity 200ms var(--ease-out)" },
+  ordinalHidden: { opacity: 0 },
+  dot: {
+    display: "block",
+    height: space.s1_5,
+    width: space.s1_5,
+    backgroundColor: "currentColor",
+    opacity: 0,
+    scale: 14 / 6,
+    transition: "scale 200ms var(--ease-out), opacity 200ms var(--ease-out)",
+  },
+  dotChecked: {
+    opacity: 1,
+    scale: { default: "var(--choice-radio-dot)", [motionOff]: 1, [reducedMotion]: 1 },
+  },
+  checkmark: {
+    clipPath: "inset(0 100% 0 0)",
+    transition: "clip-path 200ms cubic-bezier(0.4, 0, 0.2, 1)",
+  },
+  checkmarkChecked: {
+    clipPath: "inset(0)",
+    transition: "clip-path 150ms linear 15ms",
+  },
+  reduceTransition: {
+    transitionProperty: { [motionOff]: "none", [reducedMotion]: "none" },
+  },
 });
 
 interface ChoiceListProps {
@@ -162,7 +206,11 @@ export function ChoiceOption({
   children,
 }: ChoiceOptionProps) {
   const className = ({ checked }: { checked: boolean }) =>
-    stylex.props(styles.row, checked ? styles.rowChosen : styles.rowOpen).className ?? "";
+    stylex.props(
+      styles.row,
+      checked ? styles.rowChosen : styles.rowOpen,
+      !multiple && styles.radioRow,
+    ).className ?? "";
 
   const common = {
     value,
@@ -184,18 +232,50 @@ export function ChoiceOption({
             type.uiXs,
             multiple ? CHOICE_SURFACE.square : corner.pill,
             selected && CHOICE_SURFACE.selected,
+            styles.markMotion,
+            styles.reduceTransition,
+            !multiple && [styles.radioMark, selected && styles.radioMarkChecked],
           )}
         >
           {multiple ? (
-            <CheckboxPrimitive.Indicator>
+            <CheckboxPrimitive.Indicator
+              keepMounted
+              className={({ checked }) =>
+                stylex.props(
+                  styles.checkmark,
+                  checked && styles.checkmarkChecked,
+                  styles.reduceTransition,
+                ).className ?? ""
+              }
+            >
               <Icon name="check" size="xs" />
             </CheckboxPrimitive.Indicator>
           ) : (
             <>
-              {!selected && ordinal !== undefined && <span>{ordinal}</span>}
-              <RadioPrimitive.Indicator>
-                <span {...stylex.props(styles.dot, corner.pill)} />
-              </RadioPrimitive.Indicator>
+              {ordinal !== undefined && (
+                <span
+                  {...stylex.props(
+                    styles.markLayer,
+                    styles.ordinal,
+                    selected && styles.ordinalHidden,
+                    styles.reduceTransition,
+                  )}
+                >
+                  {ordinal}
+                </span>
+              )}
+              <RadioPrimitive.Indicator
+                keepMounted
+                className={({ checked }) =>
+                  stylex.props(
+                    styles.markLayer,
+                    styles.dot,
+                    corner.pill,
+                    checked && styles.dotChecked,
+                    styles.reduceTransition,
+                  ).className ?? ""
+                }
+              />
             </>
           )}
         </span>

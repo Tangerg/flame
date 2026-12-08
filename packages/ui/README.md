@@ -59,8 +59,8 @@ label, and an `isIconOnly` button shows the spinner in place of its glyph. Reser
 for the operation the control represents; related controls blocked by that work
 remain `disabled`. Non-activation keys also reach composed trigger handlers, so
 Escape closes a tooltip before an enclosing reader handles another Escape.
-A held Enter or Space shows the HeroUI press scale. Base UI owns activation and
-submission, including on composed triggers.
+Mouse, keyboard and touch presses share the HeroUI scale. Base UI owns
+activation and submission, including on composed triggers.
 
 Bare buttons preserve whole words in intrinsic width calculations, including
 table sorting and location selection. A constrained label can still wrap inside
@@ -90,6 +90,10 @@ visible content, reach Base UI's control. The root mirrors its checked,
 indeterminate and disabled state, which HeroUI styles on the field root rather
 than the control. The SVG checkmark stays mounted so its stroke can draw or
 retract when selection changes, including a change from the indeterminate mark.
+
+`Switch.Thumb` uses the same 90% press scale and 150ms transition as
+`Slider.Thumb`. Its position follows the committed checked value. Reduced
+motion leaves the thumb at full scale.
 
 `Tabs` composes `Tabs.ListContainer`, `Tabs.List`, `Tabs.Tab`, `Tabs.Indicator`
 and `Tabs.Panel`. Base UI owns the roving focus and selection; the controlled value

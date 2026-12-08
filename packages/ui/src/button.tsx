@@ -2,7 +2,7 @@ import { use } from "react";
 import { composeClassName } from "./class-name";
 import { ButtonGroupContext, BUTTON_GROUP_CHILD } from "./button-group";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
-import { useKeyboardPress } from "./keyboard-press";
+import { usePressFeedback } from "./press-feedback";
 import { Spinner } from "./spinner";
 import {
   buttonClassName,
@@ -31,7 +31,7 @@ export function Button({
 }: ButtonProps) {
   const group = use(ButtonGroupContext);
   const context = inGroup ? group : undefined;
-  const press = useKeyboardPress(props);
+  const press = usePressFeedback(props);
   const triggerPressed = props["data-pressed"];
   return (
     <ButtonPrimitive

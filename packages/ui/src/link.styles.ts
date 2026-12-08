@@ -11,7 +11,7 @@ const styles = stylex.create({
       fontWeight: 500,
       color: "var(--link)",
       textDecorationLine: {
-        default: "none",
+        default: "var(--link-press-underline, none)",
         "@media (hover: hover)": {
           ":hover": "underline",
         },
@@ -19,11 +19,12 @@ const styles = stylex.create({
         ':is([data-slot="button"])': "none",
       },
       textDecorationColor: {
-        default: "var(--separator-tertiary)",
+        default: "var(--link-press-color, var(--separator-tertiary))",
         "@media (hover: hover)": {
-          ":hover": "var(--muted)",
+          ":hover": "var(--link-press-color, var(--muted))",
           "@supports (color: color-mix(in lab, red, red))": {
-            ":hover": "color-mix(in oklab, var(--muted) 50%, transparent)",
+            ":hover":
+              "var(--link-press-color, color-mix(in oklab, var(--muted) 50%, transparent))",
           },
         },
         ":active": "var(--muted)",
@@ -75,6 +76,12 @@ const styles = stylex.create({
       },
     },
   },
+  pressed: {
+    "@layer components": {
+      "--link-press-underline": "underline",
+      "--link-press-color": "var(--muted)",
+    },
+  },
   icon: {
     "@layer components": {
       pointerEvents: "none",
@@ -106,7 +113,8 @@ const styles = stylex.create({
 });
 export function linkVariants() {
   return {
-    base: () => stylex.props(styles.base).className,
+    base: (pressed: boolean) =>
+      stylex.props(styles.base, pressed && styles.pressed).className,
     icon: (defaultIcon?: boolean) =>
       stylex.props(styles.icon, defaultIcon && styles.defaultIcon).className,
   };

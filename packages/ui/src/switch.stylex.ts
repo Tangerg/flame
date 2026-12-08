@@ -1,5 +1,10 @@
 import * as stylex from "@stylexjs/stylex";
 import { controlStyles } from "./control.styles";
+import { thumbPress } from "./thumb-press.stylex";
+
+const operableContent =
+  '[data-slot="switch-content"]:not(:disabled, [data-disabled], [aria-disabled="true"], [aria-readonly="true"])';
+
 export const toggle = stylex.defineMarker();
 const styles = stylex.create({
   root: {
@@ -8,6 +13,10 @@ const styles = stylex.create({
       flexDirection: "column",
       alignItems: "start",
       gap: "0.25rem",
+      "--switch-thumb-scale": {
+        default: 1,
+        [`:has(> ${operableContent}:active)`]: thumbPress.scale,
+      },
       cursor: {
         default: "var(--cursor-interactive)",
         ':where(*) > :is([data-slot="description"], [data-slot="field-error"])':
@@ -43,6 +52,14 @@ const styles = stylex.create({
       },
       color: {
         ':where(*) > [data-slot="field-error"]': "var(--muted)",
+      },
+    },
+  },
+  pressed: {
+    "@layer components": {
+      "--switch-thumb-scale": {
+        default: 1,
+        [`:has(> ${operableContent})`]: thumbPress.scale,
       },
     },
   },
@@ -134,8 +151,12 @@ const styles = stylex.create({
       borderRadius: "var(--switch-thumb-radius)",
       boxShadow: "var(--field-shadow)",
       transform: "translateZ(0)",
-      transition:
-        "inset-inline-start 300ms var(--ease-out-fluid), background-color 200ms var(--ease-out)",
+      scale: {
+        default: "var(--switch-thumb-scale)",
+        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)': 1,
+        "@media (prefers-reduced-motion: reduce)": 1,
+      },
+      transition: `inset-inline-start 300ms var(--ease-out-fluid), background-color 200ms var(--ease-out), ${thumbPress.transition}`,
     },
   },
   checkedThumb: {
@@ -183,11 +204,12 @@ export interface SwitchVariants {
 }
 export function switchVariants({ size = "md" }: SwitchVariants = {}) {
   return {
-    base: (disabled?: boolean) =>
+    base: (disabled?: boolean, pressed?: boolean) =>
       stylex.props(
         toggle,
         styles.root,
         styles[size],
+        pressed && styles.pressed,
         disabled && [controlStyles.disabled, styles.disabledHelp],
       ).className,
     content: () => stylex.props(styles.content).className,

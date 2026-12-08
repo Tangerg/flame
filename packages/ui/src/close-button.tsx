@@ -2,7 +2,7 @@ import { Button as BaseButton } from "@base-ui/react/button";
 import type { ComponentPropsWithRef } from "react";
 import { composeClassName } from "./class-name";
 import { CloseIcon } from "./icons";
-import { useKeyboardPress } from "./keyboard-press";
+import { usePressFeedback } from "./press-feedback";
 import {
   closeButtonVariants,
   type CloseButtonVariants,
@@ -20,7 +20,7 @@ export function CloseButton({
   type = "button",
   ...props
 }: CloseButtonProps) {
-  const press = useKeyboardPress(props);
+  const press = usePressFeedback(props);
   return (
     <BaseButton
       type={type}
