@@ -17,6 +17,12 @@ const selectedToggle = ':where(*) [data-slot="toggle-button"][data-selected]';
 export const settingStyles = stylex.create({
   stack: { display: "flex", flexDirection: "column", gap: layout.fieldGap, minWidth: 0 },
 
+  alignedRows: {
+    "--setting-row-padding": layout.controlGap,
+    "--setting-row-columns": "clamp(11rem, 42%, 14rem) minmax(0, 1fr)",
+    "--setting-row-control-align": "start",
+  },
+
   split: {
     display: "flex",
     flexWrap: "wrap",

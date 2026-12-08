@@ -16,6 +16,10 @@ export type AppLayout = (typeof APP_LAYOUTS)[number];
 
 export const DEFAULT_APP_LAYOUT: AppLayout = "islands";
 
+export const STREAM_REVEALS = ["smooth", "typewriter"] as const;
+
+export type StreamReveal = (typeof STREAM_REVEALS)[number];
+
 export const DEFAULT_CONTRAST = 25;
 
 export const DEFAULT_CODE_FONT = "JetBrains Mono";
@@ -49,6 +53,7 @@ export interface AppearancePreference {
   fontSmoothing: boolean;
   density: UiDensity;
   showActivitySteps: boolean;
+  streamReveal: StreamReveal;
   radiusScale: number;
   motionScale: number;
   paperTexture: PaperTexture;
@@ -69,6 +74,7 @@ export interface AppearanceEdit {
   setFontSmoothing: (on: boolean) => void;
   setDensity: (density: UiDensity) => void;
   setShowActivitySteps: (show: boolean) => void;
+  setStreamReveal: (mode: StreamReveal) => void;
   setRadiusScale: (scale: number) => void;
   setMotionScale: (scale: number) => void;
   setPaperTexture: (texture: PaperTexture) => void;
@@ -93,6 +99,7 @@ export function defaultAppearance(): AppearancePreference {
     fontSmoothing: true,
     density: DEFAULT_UI_DENSITY,
     showActivitySteps: false,
+    streamReveal: "smooth",
     radiusScale: 1,
     motionScale: 1,
     paperTexture: "off",

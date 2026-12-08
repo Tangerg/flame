@@ -11,11 +11,6 @@ import { isMarkdownFragment, rehypeFootnoteLabels, remarkCallouts } from "@flame
 import { useVisibleTextMaterial } from "../messageVisibleMaterial";
 import { useT } from "@/lib/i18n/index";
 
-export interface MarkdownMessageProps {
-  text: string;
-  streaming?: boolean;
-}
-
 const remarkPlugins = [...remarkSyntax, remarkCallouts];
 const markdownUrlTransform: NonNullable<
   React.ComponentProps<typeof ReactMarkdown>["urlTransform"]
@@ -25,7 +20,7 @@ const markdownUrlTransform: NonNullable<
     ? value
     : defaultUrlTransform(value);
 
-export const MarkdownRenderer = memo(function MarkdownRenderer({ text }: MarkdownMessageProps) {
+export const MarkdownRenderer = memo(function MarkdownRenderer({ text }: { text: string }) {
   const t = useT();
   const footnotePrefix = `user-content-${useId()}-`;
   useVisibleTextMaterial(true);

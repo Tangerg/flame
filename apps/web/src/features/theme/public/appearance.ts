@@ -14,8 +14,10 @@ export {
   DEFAULT_ACCENT,
   DEFAULT_CUSTOM_THEME,
   PAPER_TEXTURES,
+  STREAM_REVEALS,
   UI_DENSITY_MODES,
   type PaperTexture,
+  type StreamReveal,
   type UiDensity,
 } from "@/features/theme/kit/appearance";
 export { retainThemeSelection } from "@/features/theme/application/themeScheme";

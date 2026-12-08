@@ -964,9 +964,10 @@ A single tool with adjacent reasoning keeps its individual row when the answer
 arrives. Its action, target, and result remain available from that row.
 Batches of tools can fold into an activity summary.
 
-Appearance can default activity summaries to open so each step is visible.
-The setting applies to the activity display only. Each summary and result can
-still be opened or closed individually.
+Settings → Behavior controls whether activity summaries open by default and
+how live replies appear. Readers can open or close each summary independently.
+Smooth output reveals whole words and Typewriter advances by grapheme. Reduced
+motion and completed replies show all available text immediately.
 
 The last reply of a finished turn can disclose its recorded outputs, file
 changes, and command outcomes. The line uses the same edge and disclosure as

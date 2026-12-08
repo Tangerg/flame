@@ -13,6 +13,7 @@ import { shellServices } from "./shellServices";
 import { type createRuntimeConnection } from "@/features/connection/adapters/runtimeConnection";
 import { type AnyPlugin } from "dougong";
 import appearance from "@/features/settings/appearance";
+import behavior from "@/features/settings/behavior";
 import approvalsPane from "@/features/approvals/index";
 import { createComposerBootstrap } from "@/features/composer/index";
 import { composerKeymap } from "@/features/composer/index";
@@ -124,6 +125,7 @@ export function createBuiltinPlugins(
 
   const panes: AnyPlugin[] = [
     appearance,
+    behavior,
     approvalsPane,
     connectionSettings,
     pluginManagementPane,

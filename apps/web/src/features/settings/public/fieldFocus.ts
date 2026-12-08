@@ -15,10 +15,14 @@ export const APPEARANCE_FIELDS = {
   fontSmoothing: "settings.font.smoothing",
   layout: "settings.layout",
   density: "settings.density",
-  activitySteps: "settings.activitySteps",
   corners: "settings.radius",
   motion: "settings.motion",
   language: "settings.language.label",
+} as const;
+
+export const BEHAVIOR_FIELDS = {
+  activitySteps: "settings.activitySteps",
+  streamReveal: "settings.streamReveal",
 } as const;
 
 export const REQUIRE_ISOLATION_FIELD = "packages.requireIsolation";

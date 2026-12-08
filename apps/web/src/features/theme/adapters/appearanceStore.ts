@@ -9,6 +9,7 @@ import {
   DEFAULT_CODE_FONT,
   defaultAppearance,
   PAPER_TEXTURES,
+  STREAM_REVEALS,
   UI_DENSITY_MODES,
   type AppearanceEdit,
   type AppearancePreference,
@@ -18,6 +19,22 @@ import { CUSTOM_THEME, previewCustomTheme } from "@/features/theme/kit/customPal
 
 const HEX_COLOUR = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const themeColors = z.object({ bg: HEX_COLOUR, fg: HEX_COLOUR });
+const streamRevealMode = z.enum(STREAM_REVEALS);
+const oldStreamReveal = z.object({ state: z.object({ streamReveal: streamRevealMode }) });
+
+function readLegacyStreamReveal(storage: () => Storage) {
+  try {
+    const saved = storage().getItem("flame.stream-reveal");
+    return oldStreamReveal.safeParse(JSON.parse(saved ?? "null")).data?.state.streamReveal;
+  } catch (error) {
+    if (
+      error instanceof SyntaxError ||
+      (error instanceof DOMException && error.name === "SecurityError")
+    )
+      return undefined;
+    throw error;
+  }
+}
 
 function normalizeCodeFont(family: string): string {
   return family === DEFAULT_CODE_FONT ? "" : family;
@@ -38,6 +55,7 @@ const appearancePersistSchema = z.object({
   fontSmoothing: z.boolean(),
   density: z.enum(UI_DENSITY_MODES),
   showActivitySteps: z.boolean().default(false),
+  streamReveal: streamRevealMode.optional(),
   radiusScale: z.number(),
   motionScale: z.number(),
   paperTexture: z.enum(PAPER_TEXTURES),
@@ -49,10 +67,12 @@ const _paired: Paired<AppearancePreference, z.infer<typeof appearancePersistSche
 void _paired;
 
 export function createAppearanceStore(storage: () => Storage) {
+  const initial = defaultAppearance();
+  initial.streamReveal = readLegacyStreamReveal(storage) ?? initial.streamReveal;
   return createStore<AppearancePreference & AppearanceEdit>()(
     persist(
       (set, get) => ({
-        ...defaultAppearance(),
+        ...initial,
 
         setTheme: (theme) => set({ theme }),
         setVisualStyle: (visualStyle) => set({ visualStyle }),
@@ -74,6 +94,7 @@ export function createAppearanceStore(storage: () => Storage) {
         setFontSmoothing: (fontSmoothing) => set({ fontSmoothing }),
         setDensity: (density) => set({ density }),
         setShowActivitySteps: (showActivitySteps) => set({ showActivitySteps }),
+        setStreamReveal: (streamReveal) => set({ streamReveal }),
         setRadiusScale: (radiusScale) => set({ radiusScale }),
         setMotionScale: (motionScale) => set({ motionScale }),
         setPaperTexture: (paperTexture) => set({ paperTexture }),
@@ -82,7 +103,14 @@ export function createAppearanceStore(storage: () => Storage) {
       {
         name: APPEARANCE_STORAGE_KEY,
         storage: createJSONStorage(storage),
-        merge: rehydrateOrDefault(APPEARANCE_STORAGE_KEY, appearancePersistSchema),
+        merge: rehydrateOrDefault(
+          APPEARANCE_STORAGE_KEY,
+          appearancePersistSchema,
+          ({ streamReveal, ...preferences }) => ({
+            ...preferences,
+            streamReveal: streamReveal ?? initial.streamReveal,
+          }),
+        ),
       },
     ),
   );
