@@ -6,7 +6,7 @@ import {
 } from "@flame/component-sdk";
 import {
   Button,
-  RecordBody,
+  RecordExcerpt,
   RecordHeading,
   useContentVisible,
 } from "@flame/ui";
@@ -113,9 +113,9 @@ export function DeliverableResult({ context, locale }: PluginComponentProps) {
         }
       />
       {document?.preview && (
-        <RecordBody>
-          <bdi>{document.preview}</bdi>
-        </RecordBody>
+        <bdi>
+          <RecordExcerpt>{document.preview}</RecordExcerpt>
+        </bdi>
       )}
     </article>
   );

@@ -4,7 +4,14 @@ import { rolldown } from "rolldown";
 import { buildBackend } from "@flame/backend-sdk/build";
 import { createTranslator } from "@flame/component-sdk";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, realpath, rm, watch, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  watch,
+  writeFile,
+} from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -691,6 +698,37 @@ it(
   scenarioTimeoutMilliseconds,
 );
 it(
+  "describes an imported PDF by its archive title and format",
+  async ({ backend }) => {
+    const bytes = await readFile(
+      new URL("./testdata/research-quote.pdf", import.meta.url),
+    );
+    const upload = await backend.invoke(METHODS.upload, {
+      size: bytes.length,
+      sha256: digest(bytes),
+    });
+    await backend.invoke(METHODS.append, {
+      uploadId: upload.id,
+      offset: 0,
+      base64: bytes.toString("base64"),
+    });
+    const title = "Equipment quote";
+    const revision = await backend.invoke(METHODS.import, {
+      title,
+      format: "pdf",
+      uploadId: upload.id,
+      provenance,
+    });
+    expect(
+      await backend.invoke(METHODS.describe, {
+        id: revision.documentId,
+        revision: revision.id,
+      }),
+    ).toEqual({ title, format: "pdf" });
+  },
+  scenarioTimeoutMilliseconds,
+);
+it(
   "workbook creation preserves worksheet names or refuses the entire document",
   async ({ backend }) => {
     const create = (name) =>
@@ -699,7 +737,10 @@ it(
         format: "xlsx",
         contentJSON: JSON.stringify({
           title: "Monthly sales",
-          sheets: [{ name, cells: [] }],
+          sheets: [
+            { name, cells: [] },
+            { name: "Forecast", cells: [] },
+          ],
         }),
         provenance,
       });
@@ -710,6 +751,16 @@ it(
       revision: created.id,
     });
     expect(JSON.parse(layout.layoutJSON).sheets[0].name).toBe(name);
+    expect(
+      await backend.invoke(METHODS.describe, {
+        id: created.documentId,
+        revision: created.id,
+      }),
+    ).toEqual({
+      title: "Monthly sales",
+      format: "xlsx",
+      preview: `${name} · Forecast`,
+    });
     await expect(create(name + "B")).rejects.toMatchObject({
       code: "invalid_native",
     });
@@ -1039,6 +1090,13 @@ it(
       provenance,
     });
     const id = created.documentId;
+    expect(
+      await backend.invoke(METHODS.describe, { id, revision: created.id }),
+    ).toEqual({
+      title: "Review deck",
+      format: "pptx",
+      preview: "Revenue grew",
+    });
     const layout = async (revision) =>
       JSON.parse(
         (await backend.invoke(METHODS.slides, { id, revision })).layoutJSON,

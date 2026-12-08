@@ -14,7 +14,7 @@ import {
   type ThreadMessage,
 } from "../contracts/capability";
 import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
-import { inspectionSchema } from "../contracts/content";
+import { inspectionSchema, type Inspection } from "../contracts/content";
 import { slideLayoutSchema } from "../contracts/layouts";
 import { projectNumbers, type FrozenJSONValue } from "@frame/sdk/json";
 import { engineCatalogSchema, renderReportSchema } from "../contracts/evidence";
@@ -22,6 +22,8 @@ import { Archive, retainedJSON } from "./archive";
 import { digest } from "./document";
 import { Engine } from "./engine";
 import { catalog, hasPNGSignature } from "./formats";
+import { MAIN_PARTS } from "./formats/archive";
+import { parseTextRunId } from "./formats/inspection";
 import { Formats } from "./format-process";
 import { RevisionPreparation } from "./revision-preparation";
 import { refusal } from "./refusal";
@@ -30,6 +32,40 @@ import type { salesReader } from "./sales";
 
 type Input = Record<string, unknown>;
 export type Operation = keyof typeof METHODS;
+
+function revisionExcerpt(
+  inspection: Inspection,
+  title: string,
+): string | undefined {
+  const content = (text: string) => text.replace(/\s+/gu, " ").trim();
+  const heading = content(title);
+  if (inspection.format === "pdf") return undefined;
+  if (inspection.format === "xlsx") {
+    return (
+      inspection.items
+        .filter((item) => item.kind === "sheet")
+        .map((item) => content(item.text))
+        .filter((name) => name && name !== heading)
+        .join(" · ") || undefined
+    );
+  }
+  const bodyParts =
+    inspection.format === "docx"
+      ? new Set<string>([MAIN_PARTS.docx])
+      : new Set(
+          inspection.items
+            .filter((item) => item.kind === "slide")
+            .map((item) => item.id),
+        );
+  for (const item of inspection.items) {
+    if (item.kind !== "text") continue;
+    const part = parseTextRunId(item.id)?.part;
+    if (!part || !bodyParts.has(part)) continue;
+    const text = content(item.text);
+    if (text && text !== heading) return text;
+  }
+  return undefined;
+}
 
 export function decodeInput(schema: z.ZodType, value: unknown): unknown {
   // Envelope numbers are bounded integer counts and offsets. Content numbers
@@ -119,12 +155,7 @@ export class Application {
       throw new Error(
         "deliverables: inspection format differs from its document",
       );
-    const text = inspection.items
-      .find(({ text }) => {
-        const excerpt = text.trim();
-        return excerpt !== "" && excerpt !== document.title;
-      })
-      ?.text.trim();
+    const text = revisionExcerpt(inspection, document.title);
     const preview =
       text && text.length > FIELD_LIMITS.resultPreview
         ? `${text

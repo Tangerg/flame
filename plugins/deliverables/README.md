@@ -43,7 +43,8 @@ rendering and visual review are distinct observations. None establishes that
 the author's statements are true. A result opens its exact retained revision in
 the reader. The document list keeps its filter and position for the return.
 The component keeps an explicit viewed marker per revision in the graphical
-client's profile. Result cards show that marker alongside the format.
+client's profile. Result cards show that marker alongside the format. The
+preview uses Word body text, on-slide text or worksheet names from that revision.
 The Work Index lists an unviewed current revision when a retained Tool result
 ties it to a Session. Saving a newer revision leaves the earlier result card
 addressable and projects the new head into the review list once its Tool result
