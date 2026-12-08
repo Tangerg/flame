@@ -106,17 +106,15 @@
   --tracking-ui: 0em;
   --tracking-display: normal;
 
-  /* Appearance scales HeroUI's 0.5rem base radius along with Flame's shapes. */
-  --radius: calc(0.5rem * var(--radius-scale));
-  --corner-scale: 1;
+  --radius: var(--shape-xs);
   --shape-2xs: calc(var(--style-shape-2xs) * var(--radius-scale));
   --shape-xs: calc(var(--style-shape-xs) * var(--radius-scale));
   --shape-sm: calc(var(--style-shape-sm) * var(--radius-scale));
-  --shape-md: calc(var(--style-shape-md) * var(--radius-scale) * var(--corner-scale));
-  --shape-lg: calc(var(--style-shape-lg) * var(--radius-scale) * var(--corner-scale));
-  --shape-xl: calc(var(--style-shape-xl) * var(--radius-scale) * var(--corner-scale));
-  --shape-composer: calc(var(--style-shape-composer) * var(--radius-scale) * var(--corner-scale));
-  --shape-bubble: calc(var(--style-shape-bubble) * var(--radius-scale) * var(--corner-scale));
+  --shape-md: calc(var(--style-shape-md) * var(--radius-scale));
+  --shape-lg: calc(var(--style-shape-lg) * var(--radius-scale));
+  --shape-xl: calc(var(--style-shape-xl) * var(--radius-scale));
+  --shape-composer: calc(var(--style-shape-composer) * var(--radius-scale));
+  --shape-bubble: calc(var(--style-shape-bubble) * var(--radius-scale));
   --shape-pill: 9999px;
 
   --button-join-seam: color-mix(in oklab, var(--accent-foreground) 20%, transparent);
@@ -1086,15 +1084,6 @@ body:has([data-slot="notification-toast"])
   pointer-events: auto;
 }
 
-@supports (corner-shape: superellipse(1.5)) {
-  :root {
-    --corner-scale: 1.25;
-  }
-
-  :where(*, *::before, *::after) {
-    corner-shape: superellipse(1.5);
-  }
-}
 @media (hover: none) {
   [data-reveal="hover"] {
     opacity: 1;

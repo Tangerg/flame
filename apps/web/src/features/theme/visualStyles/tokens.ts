@@ -20,6 +20,7 @@ type VisualStyleTokenName =
   | "layout-field-gap"
   | "layout-control-gap"
   | "layout-menu-inset"
+  | "field-radius"
   | "mark-radius"
   | "menu-item-radius"
   | "button-radius"
@@ -76,8 +77,8 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "style-shape-md": "8px",
   "style-shape-lg": "10px",
   "style-shape-xl": "12px",
-  "style-shape-composer": "20px",
-  "style-shape-bubble": "16px",
+  "style-shape-composer": "12px",
+  "style-shape-bubble": "12px",
   "layout-page-width": "56rem",
   "layout-page-gutter": "calc(var(--spacing) * 6)",
   "layout-page-block": "calc(var(--spacing) * 8)",
@@ -90,14 +91,15 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "layout-field-gap": "calc(var(--spacing) * 4)",
   "layout-control-gap": "calc(var(--spacing) * 2)",
   "layout-menu-inset": "calc(var(--spacing) * 1)",
+  "field-radius": "var(--shape-md)",
   "mark-radius": "var(--shape-sm)",
-  "menu-item-radius": "calc(var(--radius) * 2)",
-  "button-radius": "var(--shape-bubble)",
-  "surface-card-radius": "min(32px, calc(var(--radius) * 3))",
-  "row-radius": "var(--shape-lg)",
-  "floating-panel-radius": "min(32px, calc(var(--radius) * 3))",
-  "floating-tip-radius": "min(32px, calc(var(--radius) * 1.5))",
-  "dock-tab-radius": "min(var(--shape-lg), calc(var(--dock-tab-height) / 2))",
+  "menu-item-radius": "max(0px, calc(var(--floating-panel-radius) - var(--layout-menu-inset)))",
+  "button-radius": "var(--shape-md)",
+  "surface-card-radius": "var(--shape-xl)",
+  "row-radius": "var(--shape-md)",
+  "floating-panel-radius": "var(--shape-xl)",
+  "floating-tip-radius": "var(--shape-sm)",
+  "dock-tab-radius": "min(var(--row-radius), calc(var(--dock-tab-height) / 2))",
 
   "control-height-xs": "24px",
   "control-height-sm": "28px",
@@ -129,7 +131,7 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "floating-backdrop": "blur(8px) saturate(1.4)",
   "app-card-edge": "inset 0.5px 0 0 0",
   "app-island-gap": "calc(var(--spacing) * 2)",
-  "app-island-radius": "var(--shape-bubble)",
+  "app-island-radius": "var(--shape-xl)",
   "app-pane-split-end": "inset -0.5px 0 0 0",
   "app-header-edge": "inset 0 -0.5px 0 0",
   "app-pane-wash": "inset 12px 0 12px -6px",

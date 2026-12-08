@@ -864,17 +864,20 @@ multiplies through.
 
 | Semantic role           | Default                       | Use                                                     |
 | ----------------------- | ----------------------------- | ------------------------------------------------------- |
-| `button-radius`         | 16px                          | Flame-owned text chips and status labels                |
-| `--field-radius`        | `--radius` × 1.5 (HeroUI)     | Text, search and select controls at every size          |
+| `button-radius`         | 8px                           | Buttons and text chips                                  |
+| `field-radius`          | 8px                           | Text, search and select controls at every size          |
 | `mark-radius`           | 6px                           | Choice-list marks                                       |
-| `row-radius`            | 10px                          | Navigation rows                                         |
-| `surface-card-radius`   | `--radius` × 3, at most 32px  | Settings groups, resource lists, cards and inline forms |
-| `floating-panel-radius` | `--radius` × 3, at most 32px  | Flame-owned floating panels                             |
-| `floating-tip-radius`   | `--radius` × 1.5              | Flame-owned tips                                        |
-| `menu-item-radius`      | `--radius` × 2                | Flame-owned menu rows (HeroUI's list-box item)          |
+| `row-radius`            | 8px                           | Navigation rows and Dock tabs                           |
+| `surface-card-radius`   | 12px                          | Settings groups, resource lists, cards and inline forms |
+| `app-island-radius`     | 12px                          | Conversation, Dock and Settings work surfaces           |
+| `shape-composer`        | 12px                          | Composer surface                                        |
+| `floating-panel-radius` | 12px                          | Floating panels                                         |
+| `floating-tip-radius`   | 6px                           | Tips                                                    |
+| `menu-item-radius`      | Panel radius minus menu inset | Inline directory rows and search                        |
 
-HeroUI's components keep their own radii derived from `--radius`: buttons use
-three times `--radius`, and popovers and dialogs HeroUI's panel radius.
+The app sets HeroUI's base `--radius` to the 4px shape step. HeroUI's derived
+radii follow the same preference scale, including the 12px popover and dialog
+radius.
 
 Components consume semantic roles. The visual style maps those roles to the
 shape ladder; resizing a field does not choose another radius. Card padding,
@@ -897,25 +900,9 @@ inset changes.
 
 ### Corner curve
 
-Fields and surfaces use a **superellipse**, not a circular arc —
-`corner-shape: superellipse(1.5)`, which in the CSS parameterisation sits halfway
-between `round` and `squircle`. This is the Codex corner, and it is what makes a
-surface read as drawn rather than clipped.
-
-The curve holds more material near the corner than an arc does, so the same
-radius reads tighter. `--corner-scale: 1.25` buys that back on `md` and up; below
-`md` the two curves differ by a third of a pixel, so those steps take the shape
-and skip the scale. Curve and scale share one `@supports` — each engine gets a
-ladder that agrees with itself.
-
-Buttons and text capsules keep a round curve while their radius follows the
-user's scale. Only geometric circles and explicitly round controls use `pill`
-to opt out. A superellipse at 50% is a rounded square, and an avatar, a status
-dot or the type caret is a circle. Explicit pill controls keep that geometry when
-the user changes the radius preference.
-
-Engines without `corner-shape` support draw the arc at the base radius. Feature
-queries select the curve and its scale together.
+Circular arcs give nested corners the same center when the inner radius
+subtracts the inset. The radius preference applies one scale to the entire
+ladder. Avatars, status dots and other geometric circles use the `pill` role.
 
 ### NEVER
 

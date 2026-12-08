@@ -8,7 +8,7 @@ export const MENU_SURFACE = stylex.create({
   item: {
     minHeight: "max(calc(var(--spacing) * 9), var(--control-target-min))",
     gap: space.s3,
-    borderRadius: "calc(var(--radius) * 2)",
+    borderRadius: radius.menu,
     borderWidth: 0,
     paddingInline: space.s2,
     paddingBlock: space.s1_5,
