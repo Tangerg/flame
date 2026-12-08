@@ -3,11 +3,8 @@ import { type ReactNode } from "react";
 import { useContentVisible, vocab, Alert, Button, Tooltip } from "@flame/ui";
 import { color, face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
-import {
-  runtimeName,
-  useRuntime,
-  useRuntimeGeneration,
-} from "@/features/connection/public/runtime";
+import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
+import { RuntimeLocation } from "@/features/connection/public/runtimeLocation";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useWorkspaceCheckout } from "@/features/workspace/public/queries";
 import { revealLocalPath, useWorkspace } from "@/features/workspace/public/workspace";
@@ -65,9 +62,9 @@ function EnvironmentFact({
 
 function useSessionEnvironment(path?: string) {
   const runtime = useRuntime();
+  const { local } = useWorkspace();
   const connection = useRuntimeGeneration();
-  const endpoint = connection?.endpoint;
-  const name = connection ? runtimeName(runtime, connection) : undefined;
+  const onThisComputer = connection !== null && local.available();
   const canReadGit = useRuntimeCapability("git");
   const visible = useContentVisible();
   const request = canReadGit && visible && path && connection ? { path, connection } : undefined;
@@ -82,30 +79,19 @@ function useSessionEnvironment(path?: string) {
   const checkoutLabel = checkout?.linked
     ? "session.environment.worktree"
     : "session.environment.branch";
-  return { runtime, connection, endpoint, name, checkout, checkoutStatus, checkoutLabel } as const;
+  return { runtime, connection, onThisComputer, checkout, checkoutStatus, checkoutLabel } as const;
 }
 
 export function ComposerEnvironment({ path }: { path?: string }) {
   const t = useT();
-  const { endpoint, name, checkout, checkoutStatus, checkoutLabel } = useSessionEnvironment(path);
+  const { connection, onThisComputer, checkout, checkoutStatus, checkoutLabel } =
+    useSessionEnvironment(path);
   return (
     <dl {...stylex.props(styles.inline, typeStep.uiXs)}>
       <div {...stylex.props(styles.fact)}>
-        <dt {...stylex.props(vocab.muted)}>Runtime</dt>
+        <dt {...stylex.props(vocab.muted)}>{t("connection.location.label")}</dt>
         <dd {...stylex.props(styles.value)}>
-          {endpoint ? (
-            <>
-              {name && (
-                <>
-                  <bdi>{name}</bdi>
-                  {" · "}
-                </>
-              )}
-              <bdi dir="ltr">{endpoint}</bdi>
-            </>
-          ) : (
-            t("settings.connection.status.unavailable")
-          )}
+          <RuntimeLocation endpoint={connection?.endpoint} onThisComputer={onThisComputer} />
         </dd>
       </div>
       {(checkout || checkoutStatus) && (
@@ -138,11 +124,11 @@ export function ComposerEnvironment({ path }: { path?: string }) {
 
 export function EnvironmentDetails({ path, available }: { path: string; available: boolean }) {
   const t = useT();
-  const { runtime, connection, endpoint, name, checkout, checkoutStatus, checkoutLabel } =
+  const { runtime, connection, onThisComputer, checkout, checkoutStatus, checkoutLabel } =
     useSessionEnvironment(available ? path : undefined);
   const workspace = useWorkspace();
   const { messages } = useNotifications();
-  const canOpen = available && connection !== null && workspace.local.available();
+  const canOpen = available && onThisComputer;
   const { feedback, run } = useAsyncFeedback(canOpen ? path : undefined);
   return (
     <dl {...stylex.props(styles.details, typeStep.uiSm)}>
@@ -183,17 +169,12 @@ export function EnvironmentDetails({ path, available }: { path: string; availabl
           </Alert>
         )}
       </EnvironmentFact>
-      <EnvironmentFact icon="server" label="Runtime">
-        {endpoint ? (
-          <>
-            {name && <div dir="auto">{name}</div>}
-            <code dir="ltr" {...stylex.props(face.mono)}>
-              {endpoint}
-            </code>
-          </>
-        ) : (
-          t("settings.connection.status.unavailable")
-        )}
+      <EnvironmentFact icon="server" label={t("connection.location.label")}>
+        <RuntimeLocation
+          endpoint={connection?.endpoint}
+          onThisComputer={onThisComputer}
+          showAddress
+        />
       </EnvironmentFact>
       {checkout && (
         <>

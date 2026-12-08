@@ -1,11 +1,12 @@
 import { useComposer } from "@/features/composer/public/composer";
 import { useRuntime } from "@/features/connection/public/runtime";
+import { RuntimeLocation } from "@/features/connection/public/runtimeLocation";
 import { useWorkingDirectory } from "@/features/navigation/public/workingDirectory";
 import { useProjects } from "@/features/projects/public/projects";
 import * as stylex from "@stylexjs/stylex";
 import { ScrollRegion } from "@flame/ui";
 import { isErrorType } from "@flame/runtime-client";
-import { face, type } from "@flame/ui/tokens.stylex";
+import { type } from "@flame/ui/tokens.stylex";
 
 import { useT } from "@/lib/i18n/index";
 import { describeRpcError } from "@/lib/rpcErrors";
@@ -16,7 +17,7 @@ import { runtimeCommandsAvailable } from "@/features/connection/public/serviceSt
 import { useWorkspace } from "@/features/workspace/public/workspace";
 
 const styles = stylex.create({
-  endpoint: {
+  context: {
     display: "block",
     maxHeight: "3lh",
     paddingBlock: 0,
@@ -107,17 +108,15 @@ export function WorkingDirectoryDialog() {
     <InputDialog
       title={t("session.directory.title")}
       description={
-        <>
-          <span dir="auto">{projectName}</span>
-          <ScrollRegion
-            as="span"
-            dir="ltr"
-            label={selection.endpoint}
-            styles={[styles.endpoint, type.uiSm, face.mono]}
-          >
-            {selection.endpoint}
-          </ScrollRegion>
-        </>
+        <ScrollRegion
+          as="span"
+          label={t("session.environment.label")}
+          styles={[styles.context, type.uiSm]}
+        >
+          <bdi>{projectName}</bdi>
+          {" · "}
+          <RuntimeLocation endpoint={selection.endpoint} onThisComputer={selection.canBrowse} />
+        </ScrollRegion>
       }
       label={t("session.directory.path")}
       value={selection.path}

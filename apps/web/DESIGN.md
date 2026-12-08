@@ -465,7 +465,7 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   stay on one line and preserve the complete path for inspection and use.
 - Choosing a working folder keeps the current surface visible until the Session
   is created. The folder dialog offers native browsing when Runtime shares the
-  desktop filesystem. When browsing is unavailable, it shows the Runtime address.
+  desktop filesystem. Its description shows the Project and working location.
   A rejected path stays in the field with its error. An unconfirmed creation
   hands recovery to the notification for the original submission.
 - **Collapsed** (`⌘B`) slides the drawer fully off-canvas under the islands — there
@@ -686,8 +686,10 @@ delegation's arguments, so every user bubble is something the person wrote.
 
 An empty conversation keeps its welcome heading separate from controls. Above
 the editor, the Composer displays the working path and Project as controls and
-the connected Runtime and Git checkout as environment details. Both details
-come from the same connection and folder used by the Session overview. The
+the working location and Git checkout as environment details. A Runtime sharing
+the desktop filesystem reads "This computer". A named remote Runtime appears
+under its verified registration. Other connections show the host and any route
+prefix. The Session summary and Connection settings show the full address. The
 folder control chooses an initial folder or changes the current Session's working
 directory. Moving a Session to a Project keeps its working directory. The current
 folder stays marked in the picker and a draft without a Session follows its first
