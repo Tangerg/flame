@@ -100,10 +100,11 @@ type UpdateSessionRequest struct {
 }
 
 type ForkSessionRequest struct {
-	SessionID string                    `json:"sessionId"`
-	FromRunID string                    `json:"fromRunId,omitempty"`
-	Title     string                    `json:"title,omitempty"`
-	Worktree  *ForkWorktreeConfirmation `json:"worktree,omitzero"`
+	SessionID             string                    `json:"sessionId"`
+	FromRunID             string                    `json:"fromRunId,omitempty"`
+	Title                 string                    `json:"title,omitempty"`
+	ExpectedWorkspacePath string                    `json:"expectedWorkspacePath,omitempty"`
+	Worktree              *ForkWorktreeConfirmation `json:"worktree,omitzero"`
 }
 
 type PreviewSessionForkRequest struct {

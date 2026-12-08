@@ -709,6 +709,7 @@ export interface ForgetApprovalRuleRequest {
 }
 
 export interface ForkSessionRequest {
+  expectedWorkspacePath?: string;
   fromRunId?: string;
   sessionId: string;
   title?: string;

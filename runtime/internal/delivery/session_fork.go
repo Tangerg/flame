@@ -10,7 +10,7 @@ import (
 )
 
 func (s *Handler) PreviewSessionFork(ctx context.Context, in protocol.PreviewSessionForkRequest) (*protocol.SessionForkPreview, error) {
-	spec, err := forkSpec(in.SessionID, in.FromRunID, "")
+	spec, err := forkSpec(in.SessionID, in.FromRunID, "", "")
 	if err != nil {
 		return nil, err
 	}
@@ -30,7 +30,7 @@ func (s *Handler) PreviewSessionFork(ctx context.Context, in protocol.PreviewSes
 func (s *Handler) replayFork(ctx context.Context, in protocol.ForkSessionRequest, call keyedCall) protocol.OperationResult {
 	if in.Worktree == nil {
 		return call.invokeAtomic(ctx, func(outcome atomicOutcome) error {
-			spec, err := forkSpec(in.SessionID, in.FromRunID, in.Title)
+			spec, err := forkSpec(in.SessionID, in.FromRunID, in.Title, in.ExpectedWorkspacePath)
 			if err != nil {
 				return outcome.commitFailure(ctx, err)
 			}
@@ -43,7 +43,7 @@ func (s *Handler) replayFork(ctx context.Context, in protocol.ForkSessionRequest
 		if retained {
 			return s.worktreeForks.Resume(ctx, receipt, s.features.git)
 		}
-		spec, err := forkSpec(in.SessionID, in.FromRunID, in.Title)
+		spec, err := forkSpec(in.SessionID, in.FromRunID, in.Title, in.ExpectedWorkspacePath)
 		if err != nil {
 			return err
 		}
@@ -56,13 +56,15 @@ func (s *Handler) replayFork(ctx context.Context, in protocol.ForkSessionRequest
 	return call.result(ctx, payload, err)
 }
 
-func forkSpec(parent, from, title string) (sessions.ForkSpec, error) {
+func forkSpec(parent, from, title, expectedWorkspacePath string) (sessions.ForkSpec, error) {
 	sessionID, err := sessionParameter(parent)
 	if err != nil {
 		return sessions.ForkSpec{}, err
 	}
 	fromRunID, err := wireIdentity("fromRunId", from, identity.ParseOptionalRun)
-	return sessions.ForkSpec{ParentID: sessionID, FromRunID: fromRunID, Title: title}, err
+	return sessions.ForkSpec{
+		ParentID: sessionID, FromRunID: fromRunID, Title: title, ExpectedWorkspacePath: expectedWorkspacePath,
+	}, err
 }
 
 func wireForkError(err error, parent identity.SessionID) error {

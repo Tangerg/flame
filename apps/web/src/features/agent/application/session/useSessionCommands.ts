@@ -1,9 +1,8 @@
 import { useCallback } from "react";
-import type { ForkWorktreeConfirmation } from "@flame/runtime-client/wire";
 import { useAgentDependencies } from "../agentContext";
+import { type AgentRuntimeGateway } from "../runtimeGateway";
 import { createSessionInWorkspace, type CreateSessionOptions } from "./createSession";
-import { forkSessionAt } from "./forkSession";
-import { invalidateAgentSessions } from "./sessionQueries";
+import { forkSession } from "./forkSession";
 
 export function useCreateSession() {
   const agent = useAgentDependencies();
@@ -13,12 +12,7 @@ export function useCreateSession() {
   );
 }
 
-export function useForkSession(): (id: string) => Promise<void> {
-  const agent = useAgentDependencies();
-  return useCallback((id) => forkSessionAt(agent, id), [agent]);
-}
-
-export function useSessionWorktreeFork() {
+export function useSessionFork() {
   const agent = useAgentDependencies();
   return {
     preview: useCallback(
@@ -28,16 +22,16 @@ export function useSessionWorktreeFork() {
       },
       [agent],
     ),
-    confirm: useCallback(
-      (id: string, worktree: ForkWorktreeConfirmation) => {
+    listWorktrees: useCallback(
+      (cwd: string, signal?: AbortSignal) => {
         const owner = agent.commands.current();
-        return owner.runSessionFork(worktree.id, async () => {
-          const fork = await agent.runtime.forkSession({ sessionId: id, worktree });
-          owner.assertCurrent();
-          agent.state.selectSession(fork);
-          invalidateAgentSessions([fork]);
-        });
+        return owner.settle(agent.runtime.listAvailableTaskWorktrees(cwd, signal));
       },
+      [agent],
+    ),
+    confirm: useCallback(
+      (request: Parameters<AgentRuntimeGateway["forkSession"]>[0]) =>
+        forkSession(agent, request, "caller"),
       [agent],
     ),
   };

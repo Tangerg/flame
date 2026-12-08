@@ -498,6 +498,11 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   row opens the captured working directory in Finder for a connected local
   Runtime. It keeps the worktree path distinct from the Git root. Reading the
   summary uses the existing session and workspace facts.
+- Start parallel task lives in the shared session menu. It shows the confirmed
+  directory before creating a fork or starting a session in an existing
+  worktree. A new worktree can carry the reviewed patch and completed history.
+  The regular new-session flow does not require a directory choice when the
+  current working directory is already known.
 - Message stream + composer both cap at **`--content-max`**, centered between the
   rails, with a `--reading-gutter` inset.
 - Paragraphs, lists and quotations cap their reading measure at `65ch` within

@@ -124,12 +124,21 @@ export class RuntimeAgentGateway implements AgentRuntimeGateway {
     return this.runtimeClient().sessions.previewFork({ sessionId: asSessionId(sessionId) }, signal);
   }
 
+  async listAvailableTaskWorktrees(cwd: string, signal?: AbortSignal) {
+    const { tasks } = await this.runtimeClient().workspaces.tasks.list(
+      { workspace: { path: cwd } },
+      signal,
+    );
+    return tasks.filter((task) => task.available && task.workspace.path !== cwd);
+  }
+
   async forkSession(input: Parameters<AgentRuntimeGateway["forkSession"]>[0]) {
     const client = this.runtimeClient();
     const fork = await this.#sessionMutations.settle(() =>
       client.sessions.fork({
         sessionId: asSessionId(input.sessionId),
         ...(input.fromRunId ? { fromRunId: asRunId(input.fromRunId) } : {}),
+        ...(input.expectedWorkspacePath ? { expectedWorkspacePath: input.expectedWorkspacePath } : {}),
         ...(input.worktree ? { worktree: input.worktree } : {}),
       }),
     );

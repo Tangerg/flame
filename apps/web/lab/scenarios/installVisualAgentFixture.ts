@@ -301,6 +301,7 @@ function visualAgentRuntimeGateway(
     previewSessionFork: async () => {
       throw new Error("The visual fixture has no repository checkout");
     },
+    listAvailableTaskWorktrees: async () => [],
     forkSession: async ({ sessionId }) => {
       const session = sessions.get(sessionId);
       if (!session) throw new Error("Visual Session is unavailable");

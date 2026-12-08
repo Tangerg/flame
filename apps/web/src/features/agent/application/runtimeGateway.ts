@@ -4,6 +4,7 @@ import type {
   RollbackSessionResponse,
   SessionForkPreview,
   SteerInput,
+  TaskWorktree,
 } from "@flame/runtime-client/wire";
 import { type ApprovalRuleDecision, type RestoreType } from "@/foundation/protocolValues.generated";
 export type { RestoreType };
@@ -112,9 +113,11 @@ export interface AgentRuntimeGateway {
     project?: AgentSessionProjectChange;
   }): Promise<AgentSessionSummary>;
   previewSessionFork(sessionId: string, signal?: AbortSignal): Promise<SessionForkPreview>;
+  listAvailableTaskWorktrees(cwd: string, signal?: AbortSignal): Promise<TaskWorktree[]>;
   forkSession(input: {
     sessionId: string;
     fromRunId?: string;
+    expectedWorkspacePath?: string;
     worktree?: ForkWorktreeConfirmation;
   }): Promise<string>;
   loadSessionSnapshot(

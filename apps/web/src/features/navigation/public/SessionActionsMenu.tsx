@@ -5,17 +5,15 @@ import { IconButton, useContentVisible, vocab } from "@flame/ui";
 import {
   sessionDisplayTitle,
   useDeleteSession,
-  useForkSession,
   useToggleFavorite,
 } from "@/features/agent/public/session";
-import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import {
   SESSION_ACTION,
   type SessionActionSpec,
 } from "@/features/navigation/public/sessionActions";
 import { SessionActionDialog } from "@/features/navigation/ui/SessionActionDialog";
-import { SessionWorktreeForkDialog } from "@/features/navigation/ui/SessionWorktreeForkDialog";
+import { SessionForkDialog } from "@/features/navigation/ui/SessionForkDialog";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { MoveToProjectDialog, useProjects } from "@/features/projects/public/projects";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
@@ -40,7 +38,7 @@ interface MenuAction {
 
 type PendingDialog =
   | { kind: "contributed"; action: SessionActionSpec; session: CapturedSession }
-  | { kind: "move" | "worktree" | "delete"; session: SessionTarget };
+  | { kind: "move" | "fork" | "delete"; session: SessionTarget };
 
 function ActionItems({
   Menu,
@@ -75,9 +73,7 @@ export function SessionActionsMenu({
   const { messages } = useNotifications();
   const { data: projects } = useProjects();
   const contributedActions = useExtensionPoint(SESSION_ACTION);
-  const canForkWorktree = useRuntimeCapability("git");
   const toggleFavorite = useToggleFavorite();
-  const fork = useForkSession();
   const remove = useDeleteSession();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [dialog, setDialog] = useState<PendingDialog>();
@@ -118,16 +114,8 @@ export function SessionActionsMenu({
     id: "fork",
     icon: "fork",
     label: t("session.action.fork"),
-    run: () => void fork(id),
+    run: () => setDialog({ kind: "fork", session }),
   });
-  if (canForkWorktree) {
-    actions.push({
-      id: "fork-worktree",
-      icon: "fork",
-      label: t("session.forkWorktree.title"),
-      run: () => setDialog({ kind: "worktree", session }),
-    });
-  }
   const copies: MenuAction[] = [];
   if (workspacePath) {
     copies.push({
@@ -207,9 +195,9 @@ export function SessionActionsMenu({
           close={dismiss}
         />
       )}
-      {dialog?.kind === "worktree" && (
-        <SessionWorktreeForkDialog
-          sessionId={dialog.session.id}
+      {dialog?.kind === "fork" && (
+        <SessionForkDialog
+          session={dialog.session}
           finalFocus={dialogFocus}
           close={dismiss}
         />

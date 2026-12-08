@@ -1441,6 +1441,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     id: allOf([text(), minLength(1)]),
   }, ["id"]),
   ForkSessionRequest: object({
+    expectedWorkspacePath: text(),
     fromRunId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     sessionId: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     title: text(),

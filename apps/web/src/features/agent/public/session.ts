@@ -38,8 +38,7 @@ export { useDeleteSession } from "@/features/agent/application/session/deleteSes
 export { useToggleFavorite } from "@/features/agent/application/session/favoriteSession";
 export {
   useCreateSession,
-  useForkSession,
-  useSessionWorktreeFork,
+  useSessionFork,
 } from "@/features/agent/application/session/useSessionCommands";
 
 export type { RestoreType } from "@/features/agent/application/runtimeGateway";

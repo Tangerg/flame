@@ -1131,6 +1131,12 @@
           }
         },
         {
+          "name": "expectedWorkspacePath",
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
           "name": "worktree",
           "schema": {
             "$ref": "#/components/schemas/ForkWorktreeConfirmation"
@@ -1213,6 +1219,7 @@
           "_meta": {
             "$ref": "#/components/schemas/RequestMeta"
           },
+          "expectedWorkspacePath": {},
           "fromRunId": {},
           "sessionId": {},
           "title": {},

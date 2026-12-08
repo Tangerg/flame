@@ -14,6 +14,33 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
+func TestForkUsesTheConfirmedSessionWorkspace(t *testing.T) {
+	source := t.TempDir()
+	destination := t.TempDir()
+	cfg := testRuntimeConfig(t)
+	cfg.defaultWorkspacePath = source
+	r := poMCPOpen(t, cfg)
+	defer r.close()
+	parent := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{
+		Title: "parent", Workspace: &protocol.WorkspaceRef{Path: source},
+	}, "create-fork-parent").(*protocol.Session)
+	moved := r.must(delivery.SessionsUpdate, protocol.UpdateSessionRequest{
+		SessionID: parent.ID, ExpectedRevision: parent.Revision,
+		Workspace: &protocol.WorkspaceRef{Path: destination},
+	}, "move-fork-parent").(*protocol.Session)
+
+	const method delivery.Name = "sessions.fork"
+	request := protocol.ForkSessionRequest{SessionID: parent.ID, ExpectedWorkspacePath: parent.Workspace.Ref.Path}
+	if result := r.invoke(method, request, "stale-fork-folder"); !errors.Is(result.Failure, protocol.ErrRevisionConflict) {
+		t.Fatalf("fork accepted a folder the user did not confirm: %+v", result)
+	}
+	request.ExpectedWorkspacePath = moved.Workspace.Ref.Path
+	fork := r.must(method, request, "current-fork-folder").(*protocol.Session)
+	if fork.ID == moved.ID || fork.Workspace.Ref != moved.Workspace.Ref {
+		t.Fatalf("fork does not use the confirmed folder: %+v", fork)
+	}
+}
+
 func TestTaskWorktreesForkPreviewBindsHistoryHeadAndUncommittedFiles(t *testing.T) {
 	source, git := taskWorktreeTestRepository(t)
 	write := func(name, text string) {

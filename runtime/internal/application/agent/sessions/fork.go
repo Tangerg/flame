@@ -14,9 +14,10 @@ import (
 )
 
 type ForkSpec struct {
-	ParentID  identity.SessionID
-	FromRunID identity.RunID
-	Title     string
+	ParentID              identity.SessionID
+	FromRunID             identity.RunID
+	Title                 string
+	ExpectedWorkspacePath string
 }
 
 type ForkSource struct {
@@ -124,6 +125,9 @@ func (c *Coordinator) Fork(ctx context.Context, spec ForkSpec, complete operatio
 
 func (c *Coordinator) prepareFork(spec ForkSpec, basis forkBasis, checkout string) (ForkPlan, error) {
 	source, boundary := basis.material, basis.boundary
+	if spec.ExpectedWorkspacePath != "" && spec.ExpectedWorkspacePath != source.Session.Workspace().Path() {
+		return ForkPlan{}, session.ErrRevisionConflict
+	}
 	planReplacement, err := c.prepareInitialPlanReplacement(source.planAt(boundary.RunID))
 	if err != nil {
 		return ForkPlan{}, err
