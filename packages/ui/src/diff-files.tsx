@@ -91,11 +91,6 @@ const styles = stylex.create({
     overflowWrap: "anywhere",
   },
   heading: { display: "grid", gap: space.s1, minWidth: 0 },
-  // Use a predictable preferred width so long filenames do not wrap the actions.
-  toolbarHeading: {
-    contain: "inline-size",
-    flex: "1 1 9rem",
-  },
   headingLine: {
     display: "flex",
     alignItems: "center",
@@ -348,7 +343,7 @@ export function DiffFileHeader({
     nameClipped || (compact && parentPath !== "" && directoryClipped);
 
   return (
-    <div {...stylex.props(styles.heading, compact && styles.toolbarHeading)}>
+    <div {...stylex.props(styles.heading)}>
       <div {...stylex.props(styles.headingLine, compact && styles.toolbarLine)}>
         <Tooltip disabled={!truncated}>
           <Tag
