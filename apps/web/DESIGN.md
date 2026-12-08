@@ -496,18 +496,20 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 
 - The conversation toolbar shows the session title, its menu, the working
   folder name and status for active execution or an outcome with details. The
-  name uses the last path segment, with the full directory in the summary.
-  The outcome opens its transcript entry. The summary control marks a run
-  waiting for input and the summary reports the end of a run with no details
+  name uses the last path segment, with the full directory in the task overview.
+  The outcome opens its transcript entry. The overview control marks a run
+  waiting for input and the overview reports the end of a run with no details
   to review.
-- The summary control sits beside the Dock toggle and opens and closes the
-  summary. Material navigation controls belong to the readers. The summary
+- The task overview control sits beside the Dock toggle and opens and closes the
+  overview. Material navigation controls belong to the readers. The overview
   shows the captured working directory, connected Runtime, checkout, changes and
   available source material in the Dock. Change rows open their contributed
   review view. Source rows open captured references and images. The directory
   row opens the captured working directory in Finder for a connected local
-  Runtime. It keeps the worktree path distinct from the Git root. Reading the
-  summary uses the existing session and workspace facts.
+  Runtime. It keeps the worktree path distinct from the Git root.
+- **Copy handoff summary** captures a timestamped text snapshot of the latest
+  loaded run and the task's current plan and pending requests. Transcript links
+  point to the messages and tool results behind the excerpt and recorded edits.
 - Start parallel task lives in the shared session menu. It shows the confirmed
   directory before creating a fork or starting a session in an existing
   worktree. A new worktree can carry the reviewed patch and completed history.

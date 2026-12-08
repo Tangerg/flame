@@ -11,11 +11,12 @@ import {
   RecordGroup,
   RecordSummary,
   Tooltip,
+  useCopy,
   vocab,
 } from "@flame/ui";
 import { usePanelHostDensity } from "@flame/ui/panel";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
-import { useT } from "@/lib/i18n/index";
+import { useLocale, useT } from "@/lib/i18n/index";
 import { fmtTokens } from "@/lib/format";
 import { Icon } from "@/ui/index";
 import { DataError } from "@/ui/atoms/data-error";
@@ -46,6 +47,7 @@ import {
 import { delegatedRunSummary } from "@/features/chat/public/message/subagents";
 import { InlineToolResult, useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
 import { useActiveGoalMaterial } from "@/features/goal/public/goals";
+import { useRendererTitle } from "@/features/plugins/public/renderers";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useOpenInterrupt } from "@/features/workspace/public/useOpenInterrupt";
@@ -57,6 +59,7 @@ import {
 } from "@/features/workspace/public/navigation";
 import { EnvironmentDetails } from "./SessionEnvironment";
 import { taskOverviewEvidence, type TaskSource } from "./taskOverviewEvidence";
+import { formatTaskHandoff } from "./taskHandoff";
 import { useHistoryLoading } from "./historyLoading";
 
 export const TASK_OVERVIEW_ID = "task-overview";
@@ -81,6 +84,7 @@ const styles = stylex.create({
   attention: { position: "absolute", insetBlockStart: space.s0_5, insetInlineEnd: space.s0_5 },
   steps: { listStyle: "none", padding: 0, margin: 0, display: "grid", gap: space.s2 },
   leadingAction: { "--ghost-hang": 1 },
+  handoffAction: { justifySelf: "start" },
   step: {
     display: "flex",
     alignItems: "baseline",
@@ -131,6 +135,7 @@ export function TaskOverviewAction() {
 
 export function TaskOverview() {
   const t = useT();
+  const locale = useLocale();
   const workspace = useWorkspace();
   const session = useActiveSession();
   const childFailureReads = useChildFailureReads();
@@ -152,6 +157,7 @@ export function TaskOverview() {
   const openInterrupt = useOpenInterrupt();
   const fullPane = usePanelHostDensity() === "page";
   const resolveRenderer = useStandaloneToolResult();
+  const rendererTitle = useRendererTitle();
   const evidence = useMemo(() => taskOverviewEvidence(rows), [rows]);
   const [resultLimit, setResultLimit] = useState(RESULT_BATCH);
   const outputs = useMemo(
@@ -164,6 +170,50 @@ export function TaskOverview() {
   );
 
   const steps = plan?.steps ?? [];
+  const requests = pendingInputs.map((input) => {
+    const action =
+      input.type === "question"
+        ? input.prompt || t("question.action.open")
+        : t("workIndex.pending.approval", {
+            action: approvalHeadline(t, input.tool.name, input.tool.category),
+          });
+    return {
+      input,
+      title: input.childRunId ? t("workIndex.pending.subagent", { action }) : action,
+    };
+  });
+  const failures = childFailures.map(({ runId, taskLabel }) => ({
+    runId,
+    title: t("taskOverview.childFailure", {
+      task: taskLabel || t("agent.runTree.delegated.one"),
+    }),
+  }));
+  const copyLabel = t("taskOverview.handoff.copy");
+  const copyHandoff = useCopy(
+    () =>
+      session
+        ? formatTaskHandoff(
+            {
+              session,
+              run: root,
+              rows,
+              goal: goal?.objective,
+              plan,
+              pending: [...requests, ...failures].map(({ title }) => title),
+              pendingUnavailable: !inputs.data || inputs.isError,
+              cached: !available,
+              outputs: outputs.map(({ tool, renderer }) => ({
+                tool,
+                title: rendererTitle(renderer),
+              })),
+            },
+            t,
+            locale,
+            new Date(),
+          )
+        : "",
+    copyLabel,
+  );
   const folder = session?.workspace;
   const runEnded = root.status === "finished" && !hasRunOutcomeDetails(root.outcome);
   const hasEvidence =
@@ -181,7 +231,22 @@ export function TaskOverview() {
     context;
 
   return (
-    <Panel label={t("taskOverview.title")} className={stylex.props(styles.summary).className}>
+    <Panel
+      label={t("taskOverview.title")}
+      className={stylex.props(styles.summary).className}
+      controls={
+        session && (root.runId || goal || steps.length || requests.length || failures.length) ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={copyHandoff}
+            {...stylex.props(styles.leadingAction, styles.handoffAction)}
+          >
+            {copyLabel}
+          </Button>
+        ) : undefined
+      }
+    >
       {session && (pendingInputs.length > 0 || childFailures.length > 0 || inputFailure) && (
         <PanelSection
           title={t(
@@ -191,31 +256,17 @@ export function TaskOverview() {
           )}
         >
           <RecordGroup variant="list" hidden={!pendingInputs.length && !childFailures.length}>
-            {pendingInputs.map((input) => {
-              const action =
-                input.type === "question"
-                  ? input.prompt || t("question.action.open")
-                  : t("workIndex.pending.approval", {
-                      action: approvalHeadline(t, input.tool.name, input.tool.category),
-                    });
-              return (
-                <RecordButton
-                  key={input.itemId}
-                  onClick={({ currentTarget }) =>
-                    openInterrupt?.(input, currentTarget, fullPane ? "hide-dock" : "preserve-dock")
-                  }
-                >
-                  <RecordSummary
-                    title={
-                      <bdi>
-                        {input.childRunId ? t("workIndex.pending.subagent", { action }) : action}
-                      </bdi>
-                    }
-                  />
-                </RecordButton>
-              );
-            })}
-            {childFailures.map(({ runId, taskLabel }) => (
+            {requests.map(({ input, title }) => (
+              <RecordButton
+                key={input.itemId}
+                onClick={({ currentTarget }) =>
+                  openInterrupt?.(input, currentTarget, fullPane ? "hide-dock" : "preserve-dock")
+                }
+              >
+                <RecordSummary title={<bdi>{title}</bdi>} />
+              </RecordButton>
+            ))}
+            {failures.map(({ runId, title }) => (
               <RecordButton
                 key={runId}
                 onClick={({ currentTarget }) => {
@@ -223,15 +274,7 @@ export function TaskOverview() {
                   openWorkspaceSubagentRun(workspace, runId, currentTarget);
                 }}
               >
-                <RecordSummary
-                  title={
-                    <bdi>
-                      {t("taskOverview.childFailure", {
-                        task: taskLabel || t("agent.runTree.delegated.one"),
-                      })}
-                    </bdi>
-                  }
-                />
+                <RecordSummary title={<bdi>{title}</bdi>} />
               </RecordButton>
             ))}
           </RecordGroup>

@@ -31,14 +31,14 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 export function useCopy(
-  material: string,
+  material: string | (() => string),
   label: string,
   write: (material: string) => Promise<boolean> = copyText,
 ): () => Promise<boolean> {
   const publish = useContext(Receipt);
   return useCallback(async () => {
     const id = crypto.randomUUID();
-    const accepted = await write(material);
+    const accepted = await write(typeof material === "function" ? material() : material);
     publish?.(
       Object.freeze({ id, label, status: accepted ? "copied" : "failed" }),
     );
