@@ -12,7 +12,6 @@ const styles = stylex.create({
   idle: { backgroundColor: color.foregroundFaint },
   running: {
     backgroundColor: color.accentSoftForeground,
-    boxShadow: "var(--shadow-live-glow)",
     animation: motion.pulseDot,
   },
   waiting: { backgroundColor: color.warningSoftForeground },
@@ -21,8 +20,7 @@ const styles = stylex.create({
   ring: {
     borderWidth: edge.control,
     borderStyle: "solid",
-    borderColor: color.accentSoftForeground,
-    animation: motion.pulseDot,
+    borderColor: color.muted,
   },
 });
 

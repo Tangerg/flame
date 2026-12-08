@@ -134,7 +134,10 @@ export function EmptyState({
   return (
     <div {...stylex.props(styles.root, ROOT[size])} style={style}>
       {icon && (
-        <IconMark size={size === "compact" ? "sm" : "lg"} tone={tone}>
+        <IconMark
+          size={size === "compact" ? "sm" : "lg"}
+          tone={tone ?? "default"}
+        >
           <Icon glyph={icon} size={size === "compact" ? "md" : "lg"} />
         </IconMark>
       )}

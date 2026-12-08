@@ -1136,6 +1136,8 @@ Accent comes from one generated scale and appears only through its roles:
    controls, progress, primary actions (`--accent`).
 2. **Focus ring** — `:focus-visible`, a single thin stroke (**no halo / glow**, and never on plain mouse-focus of inputs). One global rule in globals.css draws it; mark `data-focus-inset` where it would land outside the box, `data-chrome-focus` where a row fills instead. The palette derives `--focus`. Never drawn at a callsite.
 3. **Live indicator** — the running `StatusDot`, the live status pill, the reasoning pulse.
+   Sidebar sessions and collapsed project and folder summaries use a static neutral ring.
+   Pending action labels take precedence in the same space.
    A mark drawn on a plane takes `--accent-soft-foreground`, which is searched to read on
    every plane; the solid `--accent` is a fill and may be too light to stand alone
    (Flame Orange is 2.6:1 on the light canvas). Ink on an accent fill comes from the
@@ -1144,6 +1146,9 @@ Accent comes from one generated scale and appears only through its roles:
 
 Accent does **not** appear as avatar backgrounds, ordinary affordance icons,
 tool-call success (use `success`), input focus rings, or decorative fills.
+
+Ordinary empty states use neutral icons to keep the next action prominent.
+Explicit warning and failure tones carry their usual feedback colors.
 
 ## 10. Do's and Don'ts
 

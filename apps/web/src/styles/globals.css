@@ -165,7 +165,6 @@
   --layer-floating: 50;
   --layer-modal: 100;
 
-  --shadow-live-glow: 0 0 6px var(--accent);
   --shadow-swatch-selected: 0 0 0 1.5px var(--foreground);
 
   --dock-tab-active-hover-surface: color-mix(
