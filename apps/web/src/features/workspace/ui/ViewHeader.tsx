@@ -47,11 +47,11 @@ export function ViewHeader({
             )}
           </div>
         )}
+        {actions !== undefined && <div {...stylex.props(vs.headerActions)}>{actions}</div>}
       </div>
-      {(controls !== undefined || actions !== undefined) && (
+      {controls !== undefined && (
         <div data-slot="workspace-view-controls" {...stylex.props(vs.headerControls)}>
           {controls}
-          {actions !== undefined && <div {...stylex.props(vs.headerActions)}>{actions}</div>}
         </div>
       )}
     </header>

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import terminalCSS from "@xterm/xterm/css/xterm.css?raw";
+import { Folder } from "@flame/icons/react";
 import { type PluginComponentProps, useTranslator } from "@flame/component-sdk";
-import { Button, Input, ToggleButton, useContentVisible } from "@flame/ui";
-import { color, layout, radius, space, surface } from "@flame/ui/tokens.stylex";
+import { Button, Icon, Input, ToggleButton, useContentVisible } from "@flame/ui";
+import { color, layout, radius, space, surface, weight } from "@flame/ui/tokens.stylex";
+import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { type Frame, useConsoleChannel } from "./channel";
 
 const en = {
@@ -92,7 +94,14 @@ const styles = {
     gap: space.s2,
   },
   directory: {
+    display: "flex",
+    alignItems: "center",
+    gap: space.s1_5,
     flex: "1 1 10ch",
+    minWidth: 0,
+    fontWeight: weight.medium,
+  },
+  directoryName: {
     minWidth: 0,
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -102,7 +111,6 @@ const styles = {
     flex: "1 1 0",
     minHeight: 0,
     overflow: "hidden",
-    padding: space.s2,
     borderRadius: radius.sm,
     backgroundColor: surface.canvas,
     color: color.foreground,
@@ -139,10 +147,11 @@ export function TerminalView(props: PluginComponentProps) {
   const { context, locale } = props;
   const t = useTranslator(catalogs, locale);
   if (!context.sessionId || !context.workspace) return <p>{t("choose")}</p>;
-  return <TerminalPane key={context.workspace.ref.path} {...props} />;
+  const path = context.workspace.ref.path;
+  return <TerminalPane key={path} {...props} path={path} />;
 }
 
-function TerminalPane({ context, locale }: PluginComponentProps) {
+function TerminalPane({ context, locale, path }: PluginComponentProps & { path: string }) {
   const t = useTranslator(catalogs, locale);
   const visible = useContentVisible();
   const holder = useRef<HTMLDivElement>(null);
@@ -226,8 +235,9 @@ function TerminalPane({ context, locale }: PluginComponentProps) {
     <section aria-label={t("terminal")} style={styles.pane}>
       <style>{terminalCSS}</style>
       <div style={styles.toolbar}>
-        <span title={context.workspace?.ref.path} style={styles.directory}>
-          {context.workspace?.ref.path}
+        <span title={path} style={styles.directory}>
+          <Icon glyph={Folder} size="sm" style={{ flexShrink: 0 }} />
+          <bdi style={styles.directoryName}>{workspaceLabels([path]).get(path) ?? path}</bdi>
         </span>
         {ready ? (
           <>
@@ -244,7 +254,7 @@ function TerminalPane({ context, locale }: PluginComponentProps) {
         ) : (
           <Button
             size="sm"
-            variant="ghost"
+            variant="tertiary"
             disabled={state?.phase === "connecting"}
             onClick={() => {
               const screen = terminal.current;
