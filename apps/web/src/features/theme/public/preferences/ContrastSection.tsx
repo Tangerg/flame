@@ -13,7 +13,7 @@ export function ContrastSection() {
 
   return (
     <SettingRow label={field.label}>
-      <div {...stylex.props(ss.lineWide)}>
+      <div {...stylex.props(ss.range)}>
         <Slider value={contrast} min={0} max={100} onValueChange={setContrast}>
           <Slider.Track>
             <Slider.Fill />

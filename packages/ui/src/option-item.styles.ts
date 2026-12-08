@@ -65,6 +65,10 @@ const styles = stylex.create({
   },
   menuItem: {
     "@layer components": {
+      minHeight:
+        "max(var(--control-target-min, 0px), var(--menu-row-height, 2.25rem))",
+      borderRadius:
+        "max(0px, calc(var(--dropdown-radius, var(--radius-2xl)) - var(--dropdown-inset, 0px)))",
       willChange: {
         ":active": "transform",
       },

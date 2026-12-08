@@ -13,20 +13,23 @@ interface Props extends Omit<ButtonProps, "children" | "size" | "aria-label" | "
 }
 
 const compactComposer = "@container composer (width < 480px)";
+const chipColumns = "auto minmax(0, auto) auto";
+const chipPadding = space.s2_5;
 
 const chipStyles = stylex.create({
-  grid: { display: "grid", gridTemplateColumns: "auto minmax(0, auto) auto" },
-  compact: {
-    gap: { default: null, [compactComposer]: space.s1 },
+  grid: {
+    display: "grid",
+    gridTemplateColumns: chipColumns,
+    gap: { default: space.s1_5, [compactComposer]: space.s1 },
     paddingInline: {
-      default: null,
-      [compactComposer]: `calc(${space.s1} - var(--control-edge-width))`,
+      default: chipPadding,
+      [compactComposer]: space.s1,
     },
   },
   iconOnly: {
-    gridTemplateColumns: { default: null, [compactComposer]: "auto" },
+    gridTemplateColumns: { default: chipColumns, [compactComposer]: "auto" },
     justifyItems: { default: null, [compactComposer]: "center" },
-    paddingInline: { default: null, [compactComposer]: 0 },
+    paddingInline: { default: chipPadding, [compactComposer]: 0 },
     width: {
       default: null,
       [compactComposer]: "max(var(--control-height-md), var(--control-target-min))",
@@ -61,7 +64,6 @@ export function AgentComposerChip({
   const skin = stylex.props(
     chipStyles.grid,
     shrink === "gives" ? chipStyles.gives : chipStyles.holds,
-    chipStyles.compact,
     labelVisibility === "wide" && chipStyles.iconOnly,
   );
   return (

@@ -29,6 +29,8 @@ export function PaperTextureSection() {
     <>
       <SettingRow label={textureField.label}>
         <ToggleButtonGroup
+          isDetached
+          className={stylex.props(ss.segmented).className}
           aria-label={textureField.label}
           disallowEmptySelection
           value={[paperTexture]}
@@ -54,7 +56,7 @@ export function PaperTextureSection() {
       </SettingRow>
       {hasTexture && (
         <SettingRow label={strengthField.label}>
-          <div {...stylex.props(ss.lineWide)}>
+          <div {...stylex.props(ss.range)}>
             <Slider
               value={strength}
               min={1}

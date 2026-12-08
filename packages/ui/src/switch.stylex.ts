@@ -162,7 +162,7 @@ const styles = stylex.create({
   checkedThumb: {
     "@layer components": {
       insetInlineStart: "calc(100% - var(--switch-thumb-width) - 0.25rem)",
-      backgroundColor: "var(--accent-foreground)",
+      backgroundColor: "var(--control-thumb, var(--accent-foreground))",
       color: "var(--accent)",
       boxShadow:
         "0 0 5px rgb(0 0 0 / 0.02), 0 2px 10px rgb(0 0 0 / 0.06), 0 0 1px rgb(0 0 0 / 0.3)",

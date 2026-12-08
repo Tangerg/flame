@@ -120,7 +120,7 @@ const styles = stylex.create({
         position: "relative",
         zIndex: 10,
         borderRadius: "var(--radius)",
-        backgroundColor: "var(--accent-foreground)",
+        backgroundColor: "var(--control-thumb, var(--accent-foreground))",
         color: "#000",
         boxShadow: "var(--field-shadow)",
         width: "var(--slider-thumb-width)",

@@ -105,7 +105,11 @@ const styles = stylex.create({
   },
   railInset: { paddingInline: "var(--density-navigation-gutter)" },
   header: { paddingBlock: space.s4 },
-  searchField: { paddingInline: space.s2, borderRadius: "var(--settings-rail-radius)" },
+  searchField: {
+    height: "max(var(--control-height-md), var(--control-target-min))",
+    borderRadius: "var(--settings-rail-radius)",
+  },
+  searchIcon: { marginInlineStart: space.s2 },
   list: {
     display: "flex",
     minHeight: 0,
@@ -274,25 +278,19 @@ function SettingsRailSearch({
       itemToStringValue={(result) => result.id}
     >
       <div {...stylex.props(styles.railInset, styles.header)}>
-        <Autocomplete.Input
-          ref={inputRef}
-          onKeyDown={(event) => guardComboboxEnter(event, listRef.current)}
-          placeholder={placeholder}
-          aria-label={placeholder}
-          render={
-            <SearchField
-              value={value}
-              onClear={() => onValueChange("")}
-              {...stylex.props(styles.searchField)}
-            >
-              <SearchField.Group>
-                <SearchField.SearchIcon />
-                <SearchField.Input />
-                <SearchField.ClearButton aria-label={search.clearLabel} />
-              </SearchField.Group>
-            </SearchField>
-          }
-        />
+        <SearchField variant="secondary" value={value} onClear={() => onValueChange("")}>
+          <SearchField.Group {...stylex.props(styles.searchField)}>
+            <SearchField.SearchIcon {...stylex.props(styles.searchIcon)} />
+            <Autocomplete.Input
+              ref={inputRef}
+              onKeyDown={(event) => guardComboboxEnter(event, listRef.current)}
+              placeholder={placeholder}
+              aria-label={placeholder}
+              render={<SearchField.Input />}
+            />
+            <SearchField.ClearButton aria-label={search.clearLabel} />
+          </SearchField.Group>
+        </SearchField>
       </div>
       {results === undefined ? (
         children

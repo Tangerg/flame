@@ -1,9 +1,11 @@
 import { APP_LAYOUTS, UI_DENSITY_MODES } from "@/features/theme/public/appearance";
+import * as stylex from "@stylexjs/stylex";
 import { ToggleButtonGroup, ToggleButton } from "@flame/ui";
 import { useT, type MessageKey } from "@/lib/i18n/index";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
 import { SettingRow } from "@/ui/settings/SettingRow";
+import { settingStyles as ss } from "@/ui/settings/settingStyles";
 const LAYOUT_OPTIONS = APP_LAYOUTS.map((layout) => ({
   value: layout,
   label: `settings.layout.${layout}` as const,
@@ -43,6 +45,8 @@ export function ShapeMotionSection() {
     <>
       <SettingRow label={layoutField.label}>
         <ToggleButtonGroup
+          isDetached
+          className={stylex.props(ss.segmented).className}
           aria-label={layoutField.label}
           disallowEmptySelection
           value={[layout]}
@@ -61,6 +65,8 @@ export function ShapeMotionSection() {
       </SettingRow>
       <SettingRow label={densityField.label}>
         <ToggleButtonGroup
+          isDetached
+          className={stylex.props(ss.segmented).className}
           aria-label={densityField.label}
           disallowEmptySelection
           value={[density]}
@@ -79,6 +85,8 @@ export function ShapeMotionSection() {
       </SettingRow>
       <SettingRow label={cornersField.label}>
         <ToggleButtonGroup
+          isDetached
+          className={stylex.props(ss.segmented).className}
           aria-label={t("shape.radius.aria")}
           disallowEmptySelection
           value={[String(radiusScale)]}
@@ -97,6 +105,8 @@ export function ShapeMotionSection() {
       </SettingRow>
       <SettingRow label={motionField.label}>
         <ToggleButtonGroup
+          isDetached
+          className={stylex.props(ss.segmented).className}
           aria-label={t("shape.motion.aria")}
           disallowEmptySelection
           value={[String(motionScale)]}

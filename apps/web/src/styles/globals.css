@@ -132,6 +132,7 @@
   );
   --composer-action-radius: max(0px, calc(var(--shape-composer) - var(--composer-footer)));
   --control-mark-size: 18px;
+  --control-thumb: #fff;
 
   --nested-row-indent: calc(var(--spacing) * 2 + var(--icon-md) + var(--density-row-gap));
   --reading-gutter: 12px;
@@ -1029,7 +1030,7 @@ body:has([data-slot="notification-toast"])
 }
 
 .agent-composer-surface {
-  background: var(--surface-secondary);
+  background: var(--surface);
   box-shadow: var(--surface-shadow);
 }
 

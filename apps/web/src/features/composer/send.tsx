@@ -77,7 +77,7 @@ function SendButton() {
         aria-label={label}
         aria-describedby={warningId}
         onClick={submit}
-        variant="primary"
+        variant={enabled ? "primary" : "tertiary"}
         isIconOnly
         {...stylex.props(composerStyles.cornerAction)}
         size="md"

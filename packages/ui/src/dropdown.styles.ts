@@ -17,7 +17,7 @@ const styles = stylex.create({
       flexDirection: "column",
       gap: "0.125rem",
       overflow: "clip",
-      padding: "0.25rem",
+      padding: "var(--dropdown-inset, 0.25rem)",
       marginInlineStart: {
         ':where(*) [data-slot="separator"]': "3%",
       },
@@ -25,23 +25,23 @@ const styles = stylex.create({
   },
   popover: {
     "@layer components": {
+      "--dropdown-inset": "var(--layout-menu-inset, 0.375rem)",
+      "--dropdown-radius":
+        "var(--floating-panel-radius, min(32px, calc(var(--radius-2xl) + var(--dropdown-inset))))",
       transformOrigin: "var(--transform-origin)",
-      scrollPaddingBlock: "0.25rem",
+      scrollPaddingBlock: "var(--dropdown-inset)",
       scrollbarWidth: "var(--scrollbar-width)",
       scrollbarColor: "var(--scrollbar-color)",
       scrollbarGutter: "var(--scrollbar-gutter)",
       overflowY: "auto",
       overscrollBehavior: "contain",
       backgroundColor: "var(--overlay)",
-      padding: {
-        default: 0,
-        ':where(*) [data-slot="dropdown-menu"]': "0.375rem",
-      },
+      padding: 0,
       fontSize: ".875rem",
       lineHeight: "var(--control-line-height-sm)",
       minWidth: "min(13.75rem, 100%, calc(100svw - 2rem))",
       maxWidth: "min(100%, calc(100svw - 2rem))",
-      borderRadius: "min(32px, calc(var(--radius-2xl) + 0.25rem * 1.5))",
+      borderRadius: "var(--dropdown-radius)",
       boxShadow: "var(--overlay-shadow)",
       outlineStyle: {
         ":focus-visible": "none",

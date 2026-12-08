@@ -17,7 +17,7 @@ const styles = stylex.create({
       justifyContent: "center",
       gap: "0.5rem",
       paddingInline: "1rem",
-      borderRadius: "var(--radius-3xl)",
+      borderRadius: "var(--button-radius, var(--radius-3xl))",
       fontSize: "0.875rem",
       lineHeight: "var(--control-line-height-sm)",
       fontWeight: 500,
@@ -72,7 +72,8 @@ const styles = stylex.create({
     "@layer components": {
       "--button-size": {
         default: "2.25rem",
-        [desktop]: "2rem",
+        [desktop]:
+          "max(var(--control-target-min, 0px), var(--control-height-sm, 2rem))",
       },
       "--button-press-scale": 0.98,
       paddingInline: "0.75rem",
@@ -86,7 +87,8 @@ const styles = stylex.create({
     "@layer components": {
       "--button-size": {
         default: "2.5rem",
-        [desktop]: "2.25rem",
+        [desktop]:
+          "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
       },
     },
   },
@@ -94,7 +96,8 @@ const styles = stylex.create({
     "@layer components": {
       "--button-size": {
         default: "2.75rem",
-        [desktop]: "2.5rem",
+        [desktop]:
+          "max(var(--control-target-min, 0px), var(--control-height-lg, 2.5rem))",
       },
       "--button-press-scale": 0.96,
       fontSize: "1rem",
