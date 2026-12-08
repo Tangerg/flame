@@ -1,5 +1,54 @@
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createContextDockStore } from "@/features/workspace/adapters/contextDockStore";
+import { createWorkspaceNavigation } from "@/features/workspace/adapters/navigationStatePort";
+import { createShellLayoutStore } from "@/features/workspace/adapters/shellLayoutStore";
+import { createMemoryNavigator } from "@/test/memoryNavigator";
+
+it("resumes a retained file on a plain open and honors an explicit line", () => {
+  const dock = createContextDockStore();
+  dock.store.getState().activateSessionScope("reader");
+  const workspace = createWorkspaceNavigation(
+    createMemoryNavigator({ session: "reader" }),
+    dock,
+    createShellLayoutStore(),
+    () => {
+      throw new Error("opening a file does not create a workspace reference");
+    },
+  );
+  onTestFinished(workspace.dispose);
+  const path = "docs/notes.md";
+  const intent = workspace.openFile(path, undefined);
+  const page = { startLine: 201, endLine: 400 };
+  const position = {
+    ...page,
+    mode: "source" as const,
+    version: { path, sha256: "a".repeat(64) },
+    top: 972,
+  };
+  workspace.updateFileViewer(
+    intent,
+    (viewer) => ({
+      ...viewer,
+      mode: "source",
+      page,
+      scroll: { current: position },
+    }),
+    undefined,
+  );
+
+  workspace.openFile(path, undefined);
+  expect(dock.store.getState().fileViewer).toMatchObject({
+    mode: "source",
+    page,
+    scroll: { current: position },
+  });
+
+  workspace.openFile(path, 35);
+  expect(dock.store.getState().fileViewer).toEqual({
+    intent: { path, line: 35, expectedSha256: undefined },
+    scroll: { current: null },
+  });
+});
 
 it("restores each Session's file viewer and ignores updates for a replaced intent", () => {
   const address = { path: "docs/notes.md", line: 0 };

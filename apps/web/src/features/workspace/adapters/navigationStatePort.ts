@@ -555,9 +555,14 @@ export function createWorkspaceNavigation(
         folderId === currentFolderId &&
         (location.view ?? location.dock) === "file" &&
         origin?.closest(`[${fileBrowserCompanionAttribute}]`) != null;
+      const retained = fileReadingScope(state, folderId)?.fileViewer;
+      const viewer =
+        line === undefined && expectedSha256 === undefined && retained?.intent.path === path
+          ? retained
+          : { intent, scroll: { current: null } };
       if (!readingBesideTree) inspectFrom("file", origin, { restoreOrigin });
       if (expectedSha256) void refreshWorkspaceFileRead(path);
-      state.setFileViewer({ intent, scroll: { current: null } }, folderId);
+      state.setFileViewer(viewer, folderId);
       if (!readingBesideTree) {
         openView(
           "file",
@@ -566,7 +571,7 @@ export function createWorkspaceNavigation(
             : currentFolderId !== undefined ? { target: null } : undefined,
         );
       }
-      return intent;
+      return viewer.intent;
     },
     updateFileViewer: (intent, update, folderId) =>
       useContextDockStore.getState().updateFileViewer(intent, update, folderId),
