@@ -1,6 +1,6 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
-import { useRef, type RefObject } from "react";
+import { useRef, type ComponentProps, type RefObject } from "react";
 import { vocab, Button, Tooltip, Icon } from "@flame/ui";
 import { type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { iconGlyph } from "@/ui/icons/index";
@@ -67,6 +67,20 @@ function useDockCatalogGroups(
   return [{ id: "open", label: t("contextDock.group.open"), items: alreadyOpen }, ...catalog];
 }
 
+function WorkspaceViewPickerTrigger({
+  "aria-label": label,
+  ...props
+}: ComponentProps<typeof Button>) {
+  return (
+    <Tooltip>
+      <Button {...props} aria-label={label} variant="ghost" isIconOnly size="sm">
+        <Icon glyph={iconGlyph("search")} size="sm" />
+      </Button>
+      <Tooltip.Content>{label}</Tooltip.Content>
+    </Tooltip>
+  );
+}
+
 export function WorkspaceViewPicker({
   triggerRef,
   groups,
@@ -82,29 +96,22 @@ export function WorkspaceViewPicker({
 }) {
   const t = useT();
   const pickerGroups = useDockCatalogGroups(groups, openViewIds, activeViewId);
+  const label = t("dock.action.browse");
 
   return (
     <CatalogPicker
       groups={pickerGroups}
-      label={t("dock.action.browse")}
+      label={label}
       placeholder={t("dock.picker.placeholder")}
       emptyLabel={t("dock.picker.empty")}
       clearLabel={t("common.clearSearch")}
       trigger={
-        <Tooltip>
-          <Button
-            ref={triggerRef}
-            aria-label={t("dock.action.browse")}
-            {...dockViewMarker(activeViewId)}
-            className={stylex.props(sh.toEnd).className}
-            variant="ghost"
-            isIconOnly
-            size="sm"
-          >
-            <Icon glyph={iconGlyph("search")} size="sm" />
-          </Button>
-          <Tooltip.Content>{t("dock.action.browse")}</Tooltip.Content>
-        </Tooltip>
+        <WorkspaceViewPickerTrigger
+          ref={triggerRef}
+          aria-label={label}
+          {...dockViewMarker(activeViewId)}
+          className={stylex.props(sh.toEnd).className}
+        />
       }
       onSelect={(item) => {
         if (item.id === activeViewId) {

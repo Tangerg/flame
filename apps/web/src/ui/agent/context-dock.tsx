@@ -69,9 +69,7 @@ function SortableTabRow({
           variant="ghost"
           isIconOnly
           {...stylex.props(
-            showHandle
-              ? [reveal.shown, styles.tabAction, styles.sortHandle]
-              : styles.hiddenSortHandle,
+            showHandle ? [styles.tabAction, styles.sortHandle] : styles.hiddenSortHandle,
           )}
           size="sm"
         >
@@ -137,6 +135,7 @@ const styles = stylex.create({
   },
   tab: {
     "--dock-tab-action-inset": "calc((var(--dock-tab-height) - var(--control-height-xs)) / 2)",
+    position: "relative",
     display: "flex",
     height: "var(--dock-tab-height)",
     minWidth: 0,
@@ -182,9 +181,24 @@ const styles = stylex.create({
     borderRadius: "max(0px, calc(var(--dock-tab-radius) - var(--dock-tab-action-inset)))",
     "corner-shape": "inherit",
   },
-  sortHandle: { cursor: "grab" },
+  // The keyboard grip uses the close button's slot so selection never resizes a tab.
+  sortHandle: {
+    position: "absolute",
+    insetBlockStart: "var(--dock-tab-action-inset)",
+    insetInlineEnd: "var(--dock-tab-action-inset)",
+    cursor: "grab",
+    opacity: { default: 0, ":focus": 1 },
+    pointerEvents: { default: "none", ":focus": "auto" },
+  },
   hiddenSortHandle: { display: "none" },
-  tabClose: { marginInlineEnd: "var(--dock-tab-action-inset)" },
+  tabClose: {
+    marginInlineEnd: "var(--dock-tab-action-inset)",
+    visibility: {
+      default: "var(--reveal-visibility, visible)",
+      "@media (hover: none)": "visible",
+      ":is([data-dock-tab-row]:has([data-dock-sort-handle]:focus) *)": "hidden",
+    },
+  },
   badge: { flexShrink: 0, fontFamily: font.mono, lineHeight: 1, color: color.foregroundFaint },
   contents: { display: "contents" },
 });
