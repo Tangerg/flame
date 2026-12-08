@@ -873,6 +873,9 @@ perimeters share an even inset, the inner radius subtracts the padding and any
 outer border width from the outer radius. Popup rows and search fields take the
 panel radius minus the shared menu inset. The panel radius is capped at the
 inset plus half the shortest menu row's height so the row can keep that curve.
+The Dock directory keeps the same curve on its search field and option rows
+when shown inline. Dock tabs cap their radius at half the tab height. Their
+corner actions take the tab radius minus the even inset.
 The Settings rail caps the shared field radius at half a navigation row's
 height so its taller search field and shorter navigation fills show the same
 curve. The conversation, Dock, and Settings detail use one island radius.

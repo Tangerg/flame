@@ -117,7 +117,7 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "floating-panel-radius":
     "min(var(--shape-bubble), calc(var(--layout-menu-inset) + max(var(--menu-row-height), var(--control-target-min)) / 2))",
   "floating-tip-radius": "var(--shape-md)",
-  "dock-tab-radius": "var(--shape-lg)",
+  "dock-tab-radius": "min(var(--shape-lg), calc(var(--dock-tab-height) / 2))",
 
   "control-height-xs": "24px",
   "control-height-sm": "28px",

@@ -27,7 +27,7 @@ const styles = stylex.create({
   searchBox: {
     flexShrink: 0,
     paddingInline: `calc(${space.s2} - ${edge.control})`,
-    borderRadius: `var(--catalog-search-radius, ${radius.field})`,
+    borderRadius: radius.menu,
   },
 
   row: { cursor: "default", userSelect: "none" },
@@ -39,7 +39,6 @@ const styles = stylex.create({
   mark: { color: color.accentText },
 
   popup: {
-    "--catalog-search-radius": radius.menu,
     display: "flex",
     maxWidth: "var(--available-width)",
     flexDirection: "column",

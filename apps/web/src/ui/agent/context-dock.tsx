@@ -70,7 +70,7 @@ function SortableTabRow({
         quiet
         aria-label={reorderLabel}
         tabIndex={showHandle ? 0 : -1}
-        styles={showHandle ? styles.sortHandle : styles.hiddenSortHandle}
+        styles={showHandle ? [styles.tabAction, styles.sortHandle] : styles.hiddenSortHandle}
         className={showHandle ? stylex.props(reveal.shown).className : undefined}
       />
       <IconButton
@@ -81,7 +81,8 @@ function SortableTabRow({
         aria-label={tab.closeLabel}
         tabIndex={-1}
         onClick={(event) => onClose(event.currentTarget)}
-        className={stylex.props(styles.tabClose, reveal.pointerAffordance).className}
+        styles={[styles.tabAction, styles.tabClose]}
+        className={stylex.props(reveal.pointerAffordance).className}
       />
     </div>
   );
@@ -125,6 +126,7 @@ const styles = stylex.create({
     columnGap: "var(--island-inset, 0px)",
   },
   tab: {
+    "--dock-tab-action-inset": "calc((var(--dock-tab-height) - var(--control-height-xs)) / 2)",
     display: "flex",
     height: "var(--dock-tab-height)",
     minWidth: 0,
@@ -164,10 +166,14 @@ const styles = stylex.create({
     fontWeight: weight.medium,
     color: "inherit",
   },
-  labelClosable: { paddingLeft: "var(--dock-tab-inset)", paddingRight: space.s1 },
-  sortHandle: { flexShrink: 0, cursor: "grab" },
+  labelClosable: { paddingInlineStart: "var(--dock-tab-inset)", paddingInlineEnd: space.s1 },
+  tabAction: {
+    borderRadius: "max(0px, calc(var(--dock-tab-radius) - var(--dock-tab-action-inset)))",
+    "corner-shape": "inherit",
+  },
+  sortHandle: { cursor: "grab" },
   hiddenSortHandle: { display: "none" },
-  tabClose: { marginRight: space.s0_5 },
+  tabClose: { marginInlineEnd: "var(--dock-tab-action-inset)" },
   badge: { flexShrink: 0, fontFamily: font.mono, lineHeight: 1, color: color.fgFaint },
   contents: { display: "contents" },
 });
