@@ -15,7 +15,7 @@ import { Icon } from "@/ui/index";
 import { Surface } from "@/ui/index";
 import { Well } from "@/ui/index";
 import { AgentActivityDisclosure, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
-import { Button, Disclosure, vocab, Dropdown, ButtonGroup } from "@flame/ui";
+import { Button, Disclosure, vocab, Dropdown } from "@flame/ui";
 import { useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
 import { useApprovalCardActions } from "@/features/chat/message/application/approvalCardActions";
 import { ApprovalArgsEditor } from "@/features/chat/message/ui/cards/ApprovalArgsEditor";
@@ -292,34 +292,38 @@ export function ApprovalCard({
         >
           {t("approval.action.deny")}
         </Button>
-        <ButtonGroup aria-label={t("approval.action.allowOptions")} variant="primary" size="sm">
-          <Button disabled={disabled} focusableWhenDisabled onClick={() => approve()}>
-            {t("approval.action.allowOnce")}
-          </Button>
-          {rememberable && (
-            <Dropdown>
-              <Button
-                focusableWhenDisabled
-                aria-label={t("approval.action.allowOptions")}
-                variant="primary"
-                size="sm"
-                isIconOnly
-                disabled={disabled}
-              >
-                <Icon name="chevron-down" size="xs" />
-              </Button>
-              <Dropdown.Popover placement="bottom end">
-                <Dropdown.Menu>
-                  {REMEMBER_ACTIONS.map((action) => (
-                    <Dropdown.Item key={action.scope} onClick={() => approve(action.scope)}>
-                      <span {...stylex.props(vocab.truncate)}>{t(action.labelKey)}</span>
-                    </Dropdown.Item>
-                  ))}
-                </Dropdown.Menu>
-              </Dropdown.Popover>
-            </Dropdown>
-          )}
-        </ButtonGroup>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={disabled}
+          focusableWhenDisabled
+          onClick={() => approve()}
+        >
+          {t("approval.action.allowOnce")}
+        </Button>
+        {rememberable && (
+          <Dropdown>
+            <Button
+              focusableWhenDisabled
+              aria-label={t("approval.action.allowOptions")}
+              variant="ghost"
+              size="sm"
+              isIconOnly
+              disabled={disabled}
+            >
+              <Icon name="chevron-down" size="xs" />
+            </Button>
+            <Dropdown.Popover placement="bottom end">
+              <Dropdown.Menu>
+                {REMEMBER_ACTIONS.map((action) => (
+                  <Dropdown.Item key={action.scope} onClick={() => approve(action.scope)}>
+                    <span {...stylex.props(vocab.truncate)}>{t(action.labelKey)}</span>
+                  </Dropdown.Item>
+                ))}
+              </Dropdown.Menu>
+            </Dropdown.Popover>
+          </Dropdown>
+        )}
       </div>
     </Surface>
   );
