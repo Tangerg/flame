@@ -20,9 +20,14 @@ outside Git has no matching tasks and still receives the recorded sources.
 
 Handoff shows the task checkout and its base commit, the destination HEAD and
 the files in the accepted preview. Open a file in the shared unified or split
-reader. The file list identifies binary changes. Staging uses the preview's
-digest. A rejected stale preview requires a fresh read, and an oversized patch
-is refused by the Runtime.
+reader. The filename and actions stay above the scrolling patch. Returning
+from a file focuses its row. The file list identifies binary changes.
+
+The open handoff retains its file, layout and scroll position for the Session
+and directory during the component's lifetime. Returning reads the preview
+again and restores that position only when its digest matches. A changed
+preview requires an explicit refresh before staging. Staging sends the accepted
+digest, and the Runtime rejects stale or oversized patches.
 
 The Runtime owns the worktree record, Git writes and receipts. The panel reads
 the catalog after subscribing to its changes. Create, apply and release all

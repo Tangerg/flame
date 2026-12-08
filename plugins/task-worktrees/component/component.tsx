@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -8,6 +9,7 @@ import {
 } from "react";
 import { Ellipsis } from "@flame/icons/react";
 import {
+  defineComponent,
   failureText,
   type PluginComponentProps,
   useContextState,
@@ -22,17 +24,16 @@ import {
   Facts,
   FormActions,
   FormField,
-  isImeKey,
   ListRow,
   Metadata,
   Panel,
   PanelHeader,
-  PanelTitle,
   RecordGroup,
   Select,
   TextArea,
   Input,
   ListBox,
+  useContentVisible,
 } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import {
@@ -40,11 +41,15 @@ import {
   type TaskWorktree,
   type TaskWorktreeCatalog,
   type TaskWorktreeCatalogRequest,
-  type WorktreeHandoff,
 } from "@flame/runtime-client";
 import { TaskWorktreeCommands, type TaskWorktreeMutation } from "./commands";
-import { HandoffBack, HandoffReview } from "./HandoffReview";
-import { readHandoffFiles, type HandoffFile } from "./handoffFiles";
+import {
+  HandoffReview,
+  type HandoffBookmark,
+  type HandoffPreview,
+  type HandoffReading,
+} from "./HandoffReview";
+import { readHandoffFiles } from "./handoffFiles";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
 import { zhTW } from "./locales/zh-TW";
@@ -56,18 +61,53 @@ import { de } from "./locales/de";
 
 const catalogs = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
-type Preview =
-  | { phase: "loading"; task: TaskWorktree }
-  | { phase: "ready"; handoff: WorktreeHandoff; files: HandoffFile[] }
-  | { phase: "failed"; task: TaskWorktree; message: string };
-
 type Opening = { phase: "opening" } | { phase: "failed"; error: unknown };
 
 const ALL_WORKTREES = "";
 const CURRENT_REPOSITORY = "current";
 
-export function TaskWorktrees({ context, locale }: PluginComponentProps) {
+export const TaskWorktrees = defineComponent((source) => {
+  const bookmarks = new Map<string, HandoffBookmark>();
+  source.signal.addEventListener("abort", () => bookmarks.clear(), {
+    once: true,
+  });
+  return function TaskWorktreeView(props) {
+    const { context } = props;
+    const scope = JSON.stringify([
+      context.sessionId,
+      context.workspace?.ref.path,
+    ]);
+    const { signal } = context;
+    const remember = useCallback(
+      (bookmark: HandoffBookmark | undefined) => {
+        if (source.signal.aborted || signal.aborted) return;
+        if (bookmark) bookmarks.set(scope, bookmark);
+        else bookmarks.delete(scope);
+      },
+      [scope, signal],
+    );
+    return (
+      <TaskWorktreePane
+        key={scope}
+        {...props}
+        bookmark={bookmarks.get(scope)}
+        remember={remember}
+      />
+    );
+  };
+});
+
+function TaskWorktreePane({
+  context,
+  locale,
+  bookmark,
+  remember,
+}: PluginComponentProps & {
+  bookmark: HandoffBookmark | undefined;
+  remember(bookmark: HandoffBookmark | undefined): void;
+}) {
   const { runtime, signal, track } = context;
+  const visible = useContentVisible();
   const worktrees = runtime.workspaces.tasks;
   const commands = useMemo(() => new TaskWorktreeCommands(context), [context]);
   const command = useSyncExternalStore(commands.subscribe, commands.snapshot);
@@ -80,10 +120,19 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
     | { key: string; result?: never; error: unknown }
   >(context);
   const [sourceFilter, setSourceFilter] = useContextState<string>(context);
-  const [previewState, setPreview] = useContextState<Preview>(context);
+  const [previewState, setPreview] = useState<HandoffPreview | undefined>(() =>
+    bookmark
+      ? { phase: "loading", id: bookmark.id, resume: bookmark }
+      : undefined,
+  );
   const [opening, setOpening] = useContextState<Opening>(context);
-  const previewTrigger = useRef<HTMLButtonElement>(null);
+  const catalogPane = useRef<HTMLDivElement>(null);
+  const catalogScope = useRef<HTMLButtonElement>(null);
+  const previewTrigger = useRef<string>(undefined);
   const previewHeading = useRef<HTMLHeadingElement>(null);
+  const focusPreview = useRef(false);
+  const pendingPreview =
+    previewState?.phase === "loading" ? previewState : undefined;
   const presenting = previewState !== undefined;
   const workspacePath = context.workspace?.ref.path;
   const location = source ?? workspacePath ?? "";
@@ -145,12 +194,21 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
       : undefined;
 
   useLayoutEffect(() => {
-    if (presenting) previewHeading.current?.focus();
-    else if (previewTrigger.current) {
-      previewTrigger.current.focus();
-      previewTrigger.current = null;
+    if (presenting && focusPreview.current) {
+      previewHeading.current?.focus({ preventScroll: true });
+      focusPreview.current = false;
+    } else if (!presenting && previewTrigger.current) {
+      const opener = Array.from(
+        catalogPane.current?.querySelectorAll<HTMLButtonElement>(
+          "[data-worktree-actions]",
+        ) ?? [],
+      ).find(
+        (button) => button.dataset.worktreeActions === previewTrigger.current,
+      );
+      (opener ?? catalogScope.current)?.focus();
+      previewTrigger.current = undefined;
     }
-  }, [presenting]);
+  }, [presenting, pendingPreview]);
 
   useEffect(() => {
     commands.restorePending();
@@ -185,36 +243,73 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
     return () => stop.abort();
   }, [runtime, worktrees, request, requestKey, signal, track, setCatalog]);
 
-  const showPreview = async (task: TaskWorktree) => {
+  useEffect(() => {
+    if (!pendingPreview || !visible) return;
+    const { id, resume } = pendingPreview;
+    const controller = new AbortController();
+    const reading = AbortSignal.any([controller.signal, signal]);
+    const rejectPreview = (message: string) => {
+      if (reading.aborted) return;
+      remember(undefined);
+      setPreview({ phase: "failed", id, message });
+    };
+
+    void track(() => worktrees.preview(id, reading)).then(
+      (handoff) => {
+        if (reading.aborted) return;
+        if (resume && resume.digest !== handoff.digest) {
+          rejectPreview(t("previewStale"));
+          return;
+        }
+        let files;
+        try {
+          files = readHandoffFiles(handoff.patch);
+        } catch {
+          rejectPreview(t("previewUnreadable"));
+          return;
+        }
+        const position: HandoffReading = resume?.reading ?? {
+          layout: "unified",
+          top: 0,
+        };
+        remember({ id, digest: handoff.digest, reading: position });
+        setPreview({ phase: "ready", handoff, files, reading: position });
+      },
+      (error: unknown) => rejectPreview(failureText(error, t("failed"))),
+    );
+    return () => controller.abort();
+  }, [pendingPreview, remember, signal, t, track, visible, worktrees]);
+
+  const showPreview = (id: string) => {
     commands.clearFailure();
-    setPreview({ phase: "loading", task });
-    previewHeading.current?.focus();
-    let handoff: WorktreeHandoff;
-    try {
-      handoff = await track((reading) => worktrees.preview(task.id, reading));
-    } catch (error) {
-      setPreview({
-        phase: "failed",
-        task,
-        message: failureText(error, t("failed")),
-      });
-      return;
-    }
-    if (signal.aborted) return;
-    try {
-      setPreview({
-        phase: "ready",
-        handoff,
-        files: readHandoffFiles(handoff.patch),
-      });
-    } catch {
-      setPreview({ phase: "failed", task, message: t("previewUnreadable") });
-    }
+    focusPreview.current = true;
+    setPreview({ phase: "loading", id });
   };
 
   const closePreview = () => {
+    if (previewState)
+      previewTrigger.current =
+        previewState.phase === "ready"
+          ? previewState.handoff.worktree.id
+          : previewState.id;
     commands.clearFailure();
+    remember(undefined);
     setPreview(undefined);
+  };
+
+  const readHandoff = (reading: HandoffReading) => {
+    if (signal.aborted || previewState?.phase !== "ready") return;
+    remember({
+      id: previewState.handoff.worktree.id,
+      digest: previewState.handoff.digest,
+      reading,
+    });
+    if (
+      reading.path !== previewState.reading.path ||
+      reading.layout !== previewState.reading.layout
+    ) {
+      setPreview({ ...previewState, reading });
+    }
   };
 
   const settle = async (
@@ -231,11 +326,12 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
         current.phase === "failed" &&
         isErrorType(current.error, "revision_conflict")
       ) {
+        remember(undefined);
         setPreview((previous) =>
           previous?.phase === "ready"
             ? {
                 phase: "failed",
-                task: previous.handoff.worktree,
+                id: previous.handoff.worktree.id,
                 message: t("previewStale"),
               }
             : previous,
@@ -244,7 +340,7 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
       }
       return;
     }
-    if (operation === "apply") setPreview(undefined);
+    if (operation === "apply") closePreview();
     else if (submittedSetup !== undefined)
       setSetup((current) => (current === submittedSetup ? "" : current));
   };
@@ -304,7 +400,7 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
               }
               items={scopeOptions}
             >
-              <Select.Trigger aria-label={t("scope")}>
+              <Select.Trigger ref={catalogScope} aria-label={t("scope")}>
                 <Select.Value />
                 <Select.Indicator />
               </Select.Trigger>
@@ -449,14 +545,12 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
                   {t("open")}
                 </Button>
                 <TaskMenu
+                  taskId={task.id}
                   label={t("taskActions")}
                   disabled={disabled}
                   previewLabel={t("preview")}
                   previewDisabled={!task.available}
-                  onPreview={(opener) => {
-                    previewTrigger.current = opener;
-                    void showPreview(task);
-                  }}
+                  onPreview={() => showPreview(task.id)}
                   releaseLabel={t("release")}
                   onRelease={() =>
                     void settle("release", () => commands.release(task.id))
@@ -472,83 +566,44 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
 
   return (
     <>
-      <div hidden={presenting}>{worktreeCatalog}</div>
+      <div hidden={presenting} ref={catalogPane}>
+        {worktreeCatalog}
+      </div>
       {previewState && (
-        <Panel
-          label={t("preview")}
-          onKeyDown={(event) => {
-            if (
-              busy ||
-              event.defaultPrevented ||
-              event.key !== "Escape" ||
-              isImeKey(event.nativeEvent)
-            )
-              return;
-            event.preventDefault();
-            event.stopPropagation();
-            closePreview();
+        <HandoffReview
+          t={t}
+          preview={previewState}
+          heading={previewHeading}
+          onClose={closePreview}
+          onRefresh={showPreview}
+          onApply={() => {
+            if (previewState.phase !== "ready") return;
+            const { handoff } = previewState;
+            void settle("apply", () =>
+              commands.apply({
+                id: handoff.worktree.id,
+                digest: handoff.digest,
+              }),
+            );
           }}
-          header={
-            <PanelTitle ref={previewHeading} tabIndex={-1}>
-              {t("preview")}
-            </PanelTitle>
+          onRead={readHandoff}
+          busy={busy}
+          disabled={disabled}
+          applying={command.phase === "sending"}
+          recovery={command.phase === "unconfirmed" ? recovery : undefined}
+          failure={
+            commandError === undefined || previewState.phase !== "ready"
+              ? undefined
+              : failureText(commandError, t("failed"))
           }
-        >
-          {previewState.phase === "ready" ? (
-            <HandoffReview
-              t={t}
-              handoff={previewState.handoff}
-              files={previewState.files}
-              onClose={closePreview}
-              onApply={() =>
-                void settle("apply", () =>
-                  commands.apply({
-                    id: previewState.handoff.worktree.id,
-                    digest: previewState.handoff.digest,
-                  }),
-                )
-              }
-              applyDisabled={disabled}
-              applying={command.phase === "sending"}
-              recovery={command.phase === "unconfirmed" ? recovery : undefined}
-              failure={
-                commandError === undefined
-                  ? undefined
-                  : failureText(commandError, t("failed"))
-              }
-            />
-          ) : (
-            <>
-              <HandoffBack
-                label={t("title")}
-                onBack={closePreview}
-                disabled={busy}
-              />
-              {previewState.phase === "loading" ? (
-                <Metadata role="status">{t("previewLoading")}</Metadata>
-              ) : (
-                <>
-                  <Metadata role="alert">{previewState.message}</Metadata>
-                  <FormActions label={t("preview")}>
-                    <Button
-                      onClick={() => void showPreview(previewState.task)}
-                      disabled={disabled}
-                      variant="ghost"
-                    >
-                      {t("previewRefresh")}
-                    </Button>
-                  </FormActions>
-                </>
-              )}
-            </>
-          )}
-        </Panel>
+        />
       )}
     </>
   );
 }
 
 function TaskMenu({
+  taskId,
   label,
   disabled,
   previewLabel,
@@ -557,19 +612,19 @@ function TaskMenu({
   releaseLabel,
   onRelease,
 }: {
+  taskId: string;
   label: string;
   disabled: boolean;
   previewLabel: string;
   previewDisabled: boolean;
-  onPreview(opener: HTMLButtonElement): void;
+  onPreview(): void;
   releaseLabel: string;
   onRelease(): void;
 }) {
-  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <Dropdown>
       <Button
-        ref={trigger}
+        data-worktree-actions={taskId}
         aria-label={label}
         disabled={disabled}
         variant="ghost"
@@ -580,10 +635,7 @@ function TaskMenu({
       </Button>
       <Dropdown.Popover placement="bottom end" aria-label={label}>
         <Dropdown.Menu>
-          <Dropdown.Item
-            disabled={previewDisabled}
-            onClick={() => onPreview(trigger.current!)}
-          >
+          <Dropdown.Item disabled={previewDisabled} onClick={onPreview}>
             {previewLabel}
           </Dropdown.Item>
           <Dropdown.Item variant="danger" onClick={onRelease}>

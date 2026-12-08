@@ -1,26 +1,51 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 import type { Translate } from "@flame/component-sdk";
 import { ArrowLeft } from "@flame/icons/react";
 import type { WorktreeHandoff } from "@flame/runtime-client";
-import * as token from "@flame/ui/tokens.stylex";
 import {
   Button,
   CodeWrapButton,
   DiffBody,
   DiffFileHeader,
   DiffFileList,
+  diffFileRow,
   Facts,
   FormActions,
   Icon,
   isImeKey,
   Metadata,
+  Panel,
   PanelSection,
+  PanelTitle,
   Select,
   Toolbar,
   type DiffFileSummary,
   ListBox,
+  useContentVisible,
 } from "@flame/ui";
 import type { HandoffFile } from "./handoffFiles";
+
+export interface HandoffReading {
+  path?: string;
+  layout: "unified" | "split";
+  top: number;
+}
+
+export interface HandoffBookmark {
+  id: string;
+  digest: string;
+  reading: HandoffReading;
+}
+
+export type HandoffPreview =
+  | { phase: "loading"; id: string; resume?: HandoffBookmark }
+  | { phase: "failed"; id: string; message: string }
+  | {
+      phase: "ready";
+      handoff: WorktreeHandoff;
+      files: HandoffFile[];
+      reading: HandoffReading;
+    };
 
 function fileSummary(file: HandoffFile, t: Translate): DiffFileSummary {
   const binary = file.patches.some((patch) => patch.binary);
@@ -43,211 +68,267 @@ function fileSummary(file: HandoffFile, t: Translate): DiffFileSummary {
   };
 }
 
-export function HandoffBack({
-  label,
-  onBack,
-  disabled,
-}: {
-  label: string;
-  onBack(): void;
-  disabled?: boolean;
-}) {
-  return (
-    <Button variant="ghost" size="sm" onClick={onBack} disabled={disabled}>
-      <Icon glyph={ArrowLeft} size="sm" />
-      {label}
-    </Button>
-  );
-}
-
 export function HandoffReview({
   t,
-  handoff,
-  files,
+  preview,
+  heading,
   onClose,
+  onRefresh,
   onApply,
-  applyDisabled,
+  onRead,
+  busy,
+  disabled,
   applying,
   recovery,
   failure,
 }: {
   t: Translate;
-  handoff: WorktreeHandoff;
-  files: readonly HandoffFile[];
+  preview: HandoffPreview;
+  heading: Ref<HTMLHeadingElement>;
   onClose(): void;
+  onRefresh(id: string): void;
   onApply(): void;
-  applyDisabled: boolean;
+  onRead(reading: HandoffReading): void;
+  busy: boolean;
+  disabled: boolean;
   applying: boolean;
   recovery: ReactNode;
   failure?: string;
 }) {
-  const [path, setPath] = useState<string>();
-  const [layout, setLayout] = useState<"unified" | "split">("unified");
-  const file = files.find((file) => file.path === path);
-  const origin = useRef<HTMLButtonElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const visible = useContentVisible();
+  const ready = preview.phase === "ready" ? preview : undefined;
+  const reading = ready?.reading;
+  const file = ready?.files.find((item) => item.path === reading?.path);
+  const scrollKey = file ?? ready?.handoff;
+  const viewport = useRef<HTMLDivElement>(null);
+  const positioned = useRef<typeof scrollKey>(undefined);
+  const fileHeading = useRef<HTMLHeadingElement>(null);
+  const fileList = useRef<HTMLElement>(null);
+  const pendingFocus = useRef<
+    { target: "file" } | { target: "list"; path: string }
+  >(undefined);
 
   useLayoutEffect(() => {
-    if (file) heading.current?.focus();
-    else if (origin.current) {
-      origin.current.focus();
-      origin.current = null;
-    }
-  }, [file]);
+    const body = viewport.current;
+    if (!visible || !body?.clientHeight || positioned.current === scrollKey)
+      return;
+    positioned.current = scrollKey;
+    body.scrollTop = reading?.top ?? 0;
+    const focus = pendingFocus.current;
+    pendingFocus.current = undefined;
+    if (focus?.target === "file")
+      fileHeading.current?.focus({ preventScroll: true });
+    else if (focus?.target === "list" && fileList.current)
+      diffFileRow(fileList.current, focus.path)?.focus();
+  }, [visible, scrollKey, reading]);
 
-  const back = file ? () => setPath(undefined) : onClose;
+  function back() {
+    if (file && reading) {
+      pendingFocus.current = { target: "list", path: file.path };
+      onRead({ layout: reading.layout, top: 0 });
+    } else {
+      onClose();
+    }
+  }
+
+  const layoutActions =
+    file?.patches.some((patch) => patch.hasLines && !patch.binary) &&
+    reading ? (
+      <>
+        <Select
+          value={reading.layout}
+          onValueChange={(value) =>
+            onRead({
+              ...reading,
+              layout: value === "split" ? "split" : "unified",
+              top: viewport.current?.scrollTop ?? reading.top,
+            })
+          }
+          items={[
+            { value: "unified", label: t("unified") },
+            { value: "split", label: t("split") },
+          ]}
+        >
+          <Select.Trigger aria-label={t("layout")}>
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              {(option) => (
+                <ListBox.Item
+                  id={option.value}
+                  textValue={option.label}
+                  disabled={option.disabled}
+                >
+                  {option.label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              )}
+            </ListBox>
+          </Select.Popover>
+        </Select>
+        <CodeWrapButton labels={{ wrap: t("wrap"), unwrap: t("unwrap") }} />
+      </>
+    ) : undefined;
   return (
-    <div
-      style={{ display: "grid", minWidth: 0, gap: token.layout.contentGap }}
+    <Panel
+      label={t("preview")}
+      bodyViewportRef={viewport}
+      bodyScrollKey={scrollKey}
+      style={file ? { maxWidth: "none" } : undefined}
+      onScrollCapture={(event) => {
+        const body = viewport.current;
+        if (visible && body?.clientHeight && event.target === body && reading)
+          onRead({ ...reading, top: body.scrollTop });
+      }}
       onKeyDown={(event) => {
         if (
-          !file ||
+          busy ||
           event.key !== "Escape" ||
           event.defaultPrevented ||
-          isImeKey(event.nativeEvent) ||
-          applying
+          isImeKey(event.nativeEvent)
         )
           return;
         event.preventDefault();
         event.stopPropagation();
         back();
       }}
-    >
-      <Toolbar
-        label={t("preview")}
-        actions={
-          file?.patches.some((patch) => patch.hasLines && !patch.binary) ? (
-            <>
-              <Select
-                value={layout}
-                onValueChange={(value) =>
-                  setLayout(value === "split" ? "split" : "unified")
-                }
-                items={[
-                  { value: "unified", label: t("unified") },
-                  { value: "split", label: t("split") },
-                ]}
-              >
-                <Select.Trigger aria-label={t("layout")}>
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    {(option) => (
-                      <ListBox.Item
-                        id={option.value}
-                        textValue={option.label}
-                        disabled={option.disabled}
-                      >
-                        {option.label}
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                    )}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
-              <CodeWrapButton
-                labels={{ wrap: t("wrap"), unwrap: t("unwrap") }}
-              />
-            </>
-          ) : undefined
-        }
-      >
-        <HandoffBack
-          label={t(file ? "changedFiles" : "title")}
-          onBack={back}
-          disabled={applying}
-        />
-        {file && (
-          <DiffFileHeader
-            ref={heading}
-            compact
-            file={{ ...fileSummary(file, t), status: undefined }}
-          />
-        )}
-      </Toolbar>
-      {failure && <Metadata role="alert">{failure}</Metadata>}
-      <div
-        hidden={file !== undefined}
-        style={
-          file ? undefined : { display: "grid", gap: token.layout.sectionGap }
-        }
-      >
-        <div>
-          <Facts
-            values={[
-              [
-                t("taskCheckout"),
-                <bdi dir="ltr">{handoff.worktree.workspace.path}</bdi>,
-              ],
-            ]}
-          />
-          <Metadata>
-            {t("base")} <code dir="ltr">{handoff.worktree.base}</code>
-          </Metadata>
-          <Facts
-            values={[
-              [
-                t("destination"),
-                <>
-                  <bdi dir="ltr">{handoff.worktree.source.path}</bdi>
-                  <br />
-                  <Metadata title={t("destinationHead")}>
-                    <bdi>{handoff.branch ?? t("detachedHead")}</bdi>
-                    {" · "}
-                    <code>{handoff.head}</code>
-                  </Metadata>
-                </>,
-              ],
-            ]}
-          />
-        </div>
-        <PanelSection title={t("changedFiles")}>
-          {files.length === 0 ? (
-            <Metadata>{t("noChanges")}</Metadata>
-          ) : (
-            <DiffFileList
-              files={files.map((file) => fileSummary(file, t))}
-              label={t("changedFiles")}
-              onSelect={(path, button) => {
-                origin.current = button;
-                setPath(path);
-              }}
+      controls={
+        <>
+          {file ? (
+            <DiffFileHeader
+              ref={fileHeading}
+              compact
+              file={{ ...fileSummary(file, t), status: undefined }}
             />
+          ) : (
+            <PanelTitle ref={heading} size="sm" tabIndex={-1}>
+              {t("preview")}
+            </PanelTitle>
           )}
-        </PanelSection>
-      </div>
-      {file?.patches.map((patch) =>
-        patch.binary ? (
-          <Metadata key={`${file.path}:${patch.type}`}>{t("binary")}</Metadata>
-        ) : patch.hasLines ? (
-          <DiffBody
-            key={`${file.path}:${patch.type}`}
-            patch={patch.source}
-            layout={layout}
-            label={file.path}
-          />
-        ) : (
-          <Metadata key={`${file.path}:${patch.type}`}>
-            {t("noTextChanges")}
-          </Metadata>
-        ),
-      )}
-      {!file && files.length > 0 && (
-        <FormActions label={t("preview")}>
-          {recovery ?? (
-            <Button
-              disabled={applyDisabled}
-              onClick={onApply}
-              variant="primary"
-              isPending={applying}
-            >
-              {t("apply")}
+          <Toolbar label={t("preview")} actions={layoutActions}>
+            <Button variant="ghost" size="sm" onClick={back} disabled={busy}>
+              <Icon glyph={ArrowLeft} size="sm" />
+              {t(file ? "changedFiles" : "title")}
             </Button>
-          )}
-        </FormActions>
+          </Toolbar>
+        </>
+      }
+    >
+      {failure && <Metadata role="alert">{failure}</Metadata>}
+      {preview.phase === "loading" && (
+        <Metadata role="status">{t("previewLoading")}</Metadata>
       )}
+      {preview.phase === "failed" && (
+        <>
+          <Metadata role="alert">{preview.message}</Metadata>
+          <FormActions label={t("preview")}>
+            <Button
+              onClick={() => onRefresh(preview.id)}
+              disabled={disabled}
+              variant="ghost"
+            >
+              {t("previewRefresh")}
+            </Button>
+          </FormActions>
+        </>
+      )}
+      {file && reading ? (
+        // The panel owns vertical scrolling. Keep its horizontal code regions
+        // from shrinking into vertical scrollers as direct flex children.
+        <div>
+          {file.patches.map((patch) =>
+            patch.hasLines && !patch.binary ? (
+              <DiffBody
+                key={`${file.path}:${patch.type}`}
+                patch={patch.source}
+                layout={reading.layout}
+                label={file.path}
+              />
+            ) : (
+              <Metadata key={`${file.path}:${patch.type}`}>
+                {t(patch.binary ? "binary" : "noTextChanges")}
+              </Metadata>
+            ),
+          )}
+        </div>
+      ) : (
+        ready && (
+          <>
+            <HandoffDestination handoff={ready.handoff} t={t} />
+            <PanelSection title={t("changedFiles")}>
+              {ready.files.length === 0 ? (
+                <Metadata>{t("noChanges")}</Metadata>
+              ) : (
+                <DiffFileList
+                  ref={fileList}
+                  files={ready.files.map((item) => fileSummary(item, t))}
+                  label={t("changedFiles")}
+                  onSelect={(path) => {
+                    pendingFocus.current = { target: "file" };
+                    onRead({ path, layout: ready.reading.layout, top: 0 });
+                  }}
+                />
+              )}
+            </PanelSection>
+            {ready.files.length > 0 && (
+              <FormActions label={t("preview")}>
+                {recovery ?? (
+                  <Button
+                    disabled={disabled}
+                    onClick={onApply}
+                    variant="primary"
+                    isPending={applying}
+                  >
+                    {t("apply")}
+                  </Button>
+                )}
+              </FormActions>
+            )}
+          </>
+        )
+      )}
+    </Panel>
+  );
+}
+
+function HandoffDestination({
+  handoff,
+  t,
+}: {
+  handoff: WorktreeHandoff;
+  t: Translate;
+}) {
+  return (
+    <div>
+      <Facts
+        values={[
+          [
+            t("taskCheckout"),
+            <bdi dir="ltr">{handoff.worktree.workspace.path}</bdi>,
+          ],
+        ]}
+      />
+      <Metadata>
+        {t("base")} <code dir="ltr">{handoff.worktree.base}</code>
+      </Metadata>
+      <Facts
+        values={[
+          [
+            t("destination"),
+            <>
+              <bdi dir="ltr">{handoff.worktree.source.path}</bdi>
+              <br />
+              <Metadata title={t("destinationHead")}>
+                <bdi>{handoff.branch ?? t("detachedHead")}</bdi>
+                {" · "}
+                <code>{handoff.head}</code>
+              </Metadata>
+            </>,
+          ],
+        ]}
+      />
     </div>
   );
 }
