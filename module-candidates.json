@@ -6,15 +6,15 @@
     }
   },
   "github.com/Tangerg/flame/sdk/go": {
-    "v0.1.178-dev.20261207.t296694e226c3": {
-      "tree": "296694e226c39914ab2a385e01049f8f04f5bad4",
-      "time": "2026-12-07T22:31:06Z"
+    "v0.1.179-dev.20261208.t9bdfb4802cb4": {
+      "tree": "9bdfb4802cb4537c0c975603aefc32991d3007a9",
+      "time": "2026-12-08T01:01:03Z"
     }
   },
   "github.com/Tangerg/flame/runtime": {
-    "v0.1.436-dev.20261207.tfa91ff2d410b": {
-      "tree": "fa91ff2d410b1d4855865c8e03be8ca7cb99ed50",
-      "time": "2026-12-07T22:53:43Z"
+    "v0.1.437-dev.20261208.t97512ee03753": {
+      "tree": "97512ee0375315697c23e0b919f8b31b7519c6dd",
+      "time": "2026-12-08T09:50:50Z"
     }
   }
 }

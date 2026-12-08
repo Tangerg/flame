@@ -1,6 +1,15 @@
 import { useAgentDependencies } from "@/features/agent/application/agentContext";
 import { useEffect } from "react";
 import { useAgentSessions } from "@/features/agent/application/session/sessionQueries";
+import { type HiddenSessions } from "./sessionListVisibility";
+
+export function useHiddenSessions(): HiddenSessions {
+  return useAgentDependencies().state.useHiddenSessions();
+}
+
+export function useSetSessionHidden() {
+  return useAgentDependencies().state.setSessionHidden;
+}
 
 export function useReconcilePersistedAgentSessions(): void {
   const agentAccess = useAgentDependencies();

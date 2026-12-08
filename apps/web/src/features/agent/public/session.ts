@@ -8,11 +8,13 @@ export {
   type ActiveSessionWorkspaceSelection,
 } from "@/features/agent/application/session/activeSession";
 export { type AgentSessionLifecycle } from "@/features/agent/application/session/sessionSelectionModel";
-export { useReconcilePersistedAgentSessions } from "@/features/agent/application/session/sessionList";
+export {
+  useHiddenSessions,
+  useReconcilePersistedAgentSessions,
+  useSetSessionHidden,
+} from "@/features/agent/application/session/sessionList";
 export {
   isSessionHidden,
-  useHiddenSessions,
-  useSetSessionHidden,
   type HiddenSessions,
   type SessionListEntry,
 } from "@/features/agent/application/session/sessionListVisibility";
