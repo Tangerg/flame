@@ -362,14 +362,14 @@ export function ApprovalForm({
       <Callout kind="important">
         <RecordBody>{request.message}</RecordBody>
       </Callout>
-      <Facts
-        values={[
-          [t("approval.request"), approval.id],
-          [t("approval.operation"), approval.operationId],
-          [t("approval.app"), native?.app],
-          [t("approval.risk"), native?.riskLevel],
-        ]}
-      />
+      {native && (
+        <Facts
+          values={[
+            [t("approval.app"), native.app],
+            [t("approval.risk"), native.riskLevel],
+          ]}
+        />
+      )}
       {native?.subtitle && <Callout kind="warning">{native.subtitle}</Callout>}
       {error && (
         <div role="alert">
@@ -467,11 +467,19 @@ export function ApprovalForm({
         </Disclosure.Heading>
         <Disclosure.Content>
           <Disclosure.Body>
-            <Source
-              value={approval.requestJSON}
-              label={t("approval.original")}
-              t={t}
-            />
+            <RecordGroup>
+              <Facts
+                values={[
+                  [t("approval.request"), approval.id],
+                  [t("approval.operation"), approval.operationId],
+                ]}
+              />
+              <Source
+                value={approval.requestJSON}
+                label={t("approval.original")}
+                t={t}
+              />
+            </RecordGroup>
           </Disclosure.Body>
         </Disclosure.Content>
       </Disclosure>

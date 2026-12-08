@@ -59,8 +59,9 @@ export function ConsoleHistory({
         return (
           <RecordGroup key={entry.id}>
             <Metadata>
-              {commandLabel(entry.method, t)} ·{" "}
-              {dateTime.format(new Date(entry.admittedAt))}
+              <time dateTime={entry.admittedAt}>
+                {dateTime.format(new Date(entry.admittedAt))}
+              </time>
             </Metadata>
             <Disclosure
               open={result !== undefined}
@@ -72,7 +73,7 @@ export function ConsoleHistory({
             >
               <Disclosure.Heading>
                 <Disclosure.Trigger>
-                  {entry.id}
+                  {commandLabel(entry.method, t)}
                   <Disclosure.Indicator />
                 </Disclosure.Trigger>
                 <>

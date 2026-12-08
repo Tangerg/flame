@@ -50,8 +50,9 @@ configuration and raw child stderr are not shown in the console or logged by the
 transport. Authored prerequisite failures are actionable; child-process diagnostics
 retain only bounded permission, sandbox and other failure categories.
 
-1. Open the **Computer use** workspace page. Check the displayed Runtime hostname,
-   operating system and architecture.
+1. Open **Computer use** from the workspace resources. Check the target
+   computer and its current authorization. **Technical details** shows the host
+   platform and recorded evidence budget.
 2. Keep the operator console outside the controlled desktop, account and browser
    surface. Use a separate operator device or an isolated target desktop.
 3. Open a time-limited control lease. Only a captured human invocation can open,
@@ -68,10 +69,16 @@ retain only bounded permission, sandbox and other failure categories.
    workspace page only stops that page's observations; it does not close an
    independently authorized lease.
 
-The human console also supports reviewed JavaScript execution, explicit worker
-reset, paginated original history, raw input/outcome inspection, image/audio
-presentation and recovery of original uncertain Runtime commands. Stop and close
-remain available while an unrelated action is running or awaiting a reply.
+The console shows the current operation and lease expiry beside the target
+computer, with any permission request directly below. Stop and close remain
+available while an unrelated action is running or awaiting a reply. New work
+may be refused close to the evidence limit. The console surfaces this limit
+alongside new work and retains recent outcomes for inspection.
+
+Use the operation history to review earlier results, including unconfirmed
+outcomes. Open a result to see its original input, receipts or captured media.
+The console also supports reviewed JavaScript execution, explicit worker reset
+and recovery of uncertain Runtime commands.
 
 Manual JSON validation identifies and focuses the arguments field. Returning from
 review preserves the draft, native caret and selection; waiting or unconfirmed

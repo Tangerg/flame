@@ -18,13 +18,10 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { admitToolResult, projectToolOutput } from "./tool-result";
 import { evidenceBytes, receiptUsageSQL } from "./receiptEvidence";
 import { refusal } from "./refusal";
-
-export interface ReceiptLimits {
-  readonly maxRecords: number;
-  readonly maxBytes: number;
-  readonly maxResultBytes: number;
-  readonly maxInputBytes: number;
-}
+import {
+  remainingReceiptBudget,
+  type ReceiptLimits,
+} from "../contracts/limits";
 
 export interface OriginalCommand {
   readonly id: string;
@@ -254,7 +251,7 @@ export class Receipts {
     // large media results, without materializing another payload in the UI path.
     return this.#db
       .prepare(`SELECT ${receiptUsageSQL} FROM commands`)
-      .get(this.#limits.maxResultBytes)!;
+      .get(BigInt(this.#limits.maxResultBytes))!;
   }
 
   capacity() {
@@ -287,20 +284,12 @@ export class Receipts {
         return { fresh: false, record: previous };
       }
       const usage = this.#usage();
-      const reserve = admission === "ordinary";
-      const maxRecords = this.#limits.maxRecords - (reserve ? 1 : 0);
-      const maxBytes =
-        this.#limits.maxBytes -
-        (reserve
-          ? this.#limits.maxInputBytes + this.#limits.maxResultBytes
-          : 0);
-      const added = bytes + this.#limits.maxResultBytes;
-      // Every admitted result has space before dispatch. Ordinary work also
-      // leaves a complete command slot for an application-authorized revocation.
-      if (
-        BigInt(usage.count as bigint) >= BigInt(maxRecords) ||
-        BigInt(usage.bytes as bigint) + BigInt(added) > BigInt(maxBytes)
-      )
+      const remaining = remainingReceiptBudget(
+        this.#limits,
+        { records: usage.count as bigint, bytes: usage.bytes as bigint },
+        admission,
+      );
+      if (remaining.records <= 0n || BigInt(bytes) > remaining.inputBytes)
         throw refusal(
           "receipt_capacity",
           "computer receipt capacity exceeded; retained evidence was not removed",

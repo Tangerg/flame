@@ -14,7 +14,12 @@ import { es } from "./locales/es";
 import { fr } from "./locales/fr";
 import { de } from "./locales/de";
 import { ConsoleControls, ConsoleFeedback } from "./controls";
-import { HostDetails, LeaseForm, SessionDetails } from "./host";
+import {
+  LeaseForm,
+  ReceiptNotice,
+  TaskOverview,
+  TechnicalDetails,
+} from "./host";
 import { ManualExecution } from "./execute";
 import { ConsoleHistory } from "./history";
 
@@ -75,28 +80,12 @@ function Console({ context, locale }: PluginComponentProps) {
         />
       }
     >
-      <ConsoleFeedback state={state} t={t} />
       {state.snapshot && (
-        <HostDetails snapshot={state.snapshot} locale={locale} t={t} />
-      )}
-      {session && (
-        <SessionDetails
-          session={session}
+        <TaskOverview
+          snapshot={state.snapshot}
           active={active}
           dateTime={dateTime}
-          t={t}
-        />
-      )}
-      {!active && state.snapshot?.configured && (
-        <LeaseForm
-          value={lease}
-          invalid={leaseError}
-          disabled={!currentRead || state.busy(METHODS.open)}
-          onChange={(value) => {
-            setLease(value);
-            setLeaseError(false);
-          }}
-          onOpen={open}
+          locale={locale}
           t={t}
         />
       )}
@@ -115,6 +104,23 @@ function Console({ context, locale }: PluginComponentProps) {
           />
         </PanelSection>
       )}
+      <ConsoleFeedback state={state} t={t} />
+      {state.snapshot && currentRead && (
+        <ReceiptNotice value={state.snapshot.receipts} t={t} />
+      )}
+      {!active && state.snapshot?.configured && (
+        <LeaseForm
+          value={lease}
+          invalid={leaseError}
+          disabled={!currentRead || state.busy(METHODS.open)}
+          onChange={(value) => {
+            setLease(value);
+            setLeaseError(false);
+          }}
+          onOpen={open}
+          t={t}
+        />
+      )}
       {active && (
         <ManualExecution
           surface={state.surface}
@@ -127,6 +133,15 @@ function Console({ context, locale }: PluginComponentProps) {
         />
       )}
       <ConsoleHistory state={state} dateTime={dateTime} t={t} />
+      {state.snapshot && (
+        <TechnicalDetails
+          snapshot={state.snapshot}
+          active={active}
+          dateTime={dateTime}
+          locale={locale}
+          t={t}
+        />
+      )}
     </Panel>
   );
 }

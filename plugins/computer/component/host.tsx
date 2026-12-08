@@ -1,20 +1,21 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type Translate } from "@flame/component-sdk";
 import { projectNumber } from "@frame/sdk/json";
 import {
   Button,
   Callout,
+  Disclosure,
   Facts,
   FormActions,
   FormField,
   FormRow,
   Metadata,
   PanelSection,
+  RecordGroup,
   Input,
-  Chip,
 } from "@flame/ui";
 import type { Snapshot } from "./types";
-import { LIMITS } from "../contracts/limits";
+import { LIMITS, remainingReceiptBudget } from "../contracts/limits";
 
 const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
 
@@ -64,98 +65,185 @@ function ReceiptCapacity({
   );
 }
 
-export function HostDetails({
-  snapshot,
+function LeaseExpiry({
+  value,
   locale,
-  t,
+  dateTime,
 }: {
-  snapshot: Snapshot;
+  value: string;
   locale: string;
-  t: Translate;
+  dateTime: Intl.DateTimeFormat;
 }) {
+  const [now, setNow] = useState(Date.now);
+  const relative = useMemo(
+    () => new Intl.RelativeTimeFormat(locale, { style: "short" }),
+    [locale],
+  );
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const end = new Date(value);
+  const seconds = Math.ceil((end.getTime() - now) / 1000);
+
   return (
     <>
-      <PanelSection title={t("host.title")}>
-        <Facts
-          values={[
-            [t("host.name"), snapshot.host.hostname],
-            [
-              t("host.platform"),
-              `${snapshot.host.platform} / ${snapshot.host.arch}`,
-            ],
-            [
-              t("host.configuration"),
-              t(snapshot.configured ? "host.configured" : "host.missing"),
-            ],
-          ]}
-        />
-        <Metadata>{t("host.scope")}</Metadata>
-        {!snapshot.configured && (
-          <Callout kind="warning">{t("host.setup")}</Callout>
-        )}
-      </PanelSection>
-      <ReceiptCapacity value={snapshot.receipts} locale={locale} t={t} />
+      <time dateTime={value}>{dateTime.format(end)}</time>
+      {seconds > 0 && (
+        <>
+          {" · "}
+          {seconds < 60
+            ? relative.format(seconds, "second")
+            : relative.format(Math.ceil(seconds / 60), "minute")}
+        </>
+      )}
     </>
   );
 }
 
-export function SessionDetails({
-  session,
+export function TaskOverview({
+  snapshot,
   active,
   dateTime,
+  locale,
   t,
 }: {
-  session: NonNullable<Snapshot["session"]>;
+  snapshot: Snapshot;
   active: boolean;
   dateTime: Intl.DateTimeFormat;
+  locale: string;
   t: Translate;
 }) {
+  const session = snapshot.session;
+  let status = t(`session.${session?.state ?? "inactive"}`);
+  if (session?.reason) status = t(`reason.${session.reason}`);
+  else if (session?.approval) status = t("session.approval");
+
   return (
-    <PanelSection
-      title={t("session.title")}
-      actions={
-        <Chip
-          color={
-            session.state === "faulted"
-              ? "danger"
-              : session.state === "ready"
-                ? "success"
-                : "default"
-          }
-        >
-          {t(`session.${session.state}`)}
-        </Chip>
-      }
-    >
+    <PanelSection title={t("session.title")}>
       <Facts
         values={[
-          [t("session.id"), session.id],
-          [t("session.worker"), session.workerId],
-          [t("session.opened"), dateTime.format(new Date(session.openedAt))],
-          [t("session.expires"), dateTime.format(new Date(session.expiresAt))],
-          [t("session.surface"), session.surfaceDigest],
+          [t("host.name"), snapshot.host.hostname],
+          [t("session.status"), status],
           [
-            t("session.reason"),
-            session.reason ? t(`reason.${session.reason}`) : undefined,
+            t("operation.current"),
+            session?.operation && t(`operation.${session.operation.tool}`),
+          ],
+          [
+            t("session.expires"),
+            active && session ? (
+              <LeaseExpiry
+                value={session.expiresAt}
+                locale={locale}
+                dateTime={dateTime}
+              />
+            ) : undefined,
           ],
         ]}
       />
-      {session.operation && (
-        <Callout kind="note">
-          <Facts
-            values={[
-              [t("operation.id"), session.operation.id],
-              [t("execute.tool"), session.operation.tool],
-              [
-                t("operation.started"),
-                dateTime.format(new Date(session.operation.startedAt)),
-              ],
-            ]}
-          />
-        </Callout>
+      {!snapshot.configured && (
+        <Callout kind="warning">{t("host.setup")}</Callout>
       )}
-      {active && <Metadata>{t("close.help")}</Metadata>}
     </PanelSection>
+  );
+}
+
+export function ReceiptNotice({
+  value,
+  t,
+}: {
+  value: Snapshot["receipts"];
+  t: Translate;
+}) {
+  const remaining = remainingReceiptBudget(
+    {
+      ...LIMITS,
+      maxRecords: projectNumber(value.maxRecords),
+      maxBytes: projectNumber(value.maxBytes),
+    },
+    {
+      records: BigInt(projectNumber(value.records)),
+      bytes: BigInt(projectNumber(value.bytes)),
+    },
+  );
+  const full = remaining.records <= 0n || remaining.inputBytes <= 0n;
+  if (
+    !full &&
+    remaining.records > 1n &&
+    remaining.inputBytes >= BigInt(LIMITS.maxInputBytes)
+  )
+    return null;
+
+  return (
+    <Callout kind="warning">
+      {t(full ? "receipts.full" : "receipts.limited")}
+    </Callout>
+  );
+}
+
+export function TechnicalDetails({
+  snapshot,
+  active,
+  dateTime,
+  locale,
+  t,
+}: {
+  snapshot: Snapshot;
+  active: boolean;
+  dateTime: Intl.DateTimeFormat;
+  locale: string;
+  t: Translate;
+}) {
+  const session = snapshot.session;
+  const operation = session?.operation;
+  return (
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("details.title")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
+          <RecordGroup>
+            <Facts
+              values={[
+                [
+                  t("host.platform"),
+                  `${snapshot.host.platform} / ${snapshot.host.arch}`,
+                ],
+                [
+                  t("host.configuration"),
+                  t(snapshot.configured ? "host.configured" : "host.missing"),
+                ],
+                [t("session.id"), session?.id],
+                [t("session.worker"), session?.workerId],
+                [t("session.surface"), session?.surfaceDigest],
+                [
+                  t("session.opened"),
+                  session && dateTime.format(new Date(session.openedAt)),
+                ],
+                [
+                  t("session.expires"),
+                  !active && session
+                    ? dateTime.format(new Date(session.expiresAt))
+                    : undefined,
+                ],
+                [t("operation.id"), operation?.id],
+                [
+                  t("operation.started"),
+                  operation && dateTime.format(new Date(operation.startedAt)),
+                ],
+              ]}
+            />
+            <Metadata>{t("host.scope")}</Metadata>
+            {active && <Metadata>{t("close.help")}</Metadata>}
+            <ReceiptCapacity value={snapshot.receipts} locale={locale} t={t} />
+          </RecordGroup>
+        </Disclosure.Body>
+      </Disclosure.Content>
+    </Disclosure>
   );
 }
 

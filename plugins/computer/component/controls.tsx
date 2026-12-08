@@ -4,6 +4,7 @@ import { type Translate } from "@flame/component-sdk";
 import {
   Button,
   Callout,
+  Disclosure,
   Metadata,
   PanelSection,
   RecordBody,
@@ -25,6 +26,10 @@ export function commandLabel(method: string, t: Translate) {
       return t("approval.actions");
     case METHODS.execute:
       return t("execute.action");
+    case "js":
+      return t("operation.js");
+    case "reset":
+      return t("operation.js_reset");
     default:
       return method;
   }
@@ -141,7 +146,6 @@ export function ConsoleFeedback({
           {state.commands.map((command) => (
             <RecordGroup key={command.id} aria-label={t("command.original")}>
               <Metadata>{commandLabel(command.method, t)}</Metadata>
-              <RecordBody>{command.id}</RecordBody>
               <p role={command.state === "recoverable" ? "alert" : "status"}>
                 {t(
                   command.state === "recoverable"
@@ -158,6 +162,19 @@ export function ConsoleFeedback({
                   {t("command.recover")}
                 </Button>
               )}
+              <Disclosure>
+                <Disclosure.Heading>
+                  <Disclosure.Trigger>
+                    {t("history.identity")}
+                    <Disclosure.Indicator />
+                  </Disclosure.Trigger>
+                </Disclosure.Heading>
+                <Disclosure.Content>
+                  <Disclosure.Body>
+                    <RecordBody>{command.id}</RecordBody>
+                  </Disclosure.Body>
+                </Disclosure.Content>
+              </Disclosure>
             </RecordGroup>
           ))}
         </PanelSection>
