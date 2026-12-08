@@ -1,6 +1,7 @@
 import { isErrorType } from "@flame/runtime-client";
 import { GenerationRetiredError } from "@/lib/asyncOwnership";
 import { RetirableTaskCohort } from "@/lib/taskQueue";
+import { type RunCancellationAccess } from "@/features/agent/application/session/sessionAccess";
 interface RunCancellationTarget {
   terminal: boolean;
   viewEpoch: bigint;
@@ -13,13 +14,12 @@ interface RunCancellationControllerOptions<Response> {
   execute: (runId: string) => Promise<Response>;
   commitIfCurrent: (response: Response, target: RunCancellationTarget) => boolean;
   revalidateTerminal: (runId: string) => Promise<boolean>;
-  onSettled: () => void;
+  onSettled: () => Promise<void>;
   onFailure: (runId: string, error: unknown) => void;
   onSynchronizationFailed: (error: unknown) => void;
 }
 
-interface RunCancellationController {
-  cancel(runId: string): void;
+interface RunCancellationController extends RunCancellationAccess {
   retire(): void;
 }
 
@@ -34,15 +34,23 @@ export function createRunCancellationController<Response>({
   onSynchronizationFailed,
 }: RunCancellationControllerOptions<Response>): RunCancellationController {
   const pending = new Set<string>();
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((listener) => listener());
   const retiredError = new GenerationRetiredError("run_cancellation_generation");
   const cohort = new RetirableTaskCohort(retiredError);
 
   return {
+    isPending: (runId) => pending.has(runId),
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
     cancel(runId) {
-      if (cohort.retired) return;
+      if (cohort.retired) return false;
       const target = readTarget(runId);
-      if (!target || target.terminal || pending.has(runId)) return;
+      if (!target || target.terminal || pending.has(runId)) return false;
       pending.add(runId);
+      notify();
       markInteracted();
 
       let command: Promise<Response>;
@@ -55,7 +63,7 @@ export function createRunCancellationController<Response>({
         .settle(command)
         .then((response) => {
           commitIfCurrent(response, target);
-          onSettled();
+          return onSettled();
         })
         .catch(async (error: unknown) => {
           if (error === retiredError) return;
@@ -67,15 +75,19 @@ export function createRunCancellationController<Response>({
             onSynchronizationFailed(revalidationError);
           }
           if (isErrorType(error, "run_finished") && superseded) {
-            onSettled();
-            return;
+            return onSettled();
           }
           onFailure(runId, error);
         })
-        .finally(() => pending.delete(runId));
+        .finally(() => {
+          if (pending.delete(runId)) notify();
+        });
+      return true;
     },
     retire() {
       cohort.retire();
+      pending.clear();
+      notify();
     },
   };
 }

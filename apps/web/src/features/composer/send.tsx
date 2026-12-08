@@ -4,7 +4,11 @@ import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDeliv
 import { iconGlyph } from "@/ui/icons/index";
 import { Button, IconButton } from "@flame/ui";
 import { Icon } from "@/ui/index";
-import { useIsCurrentRootRunning, useStopCurrentRootRun } from "@/features/agent/public/run";
+import {
+  useCurrentRootMaterial,
+  useRunCancellationPending,
+  useStopCurrentRootRun,
+} from "@/features/agent/public/run";
 import { useT } from "@/lib/i18n/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
 import { definePlugin } from "@/extensions/definePlugin";
@@ -25,7 +29,8 @@ function SendButton() {
   const submit = useSubmitComposer();
   const deliveryPending = composerAccess.useInputDeliveryPending();
   const stop = useStopCurrentRootRun();
-  const running = useIsCurrentRootRunning();
+  const root = useCurrentRootMaterial();
+  const stopping = useRunCancellationPending(root.runId);
   const runtimeAvailable = useRuntimeCommandsAvailable();
   const agentCanSend = useCanSendToAgent();
   const activeSessionId = useActiveSessionId();
@@ -33,15 +38,20 @@ function SendButton() {
   const canSend =
     runtimeAvailable && agentCanSend && attachmentsReady && !deliveryPending && !warningId;
 
-  const layout = composerActionLayout({ running, hasInput });
+  const layout = composerActionLayout({
+    running: root.running,
+    waiting: root.status === "waiting" || (root.status === "finished" && stopping),
+    hasInput,
+  });
 
   const stopButton = (primary: boolean) => (
     <IconButton
       icon={iconGlyph("stop")}
       iconSize={16}
       focusableWhenDisabled
-      disabled={!stop || !runtimeAvailable}
-      aria-label={t("composer.action.stop")}
+      disabled={!stop || !runtimeAvailable || stopping}
+      aria-busy={stopping}
+      aria-label={t(stopping ? "composer.action.stopping" : "composer.action.stop")}
       tooltipSide="inline-end"
       onClick={() => {
         const restoreFocus = captureComposerFocus(composerAccess);

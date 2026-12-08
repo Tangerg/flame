@@ -7,7 +7,7 @@ import {
   type AgentSessionViewEntry,
   type AgentHistoryAnchor,
   type AgentViewRefreshToken,
-  type CancelRunAction,
+  type RunCancellationAccess,
   type ResumeRunAction,
   type RetryOpeningAction,
   type SendAgentInputAction,
@@ -97,7 +97,7 @@ interface AgentStore {
   setSend: (sessionId: string, action: SendAgentInputAction | null) => void;
   setResume: (sessionId: string, action: ResumeRunAction | null) => void;
   setSynchronize: (sessionId: string, action: SynchronizeSessionAction | null) => void;
-  setCancelRun: (sessionId: string, action: CancelRunAction | null) => void;
+  setRunCancellation: (sessionId: string, cancellation: RunCancellationAccess | null) => void;
   setRetryOpening: (sessionId: string, action: RetryOpeningAction | null) => void;
   projectOpeningAccepted: (sessionId: string, idempotencyKey: string) => void;
   dismissProblem: (target: DisplayedSessionProblem) => void;
@@ -121,7 +121,7 @@ const emptyEntry = (viewEpoch: bigint): SessionEntry => ({
   send: null,
   resume: null,
   synchronize: null,
-  cancelRun: null,
+  cancellation: null,
   openingCommands: [],
   retryOpening: null,
 });
@@ -414,8 +414,8 @@ export function createAgentStore(sessionStore: AgentSessionStore) {
       }),
     setSynchronize: (sessionId, action) =>
       set((state) => patchSessionState(state, sessionId, { synchronize: action })),
-    setCancelRun: (sessionId, action) =>
-      set((state) => patchSessionState(state, sessionId, { cancelRun: action })),
+    setRunCancellation: (sessionId, cancellation) =>
+      set((state) => patchSessionState(state, sessionId, { cancellation })),
     dismissProblem: (target) =>
       set((state) => {
         const { sessionId } = target;

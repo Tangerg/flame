@@ -59,7 +59,11 @@ export type SynchronizeSessionAction = (
   ownership: SessionProjectionSynchronizationOwnership,
 ) => Promise<boolean>;
 
-export type CancelRunAction = (runId: string) => void;
+export interface RunCancellationAccess {
+  cancel(runId: string): boolean;
+  isPending(runId: string): boolean;
+  subscribe(listener: () => void): () => void;
+}
 
 export type SendAgentInputAction = (
   input: InputBlock[],
@@ -86,7 +90,7 @@ export interface AgentSessionViewEntry {
   send: SendAgentInputAction | null;
   resume: ResumeRunAction | null;
   synchronize: SynchronizeSessionAction | null;
-  cancelRun: CancelRunAction | null;
+  cancellation: RunCancellationAccess | null;
   openingCommands: readonly AgentOpeningCommand[];
   retryOpening: RetryOpeningAction | null;
 }
@@ -111,6 +115,7 @@ export interface AgentSessionViewPort {
   subscribeRootRunSettlements(onSettled: (settlement: RootRunSettlement) => void): () => void;
   useCurrentRootRun(): AgentRunView | null;
   useActiveRun(runId: string | null): AgentRunView | null;
+  useRunCancellationPending(runId: string | null): boolean;
   usePlan(): AgentSessionView["plan"];
   useCurrentRootRunning(): boolean;
   subscribeAnySessionRunning(onChange: (running: boolean) => void): () => void;

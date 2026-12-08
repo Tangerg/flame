@@ -7,6 +7,7 @@ import {
   isAgentRunFailure,
   runFailureProblem,
   useCurrentRootMaterial,
+  useRunCancellationPending,
 } from "@/features/agent/public/run";
 import {
   agentRunPresentationState,
@@ -34,7 +35,7 @@ const statusKeys = {
   running: "session.status.running",
   waiting: "session.status.waiting",
   error: "agent.runOutcome.failed",
-  canceled: "agent.runOutcome.canceled",
+  canceled: "session.status.stopped",
   unconfirmed: "agent.runOutcome.ended",
   finished: "agent.runOutcome.ended",
 } as const satisfies Record<AgentRunPresentationState, string>;
@@ -43,16 +44,17 @@ export function RunStatus({ sessionId }: { sessionId: string }) {
   const t = useT();
   const [, setReveal] = useTranscriptReveal();
   const { runId, running, status, startedAt, maxModelCalls, outcome } = useCurrentRootMaterial();
-  const elapsed = useElapsedMillis(running ? startedAt : null);
-  if (!runId || status === "idle" || status === "waiting") return null;
-  if (status === "finished" && !hasRunOutcomeDetails(outcome)) return null;
+  const stopping = useRunCancellationPending(runId);
+  const elapsed = useElapsedMillis(running && !stopping ? startedAt : null);
+  if (!runId || status === "idle" || (status === "waiting" && !stopping)) return null;
+  if (status === "finished" && !stopping && !hasRunOutcomeDetails(outcome)) return null;
 
   const state = agentRunPresentationState({ status, outcome });
   const failure = isAgentRunFailure(outcome)
     ? describeSessionProblem(t, runFailureProblem(outcome)).headline
     : null;
   const tooltip = [
-    running && startedAt !== null ? durationText(t, startedAt, startedAt + elapsed) : null,
+    running && !stopping && startedAt !== null ? durationText(t, startedAt, startedAt + elapsed) : null,
     maxModelCalls !== null ? t("agent.run.modelCallLimit", { limit: maxModelCalls }) : null,
     failure,
   ]
@@ -60,13 +62,13 @@ export function RunStatus({ sessionId }: { sessionId: string }) {
     .join(" · ");
   const content = (
     <>
-      <StatusDot tone={running ? "running" : failure ? "err" : "idle"} />
-      {t(statusKeys[state])}
+      <StatusDot tone={running && !stopping ? "running" : failure ? "err" : "idle"} />
+      {t(stopping ? "composer.action.stopping" : statusKeys[state])}
     </>
   );
   return (
     <Tooltip label={tooltip} side="bottom">
-      {status === "finished" ? (
+      {status === "finished" && !stopping ? (
         <Button
           size="sm"
           styles={styles.label}

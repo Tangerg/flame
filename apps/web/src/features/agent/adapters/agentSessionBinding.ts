@@ -282,12 +282,12 @@ export function bindAgentSession(
           response,
         ),
       revalidateTerminal: (runId) => revalidateRunTermination(agentAccess, sessionId, runId),
-      onSettled: () => {
+      onSettled: async () => {
         observation?.abort();
-        projectionSynchronization.request();
         void queryClient.invalidateQueries({
           queryKey: agentAccess.usage.queryKey(sessionId),
         });
+        await projectionSynchronization.request();
       },
       onSynchronizationFailed: reportSynchronizationFailure,
       onFailure: (runId, error) => {
@@ -299,14 +299,10 @@ export function bindAgentSession(
   };
   let runCancellation = createCancellationGeneration();
 
-  const cancelRun = (runId: string): void => runCancellation.cancel(runId);
-
   const stop = (): boolean => {
     const view = store().sessions[sessionId]?.view;
     const root = view ? selectCurrentRootRun(view) : null;
-    if (root?.status !== "running") return false;
-    cancelRun(root.id);
-    return true;
+    return root !== null && root.status !== "finished" && runCancellation.cancel(root.id);
   };
 
   store().setSend(sessionId, send);
@@ -339,11 +335,12 @@ export function bindAgentSession(
         return Promise.resolve(false);
       }
       runCancellation = createCancellationGeneration();
+      store().setRunCancellation(sessionId, runCancellation);
       return projectionSynchronization.replace();
     }
     return projectionSynchronization.request();
   });
-  store().setCancelRun(sessionId, cancelRun);
+  store().setRunCancellation(sessionId, runCancellation);
   void projectionSynchronization.request();
 
   return () => {
@@ -358,6 +355,6 @@ export function bindAgentSession(
     store().setResume(sessionId, null);
     store().setRetryOpening(sessionId, null);
     store().setSynchronize(sessionId, null);
-    store().setCancelRun(sessionId, null);
+    store().setRunCancellation(sessionId, null);
   };
 }

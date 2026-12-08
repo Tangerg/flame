@@ -789,6 +789,10 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   Label length never controls a JavaScript layout mode.
 - While a run is going, the primary action reads **Steer**: it joins that run,
   and Stop stays a separate control.
+- Stop remains available while a turn awaits input. The action names the turn
+  and its subagents. A subagent's own cancellation names the selected subtree.
+  The pending status follows the captured cancellation until the Runtime
+  result and session refresh settle. Dock close actions name the view.
 - Composer suggestions accept an option with Enter and dismiss with Escape.
   Every file option shows its name and the shortest distinct parent location
   among the results, with an explicit label for the workspace root. The complete

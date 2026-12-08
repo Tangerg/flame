@@ -690,14 +690,14 @@ export async function installVisualAgentFixture(
   });
   const cancelPresentation = new URLSearchParams(location.search).get("subagent-cancel");
   let cancelInvocations = 0;
-  store.setCancelRun(VISUAL_SESSION_ID, (runId) => {
+  const cancelVisualRun = (runId: string) => {
     document.documentElement.dataset.visualCanceledRun = runId;
     document.documentElement.dataset.visualCancelCalls = String(++cancelInvocations);
     if (cancelPresentation === "unavailable") {
       installVisualRuntimeServiceStatusPort(visual, "unavailable");
-      return;
+      return true;
     }
-    if (cancelPresentation !== "settled") return;
+    if (cancelPresentation !== "settled") return true;
     const captured = snapshot.runs.find((run) => run.id === runId);
     if (!captured || captured.status === "finished")
       throw new Error("The subagent fixture requires an unfinished captured run");
@@ -723,6 +723,12 @@ export async function installVisualAgentFixture(
       projectAgentSessionSnapshot(projectRuntimeAgentSnapshot(snapshot)),
       "Failed to publish the captured subagent outcome",
     );
+    return true;
+  };
+  store.setRunCancellation(VISUAL_SESSION_ID, {
+    cancel: cancelVisualRun,
+    isPending: () => false,
+    subscribe: () => () => {},
   });
 
   return {

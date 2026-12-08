@@ -45,6 +45,10 @@ export function useStopCurrentRootRun(): (() => boolean) | null {
   return useAgentDependencies().view.useAction("stop");
 }
 
+export function useRunCancellationPending(runId: string | null): boolean {
+  return useAgentDependencies().view.useRunCancellationPending(runId);
+}
+
 export function useCurrentRootMaterial(): CurrentRootMaterial {
   const agentAccess = useAgentDependencies();
 

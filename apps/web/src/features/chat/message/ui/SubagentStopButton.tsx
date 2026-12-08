@@ -4,6 +4,7 @@ import { useT } from "@/lib/i18n/index";
 
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { type AgentRunView } from "@/features/agent/public/sessionView";
+import { useRunCancellationPending } from "@/features/agent/public/run";
 import { iconGlyph } from "@/ui/icons/index";
 export function isSubagentStopButton(element: Element): boolean {
   return element.matches("[data-subagent-stop]");
@@ -14,7 +15,7 @@ export function SubagentStopButton({
   runLabel,
   descriptionId,
 }: {
-  run: Pick<AgentRunView, "id" | "sessionId">;
+  run: Pick<AgentRunView, "id" | "sessionId" | "rootRunId">;
   runLabel: string;
   descriptionId?: string;
 }) {
@@ -22,6 +23,8 @@ export function SubagentStopButton({
 
   const t = useT();
   const available = useRuntimeCommandsAvailable();
+  const canceling = useRunCancellationPending(run.id);
+  const stoppingTurn = useRunCancellationPending(run.rootRunId);
   return (
     <IconButton
       data-subagent-stop=""
@@ -30,8 +33,15 @@ export function SubagentStopButton({
       variant="soft"
       round
       focusableWhenDisabled
-      disabled={!available}
-      aria-label={t("agent.runTree.action.cancelNamed", { title: runLabel })}
+      disabled={!available || canceling || stoppingTurn}
+      aria-busy={canceling || stoppingTurn}
+      aria-label={
+        stoppingTurn
+          ? t("composer.action.stopping")
+          : t(canceling ? "agent.runTree.action.cancelingNamed" : "agent.runTree.action.cancelNamed", {
+              title: runLabel,
+            })
+      }
       aria-describedby={descriptionId}
       onClick={() => agentAccess.cancelSessionRun({ sessionId: run.sessionId, runId: run.id })}
     />

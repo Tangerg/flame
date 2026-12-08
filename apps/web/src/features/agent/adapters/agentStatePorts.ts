@@ -11,6 +11,10 @@ import { createAgentViewSelectors } from "@/features/agent/adapters/agentViewSel
 import { type AgentStoreOwner } from "@/features/agent/adapters/agentStore";
 import { ASYNC_OWNERSHIP_RETIRED, settleBeforeAbort } from "@/lib/asyncOwnership";
 import { createPublicationSlot } from "@/lib/publicationSlot";
+import { useSyncExternalStore } from "react";
+
+const noCancellationSubscription = () => () => {};
+
 export function createAgentState(
   navigation: Navigator,
   sessionStore: AgentSessionStore,
@@ -183,6 +187,14 @@ export function createAgentState(
       const sessionId = navigation.use((location) => location.session);
       return useAgentStore((state) =>
         runId ? state.sessions[sessionId]?.view.runsById.get(runId) ?? null : null,
+      );
+    },
+    useRunCancellationPending: (runId) => {
+      const sessionId = navigation.use((location) => location.session);
+      const cancellation = useAgentStore((state) => state.sessions[sessionId]?.cancellation);
+      return useSyncExternalStore(
+        cancellation?.subscribe ?? noCancellationSubscription,
+        () => runId !== null && cancellation?.isPending(runId) === true,
       );
     },
     usePlan,
