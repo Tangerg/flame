@@ -96,7 +96,7 @@ export const en: Record<string, string> = {
   "review.line.before": "Before, line {{line}}",
   "review.line.after": "After, line {{line}}",
   "review.invalidLines": "Enter a line or range shown in this diff, such as 12–15.",
-  "review.cancel": "Cancel",
+  "review.discard": "Discard comment",
   "review.add": "Add comment",
   "review.addFile": "Comment on this file",
   "review.remove": "Remove comment on {{file}}",

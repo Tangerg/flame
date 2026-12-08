@@ -46,6 +46,15 @@ type Editor = {
   text: string;
 };
 
+export interface ReviewDraft {
+  editor?: Editor;
+  notes: readonly ReviewNote[];
+}
+
+export function hasReviewInput(editor?: Editor): boolean {
+  return Boolean(editor?.text.trim() || editor?.range.trim());
+}
+
 function rangeLabel(t: Translate, { side, start, end }: DiffLineRange) {
   return t(`review.line.${side}`, {
     line: start === end ? start : `${start}–${end}`,
@@ -62,21 +71,21 @@ export function DiffReview({
   t,
   workspace,
   source,
-  notes,
-  onNotes,
-  onRemoveLast,
+  draft,
+  onDraft,
+  onRetire,
 }: {
   ref: Ref<(lines: DiffLineRange) => void>;
   context: ComponentContext;
   t: Translate;
   workspace: WorkspaceRef;
   source?: ReviewSource;
-  notes: readonly ReviewNote[];
-  onNotes(notes: readonly ReviewNote[]): void;
-  onRemoveLast(): void;
+  draft: ReviewDraft;
+  onDraft(draft: ReviewDraft): void;
+  onRetire(): void;
 }) {
+  const { editor, notes } = draft;
   const [open, setOpen] = useState(false);
-  const [editor, setEditor] = useState<Editor>();
   const [invalidRange, setInvalidRange] = useState(false);
   const [pending, setPending] = useState(false);
   const [stale, setStale] = useState<ReadonlySet<string>>();
@@ -86,6 +95,7 @@ export function DiffReview({
   const text = useRef<HTMLTextAreaElement>(null);
   const lineInput = useRef<HTMLInputElement>(null);
   const addFile = useRef<HTMLButtonElement>(null);
+  const attach = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const textId = useId();
   const rangeErrorId = useId();
@@ -102,31 +112,46 @@ export function DiffReview({
     [],
   );
   useImperativeHandle(ref, () => (lines) => {
-    if (!source || transfer.current) return;
-    setInvalidRange(false);
-    setEditor((current) =>
-      current?.text.trim() ? current : editorFor(source, lines),
-    );
+    if (!source || operation.current || transfer.current) return;
+    if (!hasReviewInput(editor)) {
+      setInvalidRange(false);
+      edit(editorFor(source, lines));
+    }
     setOpen(true);
   });
+
+  function edit(next?: Editor) {
+    onDraft({ ...draft, editor: next });
+  }
 
   function changeOpen(next: boolean) {
     if (next) {
       if (transfer.current) return;
-      if (!editor && source && notes.length === 0) setEditor(editorFor(source));
+      if (!hasReviewInput(editor) && source && notes.length === 0) {
+        edit(editorFor(source));
+      }
     } else {
       operation.current?.abort();
       setPending(false);
+      setInvalidRange(false);
       setStale(undefined);
       setError(undefined);
+      if (editor && !hasReviewInput(editor)) {
+        edit();
+        if (notes.length === 0 && !source) onRetire();
+      }
     }
     setOpen(next);
   }
 
-  function updateNotes(next: readonly ReviewNote[]) {
+  function updateDraft(next: ReviewDraft) {
     setStale(undefined);
     setError(undefined);
-    onNotes(next);
+    onDraft(next);
+  }
+
+  function focusSavedNotes() {
+    requestAnimationFrame(() => (addFile.current ?? attach.current)?.focus());
   }
 
   function addNote(event: FormEvent<HTMLFormElement>) {
@@ -142,17 +167,18 @@ export function DiffReview({
       lineInput.current?.focus();
       return;
     }
-    updateNotes([
-      ...notes,
-      {
-        id: crypto.randomUUID(),
-        source: editor.source,
-        lines,
-        text: editor.text.trim(),
-      },
-    ]);
-    setEditor(undefined);
-    requestAnimationFrame(() => addFile.current?.focus());
+    updateDraft({
+      notes: [
+        ...notes,
+        {
+          id: crypto.randomUUID(),
+          source: editor.source,
+          lines,
+          text: editor.text.trim(),
+        },
+      ],
+    });
+    focusSavedNotes();
   }
 
   async function toComposer() {
@@ -187,8 +213,7 @@ export function DiffReview({
           if (!context.composer?.addReference(reference)) {
             throw new Error(t("review.draftUnavailable"));
           }
-          updateNotes([]);
-          setEditor(undefined);
+          updateDraft({ notes: [] });
         } catch (cause) {
           setError(failureText(cause, t("review.draftUnavailable")));
           setOpen(true);
@@ -264,12 +289,12 @@ export function DiffReview({
                 required
                 value={editor.text}
                 onChange={(event) =>
-                  setEditor({ ...editor, text: event.target.value })
+                  edit({ ...editor, text: event.target.value })
                 }
               />
               {!editor.lines &&
                 editor.source.rendered.file.hunks.length > 0 && (
-                  <Disclosure>
+                  <Disclosure defaultOpen={Boolean(editor.range.trim())}>
                     <Disclosure.Heading>
                       <Disclosure.Trigger>
                         {t("review.chooseLines")}
@@ -286,7 +311,7 @@ export function DiffReview({
                             onValueChange={(side) => {
                               if (side === null) return;
                               setInvalidRange(false);
-                              setEditor({ ...editor, side });
+                              edit({ ...editor, side });
                             }}
                             items={[
                               { value: "after", label: t("review.after") },
@@ -323,7 +348,7 @@ export function DiffReview({
                             placeholder="12–15"
                             onChange={(event) => {
                               setInvalidRange(false);
-                              setEditor({
+                              edit({
                                 ...editor,
                                 range: event.target.value,
                               });
@@ -353,12 +378,17 @@ export function DiffReview({
                   variant="ghost"
                   type="button"
                   onClick={() => {
-                    setEditor(undefined);
+                    edit();
                     setInvalidRange(false);
-                    if (!notes.length) changeOpen(false);
+                    if (notes.length === 0) {
+                      setOpen(false);
+                      if (!source) onRetire();
+                    } else {
+                      focusSavedNotes();
+                    }
                   }}
                 >
-                  {t("review.cancel")}
+                  {t("review.discard")}
                 </Button>
                 <Button size="sm" variant="primary" type="submit">
                   {t("review.add")}
@@ -373,7 +403,7 @@ export function DiffReview({
                 variant="ghost"
                 disabled={pending}
                 onClick={() => {
-                  setEditor(editorFor(source));
+                  edit(editorFor(source));
                   requestAnimationFrame(() => text.current?.focus());
                 }}
               >
@@ -425,15 +455,17 @@ export function DiffReview({
                       })}
                       disabled={pending}
                       onClick={() => {
-                        updateNotes(
-                          notes.filter((item) => item.id !== note.id),
-                        );
-                        if (notes.length === 1 && !source) {
-                          onRemoveLast();
+                        updateDraft({
+                          ...draft,
+                          notes: notes.filter((item) => item.id !== note.id),
+                        });
+                        if (notes.length === 1 && !source && !editor) {
+                          onRetire();
                         } else {
                           (
                             addFile.current ??
                             text.current ??
+                            attach.current ??
                             trigger.current
                           )?.focus();
                         }
@@ -460,6 +492,7 @@ export function DiffReview({
           ) : null}
           {notes.length > 0 && !editor && (
             <Button
+              ref={attach}
               onClick={() => void toComposer()}
               variant="primary"
               size="sm"

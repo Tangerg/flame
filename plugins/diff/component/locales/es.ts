@@ -104,7 +104,7 @@ export const es: Record<string, string> = {
   "review.line.before": "Antes, línea {{line}}",
   "review.line.after": "Después, línea {{line}}",
   "review.invalidLines": "Introduce una línea o un intervalo visible en las diferencias, como 12–15.",
-  "review.cancel": "Cancelar",
+  "review.discard": "Descartar comentario",
   "review.add": "Añadir comentario",
   "review.addFile": "Comentar este archivo",
   "review.remove": "Quitar comentario de {{file}}",

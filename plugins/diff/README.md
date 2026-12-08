@@ -93,11 +93,13 @@ comparison through its existing read path. The launch status describes the
 handoff while Runtime reports any changes to Git.
 The review action stages feedback for the open Session and directory. Open it
 from the file toolbar or the line gutter. The toolbar also accepts a line range
-from the keyboard. Each saved note captures the accepted comparison, patch and
-location; saved notes survive file and Session navigation during the component
-lifetime. Adding them to the captured Composer draft re-reads each comparison
-and marks positions whose snapshots no longer match. The user can attach the
-original feedback after seeing that result. Composer owns the resulting draft
+from the keyboard. The unfinished comment and saved notes survive file and
+Session navigation during the component lifetime. Each keeps the comparison,
+patch and location it was written against. Dismissing the popover retains the
+unfinished comment. Discard clears it. Adding saved notes to the captured
+Composer draft re-reads each comparison and marks positions whose snapshots no
+longer match. The user can attach the original feedback after seeing that
+result. Composer owns the resulting draft
 reference and its eventual delivery.
 
 The file reader's Viewed checkbox records the exact accepted text patch and

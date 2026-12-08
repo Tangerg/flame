@@ -91,7 +91,7 @@ export const ja: Record<string, string> = {
   "review.line.before": "変更前の {{line}} 行目",
   "review.line.after": "変更後の {{line}} 行目",
   "review.invalidLines": "差分に表示されている行番号か範囲を入力してください。例 12–15",
-  "review.cancel": "キャンセル",
+  "review.discard": "コメントを破棄",
   "review.add": "コメントを追加",
   "review.addFile": "このファイルにコメント",
   "review.remove": "{{file}} のコメントを削除",

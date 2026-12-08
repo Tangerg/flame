@@ -92,7 +92,7 @@ export const ko: Record<string, string> = {
   "review.line.before": "변경 전 {{line}}줄",
   "review.line.after": "변경 후 {{line}}줄",
   "review.invalidLines": "차이에 표시된 줄 번호나 범위를 입력하세요. 예 12–15",
-  "review.cancel": "취소",
+  "review.discard": "의견 버리기",
   "review.add": "의견 추가",
   "review.addFile": "이 파일에 의견 남기기",
   "review.remove": "{{file}}의 의견 제거",

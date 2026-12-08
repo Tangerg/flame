@@ -64,8 +64,8 @@ import {
   type DiffLayout,
   DiffScopeToolbar,
 } from "./diffViews";
-import { DiffReview } from "./DiffReview";
-import { reviewSource, type ReviewNote } from "./reviewFeedback";
+import { DiffReview, hasReviewInput, type ReviewDraft } from "./DiffReview";
+import { reviewSource } from "./reviewFeedback";
 import {
   captureViewedFiles,
   viewedFilesScope,
@@ -96,7 +96,7 @@ interface DiffBookmark {
 
 export const WorkspaceDiff = defineComponent((source) => {
   const bookmarks = new Map<string, DiffBookmark>();
-  const reviews = new Map<string, readonly ReviewNote[]>();
+  const reviews = new Map<string, ReviewDraft>();
   const viewedFiles = captureViewedFiles(source);
   source.signal.addEventListener(
     "abort",
@@ -145,7 +145,7 @@ function DiffPane({
 }: PluginComponentProps & {
   workspace: Workspace;
   bookmarks: Map<string, DiffBookmark>;
-  reviews: Map<string, readonly ReviewNote[]>;
+  reviews: Map<string, ReviewDraft>;
   viewedFiles: ViewedFileStore;
   scope: string;
   sourceSignal: AbortSignal;
@@ -175,7 +175,9 @@ function DiffPane({
   const [layout, setLayout] = useState<DiffLayout>(
     bookmark?.layout ?? "unified",
   );
-  const [notes, setNotes] = useState(() => reviews.get(scope) ?? []);
+  const [reviewDraft, setReviewDraft] = useState<ReviewDraft>(
+    () => reviews.get(scope) ?? { notes: [] },
+  );
   const viewed = useSyncExternalStore(viewedFiles.subscribe, () =>
     viewedFiles.read(scope),
   );
@@ -314,21 +316,25 @@ function DiffPane({
   const canReview = Boolean(context.sessionId && context.composer);
   const review = canReview ? reviewSource(accepted, file) : undefined;
   const reviewAction =
-    canReview && (review || notes.length > 0) ? (
+    canReview && (review || reviewDraft.editor || reviewDraft.notes.length > 0) ? (
       <DiffReview
         ref={reviewLine}
         context={context}
         t={t}
         workspace={workspace.ref}
         source={review}
-        notes={notes}
-        onNotes={(next) => {
-          if (sourceSignal.aborted) return;
-          if (next.length) reviews.set(scope, next);
-          else reviews.delete(scope);
-          setNotes(next);
+        draft={reviewDraft}
+        onDraft={(next) => {
+          if (sourceSignal.aborted || componentSignal.aborted) return;
+          const editor = hasReviewInput(next.editor) ? next.editor : undefined;
+          if (editor || next.notes.length > 0) {
+            reviews.set(scope, { notes: next.notes, editor });
+          } else {
+            reviews.delete(scope);
+          }
+          setReviewDraft(next);
         }}
-        onRemoveLast={() => {
+        onRetire={() => {
           (refreshButton.current ?? heading.current)?.focus();
         }}
       />

@@ -88,7 +88,7 @@ export const zh: Record<string, string> = {
   "review.line.before": "修改前第 {{line}} 行",
   "review.line.after": "修改后第 {{line}} 行",
   "review.invalidLines": "输入差异中显示的行号或范围，例如 12–15。",
-  "review.cancel": "取消",
+  "review.discard": "丢弃批注",
   "review.add": "添加批注",
   "review.addFile": "批注此文件",
   "review.remove": "移除对 {{file}} 的批注",

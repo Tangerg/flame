@@ -101,7 +101,7 @@ export const de: Record<string, string> = {
   "review.line.before": "Vorher, Zeile {{line}}",
   "review.line.after": "Nachher, Zeile {{line}}",
   "review.invalidLines": "Gib eine Zeile oder einen Bereich aus dem Diff ein, etwa 12–15.",
-  "review.cancel": "Abbrechen",
+  "review.discard": "Kommentar verwerfen",
   "review.add": "Kommentar hinzufügen",
   "review.addFile": "Datei kommentieren",
   "review.remove": "Kommentar zu {{file}} entfernen",
