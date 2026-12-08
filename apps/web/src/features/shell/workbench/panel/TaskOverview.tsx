@@ -342,9 +342,25 @@ export function TaskOverview() {
         ) : (
           <Metadata>{outcomeTitle}</Metadata>
         ))}
-      {folder?.path && (
-        <PanelSection title={t("session.environment.label")}>
-          <EnvironmentDetails path={folder.path} available={folder.availability === "available"} />
+      {(goal || steps.length > 0) && (
+        <PanelSection title={t("taskOverview.plan")}>
+          {goal && (
+            <p dir="auto" {...stylex.props(styles.text)}>
+              {goal.objective}
+            </p>
+          )}
+          {steps.length > 0 && (
+            <ul {...stylex.props(styles.steps)}>
+              {steps.map((step) => (
+                <li key={step.id} {...stylex.props(styles.step)}>
+                  <bdi>{step.text}</bdi>
+                  <span {...stylex.props(typeStep.uiSm, vocab.muted, vocab.hold)}>
+                    {t(`taskOverview.step.${step.status}`)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </PanelSection>
       )}
       <Slot name="session.summary.changes" />
@@ -370,27 +386,6 @@ export function TaskOverview() {
                 </Disclosure.Body>
               </Disclosure.Content>
             </Disclosure>
-          )}
-        </PanelSection>
-      )}
-      {(goal || steps.length > 0) && (
-        <PanelSection title={t("taskOverview.plan")}>
-          {goal && (
-            <p dir="auto" {...stylex.props(styles.text)}>
-              {goal.objective}
-            </p>
-          )}
-          {steps.length > 0 && (
-            <ul {...stylex.props(styles.steps)}>
-              {steps.map((step) => (
-                <li key={step.id} {...stylex.props(styles.step)}>
-                  <bdi>{step.text}</bdi>
-                  <span {...stylex.props(typeStep.uiSm, vocab.muted, vocab.hold)}>
-                    {t(`taskOverview.step.${step.status}`)}
-                  </span>
-                </li>
-              ))}
-            </ul>
           )}
         </PanelSection>
       )}
@@ -457,6 +452,11 @@ export function TaskOverview() {
               </RecordButton>
             ))}
           </RecordGroup>
+        </PanelSection>
+      )}
+      {folder?.path && (
+        <PanelSection title={t("session.environment.label")}>
+          <EnvironmentDetails path={folder.path} available={folder.availability === "available"} />
         </PanelSection>
       )}
       {context && (

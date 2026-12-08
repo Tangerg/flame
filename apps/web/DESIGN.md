@@ -496,18 +496,19 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 
 - The conversation toolbar shows the session title, its menu, the working
   folder name and status for active execution or an outcome with details. The
-  name uses the last path segment, with the full directory in the task overview.
+  name uses the last path segment. Expand the environment row in the task
+  overview for the full directory.
   Pending actions appear first in the overview, followed by the latest
   terminal outcome. The toolbar and the overview open the same transcript
   entry for an outcome with details.
 - The task overview control sits beside the Dock toggle and opens and closes the
   overview. It marks a run waiting for input. Material navigation controls
-  belong to the readers. The overview shows the working directory, connected
-  Runtime, checkout, changes and
-  available source material in the Dock. Change rows open their contributed
-  review view. Source rows open captured references and images. The directory
-  row opens the captured working directory in Finder for a connected local
-  Runtime. It keeps the worktree path distinct from the Git root.
+  belong to the readers. The overview puts the plan, changes, sources and
+  active work before the environment. Change rows open their contributed
+  review view. Source rows open captured references and images. The environment
+  row shows the folder name and working location. Expand it to inspect the full
+  path, Runtime address and Git checkout. A missing folder remains visible.
+  The Finder action opens the captured directory for a connected local Runtime.
 - **Copy handoff summary** follows the overview content and captures a
   timestamped text snapshot of the latest run, current plan and pending
   requests. The snapshot identifies when the loaded history may omit earlier
@@ -701,11 +702,11 @@ the editor, the Composer displays the working path and Project as controls and
 the working location and Git checkout as environment details. A Runtime sharing
 the desktop filesystem reads "This computer". A named remote Runtime appears
 under its verified registration. Other connections show the host and any route
-prefix. The Session summary and Connection settings show the full address. The
-folder control chooses an initial folder or changes the current Session's working
-directory. Moving a Session to a Project keeps its working directory. The current
-folder stays marked in the picker and a draft without a Session follows its first
-folder. List available folders first and explain any missing folder in its row.
+prefix. Connection settings show the full address. The folder control chooses
+an initial folder or changes the current Session's working directory. Moving a
+Session to a Project keeps its working directory. The current folder stays
+marked in the picker and a draft without a Session follows its first folder.
+List available folders first and explain any missing folder in its row.
 
 New session on the Project home uses that Project, including the sidebar and
 keyboard actions. It opens the folder dialog when the target has no available

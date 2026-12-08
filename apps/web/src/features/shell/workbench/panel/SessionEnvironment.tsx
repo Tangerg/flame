@@ -1,7 +1,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactNode } from "react";
-import { useContentVisible, vocab, Alert, Button, Tooltip } from "@flame/ui";
-import { color, face, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { useContentVisible, vocab, Alert, Button, Disclosure, Metadata, Tooltip } from "@flame/ui";
+import { color, face, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
 import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
 import { RuntimeLocation } from "@/features/connection/public/runtimeLocation";
@@ -13,12 +14,15 @@ import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import { Icon, iconGlyph } from "@/ui/icons/index";
 
 const styles = stylex.create({
+  folderName: { flex: 1, minInlineSize: 0 },
+  summaryLocation: { maxInlineSize: "50%", minInlineSize: 0, fontWeight: weight.regular },
   details: {
     display: "grid",
     gridTemplateColumns: "fit-content(8rem) minmax(0, 1fr)",
     alignItems: "baseline",
     gap: `${space.s2} ${space.s3}`,
     margin: 0,
+    paddingBlockStart: space.s2,
   },
   label: { display: "flex", alignItems: "flex-start", gap: space.s2, color: color.muted },
   value: { margin: 0, minWidth: 0, overflowWrap: "anywhere", userSelect: "text" },
@@ -130,7 +134,7 @@ export function EnvironmentDetails({ path, available }: { path: string; availabl
   const { messages } = useNotifications();
   const canOpen = available && onThisComputer;
   const { feedback, run } = useAsyncFeedback(canOpen ? path : undefined);
-  return (
+  const details = (
     <dl {...stylex.props(styles.details, typeStep.uiSm)}>
       <EnvironmentFact icon="folder" label={t("session.environment.directory")}>
         <div {...stylex.props(styles.directory)}>
@@ -159,7 +163,6 @@ export function EnvironmentDetails({ path, available }: { path: string; availabl
             </Tooltip>
           )}
         </div>
-        {!available && <div {...stylex.props(vocab.muted)}>{t("folder.row.missing")}</div>}
         {feedback.state === "error" && (
           <Alert status="danger">
             <Alert.Indicator />
@@ -169,13 +172,13 @@ export function EnvironmentDetails({ path, available }: { path: string; availabl
           </Alert>
         )}
       </EnvironmentFact>
-      <EnvironmentFact icon="server" label={t("connection.location.label")}>
-        <RuntimeLocation
-          endpoint={connection?.endpoint}
-          onThisComputer={onThisComputer}
-          showAddress
-        />
-      </EnvironmentFact>
+      {connection && (
+        <EnvironmentFact icon="server" label={t("settings.connection.url")}>
+          <code dir="ltr" {...stylex.props(face.mono)}>
+            {connection.endpoint}
+          </code>
+        </EnvironmentFact>
+      )}
       {checkout && (
         <>
           <EnvironmentFact icon="fork" label={t(checkoutLabel)}>
@@ -211,5 +214,24 @@ export function EnvironmentDetails({ path, available }: { path: string; availabl
         </EnvironmentFact>
       )}
     </dl>
+  );
+
+  return (
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger {...stylex.props(typeStep.uiSm)}>
+          <Icon name="folder" size="sm" {...stylex.props(vocab.hold)} />
+          <bdi {...stylex.props(styles.folderName, vocab.truncate)}>
+            {workspaceLabels([path]).get(path) ?? path}
+          </bdi>
+          <span {...stylex.props(styles.summaryLocation, vocab.muted, vocab.truncate)}>
+            <RuntimeLocation endpoint={connection?.endpoint} onThisComputer={onThisComputer} />
+          </span>
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      {!available && <Metadata>{t("folder.row.missing")}</Metadata>}
+      <Disclosure.Content>{details}</Disclosure.Content>
+    </Disclosure>
   );
 }

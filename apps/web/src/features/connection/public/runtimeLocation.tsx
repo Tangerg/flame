@@ -1,16 +1,12 @@
-import * as stylex from "@stylexjs/stylex";
-import { face } from "@flame/ui/tokens.stylex";
 import { runtimeName, useRuntime, useRuntimeGeneration } from "./runtime";
 import { useT } from "@/lib/i18n/index";
 
 export function RuntimeLocation({
   endpoint,
   onThisComputer,
-  showAddress = false,
 }: {
   endpoint: string | undefined;
   onThisComputer: boolean;
-  showAddress?: boolean;
 }) {
   const runtime = useRuntime();
   const generation = useRuntimeGeneration();
@@ -23,17 +19,6 @@ export function RuntimeLocation({
     : name
       ? t("connection.location.remote", { name })
       : undefined;
-
-  if (showAddress) {
-    return (
-      <>
-        {label && <div dir="auto">{label}</div>}
-        <code dir="ltr" {...stylex.props(face.mono)}>
-          {endpoint}
-        </code>
-      </>
-    );
-  }
 
   return label ? <bdi>{label}</bdi> : <bdi dir="ltr">{endpoint.replace(/^https?:\/\//, "")}</bdi>;
 }
