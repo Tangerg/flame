@@ -69,12 +69,13 @@ The comparison and refresh controls sit beside the file filter when the accepted
 read includes files and the groups fit. A filter miss retains the query and
 Clear action. An empty accepted read presents either the comparison's
 empty state or the read-limit message according to its truncation flag.
-In the reader, the filename, line totals, file navigation and patch actions
-share a persistent toolbar above the Diff body viewport in Dock and full-width
-presentations. The file overview uses the page measure. The reader and its
-toolbar use the available pane width with the shared gutters in both layouts.
-The toolbar groups wrap at narrower widths and the filename truncates in
-place. The accepted baseline starts the scrolling body and expands to the
+In the reader, the file heading shares the code's leading edge. The filename
+and directory stay on one line with line totals at the trailing edge. File
+navigation and patch actions use a separate persistent toolbar, so changing
+between root and nested paths keeps the controls and code start steady. The
+reader and its toolbar use the available pane width with the shared gutters
+in Dock and full-width presentations. The toolbar groups can wrap in less
+space. The accepted baseline starts the scrolling body and expands to the
 comparison details. The same viewport owns the file overview and the reader's
 vertical movement, while Pierre owns horizontal panning within a file.
 The localized wrap action beside the layout selector uses the shared page-wide
@@ -120,8 +121,8 @@ partial-read notes share a compact group in the scrolling body. Refreshing an
 accepted read uses the toolbar feedback without moving the file down. When a
 failure leaves an accepted result in view, the toolbar exposes the full cause
 on demand beside Refresh. Dismissing the details keeps the reader's position.
-The persistent filename and relative directory each take one line, with the
-full path available from the heading when either line is clipped. The complete
+The persistent filename and relative directory share one line. The heading
+reveals the full path when either label is clipped. The complete
 current path and rename provenance remain selectable in the comparison details
 for text, binary and metadata-only files. The changed-file filter searches
 current and previous paths. Overview rows put a short directory label beside

@@ -453,79 +453,79 @@ export function DiffReaderToolbar({
   onShowFiles(): void;
   onRefresh(): void;
 }) {
-  return (
-    <Toolbar
-      label={t("navigation.label")}
-      actions={
+  const actions = (
+    <>
+      {navigation}
+      <DiffFailureDetails t={t} failure={failure} />
+      <Tooltip>
+        <Button
+          aria-label={t("refresh")}
+          onClick={onRefresh}
+          variant="ghost"
+          isIconOnly
+          isPending={loading}
+          size="sm"
+        >
+          <Icon glyph={Refresh} size="sm" />
+        </Button>
+        <Tooltip.Content>{t("refresh")}</Tooltip.Content>
+      </Tooltip>
+      {file && !file.binary && readable && (
         <>
-          {navigation}
-          <DiffFailureDetails t={t} failure={failure} />
-          <Tooltip>
-            <Button
-              aria-label={t("refresh")}
-              onClick={onRefresh}
-              variant="ghost"
-              isIconOnly
-              isPending={loading}
-              size="sm"
-            >
-              <Icon glyph={Refresh} size="sm" />
-            </Button>
-            <Tooltip.Content>{t("refresh")}</Tooltip.Content>
-          </Tooltip>
-          {file && !file.binary && readable && (
-            <>
-              <Select
-                value={layout}
-                onValueChange={(value) => onLayout(value as DiffLayout)}
-                items={[
-                  { value: "unified", label: t("layout.unified") },
-                  { value: "split", label: t("layout.split") },
-                ]}
-              >
-                <Select.Trigger aria-label={t("layout.label")}>
-                  <Select.Value />
-                  <Select.Indicator />
-                </Select.Trigger>
-                <Select.Popover>
-                  <ListBox>
-                    {(option) => (
-                      <ListBox.Item
-                        id={option.value}
-                        textValue={option.label}
-                        disabled={option.disabled}
-                      >
-                        {option.label}
-                        <ListBox.ItemIndicator />
-                      </ListBox.Item>
-                    )}
-                  </ListBox>
-                </Select.Popover>
-              </Select>
-              <CodeWrapButton
-                labels={{ wrap: t("patch.wrap"), unwrap: t("patch.unwrap") }}
-              />
-            </>
-          )}
-          {viewedAction}
-          {copyAction}
-          {reviewAction}
+          <Select
+            value={layout}
+            onValueChange={(value) => onLayout(value as DiffLayout)}
+            items={[
+              { value: "unified", label: t("layout.unified") },
+              { value: "split", label: t("layout.split") },
+            ]}
+          >
+            <Select.Trigger aria-label={t("layout.label")}>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {(option) => (
+                  <ListBox.Item
+                    id={option.value}
+                    textValue={option.label}
+                    disabled={option.disabled}
+                  >
+                    {option.label}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                )}
+              </ListBox>
+            </Select.Popover>
+          </Select>
+          <CodeWrapButton
+            labels={{ wrap: t("patch.wrap"), unwrap: t("patch.unwrap") }}
+          />
         </>
-      }
-    >
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label={returnsToFiles ? t("files.back") : t("files.show")}
-        onClick={onShowFiles}
-      >
-        <Icon glyph={returnsToFiles ? ArrowLeft : List} size="sm" />
-        {t("files.button")}
-      </Button>
+      )}
+      {viewedAction}
+      {copyAction}
+      {reviewAction}
+    </>
+  );
+  return (
+    <>
       {file && (
         <DiffFileHeader ref={heading} compact file={fileSummary(t, file)} />
       )}
-    </Toolbar>
+      <Toolbar label={t("navigation.label")} actions={actions}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={returnsToFiles ? t("files.back") : t("files.show")}
+          onClick={onShowFiles}
+        >
+          <Icon glyph={returnsToFiles ? ArrowLeft : List} size="sm" />
+          {t("files.button")}
+        </Button>
+      </Toolbar>
+    </>
   );
 }
 
