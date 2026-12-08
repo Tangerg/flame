@@ -3,6 +3,7 @@ import { clsx } from "clsx";
 import {
   createContext,
   use,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -23,8 +24,17 @@ import { tabsVariants, type TabsVariants } from "./tabs.styles";
 interface TabsState {
   slots: ReturnType<typeof tabsVariants>;
   orientation: "horizontal" | "vertical";
-  /** The tab whose indicator was last shown, where the next indicator slides in from. */
-  indicatorTab: RefObject<HTMLElement | null>;
+  previousIndicator: RefObject<IndicatorPosition | null>;
+}
+
+interface IndicatorPosition {
+  element: HTMLSpanElement;
+  list: HTMLElement;
+  left: number;
+  right: number;
+  top: number;
+  width: string;
+  height: string;
 }
 
 const TabsContext = createContext<TabsState | null>(null);
@@ -50,13 +60,13 @@ function TabsRoot({
   variant,
   ...props
 }: TabsProps) {
-  const indicatorTab = useRef<HTMLElement | null>(null);
+  const previousIndicator = useRef<IndicatorPosition | null>(null);
   const slots = useMemo(
     () => tabsVariants({ align, variant }, orientation === "vertical"),
     [align, orientation, variant],
   );
   const state = useMemo(
-    () => ({ slots, orientation, indicatorTab }),
+    () => ({ slots, orientation, previousIndicator }),
     [slots, orientation],
   );
   return (
@@ -132,7 +142,13 @@ function TabsList({
       ),
     );
     if (next === current) return;
-    el.scrollTo({ behavior: "smooth", [vertical ? "top" : "left"]: next });
+    const reduceMotion =
+      el.closest('[data-motion="off"], [data-reduce-motion="true"]') ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({
+      behavior: reduceMotion ? "instant" : "smooth",
+      [vertical ? "top" : "left"]: next,
+    });
   };
 
   return (
@@ -207,35 +223,65 @@ function Tab({ className, ...props }: TabProps) {
   );
 }
 
-function TabsIndicator({ className, ...props }: ComponentPropsWithRef<"span">) {
-  const { slots, indicatorTab } = useTabs();
+function TabsIndicator(props: ComponentPropsWithRef<"span">) {
   const selected = use(TabSelectedContext);
+  return selected ? <SelectedTabIndicator {...props} /> : null;
+}
+
+function SelectedTabIndicator({
+  className,
+  ref: externalRef,
+  ...props
+}: ComponentPropsWithRef<"span">) {
+  const { slots, previousIndicator } = useTabs();
   const container = use(ListContainerContext);
   const ref = useRef<HTMLSpanElement>(null);
+  useImperativeHandle(externalRef, () => ref.current!, []);
 
-  // Each selected tab mounts its own indicator, so the new one starts from the previous tab's
-  // box and transitions into place, as React Aria's SelectionIndicator does for HeroUI.
   useLayoutEffect(() => {
     const indicator = ref.current;
-    const tab = indicator?.parentElement;
-    if (!indicator || !tab) return;
-    const previous = indicatorTab.current;
-    indicatorTab.current = tab;
-    if (!previous?.isConnected || previous === tab) return;
-    const from = previous.getBoundingClientRect();
-    const to = tab.getBoundingClientRect();
-    const { style } = indicator;
-    style.transition = "none";
-    style.translate = `${from.left - to.left}px ${from.top - to.top}px`;
-    style.width = `${from.width}px`;
-    style.height = `${from.height}px`;
-    indicator.getBoundingClientRect();
-    for (const property of ["transition", "translate", "width", "height"]) {
-      style.removeProperty(property);
+    const list = indicator?.closest<HTMLElement>('[role="tablist"]');
+    if (!indicator || !list) return;
+    const previous = previousIndicator.current;
+    previousIndicator.current = null;
+    const css = getComputedStyle(indicator);
+    if (
+      previous?.list === list &&
+      previous.element !== indicator &&
+      css.transitionProperty !== "none"
+    ) {
+      const to = indicatorPosition(indicator, list, css);
+      const x =
+        css.direction === "rtl"
+          ? previous.right - to.right
+          : previous.left - to.left;
+      const { style } = indicator;
+      const authoredStyle = style.cssText;
+      style.transitionProperty = "none";
+      style.translate = `${x}px ${previous.top - to.top}px`;
+      if (previous.width !== to.width) style.width = previous.width;
+      if (previous.height !== to.height) style.height = previous.height;
+      indicator.getBoundingClientRect();
+      style.cssText = authoredStyle;
     }
-  }, [indicatorTab, selected]);
 
-  if (!selected) return null;
+    return () => {
+      // Capture the painted indicator before detaching it, including an interrupted move.
+      // The list origin keeps the transfer stable when the scroller brings the new tab into view.
+      if (!indicator.isConnected || !indicator.getClientRects().length) return;
+      const position = indicatorPosition(
+        indicator,
+        list,
+        getComputedStyle(indicator),
+      );
+      previousIndicator.current = position;
+      queueMicrotask(() => {
+        if (previousIndicator.current === position)
+          previousIndicator.current = null;
+      });
+    };
+  }, [previousIndicator]);
+
   return (
     <span
       ref={ref}
@@ -245,6 +291,24 @@ function TabsIndicator({ className, ...props }: ComponentPropsWithRef<"span">) {
       className={clsx(slots.tabIndicator(Boolean(container)), className)}
     />
   );
+}
+
+function indicatorPosition(
+  element: HTMLSpanElement,
+  list: HTMLElement,
+  css: CSSStyleDeclaration,
+): IndicatorPosition {
+  const box = element.getBoundingClientRect();
+  const origin = list.getBoundingClientRect();
+  return {
+    element,
+    list,
+    left: box.left - origin.left,
+    right: box.right - origin.left,
+    top: box.top - origin.top,
+    width: css.width,
+    height: css.height,
+  };
 }
 
 export type TabsPanelProps = BaseTabs.Panel.Props;

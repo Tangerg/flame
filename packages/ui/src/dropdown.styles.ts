@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { controlStyles } from "./control.styles";
 import {
   overlayArrowPlacement,
   overlayMotion,
@@ -75,16 +76,8 @@ const styles = stylex.create({
       transition:
         "transform 250ms var(--ease-out-quart), background-color 150ms var(--ease-smooth), box-shadow 150ms var(--ease-out)",
       transform: {
-        default: "translateZ(0)",
-        ":active": "scale(0.97)",
-      },
-      transitionProperty: {
-        ':is([data-reduce-motion="true"], [data-reduce-motion="true"] *)':
-          "none",
-        "@media (prefers-reduced-motion: reduce)": {
-          ':not(:is([data-reduce-motion="true"], [data-reduce-motion="true"] *))':
-            "none",
-        },
+        default: "var(--dropdown-trigger-transform, translateZ(0))",
+        ':where(:not(:disabled, [aria-disabled="true"])):active': "scale(0.97)",
       },
       cursor: {
         default: "var(--cursor-interactive)",
@@ -106,6 +99,9 @@ const styles = stylex.create({
       },
     },
   },
+  triggerPressed: {
+    "@layer components": { "--dropdown-trigger-transform": "scale(0.97)" },
+  },
 });
 export function dropdownVariants() {
   return {
@@ -117,6 +113,11 @@ export function dropdownVariants() {
         overlayMotion(state, 90, true),
       ).className,
     root: () => stylex.props(styles.root).className,
-    trigger: () => stylex.props(styles.trigger).className,
+    trigger: (pressed: boolean) =>
+      stylex.props(
+        styles.trigger,
+        pressed && styles.triggerPressed,
+        controlStyles.reduceTransition,
+      ).className,
   };
 }

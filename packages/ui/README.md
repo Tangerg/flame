@@ -59,6 +59,8 @@ label, and an `isIconOnly` button shows the spinner in place of its glyph. Reser
 for the operation the control represents; related controls blocked by that work
 remain `disabled`. Non-activation keys also reach composed trigger handlers, so
 Escape closes a tooltip before an enclosing reader handles another Escape.
+A held Enter or Space shows the HeroUI press scale. Base UI owns activation and
+submission, including on composed triggers.
 
 Bare buttons preserve whole words in intrinsic width calculations, including
 table sorting and location selection. A constrained label can still wrap inside
@@ -86,14 +88,16 @@ Components do not track another pointer or keyboard modality.
 `Checkbox.Content`. Control props, including `aria-label` for a checkbox without
 visible content, reach Base UI's control. The root mirrors its checked,
 indeterminate and disabled state, which HeroUI styles on the field root rather
-than the control.
+than the control. The SVG checkmark stays mounted so its stroke can draw or
+retract when selection changes, including a change from the indeterminate mark.
 
 `Tabs` composes `Tabs.ListContainer`, `Tabs.List`, `Tabs.Tab`, `Tabs.Indicator`
 and `Tabs.Panel`. Base UI owns the roving focus and selection; the controlled value
-belongs to the consumer and arrow focus activates the corresponding panel. Each
-selected tab mounts its own `Tabs.Indicator`, which slides in from the previous
-tab's box as React Aria's selection indicator does. A `Tabs.ListContainer` scrolls
-an overflowing list behind HeroUI's scroll shadow and edge buttons.
+belongs to the consumer and arrow focus activates the corresponding panel. The
+selected tab mounts its own `Tabs.Indicator`, which starts from the previous
+indicator's painted bounds, including when a selection interrupts a move. A
+`Tabs.ListContainer` scrolls an overflowing list behind HeroUI's scroll shadow
+and edge buttons. Reduced motion makes both the transfer and edge scroll immediate.
 `ToggleButtonGroup` replaces a segmented control: `disallowEmptySelection` keeps
 one value selected, and `ToggleButton` carries HeroUI's selected fill.
 

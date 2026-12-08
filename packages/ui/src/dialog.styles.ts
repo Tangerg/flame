@@ -169,7 +169,8 @@ const styles = stylex.create({
         ":focus-visible": "none",
       },
       transform: {
-        ":active": "scale(0.97)",
+        default: "var(--dialog-trigger-transform, none)",
+        ':where(:not(:disabled, [aria-disabled="true"])):active': "scale(0.97)",
       },
       transitionProperty: {
         ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
@@ -178,6 +179,9 @@ const styles = stylex.create({
       },
       outline: "none",
     },
+  },
+  triggerPressed: {
+    "@layer components": { "--dialog-trigger-transform": "scale(0.97)" },
   },
   alertDialog: {
     "@layer components": {
@@ -379,9 +383,12 @@ function dialogSlots({
   const full = size === "full";
   const outside = scroll === "outside";
   return {
-    trigger: (disabled?: boolean) =>
-      stylex.props(styles.trigger, disabled && controlStyles.disabled)
-        .className,
+    trigger: (disabled: boolean, pressed: boolean) =>
+      stylex.props(
+        styles.trigger,
+        disabled && controlStyles.disabled,
+        !disabled && pressed && styles.triggerPressed,
+      ).className,
     backdrop: (state: MotionState) =>
       stylex.props(
         styles.backdrop,

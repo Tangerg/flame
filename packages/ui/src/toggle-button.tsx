@@ -3,6 +3,7 @@ import { ToggleGroup as BaseToggleGroup } from "@base-ui/react/toggle-group";
 import { createContext, use, useMemo, type ComponentPropsWithRef } from "react";
 import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
+import { useKeyboardPress } from "./keyboard-press";
 import {
   toggleButtonGroupVariants,
   type ToggleButtonGroupVariants,
@@ -34,12 +35,13 @@ export function ToggleButton({
   ...props
 }: ToggleButtonProps) {
   const group = use(GroupContext);
+  const press = useKeyboardPress(props);
   return (
     <BaseToggle
       data-slot="toggle-button"
       {...props}
-      // Base UI marks a toggled-on button `data-pressed`; HeroUI calls that state selected and
-      // reserves pressed for the pointer press its `:active` rules already style.
+      {...press.events}
+      // Base UI's persistent pressed state is HeroUI's selection, independent of a held press.
       render={(buttonProps, state) => (
         <button
           {...buttonProps}
@@ -58,6 +60,7 @@ export function ToggleButton({
             },
             state,
             group,
+            press.pressed,
           ),
         className,
       )}

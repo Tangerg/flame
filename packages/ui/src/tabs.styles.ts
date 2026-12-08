@@ -69,7 +69,7 @@ const styles = stylex.create({
       padding: 0,
       color: "var(--foreground)",
       outline: "none",
-      transition: "opacity 150ms ease",
+      transition: "opacity 150ms var(--ease-smooth)",
       opacity: {
         "@media (hover: hover)": {
           ":hover": 0.7,
@@ -160,7 +160,7 @@ const styles = stylex.create({
       zIndex: 1,
       cursor: "var(--cursor-interactive)",
       transition:
-        "color 150ms ease, background-color 150ms ease, box-shadow 150ms var(--ease-out), opacity 150ms ease",
+        "color 150ms var(--ease-smooth), background-color 150ms var(--ease-smooth), box-shadow 150ms var(--ease-out), opacity 150ms var(--ease-smooth)",
       boxShadow: {
         ":focus-visible":
           "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",

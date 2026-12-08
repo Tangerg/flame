@@ -27,7 +27,10 @@ const styles = stylex.create({
       cursor: "var(--cursor-interactive)",
       transition:
         "transform 250ms var(--ease-out-quart), color 150ms var(--ease-out), background-color 100ms var(--ease-out), box-shadow 150ms var(--ease-out)",
-      transform: "translateZ(0)",
+      transform: {
+        default: "var(--close-button-transform, translateZ(0))",
+        ':where(:not(:disabled, [aria-disabled="true"])):active': "scale(0.93)",
+      },
       boxShadow: {
         ":focus-visible":
           "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
@@ -64,10 +67,10 @@ const styles = stylex.create({
         },
       },
       color: "var(--muted)",
-      transform: {
-        ":active": "scale(0.93)",
-      },
     },
+  },
+  pressed: {
+    "@layer components": { "--close-button-transform": "scale(0.93)" },
   },
   disabled: {
     "@layer components": {
@@ -83,10 +86,12 @@ export interface CloseButtonVariants {
 export function closeButtonVariants(
   { variant = "default" }: CloseButtonVariants = {},
   disabled?: boolean,
+  pressed?: boolean,
 ) {
   return stylex.props(
     styles.base,
     variant === "default" && styles.default,
+    variant === "default" && pressed && !disabled && styles.pressed,
     disabled && styles.disabled,
   ).className;
 }

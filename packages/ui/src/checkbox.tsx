@@ -14,6 +14,7 @@ interface CheckboxState {
   slots: ReturnType<typeof checkboxVariants>;
   control: BaseCheckbox.Root.Props;
   isSelected: boolean;
+  invalid: boolean;
 }
 
 const CheckboxContext = createContext<CheckboxState | null>(null);
@@ -56,6 +57,9 @@ function CheckboxRoot({
       value={{
         slots,
         isSelected,
+        invalid:
+          control["aria-invalid"] === true ||
+          control["aria-invalid"] === "true",
         control: {
           ...control,
           checked: isSelected,
@@ -105,18 +109,13 @@ function CheckboxControl({
   className,
   ...props
 }: ComponentPropsWithRef<"span">) {
-  const { slots, isSelected, control } = useCheckbox();
+  const { slots, isSelected, control, invalid } = useCheckbox();
   return (
     <span
       data-slot="checkbox-control"
       {...props}
       className={clsx(
-        slots.control(
-          isSelected,
-          control.indeterminate,
-          control["aria-invalid"] === true ||
-            control["aria-invalid"] === "true",
-        ),
+        slots.control(isSelected, control.indeterminate, invalid),
         className,
       )}
     />
@@ -130,7 +129,8 @@ function CheckboxIndicator({
 }: Omit<ComponentPropsWithRef<"span">, "children"> & {
   children?: ReactNode | ((state: { isSelected: boolean }) => ReactNode);
 }) {
-  const { slots, isSelected, control } = useCheckbox();
+  const { slots, isSelected, control, invalid } = useCheckbox();
+  const showCheckmark = isSelected && !control.indeterminate;
   return (
     <span
       aria-hidden="true"
@@ -147,12 +147,12 @@ function CheckboxIndicator({
           <svg
             aria-hidden="true"
             data-slot="checkbox-default-indicator--checkmark"
-            className={slots.checkmark(isSelected && !control.indeterminate)}
+            className={slots.checkmark(showCheckmark, invalid)}
             fill="none"
             role="presentation"
             stroke="currentColor"
             strokeDasharray={22}
-            strokeDashoffset={isSelected ? 44 : 66}
+            strokeDashoffset={showCheckmark ? 44 : 66}
             strokeLinecap="round"
             strokeLinejoin="round"
             strokeWidth={2}
@@ -163,7 +163,7 @@ function CheckboxIndicator({
           <svg
             aria-hidden="true"
             data-slot="checkbox-default-indicator--indeterminate"
-            className={slots.indeterminateMark(control.indeterminate)}
+            className={slots.indeterminateMark(control.indeterminate, invalid)}
             fill="none"
             role="presentation"
             stroke="currentColor"

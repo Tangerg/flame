@@ -145,6 +145,11 @@ const styles = stylex.create({
       transition: "stroke-dashoffset 250ms linear",
     },
   },
+  leavingCheckmark: {
+    "@layer components": {
+      transition: "stroke-dashoffset 300ms cubic-bezier(0.4, 0, 0.2, 1)",
+    },
+  },
   menuCheckmark: {
     "@layer components": {
       transition: "stroke-dashoffset 100ms linear",
@@ -156,7 +161,12 @@ const styles = stylex.create({
       height: "0.5rem",
       scale: 0.7,
       opacity: 0,
-      transition: "scale 250ms, opacity 250ms",
+    },
+  },
+  animatedDot: {
+    "@layer components": {
+      transition:
+        "scale 250ms cubic-bezier(0.4, 0, 0.2, 1), opacity 250ms cubic-bezier(0.4, 0, 0.2, 1)",
     },
   },
   visibleDot: {
@@ -192,10 +202,10 @@ export function listboxItemVariants({ variant }: OptionItemVariants = {}) {
         danger && styles.danger,
         controlStyles.reduceTransition,
       ).className,
-    checkmark: () =>
+    checkmark: (selected: boolean) =>
       stylex.props(
         styles.checkmark,
-        styles.listCheckmark,
+        selected ? styles.listCheckmark : styles.leavingCheckmark,
         controlStyles.reduceTransition,
       ).className,
   };
@@ -225,15 +235,16 @@ export function menuItemVariants({ variant }: OptionItemVariants = {}) {
         styles.submenuIndicator,
         controlStyles.reduceTransition,
       ).className,
-    checkmark: () =>
+    checkmark: (selected: boolean, multiple: boolean) =>
       stylex.props(
         styles.checkmark,
-        styles.menuCheckmark,
+        selected ? styles.menuCheckmark : multiple && styles.leavingCheckmark,
         controlStyles.reduceTransition,
       ).className,
-    dot: (selected: boolean) =>
+    dot: (selected: boolean, multiple: boolean) =>
       stylex.props(
         styles.dot,
+        multiple && styles.animatedDot,
         selected && styles.visibleDot,
         controlStyles.reduceTransition,
       ).className,

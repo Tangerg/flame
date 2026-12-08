@@ -2,6 +2,9 @@ import * as stylex from "@stylexjs/stylex";
 import type { Slider } from "@base-ui/react/slider";
 import { controlStyles } from "./control.styles";
 
+const motionOff =
+  ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)';
+
 const styles = stylex.create({
   root: {
     "@layer components": {
@@ -105,7 +108,12 @@ const styles = stylex.create({
           "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
       },
       transition:
-        "background-color 250ms ease, transform 250ms var(--ease-out), box-shadow 150ms var(--ease-out)",
+        "background-color 250ms var(--ease-smooth), transform 250ms var(--ease-out), box-shadow 150ms var(--ease-out)",
+      "--slider-thumb-transition": {
+        default: "scale 150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        [motionOff]: "none",
+        "@media (prefers-reduced-motion: reduce)": "none",
+      },
       "::after": {
         content: '""',
         position: "relative",
@@ -116,10 +124,8 @@ const styles = stylex.create({
         boxShadow: "var(--field-shadow)",
         width: "var(--slider-thumb-width)",
         height: "var(--slider-thumb-height)",
-        transition: "scale 150ms cubic-bezier(0.4, 0, 0.2, 1)",
-        "@media (prefers-reduced-motion: reduce)": {
-          transitionProperty: "none",
-        },
+        transition: "var(--slider-thumb-transition)",
+        scale: "var(--slider-thumb-scale, 1)",
       },
     },
   },
@@ -144,8 +150,10 @@ const styles = stylex.create({
   dragging: {
     "@layer components": {
       cursor: "grabbing",
-      "::after": {
-        scale: { default: 0.9, "@media (prefers-reduced-motion: reduce)": 1 },
+      "--slider-thumb-scale": {
+        default: 0.9,
+        [motionOff]: 1,
+        "@media (prefers-reduced-motion: reduce)": 1,
       },
     },
   },

@@ -2,6 +2,7 @@ import { Button as BaseButton } from "@base-ui/react/button";
 import type { ComponentPropsWithRef } from "react";
 import { composeClassName } from "./class-name";
 import { CloseIcon } from "./icons";
+import { useKeyboardPress } from "./keyboard-press";
 import {
   closeButtonVariants,
   type CloseButtonVariants,
@@ -19,13 +20,16 @@ export function CloseButton({
   type = "button",
   ...props
 }: CloseButtonProps) {
+  const press = useKeyboardPress(props);
   return (
     <BaseButton
       type={type}
       data-slot="close-button"
       {...props}
+      {...press.events}
       className={composeClassName(
-        (state) => closeButtonVariants({ variant }, state.disabled),
+        (state) =>
+          closeButtonVariants({ variant }, state.disabled, press.pressed),
         className,
       )}
     >

@@ -409,7 +409,9 @@ function ListBoxItemIndicator({
         <svg
           aria-hidden="true"
           data-slot="list-box-item-indicator--checkmark"
-          className={(item?.slots ?? listboxItemVariants()).checkmark()}
+          className={(item?.slots ?? listboxItemVariants()).checkmark(
+            isSelected,
+          )}
           fill="none"
           role="presentation"
           stroke="currentColor"

@@ -12,15 +12,12 @@ const styles = stylex.create({
       width: "1.5rem",
       height: "1.5rem",
       flexShrink: 0,
-      animation: {
-        ':is([data-reduce-motion="true"], [data-reduce-motion="true"] *)':
+      animationName: {
+        default: spin,
+        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
           "none",
-        "@media (prefers-reduced-motion: reduce)": {
-          ':not(:is([data-reduce-motion="true"], [data-reduce-motion="true"] *))':
-            "none",
-        },
+        "@media (prefers-reduced-motion: reduce)": "none",
       },
-      animationName: spin,
       animationDuration: "750ms",
       animationTimingFunction: "linear",
       animationIterationCount: "infinite",

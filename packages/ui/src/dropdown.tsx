@@ -15,6 +15,7 @@ import { clsx } from "clsx";
 import { composeClassName } from "./class-name";
 import { FieldContext, HeaderContext } from "./field-text";
 import { IconChevronRight } from "./icons";
+import { useKeyboardPress } from "./keyboard-press";
 import { positionerPlacement, type Placement } from "./overlay-placement";
 import {
   useHiddenPopupRelease,
@@ -91,11 +92,17 @@ function DropdownTrigger({
   className,
   ...props
 }: ComponentPropsWithRef<typeof BaseMenu.Trigger>) {
+  const press = useKeyboardPress(props);
   return (
     <BaseMenu.Trigger
       data-slot="dropdown-trigger"
       {...props}
-      className={composeClassName(slots.trigger(), className)}
+      {...press.events}
+      className={composeClassName(
+        (state) =>
+          slots.trigger(!state.disabled && (state.open || press.pressed)),
+        className,
+      )}
     />
   );
 }
@@ -343,6 +350,8 @@ function DropdownItemIndicator({
   ...props
 }: DropdownItemIndicatorProps) {
   const item = use(ItemContext);
+  const { mode } = use(SelectionContext);
+  const multiple = mode === "multiple";
   const isSelected = item?.selected ?? false;
   const content =
     typeof children === "function" ? (
@@ -353,7 +362,10 @@ function DropdownItemIndicator({
       <svg
         aria-hidden="true"
         data-slot="menu-item-indicator--dot"
-        className={(item?.slots ?? menuItemVariants()).dot(isSelected)}
+        className={(item?.slots ?? menuItemVariants()).dot(
+          isSelected,
+          multiple,
+        )}
         fill="currentColor"
         fillRule="evenodd"
         role="presentation"
@@ -370,7 +382,10 @@ function DropdownItemIndicator({
       <svg
         aria-hidden="true"
         data-slot="menu-item-indicator--checkmark"
-        className={(item?.slots ?? menuItemVariants()).checkmark()}
+        className={(item?.slots ?? menuItemVariants()).checkmark(
+          isSelected,
+          multiple,
+        )}
         fill="none"
         role="presentation"
         stroke="currentColor"

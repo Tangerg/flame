@@ -6,6 +6,9 @@ const sweep = stylex.keyframes({
     transform: "translateX(calc(var(--skeleton-shimmer-direction) * 200%))",
   },
 });
+const motionOff =
+  ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)';
+const groupedShimmer = ':has([data-slot="skeleton"])::before';
 
 const styles = stylex.create({
   base: {
@@ -20,7 +23,11 @@ const styles = stylex.create({
   },
   pulse: {
     "@layer components": {
-      animationName: pulse,
+      animationName: {
+        default: pulse,
+        [motionOff]: "none",
+        "@media (prefers-reduced-motion: reduce)": "none",
+      },
       animationDuration: "2s",
       animationTimingFunction: "cubic-bezier(0.4, 0, 0.6, 1)",
       animationIterationCount: "infinite",
@@ -29,32 +36,31 @@ const styles = stylex.create({
   shimmer: {
     "@layer components": {
       "--skeleton-shimmer-direction": { default: 1, ":dir(rtl)": -1 },
+      "--skeleton-shimmer-animation": {
+        default: sweep,
+        [motionOff]: "none",
+        "@media (prefers-reduced-motion: reduce)": "none",
+      },
       "::after": {
         content: '""',
         position: "absolute",
         inset: 0,
         translate: "calc(var(--skeleton-shimmer-direction) * -100%) 0",
-        animationName: sweep,
         animationDuration: "2s",
         animationTimingFunction: "linear",
         animationIterationCount: "infinite",
         backgroundImage:
           "linear-gradient(90deg, transparent, var(--surface-tertiary), transparent)",
       },
-    },
-  },
-  group: {
-    "@layer components": {
       ':has([data-slot="skeleton"])::after': { content: "none" },
       ':has([data-slot="skeleton"]) [data-slot="skeleton"]::after': {
         content: "none",
       },
-      ':has([data-slot="skeleton"])::before': {
+      [groupedShimmer]: {
         content: '""',
         position: "absolute",
         inset: 0,
         translate: "calc(var(--skeleton-shimmer-direction) * -100%) 0",
-        animationName: sweep,
         animationDuration: "2s",
         animationTimingFunction: "linear",
         animationIterationCount: "infinite",
@@ -63,6 +69,10 @@ const styles = stylex.create({
         zIndex: 10,
         pointerEvents: "none",
         mixBlendMode: "overlay",
+      },
+      animationName: {
+        "::after": "var(--skeleton-shimmer-animation)",
+        [groupedShimmer]: "var(--skeleton-shimmer-animation)",
       },
     },
   },
@@ -78,6 +88,6 @@ export function skeletonVariants({
   return stylex.props(
     styles.base,
     animationType === "pulse" && styles.pulse,
-    animationType === "shimmer" && [styles.shimmer, styles.group],
+    animationType === "shimmer" && styles.shimmer,
   ).className;
 }

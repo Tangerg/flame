@@ -3,6 +3,7 @@ import { controlStyles } from "./control.styles";
 import { joinedButtonStyles } from "./button-group.styles";
 
 const desktop = "@media (min-width: 48rem)";
+const active = ':where(:not(:disabled, [aria-disabled="true"])):active';
 const icon = ":where(*) svg";
 
 const styles = stylex.create({
@@ -31,14 +32,15 @@ const styles = stylex.create({
       WebkitTapHighlightColor: "transparent",
       cursor: "var(--cursor-interactive)",
       transform: {
-        default: "translateZ(0)",
-        ":active": "scale(var(--toggle-press-scale))",
+        default: "var(--toggle-rest-transform, translateZ(0))",
+        [active]:
+          "var(--toggle-active-transform, scale(var(--toggle-press-scale)))",
       },
       transition:
-        "transform 250ms ease, background-color 100ms var(--ease-out), box-shadow 100ms var(--ease-out)",
+        "transform 250ms var(--ease-smooth), background-color 100ms var(--ease-out), box-shadow 100ms var(--ease-out)",
       backgroundColor: {
-        default: "var(--toggle-bg)",
-        ":active": "var(--toggle-hover)",
+        default: "var(--toggle-rest-bg, var(--toggle-bg))",
+        [active]: "var(--toggle-hover)",
         "@media (hover: hover)": { ":hover": "var(--toggle-hover)" },
       },
       color: "var(--toggle-ink)",
@@ -109,9 +111,16 @@ const styles = stylex.create({
       "--toggle-ink": "var(--accent-soft-foreground)",
     },
   },
+  pressed: {
+    "@layer components": {
+      "--toggle-rest-transform":
+        "var(--toggle-active-transform, scale(var(--toggle-press-scale)))",
+      "--toggle-rest-bg": "var(--toggle-hover)",
+    },
+  },
   grouped: {
     "@layer components": {
-      "--toggle-press-scale": 1,
+      "--toggle-active-transform": "none",
       boxShadow: { ":focus-visible": "inset 0 0 0 2px var(--focus)" },
     },
   },
@@ -135,6 +144,7 @@ export function toggleButtonVariants(
   { fullWidth, isIconOnly, size = "md", variant }: ToggleButtonVariants,
   { pressed, disabled }: { pressed: boolean; disabled: boolean },
   group: ToggleGroupLayout | null,
+  keyboardPressed: boolean,
 ) {
   return stylex.props(
     styles.base,
@@ -144,6 +154,7 @@ export function toggleButtonVariants(
     fullWidth && styles.fullWidth,
     variant === "ghost" && styles.ghost,
     pressed && styles.selected,
+    keyboardPressed && !disabled && styles.pressed,
     disabled && controlStyles.disabled,
     group && styles.grouped,
     group && !group.isDetached && joinedButtonStyles[group.orientation],

@@ -12,12 +12,12 @@ const styles = stylex.create({
   },
   content: {
     "@layer components": {
-      opacity: 0,
+      opacity: 1,
       height: "var(--collapsible-panel-height)",
       overflow: "clip",
-      transition:
-        "height 200ms var(--ease-out-quad), opacity 200ms var(--ease-out)",
-      transitionProperty: {
+      transition: {
+        default:
+          "height 200ms var(--ease-out-quad), opacity 200ms var(--ease-out)",
         ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
           "none",
         "@media (prefers-reduced-motion: reduce)": "none",
@@ -31,13 +31,12 @@ const styles = stylex.create({
       height: "1rem",
       flexShrink: 0,
       color: "inherit",
-      transitionProperty: {
+      transition: {
+        default: "rotate 250ms cubic-bezier(0.4, 0, 0.2, 1)",
         ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
           "none",
         "@media (prefers-reduced-motion: reduce)": "none",
       },
-      transitionTimingFunction: "cubic-bezier(0.4, 0, 0.2, 1)",
-      transitionDuration: "250ms",
     },
   },
   trigger: {
@@ -66,12 +65,6 @@ const styles = stylex.create({
       },
     },
   },
-  expanded: {
-    "@layer components": {
-      willChange: "height, opacity",
-      opacity: 1,
-    },
-  },
   collapsed: {
     "@layer components": {
       height: 0,
@@ -89,15 +82,15 @@ export function disclosureVariants() {
     base: () => stylex.props(styles.base).className,
     body: () => stylex.props(styles.body).className,
     bodyInner: () => stylex.props().className,
-    content: (state: {
-      open: boolean;
+    content: ({
+      transitionStatus,
+    }: {
       transitionStatus?: "starting" | "ending" | "idle";
     }) =>
       stylex.props(
         styles.content,
-        state.open && state.transitionStatus !== "starting" && styles.expanded,
-        state.transitionStatus === "starting" ||
-          (state.transitionStatus === "ending" && styles.collapsed),
+        (transitionStatus === "starting" || transitionStatus === "ending") &&
+          styles.collapsed,
       ).className,
     heading: () => stylex.props().className,
     indicator: (open?: boolean) =>

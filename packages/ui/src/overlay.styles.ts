@@ -117,12 +117,12 @@ const styles = stylex.create({
     "@layer components": {
       animationName: {
         default: exit,
-        ':is([data-reduce-motion="true"], [data-reduce-motion="true"] *)':
+        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
           "none",
         "@media (prefers-reduced-motion: reduce)": "none",
       },
       animationDuration: "100ms",
-      animationTimingFunction: "ease",
+      animationTimingFunction: "var(--ease-smooth)",
     },
   },
   fadeIn: {
@@ -419,9 +419,7 @@ export function overlayMotion(
   if (state?.transitionStatus === "ending") {
     return [controlStyles.inert, animateExit && styles.exit];
   }
-  return (
-    state?.open && state.instant !== "focus" && overlayEntry(scale, state.side)
-  );
+  return state?.open && overlayEntry(scale, state.side);
 }
 
 const dialogEntry = {

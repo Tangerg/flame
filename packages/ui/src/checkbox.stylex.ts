@@ -126,11 +126,17 @@ const styles = stylex.create({
       outline: "none",
       cursor: "var(--cursor-interactive)",
       WebkitTapHighlightColor: "transparent",
+      "--checkbox-mark-transition": {
+        default:
+          "scale 100ms linear, opacity 200ms linear, background-color 200ms var(--ease-out)",
+        ':is([data-motion="off"], [data-motion="off"] *, [data-reduce-motion="true"], [data-reduce-motion="true"] *)':
+          "none",
+        "@media (prefers-reduced-motion: reduce)": "none",
+      },
       transition: {
         default:
           "background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), transform 100ms var(--ease-out)",
-        "::before":
-          "scale 100ms linear, opacity 200ms linear, background-color 200ms var(--ease-out)",
+        "::before": "var(--checkbox-mark-transition)",
       },
       content: {
         "::before": '""',
@@ -149,11 +155,6 @@ const styles = stylex.create({
       },
       opacity: {
         "::before": 0,
-      },
-      transitionProperty: {
-        "::before": {
-          "@media (prefers-reduced-motion: reduce)": "none",
-        },
       },
     },
   },
@@ -216,7 +217,7 @@ const styles = stylex.create({
       height: "0.625rem",
       strokeWidth: "2.5px",
       color: "var(--accent-foreground)",
-      transition: "all 200ms cubic-bezier(0.4, 0, 0.2, 1)",
+      transition: "stroke-dashoffset 200ms cubic-bezier(0.4, 0, 0.2, 1)",
     },
   },
   visibleCheckmark: {

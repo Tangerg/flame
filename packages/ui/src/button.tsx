@@ -2,6 +2,7 @@ import { use } from "react";
 import { composeClassName } from "./class-name";
 import { ButtonGroupContext, BUTTON_GROUP_CHILD } from "./button-group";
 import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
+import { useKeyboardPress } from "./keyboard-press";
 import { Spinner } from "./spinner";
 import {
   buttonClassName,
@@ -30,9 +31,12 @@ export function Button({
 }: ButtonProps) {
   const group = use(ButtonGroupContext);
   const context = inGroup ? group : undefined;
+  const press = useKeyboardPress(props);
+  const triggerPressed = props["data-pressed"];
   return (
     <ButtonPrimitive
       {...props}
+      {...press.events}
       data-control={undefined}
       data-slot="button"
       isPending={isPending}
@@ -49,7 +53,12 @@ export function Button({
             {
               disabled: state.disabled,
               pending: isPending,
-              pressed: props["data-pressed"] !== undefined,
+              pressed:
+                !state.disabled &&
+                (press.pressed ||
+                  triggerPressed === true ||
+                  triggerPressed === "" ||
+                  triggerPressed === "true"),
               orientation: context?.orientation,
             },
           ),

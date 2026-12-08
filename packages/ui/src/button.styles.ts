@@ -3,6 +3,7 @@ import { clsx, type ClassValue } from "clsx";
 import { controlStyles } from "./control.styles";
 import { joinedButtonStyles } from "./button-group.styles";
 const desktop = "@media (min-width: 48rem)";
+const active = ':where(:not(:disabled, [aria-disabled="true"])):active';
 const icon =
   ':where(*) svg:not([data-slot="spinner"] svg, [data-slot="link-icon"] svg)';
 const styles = stylex.create({
@@ -27,14 +28,14 @@ const styles = stylex.create({
       outline: "none",
       transform: {
         default: "var(--button-rest-transform, translateZ(0))",
-        ":active":
+        [active]:
           "var(--button-active-transform, scale(var(--button-press-scale, 0.97)))",
       },
       transition:
-        "transform 250ms ease, background-color 100ms var(--ease-out), box-shadow 100ms var(--ease-out)",
+        "transform 250ms var(--ease-smooth), background-color 100ms var(--ease-out), box-shadow 100ms var(--ease-out)",
       backgroundColor: {
         default: "var(--button-rest-bg, var(--button-bg))",
-        ":active": "var(--button-bg-pressed)",
+        [active]: "var(--button-bg-pressed)",
         "@media (hover: hover)": {
           ":hover": "var(--button-bg-hover)",
         },
@@ -45,7 +46,7 @@ const styles = stylex.create({
           "0 0 0 var(--ring-offset-width) var(--background), 0 0 0 calc(2px + var(--ring-offset-width)) var(--focus)",
       },
       willChange: {
-        ":active": "transform",
+        [active]: "transform",
       },
       [icon]: {
         pointerEvents: "none",

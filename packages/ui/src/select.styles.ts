@@ -278,7 +278,11 @@ export function selectVariants({
       ).className,
     clearButton: () => stylex.props(styles.clearButton).className,
     indicator: (open?: boolean) =>
-      stylex.props(styles.indicator, open && styles.openIndicator).className,
+      stylex.props(
+        styles.indicator,
+        open && styles.openIndicator,
+        controlStyles.reduceTransition,
+      ).className,
     popover: (state?: OverlayState) =>
       stylex.props(
         styles.popover,
