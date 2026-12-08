@@ -62,7 +62,7 @@ export function WorkspaceViewStack({
   viewsById,
   viewTitle,
   issues,
-  openViewIds,
+  openPanels,
   folderVisit,
 }: {
   presentation: "main" | "dock";
@@ -77,7 +77,7 @@ export function WorkspaceViewStack({
   viewsById: ReadonlyMap<string, WorkspaceViewSpec>;
   viewTitle: (id: string) => string;
   issues: ReadonlyMap<string, InstalledViewIssue>;
-  openViewIds: ReadonlySet<string>;
+  openPanels: ReadonlyMap<string, string>;
   folderVisit: WorkspaceFolderVisit | "expired" | null;
 }) {
   const t = useT();
@@ -161,7 +161,7 @@ export function WorkspaceViewStack({
           {...dockViewMarker(WORKSPACE_DOCK_CATALOG)}
           {...stylex.props(sh.overlay)}
         >
-          <DockCatalogPage groups={catalog} openViewIds={openViewIds} searchRef={catalogSearchRef} />
+          <DockCatalogPage groups={catalog} openPanels={openPanels} searchRef={catalogSearchRef} />
         </div>
       </Activity>
       {/* Moving retained readers with the tab strip can reset their WebKit scroll positions. */}

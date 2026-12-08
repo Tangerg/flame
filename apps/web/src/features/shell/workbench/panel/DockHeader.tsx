@@ -34,36 +34,37 @@ const styles = stylex.create({
 
 function useDockCatalogGroups(
   groups: ContextDockDestinationGroup[],
-  openViewIds: ReadonlySet<string>,
+  openPanels: ReadonlyMap<string, string>,
   currentViewId?: string,
 ): CatalogPickerGroup[] {
   const t = useT();
   type Item = CatalogPickerGroup["items"][number];
-  const open = new Map<string, Item>();
+  const openKeywords = new Map<string, string[]>();
   const catalog = groups.flatMap((group) => {
     const label = t(group.title);
     const items: Item[] = [];
     for (const destination of group.destinations) {
+      const id = destination.viewId;
       const searchHint = destination.searchHint ? t(destination.searchHint) : undefined;
-      const item: Item = {
-        id: destination.viewId,
-        label: destination.title.label,
-        keywords: [
-          destination.viewId,
-          group.id,
-          label,
-          ...(destination.title.unqualified ? [destination.title.unqualified] : []),
-          ...(searchHint ? [searchHint] : []),
-        ],
-        active: destination.viewId === currentViewId,
-      };
-      if (openViewIds.has(item.id)) open.set(item.id, item);
-      else items.push(item);
+      const keywords = [
+        id,
+        group.id,
+        label,
+        ...(destination.title.unqualified ? [destination.title.unqualified] : []),
+        ...(searchHint ? [searchHint] : []),
+      ];
+      if (openPanels.has(id)) openKeywords.set(id, keywords);
+      else items.push({ id, label: destination.title.label, keywords });
     }
     return items.length ? [{ id: group.id, label, items }] : [];
   });
-  if (!open.size) return catalog;
-  const alreadyOpen = [...openViewIds].flatMap((id) => open.get(id) ?? []);
+  if (!openPanels.size) return catalog;
+  const alreadyOpen = Array.from(openPanels, ([id, label]) => ({
+    id,
+    label,
+    keywords: openKeywords.get(id) ?? [id],
+    active: id === currentViewId,
+  }));
   return [{ id: "open", label: t("contextDock.group.open"), items: alreadyOpen }, ...catalog];
 }
 
@@ -84,18 +85,18 @@ function WorkspaceViewPickerTrigger({
 export function WorkspaceViewPicker({
   triggerRef,
   groups,
-  openViewIds,
+  openPanels,
   activeViewId,
   onSelect,
 }: {
   triggerRef: RefObject<HTMLButtonElement | null>;
   groups: ContextDockDestinationGroup[];
-  openViewIds: ReadonlySet<string>;
+  openPanels: ReadonlyMap<string, string>;
   activeViewId: string;
   onSelect: (viewId: string, origin?: HTMLElement) => void;
 }) {
   const t = useT();
-  const pickerGroups = useDockCatalogGroups(groups, openViewIds, activeViewId);
+  const pickerGroups = useDockCatalogGroups(groups, openPanels, activeViewId);
   const label = t("dock.action.browse");
 
   return (
@@ -135,11 +136,11 @@ export function WorkspaceViewPicker({
 
 export function DockCatalogPage({
   groups,
-  openViewIds,
+  openPanels,
   searchRef,
 }: {
   groups: ContextDockDestinationGroup[];
-  openViewIds: ReadonlySet<string>;
+  openPanels: ReadonlyMap<string, string>;
   searchRef: RefObject<HTMLInputElement | null>;
 }) {
   const workspaceAccess = useWorkspace();
@@ -147,7 +148,7 @@ export function DockCatalogPage({
   const t = useT();
   return (
     <AgentDockCatalog
-      groups={useDockCatalogGroups(groups, openViewIds)}
+      groups={useDockCatalogGroups(groups, openPanels)}
       title={t("dock.catalog.title")}
       placeholder={t("dock.picker.placeholder")}
       emptyLabel={t("dock.picker.empty")}
@@ -162,14 +163,14 @@ export function DockHeader({
   activeViewId,
   tabs,
   groups,
-  openViewIds,
+  openPanels,
   summaryTriggerRef,
   returnAction,
 }: {
   activeViewId: string;
   tabs: AgentDockTab[];
   groups: ContextDockDestinationGroup[];
-  openViewIds: ReadonlySet<string>;
+  openPanels: ReadonlyMap<string, string>;
   summaryTriggerRef: RefObject<HTMLButtonElement | null>;
   returnAction?: { label: string; onReturn: () => void };
 }) {
@@ -214,7 +215,7 @@ export function DockHeader({
             <WorkspaceViewPicker
               triggerRef={pickerRef}
               groups={groups}
-              openViewIds={openViewIds}
+              openPanels={openPanels}
               activeViewId={activeViewId}
               onSelect={openWorkspaceViewInDock.bind(null, workspaceAccess)}
             />

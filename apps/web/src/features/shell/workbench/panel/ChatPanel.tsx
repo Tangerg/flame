@@ -305,6 +305,10 @@ export function ChatPanel({ ref }: Props) {
       : (viewTitle(id) ??
         t(isViewLoading(id) ? "packages.module.loading" : "workspace.view.unavailable.title"));
 
+  const openPanels = new Map<string, string>();
+  for (const id of openViewIds) {
+    if (id !== WORKSPACE_DOCK_CATALOG) openPanels.set(id, panelTitle(id));
+  }
   const dockTabs = useDockTabs(ownedDockViewIds, viewsById, panelTitle, dock.activeViewId);
   const panelSizes =
     panelLayout === "dock" && dockAvailable
@@ -346,7 +350,7 @@ export function ChatPanel({ ref }: Props) {
                     triggerRef={pickerRef}
                     key={activeSessionId}
                     groups={catalog}
-                    openViewIds={openViewIds}
+                    openPanels={openPanels}
                     activeViewId={fullPaneViewId}
                     onSelect={(id, origin) =>
                       workspaceAccess.navigation.openView(id, { origin, placement: "main" })
@@ -413,7 +417,7 @@ export function ChatPanel({ ref }: Props) {
                           activeViewId={presentedViewId}
                           tabs={dockTabs}
                           groups={catalog}
-                          openViewIds={openViewIds}
+                          openPanels={openPanels}
                           summaryTriggerRef={summaryTriggerRef}
                           returnAction={materialReturn}
                         />
@@ -431,7 +435,7 @@ export function ChatPanel({ ref }: Props) {
                         viewsById={viewsById}
                         viewTitle={panelTitle}
                         issues={issues}
-                        openViewIds={openViewIds}
+                        openPanels={openPanels}
                         folderVisit={folderVisit}
                       />
                     </AgentContextDock>

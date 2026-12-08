@@ -323,12 +323,17 @@ export function createWorkspaceNavigation(
     const reopeningFromOutside =
       origin && shown === "dock" && target !== undefined && markedDockViewId(origin) !== id;
     const opener = shown === undefined || newTarget || reopeningFromOutside ? origin : undefined;
-    if (requested === "dock" && (dock || id === WORKSPACE_DOCK_CATALOG)) {
+    const docked = useContextDockStore.getState().dockTabs.some(({ viewId }) => viewId === id);
+    if (requested === "dock" && (dock || docked || id === WORKSPACE_DOCK_CATALOG)) {
       showDockView(id, "open", opener, targetPatch);
       return;
     }
+    const remembered =
+      placement === "main" && shown !== "main" && docked && target === undefined
+        ? dockAddress(id)
+        : {};
     inspectFrom(id, opener, { target });
-    navigation.go({ view: id, ...targetPatch });
+    navigation.go({ view: id, ...remembered, ...targetPatch });
   }
 
   function closeDockView(id: string): void {
