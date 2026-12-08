@@ -669,6 +669,9 @@ requires confirmation.
 Pasted text attachments use a preview of their first nonblank line as the chip
 label and editor title. When previews match, their occurrence appears before the
 text so it stays visible when clipped. Blank text uses its size as a label.
+The add menu names local images and workspace file references by source. A local
+image becomes ready when the client can display it. The draft names unreadable
+images and offers a remove action.
 An explicit `@` file reference retains its authored text and is one inline
 control, even when the path wraps. It opens the full path in the file reader.
 

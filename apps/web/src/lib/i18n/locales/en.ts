@@ -197,7 +197,7 @@ export const en = {
   "composer.model.toolUse": "Tools",
   "composer.model.structuredOutput": "Structured output",
   "composer.model.knowledgeCutoff": "Knowledge {{cutoff}}",
-  "composer.attachImage": "Attach image…",
+  "composer.attachImage": "Attach a local image…",
   "composer.attachImage.unsupported": "This model doesn’t accept images",
   "composer.attachImage.compatibility":
     "{{model}} doesn’t accept images. Remove the images or start a turn with a model that accepts them.",
@@ -1102,7 +1102,7 @@ export const en = {
   "dock.action.expand": "Open full width",
   "dock.action.openFull": "Open material full width",
   "composer.add": "Add to message",
-  "composer.add.file": "Reference a file…",
+  "composer.add.file": "Reference a workspace file…",
   "composer.add.command": "Run a command…",
   "composer.add.command.startsMessage": "A command starts an empty message.",
   "composer.starters": "Ways to begin",

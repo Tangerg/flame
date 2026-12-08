@@ -36,6 +36,19 @@ export async function fileToInputImage(
       reject(cause);
     }
   });
+  signal?.throwIfAborted();
+  // A successful file read can still contain an image the client cannot display.
+  const preview = new Image();
+  const cancelDecode = () => preview.removeAttribute("src");
+  signal?.addEventListener("abort", cancelDecode, { once: true });
+  try {
+    preview.src = dataUrl;
+    await preview.decode();
+    signal?.throwIfAborted();
+  } finally {
+    signal?.removeEventListener("abort", cancelDecode);
+  }
+
   const comma = dataUrl.indexOf(",");
   const data = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
   return { mime: file.type, data };
