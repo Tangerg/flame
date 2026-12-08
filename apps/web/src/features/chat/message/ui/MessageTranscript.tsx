@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { ReadingList, type ReadingListHandle } from "@flame/ui";
-import { memo, type ComponentProps, type ReactNode, type Ref } from "react";
+import { memo, useMemo, type ComponentProps, type ReactNode, type Ref } from "react";
 import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { type Message } from "@/features/agent/public/sessionView";
 import { dayKey, formatDay } from "@/lib/i18n/relativeTime";
@@ -12,6 +12,7 @@ import { MessageTurn } from "@/features/chat/message/ui/MessageTurn";
 import { readingColumn as rc } from "@/features/chat/message/ui/readingColumn";
 import { TurnErrorBoundary } from "@/features/chat/message/ui/TurnErrorBoundary";
 import { useStandaloneToolResult } from "@/features/chat/public/tools/rendering";
+import { resultsByMessage } from "@/features/chat/message/application/turnResults";
 
 const styles = stylex.create({ dayPad: { paddingBlock: space.s1 } });
 
@@ -92,6 +93,10 @@ export function MessageTranscript({
 }: Props) {
   const t = useT();
   const standaloneToolResult = useStandaloneToolResult();
+  const results = useMemo(
+    () => (ctx.childRunId === undefined ? resultsByMessage(rows, standaloneToolResult) : undefined),
+    [ctx.childRunId, rows, standaloneToolResult],
+  );
   const dayBreaks = transcriptDayBreaks(rows);
   return (
     <ReadingList
@@ -117,6 +122,7 @@ export function MessageTranscript({
             isLast={index === rows.length - 1}
             isRunning={isRunning}
             standaloneToolResult={standaloneToolResult}
+            turnResults={results?.get(row.message.id)}
             previous={rows[index - 1]?.message}
             next={rows[index + 1]?.message}
             opensDay={dayBreaks[index] ?? false}

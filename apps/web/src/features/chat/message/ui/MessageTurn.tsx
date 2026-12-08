@@ -7,6 +7,8 @@ import { useMotion } from "@/lib/motion";
 import { type Message } from "@/features/agent/public/sessionView";
 import { MessageBlock } from "@/features/chat/message/ui/MessageBlock";
 import { finalAnswerFollows } from "@/features/chat/message/application/messageBlockModel";
+import { type TurnResults } from "@/features/chat/message/application/turnResults";
+import { TurnResultsDisclosure } from "@/features/chat/message/ui/TurnResultsDisclosure";
 const styles = stylex.create({
   turn: { position: "relative" },
   next: { marginTop: space.s6 },
@@ -18,11 +20,13 @@ export function MessageTurn({
   previous,
   next,
   className,
+  turnResults,
   ...props
 }: Omit<ComponentProps<typeof MessageBlock>, "answerFollows"> & {
   previous?: Message;
   next?: Message;
   className?: string;
+  turnResults?: TurnResults;
 }) {
   const { enterUp } = useMotion();
   const { message } = props.row;
@@ -51,6 +55,13 @@ export function MessageTurn({
       )}
     >
       <MessageBlock {...props} answerFollows={finalAnswerFollows(message, next)} />
+      {turnResults && message.runId && (
+        <TurnResultsDisclosure
+          results={turnResults}
+          runId={message.runId}
+          sessionId={props.sessionId}
+        />
+      )}
     </motion.div>
   );
 }
