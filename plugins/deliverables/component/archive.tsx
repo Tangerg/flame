@@ -1,7 +1,6 @@
 import { useState, type Ref } from "react";
 import type { Translate } from "@flame/component-sdk";
 import {
-  Badge,
   Button,
   Callout,
   Disclosure,
@@ -15,6 +14,8 @@ import {
   SearchField,
   Select,
   Toolbar,
+  ListBox,
+  Chip,
 } from "@flame/ui";
 import {
   formatSchema,
@@ -103,6 +104,7 @@ function ArchivePaging({
         onClick={() => {
           void state.page(page, "previous");
         }}
+        variant="ghost"
       >
         {t("previous")}
       </Button>
@@ -112,6 +114,7 @@ function ArchivePaging({
         onClick={() => {
           void state.page(page, "next");
         }}
+        variant="ghost"
       >
         {t("next")}
       </Button>
@@ -143,26 +146,47 @@ export function ArchiveList({
   return (
     <PanelSection title={t("list.title")}>
       <Toolbar label={t("list.filters")}>
-        <SearchField
-          ref={searchFieldRef}
-          aria-label={t("list.search")}
-          value={search}
-          clearLabel={t("search.clear")}
-          onChange={(event) => setSearch(event.target.value)}
-          onClear={() => setSearch("")}
-        />
+        <SearchField value={search} onClear={() => setSearch("")}>
+          <SearchField.Group>
+            <SearchField.SearchIcon />
+            <SearchField.Input
+              ref={searchFieldRef}
+              aria-label={t("list.search")}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <SearchField.ClearButton aria-label={t("search.clear")} />
+          </SearchField.Group>
+        </SearchField>
         <Select
-          label={t("list.format")}
           value={format}
-          onValueChange={setFormat}
-          options={[
+          onValueChange={(value) => value !== null && setFormat(value)}
+          items={[
             { value: ALL_FORMATS, label: t("list.all") },
             ...formatSchema.options.map((value) => ({
               value,
               label: t(`format.${value}`),
             })),
           ]}
-        />
+        >
+          <Select.Trigger aria-label={t("list.format")}>
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              {(option) => (
+                <ListBox.Item
+                  id={option.value}
+                  textValue={option.label}
+                  disabled={option.disabled}
+                >
+                  {option.label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              )}
+            </ListBox>
+          </Select.Popover>
+        </Select>
       </Toolbar>
       <ArchiveReadStatus read={state.list} t={t} />
       <RecordGroup variant="list" hidden={!entries.length}>
@@ -180,7 +204,7 @@ export function ArchiveList({
             <RecordSummary
               title={entry.title}
               description={formatTimestamp(entry.createdAt, dateTime)}
-              status={<Badge>{entry.format.toUpperCase()}</Badge>}
+              status={<Chip>{entry.format.toUpperCase()}</Chip>}
             />
           </RecordButton>
         ))}
@@ -234,52 +258,61 @@ function RevisionDetails({
   t: Translate;
 }) {
   return (
-    <Disclosure title={t("revision.details")}>
-      <Facts
-        values={[
-          [t("document.id"), selection.id],
-          [t("document.created"), created],
-          [t("revision.id"), selection.revision],
-          [t("revision.created"), revisionCreated],
-        ]}
-      />
-      {document && (
-        <>
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("revision.details")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
           <Facts
             values={[
-              [
-                t("revision.parent"),
-                document.revision.parent ?? t("revision.first"),
-              ],
-              [
-                t("revision.restored"),
-                document.revision.operation === "restore"
-                  ? document.revision.restored
-                  : undefined,
-              ],
-              [t("file.hash"), document.revision.sha256],
+              [t("document.id"), selection.id],
+              [t("document.created"), created],
+              [t("revision.id"), selection.revision],
+              [t("revision.created"), revisionCreated],
             ]}
           />
-          {inspection && (
-            <Facts
-              values={Object.entries(inspection.facts).map(([key, value]) => [
-                key,
-                String(value),
-              ])}
-            />
+          {document && (
+            <>
+              <Facts
+                values={[
+                  [
+                    t("revision.parent"),
+                    document.revision.parent ?? t("revision.first"),
+                  ],
+                  [
+                    t("revision.restored"),
+                    document.revision.operation === "restore"
+                      ? document.revision.restored
+                      : undefined,
+                  ],
+                  [t("file.hash"), document.revision.sha256],
+                ]}
+              />
+              {inspection && (
+                <Facts
+                  values={Object.entries(inspection.facts).map(
+                    ([key, value]) => [key, String(value)],
+                  )}
+                />
+              )}
+              <Source
+                label={t("content.original")}
+                value={document.inspectionJSON}
+              />
+              {document.processingJSON && (
+                <Source
+                  label={t("revision.processing")}
+                  value={document.processingJSON}
+                />
+              )}
+            </>
           )}
-          <Source
-            label={t("content.original")}
-            value={document.inspectionJSON}
-          />
-          {document.processingJSON && (
-            <Source
-              label={t("revision.processing")}
-              value={document.processingJSON}
-            />
-          )}
-        </>
-      )}
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }
@@ -309,11 +342,31 @@ export function RevisionHistory({
     <>
       <ArchiveReadStatus read={state.history} t={t} />
       <Select
-        label={t("history.choose")}
         value={selection.revision}
-        onValueChange={(revision) => state.open({ id: selection.id, revision })}
-        options={revisionChoices(revisions, selection.revision, dateTime, t)}
-      />
+        onValueChange={(revision) =>
+          revision !== null && state.open({ id: selection.id, revision })
+        }
+        items={revisionChoices(revisions, selection.revision, dateTime, t)}
+      >
+        <Select.Trigger aria-label={t("history.choose")}>
+          <Select.Value />
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {(option) => (
+              <ListBox.Item
+                id={option.value}
+                textValue={option.label}
+                disabled={option.disabled}
+              >
+                {option.label}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            )}
+          </ListBox>
+        </Select.Popover>
+      </Select>
       {document && document.revision.id !== document.document.head && (
         <Button
           disabled={state.blocked}
@@ -329,6 +382,7 @@ export function RevisionHistory({
               (value) => state.selectRevision(value, captured),
             );
           }}
+          variant="ghost"
         >
           {t("history.restore")}
         </Button>

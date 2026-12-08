@@ -9,6 +9,7 @@ import {
   RecordGroup,
   RecordSummary,
   Select,
+  ListBox,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import { PARAGRAPH_STYLES } from "../contracts/content";
@@ -48,17 +49,17 @@ type ChangeItem<Target> = {
 // Underline and strike-through carry the change without relying on color.
 const MARKS = {
   added: {
-    background: token.surface.successBadge,
-    color: token.color.successBadgeText,
+    background: token.surface.successSoft,
+    color: token.color.successSoftForeground,
     textDecorationLine: "underline",
   },
   removed: {
-    background: token.surface.negativeBadge,
-    color: token.color.negativeBadgeText,
+    background: token.surface.dangerSoft,
+    color: token.color.dangerSoftForeground,
     textDecorationLine: "line-through",
   },
 } satisfies Record<string, CSSProperties>;
-const MUTED = { color: token.color.fgMuted };
+const MUTED = { color: token.color.muted };
 const ROW = {
   paddingInline: token.rowInset.inline,
   paddingBlock: token.layout.rowPadding,
@@ -136,7 +137,10 @@ function ChangeList<Target>({
         ))}
       </RecordGroup>
       {items.length > limit && (
-        <Button onClick={() => setLimit(limit + LIMITS.pageSize)}>
+        <Button
+          onClick={() => setLimit(limit + LIMITS.pageSize)}
+          variant="ghost"
+        >
           {t("changes.more", {
             count: Math.min(LIMITS.pageSize, items.length - limit),
           })}
@@ -162,39 +166,67 @@ export function RevisionChanges<T, Operation>({
   const before = comparison.read?.value;
   const after = live.read?.value;
   return (
-    <Disclosure
-      title={t("changes.title")}
-      open={comparison.open}
-      onOpenChange={comparison.setOpen}
-    >
-      {comparison.base === undefined ? (
-        <Metadata>{t("changes.first")}</Metadata>
-      ) : (
-        <>
-          <Select
-            label={t("changes.base")}
-            value={comparison.base}
-            onValueChange={comparison.choose}
-            options={comparison.choices.map(({ id, revision }) => ({
-              value: id,
-              label: revision
-                ? revisionLabel(revision, dateTime, t)
-                : id.slice(0, 12),
-            }))}
-          />
-          {comparison.read?.error && (
-            <Callout kind="warning">
-              {comparison.read.error}{" "}
-              <Button onClick={live.retry}>{t("draft.retry")}</Button>
-            </Callout>
-          )}
-          {before && after
-            ? children(before, after)
-            : !comparison.read?.error && (
-                <Metadata role="status">{t("changes.loading")}</Metadata>
+    <Disclosure open={comparison.open} onOpenChange={comparison.setOpen}>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("changes.title")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
+          {comparison.base === undefined ? (
+            <Metadata>{t("changes.first")}</Metadata>
+          ) : (
+            <>
+              <Select
+                value={comparison.base}
+                onValueChange={(value) =>
+                  value !== null && comparison.choose(value)
+                }
+                items={comparison.choices.map(({ id, revision }) => ({
+                  value: id,
+                  label: revision
+                    ? revisionLabel(revision, dateTime, t)
+                    : id.slice(0, 12),
+                }))}
+              >
+                <Select.Trigger aria-label={t("changes.base")}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
+              {comparison.read?.error && (
+                <Callout kind="warning">
+                  {comparison.read.error}{" "}
+                  <Button onClick={live.retry} variant="ghost">
+                    {t("draft.retry")}
+                  </Button>
+                </Callout>
               )}
-        </>
-      )}
+              {before && after
+                ? children(before, after)
+                : !comparison.read?.error && (
+                    <Metadata role="status">{t("changes.loading")}</Metadata>
+                  )}
+            </>
+          )}
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }

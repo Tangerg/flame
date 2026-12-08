@@ -1,6 +1,5 @@
 import { type Translate } from "@flame/component-sdk";
 import {
-  Badge,
   Button,
   Callout,
   Disclosure,
@@ -10,6 +9,7 @@ import {
   RecordBody,
   RecordGroup,
   Toolbar,
+  Chip,
 } from "@flame/ui";
 import { Outcome } from "./result";
 import { type ComputerView, commandLabel } from "./controls";
@@ -39,6 +39,7 @@ export function ConsoleHistory({
         <Button
           disabled={state.history?.loading}
           onClick={() => void state.loadHistory()}
+          variant="ghost"
         >
           {t("history.refresh")}
         </Button>
@@ -62,52 +63,66 @@ export function ConsoleHistory({
               {dateTime.format(new Date(entry.admittedAt))}
             </Metadata>
             <Disclosure
-              title={entry.id}
               open={result !== undefined}
               data-focused={result !== undefined}
               onOpenChange={(open) => {
                 if (open) void state.inspect(entry.id);
                 else state.closeInspection();
               }}
-              actions={
+            >
+              <Disclosure.Heading>
+                <Disclosure.Trigger>
+                  {entry.id}
+                  <Disclosure.Indicator />
+                </Disclosure.Trigger>
                 <>
                   {!entry.settled && (
-                    <Badge tone="warning">{t("history.unknown")}</Badge>
+                    <Chip color="warning">{t("history.unknown")}</Chip>
                   )}
                   {result && (
                     <Button
                       focusableWhenDisabled
                       disabled={result.loading}
                       onClick={() => void state.inspect(entry.id)}
+                      variant="ghost"
                     >
                       {t("result.refresh")}
                     </Button>
                   )}
                 </>
-              }
-            >
-              {result && (
-                <RecordGroup
-                  role="region"
-                  aria-label={t("result.title")}
-                  aria-busy={result.loading}
-                >
-                  {result.loading && (
-                    <p role="status">{t("history.reading")}</p>
-                  )}
-                  {result.error && (
-                    <div role="alert">
-                      {result.value && (
-                        <Callout kind="warning">{t("result.stale")}</Callout>
+              </Disclosure.Heading>
+              <Disclosure.Content>
+                <Disclosure.Body>
+                  {result && (
+                    <RecordGroup
+                      role="region"
+                      aria-label={t("result.title")}
+                      aria-busy={result.loading}
+                    >
+                      {result.loading && (
+                        <p role="status">{t("history.reading")}</p>
                       )}
-                      <RecordBody>{result.error}</RecordBody>
-                    </div>
+                      {result.error && (
+                        <div role="alert">
+                          {result.value && (
+                            <Callout kind="warning">
+                              {t("result.stale")}
+                            </Callout>
+                          )}
+                          <RecordBody>{result.error}</RecordBody>
+                        </div>
+                      )}
+                      {result.value && (
+                        <Outcome
+                          record={result.value}
+                          t={t}
+                          dateTime={dateTime}
+                        />
+                      )}
+                    </RecordGroup>
                   )}
-                  {result.value && (
-                    <Outcome record={result.value} t={t} dateTime={dateTime} />
-                  )}
-                </RecordGroup>
-              )}
+                </Disclosure.Body>
+              </Disclosure.Content>
             </Disclosure>
           </RecordGroup>
         );
@@ -117,12 +132,14 @@ export function ConsoleHistory({
           <Button
             disabled={!hasPrevious || state.history?.loading}
             onClick={() => void state.page("previous")}
+            variant="ghost"
           >
             {t("history.previous")}
           </Button>
           <Button
             disabled={!state.history?.value?.next || state.history.loading}
             onClick={() => void state.page("next")}
+            variant="ghost"
           >
             {t("history.next")}
           </Button>

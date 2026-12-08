@@ -1,7 +1,7 @@
 import { iconGlyph } from "@/ui/icons/index";
 import { type ComponentPropsWithoutRef } from "react";
 import { clsx } from "clsx";
-import { IconButton } from "@flame/ui";
+import { Button, Tooltip, Icon, GlyphSwap } from "@flame/ui";
 type AgentHeaderCorner = "window" | "drawer";
 
 interface AgentSurfaceHeaderProps extends ComponentPropsWithoutRef<"div"> {
@@ -44,14 +44,26 @@ export function AgentDockToggle({
   hideLabel: string;
 }) {
   return (
-    <IconButton
-      icon={iconGlyph("panel-r")}
-      hoverIcon={iconGlyph(open ? "x" : undefined)}
-      size="sm"
-      aria-expanded={open}
-      aria-label={open ? hideLabel : showLabel}
-      onClick={(event) => onToggle(event.currentTarget)}
-    />
+    <Tooltip>
+      <Button
+        aria-expanded={open}
+        aria-label={open ? hideLabel : showLabel}
+        onClick={(event) => onToggle(event.currentTarget)}
+        variant="ghost"
+        isIconOnly
+        size="sm"
+      >
+        {open ? (
+          <GlyphSwap
+            rest={<Icon glyph={iconGlyph("panel-r")} size="sm" />}
+            hover={<Icon glyph={iconGlyph("x")} size="sm" />}
+          />
+        ) : (
+          <Icon glyph={iconGlyph("panel-r")} size="sm" />
+        )}
+      </Button>
+      <Tooltip.Content>{open ? hideLabel : showLabel}</Tooltip.Content>
+    </Tooltip>
   );
 }
 
@@ -67,12 +79,18 @@ export function AgentDrawerToggle({
   collapseLabel: string;
 }) {
   return (
-    <IconButton
-      icon={iconGlyph("panel-l")}
-      size="sm"
-      aria-expanded={!collapsed}
-      aria-label={collapsed ? expandLabel : collapseLabel}
-      onClick={onToggle}
-    />
+    <Tooltip>
+      <Button
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? expandLabel : collapseLabel}
+        onClick={onToggle}
+        variant="ghost"
+        isIconOnly
+        size="sm"
+      >
+        <Icon glyph={iconGlyph("panel-l")} size="sm" />
+      </Button>
+      <Tooltip.Content>{collapsed ? expandLabel : collapseLabel}</Tooltip.Content>
+    </Tooltip>
   );
 }

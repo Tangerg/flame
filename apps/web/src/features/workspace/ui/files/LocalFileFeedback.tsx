@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { type RefObject } from "react";
 import { useT } from "@/lib/i18n/index";
-import { SystemMessage } from "@flame/ui";
+import { Alert, Icon, Button } from "@flame/ui";
 
 const styles = stylex.create({
   feedback: { flexShrink: 0, maxHeight: "40dvh", overflowY: "auto", overscrollBehavior: "contain" },
@@ -25,12 +25,15 @@ export function LocalFileFeedback({
   if (actions.failure === undefined) return null;
   return (
     <div {...stylex.props(styles.feedback)}>
-      <SystemMessage
-        variant="error"
-        data-slot="local-file-feedback"
-        action={{
-          label: t("common.close"),
-          onClick: () => {
+      <Alert data-slot="local-file-feedback" status="danger">
+        <Alert.Indicator />
+        <Alert.Content>
+          <Alert.Description>{actions.failure}</Alert.Description>
+        </Alert.Content>
+        <Button
+          size="sm"
+          variant="tertiary"
+          onClick={() => {
             const host = focusTarget.current;
             const active = host?.ownerDocument.activeElement;
             if (
@@ -39,11 +42,11 @@ export function LocalFileFeedback({
             )
               host?.focus({ preventScroll: true });
             actions.dismissFeedback();
-          },
-        }}
-      >
-        {actions.failure}
-      </SystemMessage>
+          }}
+        >
+          {t("common.close")}
+        </Button>
+      </Alert>
     </div>
   );
 }

@@ -21,7 +21,8 @@ import {
   RecordGroup,
   Select,
   TextArea,
-  TextField,
+  ListBox,
+  Input,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -235,15 +236,23 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
           </RecordGroup>
         )}
         <FormActions label={t("rule")}>
-          <Button onClick={() => setRefresh((value) => value + 1)}>
+          <Button
+            onClick={() => setRefresh((value) => value + 1)}
+            variant="ghost"
+          >
             {t("refresh")}
           </Button>
-          {recover && <Button onClick={recover}>{t("recover")}</Button>}
+          {recover && (
+            <Button onClick={recover} variant="ghost">
+              {t("recover")}
+            </Button>
+          )}
           {settings && (
             <>
               <Button
                 onClick={begin}
                 disabled={!session || !workspace || locked}
+                variant="ghost"
               >
                 {t("follow")}
               </Button>
@@ -257,6 +266,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
                       }),
                     )
                   }
+                  variant="ghost"
                 >
                   {t("stop")}
                 </Button>
@@ -288,7 +298,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
               {editor.draft.targetSessionId} · {editor.draft.workspace}
             </Metadata>
             <FormField label={t("method")}>
-              <TextField
+              <Input
                 required
                 value={editor.draft.title}
                 onChange={(change) =>
@@ -346,10 +356,14 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
               {t("capture")}
             </label>
             <FormActions label={t("rule")}>
-              <Button type="submit" disabled={locked}>
+              <Button type="submit" disabled={locked} variant="ghost">
                 {t("enable")}
               </Button>
-              <Button onClick={() => setEditor(undefined)} disabled={locked}>
+              <Button
+                onClick={() => setEditor(undefined)}
+                disabled={locked}
+                variant="ghost"
+              >
                 {t("dismiss")}
               </Button>
             </FormActions>
@@ -361,19 +375,37 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
         {latest && (
           <FormField label={t("observation")}>
             <Select
-              label={t("observation")}
               value={selected || "latest"}
               onValueChange={(value) =>
-                setSelected(value === "latest" ? "" : value)
+                value !== null && setSelected(value === "latest" ? "" : value)
               }
-              options={[
+              items={[
                 { value: "latest", label: t("latest") },
                 ...(read?.events ?? []).map((value) => ({
                   value: value.id,
                   label: `${time(value.observedAt)} · ${t(value.kind)}`,
                 })),
               ]}
-            />
+            >
+              <Select.Trigger aria-label={t("observation")}>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {(option) => (
+                    <ListBox.Item
+                      id={option.value}
+                      textValue={option.label}
+                      disabled={option.disabled}
+                    >
+                      {option.label}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  )}
+                </ListBox>
+              </Select.Popover>
+            </Select>
           </FormField>
         )}
         {observed?.error && <p role="alert">{observed.error}</p>}
@@ -427,6 +459,7 @@ export function FileWatch({ context, locale }: PluginComponentProps) {
                         setMutationError(failureText(error));
                     });
                 }}
+                variant="ghost"
               >
                 {t("openSession")}
               </Button>

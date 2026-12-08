@@ -152,28 +152,36 @@ export function TrajectoryReport({
           const expansion = expanded.get(key);
           return (
             <Disclosure
-              variant="row"
               key={key}
               data-trajectory-record={key}
               data-trajectory-kind={
                 row.type === "item" ? row.item.type : row.type
               }
-              title={title(row, t, clock)}
               open={expansion !== undefined}
               onOpenChange={(open) => setRecordOpen(key, open)}
             >
-              <Metadata>
-                <time dateTime={row.occurredAt}>
-                  {occurred.format(new Date(row.occurredAt))}
-                </time>
-              </Metadata>
-              <Observation
-                row={row}
-                t={t}
-                occurred={occurred}
-                expansion={expansion}
-                onEvidenceOpenChange={(open) => setEvidenceOpen(key, open)}
-              />
+              <Disclosure.Heading>
+                <Disclosure.Trigger>
+                  {title(row, t, clock)}
+                  <Disclosure.Indicator />
+                </Disclosure.Trigger>
+              </Disclosure.Heading>
+              <Disclosure.Content>
+                <Disclosure.Body>
+                  <Metadata>
+                    <time dateTime={row.occurredAt}>
+                      {occurred.format(new Date(row.occurredAt))}
+                    </time>
+                  </Metadata>
+                  <Observation
+                    row={row}
+                    t={t}
+                    occurred={occurred}
+                    expansion={expansion}
+                    onEvidenceOpenChange={(open) => setEvidenceOpen(key, open)}
+                  />
+                </Disclosure.Body>
+              </Disclosure.Content>
             </Disclosure>
           );
         })}
@@ -186,7 +194,7 @@ export function TrajectoryReport({
             }
             action={
               (kind !== UNFILTERED || run !== UNFILTERED || search !== "") && (
-                <Button variant="soft" onClick={onClearFilters}>
+                <Button onClick={onClearFilters} variant="tertiary">
                   {t("filters.clear")}
                 </Button>
               )
@@ -194,19 +202,29 @@ export function TrajectoryReport({
           />
         )}
       </RecordGroup>
-      <Disclosure title={t("modelActivity.title")}>
-        <Facts
-          values={[
-            [
-              t("fact.logicalModelCalls"),
-              rows.filter((row) => row.type === "model").length,
-            ],
-            [
-              t("fact.modelEndpoints"),
-              rows.filter((row) => row.type === "endpoint").length,
-            ],
-          ]}
-        />
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("modelActivity.title")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <Facts
+              values={[
+                [
+                  t("fact.logicalModelCalls"),
+                  rows.filter((row) => row.type === "model").length,
+                ],
+                [
+                  t("fact.modelEndpoints"),
+                  rows.filter((row) => row.type === "endpoint").length,
+                ],
+              ]}
+            />
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
     </>
   );

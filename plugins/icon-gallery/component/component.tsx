@@ -13,6 +13,7 @@ import {
   Tile,
   TileGrid,
   FilterBar,
+  ListBox,
 } from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -56,27 +57,46 @@ export function Gallery({ locale }: PluginComponentProps) {
         <FilterBar
           label={t("filters.label")}
           search={
-            <SearchField
-              size="lg"
-              aria-label={t("filter.label")}
-              placeholder={t("filter.placeholder")}
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              onClear={() => setFilter("")}
-              clearLabel={t("filter.clear")}
-            />
+            <SearchField value={filter} onClear={() => setFilter("")}>
+              <SearchField.Group>
+                <SearchField.SearchIcon />
+                <SearchField.Input
+                  aria-label={t("filter.label")}
+                  placeholder={t("filter.placeholder")}
+                  onChange={(event) => setFilter(event.target.value)}
+                />
+                <SearchField.ClearButton aria-label={t("filter.clear")} />
+              </SearchField.Group>
+            </SearchField>
           }
         >
           <Select
-            size="lg"
-            label={t("category.label")}
             value={group}
-            onValueChange={setGroup}
-            options={[
+            onValueChange={(value) => value !== null && setGroup(value)}
+            items={[
               { value: "", label: t("category.all") },
               ...groups.map((value) => ({ value, label: value })),
             ]}
-          />
+          >
+            <Select.Trigger aria-label={t("category.label")}>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {(option) => (
+                  <ListBox.Item
+                    id={option.value}
+                    textValue={option.label}
+                    disabled={option.disabled}
+                  >
+                    {option.label}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                )}
+              </ListBox>
+            </Select.Popover>
+          </Select>
         </FilterBar>
       }
     >

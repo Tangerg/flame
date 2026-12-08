@@ -13,8 +13,10 @@ import {
   RecordSummary,
   SearchField,
   Select,
-  TextField,
   Toolbar,
+  ListBox,
+  Input,
+  ListRow,
 } from "@flame/ui";
 import { type FormatCatalog, type Inspection } from "../contracts/content";
 import { METHODS } from "../contracts/methods";
@@ -44,63 +46,87 @@ function StructuredContent({
   const pageSize = 25;
   const shown = rows.slice(page * pageSize, (page + 1) * pageSize);
   return (
-    <Disclosure title={t("content.title")} keepMounted>
-      <Metadata>{t("content.help")}</Metadata>
-      {inspection.truncated && (
-        <Callout kind="note">{t("content.truncated")}</Callout>
-      )}
-      <SearchField
-        aria-label={t("content.search")}
-        clearLabel={t("search.clear")}
-        value={search}
-        onChange={(event) => {
-          setSearch(event.target.value);
-          setPage(0);
-        }}
-        onClear={() => {
-          setSearch("");
-          setPage(0);
-        }}
-      />
-      <RecordGroup variant="list" hidden={!shown.length}>
-        {shown.map((item) => {
-          const preview = contentPreview(item.text);
-          const identity = `${item.kind} · ${item.id}`;
-          return (
-            <Disclosure
-              key={item.id}
-              variant="row"
-              title={
-                <RecordSummary
-                  title={preview || identity}
-                  description={preview ? identity : undefined}
-                />
-              }
-            >
-              <RecordBody>{item.text}</RecordBody>
-            </Disclosure>
-          );
-        })}
-      </RecordGroup>
-      {!shown.length && <Metadata>{t("content.empty")}</Metadata>}
-      {(page > 0 || rows.length > (page + 1) * pageSize) && (
-        <Toolbar label={t("content.paging")}>
-          <Button
-            disabled={page === 0}
-            focusableWhenDisabled
-            onClick={() => setPage(page - 1)}
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("content.title")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content keepMounted>
+        <Disclosure.Body>
+          <Metadata>{t("content.help")}</Metadata>
+          {inspection.truncated && (
+            <Callout kind="note">{t("content.truncated")}</Callout>
+          )}
+          <SearchField
+            value={search}
+            onClear={() => {
+              setSearch("");
+              setPage(0);
+            }}
           >
-            {t("previous")}
-          </Button>
-          <Button
-            disabled={rows.length <= (page + 1) * pageSize}
-            focusableWhenDisabled
-            onClick={() => setPage(page + 1)}
-          >
-            {t("next")}
-          </Button>
-        </Toolbar>
-      )}
+            <SearchField.Group>
+              <SearchField.SearchIcon />
+              <SearchField.Input
+                aria-label={t("content.search")}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(0);
+                }}
+              />
+              <SearchField.ClearButton aria-label={t("search.clear")} />
+            </SearchField.Group>
+          </SearchField>
+          <RecordGroup variant="list" hidden={!shown.length}>
+            {shown.map((item) => {
+              const preview = contentPreview(item.text);
+              const identity = `${item.kind} · ${item.id}`;
+              return (
+                <ListRow key={item.id}>
+                  <Disclosure>
+                    <Disclosure.Heading>
+                      <Disclosure.Trigger>
+                        <RecordSummary
+                          title={preview || identity}
+                          description={preview ? identity : undefined}
+                        />
+                        <Disclosure.Indicator />
+                      </Disclosure.Trigger>
+                    </Disclosure.Heading>
+                    <Disclosure.Content>
+                      <Disclosure.Body>
+                        <RecordBody>{item.text}</RecordBody>
+                      </Disclosure.Body>
+                    </Disclosure.Content>
+                  </Disclosure>
+                </ListRow>
+              );
+            })}
+          </RecordGroup>
+          {!shown.length && <Metadata>{t("content.empty")}</Metadata>}
+          {(page > 0 || rows.length > (page + 1) * pageSize) && (
+            <Toolbar label={t("content.paging")}>
+              <Button
+                disabled={page === 0}
+                focusableWhenDisabled
+                onClick={() => setPage(page - 1)}
+                variant="ghost"
+              >
+                {t("previous")}
+              </Button>
+              <Button
+                disabled={rows.length <= (page + 1) * pageSize}
+                focusableWhenDisabled
+                onClick={() => setPage(page + 1)}
+                variant="ghost"
+              >
+                {t("next")}
+              </Button>
+            </Toolbar>
+          )}
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }
@@ -139,34 +165,48 @@ function ProvenanceDisclosure({
   t: Translate;
 }) {
   return (
-    <Disclosure title={t("provenance.title")}>
-      <Metadata>{t("provenance.help")}</Metadata>
-      {provenance.sources.map((source, index) => (
-        <RecordGroup key={index}>
-          <RecordBody>{source.title}</RecordBody>
-          {safeSource(source.uri) ? (
-            <a href={safeSource(source.uri)} target="_blank" rel="noreferrer">
-              {source.uri}
-            </a>
-          ) : (
-            <RecordBody>{source.uri}</RecordBody>
-          )}
-          {source.note && <Metadata>{source.note}</Metadata>}
-        </RecordGroup>
-      ))}
-      <Facts
-        values={[
-          [
-            t("provenance.assumptions"),
-            provenance.assumptions.join("\n") || t("notRecorded"),
-          ],
-          [t("provenance.units"), provenance.units || t("notRecorded")],
-          [
-            t("provenance.reproduction"),
-            provenance.reproduction || t("notRecorded"),
-          ],
-        ]}
-      />
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("provenance.title")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
+          <Metadata>{t("provenance.help")}</Metadata>
+          {provenance.sources.map((source, index) => (
+            <RecordGroup key={index}>
+              <RecordBody>{source.title}</RecordBody>
+              {safeSource(source.uri) ? (
+                <a
+                  href={safeSource(source.uri)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {source.uri}
+                </a>
+              ) : (
+                <RecordBody>{source.uri}</RecordBody>
+              )}
+              {source.note && <Metadata>{source.note}</Metadata>}
+            </RecordGroup>
+          ))}
+          <Facts
+            values={[
+              [
+                t("provenance.assumptions"),
+                provenance.assumptions.join("\n") || t("notRecorded"),
+              ],
+              [t("provenance.units"), provenance.units || t("notRecorded")],
+              [
+                t("provenance.reproduction"),
+                provenance.reproduction || t("notRecorded"),
+              ],
+            ]}
+          />
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }
@@ -186,29 +226,41 @@ function CopyDisclosure({
     t("copy.defaultTitle", { title: document.document.title }),
   );
   return (
-    <Disclosure title={t("copy.title")}>
-      <FormField label={t("copy.name")}>
-        <TextField
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-      </FormField>
-      <Button
-        disabled={state.blocked || !title.trim()}
-        onClick={() =>
-          void state.run(
-            METHODS.copy,
-            {
-              id: document.document.id,
-              revision: document.revision.id,
-              title: title.trim(),
-            },
-            (value) => state.open({ id: value.documentId, revision: value.id }),
-          )
-        }
-      >
-        {t("copy.action")}
-      </Button>
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("copy.title")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
+          <FormField label={t("copy.name")}>
+            <Input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </FormField>
+          <Button
+            disabled={state.blocked || !title.trim()}
+            onClick={() =>
+              void state.run(
+                METHODS.copy,
+                {
+                  id: document.document.id,
+                  revision: document.revision.id,
+                  title: title.trim(),
+                },
+                (value) =>
+                  state.open({ id: value.documentId, revision: value.id }),
+              )
+            }
+            variant="ghost"
+          >
+            {t("copy.action")}
+          </Button>
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }
@@ -232,50 +284,63 @@ function RemovalDisclosure({
   t: Translate;
 }) {
   return (
-    <Disclosure title={t("remove.title")}>
-      <Metadata>{t("remove.help")}</Metadata>
-      {removal ? (
-        <RecordGroup>
-          <Callout kind="warning">
-            {t("remove.confirmation", { title: document.document.title })}
-          </Callout>
-          <FormActions label={t("remove.actions")}>
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("remove.title")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
+          <Metadata>{t("remove.help")}</Metadata>
+          {removal ? (
+            <RecordGroup>
+              <Callout kind="warning">
+                {t("remove.confirmation", { title: document.document.title })}
+              </Callout>
+              <FormActions label={t("remove.actions")}>
+                <Button
+                  disabled={state.blocked}
+                  onClick={() => setRemoval(undefined)}
+                  variant="ghost"
+                >
+                  {t("cancel")}
+                </Button>
+                <Button
+                  disabled={
+                    state.blocked || document.document.head !== removal.revision
+                  }
+                  onClick={() => {
+                    const captured = removal;
+                    void state.run(
+                      METHODS.remove,
+                      { id: captured.id, expectedRevision: captured.revision },
+                      () => state.clearSelection(captured),
+                    );
+                  }}
+                  variant="ghost"
+                >
+                  {t("remove.confirm")}
+                </Button>
+              </FormActions>
+            </RecordGroup>
+          ) : (
             <Button
-              disabled={state.blocked}
-              onClick={() => setRemoval(undefined)}
-            >
-              {t("cancel")}
-            </Button>
-            <Button
-              disabled={
-                state.blocked || document.document.head !== removal.revision
+              disabled={state.blocked || !current}
+              onClick={() =>
+                setRemoval({
+                  id: document.document.id,
+                  revision: document.revision.id,
+                })
               }
-              onClick={() => {
-                const captured = removal;
-                void state.run(
-                  METHODS.remove,
-                  { id: captured.id, expectedRevision: captured.revision },
-                  () => state.clearSelection(captured),
-                );
-              }}
+              variant="ghost"
             >
-              {t("remove.confirm")}
+              {t("remove.action")}
             </Button>
-          </FormActions>
-        </RecordGroup>
-      ) : (
-        <Button
-          disabled={state.blocked || !current}
-          onClick={() =>
-            setRemoval({
-              id: document.document.id,
-              revision: document.revision.id,
-            })
-          }
-        >
-          {t("remove.action")}
-        </Button>
-      )}
+          )}
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }
@@ -307,103 +372,150 @@ export function Inspector({
     inspection.value?.items.filter((item) => item.kind === "sheet") ?? [];
   const sheetPart = csvSheet ?? sheets[0]?.id;
   return (
-    <Disclosure title={t("revision.tools")} keepMounted>
-      <Facts
-        values={[
-          [
-            t("revision.created"),
-            formatTimestamp(document.revision.createdAt, dateTime),
-          ],
-          [
-            t("revision.operation"),
-            t(`operation.${document.revision.operation}`),
-          ],
-          [t("file.size"), String(document.revision.size)],
-        ]}
-      />
-      <Toolbar label={t("export.actions")}>
-        {(["native", "pdf", "bundle"] as const).map((kind) => (
-          <Button
-            key={kind}
-            disabled={
-              state.blocked ||
-              !!state.transfer ||
-              (kind === "pdf" &&
-                !document.assessments.some((entry) => entry.kind === "render"))
-            }
-            onClick={() => {
-              const captured = {
-                id: document.document.id,
-                revision: document.revision.id,
-                kind,
-              };
-              void state.run(METHODS.export, captured).then((asset) => {
-                if (asset) void state.save(asset);
-              });
-            }}
-          >
-            {t(`export.${kind}`)}
-          </Button>
-        ))}
-        {document.revision.format === "xlsx" && (
-          <>
-            <Select
-              label={t("author.sheet")}
-              value={sheetPart ?? null}
-              options={sheets.map((sheet) => ({
-                value: sheet.id,
-                label: sheet.text,
-              }))}
-              onValueChange={setCSVSheet}
-            />
-            <Button
-              disabled={state.blocked || !!state.transfer || !sheetPart}
-              onClick={() => {
-                const captured = {
-                  id: document.document.id,
-                  revision: document.revision.id,
-                  kind: "csv" as const,
-                  sheetPart,
-                };
-                void state.run(METHODS.export, captured).then((asset) => {
-                  if (asset) void state.save(asset);
-                });
-              }}
-            >
-              CSV
-            </Button>
-          </>
-        )}
-      </Toolbar>
-      <Metadata>{t("export.help")}</Metadata>
-      {catalogError && <Callout kind="warning">{catalogError}</Callout>}
-      {inspection.error && <Callout kind="warning">{inspection.error}</Callout>}
-      {inspection.value && (
-        <>
-          <Disclosure title={t("checks.title")} defaultOpen>
-            <Findings checks={inspection.value.checks} t={t} />
-          </Disclosure>
-          <StructuredContent inspection={inspection.value} t={t} />
-          <RevisionEditor
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("revision.tools")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content keepMounted>
+        <Disclosure.Body>
+          <Facts
+            values={[
+              [
+                t("revision.created"),
+                formatTimestamp(document.revision.createdAt, dateTime),
+              ],
+              [
+                t("revision.operation"),
+                t(`operation.${document.revision.operation}`),
+              ],
+              [t("file.size"), String(document.revision.size)],
+            ]}
+          />
+          <Toolbar label={t("export.actions")}>
+            {(["native", "pdf", "bundle"] as const).map((kind) => (
+              <Button
+                key={kind}
+                disabled={
+                  state.blocked ||
+                  !!state.transfer ||
+                  (kind === "pdf" &&
+                    !document.assessments.some(
+                      (entry) => entry.kind === "render",
+                    ))
+                }
+                onClick={() => {
+                  const captured = {
+                    id: document.document.id,
+                    revision: document.revision.id,
+                    kind,
+                  };
+                  void state.run(METHODS.export, captured).then((asset) => {
+                    if (asset) void state.save(asset);
+                  });
+                }}
+                variant="ghost"
+              >
+                {t(`export.${kind}`)}
+              </Button>
+            ))}
+            {document.revision.format === "xlsx" && (
+              <>
+                <Select
+                  placeholder={t("author.sheet")}
+                  value={sheetPart ?? null}
+                  onValueChange={(value) =>
+                    value !== null && setCSVSheet(value)
+                  }
+                  items={sheets.map((sheet) => ({
+                    value: sheet.id,
+                    label: sheet.text,
+                  }))}
+                >
+                  <Select.Trigger aria-label={t("author.sheet")}>
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      {(option) => (
+                        <ListBox.Item
+                          id={option.value}
+                          textValue={option.label}
+                          disabled={option.disabled}
+                        >
+                          {option.label}
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      )}
+                    </ListBox>
+                  </Select.Popover>
+                </Select>
+                <Button
+                  disabled={state.blocked || !!state.transfer || !sheetPart}
+                  onClick={() => {
+                    const captured = {
+                      id: document.document.id,
+                      revision: document.revision.id,
+                      kind: "csv" as const,
+                      sheetPart,
+                    };
+                    void state.run(METHODS.export, captured).then((asset) => {
+                      if (asset) void state.save(asset);
+                    });
+                  }}
+                  variant="ghost"
+                >
+                  CSV
+                </Button>
+              </>
+            )}
+          </Toolbar>
+          <Metadata>{t("export.help")}</Metadata>
+          {catalogError && <Callout kind="warning">{catalogError}</Callout>}
+          {inspection.error && (
+            <Callout kind="warning">{inspection.error}</Callout>
+          )}
+          {inspection.value && (
+            <>
+              <Disclosure defaultOpen>
+                <Disclosure.Heading>
+                  <Disclosure.Trigger>
+                    {t("checks.title")}
+                    <Disclosure.Indicator />
+                  </Disclosure.Trigger>
+                </Disclosure.Heading>
+                <Disclosure.Content>
+                  <Disclosure.Body>
+                    <Findings checks={inspection.value.checks} t={t} />
+                  </Disclosure.Body>
+                </Disclosure.Content>
+              </Disclosure>
+              <StructuredContent inspection={inspection.value} t={t} />
+              <RevisionEditor
+                state={state}
+                document={document}
+                inspection={inspection.value}
+                catalog={catalog}
+                t={t}
+              />
+            </>
+          )}
+          {preview}
+          <ProvenanceDisclosure provenance={provenance} t={t} />
+          <CopyDisclosure state={state} document={document} t={t} />
+          <RemovalDisclosure
             state={state}
             document={document}
-            inspection={inspection.value}
-            catalog={catalog}
+            current={current}
+            removal={removal}
+            setRemoval={setRemoval}
             t={t}
           />
-        </>
-      )}
-      {preview}
-      <ProvenanceDisclosure provenance={provenance} t={t} />
-      <CopyDisclosure state={state} document={document} t={t} />
-      <RemovalDisclosure
-        state={state}
-        document={document}
-        current={current}
-        removal={removal}
-        setRemoval={setRemoval}
-        t={t}
-      />
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }

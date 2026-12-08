@@ -8,8 +8,6 @@ import {
   type ReactZoomPanPinchContentRef,
 } from "react-zoom-pan-pinch";
 import { ZoomIn, ZoomOut, Maximize } from "@flame/icons/react";
-import { IconButton } from "./icon-button";
-import { Button } from "./button";
 import { selectionTransition } from "./selection-motion";
 import {
   color,
@@ -18,6 +16,9 @@ import {
   surface,
   type as typeStep,
 } from "./tokens.stylex";
+import { Button } from "./button";
+import { Tooltip } from "./tooltip";
+import { Icon } from "./font-scale";
 export interface ImageSource {
   readonly src: string;
   readonly alt: string;
@@ -72,6 +73,20 @@ const styles = stylex.create({
     minWidth: space.s16,
   },
 });
+// Media sits on a dark field in either theme, so a button over it keeps light ink; `scrim`
+// gives a button floating directly on the image its own backing.
+export const mediaButton = stylex.create({
+  tray: {
+    "--button-fg": color.onMedia,
+    "--button-bg-hover": `color-mix(in srgb, ${color.onMedia} 12%, transparent)`,
+    "--button-bg-pressed": `color-mix(in srgb, ${color.onMedia} 16%, transparent)`,
+  },
+  scrim: {
+    "--button-bg": surface.mediaScrim,
+    "--button-fg": color.onMedia,
+  },
+});
+
 function Controls({ labels }: { labels: ImageViewportLabels }) {
   const controls = useControls();
   const percentage = useTransformComponent(({ state }) =>
@@ -79,35 +94,74 @@ function Controls({ labels }: { labels: ImageViewportLabels }) {
   );
   return (
     <div {...stylex.props(styles.tray, typeStep.uiSm)}>
-      <IconButton
-        icon={ZoomOut}
-        aria-label={labels.zoomOut}
-        onClick={() => void controls.zoomOut(undefined, selectionTransition.duration === 0 ? 0 : undefined)}
-        variant="mediaTray"
-        size="xl"
-      />
+      <Tooltip>
+        <Button
+          aria-label={labels.zoomOut}
+          onClick={() =>
+            void controls.zoomOut(
+              undefined,
+              selectionTransition.duration === 0 ? 0 : undefined,
+            )
+          }
+          variant="ghost"
+          isIconOnly
+          size="lg"
+          {...stylex.props(mediaButton.tray)}
+        >
+          <Icon glyph={ZoomOut} size="md" />
+        </Button>
+        <Tooltip.Content>{labels.zoomOut}</Tooltip.Content>
+      </Tooltip>
       <Button
-        onClick={() => void controls.centerView(1, selectionTransition.duration === 0 ? 0 : undefined)}
-        variant="mediaTray"
+        onClick={() =>
+          void controls.centerView(
+            1,
+            selectionTransition.duration === 0 ? 0 : undefined,
+          )
+        }
+        variant="ghost"
         size="lg"
-        styles={styles.zoomReset}
+        {...stylex.props(mediaButton.tray, styles.zoomReset)}
       >
         {percentage}%
       </Button>
-      <IconButton
-        icon={ZoomIn}
-        aria-label={labels.zoomIn}
-        onClick={() => void controls.zoomIn(undefined, selectionTransition.duration === 0 ? 0 : undefined)}
-        variant="mediaTray"
-        size="xl"
-      />
-      <IconButton
-        icon={Maximize}
-        aria-label={labels.fit}
-        onClick={() => void controls.fitToView(selectionTransition.duration === 0 ? { maxScale: 1, animationTime: 0 } : { maxScale: 1 })}
-        variant="mediaTray"
-        size="xl"
-      />
+      <Tooltip>
+        <Button
+          aria-label={labels.zoomIn}
+          onClick={() =>
+            void controls.zoomIn(
+              undefined,
+              selectionTransition.duration === 0 ? 0 : undefined,
+            )
+          }
+          variant="ghost"
+          isIconOnly
+          size="lg"
+          {...stylex.props(mediaButton.tray)}
+        >
+          <Icon glyph={ZoomIn} size="md" />
+        </Button>
+        <Tooltip.Content>{labels.zoomIn}</Tooltip.Content>
+      </Tooltip>
+      <Tooltip>
+        <Button
+          aria-label={labels.fit}
+          onClick={() =>
+            void controls.fitToView(
+              selectionTransition.duration === 0
+                ? { maxScale: 1, animationTime: 0 }
+                : { maxScale: 1 },
+            )
+          }
+          variant="ghost"
+          isIconOnly
+          size="lg"
+          {...stylex.props(mediaButton.tray)}
+        >
+          <Icon glyph={Maximize} size="md" />
+        </Button>
+        <Tooltip.Content>{labels.fit}</Tooltip.Content>
+      </Tooltip>
     </div>
   );
 }

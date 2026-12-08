@@ -1,5 +1,5 @@
 import { DragDropProvider, KeyboardSensor, PointerSensor } from "@dnd-kit/react";
-import { Separator } from "react-resizable-panels";
+import { Separator as ResizeHandle } from "react-resizable-panels";
 import { isSortableOperation, useSortable } from "@dnd-kit/react/sortable";
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
@@ -14,12 +14,10 @@ import {
 } from "react";
 import { clsx } from "clsx";
 import { color, font, motion, space, surface, type, weight } from "@flame/ui/tokens.stylex";
-import { ContextMenu } from "@flame/ui";
-import { IconButton } from "@flame/ui/icon-button";
+import { ContextMenu, Icon, Label, Separator, Tooltip, Button } from "@flame/ui";
 import { handoffFocus, isImeKey, vocab, useContentVisible } from "@flame/ui";
 import { reveal } from "@/ui/atoms/reveal";
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
-import { Tooltip } from "@flame/ui/tooltip";
 
 const dockSortSensors = [
   PointerSensor.configure({ activatorElements: ({ element }) => [element] }),
@@ -62,28 +60,40 @@ function SortableTabRow({
       {...stylex.props(reveal.host, styles.tab)}
     >
       <DockTab tab={tab} dragging={dragging} onClose={onClose} />
-      <IconButton
-        ref={handleRef}
-        data-dock-sort-handle=""
-        icon={iconGlyph("grip-horizontal")}
-        size="xs"
-        quiet
-        aria-label={reorderLabel}
-        tabIndex={showHandle ? 0 : -1}
-        styles={showHandle ? [styles.tabAction, styles.sortHandle] : styles.hiddenSortHandle}
-        className={showHandle ? stylex.props(reveal.shown).className : undefined}
-      />
-      <IconButton
-        data-reveal="hover"
-        icon={iconGlyph("x")}
-        size="xs"
-        quiet
-        aria-label={tab.closeLabel}
-        tabIndex={-1}
-        onClick={(event) => onClose(event.currentTarget)}
-        styles={[styles.tabAction, styles.tabClose]}
-        className={stylex.props(reveal.pointerAffordance).className}
-      />
+      <Tooltip>
+        <Button
+          ref={handleRef}
+          data-dock-sort-handle=""
+          aria-label={reorderLabel}
+          tabIndex={showHandle ? 0 : -1}
+          variant="ghost"
+          isIconOnly
+          {...stylex.props(
+            showHandle
+              ? [reveal.shown, styles.tabAction, styles.sortHandle]
+              : styles.hiddenSortHandle,
+          )}
+          size="sm"
+        >
+          <Icon glyph={iconGlyph("grip-horizontal")} size={"xs"} />
+        </Button>
+        <Tooltip.Content>{reorderLabel}</Tooltip.Content>
+      </Tooltip>
+      <Tooltip>
+        <Button
+          data-reveal="hover"
+          aria-label={tab.closeLabel}
+          tabIndex={-1}
+          onClick={(event) => onClose(event.currentTarget)}
+          variant="ghost"
+          isIconOnly
+          {...stylex.props(reveal.pointerAffordance, styles.tabAction, styles.tabClose)}
+          size="sm"
+        >
+          <Icon glyph={iconGlyph("x")} size={"xs"} />
+        </Button>
+        <Tooltip.Content>{tab.closeLabel}</Tooltip.Content>
+      </Tooltip>
     </div>
   );
 }
@@ -114,7 +124,7 @@ interface AgentDockTabsProps {
 }
 
 export function AgentDockSeparator({ label }: { label: string }) {
-  return <Separator aria-label={label} className="agent-pane-resizer" />;
+  return <ResizeHandle aria-label={label} className="agent-pane-resizer" />;
 }
 
 const styles = stylex.create({
@@ -136,10 +146,10 @@ const styles = stylex.create({
     alignItems: "center",
     borderRadius: "var(--dock-tab-radius)",
     color: {
-      default: color.fgMuted,
-      ":hover": color.fg,
-      ":focus-within": color.fg,
-      ":is([data-active])": color.fg,
+      default: color.muted,
+      ":hover": color.foreground,
+      ":focus-within": color.foreground,
+      ":is([data-active])": color.foreground,
     },
     backgroundColor: {
       default: null,
@@ -174,7 +184,7 @@ const styles = stylex.create({
   sortHandle: { cursor: "grab" },
   hiddenSortHandle: { display: "none" },
   tabClose: { marginInlineEnd: "var(--dock-tab-action-inset)" },
-  badge: { flexShrink: 0, fontFamily: font.mono, lineHeight: 1, color: color.fgFaint },
+  badge: { flexShrink: 0, fontFamily: font.mono, lineHeight: 1, color: color.foregroundFaint },
   contents: { display: "contents" },
 });
 
@@ -245,7 +255,7 @@ function DockTab({
     };
   }, [tab.title]);
   return (
-    <Tooltip label={tab.title} disabled={!truncated || dragging}>
+    <Tooltip disabled={!truncated || dragging}>
       <ContextMenu.Trigger
         render={
           <TabsPrimitive.Tab
@@ -269,6 +279,7 @@ function DockTab({
           </TabsPrimitive.Tab>
         }
       />
+      <Tooltip.Content>{tab.title}</Tooltip.Content>
     </Tooltip>
   );
 }
@@ -439,7 +450,7 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
           }}
         >
           {tabs.map((tab, index) => (
-            <ContextMenu.Root key={tab.id}>
+            <ContextMenu key={tab.id}>
               <SortableTabRow
                 tab={tab}
                 index={index}
@@ -448,51 +459,53 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
                 reorderLabel={reorder?.handleLabel(tab.title) ?? tab.title}
                 onClose={(source) => close(tab, source)}
               />
-              <ContextMenu.Content aria-label={tab.title} data-dock-tab-menu={tab.id}>
-                {reorder && (
-                  <>
-                    <ContextMenu.IconItem
-                      glyph={iconGlyph("arrow-left")}
-                      disabled={index === 0}
-                      onSelect={() => move(tab.id, index - 1)}
-                    >
-                      {reorder.moveLeftLabel}
-                    </ContextMenu.IconItem>
-                    <ContextMenu.IconItem
-                      glyph={iconGlyph("arrow-right")}
-                      disabled={index === tabs.length - 1}
-                      onSelect={() => move(tab.id, index + 1)}
-                    >
-                      {reorder.moveRightLabel}
-                    </ContextMenu.IconItem>
-                    <ContextMenu.Separator />
-                  </>
-                )}
-                <ContextMenu.IconItem
-                  glyph={iconGlyph("x")}
-                  onSelect={(event) => closeFromMenu(event.currentTarget, tab.onClose)}
-                >
-                  {tab.closeLabel}
-                </ContextMenu.IconItem>
-                {tab.onCloseOthers && (
-                  <ContextMenu.IconItem
-                    glyph={iconGlyph("close-others")}
-                    disabled={tabs.length < 2}
-                    onSelect={(event) => closeFromMenu(event.currentTarget, tab.onCloseOthers!)}
+              <ContextMenu.Popover aria-label={tab.title} data-dock-tab-menu={tab.id}>
+                <ContextMenu.Menu>
+                  {reorder && (
+                    <>
+                      <ContextMenu.Item
+                        onClick={() => move(tab.id, index - 1)}
+                        disabled={index === 0}
+                      >
+                        <Icon glyph={iconGlyph("arrow-left")} />
+                        <Label>{reorder.moveLeftLabel}</Label>
+                      </ContextMenu.Item>
+                      <ContextMenu.Item
+                        onClick={() => move(tab.id, index + 1)}
+                        disabled={index === tabs.length - 1}
+                      >
+                        <Icon glyph={iconGlyph("arrow-right")} />
+                        <Label>{reorder.moveRightLabel}</Label>
+                      </ContextMenu.Item>
+                      <Separator />
+                    </>
+                  )}
+                  <ContextMenu.Item
+                    onClick={(event) => closeFromMenu(event.currentTarget, tab.onClose)}
                   >
-                    {tab.closeOthersLabel}
-                  </ContextMenu.IconItem>
-                )}
-                {tab.onCloseAll && (
-                  <ContextMenu.IconItem
-                    glyph={iconGlyph("close-all")}
-                    onSelect={(event) => closeFromMenu(event.currentTarget, tab.onCloseAll!)}
-                  >
-                    {tab.closeAllLabel}
-                  </ContextMenu.IconItem>
-                )}
-              </ContextMenu.Content>
-            </ContextMenu.Root>
+                    <Icon glyph={iconGlyph("x")} />
+                    <Label>{tab.closeLabel}</Label>
+                  </ContextMenu.Item>
+                  {tab.onCloseOthers && (
+                    <ContextMenu.Item
+                      onClick={(event) => closeFromMenu(event.currentTarget, tab.onCloseOthers!)}
+                      disabled={tabs.length < 2}
+                    >
+                      <Icon glyph={iconGlyph("close-others")} />
+                      <Label>{tab.closeOthersLabel}</Label>
+                    </ContextMenu.Item>
+                  )}
+                  {tab.onCloseAll && (
+                    <ContextMenu.Item
+                      onClick={(event) => closeFromMenu(event.currentTarget, tab.onCloseAll!)}
+                    >
+                      <Icon glyph={iconGlyph("close-all")} />
+                      <Label>{tab.closeAllLabel}</Label>
+                    </ContextMenu.Item>
+                  )}
+                </ContextMenu.Menu>
+              </ContextMenu.Popover>
+            </ContextMenu>
           ))}
         </TabsPrimitive.List>
       </DragDropProvider>

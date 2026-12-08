@@ -10,7 +10,7 @@ const styles = stylex.create({
   prompt: {
     borderRadius: radius.bubble,
     backgroundColor: surface.card,
-    boxShadow: "var(--shadow-popover)",
+    boxShadow: "var(--overlay-shadow)",
   },
   insetXs: { padding: space.s2 },
   insetSm: { padding: space.s3 },

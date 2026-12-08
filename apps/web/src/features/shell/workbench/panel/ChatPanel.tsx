@@ -41,10 +41,7 @@ import {
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
 import { contextDockDestinationGroups } from "@/features/workspace/public/contextDockCatalog";
-import {
-  WORKSPACE_VIEW,
-  type WorkspaceViewSpec,
-} from "@/features/workspace/public/views";
+import { WORKSPACE_VIEW, type WorkspaceViewSpec } from "@/features/workspace/public/views";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { useDockLayout } from "@/features/workspace/public/sidebarDrawer";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
@@ -115,40 +112,43 @@ const styles = stylex.create({
 // publishes its allocation from animation frames before ResizeObserver delivery.
 function useDockAllocation(contentMinimum: number | undefined) {
   const [allocation, setAllocation] = useState<number | null>();
-  const dockRowRef = useCallback((row: HTMLDivElement | null) => {
-    if (!row) return;
-    const view = row.ownerDocument.defaultView!;
-    const measure = () =>
-      fitDockAllocation(
-        row.getBoundingClientRect().width,
-        Number.parseFloat(view.getComputedStyle(row).columnGap),
-        contentMinimum,
-      );
-    let current = measure();
-    let frame = 0;
-    let retired = false;
-    setAllocation(current);
-    const sample = () => {
-      if (retired) return;
-      frame = 0;
-      const next = measure();
-      if (next !== current) {
-        const capacityChanged = (next === null) !== (current === null);
-        current = next;
-        if (capacityChanged) {
-          flushSync(() => setAllocation(next));
-        } else {
-          setAllocation(next);
+  const dockRowRef = useCallback(
+    (row: HTMLDivElement | null) => {
+      if (!row) return;
+      const view = row.ownerDocument.defaultView!;
+      const measure = () =>
+        fitDockAllocation(
+          row.getBoundingClientRect().width,
+          Number.parseFloat(view.getComputedStyle(row).columnGap),
+          contentMinimum,
+        );
+      let current = measure();
+      let frame = 0;
+      let retired = false;
+      setAllocation(current);
+      const sample = () => {
+        if (retired) return;
+        frame = 0;
+        const next = measure();
+        if (next !== current) {
+          const capacityChanged = (next === null) !== (current === null);
+          current = next;
+          if (capacityChanged) {
+            flushSync(() => setAllocation(next));
+          } else {
+            setAllocation(next);
+          }
         }
-      }
-      if (!retired) frame = view.requestAnimationFrame(sample);
-    };
-    frame = view.requestAnimationFrame(sample);
-    return () => {
-      retired = true;
-      view.cancelAnimationFrame(frame);
-    };
-  }, [contentMinimum]);
+        if (!retired) frame = view.requestAnimationFrame(sample);
+      };
+      frame = view.requestAnimationFrame(sample);
+      return () => {
+        retired = true;
+        view.cancelAnimationFrame(frame);
+      };
+    },
+    [contentMinimum],
+  );
   return [allocation, dockRowRef] as const;
 }
 
@@ -185,10 +185,10 @@ function StartFolderSession({ folder }: { folder: WorkspaceFolderVisit }) {
   const { canCreateSession, startSessionInFolder } = useWorkIndexActions();
   return (
     <Button
-      variant="soft"
-      size="sm"
       disabled={!canCreateSession}
       onClick={() => startSessionInFolder(folder.cwd, folder.projectId)}
+      variant="tertiary"
+      size="sm"
     >
       {t("projects.home.startInFolder")}
     </Button>
@@ -221,9 +221,8 @@ export function ChatPanel({ ref }: Props) {
   const workspaceMainViewId = settingsOpen ? settingsSourceViewId : activeMainView;
   const viewsById = new Map(views.map((view) => [view.id, view]));
   const materialViewId = workspaceMainViewId ?? dock.activeViewId;
-  const contentMinimum = materialViewId !== null
-    ? viewsById.get(materialViewId)?.dock?.minInlineSize
-    : undefined;
+  const contentMinimum =
+    materialViewId !== null ? viewsById.get(materialViewId)?.dock?.minInlineSize : undefined;
   const [dockAllocation, dockRowRef] = useDockAllocation(contentMinimum);
   const dockAvailable = typeof dockAllocation === "number";
 
@@ -341,18 +340,19 @@ export function ChatPanel({ ref }: Props) {
               onKeyDown={onMaterialKeyDown}
             >
               {folder && <StartFolderSession folder={folder} />}
-              {folderVisit === null && fullPanePickable(fullPaneViewId, hasDockOwner, viewsById) && (
-                <WorkspaceViewPicker
-                  triggerRef={pickerRef}
-                  key={activeSessionId}
-                  groups={catalog}
-                  openViewIds={openViewIds}
-                  activeViewId={fullPaneViewId}
-                  onSelect={(id, origin) =>
-                    workspaceAccess.navigation.openView(id, { origin, placement: "main" })
-                  }
-                />
-              )}
+              {folderVisit === null &&
+                fullPanePickable(fullPaneViewId, hasDockOwner, viewsById) && (
+                  <WorkspaceViewPicker
+                    triggerRef={pickerRef}
+                    key={activeSessionId}
+                    groups={catalog}
+                    openViewIds={openViewIds}
+                    activeViewId={fullPaneViewId}
+                    onSelect={(id, origin) =>
+                      workspaceAccess.navigation.openView(id, { origin, placement: "main" })
+                    }
+                  />
+                )}
             </FullPaneHeader>
           )}
           <AgentDockRow ref={dockRowRef} open={dockVisible} presentation={presentation}>

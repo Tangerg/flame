@@ -1,5 +1,5 @@
 import { Drawer } from "@base-ui/react/drawer";
-import { ContentVisibility, IconButton, isImeKey } from "@flame/ui";
+import { ContentVisibility, isImeKey, Button, Tooltip, Icon } from "@flame/ui";
 import { type ReactNode, useRef } from "react";
 import { iconGlyph } from "@/ui/icons/index";
 
@@ -47,7 +47,11 @@ export function AgentCompactSidebar({
         <div className="agent-window-sidebar-control">
           <Drawer.Trigger
             ref={trigger}
-            render={<IconButton icon={iconGlyph("panel-l")} size="sm" aria-label={expandLabel} />}
+            render={
+              <Button aria-label={expandLabel} variant="ghost" isIconOnly size="sm">
+                <Icon glyph={iconGlyph("panel-l")} size="sm" />
+              </Button>
+            }
           />
         </div>
       )}
@@ -70,7 +74,11 @@ export function AgentCompactSidebar({
             <div className="agent-window-sidebar-control">
               <Drawer.Close
                 ref={close}
-                render={<IconButton icon={iconGlyph("x")} size="sm" aria-label={collapseLabel} />}
+                render={
+                  <Button aria-label={collapseLabel} variant="ghost" isIconOnly size="sm">
+                    <Icon glyph={iconGlyph("x")} size="sm" />
+                  </Button>
+                }
               />
             </div>
             <ContentVisibility visible={open && !covered} fallbackFocus={trigger}>

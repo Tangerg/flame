@@ -1,3 +1,4 @@
+import { ChevronLeft } from "@flame/icons/react";
 import * as stylex from "@stylexjs/stylex";
 import {
   useContext,
@@ -25,7 +26,6 @@ import {
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import {
-  BackButton,
   ButtonPrimitive,
   ContentVisibility,
   guardComboboxEnter,
@@ -37,6 +37,8 @@ import {
   useContentVisible,
   useHoverTrackItem,
   vocab,
+  Button,
+  Tooltip,
 } from "@flame/ui";
 import { iconGlyph } from "@/ui/icons/index";
 import { SectionLabel } from "@/ui/atoms/section-label";
@@ -98,7 +100,7 @@ const styles = stylex.create({
     boxShadow: {
       default: null,
       ":is([data-layout='classic'] *)":
-        "var(--app-pane-split-end) var(--color-border-strong), var(--app-pane-wash-end) var(--seam-wash)",
+        "var(--app-pane-split-end) var(--border-strong), var(--app-pane-wash-end) var(--seam-wash)",
     },
   },
   railInset: { paddingInline: "var(--density-navigation-gutter)" },
@@ -129,8 +131,8 @@ const styles = stylex.create({
       ":hover": "transparent",
       ":is([data-highlighted]:hover, [data-slot='settings-rail']:focus-within [data-highlighted]):not([data-active])":
         surface.hover,
-      ":is([data-active])": surface.elevated,
-      ":is([data-active]):hover": surface.elevated,
+      ":is([data-active])": surface.overlay,
+      ":is([data-active]):hover": surface.overlay,
     },
     boxShadow: {
       default: null,
@@ -141,7 +143,7 @@ const styles = stylex.create({
     fontFamily: font.sans,
     fontWeight: { default: weight.regular, ":is([data-active])": weight.medium },
     lineHeight: leading.tight,
-    color: color.fg,
+    color: color.foreground,
     transitionProperty: "background-color",
     transitionDuration: motion.color,
     transitionTimingFunction: motion.easeState,
@@ -169,16 +171,16 @@ const styles = stylex.create({
   resultContext: {
     maxInlineSize: "100%",
     marginInlineStart: "auto",
-    color: color.fgMuted,
+    color: color.muted,
     textAlign: "end",
   },
   noResults: {
     paddingInline: space.s2,
     paddingBlock: space.s3,
-    color: color.fgMuted,
+    color: color.muted,
     overflowWrap: "anywhere",
   },
-  next: { color: color.fgFaint },
+  next: { color: color.foregroundFaint },
   highlight: {
     borderRadius: "inherit",
     opacity: { default: 1, ":is([data-active] *)": 0 },
@@ -279,12 +281,16 @@ function SettingsRailSearch({
           aria-label={placeholder}
           render={
             <SearchField
-              size="lg"
               value={value}
               onClear={() => onValueChange("")}
-              clearLabel={search.clearLabel}
-              styles={styles.searchField}
-            />
+              {...stylex.props(styles.searchField)}
+            >
+              <SearchField.Group>
+                <SearchField.SearchIcon />
+                <SearchField.Input />
+                <SearchField.ClearButton aria-label={search.clearLabel} />
+              </SearchField.Group>
+            </SearchField>
           }
         />
       </div>
@@ -547,7 +553,18 @@ export function SettingsNavigation({
           titleSlot &&
           createPortal(
             <>
-              <BackButton aria-label={returnLabel} onClick={onReturn} />
+              <Tooltip>
+                <Button
+                  aria-label={returnLabel}
+                  onClick={onReturn}
+                  variant="ghost"
+                  isIconOnly
+                  size="sm"
+                >
+                  <Icon glyph={ChevronLeft} size="sm" />
+                </Button>
+                <Tooltip.Content>{returnLabel}</Tooltip.Content>
+              </Tooltip>
               <span title={detailTitle} {...stylex.props(vocab.truncate)}>
                 {detailTitle}
               </span>

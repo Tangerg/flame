@@ -19,7 +19,7 @@ import {
 import { wasGenerationRetired } from "@/lib/asyncOwnership";
 import { rpcErrorText } from "@/lib/rpcErrors";
 import { ConfirmDialog, DataView, TextButton } from "@/ui/index";
-import { Badge, IconButton, PanelSection, SystemMessage, vocab, handoffFocus } from "@flame/ui";
+import { PanelSection, vocab, handoffFocus, Button, Tooltip, Icon, Chip, Alert } from "@flame/ui";
 import { useActiveSessionId } from "@/features/agent/public/session";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
@@ -75,7 +75,7 @@ const r = stylex.create({
   },
   details: { minWidth: 0, whiteSpace: "pre-wrap" },
   verdict: { flexShrink: 0, fontWeight: weight.medium },
-  tool: { color: color.fg, minWidth: 0, maxWidth: "100%" },
+  tool: { color: color.foreground, minWidth: 0, maxWidth: "100%" },
   reviewLine: { display: "block", marginBottom: space.s2 },
   receipt: { marginBottom: space.s2 },
 });
@@ -98,7 +98,10 @@ export function RulesSection({ generation }: { generation: RuntimeConnectionGene
 
   const t = useT();
   const sessionId = useActiveSessionId();
-  const { data, isPending, isSuccess, error, refetch } = useApprovalRules({ generation, sessionId });
+  const { data, isPending, isSuccess, error, refetch } = useApprovalRules({
+    generation,
+    sessionId,
+  });
   const { busy, run } = useCommandAction({
     wasRetired: wasGenerationRetired,
     fallback: t("approvals.error.forget"),
@@ -177,7 +180,7 @@ export function RulesSection({ generation }: { generation: RuntimeConnectionGene
         isSuccess && data.length > 0 ? (
           <TextButton
             ref={reviewButton}
-            pending={busy && removal?.kind === "batch"}
+            isPending={busy && removal?.kind === "batch"}
             disabled={busy && removal?.kind !== "batch"}
             onClick={() => {
               removeConfirmed.current = false;
@@ -191,12 +194,15 @@ export function RulesSection({ generation }: { generation: RuntimeConnectionGene
     >
       <div ref={context} role="group" aria-labelledby={titleId} tabIndex={-1} data-focus-inset="">
         {visibleReceipt && (
-          <SystemMessage
-            variant={visibleReceipt.incomplete ? "warning" : "success"}
+          <Alert
             className={stylex.props(r.receipt).className}
+            status={visibleReceipt.incomplete ? "warning" : "success"}
           >
-            {visibleReceipt.message}
-          </SystemMessage>
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Description>{visibleReceipt.message}</Alert.Description>
+            </Alert.Content>
+          </Alert>
         )}
         <DataView
           items={data}
@@ -220,12 +226,12 @@ export function RulesSection({ generation }: { generation: RuntimeConnectionGene
                     <div id={descriptionId} {...stylex.props(r.copy)}>
                       <div {...stylex.props(r.identity, typeStep.uiMd)}>
                         <span
-                          {...stylex.props(r.verdict, rule.decision === "deny" && vocab.negative)}
+                          {...stylex.props(r.verdict, rule.decision === "deny" && vocab.danger)}
                         >
                           {rule.decision === "deny" ? t("approvals.deny") : t("approvals.allow")}
                         </span>
                         <span {...stylex.props(r.tool, face.mono)}>{rule.modelName}</span>
-                        {rule.stale ? <Badge tone="warning">{t("approvals.stale")}</Badge> : null}
+                        {rule.stale ? <Chip color="warning">{t("approvals.stale")}</Chip> : null}
                       </div>
                       <div {...stylex.props(r.details, vocab.muted, typeStep.uiSm)}>
                         <RuleDetails rule={rule} t={t} />
@@ -265,7 +271,7 @@ export function RulesSection({ generation }: { generation: RuntimeConnectionGene
         cancelLabel={t("common.cancel")}
         destructive
         finalFocus={() =>
-          (removeConfirmed.current ? context.current : reviewButton.current ?? context.current) ??
+          (removeConfirmed.current ? context.current : (reviewButton.current ?? context.current)) ??
           false
         }
         onConfirm={() => {
@@ -276,13 +282,7 @@ export function RulesSection({ generation }: { generation: RuntimeConnectionGene
   );
 }
 
-function ReviewScope({
-  rules,
-  t,
-}: {
-  rules: readonly ApprovalRuleSummary[];
-  t: Translate;
-}) {
+function ReviewScope({ rules, t }: { rules: readonly ApprovalRuleSummary[]; t: Translate }) {
   const allowed = rules.filter(({ decision }) => decision === "allow").length;
   const scopes = (["session", "workspace", "global"] as const).flatMap((scope) => {
     const count = rules.filter((rule) => rule.scope === scope).length;
@@ -319,21 +319,26 @@ function RuleForget({
   onClick(): void;
 }) {
   return (
-    <IconButton
-      data-rule-forget=""
-      icon={iconGlyph("x")}
-      size="xs"
-      quiet
-      styles={vocab.hold}
-      aria-label={name}
-      aria-describedby={descriptionId}
-      pending={pending}
-      disabled={disabled && !pending}
-      onClick={(event) => {
-        if (current()) handoffFocus(event.currentTarget, context.current);
-        onClick();
-      }}
-    />
+    <Tooltip>
+      <Button
+        data-rule-forget=""
+        aria-label={name}
+        aria-describedby={descriptionId}
+        disabled={disabled && !pending}
+        onClick={(event) => {
+          if (current()) handoffFocus(event.currentTarget, context.current);
+          onClick();
+        }}
+        variant="ghost"
+        isIconOnly
+        isPending={pending}
+        {...stylex.props(vocab.hold)}
+        size="sm"
+      >
+        <Icon glyph={iconGlyph("x")} size="xs" />
+      </Button>
+      <Tooltip.Content>{name}</Tooltip.Content>
+    </Tooltip>
   );
 }
 

@@ -13,7 +13,7 @@ import { type SkillsState } from "./useSkills";
 
 const reviewPresentation = {
   approve: { variant: "primary" },
-  reject: { variant: "tonal", tone: "negative" },
+  reject: { variant: "danger" },
 } as const;
 
 export function SkillReviewForm({
@@ -46,14 +46,24 @@ export function SkillReviewForm({
         <RecordBody>{review.proposal.description}</RecordBody>
         <RecordBody>{review.proposal.instructions}</RecordBody>
       </FormSection>
-      <Disclosure title={t("review.target")}>
-        <Facts
-          values={[
-            [t("fact.workspace"), workspacePath],
-            [t("fact.scope"), t(`scope.${review.proposal.scope}`)],
-            [t("fact.revision"), review.proposal.revision],
-          ]}
-        />
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("review.target")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <Facts
+              values={[
+                [t("fact.workspace"), workspacePath],
+                [t("fact.scope"), t(`scope.${review.proposal.scope}`)],
+                [t("fact.revision"), review.proposal.revision],
+              ]}
+            />
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
       <FormActions label={t("review.confirmation")}>
         <Button variant="ghost" disabled={busy} autoFocus onClick={onCancel}>

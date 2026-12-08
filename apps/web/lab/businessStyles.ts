@@ -5,7 +5,7 @@ export const businessStyles = stylex.create({
   stack: { display: "flex", minWidth: 0, flexDirection: "column", gap: space.s4 },
   rows: { display: "flex", minWidth: 0, flexDirection: "column", gap: space.s1 },
   row: { display: "flex", minWidth: 0, flexWrap: "wrap", alignItems: "center", gap: space.s3 },
-  caption: { color: color.fgMuted, overflowWrap: "anywhere" },
+  caption: { color: color.muted, overflowWrap: "anywhere" },
   reading: {
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",

@@ -11,7 +11,7 @@ import { useCallback, useState } from "react";
 import { useIsCurrentRootRunning } from "@/features/agent/public/run";
 import { MessageTranscript } from "@/features/chat/public/message/rendering";
 import { space } from "@flame/ui/tokens.stylex";
-import { Button, handoffFocus } from "@flame/ui";
+import { Button, handoffFocus, ButtonPrimitive, Link } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useHistoryLoading } from "./historyLoading";
 
@@ -65,14 +65,17 @@ export function MessageStream({ rows, ctx, sessionId, hasEarlier }: Props) {
           {hasEarlier && (
             <>
               {status === "failed" && <span role="status">{t("chat.history.earlierFailed")}</span>}
-              <Button
-                ref={historyControl}
-                variant="link"
-                disabled={status === "loading"}
-                onClick={load}
+              <Link
+                render={
+                  <ButtonPrimitive
+                    ref={historyControl}
+                    disabled={status === "loading"}
+                    onClick={load}
+                  />
+                }
               >
                 {status === "loading" ? t("common.loading") : t("chat.history.loadEarlier")}
-              </Button>
+              </Link>
             </>
           )}
         </div>

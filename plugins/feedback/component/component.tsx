@@ -3,7 +3,8 @@ import {
   defineComponent,
   failureText,
   useTranslator,
-  type ComponentContext, type PluginComponentProps,
+  type ComponentContext,
+  type PluginComponentProps,
 } from "@flame/component-sdk";
 import {
   asItemId,
@@ -12,7 +13,7 @@ import {
   mutationSettlementIsUnknown,
   type MutationPromise,
 } from "@flame/runtime-client";
-import { IconButton } from "@flame/ui";
+import { Button, Tooltip, Icon } from "@flame/ui";
 import { ThumbsUp, ThumbsDown } from "@flame/icons/react";
 import { catalogs } from "./catalogs";
 import { ratings as choices } from "./ratings.generated";
@@ -99,33 +100,43 @@ export const RateResponse = defineComponent((source) => {
     return (
       <>
         {Object.values(choices).map((rating) => (
-          <IconButton
-            key={rating}
-            size="sm"
-            quiet
-            icon={rating === choices.positive ? ThumbsUp : ThumbsDown}
-            aria-label={t(rating === choices.positive ? "good" : "poor")}
-            aria-pressed={state.accepted === rating}
-            disabled={
-              state.busy ||
-              Boolean(state.unresolved && state.unresolved.rating !== rating)
-            }
-            onClick={() =>
-              void ratings.submit(key, rating, context.track, () =>
-                context.runtime.feedback.create({
-                  source: {
-                    installationId: binding.installationId,
-                    release: binding.digest,
-                    contribution: binding.contribution,
-                  },
-                  sessionId: asSessionId(message.sessionId),
-                  runId: message.runId ? asRunId(message.runId) : undefined,
-                  itemId: asItemId(message.itemId),
-                  payload: JSON.stringify({ rating }),
-                }),
-              )
-            }
-          />
+          <Tooltip>
+            <Button
+              key={rating}
+              aria-label={t(rating === choices.positive ? "good" : "poor")}
+              aria-pressed={state.accepted === rating}
+              disabled={
+                state.busy ||
+                Boolean(state.unresolved && state.unresolved.rating !== rating)
+              }
+              onClick={() =>
+                void ratings.submit(key, rating, context.track, () =>
+                  context.runtime.feedback.create({
+                    source: {
+                      installationId: binding.installationId,
+                      release: binding.digest,
+                      contribution: binding.contribution,
+                    },
+                    sessionId: asSessionId(message.sessionId),
+                    runId: message.runId ? asRunId(message.runId) : undefined,
+                    itemId: asItemId(message.itemId),
+                    payload: JSON.stringify({ rating }),
+                  }),
+                )
+              }
+              variant="ghost"
+              isIconOnly
+              size="sm"
+            >
+              <Icon
+                glyph={rating === choices.positive ? ThumbsUp : ThumbsDown}
+                size="sm"
+              />
+            </Button>
+            <Tooltip.Content>
+              {t(rating === choices.positive ? "good" : "poor")}
+            </Tooltip.Content>
+          </Tooltip>
         ))}
         {state.failure != null && (
           <span role="alert">{failureText(state.failure, t("failed"))}</span>

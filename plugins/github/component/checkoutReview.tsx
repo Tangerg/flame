@@ -14,6 +14,7 @@ import {
   PanelSection,
   RecordBody,
   RecordGroup,
+  ListRow,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -129,22 +130,34 @@ function MatchedReview({
   return (
     <PanelSection title={t("taskReview")}>
       <RecordGroup variant="list">
-        <Disclosure variant="row" title={`#${review.number} ${review.title}`}>
-          <Metadata>
-            <a
-              className="underline"
-              href={`https://github.com/${review.repository}/pull/${review.number}`}
-            >
-              {reference}
-            </a>
-          </Metadata>
-          <CheckoutChecks
-            operations={operations}
-            review={review}
-            head={target.head}
-            t={t}
-          />
-        </Disclosure>
+        <ListRow>
+          <Disclosure>
+            <Disclosure.Heading>
+              <Disclosure.Trigger>
+                {`#${review.number} ${review.title}`}
+                <Disclosure.Indicator />
+              </Disclosure.Trigger>
+            </Disclosure.Heading>
+            <Disclosure.Content>
+              <Disclosure.Body>
+                <Metadata>
+                  <a
+                    className="underline"
+                    href={`https://github.com/${review.repository}/pull/${review.number}`}
+                  >
+                    {reference}
+                  </a>
+                </Metadata>
+                <CheckoutChecks
+                  operations={operations}
+                  review={review}
+                  head={target.head}
+                  t={t}
+                />
+              </Disclosure.Body>
+            </Disclosure.Content>
+          </Disclosure>
+        </ListRow>
       </RecordGroup>
     </PanelSection>
   );

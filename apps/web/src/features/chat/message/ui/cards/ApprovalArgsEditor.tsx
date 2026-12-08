@@ -79,10 +79,7 @@ export function ApprovalArgsEditor({
         <>
           <TextArea
             ref={editor}
-            font="mono"
-            invalid={invalid}
             value={argsText}
-            readOnly={disabled}
             aria-disabled={disabled || undefined}
             aria-label={t("approval.args.label")}
             aria-describedby={invalid ? errorId : undefined}
@@ -90,13 +87,18 @@ export function ApprovalArgsEditor({
             onChange={(e) => {
               onTextChange(e.target.value);
             }}
-            variant="well"
+            aria-invalid={invalid || undefined}
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="none"
+            {...stylex.props(vocab.mono)}
+            readOnly={disabled}
           />
           {invalid && (
             <div
               id={errorId}
               role="alert"
-              {...stylex.props(ae.error, vocab.negative, typeStep.uiXs, face.mono)}
+              {...stylex.props(ae.error, vocab.danger, typeStep.uiXs, face.mono)}
             >
               {t("approval.args.invalid")}
             </div>

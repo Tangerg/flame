@@ -14,6 +14,6 @@ html[data-lab-document="component"] #root {
 html[data-lab-document="component"] body {
   margin: 0;
   overflow: auto;
-  background: var(--color-bg);
-  color: var(--color-text);
+  background: var(--color-canvas);
+  color: var(--foreground);
 }

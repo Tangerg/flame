@@ -10,9 +10,10 @@ import {
   isImeKey,
   PanelSection,
   Popover,
-  Segmented,
-  TextField,
   vocab,
+  Input,
+  ToggleButtonGroup,
+  ToggleButton,
 } from "@flame/ui";
 import { useT, type Translate, type MessageKey } from "@/lib/i18n/index";
 import { useRuntime, type RuntimeEndpointRejection } from "@/features/connection/public/endpoint";
@@ -52,7 +53,7 @@ const cp = stylex.create({
     minWidth: 0,
     flexWrap: "wrap",
     columnGap: space.s2,
-    color: color.warning,
+    color: color.warningSoftForeground,
   },
 });
 
@@ -99,7 +100,7 @@ function ConnectionError({ reason }: { reason: RuntimeEndpointRejection }) {
     <span
       id="runtime-connection-error"
       role="alert"
-      {...stylex.props(vocab.lineTight, vocab.negative, typeStep.uiSm)}
+      {...stylex.props(vocab.lineTight, vocab.danger, typeStep.uiSm)}
     >
       <StatusDot tone="err" />
       <span>{rejectionMessage(reason, t)}</span>
@@ -151,63 +152,66 @@ function RuntimeServiceStatus({
         )}
       </div>
       <div {...stylex.props(ss.lineWrap)}>
-        <Popover.Root>
-          <Popover.Trigger render={<Button type="button" variant="ghost" size="sm" />}>
+        <Popover>
+          <Button type="button" variant="ghost" size="sm">
             {detailsLabel}
-          </Popover.Trigger>
+          </Button>
           <Popover.Content
+            placement="bottom end"
             aria-label={detailsLabel}
-            align="end"
-            sideOffset={8}
             className={stylex.props(cp.details).className}
           >
-            <dl {...stylex.props(cp.facts, typeStep.uiSm)}>
-              <dt {...stylex.props(vocab.faint)}>{addressLabel}</dt>
-              <dd {...stylex.props(cp.value, vocab.muted, face.mono)}>
-                <bdi dir="ltr">{endpoint}</bdi>
-              </dd>
-              {observation && (
-                <>
-                  <dt {...stylex.props(vocab.faint)}>{t("settings.connection.status.server")}</dt>
-                  <dd {...stylex.props(cp.value, vocab.muted, face.mono)}>
-                    {observation.server.name} {observation.server.version}
-                  </dd>
-                  <dt {...stylex.props(vocab.faint)}>{t("settings.connection.status.protocol")}</dt>
-                  <dd {...stylex.props(cp.value, vocab.muted, face.mono)}>
-                    {observation.protocolVersion}
-                  </dd>
-                </>
-              )}
-              {unhealthyChecks.length > 0 && (
-                <>
-                  <dt {...stylex.props(vocab.faint)}>{t("settings.connection.status.checks")}</dt>
-                  <dd {...stylex.props(cp.checks, cp.value, face.mono)}>
-                    {unhealthyChecks.map(([name, health]) => (
-                      <span key={name}>
-                        {name} <span {...stylex.props(vocab.faint)}>{t(STATUS_KEY[health])}</span>
-                      </span>
-                    ))}
-                  </dd>
-                </>
-              )}
-              {failure?.reason === "failed" && (
-                <>
-                  <dt {...stylex.props(vocab.faint)}>
-                    {t("settings.connection.status.diagnostic")}
-                  </dt>
-                  <dd {...stylex.props(cp.value, vocab.muted)}>{failure.detail}</dd>
-                </>
-              )}
-            </dl>
+            <Popover.Dialog>
+              <dl {...stylex.props(cp.facts, typeStep.uiSm)}>
+                <dt {...stylex.props(vocab.faint)}>{addressLabel}</dt>
+                <dd {...stylex.props(cp.value, vocab.muted, face.mono)}>
+                  <bdi dir="ltr">{endpoint}</bdi>
+                </dd>
+                {observation && (
+                  <>
+                    <dt {...stylex.props(vocab.faint)}>{t("settings.connection.status.server")}</dt>
+                    <dd {...stylex.props(cp.value, vocab.muted, face.mono)}>
+                      {observation.server.name} {observation.server.version}
+                    </dd>
+                    <dt {...stylex.props(vocab.faint)}>
+                      {t("settings.connection.status.protocol")}
+                    </dt>
+                    <dd {...stylex.props(cp.value, vocab.muted, face.mono)}>
+                      {observation.protocolVersion}
+                    </dd>
+                  </>
+                )}
+                {unhealthyChecks.length > 0 && (
+                  <>
+                    <dt {...stylex.props(vocab.faint)}>{t("settings.connection.status.checks")}</dt>
+                    <dd {...stylex.props(cp.checks, cp.value, face.mono)}>
+                      {unhealthyChecks.map(([name, health]) => (
+                        <span key={name}>
+                          {name} <span {...stylex.props(vocab.faint)}>{t(STATUS_KEY[health])}</span>
+                        </span>
+                      ))}
+                    </dd>
+                  </>
+                )}
+                {failure?.reason === "failed" && (
+                  <>
+                    <dt {...stylex.props(vocab.faint)}>
+                      {t("settings.connection.status.diagnostic")}
+                    </dt>
+                    <dd {...stylex.props(cp.value, vocab.muted)}>{failure.detail}</dd>
+                  </>
+                )}
+              </dl>
+            </Popover.Dialog>
           </Popover.Content>
-        </Popover.Root>
+        </Popover>
         <Button
           type="button"
-          variant="soft"
-          size="sm"
-          pending={refreshing}
           disabled={phase === "checking" || phase === "reconnecting"}
           onClick={onRefresh}
+          variant="tertiary"
+          size="sm"
+          isPending={refreshing}
         >
           {t("settings.connection.status.refresh")}
         </Button>
@@ -393,31 +397,29 @@ export function ConnectionPane() {
             <span {...stylex.props(vocab.muted, typeStep.uiSm)}>
               {t("settings.connection.mode")}
             </span>
-            <Segmented<ConnectionMode>
-              ariaLabel={t("settings.connection.mode")}
-              value={registration ? "registered" : "direct"}
-              options={[
-                { value: "direct", label: t("settings.connection.direct") },
-                { value: "registered", label: t("settings.connection.remoteTitle") },
-              ]}
+            <ToggleButtonGroup
               disabled={registering}
-              onChange={(value) => {
+              aria-label={t("settings.connection.mode")}
+              disallowEmptySelection
+              value={[registration ? "registered" : "direct"]}
+              onValueChange={([value]) => {
+                if (value === undefined) return;
                 setMode(value);
                 setFailure(null);
               }}
-            />
+            >
+              <ToggleButton value="direct">{t("settings.connection.direct")}</ToggleButton>
+              <ToggleButton value="registered">{t("settings.connection.remoteTitle")}</ToggleButton>
+            </ToggleButtonGroup>
           </div>
           <FormField label={urlField.label}>
-            <TextField
+            <Input
               ref={urlField.ref}
-              font="mono"
               id="runtime-base-url"
               type="text"
               inputMode="url"
-              invalid={urlError !== null}
               aria-label={urlField.label}
               value={url}
-              pending={registering}
               onChange={(event) => {
                 setUrl(event.currentTarget.value);
                 if (urlError || tokenError === "token_required" || actionError === "trust_failed")
@@ -425,18 +427,24 @@ export function ConnectionPane() {
               }}
               aria-describedby={urlError ? "runtime-connection-error" : undefined}
               placeholder={defaultEndpoint}
+              aria-invalid={urlError !== null || undefined}
+              readOnly={registering}
+              aria-disabled={registering || undefined}
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="none"
+              {...stylex.props(vocab.mono)}
             />
             {urlError && <ConnectionError reason={urlError} />}
           </FormField>
           <div {...stylex.props(cp.credential)}>
             <FormField label={tokenField.label}>
-              <TextField
+              <Input
                 ref={tokenField.ref}
                 id="runtime-local-token"
                 type="password"
                 autoComplete="off"
                 aria-label={tokenField.label}
-                invalid={tokenError !== null || tokenRejected}
                 aria-describedby={[
                   "runtime-token-hint",
                   draftTokenProblem ? "runtime-connection-status" : null,
@@ -445,7 +453,6 @@ export function ConnectionPane() {
                   .filter(Boolean)
                   .join(" ")}
                 value={tokenDraft ?? ""}
-                pending={registering}
                 onChange={(event) => updateTokenDraft(event.currentTarget.value)}
                 placeholder={
                   tokenDraft === null && tokenStoredForDraft
@@ -453,6 +460,9 @@ export function ConnectionPane() {
                     : undefined
                 }
                 spellCheck={false}
+                aria-invalid={tokenError !== null || tokenRejected || undefined}
+                readOnly={registering}
+                aria-disabled={registering || undefined}
               />
               {tokenError && <ConnectionError reason={tokenError} />}
             </FormField>
@@ -467,27 +477,32 @@ export function ConnectionPane() {
           {registration && (
             <FormRow>
               <FormField label={remoteNameField.label}>
-                <TextField
+                <Input
                   ref={remoteNameField.ref}
                   value={name}
                   onChange={(event) => {
                     setName(event.currentTarget.value);
                     if (actionError === "trust_failed") setFailure(null);
                   }}
-                  pending={registering}
                   maxLength={80}
+                  readOnly={registering}
+                  aria-disabled={registering || undefined}
                 />
               </FormField>
               <FormField label={knownStoreField.label}>
-                <TextField
+                <Input
                   ref={knownStoreField.ref}
-                  font="mono"
                   value={knownStore}
                   onChange={(event) => {
                     setKnownStore(event.currentTarget.value);
                     if (actionError === "trust_failed") setFailure(null);
                   }}
-                  pending={registering}
+                  readOnly={registering}
+                  aria-disabled={registering || undefined}
+                  spellCheck={false}
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  {...stylex.props(vocab.mono)}
                 />
               </FormField>
             </FormRow>
@@ -499,25 +514,25 @@ export function ConnectionPane() {
               <>
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="md"
                   disabled={!canReset || registering}
                   focusableWhenDisabled
                   onClick={reset}
-                  styles={vocab.hold}
+                  variant="ghost"
+                  size="md"
+                  {...stylex.props(vocab.hold)}
                 >
                   {t("settings.connection.reset")}
                 </Button>
                 {!registration && (
                   <Button
                     type="button"
-                    variant="ghost"
                     disabled={
                       registering || tokenDraft === "" || (!tokenDraft && !tokenStoredForDraft)
                     }
                     focusableWhenDisabled
                     onClick={() => updateTokenDraft("")}
-                    styles={vocab.hold}
+                    variant="ghost"
+                    {...stylex.props(vocab.hold)}
                   >
                     {t("settings.connection.clearToken")}
                   </Button>
@@ -525,13 +540,13 @@ export function ConnectionPane() {
                 {tokenDraft !== null && (
                   <Button
                     type="button"
-                    variant="ghost"
                     disabled={registering}
                     onClick={() => {
                       updateTokenDraft(null);
                       tokenField.ref.current?.focus();
                     }}
-                    styles={vocab.hold}
+                    variant="ghost"
+                    {...stylex.props(vocab.hold)}
                   >
                     {t("settings.connection.discardToken")}
                   </Button>
@@ -541,12 +556,12 @@ export function ConnectionPane() {
           >
             <Button
               type="submit"
+              disabled={!canSubmit}
+              focusableWhenDisabled
               variant="primary"
               size="md"
-              disabled={!canSubmit}
-              pending={registering}
-              focusableWhenDisabled
-              styles={vocab.hold}
+              isPending={registering}
+              {...stylex.props(vocab.hold)}
             >
               {submitLabel}
             </Button>
@@ -565,8 +580,6 @@ export function ConnectionPane() {
             <div {...stylex.props(ss.lineWrap)}>
               <Button
                 type="button"
-                variant="soft"
-                size="sm"
                 disabled={registering}
                 onClick={() => {
                   setUrl(profile.endpoint);
@@ -577,10 +590,18 @@ export function ConnectionPane() {
                   setMode("registered");
                   urlField.ref.current?.focus();
                 }}
+                variant="tertiary"
+                size="sm"
               >
                 {t("settings.connection.savedRemote")}
               </Button>
-              <Button type="button" size="sm" disabled={registering} onClick={forget}>
+              <Button
+                type="button"
+                disabled={registering}
+                onClick={forget}
+                variant="ghost"
+                size="sm"
+              >
                 {t("settings.connection.forgetRemote")}
               </Button>
             </div>

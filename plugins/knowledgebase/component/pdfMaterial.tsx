@@ -78,45 +78,59 @@ export function PDFImport({
     );
   }
   return (
-    <Disclosure title={t("pdfImport")}>
-      <FormField label={t("pdfReference")}>
-        <TextArea
-          value={reference}
-          rows={3}
-          disabled={disabled}
-          aria-invalid={invalid || undefined}
-          onChange={(event) => {
-            setReference(event.target.value);
-            setFirstPageText("");
-            setInvalid(false);
-          }}
-        />
-      </FormField>
-      {invalid && <Metadata role="alert">{t("pdfInvalidReference")}</Metadata>}
-      <FormField label={t("pdfFirstPageText")}>
-        <TextArea
-          value={firstPageText}
-          rows={4}
-          disabled={disabled || !reference.trim()}
-          onChange={(event) => setFirstPageText(event.target.value)}
-        />
-      </FormField>
-      <FormActions label={t("materials")}>
-        <Button
-          disabled={disabled || !reference.trim()}
-          onClick={() => submit(false)}
-        >
-          {t("import")}
-        </Button>
-        {replace && (
-          <Button
-            disabled={disabled || !reference.trim()}
-            onClick={() => submit(true)}
-          >
-            {t("replace")}
-          </Button>
-        )}
-      </FormActions>
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("pdfImport")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
+          <FormField label={t("pdfReference")}>
+            <TextArea
+              value={reference}
+              rows={3}
+              disabled={disabled}
+              aria-invalid={invalid || undefined}
+              onChange={(event) => {
+                setReference(event.target.value);
+                setFirstPageText("");
+                setInvalid(false);
+              }}
+            />
+          </FormField>
+          {invalid && (
+            <Metadata role="alert">{t("pdfInvalidReference")}</Metadata>
+          )}
+          <FormField label={t("pdfFirstPageText")}>
+            <TextArea
+              value={firstPageText}
+              rows={4}
+              disabled={disabled || !reference.trim()}
+              onChange={(event) => setFirstPageText(event.target.value)}
+            />
+          </FormField>
+          <FormActions label={t("materials")}>
+            <Button
+              disabled={disabled || !reference.trim()}
+              onClick={() => submit(false)}
+              variant="ghost"
+            >
+              {t("import")}
+            </Button>
+            {replace && (
+              <Button
+                disabled={disabled || !reference.trim()}
+                onClick={() => submit(true)}
+                variant="ghost"
+              >
+                {t("replace")}
+              </Button>
+            )}
+          </FormActions>
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }
@@ -165,52 +179,69 @@ export function PDFPageActions({
               event.currentTarget,
             ).catch((cause) => onError(failureText(cause)));
           }}
+          variant="ghost"
         >
           {t("pdfOriginalPage")}
         </Button>
       )}
       {hasGap && <Metadata>{t("pdfExtractionGap")}</Metadata>}
-      <Disclosure title={t("pdfCorrectPage")} defaultOpen={draft !== undefined}>
-        <FormField label={t("pdfPageText")}>
-          <TextArea
-            value={draft?.text ?? document.text}
-            rows={8}
-            disabled={disabled}
-            onChange={(event) => {
-              const text = event.target.value;
-              setDraft((current) =>
-                text === document.text
-                  ? undefined
-                  : {
-                      text,
-                      expectedRevision: current?.expectedRevision ?? revision,
-                    },
-              );
-            }}
-          />
-        </FormField>
-        {conflicted ? (
-          <>
-            <p role="status">{t("pdfCorrectionConflict")}</p>
-            <Button disabled={disabled} onClick={() => setDraft(undefined)}>
-              {t("pdfUseCurrentText")}
-            </Button>
-          </>
-        ) : (
-          <Button
-            disabled={disabled || !draft}
-            onClick={() => {
-              if (draft)
-                onSave(draft, () =>
+      <Disclosure defaultOpen={draft !== undefined}>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("pdfCorrectPage")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <FormField label={t("pdfPageText")}>
+              <TextArea
+                value={draft?.text ?? document.text}
+                rows={8}
+                disabled={disabled}
+                onChange={(event) => {
+                  const text = event.target.value;
                   setDraft((current) =>
-                    current === draft ? undefined : current,
-                  ),
-                );
-            }}
-          >
-            {t("pdfSaveCorrection")}
-          </Button>
-        )}
+                    text === document.text
+                      ? undefined
+                      : {
+                          text,
+                          expectedRevision:
+                            current?.expectedRevision ?? revision,
+                        },
+                  );
+                }}
+              />
+            </FormField>
+            {conflicted ? (
+              <>
+                <p role="status">{t("pdfCorrectionConflict")}</p>
+                <Button
+                  disabled={disabled}
+                  onClick={() => setDraft(undefined)}
+                  variant="ghost"
+                >
+                  {t("pdfUseCurrentText")}
+                </Button>
+              </>
+            ) : (
+              <Button
+                disabled={disabled || !draft}
+                onClick={() => {
+                  if (draft)
+                    onSave(draft, () =>
+                      setDraft((current) =>
+                        current === draft ? undefined : current,
+                      ),
+                    );
+                }}
+                variant="ghost"
+              >
+                {t("pdfSaveCorrection")}
+              </Button>
+            )}
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
     </>
   );

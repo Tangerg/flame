@@ -13,7 +13,7 @@ import {
 import * as stylex from "@stylexjs/stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { Refresh } from "@flame/icons/react";
-import { SystemMessage, useContentVisible } from "@flame/ui";
+import { useContentVisible, Alert, Icon, Button } from "@flame/ui";
 import { usePanelHostDensity } from "@flame/ui/panel";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import { FrameError } from "@frame/sdk";
@@ -200,20 +200,30 @@ function ComponentRecovery({
         density === "page" && [readingColumn.box, readingColumn.gutter, recoveryStyles.page],
       )}
     >
-      <SystemMessage
-        variant={reloadWarning ? "warning" : "error"}
-        icon={reloadWarning ? Refresh : undefined}
+      <Alert
         role={reloadWarning ? "status" : "alert"}
-        action={action}
+        status={reloadWarning ? "warning" : "danger"}
       >
-        {t(
-          reloadRequired
-            ? "packages.reloadRequired"
-            : failure.kind === "render"
-              ? "packages.module.failed"
-              : "packages.module.unavailable",
+        <Alert.Indicator>
+          {reloadWarning ? <Icon glyph={Refresh} size="md" /> : undefined}
+        </Alert.Indicator>
+        <Alert.Content>
+          <Alert.Description>
+            {t(
+              reloadRequired
+                ? "packages.reloadRequired"
+                : failure.kind === "render"
+                  ? "packages.module.failed"
+                  : "packages.module.unavailable",
+            )}
+          </Alert.Description>
+        </Alert.Content>
+        {action && (
+          <Button size="sm" variant="tertiary" isPending={action.pending} onClick={action.onClick}>
+            {action.label}
+          </Button>
         )}
-      </SystemMessage>
+      </Alert>
       {diagnostics && <FailureDetails diagnostics={diagnostics} />}
     </div>
   );
@@ -270,7 +280,9 @@ function captureViews(
     reference: (componentId: string, target: string) =>
       navigation.viewReference(view(componentId), target),
     taskReference: (componentId: string, target: string, openedTarget: string) =>
-      signal.aborted ? undefined : navigation.taskViewReference(view(componentId), target, openedTarget),
+      signal.aborted
+        ? undefined
+        : navigation.taskViewReference(view(componentId), target, openedTarget),
     openRelated:
       owner &&
       (async (
@@ -402,16 +414,23 @@ class ComponentInstance {
       registerSessionReviews:
         this.sources.placement === "clientEffect" && this.sources.views
           ? (reviews) =>
-              registerSessionReviews(component.installationId, signal, reviews, (review, origin) => {
-                void context.openSession?.(review.sessionId)
-                  .then((outcome) => {
-                    if (!signal.aborted && outcome === "opened")
-                      context.views?.open(review.componentId, review.target, origin);
-                  })
-                  .catch((error: unknown) => {
-                    if (!signal.aborted) reportPluginError(packageId(component.installationId), "events", error);
-                  });
-              })
+              registerSessionReviews(
+                component.installationId,
+                signal,
+                reviews,
+                (review, origin) => {
+                  void context
+                    .openSession?.(review.sessionId)
+                    .then((outcome) => {
+                      if (!signal.aborted && outcome === "opened")
+                        context.views?.open(review.componentId, review.target, origin);
+                    })
+                    .catch((error: unknown) => {
+                      if (!signal.aborted)
+                        reportPluginError(packageId(component.installationId), "events", error);
+                    });
+                },
+              )
           : undefined,
       ...this.effectCapabilities(signal, component),
       notifications: createComponentNotifications(
@@ -588,9 +607,10 @@ export function RenderingComponent(
     saveFile,
     placement,
   } = props;
-  const runtimeLabel = placement === "settingsPane"
-    ? runtimeName(runtimeAccess, props.generation) ?? props.generation.endpoint
-    : undefined;
+  const runtimeLabel =
+    placement === "settingsPane"
+      ? (runtimeName(runtimeAccess, props.generation) ?? props.generation.endpoint)
+      : undefined;
   const instance = useMemo(
     () =>
       new ComponentInstance({
@@ -737,9 +757,10 @@ function WorkspaceComponent(props: InstalledComponentProps) {
       cwd
         ? {
             ref: { path: cwd },
-            focus: folderVisitId === undefined
-              ? { path: focusPath, revision: focusRevision }
-              : undefined,
+            focus:
+              folderVisitId === undefined
+                ? { path: focusPath, revision: focusRevision }
+                : undefined,
           }
         : undefined,
     [cwd, focusPath, focusRevision, folderVisitId],
@@ -767,9 +788,11 @@ function WorkspaceComponent(props: InstalledComponentProps) {
       workspace={workspace}
       folderVisitId={folderVisitId}
       project={project}
-      sessionId={!folder && (changesAction || props.placement === "workspaceView")
-        ? sessionId || undefined
-        : undefined}
+      sessionId={
+        !folder && (changesAction || props.placement === "workspaceView")
+          ? sessionId || undefined
+          : undefined
+      }
       composer={folder ? undefined : composer}
     />
   );

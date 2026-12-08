@@ -1,12 +1,15 @@
 import { useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { TextArea } from "@flame/ui";
+import { TextArea, vocab } from "@flame/ui";
 import type {
   ComposerAttachment,
   ComposerDraftReference,
 } from "@/features/composer/public/attachments";
 import { formatWorkspaceFileMention } from "@/features/agent/public/fileRefs";
-import { ComposerAttachments, draftAttachmentNames } from "@/features/composer/ui/ComposerAttachments";
+import {
+  ComposerAttachments,
+  draftAttachmentNames,
+} from "@/features/composer/ui/ComposerAttachments";
 import {
   COMPUTER_IMAGE_SAMPLES,
   createComputerFixtureImage,
@@ -91,16 +94,13 @@ export function AttachmentsExample({ variant, locale, observe }: LabExampleProps
           composerInput={input}
         />
         <TextArea
-          variant="bare"
           data-chrome-focus=""
-          size="prose"
           ref={input}
           aria-label={t("composer.input.label")}
           value={value}
           onChange={(event) => changeValue(event.target.value)}
           rows={1}
-          autosize
-          className={stylex.props(composerStyles.editor).className}
+          {...stylex.props(composerStyles.editor, vocab.autosize)}
         />
       </div>
     </AgentComposerSurface>

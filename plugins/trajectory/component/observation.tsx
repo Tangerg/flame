@@ -5,7 +5,6 @@ import { Activity, Cpu, FileText, Server, Wrench } from "@flame/icons/react";
 import type { TrajectoryEntry } from "@flame/runtime-client/wire";
 import { prettyJSON } from "@frame/sdk/json";
 import {
-  Badge,
   CodeBlock,
   Disclosure,
   EvidenceImage,
@@ -16,6 +15,7 @@ import {
   RecordMeta,
   RecordSummary,
   imageSizeFromBase64,
+  Chip,
 } from "@flame/ui";
 import { evidence, readable, statusTone } from "./recordFacts";
 import { observationFindings } from "./findings";
@@ -63,7 +63,7 @@ export function title(
           {approvalInline && <span>{approvalInline}</span>}
         </RecordMeta>
       }
-      status={!ordinary && <Badge tone={tone}>{label}</Badge>}
+      status={!ordinary && <Chip color={tone}>{label}</Chip>}
     />
   );
 }
@@ -148,7 +148,9 @@ function recordedBody(row: TrajectoryEntry, t: Translate): ReactNode[] {
   if (row.type !== "item") return [];
   const item = row.item;
   if (item.type === "userMessage" || item.type === "agentMessage")
-    return (item.type === "userMessage" ? item.input : (item.content ?? [])).flatMap((part, index) =>
+    return (
+      item.type === "userMessage" ? item.input : (item.content ?? [])
+    ).flatMap((part, index) =>
       part.type === "image" ? (
         <RecordedImage key={index} mime={part.mime} data={part.data} t={t} />
       ) : part.type === "reference" ? (
@@ -214,11 +216,18 @@ export function Observation({
       ))}
       {body.length ? (
         <Disclosure
-          title={t("evidence.recorded")}
           open={expansion?.evidenceOpen ?? false}
           onOpenChange={onEvidenceOpenChange}
         >
-          {raw}
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t("evidence.recorded")}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body>{raw}</Disclosure.Body>
+          </Disclosure.Content>
         </Disclosure>
       ) : (
         raw

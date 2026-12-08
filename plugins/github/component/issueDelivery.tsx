@@ -233,16 +233,21 @@ function IssueQueue({
       <PanelSection title={t("issueQueue")}>
         <FormActions label={t("issueTitle")}>
           <Button
-            pending={loading}
             onClick={() => setRefresh((revision) => revision + 1)}
+            variant="ghost"
+            isPending={loading}
           >
             {t("issueRefresh")}
           </Button>
           {before !== undefined && (
-            <Button onClick={() => go(undefined)}>{t("issueLatest")}</Button>
+            <Button onClick={() => go(undefined)} variant="ghost">
+              {t("issueLatest")}
+            </Button>
           )}
           {page?.next !== undefined && (
-            <Button onClick={() => go(page.next)}>{t("issueOlder")}</Button>
+            <Button onClick={() => go(page.next)} variant="ghost">
+              {t("issueOlder")}
+            </Button>
           )}
         </FormActions>
         {readError && <p role="alert">{readError}</p>}
@@ -256,6 +261,7 @@ function IssueQueue({
                   key={command.idempotencyKey}
                   disabled={busy || loading}
                   onClick={() => void perform(() => command.recover())}
+                  variant="ghost"
                 >
                   {t("issueRecover")}
                 </Button>
@@ -291,7 +297,6 @@ function IssueQueue({
           )}
           {item.sessionId && context.openSession && (
             <Button
-              size="sm"
               disabled={busy}
               onClick={() =>
                 void perform(async () => {
@@ -301,6 +306,8 @@ function IssueQueue({
                     throw new Error(t("issueMissingRun"));
                 })
               }
+              variant="ghost"
+              size="sm"
             >
               {t("issueOpenRun")}
             </Button>

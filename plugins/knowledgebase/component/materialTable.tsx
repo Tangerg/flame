@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import {
@@ -13,7 +14,8 @@ import {
   FormField,
   Metadata,
   TextArea,
-  TextField,
+  vocab,
+  Input,
 } from "@flame/ui";
 import type {
   MethodInputs,
@@ -105,118 +107,133 @@ export function MaterialTable({
       : undefined;
 
   return (
-    <Disclosure title={t("tableTitle")}>
-      <FormField label={t("tableHeader")}>
-        <TextField
-          value={heading}
-          placeholder="1:3"
-          onChange={(event) => {
-            setHeading(event.target.value);
-            setResult(undefined);
-          }}
-          disabled={busy}
-        />
-      </FormField>
-      <FormField label={t("tableRanges")}>
-        <TextArea
-          autosize
-          value={lines}
-          placeholder={"1:4-8\n2:2-6"}
-          onChange={(event) => {
-            setLines(event.target.value);
-            setResult(undefined);
-          }}
-          disabled={busy}
-        />
-      </FormField>
-      <FormActions label={t("tableTitle")}>
-        <Button
-          disabled={busy || !heading.trim() || !lines.trim()}
-          onClick={() => void query()}
-        >
-          {t("tableRead")}
-        </Button>
-      </FormActions>
-      {error && <p role="alert">{error}</p>}
-      {table && (
-        <>
-          {table.rows.length > 0 && (
-            <div
-              role="region"
-              tabIndex={0}
-              aria-label={t("tableTitle")}
-              style={{ overflowX: "auto" }}
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("tableTitle")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
+          <FormField label={t("tableHeader")}>
+            <Input
+              value={heading}
+              placeholder="1:3"
+              onChange={(event) => {
+                setHeading(event.target.value);
+                setResult(undefined);
+              }}
+              disabled={busy}
+            />
+          </FormField>
+          <FormField label={t("tableRanges")}>
+            <TextArea
+              value={lines}
+              placeholder={"1:4-8\n2:2-6"}
+              onChange={(event) => {
+                setLines(event.target.value);
+                setResult(undefined);
+              }}
+              disabled={busy}
+              {...stylex.props(vocab.autosize)}
+            />
+          </FormField>
+          <FormActions label={t("tableTitle")}>
+            <Button
+              disabled={busy || !heading.trim() || !lines.trim()}
+              onClick={() => void query()}
+              variant="ghost"
             >
-              <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                <thead>
-                  <tr>
-                    <th scope="col" style={cellStyle}>
-                      {t("tablePosition")}
-                    </th>
-                    {table.header.map((cell) => (
-                      <th
-                        scope="col"
-                        style={cellStyle}
-                        key={projectNumber(cell.firstColumn)}
-                      >
-                        {cell.text}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {table.rows.map((row) => (
-                    <tr key={`${row.page}:${row.line}`}>
-                      <th scope="row" style={cellStyle}>
-                        {String(row.page)}:{String(row.line)}
-                      </th>
-                      {row.cells.map((cell, index) => (
-                        <td
-                          key={projectNumber(cell.firstColumn)}
-                          style={cellStyle}
-                        >
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={t("tableCite", {
-                              column: table.header[index]?.text ?? "",
-                              value: cell.text,
-                            })}
-                            disabled={!canCite}
-                            onClick={() =>
-                              onCite({
-                                documentId: table.document.id,
-                                revision: table.document.revision,
-                                page: row.page,
-                                firstLine: row.line,
-                                lastLine: row.line,
-                                firstColumn: cell.firstColumn,
-                                lastColumn: cell.lastColumn,
-                              })
-                            }
+              {t("tableRead")}
+            </Button>
+          </FormActions>
+          {error && <p role="alert">{error}</p>}
+          {table && (
+            <>
+              {table.rows.length > 0 && (
+                <div
+                  role="region"
+                  tabIndex={0}
+                  aria-label={t("tableTitle")}
+                  style={{ overflowX: "auto" }}
+                >
+                  <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                    <thead>
+                      <tr>
+                        <th scope="col" style={cellStyle}>
+                          {t("tablePosition")}
+                        </th>
+                        {table.header.map((cell) => (
+                          <th
+                            scope="col"
+                            style={cellStyle}
+                            key={projectNumber(cell.firstColumn)}
                           >
                             {cell.text}
-                          </Button>
-                        </td>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {table.rows.map((row) => (
+                        <tr key={`${row.page}:${row.line}`}>
+                          <th scope="row" style={cellStyle}>
+                            {String(row.page)}:{String(row.line)}
+                          </th>
+                          {row.cells.map((cell, index) => (
+                            <td
+                              key={projectNumber(cell.firstColumn)}
+                              style={cellStyle}
+                            >
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                aria-label={t("tableCite", {
+                                  column: table.header[index]?.text ?? "",
+                                  value: cell.text,
+                                })}
+                                disabled={!canCite}
+                                onClick={() =>
+                                  onCite({
+                                    documentId: table.document.id,
+                                    revision: table.document.revision,
+                                    page: row.page,
+                                    firstLine: row.line,
+                                    lastLine: row.line,
+                                    firstColumn: cell.firstColumn,
+                                    lastColumn: cell.lastColumn,
+                                  })
+                                }
+                              >
+                                {cell.text}
+                              </Button>
+                            </td>
+                          ))}
+                        </tr>
                       ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {table.rows.length === 0 && <Metadata>{t("tableEmpty")}</Metadata>}
-          {table.gaps.map((gap) => (
-            <Metadata key={`${gap.page}:${gap.firstLine}`}>
-              {String(gap.page)}:{String(gap.firstLine)}–{String(gap.lastLine)}{" "}
-              ·{" "}
-              {t(
-                gap.kind === "empty_range" ? "tableNoText" : "tableColumnCount",
+                    </tbody>
+                  </table>
+                </div>
               )}
-            </Metadata>
-          ))}
-        </>
-      )}
+              {table.rows.length === 0 && (
+                <Metadata>{t("tableEmpty")}</Metadata>
+              )}
+              {table.gaps.map((gap) => (
+                <Metadata key={`${gap.page}:${gap.firstLine}`}>
+                  {String(gap.page)}:{String(gap.firstLine)}–
+                  {String(gap.lastLine)} ·{" "}
+                  {t(
+                    gap.kind === "empty_range"
+                      ? "tableNoText"
+                      : "tableColumnCount",
+                  )}
+                </Metadata>
+              ))}
+            </>
+          )}
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }

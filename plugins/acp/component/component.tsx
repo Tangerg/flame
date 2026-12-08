@@ -14,7 +14,8 @@ import {
   PanelTitle,
   Select,
   TextArea,
-  TextField,
+  Input,
+  ListBox,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -181,11 +182,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
     setError("");
     try {
       const page = await context.track((signal) =>
-        ops.query(
-          list,
-          { cwd: directory, agentId: agentID, cursor },
-          signal,
-        ),
+        ops.query(list, { cwd: directory, agentId: agentID, cursor }, signal),
       );
       setSessions(page);
     } catch (cause) {
@@ -246,22 +243,41 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
         >
           <FormField label={t.agent}>
             <Select
-              label={t.agent}
               value={agentID}
-              options={profiles.map((profile) => ({
-                value: profile.id,
-                label: profile.name,
-              }))}
               disabled={locked || profiles.length === 0}
               onValueChange={(value) => {
+                if (value === null) return;
                 setAgentID(value);
                 setSessions(undefined);
                 setNativeId("");
               }}
-            />
+              items={profiles.map((profile) => ({
+                value: profile.id,
+                label: profile.name,
+              }))}
+            >
+              <Select.Trigger aria-label={t.agent}>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {(option) => (
+                    <ListBox.Item
+                      id={option.value}
+                      textValue={option.label}
+                      disabled={option.disabled}
+                    >
+                      {option.label}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  )}
+                </ListBox>
+              </Select.Popover>
+            </Select>
           </FormField>
           <FormField label={t.directory}>
-            <TextField
+            <Input
               value={directory}
               onChange={(event) => {
                 setDirectory(event.target.value);
@@ -272,7 +288,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
             />
           </FormField>
           <FormField label={t.nativeId}>
-            <TextField
+            <Input
               value={nativeId}
               onChange={(event) => setNativeId(event.target.value)}
               disabled={busy}
@@ -281,7 +297,6 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
           <FormActions label={t.open}>
             <Button
               type="button"
-              size="sm"
               disabled={locked || profiles.length === 0 || !directory.trim()}
               onClick={(event) =>
                 void settle(
@@ -292,21 +307,25 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
                   event.currentTarget,
                 )
               }
+              variant="ghost"
+              size="sm"
             >
               {t.create}
             </Button>
             <Button
               type="button"
-              size="sm"
               disabled={busy || !directory.trim()}
               onClick={() => void find()}
+              variant="ghost"
+              size="sm"
             >
               {t.list}
             </Button>
             <Button
               type="submit"
-              size="sm"
               disabled={locked || !directory.trim() || !nativeId}
+              variant="ghost"
+              size="sm"
             >
               {t.open}
             </Button>
@@ -336,9 +355,10 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
             </ul>
             {sessions.nextCursor && (
               <Button
-                size="sm"
                 disabled={busy}
                 onClick={() => void find(sessions.nextCursor)}
+                variant="ghost"
+                size="sm"
               >
                 {t.next}
               </Button>
@@ -351,9 +371,10 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
             entry.state === "recoverable" && (
               <Button
                 key={entry.idempotencyKey}
-                size="sm"
                 disabled={locked}
                 onClick={() => void settle(entry.recover())}
+                variant="ghost"
+                size="sm"
               >
                 {t.retry}
               </Button>
@@ -378,27 +399,33 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
           <FormActions label={t.progress}>
             {!active.connected && (
               <Button
-                size="sm"
                 disabled={locked}
                 onClick={() =>
                   void settle(ops.command(open, { id: active.id }))
                 }
+                variant="ghost"
+                size="sm"
               >
                 {t.reconnect}
               </Button>
             )}
             {turn && turn.status !== "finished" && (
               <Button
-                size="sm"
                 disabled={locked || turn.cancelRequested}
                 onClick={() =>
                   void settle(ops.command(cancel, { id, turnId: turn.id }))
                 }
+                variant="ghost"
+                size="sm"
               >
                 {t.cancel}
               </Button>
             )}
-            <Button size="sm" onClick={() => void showDiff(active)}>
+            <Button
+              onClick={() => void showDiff(active)}
+              variant="ghost"
+              size="sm"
+            >
               {t.diff}
             </Button>
           </FormActions>
@@ -428,7 +455,6 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
                   {item.options.map((option) => (
                     <Button
                       key={option.id}
-                      size="sm"
                       disabled={
                         locked ||
                         !active.connected ||
@@ -444,6 +470,8 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
                           }),
                         )
                       }
+                      variant="ghost"
+                      size="sm"
                     >
                       {option.name}
                     </Button>
@@ -479,6 +507,7 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
                   !active.connected ||
                   turn?.status === "running"
                 }
+                variant="ghost"
               >
                 {turn?.status === "unconfirmed" ? t.continue : t.send}
               </Button>

@@ -14,7 +14,7 @@ import {
 } from "./tokens.stylex";
 import { ChevronRight } from "@flame/icons/react";
 import { useHeadingTag } from "./heading-level";
-import { Button, type ButtonProps, type ButtonVariants } from "./button";
+import { ButtonPrimitive, type ButtonPrimitiveProps } from "./button-primitive";
 import { CARD_SURFACE } from "./control-surface";
 import { Icon, type IconGlyph } from "./font-scale";
 
@@ -31,12 +31,21 @@ const styles = stylex.create({
     paddingBlock: layout.rowPadding,
     borderWidth: 0,
     borderRadius: 0,
-    color: color.fg,
+    color: color.foreground,
+    // HeroUI's list-box item fill marks the hovered row and, here, the current one.
+    backgroundColor: {
+      default: "transparent",
+      ':is([aria-current]):not([aria-current="false"])': "var(--default)",
+      ":hover": { default: null, "@media (hover: hover)": "var(--default)" },
+    },
+    transitionProperty: "background-color",
+    transitionDuration: "150ms",
+    transitionTimingFunction: "var(--ease-smooth)",
   },
   // The chevron's stroke ends 5/16 before its box; push it out so the stroke, like
   // the trailing values and fills, ends on the row's text edge.
   recordChevron: {
-    color: color.fgMuted,
+    color: color.muted,
     alignSelf: "center",
     marginInlineEnd: "calc(var(--icon-xs, 12px) * -0.3125)",
   },
@@ -111,7 +120,7 @@ const styles = stylex.create({
     columnGap: layout.contentGap,
     rowGap: space.s1,
     minWidth: 0,
-    color: color.fgMuted,
+    color: color.muted,
     fontWeight: weight.regular,
     overflowWrap: "anywhere",
   },
@@ -131,15 +140,15 @@ const styles = stylex.create({
     minWidth: 0,
   },
   // A bare glyph, not an unfilled mark box, so it sits on the row's text edge.
-  summaryGlyph: { flexShrink: 0, color: color.fgMuted },
+  summaryGlyph: { flexShrink: 0, color: color.muted },
   summaryCopy: { display: "grid", gap: space.s1, flex: 1, minWidth: 0 },
   summaryTitle: {
-    color: color.fg,
+    color: color.foreground,
     fontWeight: weight.medium,
     overflowWrap: "anywhere",
   },
   summaryDescription: {
-    color: color.fgMuted,
+    color: color.muted,
     overflowWrap: "anywhere",
     fontWeight: weight.regular,
   },
@@ -177,7 +186,7 @@ const styles = stylex.create({
     alignContent: "start",
     minWidth: 0,
   },
-  label: { color: color.fgMuted, minWidth: 0, overflowWrap: "anywhere" },
+  label: { color: color.muted, minWidth: 0, overflowWrap: "anywhere" },
   value: {
     minWidth: 0,
     overflowWrap: "anywhere",
@@ -209,7 +218,7 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
   },
   metric: {
-    color: color.fg,
+    color: color.foreground,
     fontWeight: weight.medium,
     fontVariantNumeric: "tabular-nums",
   },
@@ -234,7 +243,7 @@ const styles = stylex.create({
     display: "grid",
     placeItems: "center",
     minHeight: space.s12,
-    color: color.fg,
+    color: color.foreground,
     marginBlockEnd: space.s2,
   },
   tileBody: {
@@ -252,22 +261,22 @@ const styles = stylex.create({
     appearance: "none",
     borderWidth: 0,
     borderRadius: "var(--shape-pill)",
-    backgroundColor: surface.surface2,
+    backgroundColor: surface.default,
     "::-webkit-meter-bar": {
       borderWidth: 0,
       borderRadius: "inherit",
-      backgroundColor: surface.surface2,
+      backgroundColor: surface.default,
       backgroundImage: "none",
       boxShadow: "none",
     },
     "::-webkit-meter-optimum-value": {
       borderRadius: "inherit",
-      backgroundColor: color.fgFaint,
+      backgroundColor: color.foregroundFaint,
       backgroundImage: "none",
     },
     "::-moz-meter-bar": {
       borderRadius: "inherit",
-      backgroundColor: color.fgFaint,
+      backgroundColor: color.foregroundFaint,
       backgroundImage: "none",
     },
   },
@@ -356,7 +365,9 @@ export function RecordExcerpt({
   lines?: 1 | 2;
 }) {
   return (
-    <span {...stylex.props(styles.excerpt, lines === 1 && styles.oneLineExcerpt)}>
+    <span
+      {...stylex.props(styles.excerpt, lines === 1 && styles.oneLineExcerpt)}
+    >
       {children.replace(/\s+/g, " ").trim()}
     </span>
   );
@@ -424,22 +435,18 @@ export function RecordButton({
   children,
   styles: extra,
   ...props
-}: Omit<ButtonProps, keyof ButtonVariants>) {
-  const current = props["aria-current"];
+}: Omit<ButtonPrimitiveProps, "className" | "style"> & {
+  styles?: StyleXStyles;
+}) {
   return (
-    <Button
-      {...props}
-      variant="ghost"
-      active={current !== undefined && current !== false && current !== "false"}
-      styles={[styles.recordButton, extra]}
-    >
+    <ButtonPrimitive {...props} {...stylex.props(styles.recordButton, extra)}>
       {children}
       <Icon
         glyph={ChevronRight}
         size="xs"
         {...stylex.props(styles.recordChevron)}
       />
-    </Button>
+    </ButtonPrimitive>
   );
 }
 export function RecordBody({

@@ -34,7 +34,7 @@ const styles = stylex.create({
     marginInline: "calc(-1 * var(--spacing) * 2)",
     padding: 0,
   },
-  stamp: { color: color.fgMuted, fontVariantNumeric: "tabular-nums" },
+  stamp: { color: color.muted, fontVariantNumeric: "tabular-nums" },
   empty: { margin: 0 },
 });
 

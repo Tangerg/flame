@@ -15,7 +15,8 @@ import {
   PanelSection,
   PanelTitle,
   Select,
-  TextField,
+  Input,
+  ListBox,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -234,6 +235,7 @@ function ProjectTeam({
         <Button
           onClick={() => void perform(() => unconfirmed.recover())}
           disabled={busy}
+          variant="ghost"
         >
           {t.recovery}
         </Button>
@@ -261,7 +263,7 @@ function ProjectTeam({
         <>
           <PanelSection title={t.share}>
             <FormField label={t.member}>
-              <TextField
+              <Input
                 value={member}
                 onChange={(event) => setMember(event.target.value)}
                 maxLength={120}
@@ -269,29 +271,65 @@ function ProjectTeam({
             </FormField>
             <FormField label={t.delivery}>
               <Select
-                label={t.delivery}
                 value={delivery}
-                onValueChange={setDelivery}
-                options={[
+                onValueChange={(value) => value !== null && setDelivery(value)}
+                items={[
                   { value: "", label: t.pick },
                   ...issues.map((item) => ({
                     value: item.id,
                     label: item.title,
                   })),
                 ]}
-              />
+              >
+                <Select.Trigger aria-label={t.delivery}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
             </FormField>
             <FormField label={t.role}>
               <Select
-                label={t.role}
                 value={role}
-                onValueChange={setRole}
-                options={[
+                onValueChange={(value) => value !== null && setRole(value)}
+                items={[
                   { value: "viewer", label: t.viewer },
                   { value: "reviewer", label: t.reviewer },
                   { value: "publisher", label: t.publisher },
                 ]}
-              />
+              >
+                <Select.Trigger aria-label={t.role}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
             </FormField>
             <label>
               <input
@@ -315,16 +353,17 @@ function ProjectTeam({
                 disabled={
                   busy || Boolean(unconfirmed) || !member.trim() || !delivery
                 }
+                variant="ghost"
               >
                 {t.grant}
               </Button>
             </FormActions>
             {link && (
               <FormField label={t.link}>
-                <TextField
+                <Input
                   value={link.url}
-                  readOnly
                   onFocus={(event) => event.target.select()}
+                  readOnly
                 />
               </FormField>
             )}

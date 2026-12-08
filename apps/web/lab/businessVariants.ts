@@ -3,7 +3,7 @@ import type { AgentActivityDisclosure, AgentRow } from "@/ui/agent/index";
 import type { ReasoningBlock } from "@/features/chat/message/ui/cards/ReasoningBlock";
 import type { ComposerImageAttachment } from "@/features/composer/public/attachments";
 import type { DotTone } from "@/lib/tone";
-import type { SystemMessage } from "@flame/ui";
+import type { AlertProps } from "@flame/ui";
 import type { LabVariant } from "./story";
 import { businessMessages as messages } from "./businessMessages";
 
@@ -74,7 +74,7 @@ export const activityVariants = [
     id: "line",
     title: messages.variants.line,
     shell: "line",
-    tone: "neutral",
+    tone: "default",
     progress: false,
     failed: false,
   },
@@ -82,7 +82,7 @@ export const activityVariants = [
     id: "card",
     title: messages.variants.card,
     shell: "card",
-    tone: "neutral",
+    tone: "default",
     progress: false,
     failed: false,
   },
@@ -90,7 +90,7 @@ export const activityVariants = [
     id: "progress",
     title: messages.variants.progress,
     shell: "card",
-    tone: "neutral",
+    tone: "default",
     progress: true,
     failed: false,
   },
@@ -98,7 +98,7 @@ export const activityVariants = [
     id: "failure",
     title: messages.variants.failure,
     shell: "card",
-    tone: "negative",
+    tone: "danger",
     progress: false,
     failed: true,
   },
@@ -166,14 +166,12 @@ export const dataVariants = {
   failure: { id: "failure", title: messages.variants.failure },
 } as const;
 
-type MessageTone = NonNullable<ComponentProps<typeof SystemMessage>["variant"]>;
-
 export const messageVariants = [
-  { id: "info", title: messages.variants.info },
-  { id: "warning", title: messages.variants.warning },
-  { id: "error", title: messages.variants.failure },
-  { id: "success", title: messages.variants.success },
-] as const satisfies readonly (LabVariant & { id: MessageTone })[];
+  { id: "info", status: "accent", title: messages.variants.info },
+  { id: "warning", status: "warning", title: messages.variants.warning },
+  { id: "error", status: "danger", title: messages.variants.failure },
+  { id: "success", status: "success", title: messages.variants.success },
+] as const satisfies readonly (LabVariant & { status: AlertProps["status"] })[];
 
 export const fileVariants = [
   { id: "default", title: messages.variants.default, path: "apps/web/src/App.tsx" },

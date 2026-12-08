@@ -32,7 +32,6 @@ import {
   Panel,
   PanelHeader,
   PanelFooter,
-  IconButton,
   Form,
   FormField,
   FormSection,
@@ -42,7 +41,10 @@ import {
   FilterBar,
   Select,
   Toolbar,
-  TextField,
+  Input,
+  ListBox,
+  Tooltip,
+  Icon,
 } from "@flame/ui";
 import { catalogs } from "./catalogs";
 export { SessionTransfers } from "./transfers";
@@ -152,51 +154,91 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
         <FilterBar
           label={t("controls.label")}
           search={
-            <SearchField
-              ref={searchElement}
-              size="lg"
-              id="search"
-              aria-label={t("search.label")}
-              placeholder={t("search.placeholder")}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onClear={() => setSearch("")}
-              clearLabel={t("search.clear")}
-            />
+            <SearchField value={search} onClear={() => setSearch("")}>
+              <SearchField.Group>
+                <SearchField.SearchIcon />
+                <SearchField.Input
+                  ref={searchElement}
+                  id="search"
+                  aria-label={t("search.label")}
+                  placeholder={t("search.placeholder")}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+                <SearchField.ClearButton aria-label={t("search.clear")} />
+              </SearchField.Group>
+            </SearchField>
           }
           actions={
-            <IconButton
-              icon={Refresh}
-              aria-label={t("refresh")}
-              size="md"
-              pending={read.loading}
-              onClick={() =>
-                void (accepted
-                  ? load(accepted.cursors, accepted.includeDescendants)
-                  : load())
-              }
-            />
+            <Tooltip>
+              <Button
+                aria-label={t("refresh")}
+                onClick={() =>
+                  void (accepted
+                    ? load(accepted.cursors, accepted.includeDescendants)
+                    : load())
+                }
+                variant="ghost"
+                isIconOnly
+                isPending={read.loading}
+                size="md"
+              >
+                <Icon glyph={Refresh} size="md" />
+              </Button>
+              <Tooltip.Content>{t("refresh")}</Tooltip.Content>
+            </Tooltip>
           }
         >
           <Select
-            size="lg"
-            id="kind"
-            label={t("kind.label")}
             value={kind}
-            onValueChange={setKind}
-            options={KIND_FILTERS.map((value) => ({
+            onValueChange={(value) => value !== null && setKind(value)}
+            items={KIND_FILTERS.map((value) => ({
               value,
               label: t(`kind.${value}`),
             }))}
-          />
+          >
+            <Select.Trigger aria-label={t("kind.label")} id="kind">
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {(option) => (
+                  <ListBox.Item
+                    id={option.value}
+                    textValue={option.label}
+                    disabled={option.disabled}
+                  >
+                    {option.label}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                )}
+              </ListBox>
+            </Select.Popover>
+          </Select>
           <Select
-            size="lg"
-            id="run"
-            label={t("run.label")}
             value={run}
-            onValueChange={setRun}
-            options={runOptions}
-          />
+            onValueChange={(value) => value !== null && setRun(value)}
+            items={runOptions}
+          >
+            <Select.Trigger aria-label={t("run.label")} id="run">
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {(option) => (
+                  <ListBox.Item
+                    id={option.value}
+                    textValue={option.label}
+                    disabled={option.disabled}
+                  >
+                    {option.label}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                )}
+              </ListBox>
+            </Select.Popover>
+          </Select>
         </FilterBar>
       }
     >
@@ -244,6 +286,7 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
                       event.currentTarget,
                     )
                   }
+                  variant="ghost"
                 >
                   {t("pages.newer")}
                 </Button>
@@ -257,6 +300,7 @@ export function Trajectory({ context, locale }: PluginComponentProps) {
                       event.currentTarget,
                     )
                   }
+                  variant="ghost"
                 >
                   {t("pages.older")}
                 </Button>
@@ -328,13 +372,13 @@ export function RenameSession({ context, locale }: PluginComponentProps) {
     >
       <FormSection title={t("rename.section")}>
         <FormField label={t("rename.titleLabel")}>
-          <TextField
+          <Input
             aria-label={t("rename.titleLabel")}
             autoFocus
             value={title}
-            pending={busy}
-            readOnly={rename.phase !== "editing"}
             onChange={(event) => setTitle(event.target.value)}
+            readOnly={busy || rename.phase !== "editing"}
+            aria-disabled={busy || undefined}
           />
         </FormField>
         {failure && (
@@ -345,7 +389,6 @@ export function RenameSession({ context, locale }: PluginComponentProps) {
             <p role="status">{t("rename.unconfirmed")}</p>
             <Button
               type="button"
-              pending={busy}
               aria-busy={busy || undefined}
               onClick={() => {
                 if (rename.phase !== "unknown" || context.signal.aborted)
@@ -356,6 +399,8 @@ export function RenameSession({ context, locale }: PluginComponentProps) {
                   "checking",
                 );
               }}
+              variant="ghost"
+              isPending={busy}
             >
               {busy ? (
                 <span role="status">{t("rename.checking")}</span>
@@ -374,22 +419,32 @@ export function RenameSession({ context, locale }: PluginComponentProps) {
             })}
           </p>
         )}
-        <Disclosure title={t("rename.captured")}>
-          <Facts
-            values={[
-              [t("panel.session"), session.id],
-              [t("rename.factRevision"), session.revision],
-            ]}
-          />
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t("rename.captured")}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body>
+              <Facts
+                values={[
+                  [t("panel.session"), session.id],
+                  [t("rename.factRevision"), session.revision],
+                ]}
+              />
+            </Disclosure.Body>
+          </Disclosure.Content>
         </Disclosure>
       </FormSection>
       <FormActions label={t("rename.actions")}>
         <Button
-          variant="primary"
           type="submit"
-          pending={rename.phase === "saving"}
           focusableWhenDisabled
           disabled={rename.phase !== "editing" || context.signal.aborted}
+          variant="primary"
+          isPending={rename.phase === "saving"}
         >
           {rename.phase === "saving" ? (
             <span role="status">{t("rename.saving")}</span>

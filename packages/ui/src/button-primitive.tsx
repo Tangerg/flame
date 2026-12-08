@@ -1,25 +1,18 @@
-import {
-  useState,
-  type ComponentPropsWithoutRef,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { useState, type ComponentPropsWithRef } from "react";
 import { Button as BaseButton } from "@base-ui/react/button";
 import { useRender } from "@base-ui/react/use-render";
 
-export type ButtonPrimitiveProps = ComponentPropsWithoutRef<
-  typeof BaseButton
-> & {
-  children?: ReactNode;
-  ref?: Ref<HTMLButtonElement>;
-  pending?: boolean;
+export type ButtonPrimitiveProps = ComponentPropsWithRef<typeof BaseButton> & {
+  /** Marks the operation the button starts as running: focusable, inert and busy. */
+  isPending?: boolean;
 };
 
+/** Base UI's button with Flame's focus retention; HeroUI's `Button` styles it. */
 export function ButtonPrimitive({
   className,
   type = "button",
   children,
-  pending,
+  isPending,
   disabled,
   onClick,
   onKeyDown,
@@ -34,9 +27,10 @@ export function ButtonPrimitive({
   // A control disabled under the user's focus (its own command running, its
   // work done) keeps that focus until the user moves on, instead of dropping it
   // to the document. `focusableWhenDisabled` keeps a control tabbable as well.
-  const focusable = pending || focusableWhenDisabled || (disabled && focused);
+  const focusable = isPending || focusableWhenDisabled || (disabled && focused);
   return (
     <BaseButton
+      data-control="button"
       {...props}
       onFocus={(event) => {
         setFocused(true);
@@ -47,7 +41,7 @@ export function ButtonPrimitive({
         onBlur?.(event);
       }}
       ref={ref}
-      disabled={disabled || pending}
+      disabled={disabled || isPending}
       focusableWhenDisabled={focusable}
       render={(elementProps, state) => (
         <ButtonElement
@@ -61,9 +55,8 @@ export function ButtonPrimitive({
       type={type}
       onClick={onClick}
       onKeyDown={onKeyDown}
-      data-control="button"
-      data-pending={pending ? "" : undefined}
-      aria-busy={pending || props["aria-busy"]}
+      data-pending={isPending ? "" : undefined}
+      aria-busy={isPending || props["aria-busy"]}
       className={className}
     >
       {children}

@@ -19,8 +19,8 @@ import { color, layout, leading, space, type as typeStep, weight } from "@flame/
 const m = stylex.create({
   body: { display: "flex", minWidth: 0, flex: 1, flexDirection: "column", gap: space.s0_5 },
   title: { display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: space.s2 },
-  name: { color: color.fg, fontWeight: weight.medium },
-  muted: { color: color.fgMuted, lineHeight: leading.body },
+  name: { color: color.foreground, fontWeight: weight.medium },
+  muted: { color: color.muted, lineHeight: leading.body },
   gates: { display: "flex", flexWrap: "wrap", columnGap: layout.contentGap, rowGap: space.s0_5 },
   gate: { minWidth: 0, overflowWrap: "anywhere" },
 });
@@ -48,7 +48,12 @@ export function ModeSection({
           label={t("common.loading")}
         />
       ) : (
-        <ModeChoices approval={approval} generation={generation} labelId={labelId} scopeId={scopeId} />
+        <ModeChoices
+          approval={approval}
+          generation={generation}
+          labelId={labelId}
+          scopeId={scopeId}
+        />
       )}
     </PanelSection>
   );
@@ -77,7 +82,8 @@ function ModeChoices({
   });
 
   const onChange = (next: ApprovalMode) => {
-    if (pending !== null || next === mode || connection.connectionGeneration() !== generation) return;
+    if (pending !== null || next === mode || connection.connectionGeneration() !== generation)
+      return;
     modeAction.run(async () => {
       setPending(next);
       try {

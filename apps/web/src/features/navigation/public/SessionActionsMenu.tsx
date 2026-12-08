@@ -1,7 +1,6 @@
 import { type CapturedSession } from "@flame/component-sdk";
-import * as stylex from "@stylexjs/stylex";
 import { type ReactElement, type RefObject, useRef, useState } from "react";
-import { IconButton, useContentVisible, vocab } from "@flame/ui";
+import { useContentVisible, Button, ContextMenu, Dropdown, Label } from "@flame/ui";
 import {
   isSessionHidden,
   sessionDisplayTitle,
@@ -24,7 +23,7 @@ import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { writeToClipboard } from "@/lib/clipboard";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { presentationTitle } from "@/lib/i18n/presentationTitle";
-import { ConfirmDialog, ContextMenu, DropdownMenu, Icon } from "@/ui/index";
+import { ConfirmDialog, Icon } from "@/ui/index";
 import { iconGlyph, type IconName } from "@/ui/icons/index";
 
 interface SessionTarget extends CapturedSession, Omit<SessionListEntry, "id"> {
@@ -50,14 +49,14 @@ function ActionItems({
   actions,
   disabled,
 }: {
-  Menu: typeof ContextMenu | typeof DropdownMenu;
+  Menu: typeof ContextMenu | typeof Dropdown;
   actions: readonly MenuAction[];
   disabled?: boolean;
 }) {
   return actions.map(({ id, icon, label, disabled: unavailable, run }) => (
-    <Menu.Item key={id} layout="glyph" disabled={disabled || unavailable} onClick={run}>
-      <Icon name={icon} size="md" {...stylex.props(vocab.firstLine)} />
-      <span {...stylex.props(vocab.wrapText)}>{label}</span>
+    <Menu.Item key={id} textValue={label} disabled={disabled || unavailable} onClick={run}>
+      <Icon name={icon} />
+      <Label>{label}</Label>
     </Menu.Item>
   ));
 }
@@ -165,55 +164,58 @@ export function SessionActionsMenu({
       }),
   });
 
-  const menuItems = (Menu: typeof ContextMenu | typeof DropdownMenu) => (
+  const menuItems = (Menu: typeof ContextMenu | typeof Dropdown) => (
     <>
       <ActionItems Menu={Menu} actions={actions} disabled={!available} />
-      <Menu.SubmenuRoot>
-        <Menu.SubmenuTrigger layout="pick">
-          <Icon name="copy" size="md" />
-          <span {...stylex.props(vocab.truncate)}>{t("session.identity.copyDetails")}</span>
-          <Icon name="chevron-right" size="xs" {...stylex.props(vocab.faint)} />
-        </Menu.SubmenuTrigger>
-        <Menu.Content side="right" align="start" sideOffset={2} alignOffset={-4}>
-          <ActionItems Menu={Menu} actions={copies} />
-        </Menu.Content>
-      </Menu.SubmenuRoot>
+      <Menu.SubmenuTrigger>
+        <Menu.Item textValue={t("session.identity.copyDetails")}>
+          <Icon name="copy" />
+          <Label>{t("session.identity.copyDetails")}</Label>
+          <Menu.SubmenuIndicator />
+        </Menu.Item>
+        <Menu.Popover placement="right top">
+          <Menu.Menu>
+            <ActionItems Menu={Menu} actions={copies} />
+          </Menu.Menu>
+        </Menu.Popover>
+      </Menu.SubmenuTrigger>
       <Menu.Item
-        layout="glyph"
-        destructive
+        variant="danger"
+        textValue={t("session.action.delete")}
         disabled={!available}
         onClick={() => setDialog({ kind: "delete", session })}
       >
-        <Icon name="trash" size="md" {...stylex.props(vocab.firstLine)} />
-        <span {...stylex.props(vocab.wrapText)}>{t("session.action.delete")}</span>
+        <Icon name="trash" />
+        <Label>{t("session.action.delete")}</Label>
       </Menu.Item>
     </>
   );
   const more = (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger
-        render={
-          <IconButton
-            ref={triggerRef}
-            icon={iconGlyph("more")}
-            size="sm"
-            data-focus-inset=""
-            aria-label={t("session.row.more", { title })}
-          />
-        }
-      />
-      <DropdownMenu.Content align="start" sideOffset={4} aria-label={title}>
-        {menuItems(DropdownMenu)}
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
+    <Dropdown>
+      <Button
+        ref={triggerRef}
+        data-focus-inset=""
+        aria-label={t("session.row.more", { title })}
+        variant="ghost"
+        isIconOnly
+        size="sm"
+      >
+        <Icon name="more" size="sm" />
+      </Button>
+      <Dropdown.Popover placement="bottom start" aria-label={title}>
+        <Dropdown.Menu>{menuItems(Dropdown)}</Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
   );
 
   return (
     <>
-      <ContextMenu.Root>
+      <ContextMenu>
         <ContextMenu.Trigger render={renderTarget(more)} />
-        <ContextMenu.Content aria-label={title}>{menuItems(ContextMenu)}</ContextMenu.Content>
-      </ContextMenu.Root>
+        <ContextMenu.Popover aria-label={title}>
+          <ContextMenu.Menu>{menuItems(ContextMenu)}</ContextMenu.Menu>
+        </ContextMenu.Popover>
+      </ContextMenu>
       {dialog?.kind === "contributed" && (
         <SessionActionDialog
           action={dialog.action}
@@ -223,11 +225,7 @@ export function SessionActionsMenu({
         />
       )}
       {dialog?.kind === "fork" && (
-        <SessionForkDialog
-          session={dialog.session}
-          finalFocus={dialogFocus}
-          close={dismiss}
-        />
+        <SessionForkDialog session={dialog.session} finalFocus={dialogFocus} close={dismiss} />
       )}
       {dialog?.kind === "move" && (
         <MoveToProjectDialog session={dialog.session} finalFocus={dialogFocus} onClose={dismiss} />

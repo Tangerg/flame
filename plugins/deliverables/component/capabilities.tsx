@@ -51,44 +51,70 @@ export function Capabilities({
   t: Translate;
 }) {
   return (
-    <Disclosure title={t("capabilities.title")}>
-      {catalog?.engines && (
-        <>
-          <Facts
-            values={[
-              [t("preview.platform"), catalog.engines.platform],
-              [
-                t("capabilities.configured"),
-                t(catalog.engines.configured ? "yes" : "no"),
-              ],
-            ]}
-          />
-          {!catalog.engines.configured && (
-            <Callout kind="note">{t("capabilities.setup")}</Callout>
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("capabilities.title")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
+          {catalog?.engines && (
+            <>
+              <Facts
+                values={[
+                  [t("preview.platform"), catalog.engines.platform],
+                  [
+                    t("capabilities.configured"),
+                    t(catalog.engines.configured ? "yes" : "no"),
+                  ],
+                ]}
+              />
+              {!catalog.engines.configured && (
+                <Callout kind="note">{t("capabilities.setup")}</Callout>
+              )}
+              <Source
+                label={t("capabilities.engines")}
+                value={JSON.stringify(catalog.engines.configuration, null, 2)}
+              />
+              {catalog.engines.limitations.map((limitation) => (
+                <Metadata key={limitation}>{limitation}</Metadata>
+              ))}
+            </>
           )}
-          <Source
-            label={t("capabilities.engines")}
-            value={JSON.stringify(catalog.engines.configuration, null, 2)}
-          />
-          {catalog.engines.limitations.map((limitation) => (
-            <Metadata key={limitation}>{limitation}</Metadata>
+          {catalog?.formats?.formats.map((entry) => (
+            <Disclosure key={entry.format}>
+              <Disclosure.Heading>
+                <Disclosure.Trigger>
+                  {t(`format.${entry.format}`)}
+                  <Disclosure.Indicator />
+                </Disclosure.Trigger>
+              </Disclosure.Heading>
+              <Disclosure.Content>
+                <Disclosure.Body>
+                  {entry.limitations.map((limitation) => (
+                    <Metadata key={limitation}>{limitation}</Metadata>
+                  ))}
+                  {entry.createSchemaJSON && (
+                    <Source
+                      label={t("author.schema")}
+                      value={entry.createSchemaJSON}
+                    />
+                  )}
+                  <Source
+                    label={t("edit.schema")}
+                    value={entry.editSchemaJSON}
+                  />
+                </Disclosure.Body>
+              </Disclosure.Content>
+            </Disclosure>
           ))}
-        </>
-      )}
-      {catalog?.formats?.formats.map((entry) => (
-        <Disclosure key={entry.format} title={t(`format.${entry.format}`)}>
-          {entry.limitations.map((limitation) => (
-            <Metadata key={limitation}>{limitation}</Metadata>
-          ))}
-          {entry.createSchemaJSON && (
-            <Source label={t("author.schema")} value={entry.createSchemaJSON} />
+          {limits !== undefined && (
+            <Source label={t("capabilities.limits")} value={limits} />
           )}
-          <Source label={t("edit.schema")} value={entry.editSchemaJSON} />
-        </Disclosure>
-      ))}
-      {limits !== undefined && (
-        <Source label={t("capabilities.limits")} value={limits} />
-      )}
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }

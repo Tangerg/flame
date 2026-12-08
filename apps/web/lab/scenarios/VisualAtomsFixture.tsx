@@ -1,19 +1,30 @@
 import { iconGlyph } from "@/ui/icons/index";
-import { Refresh } from "@flame/icons/react";
 import { Activity, Suspense, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import * as stylex from "@stylexjs/stylex";
 import { color, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 import { ChoiceList, ChoiceOption } from "@/ui/index";
-import { Chip } from "@/ui/index";
+import { Chip as ReferenceChip } from "@/ui/index";
 import { TranscriptMark } from "@/ui/index";
 import { FilePath } from "@/ui/index";
 import { Gauge } from "@/ui/index";
 import { Kbd } from "@/ui/index";
 import { Loader } from "@/ui/index";
-import { ProgressBar } from "@/ui/index";
 import { SectionLabel } from "@/ui/index";
-import { Segmented, Slider, Switch, SystemMessage } from "@flame/ui";
+import {
+  Slider,
+  Switch,
+  Input,
+  vocab,
+  Alert,
+  Chip,
+  ListBox,
+  Label,
+  Tooltip,
+  ToggleButtonGroup,
+  ToggleButton,
+  ProgressBar,
+} from "@flame/ui";
 import { SelectTrigger } from "@/ui/index";
 import { SkeletonList } from "@/ui/index";
 import { StatusDot } from "@/ui/index";
@@ -31,10 +42,9 @@ import {
   Select,
   Badge,
   Button,
-  ActionMenu,
   Checkbox,
+  Dropdown,
   EmptyState,
-  IconButton,
   SearchField,
   TextArea,
   TextField,
@@ -53,10 +63,10 @@ const styles = stylex.create({
     overflowY: "auto",
     padding: space.s6,
     backgroundColor: surface.canvas,
-    color: color.fg,
+    color: color.foreground,
   },
   specimen: { display: "flex", flexDirection: "column", gap: space.s2, minWidth: 0 },
-  name: { color: color.fgFaint },
+  name: { color: color.foregroundFaint },
   row: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.s2 },
   column: { display: "flex", flexDirection: "column", gap: space.s2 },
   fill: { width: "100%" },
@@ -75,25 +85,27 @@ const noop = () => {};
 
 const BUTTON_VARIANTS = [
   { variant: "primary", label: "Primary" },
-  { variant: "soft", label: "Soft" },
+  { variant: "secondary", label: "Secondary" },
+  { variant: "tertiary", label: "Tertiary" },
   { variant: "outline", label: "Outline" },
   { variant: "ghost", label: "Ghost" },
-  { variant: "tonal", label: "Delete" },
+  { variant: "danger", label: "Delete" },
+  { variant: "danger-soft", label: "Remove" },
 ] as const;
 
-function SegmentedSpecimen() {
+function ToggleButtonGroupSpecimen() {
   const [value, setValue] = useState("trace");
   return (
-    <Segmented
-      value={value}
-      onChange={setValue}
-      ariaLabel="Diagnostics"
-      options={[
-        { value: "trace", label: "Trace" },
-        { value: "metrics", label: "Metrics" },
-        { value: "logs", label: "Logs" },
-      ]}
-    />
+    <ToggleButtonGroup
+      aria-label="Diagnostics"
+      disallowEmptySelection
+      value={[value]}
+      onValueChange={([next]) => next !== undefined && setValue(next)}
+    >
+      <ToggleButton value="trace">Trace</ToggleButton>
+      <ToggleButton value="metrics">Metrics</ToggleButton>
+      <ToggleButton value="logs">Logs</ToggleButton>
+    </ToggleButtonGroup>
   );
 }
 
@@ -162,17 +174,31 @@ function AtomsGallery() {
             <FilterBar
               label="Memory controls"
               search={
-                <SearchField
-                  size="lg"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  aria-label="Search memory"
-                  placeholder="Recorded text or ID"
-                />
+                <SearchField value={search}>
+                  <SearchField.Group>
+                    <SearchField.SearchIcon />
+                    <SearchField.Input
+                      onChange={(event) => setSearch(event.target.value)}
+                      aria-label="Search memory"
+                      placeholder="Recorded text or ID"
+                    />
+                  </SearchField.Group>
+                </SearchField>
               }
               actions={
                 <Toolbar label="Memory actions">
-                  <IconButton icon={Refresh} size="md" aria-label="Refresh" onClick={noop} />
+                  <Tooltip>
+                    <Button
+                      aria-label="Refresh"
+                      onClick={noop}
+                      variant="ghost"
+                      isIconOnly
+                      size="md"
+                    >
+                      <Icon name="loop" size="md" />
+                    </Button>
+                    <Tooltip.Content>Refresh</Tooltip.Content>
+                  </Tooltip>
                   <Button variant="primary" size="lg" onClick={noop}>
                     <Icon name="plus" size="sm" /> Add memory
                   </Button>
@@ -180,15 +206,32 @@ function AtomsGallery() {
               }
             >
               <Select
-                size="lg"
-                label="Memory status"
                 value={status}
-                onValueChange={setStatus}
-                options={[
+                onValueChange={(value) => value !== null && setStatus(value)}
+                items={[
                   { value: "pending", label: "Pending review" },
                   { value: "active", label: "Active" },
                 ]}
-              />
+              >
+                <Select.Trigger aria-label="Memory status">
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
             </FilterBar>
           }
         >
@@ -201,10 +244,10 @@ function AtomsGallery() {
       <Specimen name="form-alignment">
         <FormRow>
           <FormField label="Short label">
-            <TextField aria-label="Short form value" defaultValue="One line" />
+            <Input aria-label="Short form value" defaultValue="One line" />
           </FormField>
           <FormField label="A longer translated field label that wraps onto several lines">
-            <TextField aria-label="Long form value" defaultValue="One line" />
+            <Input aria-label="Long form value" defaultValue="One line" />
           </FormField>
         </FormRow>
       </Specimen>
@@ -212,17 +255,11 @@ function AtomsGallery() {
         <div {...stylex.props(styles.column)}>
           {BUTTON_VARIANTS.map(({ variant, label }) => (
             <div key={variant} {...stylex.props(styles.row)}>
-              <Button variant={variant} tone={variant === "tonal" ? "negative" : undefined}>
-                {label}
-              </Button>
-              <Button
-                variant={variant}
-                tone={variant === "tonal" ? "negative" : undefined}
-                disabled
-              >
+              <Button variant={variant}>{label}</Button>
+              <Button disabled variant={variant}>
                 {label} disabled
               </Button>
-              <Button variant={variant} tone={variant === "tonal" ? "negative" : undefined} pending>
+              <Button variant={variant} isPending>
                 {label} pending
               </Button>
             </div>
@@ -233,19 +270,19 @@ function AtomsGallery() {
         <TextButton disabled shape="row">
           Disabled text action
         </TextButton>
-        <TextButton pending shape="row">
+        <TextButton isPending shape="row">
           Pending text action
         </TextButton>
-        <Segmented
+        <ToggleButtonGroup
           disabled
-          value="trace"
-          onChange={noop}
-          ariaLabel="Unavailable diagnostics"
-          options={[
-            { value: "trace", label: "Trace" },
-            { value: "metrics", label: "Metrics" },
-          ]}
-        />
+          aria-label="Unavailable diagnostics"
+          disallowEmptySelection
+          value={["trace"]}
+          onValueChange={noop}
+        >
+          <ToggleButton value="trace">Trace</ToggleButton>
+          <ToggleButton value="metrics">Metrics</ToggleButton>
+        </ToggleButtonGroup>
         <span id="atoms-disabled-choice">Unavailable choices</span>
         <ChoiceList
           disabled
@@ -266,13 +303,41 @@ function AtomsGallery() {
           </ChoiceOption>
         </ChoiceList>
       </Specimen>
-      <Specimen name="icon-button">
+      <Specimen name="icon-only-button">
         <div {...stylex.props(styles.row)}>
-          <IconButton icon={iconGlyph("search")} size="xs" aria-label="Search" />
-          <IconButton icon={iconGlyph("copy")} size="sm" aria-label="Copy" />
-          <IconButton icon={iconGlyph("settings")} size="md" aria-label="Settings" />
-          <IconButton icon={iconGlyph("bell")} size="md" badge={3} aria-label="Notifications" />
-          <IconButton icon={iconGlyph("trash")} size="sm" disabled aria-label="Delete" />
+          <Tooltip>
+            <Button aria-label="Search" variant="ghost" isIconOnly size="sm">
+              <Icon name="search" size="xs" />
+            </Button>
+            <Tooltip.Content>Search</Tooltip.Content>
+          </Tooltip>
+          <Tooltip>
+            <Button aria-label="Copy" variant="ghost" isIconOnly size="sm">
+              <Icon name="copy" size="sm" />
+            </Button>
+            <Tooltip.Content>Copy</Tooltip.Content>
+          </Tooltip>
+          <Tooltip>
+            <Button aria-label="Settings" variant="ghost" isIconOnly size="md">
+              <Icon name="settings" size="md" />
+            </Button>
+            <Tooltip.Content>Settings</Tooltip.Content>
+          </Tooltip>
+          <Tooltip>
+            <Button aria-label="Notifications" variant="ghost" isIconOnly size="md">
+              <Icon name="bell" size="md" />
+              <Badge color="accent" variant="primary" size="sm" placement="top-right">
+                3
+              </Badge>
+            </Button>
+            <Tooltip.Content>Notifications</Tooltip.Content>
+          </Tooltip>
+          <Tooltip>
+            <Button disabled aria-label="Delete" variant="ghost" isIconOnly size="sm">
+              <Icon name="trash" size="sm" />
+            </Button>
+            <Tooltip.Content>Delete</Tooltip.Content>
+          </Tooltip>
         </div>
       </Specimen>
       <Specimen name="text-button">
@@ -280,29 +345,79 @@ function AtomsGallery() {
           <TextButton tone="muted">Muted</TextButton>
           <TextButton tone="faint">Faint</TextButton>
           <TextButton tone="accent">Accent</TextButton>
-          <TextButton tone="negative">Negative</TextButton>
+          <TextButton tone="danger">Danger</TextButton>
         </div>
       </Specimen>
       <Specimen name="switch">
         <div {...stylex.props(styles.row)}>
-          <Switch checked={false} onCheckedChange={noop} ariaLabel="Off" />
-          <Switch checked onCheckedChange={noop} ariaLabel="On" />
-          <Switch checked={false} disabled onCheckedChange={noop} ariaLabel="Off disabled" />
-          <Switch checked disabled onCheckedChange={noop} ariaLabel="On disabled" />
+          <Switch checked={false} onCheckedChange={noop}>
+            <Switch.Content aria-label="Off">
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+            </Switch.Content>
+          </Switch>
+          <Switch checked onCheckedChange={noop}>
+            <Switch.Content aria-label="On">
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+            </Switch.Content>
+          </Switch>
+          <Switch checked={false} disabled onCheckedChange={noop}>
+            <Switch.Content aria-label="Off disabled">
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+            </Switch.Content>
+          </Switch>
+          <Switch checked disabled onCheckedChange={noop}>
+            <Switch.Content aria-label="On disabled">
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+            </Switch.Content>
+          </Switch>
         </div>
       </Specimen>
       <Specimen name="checkbox">
         <div {...stylex.props(styles.column)}>
-          <Checkbox checked={false} onCheckedChange={noop} label="Unchecked" />
-          <Checkbox checked onCheckedChange={noop} label="Checked" />
-          <Checkbox checked={false} disabled onCheckedChange={noop} label="Disabled" />
+          <Checkbox checked={false} onCheckedChange={noop}>
+            <Checkbox.Content>
+              <Checkbox.Control>
+                <Checkbox.Indicator />
+              </Checkbox.Control>
+              <Label>Unchecked</Label>
+            </Checkbox.Content>
+          </Checkbox>
+          <Checkbox checked onCheckedChange={noop}>
+            <Checkbox.Content>
+              <Checkbox.Control>
+                <Checkbox.Indicator />
+              </Checkbox.Control>
+              <Label>Checked</Label>
+            </Checkbox.Content>
+          </Checkbox>
+          <Checkbox checked={false} disabled onCheckedChange={noop}>
+            <Checkbox.Content>
+              <Checkbox.Control>
+                <Checkbox.Indicator />
+              </Checkbox.Control>
+              <Label>Disabled</Label>
+            </Checkbox.Content>
+          </Checkbox>
         </div>
       </Specimen>
-      <Specimen name="segmented">
-        <SegmentedSpecimen />
+      <Specimen name="toggle-button-group">
+        <ToggleButtonGroupSpecimen />
       </Specimen>
       <Specimen name="slider">
-        <Slider value={40} onValueChange={noop} ariaLabel="Volume" />
+        <Slider value={40} onValueChange={noop}>
+          <Slider.Track>
+            <Slider.Fill />
+            <Slider.Thumb aria-label="Volume" />
+          </Slider.Track>
+        </Slider>
       </Specimen>
       <Specimen name="choice-list-single">
         <span id="atoms-choice" hidden>
@@ -315,16 +430,24 @@ function AtomsGallery() {
       </Specimen>
       <Specimen name="text-field">
         <div {...stylex.props(styles.column)}>
-          <TextField placeholder="Placeholder" aria-label="Empty" />
-          <TextField defaultValue="Filled value" aria-label="Filled" />
-          <TextField defaultValue="Invalid value" invalid aria-label="Invalid" />
-          <TextField defaultValue="Disabled" disabled aria-label="Disabled" />
-          <SearchField
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search…"
-            aria-label="Search"
+          <Input placeholder="Placeholder" aria-label="Empty" />
+          <Input defaultValue="Filled value" aria-label="Filled" />
+          <Input
+            defaultValue="Invalid value"
+            aria-label="Invalid"
+            aria-invalid={true || undefined}
           />
+          <Input defaultValue="Disabled" disabled aria-label="Disabled" />
+          <SearchField value={search}>
+            <SearchField.Group>
+              <SearchField.SearchIcon />
+              <SearchField.Input
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search…"
+                aria-label="Search"
+              />
+            </SearchField.Group>
+          </SearchField>
           <TextArea placeholder="Write a note" aria-label="Note" />
         </div>
       </Specimen>
@@ -335,44 +458,60 @@ function AtomsGallery() {
           leading={<Icon name="sparkle" size="sm" />}
         />
         <SelectTrigger label="Disabled selection" purpose="Model" disabled />
-        <SelectTrigger label="Pending selection" purpose="Model" pending />
+        <SelectTrigger label="Pending selection" purpose="Model" isPending />
         <Select
           disabled
-          label="Disabled status"
           value="pending"
           onValueChange={noop}
-          options={[{ value: "pending", label: "Pending review" }]}
-        />
+          items={[{ value: "pending", label: "Pending review" }]}
+        >
+          <Select.Trigger aria-label="Disabled status">
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              {(option) => (
+                <ListBox.Item id={option.value} textValue={option.label} disabled={option.disabled}>
+                  {option.label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              )}
+            </ListBox>
+          </Select.Popover>
+        </Select>
       </Specimen>
-      <Specimen name="action-menu">
-        <ActionMenu
-          label="Record actions"
-          triggerContent="Record actions"
-          items={[
-            { label: "Open record", onSelect: noop },
-            { label: "Edit record", onSelect: noop },
-            { label: "Delete record", tone: "negative", disabled: true, onSelect: noop },
-          ]}
-        />
+      <Specimen name="dropdown">
+        <Dropdown>
+          <Button variant="secondary">Record actions</Button>
+          <Dropdown.Popover placement="bottom start" aria-label="Record actions">
+            <Dropdown.Menu>
+              <Dropdown.Item onClick={noop}>Open record</Dropdown.Item>
+              <Dropdown.Item onClick={noop}>Edit record</Dropdown.Item>
+              <Dropdown.Item variant="danger" disabled onClick={noop}>
+                Delete record
+              </Dropdown.Item>
+            </Dropdown.Menu>
+          </Dropdown.Popover>
+        </Dropdown>
       </Specimen>
-      <Specimen name="badge">
+      <Specimen name="chip">
         <div {...stylex.props(styles.row)}>
-          <Badge>Neutral</Badge>
-          <Badge tone="accent">Accent</Badge>
-          <Badge tone="success">Success</Badge>
-          <Badge tone="warning">Warning</Badge>
-          <Badge tone="negative">Negative</Badge>
-          <Badge tone="info">Info</Badge>
+          <Chip>Default</Chip>
+          <Chip color="accent">Accent</Chip>
+          <Chip color="success">Success</Chip>
+          <Chip color="warning">Warning</Chip>
+          <Chip color="danger">Danger</Chip>
         </div>
       </Specimen>
-      <Specimen name="chip-kbd">
+      <Specimen name="reference-chip-kbd">
         <div {...stylex.props(styles.row)}>
-          <Chip icon="file" onClose={noop} closeLabel="Remove">
+          <ReferenceChip icon="file" onClose={noop} closeLabel="Remove">
             main.go
-          </Chip>
-          <Chip kind="attached" icon="image">
+          </ReferenceChip>
+          <ReferenceChip kind="attached" icon="image">
             screenshot.png
-          </Chip>
+          </ReferenceChip>
           <Kbd>⌘</Kbd>
           <Kbd>K</Kbd>
         </div>
@@ -397,8 +536,16 @@ function AtomsGallery() {
       </Specimen>
       <Specimen name="progress">
         <div {...stylex.props(styles.column, styles.fill)}>
-          <ProgressBar value={40} label="Bar" />
-          <ProgressBar value={70} label="Row" weight="row" />
+          <ProgressBar value={40} aria-label="Bar">
+            <ProgressBar.Track>
+              <ProgressBar.Fill />
+            </ProgressBar.Track>
+          </ProgressBar>
+          <ProgressBar value={70} aria-label="Row" size="sm">
+            <ProgressBar.Track>
+              <ProgressBar.Fill />
+            </ProgressBar.Track>
+          </ProgressBar>
           <Loader text="Loading" />
         </div>
       </Specimen>
@@ -411,16 +558,41 @@ function AtomsGallery() {
       </Specimen>
       <Specimen name="system-message">
         <div {...stylex.props(styles.column)}>
-          <SystemMessage variant="info">Information message.</SystemMessage>
-          <SystemMessage variant="success">Saved.</SystemMessage>
-          <SystemMessage variant="warning">Check this first.</SystemMessage>
-          <SystemMessage variant="error">Something failed.</SystemMessage>
-          <SystemMessage
-            variant="warning"
-            action={{ label: "Review installation details and retry the original operation" }}
-          >
-            {`The original command remains unresolved.\n${"installation_digest_".repeat(12)}`}
-          </SystemMessage>
+          <Alert status="default">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Description>Information message.</Alert.Description>
+            </Alert.Content>
+          </Alert>
+          <Alert status="success">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Description>Saved.</Alert.Description>
+            </Alert.Content>
+          </Alert>
+          <Alert status="warning">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Description>Check this first.</Alert.Description>
+            </Alert.Content>
+          </Alert>
+          <Alert status="danger">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Description>Something failed.</Alert.Description>
+            </Alert.Content>
+          </Alert>
+          <Alert status="warning">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Description>
+                {`The original command remains unresolved.\n${"installation_digest_".repeat(12)}`}
+              </Alert.Description>
+            </Alert.Content>
+            <Button size="sm" variant="tertiary">
+              {"Review installation details and retry the original operation"}
+            </Button>
+          </Alert>
         </div>
       </Specimen>
       <Specimen name="section-mark">
@@ -476,26 +648,36 @@ function VisualPopupRetirementFixture({ lifetime }: { lifetime: "Activity" | "Su
   const [open, setOpen] = useState(false);
   const popups = (
     <section aria-label="Popup owner" {...stylex.props(styles.column)}>
-      <Popover.Root open={open} onOpenChange={(next) => setOpen(next)}>
+      <Popover open={open} onOpenChange={(next) => setOpen(next)}>
         <Popover.Trigger>Controlled popup</Popover.Trigger>
         <Popover.Content aria-label="Controlled panel">
-          <TextField aria-label="Controlled value" />
-          <Button onClick={() => setVisible(false)}>Hide popup owner</Button>
+          <Popover.Dialog>
+            <Input aria-label="Controlled value" />
+            <Button onClick={() => setVisible(false)} variant="ghost">
+              Hide popup owner
+            </Button>
+          </Popover.Dialog>
         </Popover.Content>
-      </Popover.Root>
-      <Popover.Root>
+      </Popover>
+      <Popover>
         <Popover.Trigger>Uncontrolled popup</Popover.Trigger>
         <Popover.Content aria-label="Uncontrolled panel">
-          <TextField aria-label="Uncontrolled value" />
-          <Button onClick={() => setVisible(false)}>Hide popup owner</Button>
+          <Popover.Dialog>
+            <Input aria-label="Uncontrolled value" />
+            <Button onClick={() => setVisible(false)} variant="ghost">
+              Hide popup owner
+            </Button>
+          </Popover.Dialog>
         </Popover.Content>
-      </Popover.Root>
+      </Popover>
     </section>
   );
   return (
     <main {...stylex.props(styles.page)}>
       <Specimen name="popup-retirement">
-        <Button onClick={() => setVisible(true)}>Show popup owner</Button>
+        <Button onClick={() => setVisible(true)} variant="ghost">
+          Show popup owner
+        </Button>
         {lifetime === "Activity" ? (
           <Activity mode={visible ? "visible" : "hidden"}>{popups}</Activity>
         ) : (
@@ -517,12 +699,12 @@ function VisualSynchronousCloseFixture() {
   return (
     <main {...stylex.props(styles.page)}>
       <Specimen name="popup-close-unmount">
-        <Button ref={restore} onClick={() => setMounted(true)}>
+        <Button ref={restore} onClick={() => setMounted(true)} variant="ghost">
           Restore owner
         </Button>
         <output aria-label="Close deliveries">{closes}</output>
         {mounted && (
-          <Popover.Root
+          <Popover
             open={open}
             onOpenChange={(next) => {
               if (next) setOpen(true);
@@ -538,9 +720,11 @@ function VisualSynchronousCloseFixture() {
           >
             <Popover.Trigger>Popup to retire</Popover.Trigger>
             <Popover.Content aria-label="Callback panel">
-              <TextField aria-label="Callback value" />
+              <Popover.Dialog>
+                <Input aria-label="Callback value" />
+              </Popover.Dialog>
             </Popover.Content>
-          </Popover.Root>
+          </Popover>
         )}
       </Specimen>
     </main>
@@ -552,7 +736,7 @@ function VisualOpeningCallbackFixture({ lifetime }: { lifetime: "Activity" | "Su
   const retireNext = useRef(true);
   const restore = useRef<HTMLButtonElement>(null);
   const popup = (
-    <Popover.Root
+    <Popover
       onOpenChange={(next) => {
         if (next && retireNext.current) {
           retireNext.current = false;
@@ -564,14 +748,16 @@ function VisualOpeningCallbackFixture({ lifetime }: { lifetime: "Activity" | "Su
     >
       <Popover.Trigger>Popup to retire</Popover.Trigger>
       <Popover.Content aria-label="Callback panel">
-        <TextField aria-label="Callback value" />
+        <Popover.Dialog>
+          <Input aria-label="Callback value" />
+        </Popover.Dialog>
       </Popover.Content>
-    </Popover.Root>
+    </Popover>
   );
   return (
     <main {...stylex.props(styles.page)}>
       <Specimen name="popup-opening">
-        <Button ref={restore} onClick={() => setVisible(true)}>
+        <Button ref={restore} onClick={() => setVisible(true)} variant="ghost">
           Restore owner
         </Button>
         {lifetime === "Activity" ? (
@@ -621,45 +807,54 @@ function VisualInputContractFixture() {
         <form onReset={() => setValue(initial)}>
           <div hidden={!visible}>
             <TextArea
-              autosize
               rows={1}
               aria-label="Controlled note"
               value={value}
               placeholder={longHint ? "Compare the recorded observation." : "Note"}
               onChange={(event) => setValue(event.target.value)}
               style={{ maxHeight: 160, fontSize }}
+              {...stylex.props(vocab.autosize)}
             />
             <TextArea
-              autosize
               rows={1}
               aria-label="Uncontrolled note"
               defaultValue={initial}
               placeholder={longHint ? "Compare the recorded observation." : "Note"}
               style={noteStyle}
+              {...stylex.props(vocab.autosize)}
             />
           </div>
           <Button variant="outline" type="reset">
             Reset notes
           </Button>
         </form>
-        <SearchField
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          onClear={() => setSearch("")}
-          aria-label="Editable search"
-          clearLabel="Clear editable search"
-        />
+        <SearchField value={search} onClear={() => setSearch("")}>
+          <SearchField.Group>
+            <SearchField.SearchIcon />
+            <SearchField.Input
+              onChange={(event) => setSearch(event.target.value)}
+              aria-label="Editable search"
+            />
+            <SearchField.ClearButton aria-label="Clear editable search" />
+          </SearchField.Group>
+        </SearchField>
         {(["disabled", "readOnly", "pending"] as const).map((state) => (
           <SearchField
-            key={state}
             value="fixed"
-            {...{ [state]: true }}
             onClear={() => {
               throw new Error("Immutable search cleared");
             }}
-            aria-label={`${state} search`}
-            clearLabel={`Clear ${state} search`}
-          />
+          >
+            <SearchField.Group>
+              <SearchField.SearchIcon />
+              <SearchField.Input
+                key={state}
+                {...{ [state]: true }}
+                aria-label={`${state} search`}
+              />
+              <SearchField.ClearButton aria-label={`Clear ${state} search`} />
+            </SearchField.Group>
+          </SearchField>
         ))}
       </section>
       <section {...stylex.props(styles.column)}>
@@ -670,23 +865,22 @@ function VisualInputContractFixture() {
           }}
         >
           <FormField label="Submission note">
-            <TextField defaultValue="Keep this draft" />
+            <Input defaultValue="Keep this draft" />
           </FormField>
-          <Button type="submit" pending={pending}>
+          <Button type="submit" variant="ghost" isPending={pending}>
             Save submission note
           </Button>
         </form>
-        <Button onClick={() => setPending(!pending)}>
+        <Button onClick={() => setPending(!pending)} variant="ghost">
           {pending ? "Finish pending submission" : "Mark submission pending"}
         </Button>
         <p role="status">Submissions: {submitted}</p>
-        <SegmentedSpecimen />
+        <ToggleButtonGroupSpecimen />
         {(["boxed", "bare", "inline", "well"] as const).map((variant) => (
           <FormField key={variant} label={`${variant} invalid note`}>
             <TextArea
-              variant={variant}
-              invalid
               defaultValue="Keep the validation mark while focused"
+              aria-invalid={true || undefined}
             />
           </FormField>
         ))}

@@ -36,7 +36,7 @@ export const messageStyles = stylex.create({
     overflowWrap: "anywhere",
     fontWeight: weight.medium,
     lineHeight: leading.body,
-    color: color.fg,
+    color: color.foreground,
   },
   cardPromptFlush: {
     minWidth: 0,
@@ -44,19 +44,19 @@ export const messageStyles = stylex.create({
     overflowWrap: "anywhere",
     fontWeight: weight.medium,
     lineHeight: leading.body,
-    color: color.fg,
+    color: color.foreground,
   },
-  quote: { lineHeight: leading.prose, color: color.fgFaint },
+  quote: { lineHeight: leading.prose, color: color.foregroundFaint },
   identity: {
     display: "flex",
     minWidth: 0,
     alignItems: "center",
     gap: space.s2,
     lineHeight: leading.body,
-    color: color.fgMuted,
+    color: color.muted,
   },
 
-  body: { minWidth: 0, textWrap: "pretty", lineHeight: leading.prose, color: color.fg },
+  body: { minWidth: 0, textWrap: "pretty", lineHeight: leading.prose, color: color.foreground },
   bubble: {
     gridArea: "message",
     maxInlineSize: "min(100cqi, max(70cqi, 32rem))",

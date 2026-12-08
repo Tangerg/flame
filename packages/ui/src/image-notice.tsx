@@ -15,8 +15,8 @@ const styles = stylex.create({
     paddingInline: space.s3,
     paddingBlock: space.s2,
     borderRadius: radius.card,
-    backgroundColor: surface.sunken,
-    color: color.fgSoft,
+    backgroundColor: surface.surfaceTertiary,
+    color: color.foregroundSoft,
     verticalAlign: "top",
   },
   copy: {
@@ -25,7 +25,7 @@ const styles = stylex.create({
     minWidth: 0,
     overflowWrap: "anywhere",
   },
-  detail: { color: color.fgMuted },
+  detail: { color: color.muted },
 });
 
 export function ImageNotice({

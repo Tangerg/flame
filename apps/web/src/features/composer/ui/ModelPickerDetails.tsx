@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState, type RefObject } from "react";
 import { CircleInfo } from "@flame/icons/react";
-import { IconButton, Popover } from "@flame/ui";
+import { Popover, Button, Tooltip, Icon } from "@flame/ui";
 import { color, space, type, weight } from "@flame/ui/tokens.stylex";
 import { type SelectableModel } from "@/features/providers/public/queries";
 import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
@@ -35,7 +35,7 @@ const styles = stylex.create({
     marginBlockStart: space.s2,
     padding: 0,
     listStyle: "none",
-    color: color.fgMuted,
+    color: color.muted,
     overflowWrap: "anywhere",
   },
 });
@@ -63,9 +63,11 @@ function modelInputFacts(model: SelectableModel, list: Intl.ListFormat, t: Trans
   if (contextWindow !== undefined)
     facts.push(t("composer.model.contextWindow", { tokens: fmtTokens(contextWindow) }));
   if (model.inputModalities.length)
-    facts.push(t("composer.model.inputModalities", {
-      modalities: formatModalities(model.inputModalities, list, t),
-    }));
+    facts.push(
+      t("composer.model.inputModalities", {
+        modalities: formatModalities(model.inputModalities, list, t),
+      }),
+    );
   return facts;
 }
 
@@ -80,7 +82,9 @@ function modelDetails(model: SelectableModel, list: Intl.ListFormat, t: Translat
     model.reasoning
       ? model.reasoningLevels.length
         ? t("composer.model.reasoningLevels", {
-            levels: list.format(model.reasoningLevels.map((level) => reasoningEffortLabel(level, t))),
+            levels: list.format(
+              model.reasoningLevels.map((level) => reasoningEffortLabel(level, t)),
+            ),
           })
         : t("composer.model.reasoning")
       : null,
@@ -120,34 +124,35 @@ export function ModelPickerDetails({
   if (facts.length === 0) return null;
 
   return (
-    <Popover.Root
+    <Popover
       open={openedModel !== null}
       onOpenChange={(open) => setOpenedModel(open ? model : null)}
     >
-      <Popover.Trigger
-        render={
-          <IconButton
-            icon={CircleInfo}
-            size="xs"
-            aria-label={t("composer.model.details", { model: model.label })}
-          />
-        }
-      />
+      <Button
+        aria-label={t("composer.model.details", { model: model.label })}
+        variant="ghost"
+        isIconOnly
+        size="sm"
+      >
+        <Icon glyph={CircleInfo} size="xs" />
+      </Button>
       <Popover.Content
+        placement="right bottom"
         ref={content}
         anchor={anchor}
         aria-label={t("composer.model.details", { model: current.label })}
         initialFocus={content}
-        side="right"
-        align="end"
-        sideOffset={8}
         className={stylex.props(styles.panel).className}
       >
-        <p {...stylex.props(styles.name, type.uiSm)}>{current.label}</p>
-        <ul {...stylex.props(styles.facts, type.uiSm)}>
-          {facts.map((fact) => <li key={fact}>{fact}</li>)}
-        </ul>
+        <Popover.Dialog>
+          <p {...stylex.props(styles.name, type.uiSm)}>{current.label}</p>
+          <ul {...stylex.props(styles.facts, type.uiSm)}>
+            {facts.map((fact) => (
+              <li key={fact}>{fact}</li>
+            ))}
+          </ul>
+        </Popover.Dialog>
       </Popover.Content>
-    </Popover.Root>
+    </Popover>
   );
 }

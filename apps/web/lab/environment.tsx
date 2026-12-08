@@ -1,7 +1,7 @@
 import { type ReactNode } from "react";
 import { installMarkdownCopy } from "@/features/chat/message/ui/markdown/markdownSelectionCopy";
 import { MotionConfig } from "motion/react";
-import { FontScaleProvider, TooltipProvider } from "@flame/ui";
+import { FontScaleProvider, Tooltip } from "@flame/ui";
 import { type Scheme, useMotionScale, useUiFontSize } from "@/lib/appearance";
 import { createTheme } from "@/features/theme/adapters/theme";
 import { createAppearancePlugins } from "@/features/theme/index";
@@ -78,9 +78,9 @@ function LabPresentation({ children }: { children: ReactNode }) {
     <MotionConfig reducedMotion={motionScale === 0 ? "always" : "user"}>
       <FontScaleProvider fontSize={fontSize}>
         <CodeHighlighting>
-          <TooltipProvider>
+          <Tooltip.Provider>
             <ApplicationCalloutLabels>{children}</ApplicationCalloutLabels>
-          </TooltipProvider>
+          </Tooltip.Provider>
         </CodeHighlighting>
       </FontScaleProvider>
     </MotionConfig>

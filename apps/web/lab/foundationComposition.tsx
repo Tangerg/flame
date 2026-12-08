@@ -1,7 +1,6 @@
 import { useId, useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
-  Badge,
   Button,
   Checkbox,
   Facts,
@@ -24,7 +23,9 @@ import {
   RecordSummary,
   SearchField,
   TextArea,
-  TextField,
+  Chip,
+  Label,
+  Input,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
@@ -49,14 +50,17 @@ export function PanelExample({ variant, locale, observe }: LabExampleProps) {
         <FilterBar
           label={copy.filters}
           search={
-            <SearchField
-              value={search}
-              onChange={(event) => change(event.target.value)}
-              onClear={() => change("")}
-              clearLabel={copy.clear}
-              aria-label={copy.search}
-              placeholder={copy.searchPlaceholder}
-            />
+            <SearchField value={search} onClear={() => change("")}>
+              <SearchField.Group>
+                <SearchField.SearchIcon />
+                <SearchField.Input
+                  onChange={(event) => change(event.target.value)}
+                  aria-label={copy.search}
+                  placeholder={copy.searchPlaceholder}
+                />
+                <SearchField.ClearButton aria-label={copy.clear} />
+              </SearchField.Group>
+            </SearchField>
           }
         />
       }
@@ -64,7 +68,7 @@ export function PanelExample({ variant, locale, observe }: LabExampleProps) {
       <RecordGroup variant="list">
         {examples.map((title) => (
           <ListRow key={title}>
-            <RecordHeading title={title} status={<Badge tone="info">{copy.local}</Badge>} />
+            <RecordHeading title={title} status={<Chip color="default">{copy.local}</Chip>} />
             <Metadata>{copy.recordDescription}</Metadata>
           </ListRow>
         ))}
@@ -110,10 +114,9 @@ export function FormExample({ variant, locale, observe }: LabExampleProps) {
       <FormSection title={copy.formTitle} description={copy.formDescription}>
         <FormRow>
           <FormField label={copy.name}>
-            <TextField
+            <Input
               ref={nameInput}
               value={name}
-              invalid={invalid}
               aria-label={copy.name}
               aria-describedby={invalid ? feedback : undefined}
               onChange={(event) => {
@@ -121,6 +124,7 @@ export function FormExample({ variant, locale, observe }: LabExampleProps) {
                 setSaved(false);
                 observe("nameChange.length", event.target.value.length);
               }}
+              aria-invalid={invalid || undefined}
             />
             {invalid && (
               <span id={feedback} role="alert">
@@ -131,14 +135,20 @@ export function FormExample({ variant, locale, observe }: LabExampleProps) {
           <FormGroup label={copy.review}>
             <Checkbox
               checked={reviewed}
-              label={copy.accept}
               className={stylex.props(styles.fieldChoice).className}
               onCheckedChange={(next) => {
                 setReviewed(next);
                 setSaved(false);
                 observe("reviewedChange", next);
               }}
-            />
+            >
+              <Checkbox.Content>
+                <Checkbox.Control>
+                  <Checkbox.Indicator />
+                </Checkbox.Control>
+                <Label>{copy.accept}</Label>
+              </Checkbox.Content>
+            </Checkbox>
           </FormGroup>
         </FormRow>
         <FormField label={copy.description}>
@@ -167,6 +177,7 @@ export function FormExample({ variant, locale, observe }: LabExampleProps) {
             setSaved(false);
             observe("reset");
           }}
+          variant="ghost"
         >
           {copy.reset}
         </Button>
@@ -197,7 +208,7 @@ export function RecordsExample({ variant, locale, observe }: LabExampleProps) {
               <RecordSummary
                 title={title}
                 description={copy.recordDescription}
-                status={<Badge tone="success">{copy.ready}</Badge>}
+                status={<Chip color="success">{copy.ready}</Chip>}
               />
             </RecordButton>
           </ListRow>

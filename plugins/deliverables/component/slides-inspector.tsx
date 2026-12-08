@@ -9,6 +9,7 @@ import {
   RecordGroup,
   Select,
   Toolbar,
+  ListBox,
 } from "@flame/ui";
 import {
   CHART_LEGEND_POSITIONS,
@@ -128,15 +129,35 @@ export function ElementInspector({
       )}
       {legend && savedLegend && (
         <Select
-          label={t("slides.chart.legend")}
           value={legend}
           disabled={!editable}
-          onValueChange={(position) => onLegend(savedLegend, position)}
-          options={CHART_LEGEND_POSITIONS.map((value) => ({
+          onValueChange={(position) =>
+            position !== null && onLegend(savedLegend, position)
+          }
+          items={CHART_LEGEND_POSITIONS.map((value) => ({
             value,
             label: t(`slides.chart.legend.${value}`),
           }))}
-        />
+        >
+          <Select.Trigger aria-label={t("slides.chart.legend")}>
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              {(option) => (
+                <ListBox.Item
+                  id={option.value}
+                  textValue={option.label}
+                  disabled={option.disabled}
+                >
+                  {option.label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              )}
+            </ListBox>
+          </Select.Popover>
+        </Select>
       )}
       {element.chart && original?.chart && (
         <ChartFields
@@ -147,10 +168,10 @@ export function ElementInspector({
         />
       )}
       <Toolbar label={t("slides.elementActions")}>
-        <Button disabled={!editable} onClick={onDelete}>
+        <Button disabled={!editable} onClick={onDelete} variant="ghost">
           {t("slides.delete")}
         </Button>
-        <Button disabled={!revertible} onClick={onRevert}>
+        <Button disabled={!revertible} onClick={onRevert} variant="ghost">
           {t("slides.revert")}
         </Button>
         {reference}
@@ -207,12 +228,14 @@ export function SlideInspector({
         <Button
           disabled={!structural || slide.number === 1}
           onClick={() => onMove(-1)}
+          variant="ghost"
         >
           {t("slides.moveUp")}
         </Button>
         <Button
           disabled={!structural || slide.number === slideCount}
           onClick={() => onMove(1)}
+          variant="ghost"
         >
           {t("slides.moveDown")}
         </Button>
@@ -221,12 +244,14 @@ export function SlideInspector({
           onClick={() =>
             onRestructure([{ type: "duplicateSlide", id: slide.id }])
           }
+          variant="ghost"
         >
           {t("slides.duplicate")}
         </Button>
         <Button
           disabled={!structural || slideCount < 2}
           onClick={() => setConfirmingRemoval(true)}
+          variant="ghost"
         >
           {t("slides.deleteSlide")}
         </Button>
@@ -240,7 +265,7 @@ export function SlideInspector({
             {t("slides.deleteSlide.confirm", { number: slide.number })}
           </Callout>
           <FormActions label={t("slides.slideActions")}>
-            <Button onClick={() => setConfirmingRemoval(false)}>
+            <Button onClick={() => setConfirmingRemoval(false)} variant="ghost">
               {t("cancel")}
             </Button>
             <Button
@@ -249,6 +274,7 @@ export function SlideInspector({
                 setConfirmingRemoval(false);
                 onRestructure([{ type: "deleteSlide", id: slide.id }]);
               }}
+              variant="ghost"
             >
               {t("slides.deleteSlide")}
             </Button>

@@ -18,10 +18,10 @@ const styles = stylex.create({
     margin: 0,
     fontFamily: font.sans,
     fontWeight: weight.medium,
-    color: color.fgMuted,
+    color: color.muted,
   },
   plain: { paddingInlineStart: space.s2 },
-  trigger: { paddingInline: space.s2, borderWidth: 0, color: color.fgMuted },
+  trigger: { paddingInline: space.s2, borderWidth: 0, color: color.muted },
   count: { fontVariantNumeric: "tabular-nums", flexShrink: 0 },
   content: { paddingBlockStart: space.s1 },
 });
@@ -53,13 +53,12 @@ export function CollectionSection({
         <h2 {...stylex.props(styles.heading, !toggles && styles.plain, type.uiXs)}>
           {toggles ? (
             <Button
-              variant="ghost"
-              size="xs"
-              press="none"
-              styles={[styles.trigger, type.uiXs]}
               aria-expanded={open}
               aria-controls={contentId}
               onClick={() => setOpen((value) => !value)}
+              variant="ghost"
+              size="sm"
+              {...stylex.props([styles.trigger, type.uiXs])}
             >
               <span {...stylex.props(vocab.truncate)}>{title}</span>
               {!open && collapsedCount > 0 && (
@@ -72,18 +71,19 @@ export function CollectionSection({
           )}
         </h2>
         {action && (
-          <Tooltip label={action.label} disabled={action.showLabel || action.disabled}>
+          <Tooltip disabled={action.showLabel || action.disabled}>
             <Button
-              variant="ghost"
-              size={action.showLabel ? "xs" : "icon-sm"}
-              quiet={!action.showLabel}
               aria-label={action.label}
               disabled={action.disabled}
               onClick={action.run}
+              variant="ghost"
+              size="sm"
+              isIconOnly={!action.showLabel}
             >
               <Icon name="plus" size="xs" />
               {action.showLabel && action.label}
             </Button>
+            <Tooltip.Content>{action.label}</Tooltip.Content>
           </Tooltip>
         )}
       </div>

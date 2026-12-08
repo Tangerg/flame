@@ -3,12 +3,32 @@ import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react";
 import { clsx } from "clsx";
 import { Icon, type IconName } from "@/ui/index";
 import { reveal } from "@/ui/index";
-import { Button, type ButtonProps } from "@flame/ui";
+import {
+  ButtonPrimitive,
+  type ButtonPrimitiveProps,
+  Tooltip,
+  type TooltipActions,
+  useClampedText,
+} from "@flame/ui";
 import { ItemHighlight, useHoverTrackItem, vocab } from "@flame/ui";
-import { Tooltip, type TooltipActions, useClampedText } from "@flame/ui/tooltip";
-import { color, leading, motion, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
+import {
+  color,
+  leading,
+  motion,
+  radius,
+  space,
+  surface,
+  type as typeStep,
+  weight,
+} from "@flame/ui/tokens.stylex";
 const rowStyles = stylex.create({
   base: {
+    display: "flex",
+    width: "100%",
+    alignItems: "center",
+    justifyContent: "flex-start",
+    borderRadius: radius.row,
+    fontWeight: weight.regular,
     height: "auto",
     minHeight: "max(var(--density-row-height), var(--control-target-min))",
     gap: "var(--density-row-gap)",
@@ -16,8 +36,8 @@ const rowStyles = stylex.create({
     borderWidth: 0,
     textAlign: "start",
     color: {
-      default: color.fg,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.fg,
+      default: color.foreground,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.foreground,
     },
     backgroundColor: {
       default: "transparent",
@@ -61,7 +81,7 @@ const rowStyles = stylex.create({
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.easeState,
   },
-  glyph: { flexShrink: 0, color: color.fg },
+  glyph: { flexShrink: 0, color: color.foreground },
   glyphStacked: { marginTop: "1px" },
   stack: { display: "flex", minWidth: 0, flex: 1, flexDirection: "column", gap: "1px" },
   line: { display: "flex", minWidth: 0, alignItems: "center", gap: space.s2 },
@@ -69,7 +89,7 @@ const rowStyles = stylex.create({
   lineAlone: { lineHeight: leading.snug },
   label: { minWidth: 0, flex: 1 },
   trailing: { flexShrink: 0 },
-  detail: { minWidth: 0, lineHeight: leading.body, color: color.fgFaint },
+  detail: { minWidth: 0, lineHeight: leading.body, color: color.foregroundFaint },
   host: { position: "relative", userSelect: "none" },
   leadingActionSlot: {
     position: "absolute",
@@ -90,9 +110,9 @@ const rowStyles = stylex.create({
   },
   quiet: {
     color: {
-      default: color.fgMuted,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.fg,
-      ":is([data-active])": color.fg,
+      default: color.muted,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.foreground,
+      ":is([data-active])": color.foreground,
     },
   },
   search: {
@@ -109,7 +129,9 @@ const RESTING_GLYPH = [reveal.displaced, rowStyles.fade] as const;
 
 const HOVER_ACTION = [reveal.shown, rowStyles.fade] as const;
 
-interface AgentRowProps extends Omit<ButtonProps, "children" | "variant" | "size" | "press"> {
+interface AgentRowProps extends Omit<ButtonPrimitiveProps, "children" | "className"> {
+  className?: string;
+  styles?: stylex.StyleXStyles;
   active?: boolean;
   icon?: IconName;
   detail?: ReactNode;
@@ -218,31 +240,29 @@ export function AgentRow({
     if (!clipped && labelRef.current?.closest(".agent-row")?.matches(":hover, :focus-visible"))
       tooltipActions.current?.close();
   }, [clipped, overflowText]);
+  const skin = stylex.props(
+    rowSkin({
+      stacked: Boolean(detail),
+      indent: leadingAction ? "nested" : indent,
+      actioned: revealsAction,
+      look,
+    }),
+    track ? rowStyles.tracked : null,
+    keepActionInset && rowStyles.actionInset,
+    callerStyles,
+  );
   const button = (
-    <Button
+    <ButtonPrimitive
       data-focus-inset={look === "search" ? undefined : ""}
       {...props}
       type={type}
-      variant="ghost"
-      size="sm"
-      shape="row"
-      active={active}
+      data-active={active ? "" : undefined}
       onPointerEnter={(event) => {
         props.onPointerEnter?.(event);
         track?.onPointerEnter();
       }}
-      styles={[
-        rowSkin({
-          stacked: Boolean(detail),
-          indent: leadingAction ? "nested" : indent,
-          actioned: revealsAction,
-          look,
-        }),
-        track ? rowStyles.tracked : null,
-        keepActionInset && rowStyles.actionInset,
-        callerStyles,
-      ]}
-      className={clsx("agent-row", className)}
+      style={skin.style}
+      className={clsx("agent-row", skin.className, className)}
     >
       {track?.hovered && <ItemHighlight layoutId={track.layoutId} />}
       {icon && !leadingAction && (
@@ -261,26 +281,24 @@ export function AgentRow({
       >
         {children}
       </AgentRowLabel>
-    </Button>
+    </ButtonPrimitive>
   );
   const row = overflowText ? (
     <Tooltip
-      label={
-        <span aria-hidden="true" dir="auto">
-          {overflowText}
-        </span>
-      }
       canOpen={() => {
         // Revealing More can narrow the title on the first hover or focus.
         const label = labelRef.current;
         return label !== null && label.scrollWidth > label.clientWidth;
       }}
       actionsRef={tooltipActions}
-      side="right"
-      sideOffset={8}
-      delayDuration={500}
+      delay={500}
     >
       {button}
+      <Tooltip.Content placement="right" offset={8}>
+        <span aria-hidden="true" dir="auto">
+          {overflowText}
+        </span>
+      </Tooltip.Content>
     </Tooltip>
   ) : (
     button

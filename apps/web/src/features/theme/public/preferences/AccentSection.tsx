@@ -41,7 +41,7 @@ const a = stylex.create({
     transitionTimingFunction: motion.easeState,
     scale: "var(--accent-lift, 1)",
   },
-  chromeOn: { borderColor: surface.surface, boxShadow: "var(--shadow-swatch-selected)" },
+  chromeOn: { borderColor: surface.surfaceSecondary, boxShadow: "var(--shadow-swatch-selected)" },
   mark: {
     pointerEvents: "none",
     position: "absolute",

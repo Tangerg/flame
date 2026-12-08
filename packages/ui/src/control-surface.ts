@@ -1,73 +1,27 @@
 import * as stylex from "@stylexjs/stylex";
-import {
-  color,
-  edge,
-  layout,
-  motion,
-  radius,
-  space,
-  surface,
-} from "./tokens.stylex";
-
-export const FIELD_SURFACE = stylex.create({
-  face: {
-    appearance: "none",
-    borderRadius: radius.field,
-    borderWidth: edge.control,
-    borderStyle: "solid",
-    borderColor: {
-      default: "var(--field-border)",
-      ':is(:focus-within, [data-popup-open]):not(:disabled, [aria-disabled="true"], [data-disabled], [aria-invalid="true"])':
-        surface.fieldStrong,
-      "@media (forced-colors: active)": "ButtonText",
-      ":is([aria-invalid=true])": color.negative,
-    },
-    backgroundColor: {
-      default: "var(--field-background)",
-      ':hover:not(:focus-within, [data-popup-open], :disabled, [aria-disabled="true"], [data-disabled])':
-        { default: null, "@media (hover: hover)": surface.sunkenHover },
-      ':is(:focus-within, [data-popup-open]):not(:disabled, [aria-disabled="true"], [data-disabled])':
-        surface.canvas,
-    },
-    boxShadow: "var(--field-shadow)",
-    transitionProperty: "color, background-color, border-color, outline-color",
-    transitionDuration: motion.color,
-    transitionTimingFunction: motion.easeState,
-  },
-  trigger: {
-    color: {
-      default: color.fgSoft,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.fg,
-      ":is(:focus-within, [data-popup-open])": color.fg,
-    },
-    opacity: {
-      default: 1,
-      ':is(:disabled, [aria-disabled="true"], [data-disabled])':
-        "var(--control-disabled-opacity)",
-    },
-  },
-});
+import { color, edge, layout, radius, space, surface } from "./tokens.stylex";
 
 export const MENU_SURFACE = stylex.create({
   content: { padding: layout.menuInset, scrollPaddingBlock: layout.menuInset },
+  // HeroUI's list-box item geometry. A selected option keeps Flame's accent wash, since these
+  // rows carry no checkmark indicator.
   item: {
-    minHeight:
-      "max(var(--menu-item-height, var(--menu-row-height)), var(--control-target-min))",
-    gap: layout.controlGap,
-    borderRadius: radius.menu,
+    minHeight: "max(calc(var(--spacing) * 9), var(--control-target-min))",
+    gap: space.s3,
+    borderRadius: "calc(var(--radius) * 2)",
     borderWidth: 0,
     paddingInline: space.s2,
-    paddingBlock: space.s1,
-    color: color.fg,
-    cursor: "default",
+    paddingBlock: space.s1_5,
+    color: color.foreground,
+    cursor: "var(--cursor-interactive)",
     textAlign: "start",
     overflowWrap: "anywhere",
-    // Base UI moves the highlight with the pointer; a separate :hover wash would light a
+    // Base UI moves the highlight with the pointer; a separate :hover fill would light a
     // second row under a resting cursor while the keyboard moves the highlight elsewhere.
     backgroundColor: {
       default: "transparent",
       ":is([data-highlighted]):not(:disabled, [aria-disabled=true], [data-disabled])":
-        surface.hover,
+        surface.default,
       ':is([aria-selected="true"])': surface.selected,
       ':is([aria-selected="true"]):is([data-highlighted]):not(:disabled, [aria-disabled=true], [data-disabled])':
         surface.selectedHover,
@@ -75,22 +29,20 @@ export const MENU_SURFACE = stylex.create({
     opacity: {
       default: 1,
       ':is(:disabled, [aria-disabled="true"], [data-disabled])':
-        "var(--control-disabled-opacity)",
+        "var(--disabled-opacity)",
     },
-    transitionProperty: "color, background-color",
-    transitionDuration: motion.color,
-    transitionTimingFunction: motion.easeState,
+    transitionProperty: "background-color",
+    transitionDuration: "150ms",
+    transitionTimingFunction: "var(--ease-smooth)",
   },
 });
 
+// HeroUI's card: its radius and surface shadow on the host's card plane, without an edge.
 export const CARD_SURFACE = stylex.create({
   face: {
     borderRadius: radius.card,
     backgroundColor: surface.card,
-    borderWidth: edge.control,
-    borderStyle: "solid",
-    borderColor: "transparent",
-    boxShadow: "var(--shadow-surface-card)",
+    boxShadow: "var(--surface-shadow)",
   },
 });
 
@@ -106,27 +58,12 @@ export const CHOICE_SURFACE = stylex.create({
     borderColor: surface.controlEdge,
     backgroundColor: surface.canvas,
     lineHeight: 1,
-    color: color.fgMuted,
+    color: color.muted,
   },
   square: { borderRadius: radius.mark },
   selected: {
     borderColor: color.accent,
     backgroundColor: color.accent,
-    color: color.onAccent,
-  },
-});
-
-export const FIELD_SIZE = stylex.create({
-  sm: {
-    minHeight: "max(var(--control-height-sm), var(--control-target-min))",
-    paddingInline: space.s2,
-  },
-  md: {
-    minHeight: "max(var(--control-height-md), var(--control-target-min))",
-    paddingInline: space.s2_5,
-  },
-  lg: {
-    minHeight: "max(var(--control-height-lg), var(--control-target-min))",
-    paddingInline: space.s3,
+    color: color.accentForeground,
   },
 });

@@ -54,21 +54,22 @@ test("packed UI and icons work without the host or a StyleX compiler", async () 
       path.join(dir, "consumer.mjs"),
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Button, Callout, CalloutLabelsProvider, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FontScaleProvider, IconButton, ImageViewport, Popover, ProgressBar, Segmented, Select, Slider, Switch, SystemMessage, TooltipProvider, useContentVisible } from '@flame/ui';
+import { Alert, Button, Callout, CalloutLabelsProvider, Checkbox, ContentVisibility, DiffFileList, DiffStat, EvidenceImage, FontScaleProvider, Icon, ImageViewport, Label, ListBox, Popover, ProgressBar, Select, Slider, Switch, ToggleButton, ToggleButtonGroup, useContentVisible } from '@flame/ui';
 import { Brain } from '@flame/icons/react';
 import { providerDisplayName } from '@flame/ui/provider-labels';
 import assert from 'node:assert/strict';
+const h = createElement;
 assert.equal(providerDisplayName('AZUREOPENAI'), 'Azure OpenAI');
 assert.equal(providerDisplayName('openai-compatible'), 'OpenAI-compatible');
 assert.equal(providerDisplayName('local-gateway'), 'Local-gateway');
-function Visibility() { return createElement('output', null, useContentVisible() ? 'content-visible' : 'content-hidden'); }
+function Visibility() { return h('output', null, useContentVisible() ? 'content-visible' : 'content-hidden'); }
 const imageLabels = {fit: 'Fit image', view: 'View image', close: 'Close image preview', description: 'Image description', zoomIn: 'Zoom in image', zoomOut: 'Zoom out image'};
-console.log(renderToStaticMarkup(createElement(EvidenceImage, {src: 'captured-page.png', alt: 'Captured page', labels: imageLabels})));
-console.log(renderToStaticMarkup(createElement(ImageViewport, {image: {src: 'captured-page.png', alt: 'Captured page'}, label: 'Expanded captured page', labels: imageLabels})));
-console.log(renderToStaticMarkup(createElement(CalloutLabelsProvider, {labels: {note: '宿主说明', tip: 'Host tip', important: 'Host important', warning: 'Host warning', caution: 'Host caution'}}, createElement(Callout, {kind: 'note'}, 'Independent Callout body'))));
-console.log(renderToStaticMarkup(createElement(ProgressBar, {value: 3, max: 4, label: 'Review coverage', labelVisibility: 'visible', locale: 'en'})));
-console.log(renderToStaticMarkup(createElement(Popover.Root, null, createElement(Popover.Trigger, {render: createElement(Button)}, 'Open details'), createElement(Popover.Content, {'aria-label': 'Portable details'}, 'Captured detail'))));
-console.log(renderToStaticMarkup(createElement(SystemMessage, {variant: 'warning', action: {label: 'Reload window', pending: true}}, 'Reload required')));
+console.log(renderToStaticMarkup(h(EvidenceImage, {src: 'captured-page.png', alt: 'Captured page', labels: imageLabels})));
+console.log(renderToStaticMarkup(h(ImageViewport, {image: {src: 'captured-page.png', alt: 'Captured page'}, label: 'Expanded captured page', labels: imageLabels})));
+console.log(renderToStaticMarkup(h(CalloutLabelsProvider, {labels: {note: '宿主说明', tip: 'Host tip', important: 'Host important', warning: 'Host warning', caution: 'Host caution'}}, h(Callout, {kind: 'note'}, 'Independent Callout body'))));
+console.log(renderToStaticMarkup(h(ProgressBar, {value: 3, max: 4, locale: 'en'}, h(Label, null, 'Review coverage'), h(ProgressBar.Output), h(ProgressBar.Track, null, h(ProgressBar.Fill)))));
+console.log(renderToStaticMarkup(h(Popover, null, h(Popover.Trigger, null, 'Open details'), h(Popover.Content, {'aria-label': 'Portable details'}, 'Captured detail'))));
+console.log(renderToStaticMarkup(h(Alert, {status: 'warning'}, h(Alert.Indicator), h(Alert.Content, null, h(Alert.Title, null, 'Reload required')), h(Button, {size: 'sm', isPending: true}, 'Reload window'))));
 const currentFile = 'work/production/current/index.ts';
 const allPaths = [currentFile, 'work/review/current/index.ts', 'README.md', 'docs/later.md', 'work/docs/later.md'];
 const files = [
@@ -76,11 +77,20 @@ const files = [
   {path: 'README.md', added: 1, removed: 0},
   {path: 'docs/later.md', status: 'Renamed', added: 0, removed: 0, previous: {path: 'docs/earlier.md', label: 'Renamed from'}},
 ];
-console.log(renderToStaticMarkup(createElement(TooltipProvider, null, createElement(DiffFileList, {files, allPaths, rootLabel: 'Workspace root', label: 'Changed files', onSelect() {}}))));
-const select = {value: null, options: [{value: 'review', label: 'Review'}], onValueChange() {}};
-console.log(renderToStaticMarkup(createElement(Select, {...select, label: 'Choose view'})));
-console.log(renderToStaticMarkup(createElement(Select, {...select, label: 'Choose provider for review.role', placeholder: 'Choose provider'})));
-console.log(renderToStaticMarkup(createElement(FontScaleProvider, {fontSize: 18}, createElement(TooltipProvider, null, createElement(Button, null, 'Review'), createElement(DiffStat, {added: 18, removed: 6}), createElement(IconButton, {icon: Brain, 'aria-label': 'Memory'}), createElement(Segmented, {value: 'list', ariaLabel: 'View mode', options: [{value: 'list', label: 'List'}, {value: 'grid', label: 'Grid'}], onChange() {}}), createElement(Switch, {checked: true, ariaLabel: 'Enable memory', onCheckedChange() {}}), createElement(Checkbox, {checked: true, ariaLabel: 'Select evidence-receipt-7f3c9a1e', onCheckedChange() {}}), createElement(Slider, {value: 40, ariaLabel: 'Contrast', onValueChange() {}}), createElement(Visibility), createElement(ContentVisibility, {visible: false}, createElement(ContentVisibility, {visible: true}, createElement(Visibility)))))));
+console.log(renderToStaticMarkup(h(DiffFileList, {files, allPaths, rootLabel: 'Workspace root', label: 'Changed files', onSelect() {}})));
+const items = [{value: 'review', label: 'Review'}];
+const select = (props, placeholder) => h(Select, {value: null, items, onValueChange() {}}, h(Select.Trigger, props, h(Select.Value, {placeholder}), h(Select.Indicator)), h(Select.Popover, null, h(ListBox, null, (item) => h(ListBox.Item, {id: item.value, textValue: item.label}, item.label))));
+console.log(renderToStaticMarkup(select({'aria-label': 'Choose provider for review.role'}, 'Choose provider')));
+console.log(renderToStaticMarkup(h(FontScaleProvider, {fontSize: 18},
+  h(Button, null, 'Review'),
+  h(DiffStat, {added: 18, removed: 6}),
+  h(Button, {isIconOnly: true, variant: 'ghost', 'aria-label': 'Memory'}, h(Icon, {glyph: Brain, size: 'md'})),
+  h(ToggleButtonGroup, {value: ['list'], disallowEmptySelection: true, 'aria-label': 'View mode'}, h(ToggleButton, {value: 'list'}, 'List'), h(ToggleButton, {value: 'grid'}, 'Grid')),
+  h(Switch, {checked: true, onCheckedChange() {}}, h(Switch.Content, {'aria-label': 'Enable memory'}, h(Switch.Control, null, h(Switch.Thumb)))),
+  h(Checkbox, {checked: true, onCheckedChange() {}}, h(Checkbox.Content, {'aria-label': 'Select evidence-receipt-7f3c9a1e'}, h(Checkbox.Control, null, h(Checkbox.Indicator)))),
+  h(Slider, {value: 40, onValueChange() {}}, h(Slider.Track, null, h(Slider.Fill), h(Slider.Thumb, {'aria-label': 'Contrast'}))),
+  h(Visibility),
+  h(ContentVisibility, {visible: false}, h(ContentVisibility, {visible: true}, h(Visibility))))));
 `,
     );
     const html = execFileSync(process.execPath, ["consumer.mjs"], {
@@ -107,12 +117,10 @@ console.log(renderToStaticMarkup(createElement(FontScaleProvider, {fontSize: 18}
     assert.match(html, />\+18</);
     assert.match(html, />−6</);
     assert.match(html, /aria-label="View mode"/);
-    assert.match(html, /aria-label="Choose view"/);
-    assert.match(html, />Choose view</);
+    assert.match(html, /<button\b(?=[^>]*aria-pressed="true")[^>]*>List</);
     assert.match(html, /aria-label="Choose provider for review\.role"/);
     assert.match(html, />Choose provider</);
     assert.doesNotMatch(html, />Choose provider for review\.role</);
-    assert.match(html, /data-slot="item-highlight"/);
     assert.match(html, /aria-label="Enable memory"/);
     assert.match(
       html,
@@ -123,7 +131,7 @@ console.log(renderToStaticMarkup(createElement(FontScaleProvider, {fontSize: 18}
     assert.match(html, /aria-label="Memory"/);
     assert.match(html, /content-visible.*content-hidden/);
     const reloadButton = html.match(
-      /<button\b([^>]*)>Reload window(?=<)/,
+      /<button\b([^>]*)>(?:(?!<\/button>).)*Reload window<\/button>/,
     )?.[1];
     assert.ok(reloadButton);
     assert.match(reloadButton, /\baria-disabled="true"/);
@@ -135,7 +143,7 @@ console.log(renderToStaticMarkup(createElement(FontScaleProvider, {fontSize: 18}
       path.join(dir, "node_modules/@flame/ui/dist/styles.css"),
       "utf8",
     );
-    assert.match(css, /--color-accent/);
+    assert.match(css, /--accent/);
     assert.match(css, /:focus-visible/);
   } finally {
     await rm(dir, { recursive: true, force: true });

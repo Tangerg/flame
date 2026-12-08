@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { type Translate } from "@flame/component-sdk";
 import { projectNumber } from "@frame/sdk/json";
 import {
-  Badge,
   Button,
   Callout,
   Facts,
@@ -11,7 +10,8 @@ import {
   FormRow,
   Metadata,
   PanelSection,
-  TextField,
+  Input,
+  Chip,
 } from "@flame/ui";
 import type { Snapshot } from "./types";
 import { LIMITS } from "../contracts/limits";
@@ -114,17 +114,17 @@ export function SessionDetails({
     <PanelSection
       title={t("session.title")}
       actions={
-        <Badge
-          tone={
+        <Chip
+          color={
             session.state === "faulted"
-              ? "negative"
+              ? "danger"
               : session.state === "ready"
                 ? "success"
-                : "neutral"
+                : "default"
           }
         >
           {t(`session.${session.state}`)}
-        </Badge>
+        </Chip>
       }
     >
       <Facts
@@ -178,14 +178,14 @@ export function LeaseForm({
     <PanelSection title={t("open.title")} description={t("open.help")}>
       <FormRow>
         <FormField label={t("open.lease")}>
-          <TextField
+          <Input
             value={value}
             inputMode="numeric"
-            invalid={invalid}
             onChange={(event) => {
               onChange(event.target.value);
             }}
             disabled={disabled}
+            aria-invalid={invalid || undefined}
           />
         </FormField>
       </FormRow>

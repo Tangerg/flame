@@ -18,12 +18,12 @@ import {
   EmptyState,
   FilterBar,
   Icon,
-  IconButton,
   Metadata,
   PanelSection,
   PinnedList,
   RecordGroup,
   SearchField,
+  Tooltip,
 } from "@flame/ui";
 import { MCPSettings } from "./settings";
 import { ServerRow } from "./serverRow";
@@ -40,11 +40,15 @@ import { es } from "./locales/es";
 import { fr } from "./locales/fr";
 import { de } from "./locales/de";
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
-const serverList = { "--disclosure-row-padding": token.space.s1_5 } as CSSProperties;
+const serverList = {
+  "--disclosure-row-padding": token.space.s1_5,
+} as CSSProperties;
 export const MCPServers = defineComponent((source) => {
   const settings = new MCPSettings(source);
   return function MCPSettingsView({ context, locale }) {
-    return <McpServersPane context={context} locale={locale} settings={settings} />;
+    return (
+      <McpServersPane context={context} locale={locale} settings={settings} />
+    );
   };
 });
 function McpServersPane({
@@ -77,7 +81,9 @@ function McpServersPane({
     },
     {
       title: "mcp.group.plugin",
-      rows: rows.filter(({ server }) => server.id.origin.type === "installation"),
+      rows: rows.filter(
+        ({ server }) => server.id.origin.type === "installation",
+      ),
     },
   ];
   const hasMatches = rows.some(({ matches }) => matches);
@@ -87,15 +93,17 @@ function McpServersPane({
         <FilterBar
           label={t("title")}
           search={
-            <SearchField
-              size="sm"
-              aria-label={t("mcp.filter")}
-              placeholder={t("mcp.filter")}
-              value={filter}
-              onChange={(event) => setFilter(event.currentTarget.value)}
-              clearLabel={t("mcp.filter.clear")}
-              onClear={() => setFilter("")}
-            />
+            <SearchField value={filter} onClear={() => setFilter("")}>
+              <SearchField.Group>
+                <SearchField.SearchIcon />
+                <SearchField.Input
+                  aria-label={t("mcp.filter")}
+                  placeholder={t("mcp.filter")}
+                  onChange={(event) => setFilter(event.currentTarget.value)}
+                />
+                <SearchField.ClearButton aria-label={t("mcp.filter.clear")} />
+              </SearchField.Group>
+            </SearchField>
           }
           actions={
             <>
@@ -112,13 +120,19 @@ function McpServersPane({
                 {t("mcp.add")}
               </Button>
               <JsonImport context={context} settings={settings} t={t} />
-              <IconButton
-                icon={Refresh}
-                size="sm"
-                aria-label={t("refresh")}
-                pending={state.servers.phase === "loading"}
-                onClick={() => setAttempt((value) => value + 1)}
-              />
+              <Tooltip>
+                <Button
+                  aria-label={t("refresh")}
+                  onClick={() => setAttempt((value) => value + 1)}
+                  variant="ghost"
+                  isIconOnly
+                  isPending={state.servers.phase === "loading"}
+                  size="sm"
+                >
+                  <Icon glyph={Refresh} size="sm" />
+                </Button>
+                <Tooltip.Content>{t("refresh")}</Tooltip.Content>
+              </Tooltip>
             </>
           }
         />
@@ -159,25 +173,35 @@ function McpServersPane({
           {!hasMatches && t("mcp.filter.empty")}
         </Metadata>
       )}
-      {groups.map(({ title, rows: entries }) =>
-        entries.length > 0 && (
-          <div key={title} hidden={!entries.some(({ matches }) => matches)}>
-            <PanelSection title={t(title)}>
-              <RecordGroup variant="list" role="list" aria-label={t(title)} style={serverList}>
-                {entries.map(({ server, matches }) => (
-                  <div key={serverKey(server.id)} role="listitem" hidden={!matches}>
-                    <ServerRow
-                      context={context}
-                      settings={settings}
-                      server={server}
-                      t={t}
-                    />
-                  </div>
-                ))}
-              </RecordGroup>
-            </PanelSection>
-          </div>
-        )
+      {groups.map(
+        ({ title, rows: entries }) =>
+          entries.length > 0 && (
+            <div key={title} hidden={!entries.some(({ matches }) => matches)}>
+              <PanelSection title={t(title)}>
+                <RecordGroup
+                  variant="list"
+                  role="list"
+                  aria-label={t(title)}
+                  style={serverList}
+                >
+                  {entries.map(({ server, matches }) => (
+                    <div
+                      key={serverKey(server.id)}
+                      role="listitem"
+                      hidden={!matches}
+                    >
+                      <ServerRow
+                        context={context}
+                        settings={settings}
+                        server={server}
+                        t={t}
+                      />
+                    </div>
+                  ))}
+                </RecordGroup>
+              </PanelSection>
+            </div>
+          ),
       )}
     </PinnedList>
   );

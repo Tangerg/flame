@@ -26,7 +26,7 @@ const styles = stylex.create({
     gap: space.s1_5,
     flexShrink: 0,
     whiteSpace: "nowrap",
-    color: color.fgMuted,
+    color: color.muted,
   },
   readout: { paddingInline: space.s2, fontWeight: weight.medium },
 });
@@ -54,7 +54,9 @@ export function RunStatus({ sessionId }: { sessionId: string }) {
     ? describeSessionProblem(t, runFailureProblem(outcome)).headline
     : null;
   const tooltip = [
-    running && !stopping && startedAt !== null ? durationText(t, startedAt, startedAt + elapsed) : null,
+    running && !stopping && startedAt !== null
+      ? durationText(t, startedAt, startedAt + elapsed)
+      : null,
     maxModelCalls !== null ? t("agent.run.modelCallLimit", { limit: maxModelCalls }) : null,
     failure,
   ]
@@ -67,12 +69,13 @@ export function RunStatus({ sessionId }: { sessionId: string }) {
     </>
   );
   return (
-    <Tooltip label={tooltip} side="bottom">
+    <Tooltip>
       {status === "finished" && !stopping ? (
         <Button
-          size="sm"
-          styles={styles.label}
           onClick={() => setReveal?.({ kind: "runOutcome", sessionId, runId })}
+          variant="ghost"
+          size="sm"
+          {...stylex.props(styles.label)}
         >
           {content}
         </Button>
@@ -81,6 +84,7 @@ export function RunStatus({ sessionId }: { sessionId: string }) {
           {content}
         </span>
       )}
+      <Tooltip.Content placement="bottom">{tooltip}</Tooltip.Content>
     </Tooltip>
   );
 }

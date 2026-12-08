@@ -1,7 +1,7 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
 import { useRef, type RefObject } from "react";
-import { IconButton, vocab } from "@flame/ui";
+import { vocab, Button, Tooltip, Icon } from "@flame/ui";
 import { type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { iconGlyph } from "@/ui/icons/index";
 import { ReturnButton } from "@/features/shell/workbench/panel/ReturnButton";
@@ -91,15 +91,20 @@ export function WorkspaceViewPicker({
       emptyLabel={t("dock.picker.empty")}
       clearLabel={t("common.clearSearch")}
       trigger={
-        <IconButton
-          ref={triggerRef}
-          icon={iconGlyph("search")}
-          size="sm"
-          quiet
-          aria-label={t("dock.action.browse")}
-          {...dockViewMarker(activeViewId)}
-          className={stylex.props(sh.toEnd).className}
-        />
+        <Tooltip>
+          <Button
+            ref={triggerRef}
+            aria-label={t("dock.action.browse")}
+            {...dockViewMarker(activeViewId)}
+            className={stylex.props(sh.toEnd).className}
+            variant="ghost"
+            isIconOnly
+            size="sm"
+          >
+            <Icon glyph={iconGlyph("search")} size="sm" />
+          </Button>
+          <Tooltip.Content>{t("dock.action.browse")}</Tooltip.Content>
+        </Tooltip>
       }
       onSelect={(item) => {
         if (item.id === activeViewId) {
@@ -171,7 +176,10 @@ export function DockHeader({
   return (
     <AgentSurfaceHeader divider={false}>
       {showingCatalog && (
-        <span aria-hidden="true" {...stylex.props(styles.catalogTitle, vocab.truncate, typeStep.uiMd)}>
+        <span
+          aria-hidden="true"
+          {...stylex.props(styles.catalogTitle, vocab.truncate, typeStep.uiMd)}
+        >
           {t("dock.catalog.title")}
         </span>
       )}
@@ -204,13 +212,19 @@ export function DockHeader({
               onSelect={openWorkspaceViewInDock.bind(null, workspaceAccess)}
             />
           )}
-          <IconButton
-            ref={expandRef}
-            icon={iconGlyph("maximize")}
-            size="sm"
-            aria-label={t("dock.action.expand")}
-            onClick={() => showWorkspaceDock(workspaceAccess, "main")}
-          />
+          <Tooltip>
+            <Button
+              ref={expandRef}
+              aria-label={t("dock.action.expand")}
+              onClick={() => showWorkspaceDock(workspaceAccess, "main")}
+              variant="ghost"
+              isIconOnly
+              size="sm"
+            >
+              <Icon glyph={iconGlyph("maximize")} size="sm" />
+            </Button>
+            <Tooltip.Content>{t("dock.action.expand")}</Tooltip.Content>
+          </Tooltip>
         </>
       )}
     </AgentSurfaceHeader>

@@ -5,7 +5,7 @@ import {
   type ComponentContext,
   type Translate,
 } from "@flame/component-sdk";
-import { AlertMessage, Button, Metadata, RecordBody } from "@flame/ui";
+import { Alert, Button, Metadata, RecordBody } from "@flame/ui";
 import type { Feedback, Read, MCPSettings } from "./settings";
 const column = {
   display: "grid",
@@ -40,10 +40,11 @@ export function ReadStatus<T>({
       {failure && <RecordBody>{failureText(failure.error)}</RecordBody>}
       {failure?.data !== undefined && <Metadata>{t("read.retained")}</Metadata>}
       <Button
-        pending={pending}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onClick={retry}
+        variant="ghost"
+        isPending={pending}
       >
         {t(failure ? "retry" : pending ? "reading" : "refresh")}
       </Button>
@@ -78,7 +79,6 @@ export function CommandFeedback({
       {message}
       {recovering && (
         <Button
-          pending={command?.phase === "running"}
           disabled={!command}
           focusableWhenDisabled
           onFocus={() => setFocused(true)}
@@ -90,6 +90,8 @@ export function CommandFeedback({
             )
               onSettled?.();
           }}
+          variant="ghost"
+          isPending={command?.phase === "running"}
         >
           {t(command ? "command.reconcile" : "command.confirmed")}
         </Button>
@@ -100,7 +102,7 @@ export function CommandFeedback({
 
 function feedbackMessage(feedback: Feedback, t: Translate) {
   if (feedback.kind === "error")
-    return <AlertMessage>{failureText(feedback.error)}</AlertMessage>;
+    return <DangerAlert>{failureText(feedback.error)}</DangerAlert>;
   return (
     <p role={feedback.outcome === "reachable" ? "status" : "alert"}>
       {t(
@@ -112,5 +114,16 @@ function feedbackMessage(feedback: Feedback, t: Translate) {
         }[feedback.outcome],
       )}
     </p>
+  );
+}
+
+function DangerAlert({ children }: { children: string }) {
+  return (
+    <Alert status="danger">
+      <Alert.Indicator />
+      <Alert.Content>
+        <Alert.Description>{children}</Alert.Description>
+      </Alert.Content>
+    </Alert>
   );
 }

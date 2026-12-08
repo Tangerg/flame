@@ -28,14 +28,14 @@ export const shellStyles = stylex.create({
     alignItems: "flex-start",
     gap: layout.contentGap,
     borderRadius: radius.lg,
-    backgroundColor: surface.negativeWash,
+    backgroundColor: surface.dangerSoft,
     paddingInline: space.s3,
     paddingBlock: space.s2_5,
   },
   bannerBody: {
     whiteSpace: "pre-wrap",
     overflowWrap: "break-word",
-    color: color.fgSoft,
+    color: color.foregroundSoft,
     lineHeight: leading.body,
   },
   // The row hangs by the small buttons' inset, so the leading action's glyph or label

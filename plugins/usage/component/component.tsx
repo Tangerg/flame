@@ -26,7 +26,6 @@ import {
   ShareBar,
   MetricValue,
   Button,
-  IconButton,
   Disclosure,
   RecordGroup,
   EmptyState,
@@ -37,6 +36,9 @@ import {
   Select,
   Stats,
   Toolbar,
+  ListBox,
+  Tooltip,
+  Icon,
 } from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -63,9 +65,13 @@ function makeFormatters(locale: string, t: Translate): Formatters {
   });
   // Six places would round a nonzero sub-micro charge into a recorded zero.
   const tiny = new Intl.NumberFormat(locale, { maximumSignificantDigits: 6 });
-  const observation = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const observation = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
   return {
-    number: (value) => (value === undefined ? t("cost.notReported") : number.format(value)),
+    number: (value) =>
+      value === undefined ? t("cost.notReported") : number.format(value),
     cost: (amount) =>
       amount === undefined
         ? t("cost.notReported")
@@ -126,14 +132,24 @@ function bucketIdentity(
       };
     }
   }
-  return { title: CLASSIFICATIONS[group]?.includes(key) ? t(`bucket.${group}.${key}`) : key };
+  return {
+    title: CLASSIFICATIONS[group]?.includes(key)
+      ? t(`bucket.${group}.${key}`)
+      : key,
+  };
 }
 
-function bucketCost(bucket: UsageBucket, fmt: Formatters, t: Translate): string {
+function bucketCost(
+  bucket: UsageBucket,
+  fmt: Formatters,
+  t: Translate,
+): string {
   if (bucket.total.costUsd !== undefined)
     return t("bucket.costUsd", { cost: fmt.cost(bucket.total.costUsd) });
   if (bucket.recordedCostUsd !== undefined)
-    return t("bucket.recordedCostUsd", { cost: fmt.cost(bucket.recordedCostUsd) });
+    return t("bucket.recordedCostUsd", {
+      cost: fmt.cost(bucket.recordedCostUsd),
+    });
   return t("cost.notReported");
 }
 
@@ -160,9 +176,13 @@ function UsageReport({
   const matching = buckets
     .map((bucket) => ({ bucket, ...bucketIdentity(grouping, bucket.key, t) }))
     .filter(({ bucket, title, provider }) =>
-      [bucket.key, title, provider].some((text) => text?.toLocaleLowerCase().includes(query)),
+      [bucket.key, title, provider].some((text) =>
+        text?.toLocaleLowerCase().includes(query),
+      ),
     );
-  const compareSpend = matching.filter(({ bucket }) => (bucket.recordedCostUsd ?? 0) > 0).length > 1;
+  const compareSpend =
+    matching.filter(({ bucket }) => (bucket.recordedCostUsd ?? 0) > 0).length >
+    1;
   // ModelUsage omits zero fields. Coverage says whether the zero has evidence.
   const implicitTokens = report.coverage.reportedCalls > 0 ? 0 : undefined;
   return (
@@ -186,7 +206,11 @@ function UsageReport({
           ]}
         />
         <RecordMeta>
-          <span>{t("overview.observedAt", { time: fmt.observedAt(report.observedAt) })}</span>
+          <span>
+            {t("overview.observedAt", {
+              time: fmt.observedAt(report.observedAt),
+            })}
+          </span>
           <span>
             {t(
               report.coverage.reportedCalls === report.coverage.calls &&
@@ -202,37 +226,50 @@ function UsageReport({
             )}
           </span>
         </RecordMeta>
-        <Disclosure title={t("accounting.title")}>
-          <Facts
-            values={[
-              [t("fact.knownSubtotal"), fmt.cost(report.recordedCostUsd)],
-              [t("fact.totalCost"), fmt.cost(report.total.costUsd)],
-              ...FIELDS.map(
-                (key) =>
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t("accounting.title")}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body>
+              <Facts
+                values={[
+                  [t("fact.knownSubtotal"), fmt.cost(report.recordedCostUsd)],
+                  [t("fact.totalCost"), fmt.cost(report.total.costUsd)],
+                  ...FIELDS.map(
+                    (key) =>
+                      [
+                        t(tokenFact(key, report.coverage)),
+                        fmt.number(report.total[key] ?? implicitTokens),
+                      ] as const,
+                  ),
+                  [t("fact.attempts"), fmt.number(report.coverage.calls)],
                   [
-                    t(tokenFact(key, report.coverage)),
-                    fmt.number(report.total[key] ?? implicitTokens),
-                  ] as const,
-              ),
-              [t("fact.attempts"), fmt.number(report.coverage.calls)],
-              [
-                t("fact.usageRecorded"),
-                `${fmt.number(report.coverage.reportedCalls)}/${fmt.number(report.coverage.calls)}`,
-              ],
-              [
-                t("fact.pricedAttempts"),
-                `${fmt.number(report.coverage.pricedCalls)}/${fmt.number(report.coverage.calls)}`,
-              ],
-              [t("fact.inProgress"), fmt.number(report.coverage.startedCalls)],
-              [
-                t("fact.outcomeUnknown"),
-                fmt.number(report.coverage.unknownCalls),
-              ],
-              [t("fact.sessions"), fmt.number(report.sessions)],
-              [t("fact.runs"), fmt.number(report.runs)],
-            ]}
-          />
-          <Metadata>{t("accounting.note")}</Metadata>
+                    t("fact.usageRecorded"),
+                    `${fmt.number(report.coverage.reportedCalls)}/${fmt.number(report.coverage.calls)}`,
+                  ],
+                  [
+                    t("fact.pricedAttempts"),
+                    `${fmt.number(report.coverage.pricedCalls)}/${fmt.number(report.coverage.calls)}`,
+                  ],
+                  [
+                    t("fact.inProgress"),
+                    fmt.number(report.coverage.startedCalls),
+                  ],
+                  [
+                    t("fact.outcomeUnknown"),
+                    fmt.number(report.coverage.unknownCalls),
+                  ],
+                  [t("fact.sessions"), fmt.number(report.sessions)],
+                  [t("fact.runs"), fmt.number(report.runs)],
+                ]}
+              />
+              <Metadata>{t("accounting.note")}</Metadata>
+            </Disclosure.Body>
+          </Disclosure.Content>
         </Disclosure>
       </PanelSection>
       <PanelSection
@@ -254,10 +291,14 @@ function UsageReport({
               <ListRow key={bucket.key}>
                 <RecordHeading
                   title={title}
-                  actions={<MetricValue>{bucketCost(bucket, fmt, t)}</MetricValue>}
+                  actions={
+                    <MetricValue>{bucketCost(bucket, fmt, t)}</MetricValue>
+                  }
                   description={
                     <RecordMeta>
-                      {provider && report.byProvider.length > 1 && <span>{provider}</span>}
+                      {provider && report.byProvider.length > 1 && (
+                        <span>{provider}</span>
+                      )}
                       <span>
                         {t("bucket.attempts", {
                           count: bucket.coverage.calls,
@@ -268,19 +309,27 @@ function UsageReport({
                         <>
                           <span>
                             {t(
-                              tokensExact(bucket.coverage) ? "bucket.input" : "bucket.knownInput",
+                              tokensExact(bucket.coverage)
+                                ? "bucket.input"
+                                : "bucket.knownInput",
                               {
                                 count: bucket.total.inputTokens ?? 0,
-                                tokens: fmt.number(bucket.total.inputTokens ?? 0),
+                                tokens: fmt.number(
+                                  bucket.total.inputTokens ?? 0,
+                                ),
                               },
                             )}
                           </span>
                           <span>
                             {t(
-                              tokensExact(bucket.coverage) ? "bucket.output" : "bucket.knownOutput",
+                              tokensExact(bucket.coverage)
+                                ? "bucket.output"
+                                : "bucket.knownOutput",
                               {
                                 count: bucket.total.outputTokens ?? 0,
-                                tokens: fmt.number(bucket.total.outputTokens ?? 0),
+                                tokens: fmt.number(
+                                  bucket.total.outputTokens ?? 0,
+                                ),
                               },
                             )}
                           </span>
@@ -298,29 +347,45 @@ function UsageReport({
                       total={report.recordedCostUsd}
                     />
                   )}
-                <Disclosure title={t("bucket.details")}>
-                  <Facts
-                    values={[
-                      [t("fact.knownCost"), fmt.cost(bucket.recordedCostUsd)],
-                      [
-                        t("fact.usagePerAttempts"),
-                        `${fmt.number(bucket.coverage.reportedCalls)}/${fmt.number(bucket.coverage.calls)}`,
-                      ],
-                      [
-                        t("fact.pricedPerAttempts"),
-                        `${fmt.number(bucket.coverage.pricedCalls)}/${fmt.number(bucket.coverage.calls)}`,
-                      ],
-                      ...FIELDS.map(
-                        (key) =>
+                <Disclosure>
+                  <Disclosure.Heading>
+                    <Disclosure.Trigger>
+                      {t("bucket.details")}
+                      <Disclosure.Indicator />
+                    </Disclosure.Trigger>
+                  </Disclosure.Heading>
+                  <Disclosure.Content>
+                    <Disclosure.Body>
+                      <Facts
+                        values={[
                           [
-                            t(tokenFact(key, bucket.coverage)),
-                            fmt.number(
-                              bucket.total[key] ?? (bucket.coverage.reportedCalls > 0 ? 0 : undefined),
-                            ),
-                          ] as const,
-                      ),
-                    ]}
-                  />
+                            t("fact.knownCost"),
+                            fmt.cost(bucket.recordedCostUsd),
+                          ],
+                          [
+                            t("fact.usagePerAttempts"),
+                            `${fmt.number(bucket.coverage.reportedCalls)}/${fmt.number(bucket.coverage.calls)}`,
+                          ],
+                          [
+                            t("fact.pricedPerAttempts"),
+                            `${fmt.number(bucket.coverage.pricedCalls)}/${fmt.number(bucket.coverage.calls)}`,
+                          ],
+                          ...FIELDS.map(
+                            (key) =>
+                              [
+                                t(tokenFact(key, bucket.coverage)),
+                                fmt.number(
+                                  bucket.total[key] ??
+                                    (bucket.coverage.reportedCalls > 0
+                                      ? 0
+                                      : undefined),
+                                ),
+                              ] as const,
+                          ),
+                        ]}
+                      />
+                    </Disclosure.Body>
+                  </Disclosure.Content>
                 </Disclosure>
               </ListRow>
             ))}
@@ -332,7 +397,7 @@ function UsageReport({
             title={t("breakdown.empty.title")}
             action={
               query && (
-                <Button size="sm" variant="soft" onClick={clearFilter}>
+                <Button onClick={clearFilter} variant="tertiary" size="sm">
                   {t("filter.clear")}
                 </Button>
               )
@@ -359,10 +424,7 @@ type Read = {
 export function Usage({ context, locale }: PluginComponentProps) {
   const { runtime, track, signal: componentSignal } = context;
   const t = useTranslator(CATALOGS, locale);
-  const fmt = useMemo(
-    () => makeFormatters(locale, t),
-    [locale, t],
-  );
+  const fmt = useMemo(() => makeFormatters(locale, t), [locale, t]);
   const [group, setGroup] = useState("byProvider");
   const [filter, setFilter] = useState("");
   const filterInput = useRef<HTMLInputElement>(null);
@@ -403,28 +465,51 @@ export function Usage({ context, locale }: PluginComponentProps) {
           <Toolbar
             label={t("scope.label")}
             actions={
-              <IconButton
-                icon={Refresh}
-                aria-label={t("refresh")}
-                size="md"
-                pending={read.loading}
-                onClick={() => void refresh()}
-              />
+              <Tooltip>
+                <Button
+                  aria-label={t("refresh")}
+                  onClick={() => void refresh()}
+                  variant="ghost"
+                  isIconOnly
+                  isPending={read.loading}
+                  size="md"
+                >
+                  <Icon glyph={Refresh} size="md" />
+                </Button>
+                <Tooltip.Content>{t("refresh")}</Tooltip.Content>
+              </Tooltip>
             }
           >
             <Hang>
               <Select
-                size="lg"
-                label={t("period.label")}
                 value={period.value}
-                options={PERIODS.map(({ value }) => ({
-                  value,
-                  label: t(`period.${value}`),
-                }))}
                 onValueChange={(value) =>
                   setPeriod(PERIODS.find((item) => item.value === value)!)
                 }
-              />
+                items={PERIODS.map(({ value }) => ({
+                  value,
+                  label: t(`period.${value}`),
+                }))}
+              >
+                <Select.Trigger aria-label={t("period.label")}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
             </Hang>
           </Toolbar>
           {read.loading && (
@@ -467,29 +552,48 @@ export function Usage({ context, locale }: PluginComponentProps) {
               <FilterBar
                 label={t("controls.label")}
                 search={
-                  <SearchField
-                    ref={filterInput}
-                    size="lg"
-                    id="filter"
-                    aria-label={t("filter.label")}
-                    placeholder={t("filter.placeholder")}
-                    value={filter}
-                    onChange={(event) => setFilter(event.target.value)}
-                    onClear={() => setFilter("")}
-                    clearLabel={t("filter.clear")}
-                  />
+                  <SearchField value={filter} onClear={() => setFilter("")}>
+                    <SearchField.Group>
+                      <SearchField.SearchIcon />
+                      <SearchField.Input
+                        ref={filterInput}
+                        id="filter"
+                        aria-label={t("filter.label")}
+                        placeholder={t("filter.placeholder")}
+                        onChange={(event) => setFilter(event.target.value)}
+                      />
+                      <SearchField.ClearButton aria-label={t("filter.clear")} />
+                    </SearchField.Group>
+                  </SearchField>
                 }
               >
                 <Select
-                  size="lg"
-                  label={t("group.label")}
                   value={group}
-                  onValueChange={setGroup}
-                  options={GROUPS.map((value) => ({
+                  onValueChange={(value) => value !== null && setGroup(value)}
+                  items={GROUPS.map((value) => ({
                     value,
                     label: t(`group.${value}`),
                   }))}
-                />
+                >
+                  <Select.Trigger aria-label={t("group.label")}>
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      {(option) => (
+                        <ListBox.Item
+                          id={option.value}
+                          textValue={option.label}
+                          disabled={option.disabled}
+                        >
+                          {option.label}
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      )}
+                    </ListBox>
+                  </Select.Popover>
+                </Select>
               </FilterBar>
             }
             t={t}

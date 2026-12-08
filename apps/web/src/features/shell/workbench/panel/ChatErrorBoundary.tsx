@@ -11,16 +11,16 @@ const eb = stylex.create({
     margin: space.s8,
     maxWidth: "720px",
     borderRadius: radius.lg,
-    backgroundColor: surface.negativeWash,
+    backgroundColor: surface.dangerSoft,
     paddingInline: space.s5,
     paddingBlock: space.s4,
-    color: color.fg,
+    color: color.foreground,
   },
   title: {
     marginBottom: space.s2,
     fontWeight: weight.semibold,
     letterSpacing: "var(--tracking-display)",
-    color: color.negative,
+    color: color.dangerSoftForeground,
   },
   trace: { marginBottom: space.s3 },
   actions: { display: "flex", gap: space.s2 },
@@ -41,7 +41,7 @@ function ChatErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
         {error instanceof Error ? error.message : String(error)}
       </Well>
       <div {...stylex.props(eb.actions)}>
-        <Button type="button" variant="soft" size="sm" onClick={resetErrorBoundary}>
+        <Button type="button" onClick={resetErrorBoundary} variant="tertiary" size="sm">
           {t("chat.error.retry")}
         </Button>
       </div>

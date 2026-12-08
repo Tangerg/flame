@@ -118,10 +118,17 @@ export function ToolControls({
                               !on,
                             )
                           }
-                          ariaLabel={t("mcp.tools.enable.aria", {
-                            tool: tool.name,
-                          })}
-                        />
+                        >
+                          <Switch.Content
+                            aria-label={t("mcp.tools.enable.aria", {
+                              tool: tool.name,
+                            })}
+                          >
+                            <Switch.Control>
+                              <Switch.Thumb />
+                            </Switch.Control>
+                          </Switch.Content>
+                        </Switch>
                       </div>
                       <div style={choice}>
                         <span>{t("mcp.tools.autoApprove")}</span>
@@ -139,10 +146,17 @@ export function ToolControls({
                               on,
                             )
                           }
-                          ariaLabel={t("mcp.tools.autoApprove.aria", {
-                            tool: tool.name,
-                          })}
-                        />
+                        >
+                          <Switch.Content
+                            aria-label={t("mcp.tools.autoApprove.aria", {
+                              tool: tool.name,
+                            })}
+                          >
+                            <Switch.Control>
+                              <Switch.Thumb />
+                            </Switch.Control>
+                          </Switch.Content>
+                        </Switch>
                       </div>
                     </div>
                   }

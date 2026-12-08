@@ -37,7 +37,7 @@ const tc = stylex.create({
   details: { marginBlockStart: space.s2 },
   full: { width: "100%" },
   approval: { flexShrink: 0, whiteSpace: "nowrap" },
-  reason: { margin: 0, paddingBlockEnd: space.s2, color: color.fgMuted },
+  reason: { margin: 0, paddingBlockEnd: space.s2, color: color.muted },
   meta: { whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" },
   secondaryMeta: {
     display: { default: "none", "@container (min-width: 24rem)": "inline" },
@@ -154,7 +154,7 @@ function ToolMeta({ items }: { items: ToolMetaItem[] }) {
           data-tone={item.tone}
           {...stylex.props(
             tc.meta,
-            item.tone !== "negative" && tc.secondaryMeta,
+            item.tone !== "danger" && tc.secondaryMeta,
             toolMetaInk.card[item.tone],
             typeStep.uiXs,
           )}

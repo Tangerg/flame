@@ -24,8 +24,10 @@ export function DeliverableResult({ context, locale }: PluginComponentProps) {
   const visible = useContentVisible();
   const result = context.toolResult?.result;
   const produced = useMemo(() => {
-    const revision = context.toolResult?.status === "ok" && producedRevision(result);
-    if (!revision) throw new Error("deliverables: a settled revision result is required");
+    const revision =
+      context.toolResult?.status === "ok" && producedRevision(result);
+    if (!revision)
+      throw new Error("deliverables: a settled revision result is required");
     return revision;
   }, [context.toolResult?.status, result]);
   const source = context.toolResult?.source?.ref;
@@ -69,7 +71,10 @@ export function DeliverableResult({ context, locale }: PluginComponentProps) {
     return () => attempt.abort();
   }, [canRead, context, current, produced, setDescription, visible]);
   const document = current?.value;
-  const { viewed } = useViewedRevision(context, document ? produced.id : undefined);
+  const { viewed } = useViewedRevision(
+    context,
+    document ? produced.id : undefined,
+  );
   const format = t(`format.${produced.format}`);
   const views = context.views;
   return (
@@ -89,8 +94,6 @@ export function DeliverableResult({ context, locale }: PluginComponentProps) {
           views &&
           canRead && (
             <Button
-              size="sm"
-              variant="soft"
               aria-label={
                 document
                   ? t("link.openNamed", { title: document.title })
@@ -106,6 +109,8 @@ export function DeliverableResult({ context, locale }: PluginComponentProps) {
                   event.currentTarget,
                 )
               }
+              variant="tertiary"
+              size="sm"
             >
               {t("link.open")}
             </Button>

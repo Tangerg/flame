@@ -124,21 +124,38 @@ export function ToolInspector({
   return (
     <div {...stylex.props(ti.body)}>
       {collapseResult && resultPanel ? (
-        <Disclosure title={t("toolInspector.result")}>{resultPanel}</Disclosure>
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t("toolInspector.result")}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body>{resultPanel}</Disclosure.Body>
+          </Disclosure.Content>
+        </Disclosure>
       ) : (
         resultPanel
       )}
       {model.args.text && (
-        <Disclosure
-          title={t("toolInspector.arguments")}
-          defaultOpen={!hasResult && !tool.readWithoutLines && children === undefined}
-        >
-          <CodeArtifact
-            lang={sourceLang(model.args)}
-            code={model.args.text}
-            scrollLabel={t("toolInspector.arguments")}
-            copyable={false}
-          />
+        <Disclosure defaultOpen={!hasResult && !tool.readWithoutLines && children === undefined}>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t("toolInspector.arguments")}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body>
+              <CodeArtifact
+                lang={sourceLang(model.args)}
+                code={model.args.text}
+                scrollLabel={t("toolInspector.arguments")}
+                copyable={false}
+              />
+            </Disclosure.Body>
+          </Disclosure.Content>
         </Disclosure>
       )}
     </div>

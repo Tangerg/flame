@@ -91,12 +91,12 @@ export function PlanProgress({ context, locale }: PluginComponentProps) {
       }}
       data-slot="active-plan-surface"
     >
-      <Popover.Root>
-        <Popover.Trigger
+      <Popover>
+        <Button
+          variant="ghost"
+          size="sm"
+          style={{ minInlineSize: 0 }}
           aria-label={description ? `${description} — ${status}` : undefined}
-          render={
-            <Button variant="ghost" size="sm" style={{ minInlineSize: 0 }} />
-          }
         >
           {description ? (
             <>
@@ -127,58 +127,64 @@ export function PlanProgress({ context, locale }: PluginComponentProps) {
           ) : (
             status
           )}
-        </Popover.Trigger>
-        <Popover.Content side="top" aria-label={t("title")}>
-          <ScrollRegion
-            label={complete}
-            data-slot="active-plan-reader"
-            style={{
-              padding: "0.75rem",
-              width: "min(24rem, var(--available-width))",
-              maxHeight: "min(20rem, var(--available-height))",
-            }}
-          >
-            <ProgressBar
-              value={done}
-              max={steps.length}
+        </Button>
+        <Popover.Content placement="top" aria-label={t("title")}>
+          <Popover.Dialog>
+            <ScrollRegion
               label={complete}
-              weight="row"
-            />
-            <ul
+              data-slot="active-plan-reader"
               style={{
-                display: "grid",
-                gap: "0.5rem",
-                marginBlockStart: "0.75rem",
-                padding: 0,
-                listStyle: "none",
+                padding: "0.75rem",
+                width: "min(24rem, var(--available-width))",
+                maxHeight: "min(20rem, var(--available-height))",
               }}
             >
-              {steps.map((step, index) => (
-                <li
-                  key={step.id}
-                  aria-current={index === current ? "step" : undefined}
-                  style={{
-                    display: "flex",
-                    alignItems: "start",
-                    gap: "0.5rem",
-                  }}
-                >
-                  <span
-                    role="img"
-                    aria-label={t(step.status)}
-                    style={{ flexShrink: 0 }}
+              <ProgressBar
+                value={done}
+                aria-label={complete}
+                size="sm"
+                max={steps.length}
+              >
+                <ProgressBar.Track>
+                  <ProgressBar.Fill />
+                </ProgressBar.Track>
+              </ProgressBar>
+              <ul
+                style={{
+                  display: "grid",
+                  gap: "0.5rem",
+                  marginBlockStart: "0.75rem",
+                  padding: 0,
+                  listStyle: "none",
+                }}
+              >
+                {steps.map((step, index) => (
+                  <li
+                    key={step.id}
+                    aria-current={index === current ? "step" : undefined}
+                    style={{
+                      display: "flex",
+                      alignItems: "start",
+                      gap: "0.5rem",
+                    }}
                   >
-                    <Icon glyph={marks[step.status]} size="xs" />
-                  </span>
-                  <span style={{ overflowWrap: "anywhere" }}>
-                    {step.description}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </ScrollRegion>
+                    <span
+                      role="img"
+                      aria-label={t(step.status)}
+                      style={{ flexShrink: 0 }}
+                    >
+                      <Icon glyph={marks[step.status]} size="xs" />
+                    </span>
+                    <span style={{ overflowWrap: "anywhere" }}>
+                      {step.description}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </ScrollRegion>
+          </Popover.Dialog>
         </Popover.Content>
-      </Popover.Root>
+      </Popover>
     </div>
   );
 }

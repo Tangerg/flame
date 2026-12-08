@@ -29,13 +29,14 @@ import {
   FormGroup,
   isImeKey,
   Metadata,
-  ModalDialog,
   RecordBody,
   RecordGroup,
   RecordHeading,
   Tabs,
   TextArea,
-  TextField,
+  Input,
+  Modal,
+  Label,
 } from "@flame/ui";
 import { createCatalog, trustedComponentApis } from "../contracts/catalog";
 import { type InteractionController } from "./interactionController";
@@ -110,7 +111,7 @@ function FieldErrors({
       id={id}
       role="alert"
       style={{
-        color: token.color.negative,
+        color: token.color.dangerSoftForeground,
         fontSize: token.fontSize.uiSm,
         overflowWrap: "anywhere",
       }}
@@ -152,16 +153,27 @@ function DirectRows({
 }) {
   // A nested draft write may mutate a record shared by two binding snapshots.
   // The data signal still publishes the collection change even when those snapshots compare equal.
-  const signal = useMemo(() => data.resolveSignal({ "@path": path }), [data, path]);
+  const signal = useMemo(
+    () => data.resolveSignal({ "@path": path }),
+    [data, path],
+  );
   return render(dataRecords(useSignalValue(signal)));
 }
 
-function displayRows(context: A2uiContext, resolved: unknown, render: RenderRows) {
-  const binding = DataBindingSchema.safeParse(context.componentModel.properties.rows);
+function displayRows(
+  context: A2uiContext,
+  resolved: unknown,
+  render: RenderRows,
+) {
+  const binding = DataBindingSchema.safeParse(
+    context.componentModel.properties.rows,
+  );
   if (binding.success) {
     const path = binding.data["@path"] ?? binding.data.path;
     if (path !== undefined) {
-      return <DirectRows data={context.dataContext} path={path} render={render} />;
+      return (
+        <DirectRows data={context.dataContext} path={path} render={render} />
+      );
     }
   }
   return render(dataRecords(resolved));
@@ -246,13 +258,13 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
               alignSelf: "stretch",
               height: "auto",
               border: 0,
-              borderInlineStart: `1px solid ${token.surface.divider}`,
+              borderInlineStart: `1px solid ${token.surface.separator}`,
               flexGrow: props.weight,
             }
           : {
               width: "100%",
               border: 0,
-              borderBlockStart: `1px solid ${token.surface.divider}`,
+              borderBlockStart: `1px solid ${token.surface.separator}`,
               flexGrow: props.weight,
             }
       }
@@ -262,13 +274,6 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
     const { controller, exactInputs } = useDisplay();
     return (
       <Button
-        variant={
-          props.variant === "primary"
-            ? "primary"
-            : props.variant === "borderless"
-              ? "ghost"
-              : "soft"
-        }
         disabled={controller.blocked || props.isValid === false}
         style={{ flexGrow: props.weight }}
         onClick={() => {
@@ -284,6 +289,13 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
           }
           void props.action();
         }}
+        variant={
+          props.variant === "primary"
+            ? "primary"
+            : props.variant === "borderless"
+              ? "ghost"
+              : "tertiary"
+        }
       >
         {buildChild(props.child)}
       </Button>
@@ -307,7 +319,7 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
               onChange={(event) => props.setValue(event.target.value)}
             />
           ) : (
-            <TextField
+            <Input
               {...field}
               type={
                 props.variant === "obscured"
@@ -331,47 +343,66 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
       <div style={{ ...fieldLayout, flexGrow: props.weight }}>
         <FormField>
           <Checkbox
-            label={text(props.label)}
             checked={props.value === true}
             onCheckedChange={props.setValue}
-            invalid={props.isValid === false}
-            aria-describedby={errors.length ? id : undefined}
-          />
+          >
+            <Checkbox.Content aria-describedby={errors.length ? id : undefined}>
+              <Checkbox.Control>
+                <Checkbox.Indicator />
+              </Checkbox.Control>
+              <Label>{text(props.label)}</Label>
+            </Checkbox.Content>
+          </Checkbox>
         </FormField>
         <FieldErrors id={id} errors={errors} />
       </div>
     );
   },
   tabs: ({ props, buildChild }) => {
-    const [value, setValue] = useState<string | number>(0);
+    const [value, setValue] = useState(0);
     const { t } = useDisplay();
     return (
-      <Tabs
-        ariaLabel={t("tabs.label")}
-        value={value}
-        onValueChange={setValue}
-        items={props.tabs.map((tab, index) => ({
-          value: index,
-          label: text(tab.title),
-          content: buildChild(tab.child),
-        }))}
-      />
+      <Tabs value={value} onValueChange={setValue}>
+        <Tabs.ListContainer>
+          <Tabs.List aria-label={t("tabs.label")}>
+            {props.tabs.map((tab, index) => (
+              <Tabs.Tab key={index} value={index}>
+                {text(tab.title)}
+                <Tabs.Indicator />
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+        </Tabs.ListContainer>
+        {props.tabs.map((tab, index) => (
+          <Tabs.Panel key={index} value={index}>
+            {buildChild(tab.child)}
+          </Tabs.Panel>
+        ))}
+      </Tabs>
     );
   },
+
   dialog: ({ props, buildChild }) => {
     const [open, setOpen] = useState(false);
     const { t } = useDisplay();
     return (
       <>
-        <Button onClick={() => setOpen(true)}>{text(props.label)}</Button>
-        <ModalDialog
-          open={open}
-          onOpenChange={setOpen}
-          title={text(props.label)}
-          closeLabel={t("dialog.close")}
-        >
-          {buildChild(props.child)}
-        </ModalDialog>
+        <Button onClick={() => setOpen(true)} variant="ghost">
+          {text(props.label)}
+        </Button>
+        <Modal open={open} onOpenChange={setOpen}>
+          <Modal.Backdrop>
+            <Modal.Container>
+              <Modal.Dialog>
+                <Modal.CloseTrigger aria-label={t("dialog.close")} />
+                <Modal.Header>
+                  <Modal.Heading>{text(props.label)}</Modal.Heading>
+                </Modal.Header>
+                <Modal.Body>{buildChild(props.child)}</Modal.Body>
+              </Modal.Dialog>
+            </Modal.Container>
+          </Modal.Backdrop>
+        </Modal>
       </>
     );
   },
@@ -381,8 +412,12 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
     const min = props.min ?? 0;
     const value = props.value ?? min;
     const step = props.steps ? (props.max - min) / props.steps : "any";
-    const label = props.label === undefined ? t("slider.label") : text(props.label);
-    const [edit, setEdit] = useState<{ text: string; error?: "range" | "step" }>();
+    const label =
+      props.label === undefined ? t("slider.label") : text(props.label);
+    const [edit, setEdit] = useState<{
+      text: string;
+      error?: "range" | "step";
+    }>();
     const register = useCallback(
       (input: HTMLInputElement | null) => {
         if (!input) return;
@@ -394,7 +429,8 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
       [exactInputs],
     );
     const apply = (input: HTMLInputElement) => {
-      if (!input.validity.valid || !Number.isFinite(input.valueAsNumber)) return false;
+      if (!input.validity.valid || !Number.isFinite(input.valueAsNumber))
+        return false;
       props.setValue(input.valueAsNumber);
       setEdit(undefined);
       return true;
@@ -402,14 +438,15 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
     const issue = (input: HTMLInputElement) =>
       input.validity.stepMismatch ? "step" : "range";
     const revealError = (input: HTMLInputElement) => {
-      if (!input.validity.valid) setEdit({ text: input.value, error: issue(input) });
+      if (!input.validity.valid)
+        setEdit({ text: input.value, error: issue(input) });
     };
     const invalid = props.isValid === false;
     const errors = props.validationErrors ?? [];
-    const describedBy = [
-      errors.length ? id : undefined,
-      edit?.error ? `${id}-exact` : undefined,
-    ].filter(Boolean).join(" ") || undefined;
+    const describedBy =
+      [errors.length ? id : undefined, edit?.error ? `${id}-exact` : undefined]
+        .filter(Boolean)
+        .join(" ") || undefined;
     return (
       <div style={{ ...fieldLayout, maxWidth: "24rem" }}>
         <FormGroup label={label}>
@@ -430,16 +467,18 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
               value={value}
               aria-invalid={invalid || undefined}
               aria-describedby={errors.length ? id : undefined}
-              style={{ width: "100%", margin: 0, accentColor: token.color.accent }}
+              style={{
+                width: "100%",
+                margin: 0,
+                accentColor: token.color.accent,
+              }}
               onChange={(event) => apply(event.currentTarget)}
             />
-            <TextField
+            <Input
               ref={register}
               type="number"
-              size="sm"
               aria-label={t("slider.exact", { label })}
               aria-describedby={describedBy}
-              invalid={invalid || edit?.error !== undefined}
               min={min}
               max={props.max}
               step={step}
@@ -451,16 +490,25 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
                 if (apply(input)) return;
                 const text = input.value;
                 const error = issue(input);
-                setEdit((previous) => ({ text, error: previous?.error && error }));
+                setEdit((previous) => ({
+                  text,
+                  error: previous?.error && error,
+                }));
               }}
               onBlur={(event) => revealError(event.currentTarget)}
               onInvalid={(event) => revealError(event.currentTarget)}
               onKeyDown={(event) => {
-                if (!edit || event.key !== "Escape" || isImeKey(event.nativeEvent)) return;
+                if (
+                  !edit ||
+                  event.key !== "Escape" ||
+                  isImeKey(event.nativeEvent)
+                )
+                  return;
                 event.preventDefault();
                 event.stopPropagation();
                 setEdit(undefined);
               }}
+              aria-invalid={invalid || edit?.error !== undefined || undefined}
             />
           </div>
         </FormGroup>
@@ -468,7 +516,9 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
         {edit?.error && (
           <FieldErrors
             id={`${id}-exact`}
-            errors={[t(`slider.invalid.${edit.error}`, { min, max: props.max })]}
+            errors={[
+              t(`slider.invalid.${edit.error}`, { min, max: props.max }),
+            ]}
           />
         )}
       </div>
@@ -506,9 +556,12 @@ export const displayCatalog = createReactCatalog(trustedComponentApis, {
     const { controller, t } = useDisplay();
     const source = props.source;
     const read = source ? controller.evidenceReader(source) : undefined;
-    const location = read && source
-      ? evidencePosition(source, t)
-      : props.location === undefined ? undefined : text(props.location);
+    const location =
+      read && source
+        ? evidencePosition(source, t)
+        : props.location === undefined
+          ? undefined
+          : text(props.location);
     return (
       <RecordGroup>
         {props.title !== undefined ? (

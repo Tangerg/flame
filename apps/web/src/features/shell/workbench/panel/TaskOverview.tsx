@@ -27,7 +27,11 @@ import {
   useActiveSession,
   useChildFailureReads,
 } from "@/features/agent/public/session";
-import { hasRunOutcomeDetails, useCurrentRootMaterial, usePendingRunInputs } from "@/features/agent/public/run";
+import {
+  hasRunOutcomeDetails,
+  useCurrentRootMaterial,
+  usePendingRunInputs,
+} from "@/features/agent/public/run";
 import {
   useActiveConversationRows,
   useEarlierHistoryCursor,
@@ -93,31 +97,35 @@ export function TaskOverviewAction({ ref }: { ref: Ref<HTMLButtonElement> }) {
   const dock = useWorkspaceDock();
   const session = useActiveSession();
   const childFailureReads = useChildFailureReads();
-  const hasChildFailure = Boolean(session && unreadChildFailures(session, childFailureReads).length);
+  const hasChildFailure = Boolean(
+    session && unreadChildFailures(session, childFailureReads).length,
+  );
   const waiting = useCurrentRootMaterial().status === "waiting";
   const attention = waiting || hasChildFailure;
   const open = dock.open && dock.activeViewId === TASK_OVERVIEW_ID;
   const title = t("taskOverview.title");
   const label = attention ? `${title} · ${t("workIndex.section.pending")}` : title;
   return (
-    <Tooltip label={label} side="bottom">
+    <Tooltip>
       <Button
         ref={ref}
-        size="icon-sm"
-        styles={styles.trigger}
-        active={open}
         aria-label={label}
         aria-expanded={open}
         onClick={(event) => {
           if (open) collapseWorkspaceDock(workspace);
           else openWorkspaceViewInDock(workspace, TASK_OVERVIEW_ID, event.currentTarget);
         }}
+        variant={open ? "tertiary" : "ghost"}
+        size="sm"
+        isIconOnly
+        {...stylex.props(styles.trigger)}
       >
         <Icon name="list" size="sm" />
         {attention && (
           <StatusDot tone="waiting" className={stylex.props(styles.attention).className} />
         )}
       </Button>
+      <Tooltip.Content placement="bottom">{label}</Tooltip.Content>
     </Tooltip>
   );
 }
@@ -131,7 +139,9 @@ export function TaskOverview() {
   const inputs = usePendingRunInputs();
   const available = useRuntimeCommandsAvailable();
   const inputFailure = available ? inputs.error : null;
-  const pendingInputs = inputs.isError ? [] : inputs.data?.filter(({ sessionId }) => sessionId === session?.id) ?? [];
+  const pendingInputs = inputs.isError
+    ? []
+    : (inputs.data?.filter(({ sessionId }) => sessionId === session?.id) ?? []);
   const root = useCurrentRootMaterial();
   const rows = useActiveConversationRows();
   const before = useEarlierHistoryCursor();
@@ -174,14 +184,21 @@ export function TaskOverview() {
   return (
     <Panel label={t("taskOverview.title")} className={stylex.props(styles.summary).className}>
       {session && (pendingInputs.length > 0 || childFailures.length > 0 || inputFailure) && (
-        <PanelSection title={t(childFailures.length || inputFailure ? "workIndex.section.pending" : "taskOverview.awaiting")}>
+        <PanelSection
+          title={t(
+            childFailures.length || inputFailure
+              ? "workIndex.section.pending"
+              : "taskOverview.awaiting",
+          )}
+        >
           <RecordGroup variant="list" hidden={!pendingInputs.length && !childFailures.length}>
             {pendingInputs.map((input) => {
-              const action = input.type === "question"
-                ? input.prompt || t("question.action.open")
-                : t("workIndex.pending.approval", {
-                    action: approvalHeadline(t, input.tool.name, input.tool.category),
-                  });
+              const action =
+                input.type === "question"
+                  ? input.prompt || t("question.action.open")
+                  : t("workIndex.pending.approval", {
+                      action: approvalHeadline(t, input.tool.name, input.tool.category),
+                    });
               return (
                 <RecordButton
                   key={input.itemId}
@@ -190,7 +207,11 @@ export function TaskOverview() {
                   }
                 >
                   <RecordSummary
-                    title={<bdi>{input.childRunId ? t("workIndex.pending.subagent", { action }) : action}</bdi>}
+                    title={
+                      <bdi>
+                        {input.childRunId ? t("workIndex.pending.subagent", { action }) : action}
+                      </bdi>
+                    }
                   />
                 </RecordButton>
               );
@@ -204,9 +225,13 @@ export function TaskOverview() {
                 }}
               >
                 <RecordSummary
-                  title={<bdi>{t("taskOverview.childFailure", {
-                    task: taskLabel || t("agent.runTree.delegated.one"),
-                  })}</bdi>}
+                  title={
+                    <bdi>
+                      {t("taskOverview.childFailure", {
+                        task: taskLabel || t("agent.runTree.delegated.one"),
+                      })}
+                    </bdi>
+                  }
                 />
               </RecordButton>
             ))}
@@ -237,10 +262,20 @@ export function TaskOverview() {
             {evidence.sources.slice(0, RESULT_BATCH).map(sourceRow)}
           </RecordGroup>
           {evidence.sources.length > RESULT_BATCH && (
-            <Disclosure title={t("taskOverview.moreSources")}>
-              <RecordGroup variant="list">
-                {evidence.sources.slice(RESULT_BATCH).map(sourceRow)}
-              </RecordGroup>
+            <Disclosure>
+              <Disclosure.Heading>
+                <Disclosure.Trigger>
+                  {t("taskOverview.moreSources")}
+                  <Disclosure.Indicator />
+                </Disclosure.Trigger>
+              </Disclosure.Heading>
+              <Disclosure.Content>
+                <Disclosure.Body>
+                  <RecordGroup variant="list">
+                    {evidence.sources.slice(RESULT_BATCH).map(sourceRow)}
+                  </RecordGroup>
+                </Disclosure.Body>
+              </Disclosure.Content>
             </Disclosure>
           )}
         </PanelSection>
@@ -273,9 +308,10 @@ export function TaskOverview() {
           ))}
           {outputs.length > resultLimit && (
             <Button
-              size="sm"
               className={stylex.props(styles.leadingAction).className}
               onClick={() => setResultLimit(resultLimit + RESULT_BATCH)}
+              variant="ghost"
+              size="sm"
             >
               {t("taskOverview.moreResults")}
             </Button>
@@ -288,10 +324,11 @@ export function TaskOverview() {
                 </p>
               )}
               <Button
-                size="sm"
                 className={stylex.props(styles.leadingAction).className}
                 disabled={history.status === "loading"}
                 onClick={history.load}
+                variant="ghost"
+                size="sm"
               >
                 {t(history.status === "loading" ? "common.loading" : "chat.history.loadEarlier")}
               </Button>

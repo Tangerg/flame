@@ -8,14 +8,17 @@ import {
   useRef,
 } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { Button } from "./button";
 import { FormField } from "./form";
 import { isImeKey } from "./keyboard";
-import { ModalDialog } from "./modal-dialog";
+import { Button } from "./button";
 import { TextArea } from "./text-field";
-import { SystemMessage } from "./system-message";
+import { Alert } from "./alert";
+import { vocab } from "./vocabulary";
+import { Modal, type ModalContainerProps } from "./modal";
+
 const styles = stylex.create({
   editor: { maxHeight: "40dvh" },
+  secondaryAction: { marginInlineEnd: "auto" },
 });
 
 interface TextEditorDialogProps extends Pick<
@@ -42,7 +45,7 @@ interface TextEditorDialogProps extends Pick<
   onSave: () => void;
   font?: "sans" | "mono";
   secondaryAction?: { label: string; onClick: () => void };
-  finalFocus?: ComponentProps<typeof ModalDialog>["finalFocus"];
+  finalFocus?: ModalContainerProps["finalFocus"];
 }
 
 export function TextEditorDialog({
@@ -71,6 +74,7 @@ export function TextEditorDialog({
   spellCheck,
 }: TextEditorDialogProps) {
   const editorRef = useRef<HTMLTextAreaElement>(null);
+  const literal = font === "mono";
   const errorRef = useRef<HTMLDivElement>(null);
   const errorId = useId();
   useLayoutEffect(() => {
@@ -92,75 +96,87 @@ export function TextEditorDialog({
   };
 
   return (
-    <ModalDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      dismissible={!busy}
-      title={title}
-      description={description}
-      closeLabel={closeLabel}
-      initialFocus={editorRef}
-      finalFocus={finalFocus}
-      onSubmit={submit}
-      backdropSlot="text-editor-backdrop"
-      auxiliaryAction={
-        secondaryAction && (
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={busy}
-            onClick={secondaryAction.onClick}
-          >
-            {secondaryAction.label}
-          </Button>
-        )
-      }
-      footer={
-        <>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={busy}
-            onClick={() => onOpenChange(false)}
-          >
-            {cancelLabel}
-          </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={saveDisabled}
-            pending={busy}
-          >
-            {busy ? savingLabel : saveLabel}
-          </Button>
-        </>
-      }
-    >
-      <FormField label={label}>
-        <TextArea
-          ref={editorRef}
-          rows={4}
-          autosize
-          styles={styles.editor}
-          font={font}
-          aria-label={label ?? title}
-          aria-describedby={error ? errorId : undefined}
-          invalid={invalid}
-          autoCapitalize={autoCapitalize}
-          autoCorrect={autoCorrect}
-          spellCheck={spellCheck}
-          value={value}
-          pending={busy}
-          onKeyDown={submitShortcut}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      </FormField>
-      {error && (
-        <SystemMessage ref={errorRef} id={errorId} variant="error">
-          {error}
-        </SystemMessage>
-      )}
-      {feedbackBody}
-    </ModalDialog>
+    <Modal open={open} onOpenChange={onOpenChange}>
+      <Modal.Backdrop isDismissable={!busy} isKeyboardDismissDisabled={!!busy}>
+        <Modal.Container initialFocus={editorRef} finalFocus={finalFocus}>
+          <Modal.Dialog>
+            <form onSubmit={submit} style={{ display: "contents" }}>
+              <Modal.CloseTrigger aria-label={closeLabel} disabled={!!busy} />
+              <Modal.Header>
+                <Modal.Heading>{title}</Modal.Heading>
+                {description && (
+                  <Modal.Description>{description}</Modal.Description>
+                )}
+              </Modal.Header>
+              <Modal.Body>
+                <FormField label={label}>
+                  <TextArea
+                    ref={editorRef}
+                    rows={4}
+                    aria-label={label ?? title}
+                    aria-describedby={error ? errorId : undefined}
+                    // Code-face text is literal: spelling aids would rewrite paths and commands.
+                    autoCapitalize={
+                      autoCapitalize ?? (literal ? "none" : undefined)
+                    }
+                    autoCorrect={autoCorrect ?? (literal ? "off" : undefined)}
+                    spellCheck={spellCheck ?? (literal ? false : undefined)}
+                    value={value}
+                    onKeyDown={submitShortcut}
+                    onChange={(event) => onChange(event.target.value)}
+                    aria-invalid={invalid || undefined}
+                    readOnly={busy}
+                    aria-disabled={busy || undefined}
+                    {...stylex.props(
+                      vocab.autosize,
+                      literal && vocab.mono,
+                      styles.editor,
+                    )}
+                  />
+                </FormField>
+                {error && (
+                  <Alert ref={errorRef} id={errorId} status="danger">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <Alert.Description>{error}</Alert.Description>
+                    </Alert.Content>
+                  </Alert>
+                )}
+                {feedbackBody}
+              </Modal.Body>
+              <Modal.Footer>
+                {secondaryAction && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={secondaryAction.onClick}
+                    {...stylex.props(styles.secondaryAction)}
+                  >
+                    {secondaryAction.label}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => onOpenChange(false)}
+                >
+                  {cancelLabel}
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={saveDisabled}
+                  variant="primary"
+                  isPending={busy}
+                >
+                  {busy ? savingLabel : saveLabel}
+                </Button>
+              </Modal.Footer>
+            </form>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
   );
 }

@@ -87,7 +87,9 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
   );
   const runs = useInboxRead(context, runTopics, readRuns);
   const projects = useInboxRead(context, projectTopics, readProjects);
-  const hasRuns = Boolean(runs.value?.requests.length || runs.value?.issues.length);
+  const hasRuns = Boolean(
+    runs.value?.requests.length || runs.value?.issues.length,
+  );
 
   return (
     <Panel
@@ -100,26 +102,35 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
         )}
         {runs.error && <Metadata role="alert">{runs.error}</Metadata>}
         <RecordGroup variant="list" hidden={!hasRuns}>
-          {runs.value?.requests.map(({ sessionId, title, childRunId, interrupt }) => (
-            <InboxSessionLink
-              key={interrupt.itemId}
-              context={context}
-              sessionId={sessionId}
-              label={interrupt.type === "question"
-                ? interrupt.payload.question.fields[0]?.prompt || t("inboxWaiting")
-                : t("inboxApproval", { tool: interrupt.payload.tool.name })}
-              description={title}
-              interrupt={{ itemId: interrupt.itemId, childRunId }}
-              t={t}
-            />
-          ))}
+          {runs.value?.requests.map(
+            ({ sessionId, title, childRunId, interrupt }) => (
+              <InboxSessionLink
+                key={interrupt.itemId}
+                context={context}
+                sessionId={sessionId}
+                label={
+                  interrupt.type === "question"
+                    ? interrupt.payload.question.fields[0]?.prompt ||
+                      t("inboxWaiting")
+                    : t("inboxApproval", { tool: interrupt.payload.tool.name })
+                }
+                description={title}
+                interrupt={{ itemId: interrupt.itemId, childRunId }}
+                t={t}
+              />
+            ),
+          )}
           {runs.value?.issues.map(({ run, state, title }) => (
             <RecordButton
               key={run.id}
               disabled={!context.views}
               aria-current={selected === run.id || undefined}
               onClick={({ currentTarget }) =>
-                context.views?.open(context.component.componentId, run.id, currentTarget)
+                context.views?.open(
+                  context.component.componentId,
+                  run.id,
+                  currentTarget,
+                )
               }
             >
               <RecordSummary
@@ -136,8 +147,18 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
       <PanelSection title={t("inboxProjects")}>
         {projects.error && <Metadata role="alert">{projects.error}</Metadata>}
         {projects.value?.map((project) => (
-          <Disclosure key={project.id} title={project.name}>
-            <ProjectReview context={context} project={project.id} t={t} />
+          <Disclosure key={project.id}>
+            <Disclosure.Heading>
+              <Disclosure.Trigger>
+                {project.name}
+                <Disclosure.Indicator />
+              </Disclosure.Trigger>
+            </Disclosure.Heading>
+            <Disclosure.Content>
+              <Disclosure.Body>
+                <ProjectReview context={context} project={project.id} t={t} />
+              </Disclosure.Body>
+            </Disclosure.Content>
           </Disclosure>
         ))}
         {!projects.error && !projects.value?.length && (

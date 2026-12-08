@@ -26,7 +26,7 @@ const styles = stylex.create({
     flexDirection: "row",
     alignItems: "flex-start",
     borderWidth: 0,
-    backgroundColor: surface.surface,
+    backgroundColor: surface.surfaceSecondary,
     marginBlock: "calc(var(--prose-space) * 3)",
   },
   outputBody: {

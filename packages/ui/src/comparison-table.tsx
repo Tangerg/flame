@@ -31,7 +31,7 @@ const styles = stylex.create({
     position: "sticky",
     insetBlockStart: 0,
     backgroundColor: surface.canvas,
-    borderBlockEnd: `1px solid ${surface.divider}`,
+    borderBlockEnd: `1px solid ${surface.separator}`,
     whiteSpace: "pre-wrap",
     zIndex: 2,
   },
@@ -41,7 +41,7 @@ const styles = stylex.create({
     insetInlineStart: { default: "auto", [pinWidth]: 0 },
     borderInlineEnd: {
       default: null,
-      [pinWidth]: `1px solid ${surface.divider}`,
+      [pinWidth]: `1px solid ${surface.separator}`,
     },
     paddingInline: { default: space.s3, [pinWidth]: space.s1_5 },
   },

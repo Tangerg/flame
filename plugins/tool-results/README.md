@@ -36,8 +36,8 @@ whose recorded rows were capped says how many were retained from that count.
 
 Filters, ANSI styles, line numbers and incremental expansion are local presentation.
 ANSI foreground colours and the `error`/`warning` line fallbacks use the host's readable
-text roles (`--color-negative`, `--color-success`, `--color-warning`, `--color-accent-text`,
-`--color-text-muted`), never the solid fill tones, so coloured output reads on the frame.
+text roles (`--danger-soft-foreground`, `--success-soft-foreground`, `--warning-soft-foreground`, `--accent-soft-foreground`,
+`--muted`), never the solid fill tones, so coloured output reads on the frame.
 ANSI state flows across lines within the captured page. The same parser derives
 line-start styles before selecting a preview or virtual window; an omitted line
 cannot reset later colours. Separate captured pages retain independent state.

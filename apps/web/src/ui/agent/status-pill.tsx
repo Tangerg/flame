@@ -18,7 +18,7 @@ const styles = stylex.create({
     alignItems: "center",
     gap: space.s1_5,
     backgroundColor: {
-      default: surface.sunken,
+      default: surface.surfaceTertiary,
       "@container conversation (max-width: 640px)": "transparent",
     },
     paddingInline: { default: space.s2_5, "@container conversation (max-width: 640px)": 0 },
@@ -27,7 +27,7 @@ const styles = stylex.create({
     fontWeight: weight.medium,
     lineHeight: 1,
     whiteSpace: "nowrap",
-    color: color.fgMuted,
+    color: color.muted,
   },
 });
 

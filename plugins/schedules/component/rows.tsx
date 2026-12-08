@@ -1,17 +1,19 @@
-import { useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { failureText, type ComponentContext } from "@flame/component-sdk";
+import { Ellipsis } from "@flame/icons/react";
 import {
-  Badge,
   Button,
   Facts,
   ListRow,
   Metadata,
-  ModalDialog,
-  ActionMenu,
+  Dropdown,
+  Icon,
   Disclosure,
   RecordBody,
   RecordExcerpt,
   RecordHeading,
+  Chip,
+  AlertDialog,
 } from "@flame/ui";
 import { type Schedule } from "./types";
 import { type ScheduleState } from "./useSchedules";
@@ -36,41 +38,58 @@ export function ScheduleDeletion({
   | "deleteConfirmed"
 > & { item: Schedule; feedback: ReactNode }) {
   return (
-    <ModalDialog
+    <AlertDialog
       open
-      role="alertdialog"
-      title={t("delete.title", { name: item.title || item.id })}
-      description={t("delete.description")}
-      closeLabel={t("delete.close")}
-      size="sm"
-      initialFocus={deleteCancel}
-      finalFocus={resolveOpener}
-      dismissible={!busy}
       onOpenChange={(open) => {
         if (!open) cancelTask();
       }}
-      auxiliaryAction={feedback}
-      footer={
-        <>
-          <Button
-            ref={deleteCancel}
-            variant="ghost"
-            disabled={busy}
-            onClick={cancelTask}
-          >
-            {t("cancel")}
-          </Button>
-          <Button
-            variant="tonal"
-            tone="negative"
-            disabled={busy}
-            onClick={deleteConfirmed}
-          >
-            {t("delete.confirm")}
-          </Button>
-        </>
-      }
-    />
+    >
+      <AlertDialog.Backdrop
+        isDismissable={!busy}
+        isKeyboardDismissDisabled={!!busy}
+      >
+        <AlertDialog.Container
+          size="sm"
+          initialFocus={deleteCancel}
+          finalFocus={resolveOpener}
+        >
+          <AlertDialog.Dialog>
+            <AlertDialog.CloseTrigger
+              aria-label={t("delete.close")}
+              disabled={!!busy}
+            />
+            <AlertDialog.Header>
+              <AlertDialog.Icon status="danger" />
+              <AlertDialog.Heading>
+                {t("delete.title", { name: item.title || item.id })}
+              </AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body>
+              <AlertDialog.Description>
+                {t("delete.description")}
+              </AlertDialog.Description>
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button
+                ref={deleteCancel}
+                variant="tertiary"
+                disabled={busy}
+                onClick={cancelTask}
+              >
+                {t("cancel")}
+              </Button>
+              <Button
+                disabled={busy}
+                onClick={deleteConfirmed}
+                variant="danger"
+              >
+                {t("delete.confirm")}
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
+    </AlertDialog>
   );
 }
 
@@ -98,8 +117,14 @@ export function ScheduleRow({
   | "editSchedule"
   | "toggleEnabled"
   | "confirmDeletion"
-> & { item: Schedule; openSession: ComponentContext["openSession"]; signal: AbortSignal }) {
+> & {
+  item: Schedule;
+  openSession: ComponentContext["openSession"];
+  signal: AbortSignal;
+}) {
   const title = item.title || t("untitled");
+  const actionsLabel = t("actions.more", { name: title });
+  const actionsTrigger = useRef<HTMLButtonElement>(null);
   const nextRunAt = item.nextRunAt;
   const { provider, model, reasoningEffort } = item.modelSelection;
   return (
@@ -122,75 +147,101 @@ export function ScheduleRow({
           </>
         }
         titleActions={
-          <ActionMenu
-            label={t("actions.more", { name: title })}
-            disabled={disabled}
-            finalFocus={
-              command?.method === METHODS.runNow
-                ? feedbackElement
-                : undefined
-            }
-            items={[
-              { label: t("action.runNow"), onSelect: () => runNow(item) },
-              {
-                label: t("action.edit"),
-                onSelect: (opener) => editSchedule(item, opener),
-              },
-              {
-                label:
-                  nextRunAt === undefined ? t("action.enable") : t("action.disable"),
-                onSelect: () => toggleEnabled(item),
-              },
-              {
-                label: t("action.delete"),
-                tone: "negative",
-                onSelect: (opener) => confirmDeletion(item, opener),
-              },
-            ]}
-          />
+          <Dropdown>
+            <Button
+              ref={actionsTrigger}
+              aria-label={actionsLabel}
+              disabled={disabled}
+              variant="ghost"
+              isIconOnly
+            >
+              <Icon glyph={Ellipsis} />
+            </Button>
+            <Dropdown.Popover
+              placement="bottom end"
+              aria-label={actionsLabel}
+              finalFocus={
+                command?.method === METHODS.runNow ? feedbackElement : undefined
+              }
+            >
+              <Dropdown.Menu>
+                <Dropdown.Item onClick={() => runNow(item)}>
+                  {t("action.runNow")}
+                </Dropdown.Item>
+                <Dropdown.Item
+                  onClick={() => editSchedule(item, actionsTrigger.current!)}
+                >
+                  {t("action.edit")}
+                </Dropdown.Item>
+                <Dropdown.Item onClick={() => toggleEnabled(item)}>
+                  {nextRunAt === undefined
+                    ? t("action.enable")
+                    : t("action.disable")}
+                </Dropdown.Item>
+                <Dropdown.Item
+                  variant="danger"
+                  onClick={() => confirmDeletion(item, actionsTrigger.current!)}
+                >
+                  {t("action.delete")}
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown.Popover>
+          </Dropdown>
         }
         // Enabled is the resting state; only a paused schedule needs a word.
         status={
           nextRunAt === undefined ? (
-            <Badge>{t("status.disabled")}</Badge>
+            <Chip>{t("status.disabled")}</Chip>
           ) : undefined
         }
       />
-      <Disclosure title={t("details.title")}>
-        {item.instructions && <RecordBody>{item.instructions}</RecordBody>}
-        <Facts
-          values={[
-            [t("fact.cron"), item.cron],
-            [t("fact.timeZone"), item.timeZone],
-            [t("fact.schedule"), item.id],
-            [t("fact.revision"), String(item.revision)],
-            [t("fact.workspace"), item.cwd || t("runtimeDefault")],
-            [
-              t("field.model"),
-              provider && model ? `${provider}/${model}` : t("runtimeDefault"),
-            ],
-            [t("field.reasoning"), reasoningEffort || undefined],
-            [
-              t("fact.lastFiring"),
-              item.latestRun !== undefined
-                ? dateTime.format(new Date(item.latestRun.firedAt))
-                : t("fact.neverFired"),
-            ],
-            [t("fact.created"), dateTime.format(new Date(item.createdAt))],
-          ]}
-        />
-        {item.latestRun && openSession && (
-          <OpenScheduledConversation
-            key={item.latestRun.runId}
-            sessionId={item.latestRun.sessionId}
-            open={openSession}
-            signal={signal}
-            t={t}
-            label={t("action.openLastSession")}
-            variant="ghost"
-            size="sm"
-          />
-        )}
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("details.title")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            {item.instructions && <RecordBody>{item.instructions}</RecordBody>}
+            <Facts
+              values={[
+                [t("fact.cron"), item.cron],
+                [t("fact.timeZone"), item.timeZone],
+                [t("fact.schedule"), item.id],
+                [t("fact.revision"), String(item.revision)],
+                [t("fact.workspace"), item.cwd || t("runtimeDefault")],
+                [
+                  t("field.model"),
+                  provider && model
+                    ? `${provider}/${model}`
+                    : t("runtimeDefault"),
+                ],
+                [t("field.reasoning"), reasoningEffort || undefined],
+                [
+                  t("fact.lastFiring"),
+                  item.latestRun !== undefined
+                    ? dateTime.format(new Date(item.latestRun.firedAt))
+                    : t("fact.neverFired"),
+                ],
+                [t("fact.created"), dateTime.format(new Date(item.createdAt))],
+              ]}
+            />
+            {item.latestRun && openSession && (
+              <OpenScheduledConversation
+                key={item.latestRun.runId}
+                sessionId={item.latestRun.sessionId}
+                open={openSession}
+                signal={signal}
+                t={t}
+                label={t("action.openLastSession")}
+                variant="ghost"
+                size="sm"
+              />
+            )}
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
     </ListRow>
   );
@@ -244,11 +295,13 @@ export function ScheduleFeedback({
       {pending && (
         <>
           <p role="alert">{t("command.uncertain")}</p>
-          <Metadata>{t("command.original", { key: pending.idempotencyKey })}</Metadata>
+          <Metadata>
+            {t("command.original", { key: pending.idempotencyKey })}
+          </Metadata>
           <Button
-            variant="soft"
             disabled={command !== undefined}
             onClick={() => reconcile(pending.idempotencyKey)}
+            variant="tertiary"
           >
             {t("command.reconcile")}
           </Button>
@@ -264,7 +317,7 @@ function OpenScheduledConversation({
   signal,
   t,
   label = t("notice.openSession"),
-  variant = "soft",
+  variant = "tertiary",
   size,
 }: {
   sessionId: string;
@@ -272,7 +325,7 @@ function OpenScheduledConversation({
   signal: AbortSignal;
   t: ScheduleState["t"];
   label?: string;
-  variant?: "soft" | "ghost";
+  variant?: "tertiary" | "ghost";
   size?: "sm";
 }) {
   const [pending, startOpening] = useTransition();
@@ -280,9 +333,6 @@ function OpenScheduledConversation({
   return (
     <>
       <Button
-        variant={variant}
-        size={size}
-        pending={pending}
         onClick={() => {
           setProblem(undefined);
           startOpening(async () => {
@@ -294,6 +344,9 @@ function OpenScheduledConversation({
             }
           });
         }}
+        variant={variant}
+        size={size}
+        isPending={pending}
       >
         {label}
       </Button>

@@ -6,8 +6,9 @@ import {
   SearchField,
   FilterBar,
   Hang,
-  Segmented,
   Toolbar,
+  ToggleButtonGroup,
+  ToggleButton,
 } from "@flame/ui";
 import { type SkillSnapshot, type Target } from "./types";
 import { SECTION_VALUES, type SkillsState } from "./useSkills";
@@ -52,41 +53,51 @@ export function SkillCatalogControls({
     <>
       <Toolbar label={t("nav.label")}>
         <Hang>
-          <Segmented
-            ariaLabel={t("nav.catalog")}
-            value={target}
-            options={SECTION_VALUES.map((value) => ({
-              value,
-              label: t(`tab.${value}`),
-            }))}
+          <ToggleButtonGroup
             disabled={busy}
-            onChange={(value) => onNavigate(value as Target)}
-          />
+            aria-label={t("nav.catalog")}
+            disallowEmptySelection
+            value={[target]}
+            onValueChange={([value]) =>
+              value !== undefined && onNavigate(value as Target)
+            }
+          >
+            {SECTION_VALUES.map((value) => (
+              <ToggleButton key={value} value={value}>
+                {t(`tab.${value}`)}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
         </Hang>
       </Toolbar>
       <FilterBar
         label={t("controls.label")}
         search={
           <SearchField
-            ref={searchField}
-            size="lg"
-            id="search"
-            aria-label={t("search.label")}
-            placeholder={t("search.placeholder")}
             value={search}
-            disabled={unavailable}
-            onChange={(event) => onSearch(event.target.value)}
             onClear={() => onSearch("")}
-            clearLabel={t("search.clear")}
-          />
+            disabled={unavailable}
+          >
+            <SearchField.Group>
+              <SearchField.SearchIcon />
+              <SearchField.Input
+                ref={searchField}
+                id="search"
+                aria-label={t("search.label")}
+                placeholder={t("search.placeholder")}
+                onChange={(event) => onSearch(event.target.value)}
+              />
+              <SearchField.ClearButton aria-label={t("search.clear")} />
+            </SearchField.Group>
+          </SearchField>
         }
         actions={
           <Button
-            variant="wash"
-            size="md"
             disabled={busy}
-            pending={loading}
             onClick={onRefresh}
+            variant="ghost"
+            size="md"
+            isPending={loading}
           >
             {t("refresh")}
           </Button>

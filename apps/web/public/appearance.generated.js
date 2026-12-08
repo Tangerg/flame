@@ -29,7 +29,7 @@
   documentRoot.dataset.layout = ["islands", "classic"].includes(state?.layout)
     ? state.layout
     : "islands";
-  documentRoot.classList.add("theme-" + scheme);
+  documentRoot.dataset.theme = scheme;
   documentRoot.style.backgroundColor =
     paint?.background ?? (scheme === "light" ? "#f5f5f5" : "#0f0f0f");
 })();

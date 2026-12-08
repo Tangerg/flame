@@ -17,7 +17,7 @@ const ps = stylex.create({
     gap: space.s3,
     width: "100%",
   },
-  title: { minWidth: 0, color: color.fg, textWrap: "balance" },
+  title: { minWidth: 0, color: color.foreground, textWrap: "balance" },
 });
 
 export function ProviderSetupPrompt() {

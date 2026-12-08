@@ -16,7 +16,7 @@ export const runId = (row: TrajectoryEntry) =>
 export function needsAttention(row: TrajectoryEntry): boolean {
   if (row.type !== "item") {
     const tone = statusTone(row);
-    return tone === "warning" || tone === "negative";
+    return tone === "warning" || tone === "danger";
   }
   return (
     row.item.status === "incomplete" ||
@@ -38,25 +38,25 @@ type ToolCallFailure = NonNullable<
 const RUN_TONE = {
   running: "accent",
   waiting: "warning",
-  failed: "negative",
-  timedOut: "negative",
-  lost: "negative",
-  completed: "neutral",
-  canceled: "neutral",
-  finished: "neutral",
+  failed: "danger",
+  timedOut: "danger",
+  lost: "danger",
+  completed: "default",
+  canceled: "default",
+  finished: "default",
 } as const satisfies Record<
   NonNullable<RunRow["outcome"]>["type"] | RunRow["status"],
   Tone
 >;
 const OBSERVATION_TONE = {
   started: "accent",
-  completed: "neutral",
-  failed: "negative",
+  completed: "default",
+  failed: "danger",
   unknown: "warning",
 } as const satisfies Record<ObservationState, Tone>;
 const ITEM_TONE = {
   running: "accent",
-  completed: "neutral",
+  completed: "default",
   incomplete: "warning",
 } as const satisfies Record<ItemStatus, Tone>;
 const CANCELED_TOOL_ENDS = new Set<ToolCallFailure>([
@@ -84,8 +84,8 @@ export function statusTone(row: TrajectoryEntry): Tone {
       item.approvalDecision === "deny" ||
       (item.error !== undefined && DELIBERATE_TOOL_ENDS.has(item.error.type))
     )
-      return "neutral";
-    if (item.error) return "negative";
+      return "default";
+    if (item.error) return "danger";
   }
   return ITEM_TONE[item.status];
 }
@@ -106,9 +106,15 @@ function searchable(row: TrajectoryEntry): string {
   if (recorded.type !== "item") return stringifyJSON(recorded);
   const item = recorded.item;
   if (item.type === "userMessage")
-    return stringifyJSON({ ...recorded, item: { ...item, input: searchableContent(item.input) } });
+    return stringifyJSON({
+      ...recorded,
+      item: { ...item, input: searchableContent(item.input) },
+    });
   if (item.type === "agentMessage" && item.content)
-    return stringifyJSON({ ...recorded, item: { ...item, content: searchableContent(item.content) } });
+    return stringifyJSON({
+      ...recorded,
+      item: { ...item, content: searchableContent(item.content) },
+    });
   return stringifyJSON(recorded);
 }
 

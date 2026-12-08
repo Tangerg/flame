@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useCopy, SystemMessage } from "@flame/ui";
+import { useCopy, Alert, Icon, Button } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { useComposer } from "@/features/composer/public/composer";
 import { type ComposerAccess } from "@/features/composer/public/composer";
@@ -31,26 +31,31 @@ export function ComposerPersistenceNotice() {
             : "composer.persistence.saveFailed";
 
   return (
-    <SystemMessage
-      variant={
-        persistence.status === "loading" || persistence.status === "pending" ? "info" : "error"
+    <Alert
+      status={
+        persistence.status === "loading" || persistence.status === "pending" ? "default" : "danger"
       }
     >
-      {t(message)}
-      <div {...stylex.props(styles.actions)}>
-        {(persistence.status === "failed" ||
-          (persistence.status === "pending" && persistence.retrying)) && (
-          <PersistenceRetry
-            composer={composer}
-            pending={persistence.status === "pending"}
-            label={t("common.retry")}
-          />
-        )}
-        <TextButton tone="accent" onClick={() => void copyDrafts()}>
-          {t("composer.persistence.copy")}
-        </TextButton>
-      </div>
-    </SystemMessage>
+      <Alert.Indicator />
+      <Alert.Content>
+        <Alert.Description>
+          {t(message)}
+          <div {...stylex.props(styles.actions)}>
+            {(persistence.status === "failed" ||
+              (persistence.status === "pending" && persistence.retrying)) && (
+              <PersistenceRetry
+                composer={composer}
+                pending={persistence.status === "pending"}
+                label={t("common.retry")}
+              />
+            )}
+            <TextButton tone="accent" onClick={() => void copyDrafts()}>
+              {t("composer.persistence.copy")}
+            </TextButton>
+          </div>
+        </Alert.Description>
+      </Alert.Content>
+    </Alert>
   );
 }
 
@@ -66,7 +71,7 @@ function PersistenceRetry({
   return (
     <TextButton
       tone="accent"
-      pending={pending}
+      isPending={pending}
       onClick={() => {
         const restore = composer.captureFocus();
         composer.retryPersistence();

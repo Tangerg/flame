@@ -1,16 +1,14 @@
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useComposer } from "@/features/composer/public/composer";
 import { useAgent } from "@/features/agent/public/agent";
-import { iconGlyph } from "@/ui/icons/index";
 import { use, useId, useRef } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { DropdownMenu } from "@/ui/index";
 import { HiddenFileInput } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { Kbd } from "@/ui/index";
-import { IconButton, vocab } from "@flame/ui";
+import { vocab, Button, Tooltip, Dropdown } from "@flame/ui";
 import { type IconName } from "@/ui/icons/index";
-import { space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
+import { color, space, surface, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { toolbarStyles } from "@/features/composer/toolbarStyles";
 import { AgentComposerChip } from "@/ui/agent/index";
 import { imageFiles } from "@/features/composer/adapters/imageFiles";
@@ -33,7 +31,11 @@ import { focusComposer } from "@/features/composer/public/focus";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
 import { ReasoningEffortPill } from "@/features/composer/ui/ReasoningEffortPill";
 import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
-import { runtimeName, useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
+import {
+  runtimeName,
+  useRuntime,
+  useRuntimeGeneration,
+} from "@/features/connection/public/runtime";
 
 const addMenu = stylex.create({
   line: {
@@ -53,6 +55,11 @@ const addMenu = stylex.create({
 });
 
 const styles = stylex.create({
+  fullAccess: {
+    "--button-fg": color.warningSoftForeground,
+    "--button-bg-hover": surface.warningSoft,
+    "--button-bg-pressed": surface.warningSoft,
+  },
   inputOptions: {
     display: "flex",
     minWidth: 0,
@@ -129,92 +136,87 @@ function AddToMessageMenu() {
           if (files.length > 0) addImageFiles(files);
         }}
       />
-      <DropdownMenu.Root
+      <Dropdown
         onOpenChange={(open) => {
           if (open) finishInsertion.current = null;
         }}
       >
-        <DropdownMenu.Trigger
-          render={
-            <IconButton
-              icon={iconGlyph("plus")}
-              iconSize={16}
-              aria-label={t("composer.add")}
-              tooltipSide="inline-start"
-              styles={composerStyles.cornerAction}
-            />
-          }
-        />
-        <DropdownMenu.Content
-          side="bottom"
-          align="start"
-          sideOffset={8}
+        <Button
+          aria-label={t("composer.add")}
+          variant="ghost"
+          isIconOnly
+          {...stylex.props(composerStyles.cornerAction)}
+          size="md"
+        >
+          <Icon name="plus" />
+        </Button>
+        <Dropdown.Popover
+          placement="bottom start"
           finalFocus={() => {
             const finish = finishInsertion.current;
             finishInsertion.current = null;
             return finish?.(value) ?? true;
           }}
         >
-          <DropdownMenu.Item
-            layout="glyph"
-            disabled={!canAttach}
-            aria-describedby={canAttach ? undefined : imageNoteId}
-            onClick={() => inputRef.current?.click()}
-          >
-            <Icon name="image" size="md" />
-            <span {...stylex.props(vocab.truncate)}>{t("composer.attachImage")}</span>
-          </DropdownMenu.Item>
-          <DropdownMenu.Item
-            layout="glyph"
-            onClick={() => {
-              const insert = composerAccess.captureFileReferenceInsertion();
-              finishInsertion.current = insert && (() => !insert());
-            }}
-          >
-            <Icon name="file-text" size="md" />
-            <span {...stylex.props(addMenu.line)}>
-              <span {...stylex.props(vocab.truncate)}>{t("composer.add.file")}</span>
-              <Kbd variant="inline" aria-hidden="true">
-                @
-              </Kbd>
-            </span>
-          </DropdownMenu.Item>
-          <DropdownMenu.Item
-            layout="glyph"
-            disabled={!canStartCommand}
-            aria-describedby={canStartCommand ? undefined : commandNoteId}
-            onClick={() => {
-              const inserted = startComposerSlashCommand(composerAccess);
-              finishInsertion.current = (currentValue) => {
-                if (currentValue === inserted) focusComposer(composerAccess);
-                return false;
-              };
-            }}
-          >
-            <Icon name="command" size="md" />
-            <span {...stylex.props(addMenu.line)}>
-              <span {...stylex.props(vocab.truncate)}>{t("composer.add.command")}</span>
-              <Kbd variant="inline" aria-hidden="true">
-                /
-              </Kbd>
-            </span>
-          </DropdownMenu.Item>
-          {(!canAttach || !canStartCommand) && (
-            <div {...stylex.props(addMenu.notes, typeStep.uiSm)}>
-              {!canAttach && (
-                <div id={imageNoteId} {...stylex.props(toolbarStyles.optionDetail)}>
-                  {t("composer.attachImage.unsupported")}
-                </div>
-              )}
-              {!canStartCommand && (
-                <div id={commandNoteId} {...stylex.props(toolbarStyles.optionDetail)}>
-                  {t("composer.add.command.startsMessage")}
-                </div>
-              )}
-            </div>
-          )}
-        </DropdownMenu.Content>
-      </DropdownMenu.Root>
+          <Dropdown.Menu>
+            <Dropdown.Item
+              disabled={!canAttach}
+              aria-describedby={canAttach ? undefined : imageNoteId}
+              onClick={() => inputRef.current?.click()}
+            >
+              <Icon name="image" size="md" />
+              <span {...stylex.props(vocab.truncate)}>{t("composer.attachImage")}</span>
+            </Dropdown.Item>
+            <Dropdown.Item
+              onClick={() => {
+                const insert = composerAccess.captureFileReferenceInsertion();
+                finishInsertion.current = insert && (() => !insert());
+              }}
+            >
+              <Icon name="file-text" size="md" />
+              <span {...stylex.props(addMenu.line)}>
+                <span {...stylex.props(vocab.truncate)}>{t("composer.add.file")}</span>
+                <Kbd variant="inline" aria-hidden="true">
+                  @
+                </Kbd>
+              </span>
+            </Dropdown.Item>
+            <Dropdown.Item
+              disabled={!canStartCommand}
+              aria-describedby={canStartCommand ? undefined : commandNoteId}
+              onClick={() => {
+                const inserted = startComposerSlashCommand(composerAccess);
+                finishInsertion.current = (currentValue) => {
+                  if (currentValue === inserted) focusComposer(composerAccess);
+                  return false;
+                };
+              }}
+            >
+              <Icon name="command" size="md" />
+              <span {...stylex.props(addMenu.line)}>
+                <span {...stylex.props(vocab.truncate)}>{t("composer.add.command")}</span>
+                <Kbd variant="inline" aria-hidden="true">
+                  /
+                </Kbd>
+              </span>
+            </Dropdown.Item>
+            {(!canAttach || !canStartCommand) && (
+              <div {...stylex.props(addMenu.notes, typeStep.uiSm)}>
+                {!canAttach && (
+                  <div id={imageNoteId} {...stylex.props(toolbarStyles.optionDetail)}>
+                    {t("composer.attachImage.unsupported")}
+                  </div>
+                )}
+                {!canStartCommand && (
+                  <div id={commandNoteId} {...stylex.props(toolbarStyles.optionDetail)}>
+                    {t("composer.add.command.startsMessage")}
+                  </div>
+                )}
+              </div>
+            )}
+          </Dropdown.Menu>
+        </Dropdown.Popover>
+      </Dropdown>
     </>
   );
 }
@@ -239,10 +241,14 @@ function ApprovalModePill() {
   const sessionModeId = useId();
   const sessionId = useActiveSessionId();
   const { data: approval, isError } = useApprovalMode(generation ?? undefined);
-  const sessionApproval = useSessionApprovalMode(generation && sessionId ? { generation, sessionId } : undefined);
+  const sessionApproval = useSessionApprovalMode(
+    generation && sessionId ? { generation, sessionId } : undefined,
+  );
   if (!generation || isError || approval === undefined) return null;
   const { mode, modes } = approval;
-  const scope = t("approvals.mode.scope", { runtime: runtimeName(runtime, generation) ?? generation.endpoint });
+  const scope = t("approvals.mode.scope", {
+    runtime: runtimeName(runtime, generation) ?? generation.endpoint,
+  });
   const sessionMode = sessionApproval.isSuccess ? sessionApproval.data.mode : undefined;
   const sessionModeLabel =
     sessionMode === undefined
@@ -267,84 +273,76 @@ function ApprovalModePill() {
     }
   };
   return (
-    <DropdownMenu.Root onOpenChange={popup.onOpenChange}>
-      <DropdownMenu.Trigger
-        render={
-          <AgentComposerChip
-            ref={popup.triggerRef}
-            type="button"
-            actionLabel={t("composer.changeApprovalDefault")}
-            variant={full ? "wash" : "ghost"}
-            tone={full ? "warning" : undefined}
-            leading={<Icon name={MODE_ICON[mode]} size="composer" full />}
-            label={t("composer.approvalDefault", { mode: t(APPROVAL_MODE_LABEL_KEY[mode]) })}
-            shrink="gives"
-          />
-        }
+    <Dropdown onOpenChange={popup.onOpenChange}>
+      <AgentComposerChip
+        ref={popup.triggerRef}
+        type="button"
+        actionLabel={t("composer.changeApprovalDefault")}
+        className={full ? stylex.props(styles.fullAccess).className : undefined}
+        leading={<Icon name={MODE_ICON[mode]} size="composer" full />}
+        label={t("composer.approvalDefault", { mode: t(APPROVAL_MODE_LABEL_KEY[mode]) })}
+        shrink="gives"
       />
-      <DropdownMenu.Content
+      <Dropdown.Popover
+        placement="bottom start"
         ref={popup.popupRef}
         finalFocus={popup.finalFocus}
-        side="bottom"
-        align="start"
-        sideOffset={8}
         aria-labelledby={titleId}
         aria-describedby={sessionId ? `${scopeId} ${sessionModeId}` : scopeId}
       >
-        <div {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
-          <span id={titleId}>{t("approvals.mode")}</span>
-          <span id={scopeId} {...stylex.props(toolbarStyles.optionDetail, styles.scope)}>
-            {scope}
-          </span>
-          {sessionId && (
-            <span id={sessionModeId} role="status" {...stylex.props(styles.sessionMode)}>
-              {t("approvals.mode.currentSession", { mode: sessionModeLabel })}
+        <Dropdown.Menu>
+          <div {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
+            <span id={titleId}>{t("approvals.mode")}</span>
+            <span id={scopeId} {...stylex.props(toolbarStyles.optionDetail, styles.scope)}>
+              {scope}
             </span>
-          )}
-        </div>
-        <DropdownMenu.RadioGroup
-          value={mode}
-          onValueChange={(next) => {
-            const policy = modes.find((policy) => policy.mode === next);
-            if (policy) void onSelect(policy.mode);
-          }}
-        >
-          {modes.map((policy) => {
-            const label = t(APPROVAL_MODE_LABEL_KEY[policy.mode]);
-            return (
-              <DropdownMenu.RadioItem
-                key={policy.mode}
-                value={policy.mode}
-                label={label}
-                layout="pick"
-                styles={toolbarStyles.describedRow}
-              >
-                <span {...stylex.props(toolbarStyles.optionGlyphBox)}>
-                  <Icon
-                    name={MODE_ICON[policy.mode]}
-                    size="md"
-                    className={stylex.props(toolbarStyles.optionGlyph).className}
-                  />
-                </span>
-                <span {...stylex.props(vocab.min)}>
-                  <span {...stylex.props(toolbarStyles.optionTitle, typeStep.uiMd)}>
-                    {label}
-                  </span>
-                  <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
-                    {describeApprovalMode(policy, t, locale)}
-                  </span>
-                </span>
-                <DropdownMenu.RadioItemIndicator>
+            {sessionId && (
+              <span id={sessionModeId} role="status" {...stylex.props(styles.sessionMode)}>
+                {t("approvals.mode.currentSession", { mode: sessionModeLabel })}
+              </span>
+            )}
+          </div>
+          <Dropdown.Section
+            selectionMode="single"
+            selectedKeys={[mode]}
+            onSelectionChange={([next]) => {
+              const policy = modes.find((policy) => policy.mode === next);
+              if (policy) void onSelect(policy.mode);
+            }}
+          >
+            {modes.map((policy) => {
+              const label = t(APPROVAL_MODE_LABEL_KEY[policy.mode]);
+              return (
+                <Dropdown.Item id={policy.mode} textValue={label} key={policy.mode}>
                   <span {...stylex.props(toolbarStyles.optionGlyphBox)}>
-                    <Icon name="check" size="xs" className={stylex.props(vocab.accent).className} />
+                    <Icon
+                      name={MODE_ICON[policy.mode]}
+                      size="md"
+                      className={stylex.props(toolbarStyles.optionGlyph).className}
+                    />
                   </span>
-                </DropdownMenu.RadioItemIndicator>
-              </DropdownMenu.RadioItem>
-            );
-          })}
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
+                  <span {...stylex.props(vocab.min)}>
+                    <span {...stylex.props(toolbarStyles.optionTitle, typeStep.uiMd)}>{label}</span>
+                    <span {...stylex.props(toolbarStyles.optionDetail, typeStep.uiSm)}>
+                      {describeApprovalMode(policy, t, locale)}
+                    </span>
+                  </span>
+                  <Dropdown.ItemIndicator>
+                    <span {...stylex.props(toolbarStyles.optionGlyphBox)}>
+                      <Icon
+                        name="check"
+                        size="xs"
+                        className={stylex.props(vocab.accent).className}
+                      />
+                    </span>
+                  </Dropdown.ItemIndicator>
+                </Dropdown.Item>
+              );
+            })}
+          </Dropdown.Section>
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
   );
 }
 

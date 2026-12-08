@@ -63,7 +63,7 @@ export function MemoryFeedback({
           <MemoryAction
             canRestoreFocus={canRestoreFocus}
             result={result}
-            pending={pending}
+            isPending={pending}
             onClick={reconcile}
           >
             {t("feedback.check")}

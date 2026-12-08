@@ -16,6 +16,7 @@ import {
   RecordGroup,
   Select,
   Toolbar,
+  ListBox,
 } from "@flame/ui";
 import {
   bindOperations,
@@ -95,12 +96,21 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
       : undefined;
   const [analyzing, setAnalyzing] = useState(false);
   const [message, setMessage] = useState<string>();
-  const [recoveryError, setRecoveryError] = useState<{ key: string; text: string }>();
-  useSyncExternalStore(operations.subscribeCommands, operations.commandsVersion);
-  const readCommands = () => context.signal.aborted ? [] : operations.commands(updateMethod);
+  const [recoveryError, setRecoveryError] = useState<{
+    key: string;
+    text: string;
+  }>();
+  useSyncExternalStore(
+    operations.subscribeCommands,
+    operations.commandsVersion,
+  );
+  const readCommands = () =>
+    context.signal.aborted ? [] : operations.commands(updateMethod);
   const commands = readCommands();
   const locked = analyzing || commands.length > 0;
-  const recoverable = commands.filter((command) => command.state === "recoverable");
+  const recoverable = commands.filter(
+    (command) => command.state === "recoverable",
+  );
   const [status, setStatus] = useState<Status>("resolved");
   const lifetime = useRef<AbortController>(undefined);
   const reading = useRef<AbortController>(undefined);
@@ -215,7 +225,12 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
     } catch (error) {
       if (owner.aborted) return;
       const text = failureMessage(error);
-      if (readCommands().some((command) => command.idempotencyKey === key && command.state === "recoverable"))
+      if (
+        readCommands().some(
+          (command) =>
+            command.idempotencyKey === key && command.state === "recoverable",
+        )
+      )
         setRecoveryError({ key, text });
       else setMessage(`The change failed: ${text}`);
     }
@@ -244,7 +259,9 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
   function recover(key: string) {
     const owner = lifetime.current;
     if (!owner || owner.signal.aborted || analyzing) return;
-    const original = readCommands().find((command) => command.idempotencyKey === key);
+    const original = readCommands().find(
+      (command) => command.idempotencyKey === key,
+    );
     if (original?.state !== "recoverable") return;
     const signal = AbortSignal.any([owner.signal, context.signal]);
     void observe(key, () => original.recover(signal), signal);
@@ -285,6 +302,7 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
             if (owner)
               void reload(AbortSignal.any([owner.signal, context.signal]));
           }}
+          variant="ghost"
         >
           Refresh
         </Button>
@@ -292,6 +310,7 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
           <Button
             disabled={loading || locked}
             onClick={() => void analyze()}
+            variant="ghost"
           >
             Analyze
           </Button>
@@ -313,6 +332,7 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
           <Button
             disabled={analyzing}
             onClick={() => recover(command.idempotencyKey)}
+            variant="ghost"
           >
             Check original outcome
           </Button>
@@ -333,7 +353,6 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
             </Metadata>
             <Toolbar label={`Change ${review.title}`}>
               <Select
-                label="New status"
                 value={status}
                 onValueChange={(value) => {
                   const selected = reviewStatuses.find(
@@ -341,16 +360,32 @@ function ReviewsBoard({ context }: { context: BoundContext }) {
                   );
                   if (selected !== undefined) setStatus(selected);
                 }}
-                options={statusOptions}
                 disabled={locked}
-              />
+                items={statusOptions}
+              >
+                <Select.Trigger aria-label="New status">
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
               <Button
-                disabled={
-                  locked ||
-                  loading ||
-                  review.status === status
-                }
+                disabled={locked || loading || review.status === status}
                 onClick={() => change(review)}
+                variant="ghost"
               >
                 Save status
               </Button>

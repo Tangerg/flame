@@ -1,5 +1,5 @@
-import { Alert } from "@flame/icons/react";
-import { handoffFocus, SystemMessage } from "@flame/ui";
+import { Alert as AlertGlyph } from "@flame/icons/react";
+import { handoffFocus, Alert, Icon, Button } from "@flame/ui";
 import { Trans, useT } from "@/lib/i18n/index";
 import { type ErrorInfo, type ReactNode } from "react";
 import { Component, useRef } from "react";
@@ -65,22 +65,26 @@ function PluginFailure({
     onRetry();
   };
   return (
-    <SystemMessage
-      ref={root}
-      variant="error"
-      shape="form"
-      icon={Alert}
-      action={{ label: t("common.retry"), onClick: retry }}
-    >
-      <div className="plugin-boundary-error">
-        <Trans
-          i18nKey="plugins.renderFailed"
-          values={{ plugin: label }}
-          components={{ strong: <strong /> }}
-        />
-        <code>{error.message}</code>
-        <FailureDetails diagnostics={failureDiagnostics(`plugin ${plugin}`, error)} />
-      </div>
-    </SystemMessage>
+    <Alert ref={root} status="danger">
+      <Alert.Indicator>
+        <Icon glyph={AlertGlyph} size="md" />
+      </Alert.Indicator>
+      <Alert.Content>
+        <Alert.Description>
+          <div className="plugin-boundary-error">
+            <Trans
+              i18nKey="plugins.renderFailed"
+              values={{ plugin: label }}
+              components={{ strong: <strong /> }}
+            />
+            <code>{error.message}</code>
+            <FailureDetails diagnostics={failureDiagnostics(`plugin ${plugin}`, error)} />
+          </div>
+        </Alert.Description>
+      </Alert.Content>
+      <Button size="sm" variant="tertiary" onClick={retry}>
+        {t("common.retry")}
+      </Button>
+    </Alert>
   );
 }

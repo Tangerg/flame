@@ -61,11 +61,10 @@ export function MemoryDeleteConfirmation({
           {t("cancel")}
         </Button>
         <Button
-          variant={check ? "primary" : "tonal"}
-          tone={check ? undefined : "negative"}
-          pending={pending}
           disabled={check ? pending : locked}
           onClick={check ?? confirm}
+          variant={check ? "primary" : "secondary"}
+          isPending={pending}
         >
           {check ? t("feedback.check") : t("delete.confirm")}
         </Button>

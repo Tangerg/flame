@@ -16,9 +16,8 @@ import {
   useWorkspaceFolders,
   type WorkspaceFolderSummary,
 } from "@/features/workspace/public/queries";
-import { DropdownMenu } from "@/ui/index";
 import { Icon } from "@/ui/index";
-import { Button, vocab } from "@flame/ui";
+import { Button, vocab, Dropdown } from "@flame/ui";
 import { space, type } from "@flame/ui/tokens.stylex";
 import { ComposerEnvironment } from "./SessionEnvironment";
 interface FolderMenuContentProps {
@@ -70,53 +69,49 @@ function FolderMenuContent({
     ?.slice()
     .sort((left, right) => Number(Boolean(left.cwdMissing)) - Number(Boolean(right.cwdMissing)));
   return (
-    <DropdownMenu.Content
-      side="top"
-      align="start"
-      sideOffset={8}
-      className={stylex.props(pl.menu).className}
-    >
-      {loading && !folders ? (
-        <DropdownMenu.Item disabled layout="glyph">
-          <Icon name="folder" size="sm" className={stylex.props(vocab.faint).className} />
-          <span>{t("common.loading")}</span>
-        </DropdownMenu.Item>
-      ) : (
-        orderedFolders?.map((folder) => (
-          <DropdownMenu.Item
-            key={folder.id}
-            disabled={folder.cwdMissing || !enabled}
-            aria-current={folder.id === activeCwd ? "true" : undefined}
-            onClick={() => {
-              if (folder.id !== activeCwd) onSelect(folder.id);
-            }}
-            title={folder.id}
-            layout="pick"
-          >
-            <Icon name="folder" size="sm" className={stylex.props(vocab.muted).className} />
-            <span {...stylex.props(pl.choice)}>
-              <span dir="auto" {...stylex.props(vocab.truncate)}>
-                {folder.name}
-              </span>
-              {folder.cwdMissing && (
-                <span {...stylex.props(pl.unavailable, vocab.truncate, type.uiXs)}>
-                  {t("folder.row.missing")}
+    <Dropdown.Popover placement="top start" className={stylex.props(pl.menu).className}>
+      <Dropdown.Menu>
+        {loading && !folders ? (
+          <Dropdown.Item disabled>
+            <Icon name="folder" size="sm" className={stylex.props(vocab.faint).className} />
+            <span>{t("common.loading")}</span>
+          </Dropdown.Item>
+        ) : (
+          orderedFolders?.map((folder) => (
+            <Dropdown.Item
+              key={folder.id}
+              disabled={folder.cwdMissing || !enabled}
+              aria-current={folder.id === activeCwd ? "true" : undefined}
+              onClick={() => {
+                if (folder.id !== activeCwd) onSelect(folder.id);
+              }}
+              title={folder.id}
+            >
+              <Icon name="folder" size="sm" className={stylex.props(vocab.muted).className} />
+              <span {...stylex.props(pl.choice)}>
+                <span dir="auto" {...stylex.props(vocab.truncate)}>
+                  {folder.name}
                 </span>
+                {folder.cwdMissing && (
+                  <span {...stylex.props(pl.unavailable, vocab.truncate, type.uiXs)}>
+                    {t("folder.row.missing")}
+                  </span>
+                )}
+              </span>
+              {folder.id === activeCwd ? (
+                <Icon name="check" size="xs" className={stylex.props(vocab.accent).className} />
+              ) : (
+                <span aria-hidden />
               )}
-            </span>
-            {folder.id === activeCwd ? (
-              <Icon name="check" size="xs" className={stylex.props(vocab.accent).className} />
-            ) : (
-              <span aria-hidden />
-            )}
-          </DropdownMenu.Item>
-        ))
-      )}
-      <DropdownMenu.Item disabled={!enabled} onClick={onAdd} layout="glyph">
-        <Icon name="plus" size="sm" className={stylex.props(vocab.muted).className} />
-        <span>{t("composer.folder.add")}</span>
-      </DropdownMenu.Item>
-    </DropdownMenu.Content>
+            </Dropdown.Item>
+          ))
+        )}
+        <Dropdown.Item disabled={!enabled} onClick={onAdd}>
+          <Icon name="plus" size="sm" className={stylex.props(vocab.muted).className} />
+          <span>{t("composer.folder.add")}</span>
+        </Dropdown.Item>
+      </Dropdown.Menu>
+    </Dropdown.Popover>
   );
 }
 
@@ -183,15 +178,14 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
   const trigger = (
     <Button
       type="button"
-      size="sm"
-      variant="soft"
-      press="none"
       disabled={!canChange}
-      pending={busy}
       aria-label={activeCwd ? t("composer.folder.change", { folder: activeCwd }) : undefined}
       aria-haspopup={opensDirectory ? "dialog" : undefined}
       onClick={opensDirectory ? chooseFolder : undefined}
       className={stylex.props(pl.trigger, vocab.min).className}
+      variant="tertiary"
+      size="sm"
+      isPending={busy}
     >
       <Icon name="folder" size="sm" className={stylex.props(vocab.hold).className} />
       {activeCwd ? (
@@ -214,8 +208,8 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
   if (opensDirectory) return trigger;
 
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger disabled={!canChange} render={trigger} />
+    <Dropdown>
+      <Dropdown.Trigger disabled={!canChange} render={trigger} />
       <FolderMenuContent
         folders={folders.data}
         activeCwd={activeCwd}
@@ -224,7 +218,7 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
         onSelect={(cwd) => void selectFolder(cwd)}
         onAdd={chooseFolder}
       />
-    </DropdownMenu.Root>
+    </Dropdown>
   );
 }
 
@@ -244,15 +238,14 @@ function ComposerProjectPicker({ session }: { session: AgentSessionSummary }) {
       <Button
         ref={trigger}
         type="button"
-        size="sm"
-        variant="soft"
-        press="none"
         aria-label={t("composer.project.change", { project: name })}
         aria-haspopup="dialog"
         disabled={!canChange}
         title={t("projects.move.title")}
         className={stylex.props(pl.trigger, pl.project, vocab.min).className}
         onClick={() => setMoving(true)}
+        variant="tertiary"
+        size="sm"
       >
         <Icon name="blocks" size="sm" className={stylex.props(vocab.hold).className} />
         <span dir="auto" {...stylex.props(vocab.truncate)}>

@@ -39,13 +39,17 @@ export function ActivityExample({ variant, locale, observe }: LabExampleProps) {
       {scenario.progress && (
         <div {...stylex.props(styles.row)}>
           <Slider
-            ariaLabel={progressLabel}
             value={progress}
             onValueChange={(value) => {
               setProgress(value);
               observe("activity.progress", value);
             }}
-          />
+          >
+            <Slider.Track>
+              <Slider.Fill />
+              <Slider.Thumb aria-label={progressLabel} />
+            </Slider.Track>
+          </Slider>
           <output aria-label={progressLabel} {...stylex.props(styles.caption)}>
             {progress}%
           </output>

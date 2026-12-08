@@ -1,15 +1,17 @@
+import { useRef } from "react";
 import { CalendarClock, Refresh, Plus, ChevronDown } from "@flame/icons/react";
 import {
   Button,
   EmptyState,
   PanelFooter,
-  ActionMenu,
-  IconButton,
+  Dropdown,
   Icon,
   SearchField,
   FilterBar,
   Select,
   Toolbar,
+  Tooltip,
+  ListBox,
 } from "@flame/ui";
 import { templates } from "./templates";
 import {
@@ -44,20 +46,23 @@ export function ScheduleControls({
   | "busy"
   | "refresh"
 >) {
+  const templatesTrigger = useRef<HTMLButtonElement>(null);
   return (
     <FilterBar
       label={t("controls.label")}
       search={
-        <SearchField
-          ref={searchElement}
-          size="lg"
-          aria-label={t("search.label")}
-          placeholder={t("search.placeholder")}
-          value={search}
-          onChange={(event) => filterPage(event.target.value)}
-          onClear={() => filterPage("")}
-          clearLabel={t("search.clear")}
-        />
+        <SearchField value={search} onClear={() => filterPage("")}>
+          <SearchField.Group>
+            <SearchField.SearchIcon />
+            <SearchField.Input
+              ref={searchElement}
+              aria-label={t("search.label")}
+              placeholder={t("search.placeholder")}
+              onChange={(event) => filterPage(event.target.value)}
+            />
+            <SearchField.ClearButton aria-label={t("search.clear")} />
+          </SearchField.Group>
+        </SearchField>
       }
       actions={
         <Toolbar label={t("actions.label")}>
@@ -69,40 +74,75 @@ export function ScheduleControls({
           >
             <Icon glyph={Plus} size="sm" /> {t("add")}
           </Button>
-          <ActionMenu
-            label={t("templates.label")}
-            disabled={actionsDisabled}
-            triggerContent={
-              <>
-                {t("templates.trigger")} <Icon glyph={ChevronDown} size="sm" />
-              </>
-            }
-            items={templates.map((template) => ({
-              label: t(`template.${template.id}.title`),
-              onSelect: (opener) => add(opener, template),
-            }))}
-          />
+          <Dropdown>
+            <Button
+              ref={templatesTrigger}
+              aria-label={t("templates.label")}
+              disabled={actionsDisabled}
+              variant="ghost"
+            >
+              {t("templates.trigger")} <Icon glyph={ChevronDown} size="sm" />
+            </Button>
+            <Dropdown.Popover
+              placement="bottom start"
+              aria-label={t("templates.label")}
+            >
+              <Dropdown.Menu>
+                {templates.map((template) => (
+                  <Dropdown.Item
+                    key={template.id}
+                    onClick={() => add(templatesTrigger.current!, template)}
+                  >
+                    {t(`template.${template.id}.title`)}
+                  </Dropdown.Item>
+                ))}
+              </Dropdown.Menu>
+            </Dropdown.Popover>
+          </Dropdown>
         </Toolbar>
       }
     >
       <Select
-        size="lg"
-        label={t("status.label")}
         value={status}
-        onValueChange={(value) => filterPage(search, value)}
-        options={SCHEDULE_FILTERS.map((value) => ({
+        onValueChange={(value) => value !== null && filterPage(search, value)}
+        items={SCHEDULE_FILTERS.map((value) => ({
           value,
           label: t(`status.${value}`),
         }))}
-      />
-      <IconButton
-        icon={Refresh}
-        aria-label={t("refresh")}
-        size="md"
-        pending={read.loading}
-        disabled={busy}
-        onClick={() => void refresh()}
-      />
+      >
+        <Select.Trigger aria-label={t("status.label")}>
+          <Select.Value />
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {(option) => (
+              <ListBox.Item
+                id={option.value}
+                textValue={option.label}
+                disabled={option.disabled}
+              >
+                {option.label}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            )}
+          </ListBox>
+        </Select.Popover>
+      </Select>
+      <Tooltip>
+        <Button
+          aria-label={t("refresh")}
+          disabled={busy}
+          onClick={() => void refresh()}
+          variant="ghost"
+          isIconOnly
+          isPending={read.loading}
+          size="md"
+        >
+          <Icon glyph={Refresh} size="md" />
+        </Button>
+        <Tooltip.Content>{t("refresh")}</Tooltip.Content>
+      </Tooltip>
     </FilterBar>
   );
 }
@@ -127,7 +167,7 @@ export function ScheduleCatalogEmpty({
         size="compact"
         title={t("empty.filtered.title")}
         action={
-          <Button variant="soft" onClick={onClearFilters}>
+          <Button onClick={onClearFilters} variant="tertiary">
             {t("empty.filtered.action")}
           </Button>
         }
@@ -172,6 +212,7 @@ export function SchedulePager({
           focusableWhenDisabled={!busy}
           disabled={loading || busy || !cursors.length}
           onClick={(event) => onPage(cursors.slice(0, -1), event.currentTarget)}
+          variant="ghost"
         >
           {t("pages.previous")}
         </Button>
@@ -181,6 +222,7 @@ export function SchedulePager({
           onClick={(event) =>
             onPage([...cursors, nextCursor!], event.currentTarget)
           }
+          variant="ghost"
         >
           {t("pages.next")}
         </Button>

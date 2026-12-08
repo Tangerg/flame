@@ -1,7 +1,7 @@
 import * as token from "@flame/ui/tokens.stylex";
 import type { CSSProperties, KeyboardEvent, ReactNode, RefObject } from "react";
 import { X } from "@flame/icons/react";
-import { IconButton, isImeKey, SearchField } from "@flame/ui";
+import { isImeKey, SearchField, Button, Tooltip, Icon } from "@flame/ui";
 import type { Translate } from "@flame/component-sdk";
 import { frameInset } from "./frame";
 
@@ -92,35 +92,42 @@ export function FindField({
       }}
     >
       <div style={{ flex: 1, minWidth: 0 }}>
-        <SearchField
-          ref={fieldRef}
-          size="sm"
-          aria-label={fieldLabel}
-          placeholder={fieldLabel}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          onClear={() => onChange("")}
-          clearLabel={t("find.clear")}
-          onKeyDown={(event) => {
-            if (
-              event.key === "Enter" &&
-              onEnter &&
-              !isImeKey(event.nativeEvent)
-            ) {
-              event.preventDefault();
-              onEnter(event.shiftKey);
-            }
-          }}
-        />
+        <SearchField value={value} onClear={() => onChange("")}>
+          <SearchField.Group>
+            <SearchField.SearchIcon />
+            <SearchField.Input
+              ref={fieldRef}
+              aria-label={fieldLabel}
+              placeholder={fieldLabel}
+              onChange={(event) => onChange(event.target.value)}
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Enter" &&
+                  onEnter &&
+                  !isImeKey(event.nativeEvent)
+                ) {
+                  event.preventDefault();
+                  onEnter(event.shiftKey);
+                }
+              }}
+            />
+            <SearchField.ClearButton aria-label={t("find.clear")} />
+          </SearchField.Group>
+        </SearchField>
       </div>
       {status}
-      <IconButton
-        icon={X}
-        size="xs"
-        quiet
-        aria-label={t("find.close")}
-        onClick={onClose}
-      />
+      <Tooltip>
+        <Button
+          aria-label={t("find.close")}
+          onClick={onClose}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          <Icon glyph={X} size="xs" />
+        </Button>
+        <Tooltip.Content>{t("find.close")}</Tooltip.Content>
+      </Tooltip>
     </div>
   );
 }

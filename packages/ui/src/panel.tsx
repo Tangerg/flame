@@ -34,7 +34,7 @@ const styles = stylex.create({
     marginInline: "auto",
     minHeight: "100%",
     flexShrink: 0,
-    color: color.fg,
+    color: color.foreground,
     backgroundColor: surface.canvas,
     backgroundImage: {
       default: null,
@@ -119,7 +119,7 @@ const styles = stylex.create({
   },
   description: {
     margin: 0,
-    color: color.fgMuted,
+    color: color.muted,
     maxWidth: "60ch",
     textWrap: "pretty",
   },
@@ -143,7 +143,7 @@ const styles = stylex.create({
   title: {
     margin: 0,
     fontWeight: weight.semibold,
-    color: color.fg,
+    color: color.foreground,
     flexGrow: 1,
     minWidth: 0,
     overflowWrap: "anywhere",
@@ -202,7 +202,7 @@ const styles = stylex.create({
   },
   meta: {
     margin: 0,
-    color: color.fgMuted,
+    color: color.muted,
     minWidth: 0,
     overflowWrap: "anywhere",
     textWrap: "pretty",
@@ -218,7 +218,7 @@ const styles = stylex.create({
   sectionHeading: {
     margin: 0,
     fontWeight: weight.semibold,
-    color: color.fgMuted,
+    color: color.muted,
     minWidth: 0,
   },
   sectionHead: {
@@ -592,7 +592,10 @@ export function Panel({
           {controls != null && (
             <div
               data-slot="panel-controls"
-              {...stylex.props(styles.controls, compact && styles.compactControls)}
+              {...stylex.props(
+                styles.controls,
+                compact && styles.compactControls,
+              )}
             >
               {controls}
             </div>

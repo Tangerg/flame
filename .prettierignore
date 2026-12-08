@@ -7,3 +7,5 @@ out/
 apps/desktop/assets/web/
 runtime/contract/
 **/package/**/contracts/
+# HeroUI-derived styles keep upstream formatting so they stay diffable against HeroUI.
+packages/ui/src/styles/

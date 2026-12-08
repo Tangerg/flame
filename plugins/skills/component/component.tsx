@@ -189,10 +189,10 @@ export function Skills({ context, locale }: PluginComponentProps) {
               >
                 {snapshot!.type === "library" && "lifecycle" in item && (
                   <Button
-                    variant="soft"
-                    size="md"
                     disabled={disabled}
                     onClick={() => toggleArchived(item)}
+                    variant="tertiary"
+                    size="md"
                   >
                     {t(
                       item.lifecycle === "archived"
@@ -205,14 +205,13 @@ export function Skills({ context, locale }: PluginComponentProps) {
                   <Toolbar label={t("proposal.actions", { name: item.name })}>
                     {(["reject", "approve"] as const).map((decision) => (
                       <Button
-                        variant={decision === "approve" ? "soft" : "wash"}
-                        tone={decision === "reject" ? "negative" : undefined}
-                        size="md"
                         key={decision}
                         disabled={disabled}
                         onClick={(event) =>
                           beginReview(item, decision, event.currentTarget)
                         }
+                        variant={decision === "approve" ? "tertiary" : "ghost"}
+                        size="md"
                       >
                         {t(`action.${decision}`)}
                       </Button>

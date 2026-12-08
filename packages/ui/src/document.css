@@ -1,29 +1,15 @@
 [data-slot="search-line"][data-current-match] {
   background-color: var(--wash-selected);
-  box-shadow: inset 2px 0 var(--color-accent);
+  box-shadow: inset 2px 0 var(--accent);
 }
 
 @layer base {
-  *,
-  ::before,
-  ::after,
-  ::backdrop {
-    box-sizing: border-box;
-    border: 0 solid;
-    margin: 0;
-    padding: 0;
-  }
-
   html {
-    color: var(--color-text);
-    background-color: var(--color-bg);
+    color: var(--foreground);
+    background-color: var(--color-canvas);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    -webkit-text-size-adjust: 100%;
-    tab-size: 4;
-    line-height: 1.5;
-    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -32,126 +18,9 @@
     line-height: var(--leading-body);
   }
 
-  hr {
-    height: 0;
-    color: inherit;
-    border-top-width: 1px;
-  }
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-size: inherit;
-    font-weight: inherit;
-  }
-
-  a {
-    color: inherit;
-    text-decoration: inherit;
-  }
-
-  b,
-  strong {
-    font-weight: bolder;
-  }
-
-  code,
-  kbd,
-  samp,
-  pre {
-    font-family: var(--font-mono);
-    font-size: 1em;
-  }
-
-  small {
-    font-size: 80%;
-  }
-
-  sub,
-  sup {
-    position: relative;
-    vertical-align: baseline;
-    font-size: 75%;
-    line-height: 0;
-  }
-
-  sub {
-    bottom: -0.25em;
-  }
-
-  sup {
-    top: -0.5em;
-  }
-
-  table {
-    text-indent: 0;
-    border-color: inherit;
-    border-collapse: collapse;
-  }
-
-  summary {
-    display: list-item;
-  }
-
-  ol,
-  ul,
-  menu {
-    list-style: none;
-  }
-
-  img,
-  svg,
-  video,
-  canvas,
-  audio,
-  iframe,
-  embed,
-  object {
-    display: block;
-    vertical-align: middle;
-  }
-
-  img,
-  video {
-    max-width: 100%;
-    height: auto;
-  }
-
-  button,
-  input,
-  select,
-  textarea {
-    font: inherit;
-    font-feature-settings: inherit;
-    font-variation-settings: inherit;
-    letter-spacing: inherit;
-    color: inherit;
-    opacity: 1;
-    background-color: transparent;
-    border-radius: 0;
-  }
-
-  button,
-  input:where([type="button"], [type="reset"], [type="submit"]) {
-    appearance: button;
-  }
   [data-control="button"] {
     -webkit-user-select: none;
     user-select: none;
-  }
-  ::placeholder {
-    opacity: 1;
-    color: color-mix(in oklab, currentcolor 50%, transparent);
-  }
-
-  textarea {
-    resize: vertical;
-  }
-
-  [hidden]:where(:not([hidden="until-found"])) {
-    display: none !important;
   }
   .sr-only {
     position: absolute;
@@ -167,32 +36,99 @@
     border-width: 0;
   }
 }
-:focus-visible:not([data-chrome-focus]):not([contenteditable]),
-[data-chrome-focus][aria-invalid="true"]:focus-visible:not([contenteditable]),
-[data-slot="reading-list"]:has(> .reading-focus-edge:focus-visible) {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-outline-offset, 1px);
+/* Translated labels can outgrow a narrow container, which HeroUI's single-line, fixed-height
+   button would overflow. Its heights become minimums so an over-long label wraps and the button
+   grows; a label that fits renders exactly as HeroUI's. */
+@layer components {
+  .button:not(.button--icon-only) {
+    max-width: 100%;
+    height: auto;
+    min-height: calc(var(--spacing) * 10);
+    /* Stays under every size's minimum on one line, so only a wrapped label grows. */
+    padding-block: calc(var(--spacing) * 1.5);
+    white-space: normal;
+    /* Unlike anywhere, a squeezed button keeps whole words in its minimum width. */
+    overflow-wrap: break-word;
+    @media (width >= 48rem) {
+      min-height: calc(var(--spacing) * 9);
+    }
+  }
+  .button--sm:not(.button--icon-only) {
+    min-height: calc(var(--spacing) * 9);
+    @media (width >= 48rem) {
+      min-height: calc(var(--spacing) * 8);
+    }
+  }
+  .button--lg:not(.button--icon-only) {
+    min-height: calc(var(--spacing) * 11);
+    @media (width >= 48rem) {
+      min-height: calc(var(--spacing) * 10);
+    }
+  }
 }
-[data-chrome-focus]:not([aria-invalid="true"]):not(
-    [data-focus-proxy]
-  ):focus-visible {
-  outline: none;
+
+/* Alerts carry recorded identifiers and translated actions. The row wraps so an action that no
+   longer fits moves below the message instead of squeezing it, and an unbroken identifier wraps
+   inside the message instead of pushing past the alert. */
+@layer components {
+  .alert {
+    flex-wrap: wrap;
+  }
+  .alert__content {
+    flex: 1 1 0;
+    /* HeroUI's full height would resolve against the wrapped alert and push the action out. */
+    height: auto;
+    min-width: min(12rem, 100%);
+    overflow-wrap: anywhere;
+  }
+  .alert > .button {
+    flex-shrink: 0;
+  }
 }
-:is([data-focus-inset]:focus-visible, [data-focus-inset] :focus-visible):not(
-    [data-chrome-focus]
-  ):not([contenteditable]):not([data-focus-outset]),
-[data-slot="reading-list"]:has(> .reading-focus-edge:focus-visible) {
-  outline-offset: var(--focus-outline-offset, var(--focus-inset-offset));
+
+/* Dialog bodies stack a description, fields and feedback; HeroUI leaves that rhythm to every
+   caller. A grid keeps a single paragraph exactly as HeroUI renders it, and its rows never
+   shrink inside a scrolling body the way flex items would. */
+@layer components {
+  .modal__body,
+  .alert-dialog__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--layout-field-gap);
+  }
 }
-[data-focus-proxy]:is(:focus-visible, :has(:focus-visible)) {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-outline-offset, 1px);
+
+/* HeroUI parts draw their own ring and clear the outline from the components layer, so the
+   document-wide outline only reaches elements no component styles. */
+@layer base {
+  :focus-visible:not([data-chrome-focus]):not([contenteditable]),
+  [data-chrome-focus][aria-invalid="true"]:focus-visible:not([contenteditable]),
+  [data-slot="reading-list"]:has(> .reading-focus-edge:focus-visible) {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-outline-offset, var(--ring-offset-width));
+  }
+  [data-chrome-focus]:not([aria-invalid="true"]):not(
+      [data-focus-proxy]
+    ):focus-visible {
+    outline: none;
+  }
+  :is([data-focus-inset]:focus-visible, [data-focus-inset] :focus-visible):not(
+      [data-chrome-focus]
+    ):not([contenteditable]):not([data-focus-outset]),
+  [data-slot="reading-list"]:has(> .reading-focus-edge:focus-visible) {
+    outline-offset: var(--focus-outline-offset, var(--focus-inset-offset));
+  }
+  [data-focus-proxy]:is(:focus-visible, :has(:focus-visible)) {
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-outline-offset, var(--ring-offset-width));
+  }
 }
 
 /* Overlay the invalid border so focus reads as one thicker edge. */
 [data-field-control][aria-invalid="true"] {
   --focus-outline-offset: calc(-1 * var(--control-edge-width));
-  --focus-ring: 2px solid var(--color-negative);
+  --focus-ring: 2px solid var(--danger-soft-foreground);
 }
 @media (forced-colors: active) {
   [data-field-control][aria-invalid="true"] {
@@ -282,7 +218,7 @@
 :where([data-prose]) :where(h1, h2, h3, h4, h5, h6) {
   font-weight: var(--fw-semibold);
   letter-spacing: normal;
-  color: var(--color-text);
+  color: var(--foreground);
   margin: calc(var(--prose-space) * 8) 0 calc(var(--prose-space) * 2);
   text-wrap: balance;
   line-height: 1.3;
@@ -324,7 +260,7 @@
 }
 :where([data-prose])
   :where(h6:not([data-prose-level]), [data-prose-level="6"]) {
-  color: var(--color-text-muted);
+  color: var(--muted);
 }
 :where([data-prose]) :where(ul, ol) {
   margin: 0;
@@ -363,7 +299,7 @@
   margin-block-start: calc(var(--prose-space) * 2);
 }
 :where([data-prose]) :where(li)::marker {
-  color: var(--color-accent-text);
+  color: var(--accent-soft-foreground);
 }
 :where([data-prose]) :where(li > p) {
   margin: 0;
@@ -404,22 +340,22 @@
   justify-content: center;
   inline-size: 1em;
   block-size: 1em;
-  border: 1.5px solid color-mix(in oklab, var(--color-text) 22%, transparent);
+  border: 1.5px solid color-mix(in oklab, var(--foreground) 22%, transparent);
   border-radius: var(--shape-2xs);
-  background: color-mix(in oklab, var(--color-text) 4%, transparent);
-  color: var(--color-text-on-accent);
+  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+  color: var(--accent-foreground);
   user-select: none;
 }
 [data-slot="task-list-marker"][aria-checked="true"] {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
+  border-color: var(--accent);
+  background: var(--accent);
 }
 :where([data-prose]) :where(blockquote) {
   position: relative;
   margin: calc(var(--prose-space) * 4) 0;
   padding-inline-start: calc(var(--prose-space) * 4);
   border: 0;
-  color: var(--color-text-soft);
+  color: var(--foreground-soft);
   line-height: var(--leading-prose);
   background: transparent;
 }
@@ -448,23 +384,23 @@
   inset-inline-start: 0;
   width: 2px;
   border-radius: var(--shape-2xs);
-  background: var(--color-accent-line);
+  background: var(--accent-line);
 }
 [data-slot="callout"] {
-  --callout-ink: var(--color-info-badge-text);
+  --callout-ink: var(--accent-soft-foreground);
   margin-block: calc(var(--prose-space) * 5);
 }
 [data-callout="tip"] {
-  --callout-ink: var(--color-success-badge-text);
+  --callout-ink: var(--success-soft-foreground);
 }
 [data-callout="important"] {
-  --callout-ink: var(--color-accent-badge-text);
+  --callout-ink: var(--accent-soft-foreground);
 }
 [data-callout="warning"] {
-  --callout-ink: var(--color-warning-badge-text);
+  --callout-ink: var(--warning-soft-foreground);
 }
 [data-callout="caution"] {
-  --callout-ink: var(--color-negative-badge-text);
+  --callout-ink: var(--danger-soft-foreground);
 }
 [data-slot="callout-title"] {
   display: flex;
@@ -486,11 +422,11 @@
   color: var(--callout-ink);
 }
 :where([data-prose]) :where(a[href], [data-slot="file-reference"]) {
-  color: var(--color-accent-text);
+  color: var(--accent-soft-foreground);
   text-decoration: underline;
   text-decoration-color: color-mix(
     in oklab,
-    var(--color-accent-text) 35%,
+    var(--accent-soft-foreground) 35%,
     transparent
   );
   text-underline-offset: 2px;
@@ -499,16 +435,16 @@
 @media (hover: hover) {
   :where([data-prose])
     :where(a[href]:hover, [data-slot="file-reference"]:hover) {
-    text-decoration-color: var(--color-accent-text);
+    text-decoration-color: var(--accent-soft-foreground);
   }
 }
 :where([data-prose]) :where([data-slot="link-destination"]) {
-  color: var(--color-text-muted);
+  color: var(--muted);
   font-size: var(--fs-ui-sm);
 }
 :where([data-prose]) :where([data-footnotes]) {
   margin-block-start: calc(var(--prose-space) * 8);
-  color: var(--color-text-muted);
+  color: var(--muted);
   font-size: var(--fs-ui-sm);
 }
 :where([data-prose]) :where([data-footnotes] > ol) {
@@ -527,14 +463,14 @@
 :where([data-prose]) :where(hr) {
   clear: both;
   border: 0;
-  border-block-start: 1px solid var(--color-divider);
+  border-block-start: 1px solid var(--separator);
   margin: calc(var(--prose-space) * 8) 0;
 }
 [data-prose] hr + * {
   margin-block-start: 0;
 }
 :where([data-prose]) :where(strong, b) {
-  color: var(--color-text-bright);
+  color: var(--foreground-bright);
   font-weight: var(--fw-semibold);
 }
 :where([data-prose]) :where(em, i) {
@@ -572,8 +508,8 @@
   box-decoration-break: slice;
   padding: 0.125em 0.375em;
   border-radius: var(--shape-xs);
-  background: color-mix(in oklab, var(--tone-accent) 9%, transparent);
-  color: var(--color-accent-strong);
+  background: color-mix(in oklab, var(--accent) 9%, transparent);
+  color: var(--accent-strong);
   overflow-wrap: anywhere;
   word-break: break-word;
 }
@@ -605,14 +541,14 @@
   padding-inline-end: 0;
 }
 :where([data-slot="document-body"], [data-slot="prose-table"]) th {
-  color: var(--color-text-muted);
+  color: var(--muted);
   font-weight: var(--fw-semibold);
   overflow-wrap: normal;
 }
 :where([data-slot="document-body"], [data-slot="prose-table"])
   th:not([scope="row"]) {
   padding-block: calc(var(--fs-prose) * 0.375) calc(var(--fs-prose) * 0.5);
-  border-block-end: 1px solid var(--color-border);
+  border-block-end: 1px solid var(--border);
   vertical-align: bottom;
 }
 :where([data-slot="document-body"], [data-slot="prose-table"])
@@ -630,7 +566,7 @@
   tbody
   tr:not(:last-child)
   :is(th[scope="row"], td) {
-  border-block-end: 1px solid var(--color-divider);
+  border-block-end: 1px solid var(--separator);
 }
 [data-slot="button"] svg:not([data-glyph="full"]) {
   opacity: var(--glyph-step);
@@ -665,7 +601,7 @@
 }
 
 :root {
-  --focus-ring: 1.5px solid var(--color-focus-ring);
+  --focus-ring: 2px solid var(--focus);
   --focus-inset-edge: 2px;
   --focus-inset-offset: calc(-1 * var(--focus-inset-edge));
   --touch-target: 44px;
@@ -673,7 +609,7 @@
 }
 @media (forced-colors: active) {
   :root {
-    --focus-ring: 1.5px solid Highlight;
+    --focus-ring: 2px solid Highlight;
   }
 }
 

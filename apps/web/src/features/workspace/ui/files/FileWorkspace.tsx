@@ -1,8 +1,9 @@
+import { ChevronLeft } from "@flame/icons/react";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import * as stylex from "@stylexjs/stylex";
 import { use, useLayoutEffect, useRef } from "react";
-import { BackButton, IconButton } from "@flame/ui";
+import { Button, Tooltip, Icon } from "@flame/ui";
 import { iconGlyph } from "@/ui/icons/index";
 import { openLocalFile, revealLocalPath } from "@/features/workspace/application/localFileActions";
 import { useT } from "@/lib/i18n/index";
@@ -14,7 +15,10 @@ import {
   useWorkspaceFileViewer,
   useWorkspaceInspection,
 } from "@/features/workspace/public/navigation";
-import { FileBrowserContext, WorkspaceFolderContext } from "@/features/workspace/public/fileBrowser";
+import {
+  FileBrowserContext,
+  WorkspaceFolderContext,
+} from "@/features/workspace/public/fileBrowser";
 import { useAsyncFeedback } from "@/lib/useAsyncFeedback";
 import { type LocalFileActions } from "@/features/workspace/ui/files/LocalFileFeedback";
 import { FilePreview } from "@/features/workspace/ui/files/FilePreview";
@@ -42,7 +46,8 @@ export function FileWorkspace() {
   const inspection = useWorkspaceInspection();
   const inspecting = inspection?.viewId === "file";
   const browser = use(FileBrowserContext);
-  const backToBrowser = inspecting && inspectionSourceViewId(inspection.returnSource) === browser?.viewId;
+  const backToBrowser =
+    inspecting && inspectionSourceViewId(inspection.returnSource) === browser?.viewId;
   const browse = browser && (browser.disclosure !== undefined || !backToBrowser);
   const sessionWorkspace = useActiveSessionWorkspace();
   const workspace = folder ? { status: "ready" as const, cwd: folder.cwd } : sessionWorkspace;
@@ -88,25 +93,47 @@ export function FileWorkspace() {
         workspace={workspace}
         viewer={viewer}
         folderVisitId={folder?.id}
-        navigation={browse ? (
-          <IconButton
-            ref={browser.trigger}
-            icon={iconGlyph("panel-l")}
-            size="sm"
-            aria-label={t(browser.disclosure?.expanded ? "file.browser.hide" : "file.browser.show")}
-            aria-expanded={browser.disclosure?.expanded}
-            aria-controls={browser.disclosure?.controls}
-            data-chrome-focus=""
-            onClick={({ currentTarget }) => browser.activate(currentTarget)}
-          />
-        ) : !inspecting ? (
-          <BackButton
-            ref={backRef}
-            aria-label={t("dock.tabs.close", { title: t("workspace.view.title.filePreview") })}
-            data-chrome-focus=""
-            onClick={() => closeWorkspaceFile(workspaceAccess, folder?.id)}
-          />
-        ) : undefined}
+        navigation={
+          browse ? (
+            <Tooltip>
+              <Button
+                ref={browser.trigger}
+                aria-label={t(
+                  browser.disclosure?.expanded ? "file.browser.hide" : "file.browser.show",
+                )}
+                aria-expanded={browser.disclosure?.expanded}
+                aria-controls={browser.disclosure?.controls}
+                data-chrome-focus=""
+                onClick={({ currentTarget }) => browser.activate(currentTarget)}
+                variant="ghost"
+                isIconOnly
+                size="sm"
+              >
+                <Icon glyph={iconGlyph("panel-l")} size="sm" />
+              </Button>
+              <Tooltip.Content>
+                {t(browser.disclosure?.expanded ? "file.browser.hide" : "file.browser.show")}
+              </Tooltip.Content>
+            </Tooltip>
+          ) : !inspecting ? (
+            <Tooltip>
+              <Button
+                ref={backRef}
+                aria-label={t("dock.tabs.close", { title: t("workspace.view.title.filePreview") })}
+                data-chrome-focus=""
+                onClick={() => closeWorkspaceFile(workspaceAccess, folder?.id)}
+                variant="ghost"
+                isIconOnly
+                size="sm"
+              >
+                <Icon glyph={ChevronLeft} size="sm" />
+              </Button>
+              <Tooltip.Content>
+                {t("dock.tabs.close", { title: t("workspace.view.title.filePreview") })}
+              </Tooltip.Content>
+            </Tooltip>
+          ) : undefined
+        }
         fileActions={fileActions}
       />
     </div>

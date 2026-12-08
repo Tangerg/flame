@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ChangeEvent, type ComponentProps } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { parseJSON } from "@frame/sdk/json";
 import { checkRequest, RpcProtocolError } from "@flame/runtime-client";
@@ -15,12 +15,15 @@ import {
   Button,
   FormField,
   FormSection,
-  ModalDialog,
+  type ModalContainerProps,
   Switch,
-  SystemMessage,
   TextArea,
-  TextField,
   isImeKey,
+  Input,
+  vocab,
+  Alert,
+  Icon,
+  Modal,
 } from "@flame/ui";
 import { color, layout, type } from "@flame/ui/tokens.stylex";
 import { useT, type Translate } from "@/lib/i18n/index";
@@ -39,7 +42,7 @@ const styles = stylex.create({
     columnGap: layout.contentGap,
   },
   multiline: { maxHeight: "6lh" },
-  fieldError: { gridColumn: "1 / -1", color: color.negative, overflowWrap: "anywhere" },
+  fieldError: { gridColumn: "1 / -1", color: color.dangerSoftForeground, overflowWrap: "anywhere" },
   toggle: {
     display: "flex",
     alignItems: "center",
@@ -55,8 +58,7 @@ type ConfigurationChanges = Pick<
 >;
 
 type ConfigurationDraft =
-  | { kind: "form"; changes: ConfigurationChanges }
-  | { kind: "json"; source: string };
+  { kind: "form"; changes: ConfigurationChanges } | { kind: "json"; source: string };
 
 export type PackageConfigurationEdit = {
   installation: PluginInstallation;
@@ -109,7 +111,10 @@ function readJsonChanges(
   } catch (error) {
     if (!(error instanceof RpcProtocolError)) throw error;
     const violation = error.violations[0]!;
-    return invalidField(violation.path.replace(/^plugins[.]configure[.]params[.]/, ""), violation.detail);
+    return invalidField(
+      violation.path.replace(/^plugins[.]configure[.]params[.]/, ""),
+      violation.detail,
+    );
   }
 
   const release = installation.selected;
@@ -161,7 +166,7 @@ export function PackageConfigurationDialog({
   title: string;
   busy: boolean;
   error: string;
-  finalFocus: ComponentProps<typeof ModalDialog>["finalFocus"];
+  finalFocus: ModalContainerProps["finalFocus"];
   onClose(): void;
   onChange(edit: PackageConfigurationEdit): void;
   onSave(request: ConfigurePluginRequest): void;
@@ -229,117 +234,142 @@ export function PackageConfigurationDialog({
   }
 
   return (
-    <ModalDialog
+    <Modal
       open={edit !== undefined}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={title}
-      description={edit && t("packages.configuration.scope", { runtime: edit.runtime })}
-      closeLabel={t("common.close")}
-      dismissible={!busy}
-      bodyRef={body}
-      bodyStyles={styles.sections}
-      initialFocus={initialFocus}
-      finalFocus={finalFocus}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!edit || busy) return;
-        if (json) {
-          const request = readCurrentJson();
-          if (request) onSave(request);
-          return;
-        }
-        if (!formChanged || !form) return;
-        if (invalidInputs.size > 0) {
-          body.current?.querySelector<HTMLElement>("[data-field-control][aria-invalid='true']")?.focus();
-          return;
-        }
-        onSave(configureRequest(edit.installation, form));
-      }}
-      auxiliaryAction={
-        edit && (
-          <Button type="button" disabled={busy} onClick={switchEditor}>
-            {t(json ? "packages.configuration.backToForm" : "packages.configuration.advancedJson")}
-          </Button>
-        )
-      }
-      footer={
-        <>
-          <Button type="button" disabled={busy} onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" variant="primary" disabled={!json && !formChanged} pending={busy}>
-            {t("packages.save")}
-          </Button>
-        </>
-      }
     >
-      {form && installation && release && (
-        <>
-          {release.inputs.length > 0 && (
-            <FormSection title={t("packages.configuration.parameters")}>
-              {release.inputs.map((input) => (
-                <ConfigurationInput
-                  key={input.id}
-                  input={input}
-                  initial={installation.inputStates[input.id]}
-                  change={getChange(form.valueChanges, input.id)}
-                  busy={busy}
-                  invalid={invalidInputs.has(input.id)}
-                  onChange={(change) => changeForm({
-                    ...form,
-                    valueChanges: updateDraft(form.valueChanges, input.id, change),
-                  })}
-                />
-              ))}
-            </FormSection>
-          )}
-          <ComponentSwitches
-            title={t("packages.configuration.servers")}
-            components={release.servers}
-            disabledNames={installation.disabledServers}
-            changes={form.serverChanges}
-            busy={busy}
-            onChange={(serverChanges) => changeForm({ ...form, serverChanges })}
-          />
-          <ComponentSwitches
-            title={t("tools.family.skills")}
-            components={release.skills}
-            disabledNames={installation.disabledSkills}
-            changes={form.skillChanges}
-            busy={busy}
-            onChange={(skillChanges) => changeForm({ ...form, skillChanges })}
-          />
-        </>
-      )}
-      {edit && json && (
-        <div {...stylex.props(styles.input)}>
-          <FormField label={t("packages.configuration.jsonChanges")}>
-            <TextArea
-              ref={jsonField}
-              name="configurationChanges"
-              font="mono"
-              rows={12}
-              value={json.source}
-              invalid={!!jsonError}
-              aria-describedby={jsonError ? jsonErrorId : undefined}
-              pending={busy}
-              onChange={(event) => {
-                setJsonError("");
-                onChange({ ...edit, draft: { kind: "json", source: event.target.value } });
+      <Modal.Backdrop isDismissable={!busy} isKeyboardDismissDisabled={!!busy}>
+        <Modal.Container initialFocus={initialFocus} finalFocus={finalFocus}>
+          <Modal.Dialog>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!edit || busy) return;
+                if (json) {
+                  const request = readCurrentJson();
+                  if (request) onSave(request);
+                  return;
+                }
+                if (!formChanged || !form) return;
+                if (invalidInputs.size > 0) {
+                  body.current
+                    ?.querySelector<HTMLElement>("[data-field-control][aria-invalid='true']")
+                    ?.focus();
+                  return;
+                }
+                onSave(configureRequest(edit.installation, form));
               }}
-            />
-          </FormField>
-          {jsonError && (
-            <span id={jsonErrorId} {...stylex.props(styles.fieldError, type.uiSm)}>
-              {jsonError}
-            </span>
-          )}
-        </div>
-      )}
-      {error && <SystemMessage ref={errorMessage} variant="error">{error}</SystemMessage>}
-    </ModalDialog>
+              style={{ display: "contents" }}
+            >
+              <Modal.CloseTrigger aria-label={t("common.close")} disabled={!!busy} />
+              <Modal.Header>
+                <Modal.Heading>{title}</Modal.Heading>
+              </Modal.Header>
+              <Modal.Body ref={body} {...stylex.props(styles.sections)}>
+                <Modal.Description>
+                  {edit && t("packages.configuration.scope", { runtime: edit.runtime })}
+                </Modal.Description>
+                {form && installation && release && (
+                  <>
+                    {release.inputs.length > 0 && (
+                      <FormSection title={t("packages.configuration.parameters")}>
+                        {release.inputs.map((input) => (
+                          <ConfigurationInput
+                            key={input.id}
+                            input={input}
+                            initial={installation.inputStates[input.id]}
+                            change={getChange(form.valueChanges, input.id)}
+                            busy={busy}
+                            invalid={invalidInputs.has(input.id)}
+                            onChange={(change) =>
+                              changeForm({
+                                ...form,
+                                valueChanges: updateDraft(form.valueChanges, input.id, change),
+                              })
+                            }
+                          />
+                        ))}
+                      </FormSection>
+                    )}
+                    <ComponentSwitches
+                      title={t("packages.configuration.servers")}
+                      components={release.servers}
+                      disabledNames={installation.disabledServers}
+                      changes={form.serverChanges}
+                      busy={busy}
+                      onChange={(serverChanges) => changeForm({ ...form, serverChanges })}
+                    />
+                    <ComponentSwitches
+                      title={t("tools.family.skills")}
+                      components={release.skills}
+                      disabledNames={installation.disabledSkills}
+                      changes={form.skillChanges}
+                      busy={busy}
+                      onChange={(skillChanges) => changeForm({ ...form, skillChanges })}
+                    />
+                  </>
+                )}
+                {edit && json && (
+                  <div {...stylex.props(styles.input)}>
+                    <FormField label={t("packages.configuration.jsonChanges")}>
+                      <TextArea
+                        ref={jsonField}
+                        name="configurationChanges"
+                        rows={12}
+                        value={json.source}
+                        aria-describedby={jsonError ? jsonErrorId : undefined}
+                        onChange={(event) => {
+                          setJsonError("");
+                          onChange({
+                            ...edit,
+                            draft: { kind: "json", source: event.target.value },
+                          });
+                        }}
+                        aria-invalid={!!jsonError || undefined}
+                        readOnly={busy}
+                        aria-disabled={busy || undefined}
+                        spellCheck={false}
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        {...stylex.props(vocab.mono)}
+                      />
+                    </FormField>
+                    {jsonError && (
+                      <span id={jsonErrorId} {...stylex.props(styles.fieldError, type.uiSm)}>
+                        {jsonError}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {error && (
+                  <Alert ref={errorMessage} status="danger">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                      <Alert.Description>{error}</Alert.Description>
+                    </Alert.Content>
+                  </Alert>
+                )}
+              </Modal.Body>
+              <Modal.Footer>
+                <Button type="button" disabled={busy} onClick={onClose} variant="secondary">
+                  {t("common.cancel")}
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={!json && !formChanged}
+                  variant="primary"
+                  isPending={busy}
+                >
+                  {t("packages.save")}
+                </Button>
+              </Modal.Footer>
+            </form>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
   );
 }
 
@@ -390,9 +420,9 @@ function ConfigurationInput({
     <div {...stylex.props(styles.input, stored && styles.inputWithAction)}>
       <FormField label={label}>
         {input.target === "env" && !input.secret ? (
-          <TextArea {...field} rows={1} size="sm" autosize styles={styles.multiline} />
+          <TextArea {...field} rows={1} {...stylex.props(vocab.autosize, styles.multiline)} />
         ) : (
-          <TextField
+          <Input
             {...field}
             type={input.secret ? "password" : "text"}
             onKeyDown={(event) => {
@@ -404,13 +434,16 @@ function ConfigurationInput({
       {stored && (
         <Button
           type="button"
-          size="sm"
           disabled={busy}
           aria-label={t(
-            clearing ? "packages.configuration.keepValueFor" : "packages.configuration.clearValueFor",
+            clearing
+              ? "packages.configuration.keepValueFor"
+              : "packages.configuration.clearValueFor",
             { name: input.id },
           )}
           onClick={() => onChange(clearing ? undefined : { type: "clear" })}
+          variant="ghost"
+          size="sm"
         >
           {t(clearing ? "packages.configuration.keepValue" : "plugins.clear")}
         </Button>
@@ -449,14 +482,19 @@ function ComponentSwitches({
           <div key={name} {...stylex.props(styles.toggle, type.uiMd)}>
             <span>{name}</span>
             <Switch
-              ariaLabel={name}
               checked={change === undefined ? enabled : change === "enable"}
               disabled={busy}
               onCheckedChange={(checked) => {
                 const next = checked ? "enable" : "disable";
                 onChange(updateDraft(changes, name, checked === enabled ? undefined : next));
               }}
-            />
+            >
+              <Switch.Content aria-label={name}>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
+            </Switch>
           </div>
         );
       })}

@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { Alert, Refresh } from "@flame/icons/react";
+import { Alert as AlertGlyph, Refresh } from "@flame/icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useT } from "@/lib/i18n/index";
@@ -11,7 +11,7 @@ import {
 } from "@/features/connection/public/serviceStatus";
 import { CONNECTION_PANE } from "@/features/settings/public/paneIDs";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
-import { SystemMessage, vocab } from "@flame/ui";
+import { vocab, Alert, Icon, Button } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 
 const styles = stylex.create({
@@ -39,31 +39,38 @@ export function RuntimeConnectionNotice() {
           transition={disclosureTransition}
           className={stylex.props(styles.notice).className}
         >
-          <SystemMessage
-            variant={unavailable && !tokenProblem ? "error" : "warning"}
-            icon={unavailable ? Alert : Refresh}
+          <Alert
             role={unavailable && !tokenProblem ? "alert" : "status"}
             className={stylex.props(vocab.pretty).className}
-            action={
-              unavailable
-                ? {
-                    label: t("runtime.connection.settings"),
-                    onClick: () => openWorkspaceSettingsPane(workspaceAccess, CONNECTION_PANE),
-                  }
-                : undefined
-            }
+            status={unavailable && !tokenProblem ? "danger" : "warning"}
           >
-            {t(
-              tokenProblem ??
-                (unavailable
-                  ? "runtime.connection.unavailable"
-                  : "runtime.connection.reconnecting"),
-            )}{" "}
-            <code>{endpoint.currentRuntimeEndpoint()}</code>
-            {unavailable && !tokenProblem && (
-              <> {t("runtime.connection.start", { command: "./flame-runtime" })}</>
+            <Alert.Indicator>
+              <Icon glyph={unavailable ? AlertGlyph : Refresh} size="md" />
+            </Alert.Indicator>
+            <Alert.Content>
+              <Alert.Description>
+                {t(
+                  tokenProblem ??
+                    (unavailable
+                      ? "runtime.connection.unavailable"
+                      : "runtime.connection.reconnecting"),
+                )}{" "}
+                <code>{endpoint.currentRuntimeEndpoint()}</code>
+                {unavailable && !tokenProblem && (
+                  <> {t("runtime.connection.start", { command: "./flame-runtime" })}</>
+                )}
+              </Alert.Description>
+            </Alert.Content>
+            {unavailable && (
+              <Button
+                size="sm"
+                variant="tertiary"
+                onClick={() => openWorkspaceSettingsPane(workspaceAccess, CONNECTION_PANE)}
+              >
+                {t("runtime.connection.settings")}
+              </Button>
             )}
-          </SystemMessage>
+          </Alert>
         </motion.div>
       )}
     </AnimatePresence>

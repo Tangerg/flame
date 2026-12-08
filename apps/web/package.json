@@ -80,6 +80,7 @@
     "@babel/core": "^8.1.5",
     "@stylexjs/stylex": "^0.19.2",
     "@stylexjs/unplugin": "^0.19.2",
+    "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-devtools": "^0.10.15",
     "@tanstack/react-query-devtools": "^5.108.4",
     "@tanstack/react-router-devtools": "^1.167.4",

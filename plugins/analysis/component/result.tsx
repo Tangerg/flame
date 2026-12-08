@@ -8,7 +8,7 @@ import {
   FormField,
   Metadata,
   PanelSection,
-  TextField,
+  Input,
 } from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import type { MethodOutputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
@@ -23,7 +23,7 @@ const columns = [
   ["margin", "scenarioMargin"],
 ] as const;
 const totalStyle: CSSProperties = {
-  borderBlockStart: `1px solid ${token.surface.divider}`,
+  borderBlockStart: `1px solid ${token.surface.separator}`,
   fontWeight: token.weight.medium,
 };
 
@@ -51,7 +51,11 @@ export function SalesResult({
   });
   const amounts = (record: View["result"]["totals"], total = false) =>
     columns.map(([label, key]) => (
-      <ComparisonCell key={label} numeric style={total ? totalStyle : undefined}>
+      <ComparisonCell
+        key={label}
+        numeric
+        style={total ? totalStyle : undefined}
+      >
         {key === "rows"
           ? projectNumber(record[key]).toLocaleString(locale)
           : usd.format(projectNumber(record[key]) / 100)}
@@ -103,65 +107,87 @@ export function SalesResult({
           </tr>
         </tfoot>
       </ComparisonTable>
-      <Disclosure title={t("margin")}>
-        {result.months.map((item) => {
-          const margin = projectNumber(item.scenarioMargin);
-          return (
-            <div key={item.month}>
-              <Metadata>
-                {item.month} · {usd.format(margin / 100)}
-              </Metadata>
-              <div
-                aria-hidden="true"
-                style={{
-                  position: "relative",
-                  height: 6,
-                  marginBlockEnd: 6,
-                  color: "inherit",
-                }}
-              >
-                <div
-                  style={{
-                    position: "absolute",
-                    height: "100%",
-                    left: "50%",
-                    borderInlineStart: "1px solid currentColor",
-                  }}
-                />
-                <div
-                  style={{
-                    position: "absolute",
-                    width: `${(Math.abs(margin) / limit) * 50}%`,
-                    ...(margin < 0 ? { right: "50%" } : { left: "50%" }),
-                    height: "100%",
-                    backgroundColor: "currentColor",
-                    opacity: margin < 0 ? 0.45 : 0.75,
-                  }}
-                />
-              </div>
-            </div>
-          );
-        })}
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("margin")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            {result.months.map((item) => {
+              const margin = projectNumber(item.scenarioMargin);
+              return (
+                <div key={item.month}>
+                  <Metadata>
+                    {item.month} · {usd.format(margin / 100)}
+                  </Metadata>
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: "relative",
+                      height: 6,
+                      marginBlockEnd: 6,
+                      color: "inherit",
+                    }}
+                  >
+                    <div
+                      style={{
+                        position: "absolute",
+                        height: "100%",
+                        left: "50%",
+                        borderInlineStart: "1px solid currentColor",
+                      }}
+                    />
+                    <div
+                      style={{
+                        position: "absolute",
+                        width: `${(Math.abs(margin) / limit) * 50}%`,
+                        ...(margin < 0 ? { right: "50%" } : { left: "50%" }),
+                        height: "100%",
+                        backgroundColor: "currentColor",
+                        opacity: margin < 0 ? 0.45 : 0.75,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
-      <Disclosure title={t("definition")}>
-        <Metadata>
-          {result.definition.engine} · {result.definition.units}
-        </Metadata>
-        <Metadata>SHA-256 {result.dataset.sha256}</Metadata>
-        <p>{result.definition.rounding}</p>
-        <p>{result.definition.excluded}</p>
-        <pre style={{ whiteSpace: "pre-wrap" }}>{result.definition.sql}</pre>
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("definition")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <Metadata>
+              {result.definition.engine} · {result.definition.units}
+            </Metadata>
+            <Metadata>SHA-256 {result.dataset.sha256}</Metadata>
+            <p>{result.definition.rounding}</p>
+            <p>{result.definition.excluded}</p>
+            <pre style={{ whiteSpace: "pre-wrap" }}>
+              {result.definition.sql}
+            </pre>
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
       {current && matchesDraft && (
         <>
           <FormField label={t("source")}>
-            <TextField
-              readOnly
+            <Input
               value={JSON.stringify({
                 installationId: installation,
                 project,
                 resultId: result.id,
               })}
+              readOnly
             />
           </FormField>
           <Metadata>{t("useReference")}</Metadata>

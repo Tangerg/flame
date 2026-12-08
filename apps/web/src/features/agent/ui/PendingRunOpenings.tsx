@@ -14,7 +14,7 @@ const styles = stylex.create({
     alignItems: "flex-start",
     gap: space.s2,
     padding: space.s3,
-    color: color.fg,
+    color: color.foreground,
   },
   title: { fontWeight: weight.semibold },
   detail: { width: "100%", maxHeight: "40vh", overflow: "auto" },
@@ -41,29 +41,40 @@ export function PendingRunOpenings() {
         {t(command.receipt === "unknown" ? "agent.command.unknown" : "agent.opening.notRecorded")}
       </div>
       <div {...stylex.props(styles.detail)}>
-        <Disclosure title={t("agent.opening.review")}>
-          {command.input?.map((block, index) =>
-            block.type === "image" ? (
-              <img
-                key={index}
-                {...stylex.props(styles.image)}
-                src={`data:${block.mime};base64,${block.data}`}
-                alt={t("agent.opening.review")}
-              />
-            ) : (
-              <p key={index} {...stylex.props(styles.content)}>
-                {block.type === "reference" ? `${block.label}\n${block.text}` : block.text}
-              </p>
-            ),
-          )}
-          <pre {...stylex.props(styles.content, face.mono, typeStep.uiSm)}>
-            {prettyJSON(reviewedOptions(command))}
-          </pre>
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t("agent.opening.review")}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body>
+              {command.input?.map((block, index) =>
+                block.type === "image" ? (
+                  <img
+                    key={index}
+                    {...stylex.props(styles.image)}
+                    src={`data:${block.mime};base64,${block.data}`}
+                    alt={t("agent.opening.review")}
+                  />
+                ) : (
+                  <p key={index} {...stylex.props(styles.content)}>
+                    {block.type === "reference" ? `${block.label}\n${block.text}` : block.text}
+                  </p>
+                ),
+              )}
+              <pre {...stylex.props(styles.content, face.mono, typeStep.uiSm)}>
+                {prettyJSON(reviewedOptions(command))}
+              </pre>
+            </Disclosure.Body>
+          </Disclosure.Content>
         </Disclosure>
       </div>
       <Button
-        size="sm"
         onClick={() => agentAccess.view.getSession(sessionId)?.retryOpening?.(command)}
+        variant="ghost"
+        size="sm"
       >
         {t("agent.command.retry")}
       </Button>

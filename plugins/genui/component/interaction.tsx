@@ -1,14 +1,18 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { failureText, type CapturedProject, type Translate } from "@flame/component-sdk";
+import {
+  failureText,
+  type CapturedProject,
+  type Translate,
+} from "@flame/component-sdk";
 import {
   Button,
   CodeBlock,
   Disclosure,
   Facts,
   Metadata,
-  ModalDialog,
   RecordGroup,
   RecordBody,
+  Modal,
 } from "@flame/ui";
 import type { InteractionController } from "./interactionController";
 import { describeCommand } from "./commandReview";
@@ -48,7 +52,10 @@ export function InteractionFeedback({
               <Metadata>
                 {label} · {key}
               </Metadata>
-              <Button onClick={() => void controller.recover(key)}>
+              <Button
+                onClick={() => void controller.recover(key)}
+                variant="ghost"
+              >
                 {t("interaction.recover")}
               </Button>
             </div>
@@ -63,7 +70,10 @@ export function InteractionFeedback({
   return feedback;
 }
 
-type Review = Extract<ReturnType<InteractionController["snapshot"]>, { status: "review" }>["review"];
+type Review = Extract<
+  ReturnType<InteractionController["snapshot"]>,
+  { status: "review" }
+>["review"];
 
 function CommandConfirmation({ review, t }: { review: Review; t: Translate }) {
   const presentation = describeCommand(review, t);
@@ -74,7 +84,8 @@ function CommandConfirmation({ review, t }: { review: Review; t: Translate }) {
     const controller = new AbortController();
     void review.readProject(projectId, controller.signal).then(
       (value) => {
-        if (!controller.signal.aborted && value.id === projectId) setProject(value);
+        if (!controller.signal.aborted && value.id === projectId)
+          setProject(value);
       },
       () => {
         // The submitted ID remains visible if its optional display name cannot be read.
@@ -88,7 +99,10 @@ function CommandConfirmation({ review, t }: { review: Review; t: Translate }) {
         values={[
           [t("interaction.installation"), review.binding.installationId],
           [t("interaction.method"), review.binding.method],
-          [t("interaction.target"), `${review.binding.target.scope}: ${review.binding.target.reference}`],
+          [
+            t("interaction.target"),
+            `${review.binding.target.scope}: ${review.binding.target.reference}`,
+          ],
         ]}
       />
       <CodeBlock
@@ -105,39 +119,77 @@ function CommandConfirmation({ review, t }: { review: Review; t: Translate }) {
     </>
   );
   return (
-    <ModalDialog
+    <Modal
       open
-      title={presentation.action
-        ? t("interaction.reviewAction", { action: presentation.action })
-        : t("interaction.review")}
-      description={t(presentation.action ? "interaction.reviewBusinessTarget" : "interaction.reviewDescription")}
-      closeLabel={t("interaction.cancel")}
       onOpenChange={(open) => {
         if (!open) review.cancel();
       }}
-      footer={
-        <>
-          <Button onClick={review.cancel}>{t("interaction.cancel")}</Button>
-          <Button variant="primary" onClick={review.approve}>
-            {presentation.action ?? t("interaction.confirm")}
-          </Button>
-        </>
-      }
     >
-      {presentation.facts && projectId ? (
-        <>
-          <Facts values={[
-            [t("interaction.project"), (project?.id === projectId && project.name) || projectId],
-            ...presentation.facts,
-          ]} />
-          <Disclosure title={t("interaction.details")}>{details}</Disclosure>
-        </>
-      ) : (
-        <>
-          {presentation.description && <RecordBody>{presentation.description}</RecordBody>}
-          {details}
-        </>
-      )}
-    </ModalDialog>
+      <Modal.Backdrop>
+        <Modal.Container>
+          <Modal.Dialog>
+            <Modal.CloseTrigger aria-label={t("interaction.cancel")} />
+            <Modal.Header>
+              <Modal.Heading>
+                {presentation.action
+                  ? t("interaction.reviewAction", {
+                      action: presentation.action,
+                    })
+                  : t("interaction.review")}
+              </Modal.Heading>
+            </Modal.Header>
+            <Modal.Body>
+              <Modal.Description>
+                {t(
+                  presentation.action
+                    ? "interaction.reviewBusinessTarget"
+                    : "interaction.reviewDescription",
+                )}
+              </Modal.Description>
+              {presentation.facts && projectId ? (
+                <>
+                  <Facts
+                    values={[
+                      [
+                        t("interaction.project"),
+                        (project?.id === projectId && project.name) ||
+                          projectId,
+                      ],
+                      ...presentation.facts,
+                    ]}
+                  />
+                  <Disclosure>
+                    <Disclosure.Heading>
+                      <Disclosure.Trigger>
+                        {t("interaction.details")}
+                        <Disclosure.Indicator />
+                      </Disclosure.Trigger>
+                    </Disclosure.Heading>
+                    <Disclosure.Content>
+                      <Disclosure.Body>{details}</Disclosure.Body>
+                    </Disclosure.Content>
+                  </Disclosure>
+                </>
+              ) : (
+                <>
+                  {presentation.description && (
+                    <RecordBody>{presentation.description}</RecordBody>
+                  )}
+                  {details}
+                </>
+              )}
+            </Modal.Body>
+            <Modal.Footer>
+              <Button onClick={review.cancel} variant="secondary">
+                {t("interaction.cancel")}
+              </Button>
+              <Button variant="primary" onClick={review.approve}>
+                {presentation.action ?? t("interaction.confirm")}
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
   );
 }

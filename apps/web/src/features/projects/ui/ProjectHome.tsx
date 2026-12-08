@@ -2,12 +2,12 @@ import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import {
   Button,
-  DropdownMenu,
   HeadingLevel,
   Panel,
   PanelTitle,
   TextEditorDialog,
-  SystemMessage,
+  Alert,
+  Dropdown,
 } from "@flame/ui";
 import { DataError, Icon } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
@@ -115,8 +115,6 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
               </Button>
               {browser && (
                 <Button
-                  variant="soft"
-                  size="sm"
                   disabled={!actions.canCreateSession}
                   aria-haspopup="dialog"
                   onClick={({ currentTarget }) =>
@@ -127,54 +125,64 @@ function LoadedProjectHome({ project }: { project: ProjectSummary }) {
                       origin: currentTarget,
                     })
                   }
+                  variant="tertiary"
+                  size="sm"
                 >
                   {t("projects.home.browseFiles")}
                 </Button>
               )}
-              <DropdownMenu.Root>
-                <DropdownMenu.Trigger
+              <Dropdown>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  isIconOnly
+                  isPending={pending === "archival"}
                   ref={manageTrigger}
                   aria-label={manageLabel}
-                  render={
-                    <Button variant="ghost" size="icon-sm" pending={pending === "archival"} />
-                  }
                 >
                   <Icon name="more" size="sm" />
-                </DropdownMenu.Trigger>
-                <DropdownMenu.Content align="end" sideOffset={4} aria-label={manageLabel}>
-                  <DropdownMenu.Item
-                    disabled={pending !== null}
-                    onClick={() => {
-                      if (error?.action === "instructions") setError(null);
-                      setEdit({ kind: "instructions", project, text: project.instructions });
-                    }}
-                  >
-                    {t("projects.home.instructions")}
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    disabled={pending !== null}
-                    onClick={() => setEdit({ kind: "name", project })}
-                  >
-                    {t("projects.rename.title")}
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    disabled={pending !== null}
-                    onClick={() =>
-                      void run("archival", () =>
-                        access.commands.update(project, { archived: !project.archived }),
-                      )
-                    }
-                  >
-                    {project.archived ? t("projects.home.restore") : t("projects.home.archive")}
-                  </DropdownMenu.Item>
-                </DropdownMenu.Content>
-              </DropdownMenu.Root>
+                </Button>
+                <Dropdown.Popover placement="bottom end" aria-label={manageLabel}>
+                  <Dropdown.Menu>
+                    <Dropdown.Item
+                      disabled={pending !== null}
+                      onClick={() => {
+                        if (error?.action === "instructions") setError(null);
+                        setEdit({ kind: "instructions", project, text: project.instructions });
+                      }}
+                    >
+                      {t("projects.home.instructions")}
+                    </Dropdown.Item>
+                    <Dropdown.Item
+                      disabled={pending !== null}
+                      onClick={() => setEdit({ kind: "name", project })}
+                    >
+                      {t("projects.rename.title")}
+                    </Dropdown.Item>
+                    <Dropdown.Item
+                      disabled={pending !== null}
+                      onClick={() =>
+                        void run("archival", () =>
+                          access.commands.update(project, { archived: !project.archived }),
+                        )
+                      }
+                    >
+                      {project.archived ? t("projects.home.restore") : t("projects.home.archive")}
+                    </Dropdown.Item>
+                  </Dropdown.Menu>
+                </Dropdown.Popover>
+              </Dropdown>
             </div>
           </header>
         }
       >
         {error?.action === "archival" && (
-          <SystemMessage variant="error">{error.message}</SystemMessage>
+          <Alert status="danger">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Description>{error.message}</Alert.Description>
+            </Alert.Content>
+          </Alert>
         )}
         <ProjectOverview projectId={project.id} />
       </Panel>

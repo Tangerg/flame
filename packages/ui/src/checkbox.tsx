@@ -1,91 +1,170 @@
-import * as stylex from "@stylexjs/stylex";
-import type { AriaAttributes, ReactNode, Ref } from "react";
-import { clsx as cn } from "clsx";
-import { color, motion, space, type } from "./tokens.stylex";
-import { CHOICE_SURFACE } from "./control-surface";
-import { Icon } from "./font-scale";
-import { Check } from "@flame/icons/react";
-import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
+import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
+import {
+  createContext,
+  use,
+  useState,
+  type ComponentPropsWithRef,
+  type ReactNode,
+} from "react";
+import { clsx } from "clsx";
+import { composeClassName } from "./class-name";
+import {
+  checkboxVariants,
+  type CheckboxVariants,
+} from "./styles/components/checkbox.styles";
 
-const styles = stylex.create({
-  row: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: space.s2,
-    color: color.fgMuted,
-    userSelect: "none",
-    cursor: "default",
-    minHeight: "var(--control-target-min)",
-  },
-  off: { cursor: "not-allowed", opacity: "var(--control-disabled-opacity)" },
-  target: {
-    minWidth: "max(var(--control-height-xs), var(--control-target-min))",
-    minHeight: "max(var(--control-height-xs), var(--control-target-min))",
-    justifyContent: "center",
-  },
-  box: {
-    transitionProperty: "color, background-color, border-color",
-    transitionDuration: motion.color,
-    transitionTimingFunction: motion.easeState,
-  },
-  invalid: { borderColor: color.negative },
-  mark: { color: color.onAccent },
-});
+interface CheckboxState {
+  slots: ReturnType<typeof checkboxVariants>;
+  control: BaseCheckbox.Root.Props;
+  isSelected: boolean;
+}
 
-type CheckboxProps = {
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-  disabled?: boolean;
-  invalid?: boolean;
+const CheckboxContext = createContext<CheckboxState | null>(null);
+
+function useCheckbox(): CheckboxState {
+  const state = use(CheckboxContext);
+  if (!state) throw new Error("Checkbox parts must render inside Checkbox");
+  return state;
+}
+
+export interface CheckboxProps
+  extends Omit<BaseCheckbox.Root.Props, "className" | "render" | "children" | "style">,
+    CheckboxVariants {
+  children: ReactNode;
   className?: string;
-  ref?: Ref<HTMLElement>;
-} & Pick<AriaAttributes, "aria-describedby"> &
-  (
-    | { label: ReactNode; ariaLabel?: never }
-    | { label?: never; ariaLabel: string }
-  );
+  style?: React.CSSProperties;
+}
 
-export function Checkbox({
-  checked,
-  onCheckedChange,
-  label,
-  ariaLabel,
-  disabled,
-  invalid,
-  "aria-describedby": describedBy,
+// HeroUI styles its state on the field root; Base UI keeps it on the control, so the root
+// mirrors the selection it hands to `Checkbox.Content`.
+function CheckboxRoot({
+  children,
   className,
-  ref,
+  style,
+  variant,
+  checked,
+  defaultChecked = false,
+  onCheckedChange,
+  ...control
 }: CheckboxProps) {
-  const row = stylex.props(
-    styles.row,
-    type.uiMd,
-    ariaLabel !== undefined && styles.target,
-    disabled && styles.off,
-  );
+  const [uncontrolled, setUncontrolled] = useState(defaultChecked);
+  const isSelected = checked ?? uncontrolled;
+  const slots = checkboxVariants({ variant });
   return (
-    <label {...row} className={cn(row.className, className)}>
-      <CheckboxPrimitive.Root
-        ref={ref}
-        checked={checked}
-        onCheckedChange={onCheckedChange}
-        disabled={disabled}
-        aria-label={ariaLabel}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        data-focus-outset={checked || invalid ? "" : undefined}
-        {...stylex.props(
-          CHOICE_SURFACE.mark,
-          CHOICE_SURFACE.square,
-          styles.box,
-          checked && CHOICE_SURFACE.selected,
-          invalid && styles.invalid,
-        )}
+    <CheckboxContext
+      value={{
+        slots,
+        isSelected,
+        control: {
+          ...control,
+          checked: isSelected,
+          onCheckedChange(next, details) {
+            if (checked === undefined) setUncontrolled(next);
+            onCheckedChange?.(next, details);
+          },
+        },
+      }}
+    >
+      <div
+        data-slot="checkbox"
+        data-selected={isSelected && !control.indeterminate ? "" : undefined}
+        data-indeterminate={control.indeterminate ? "" : undefined}
+        data-disabled={control.disabled ? "" : undefined}
+        style={style}
+        className={clsx(slots.base(), className)}
       >
-        <CheckboxPrimitive.Indicator>
-          <Icon glyph={Check} size="xs" {...stylex.props(styles.mark)} />
-        </CheckboxPrimitive.Indicator>
-      </CheckboxPrimitive.Root>
-      {ariaLabel === undefined && <span>{label}</span>}
-    </label>
+        {children}
+      </div>
+    </CheckboxContext>
   );
 }
+
+function CheckboxContent({
+  className,
+  ...props
+}: Omit<ComponentPropsWithRef<typeof BaseCheckbox.Root>, keyof BaseCheckbox.Root.Props> & {
+  className?: string;
+  children?: ReactNode;
+}) {
+  const { slots, control } = useCheckbox();
+  return (
+    <BaseCheckbox.Root
+      data-slot="checkbox-content"
+      {...props}
+      {...control}
+      className={composeClassName(slots.content(), className)}
+    />
+  );
+}
+
+function CheckboxControl({ className, ...props }: ComponentPropsWithRef<"span">) {
+  const { slots } = useCheckbox();
+  return (
+    <span
+      data-slot="checkbox-control"
+      {...props}
+      className={clsx(slots.control(), className)}
+    />
+  );
+}
+
+function CheckboxIndicator({
+  children,
+  className,
+  ...props
+}: Omit<ComponentPropsWithRef<"span">, "children"> & {
+  children?: ReactNode | ((state: { isSelected: boolean }) => ReactNode);
+}) {
+  const { slots, isSelected } = useCheckbox();
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="checkbox-indicator"
+      {...props}
+      className={clsx(slots.indicator(), className)}
+    >
+      {typeof children === "function" ? (
+        children({ isSelected })
+      ) : children ? (
+        children
+      ) : (
+        <>
+          <svg
+            aria-hidden="true"
+            data-slot="checkbox-default-indicator--checkmark"
+            fill="none"
+            role="presentation"
+            stroke="currentColor"
+            strokeDasharray={22}
+            strokeDashoffset={isSelected ? 44 : 66}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            viewBox="0 0 17 18"
+          >
+            <polyline points="1 9 7 14 15 4" />
+          </svg>
+          <svg
+            aria-hidden="true"
+            data-slot="checkbox-default-indicator--indeterminate"
+            fill="none"
+            role="presentation"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeWidth={3}
+            viewBox="0 0 24 24"
+          >
+            <line x1="21" x2="3" y1="12" y2="12" />
+          </svg>
+        </>
+      )}
+    </span>
+  );
+}
+
+export const Checkbox = Object.assign(CheckboxRoot, {
+  Root: CheckboxRoot,
+  Content: CheckboxContent,
+  Control: CheckboxControl,
+  Indicator: CheckboxIndicator,
+});

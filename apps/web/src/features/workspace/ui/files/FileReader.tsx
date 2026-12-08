@@ -13,7 +13,6 @@ import {
   type RefObject,
 } from "react";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
-import { Popover } from "@/ui/index";
 import { TextButton } from "@/ui/index";
 import {
   Button,
@@ -22,8 +21,9 @@ import {
   scrollReaderWithForeignSelection,
   scrollWithHorizontalArrow,
   selectAllInReader,
-  TextField,
   vocab,
+  Input,
+  Popover,
 } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useActiveSessionId } from "@/features/agent/public/session";
@@ -55,7 +55,7 @@ const styles = stylex.create({
     gap: space.s2,
     padding: space.s2,
   },
-  gotoError: { margin: 0, color: color.negative, overflowWrap: "anywhere" },
+  gotoError: { margin: 0, color: color.dangerSoftForeground, overflowWrap: "anywhere" },
   gotoField: { flexGrow: 1, flexBasis: "6rem", minWidth: 0 },
   gotoRow: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: space.s2 },
   preview: { display: "contents" },
@@ -245,39 +245,43 @@ export function GoToLine({ onGo }: { onGo: (line: number) => void }) {
     setAttempted(false);
   };
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger render={<Button size="sm">{t("file.goToLine")}</Button>} />
-      <Popover.Content align="end" sideOffset={6}>
-        <form onSubmit={submit} {...stylex.props(styles.goto)}>
-          <div {...stylex.props(styles.gotoRow)}>
-            <TextField
-              ref={field}
-              inputMode="numeric"
-              aria-label={t("file.goToLine")}
-              aria-describedby={invalid ? errorId : undefined}
-              invalid={invalid}
-              placeholder={t("file.goToLine.placeholder")}
-              value={value}
-              onChange={(event) => setValue(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") return;
-                // Implicit submission would bypass the IME guard, so Enter always routes here.
-                event.preventDefault();
-                if (!isImeKey(event.nativeEvent)) event.currentTarget.form?.requestSubmit();
-              }}
-              styles={styles.gotoField}
-            />
-            <Button type="submit" variant="primary">
-              {t("file.goToLine.submit")}
-            </Button>
-          </div>
-          {invalid && (
-            <p id={errorId} {...stylex.props(typeStep.uiSm, styles.gotoError)}>
-              {t("file.goToLine.invalid")}
-            </p>
-          )}
-        </form>
+    <Popover open={open} onOpenChange={setOpen}>
+      <Button variant="ghost" size="sm">
+        {t("file.goToLine")}
+      </Button>
+      <Popover.Content placement="bottom end">
+        <Popover.Dialog>
+          <form onSubmit={submit} {...stylex.props(styles.goto)}>
+            <div {...stylex.props(styles.gotoRow)}>
+              <Input
+                ref={field}
+                inputMode="numeric"
+                aria-label={t("file.goToLine")}
+                aria-describedby={invalid ? errorId : undefined}
+                placeholder={t("file.goToLine.placeholder")}
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  // Implicit submission would bypass the IME guard, so Enter always routes here.
+                  event.preventDefault();
+                  if (!isImeKey(event.nativeEvent)) event.currentTarget.form?.requestSubmit();
+                }}
+                aria-invalid={invalid || undefined}
+                {...stylex.props(styles.gotoField)}
+              />
+              <Button type="submit" variant="primary">
+                {t("file.goToLine.submit")}
+              </Button>
+            </div>
+            {invalid && (
+              <p id={errorId} {...stylex.props(typeStep.uiSm, styles.gotoError)}>
+                {t("file.goToLine.invalid")}
+              </p>
+            )}
+          </form>
+        </Popover.Dialog>
       </Popover.Content>
-    </Popover.Root>
+    </Popover>
   );
 }

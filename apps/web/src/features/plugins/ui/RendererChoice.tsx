@@ -1,4 +1,4 @@
-import { Select } from "@flame/ui";
+import { Select, ListBox } from "@flame/ui";
 import { useCallback } from "react";
 import { useInstalledPlugins } from "@/features/plugins/context";
 import { useLocale, useT, labelText, type Label } from "@/lib/i18n/index";
@@ -83,10 +83,24 @@ function RendererPicker({
     options.push({ value: preferred, label: t("renderer.unavailable") });
   return (
     <Select
-      label={t("renderer.choose")}
       value={preferred ?? automatic}
-      options={options}
       onValueChange={(value) => choose(value || null)}
-    />
+      items={options}
+    >
+      <Select.Trigger aria-label={t("renderer.choose")}>
+        <Select.Value />
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover>
+        <ListBox>
+          {(option) => (
+            <ListBox.Item id={option.value} textValue={option.label} disabled={option.disabled}>
+              {option.label}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          )}
+        </ListBox>
+      </Select.Popover>
+    </Select>
   );
 }

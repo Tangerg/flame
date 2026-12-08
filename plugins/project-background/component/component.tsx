@@ -24,7 +24,8 @@ import {
   Panel,
   PanelSection,
   PanelTitle,
-  TextField,
+  Input,
+  Label,
 } from "@flame/ui";
 
 import { en } from "./locales/en";
@@ -191,11 +192,17 @@ function BackgroundWork({
                   checked={draft.paused}
                   onCheckedChange={(paused) => setDraft({ ...draft, paused })}
                   disabled={disabled}
-                  label={t("pause")}
-                />
+                >
+                  <Checkbox.Content>
+                    <Checkbox.Control>
+                      <Checkbox.Indicator />
+                    </Checkbox.Control>
+                    <Label>{t("pause")}</Label>
+                  </Checkbox.Content>
+                </Checkbox>
                 <FormRow>
                   <FormField label={t("maxActive")}>
-                    <TextField
+                    <Input
                       type="number"
                       required
                       value={draft.maxActive}
@@ -209,7 +216,7 @@ function BackgroundWork({
                     />
                   </FormField>
                   <FormField label={t("maxDaily")}>
-                    <TextField
+                    <Input
                       type="number"
                       required
                       value={draft.maxDailyRuns}
@@ -234,6 +241,7 @@ function BackgroundWork({
                           ),
                         )
                       }
+                      variant="ghost"
                     >
                       {t("recover")}
                     </Button>
@@ -243,10 +251,11 @@ function BackgroundWork({
                         type="button"
                         onClick={() => setDraft(undefined)}
                         disabled={saving}
+                        variant="ghost"
                       >
                         {t("cancel")}
                       </Button>
-                      <Button type="submit" pending={saving}>
+                      <Button type="submit" variant="ghost" isPending={saving}>
                         {t("save")}
                       </Button>
                     </>
@@ -254,7 +263,11 @@ function BackgroundWork({
                 </FormActions>
               </form>
             ) : (
-              <Button size="sm" onClick={() => setDraft(data.policy)}>
+              <Button
+                onClick={() => setDraft(data.policy)}
+                variant="ghost"
+                size="sm"
+              >
                 {t("settings")}
               </Button>
             )}

@@ -1,16 +1,13 @@
 import { type Ref } from "react";
-import { Refresh } from "@flame/icons/react";
+import { Refresh, ChevronLeft } from "@flame/icons/react";
 import { type Translate } from "@flame/component-sdk";
 import {
-  BackButton,
   Button,
   Disclosure,
   EmptyState,
   Facts,
-  IconButton,
   ListRow,
   Metadata,
-  ModalDialog,
   PanelSection,
   PanelTitle,
   RecordButton,
@@ -21,6 +18,10 @@ import {
   Select,
   Stats,
   Toolbar,
+  ListBox,
+  Tooltip,
+  Icon,
+  AlertDialog,
 } from "@flame/ui";
 import { LIMITS } from "../contracts/limits";
 import {
@@ -50,7 +51,19 @@ export function ArchiveControls({
   const { heading, refreshButton, saveButton, backButton } = refs;
   return opened ? (
     <Toolbar label={t("report.scope.label")}>
-      <BackButton ref={backButton} aria-label={t("report.back")} onClick={report.back} />
+      <Tooltip>
+        <Button
+          ref={backButton}
+          aria-label={t("report.back")}
+          onClick={report.back}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          <Icon glyph={ChevronLeft} size="sm" />
+        </Button>
+        <Tooltip.Content>{t("report.back")}</Tooltip.Content>
+      </Tooltip>
       <PanelTitle
         ref={heading}
         tabIndex={-1}
@@ -60,50 +73,80 @@ export function ArchiveControls({
       >
         {titleFor(opened.record)}
       </PanelTitle>
-      <IconButton
-        icon={Refresh}
-        aria-label={t("report.refresh")}
-        size="md"
-        pending={opened.loading}
-        onClick={() => report.refresh(opened.record.id)}
-      />
+      <Tooltip>
+        <Button
+          aria-label={t("report.refresh")}
+          onClick={() => report.refresh(opened.record.id)}
+          variant="ghost"
+          isIconOnly
+          isPending={opened.loading}
+          size="md"
+        >
+          <Icon glyph={Refresh} size="md" />
+        </Button>
+        <Tooltip.Content>{t("report.refresh")}</Tooltip.Content>
+      </Tooltip>
     </Toolbar>
   ) : (
     <Toolbar
       label={t("archive.actions.label")}
       actions={
-        <IconButton
-          ref={refreshButton}
-          icon={Refresh}
-          aria-label={t("archive.refresh")}
-          size="md"
-          pending={archive.loading}
-          onClick={catalog.refresh}
-        />
+        <Tooltip>
+          <Button
+            ref={refreshButton}
+            aria-label={t("archive.refresh")}
+            onClick={catalog.refresh}
+            variant="ghost"
+            isIconOnly
+            isPending={archive.loading}
+            size="md"
+          >
+            <Icon glyph={Refresh} size="md" />
+          </Button>
+          <Tooltip.Content>{t("archive.refresh")}</Tooltip.Content>
+        </Tooltip>
       }
     >
       <Hang>
         <Select
-          label={t("capture.period.label")}
           value={period}
           onValueChange={(value) => catalog.choosePeriod(value as Period)}
-          options={PERIODS.map((value) => ({
+          items={PERIODS.map((value) => ({
             value,
             label: t("period.windowed", {
               label: t(`period.${value}.label`),
               window: t(`period.${value}.window`),
             }),
           }))}
-        />
+        >
+          <Select.Trigger aria-label={t("capture.period.label")}>
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              {(option) => (
+                <ListBox.Item
+                  id={option.value}
+                  textValue={option.label}
+                  disabled={option.disabled}
+                >
+                  {option.label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              )}
+            </ListBox>
+          </Select.Popover>
+        </Select>
       </Hang>
       <Button
         ref={saveButton}
-        variant="primary"
         disabled={locked}
         focusableWhenDisabled
-        pending={action?.kind === "capture"}
         aria-busy={action?.kind === "capture"}
         onClick={catalog.save}
+        variant="primary"
+        isPending={action?.kind === "capture"}
       >
         {action?.kind === "capture" ? t("capture.saving") : t("capture.save")}
       </Button>
@@ -125,17 +168,19 @@ export function PendingCommands({
         <Metadata>{t("pending.note")}</Metadata>
         <Button
           disabled={busy}
-          pending={checking}
           aria-busy={checking}
           onClick={() => recovery.check(command)}
+          variant="ghost"
+          isPending={checking}
         >
           {checking ? t("pending.checking") : t("pending.check")}
         </Button>
         <Button
           disabled={busy}
-          pending={retiring}
           aria-busy={retiring}
           onClick={() => recovery.retire(command)}
+          variant="ghost"
+          isPending={retiring}
         >
           {retiring ? t("pending.retiring") : t("pending.retire")}
         </Button>
@@ -154,60 +199,77 @@ export function RemovalDialog({
   const removing = removal.target;
   if (!removing) return null;
   return (
-    <ModalDialog
+    <AlertDialog
       open
-      role="alertdialog"
-      title={t("removal.title", {
-        title: titleFor(removing),
-      })}
-      description={t("removal.description")}
-      closeLabel={t("removal.close")}
-      size="sm"
-      initialFocus={refs.cancelRemoval}
-      finalFocus={removal.focusReturn}
-      dismissible={!busy}
       onOpenChange={(open) => {
         if (!open) removal.dismiss();
       }}
-      footer={
-        <>
-          <Button
-            ref={refs.cancelRemoval}
-            variant="ghost"
-            disabled={busy}
-            onClick={removal.dismiss}
-          >
-            {t("removal.cancel")}
-          </Button>
-          <Button
-            variant="tonal"
-            tone="negative"
-            disabled={locked}
-            pending={action?.kind === "removal"}
-            aria-busy={action?.kind === "removal"}
-            onClick={removal.confirm}
-          >
-            {action?.kind === "removal"
-              ? t("removal.removing")
-              : t("report.remove")}
-          </Button>
-        </>
-      }
     >
-      <Facts
-        values={[
-          [
-            t("fact.period"),
-            t("period.windowed", {
-              label: t(`period.${removing.period}.label`),
-              window: t(`period.${removing.period}.window`),
-            }),
-          ],
-          [t("fact.observation"), observed(removing, fmt)],
-          [t("fact.lowerBound"), lowerBound(removing, t, fmt)],
-        ]}
-      />
-    </ModalDialog>
+      <AlertDialog.Backdrop
+        isDismissable={!busy}
+        isKeyboardDismissDisabled={!!busy}
+      >
+        <AlertDialog.Container
+          size="sm"
+          initialFocus={refs.cancelRemoval}
+          finalFocus={removal.focusReturn}
+        >
+          <AlertDialog.Dialog>
+            <AlertDialog.CloseTrigger
+              aria-label={t("removal.close")}
+              disabled={!!busy}
+            />
+            <AlertDialog.Header>
+              <AlertDialog.Icon status="danger" />
+              <AlertDialog.Heading>
+                {t("removal.title", {
+                  title: titleFor(removing),
+                })}
+              </AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body>
+              <AlertDialog.Description>
+                {t("removal.description")}
+              </AlertDialog.Description>
+              <Facts
+                values={[
+                  [
+                    t("fact.period"),
+                    t("period.windowed", {
+                      label: t(`period.${removing.period}.label`),
+                      window: t(`period.${removing.period}.window`),
+                    }),
+                  ],
+                  [t("fact.observation"), observed(removing, fmt)],
+                  [t("fact.lowerBound"), lowerBound(removing, t, fmt)],
+                ]}
+              />
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button
+                ref={refs.cancelRemoval}
+                variant="tertiary"
+                disabled={busy}
+                onClick={removal.dismiss}
+              >
+                {t("removal.cancel")}
+              </Button>
+              <Button
+                disabled={locked}
+                aria-busy={action?.kind === "removal"}
+                onClick={removal.confirm}
+                variant="danger"
+                isPending={action?.kind === "removal"}
+              >
+                {action?.kind === "removal"
+                  ? t("removal.removing")
+                  : t("report.remove")}
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
+    </AlertDialog>
   );
 }
 
@@ -239,53 +301,81 @@ export function SavedReport({
   return (
     <>
       <PanelSection title={t("overview.title")} description={period}>
-        {opened.loading && <Metadata role="status">{t("report.reading")}</Metadata>}
+        {opened.loading && (
+          <Metadata role="status">{t("report.reading")}</Metadata>
+        )}
         {opened.error && (
           <Metadata role="alert">
-            {t(summary ? "report.error.refresh" : "report.error.read", { error: opened.error })}
+            {t(summary ? "report.error.refresh" : "report.error.read", {
+              error: opened.error,
+            })}
           </Metadata>
         )}
         {summary ? (
-          <ReportTotals summary={summary} capturedScope={capturedScope} t={t} fmt={fmt} />
+          <ReportTotals
+            summary={summary}
+            capturedScope={capturedScope}
+            t={t}
+            fmt={fmt}
+          />
         ) : (
           <Facts values={capturedScope} />
         )}
         {summary && summary.byDay.length > 0 && (
-          <Disclosure title={t("report.breakdown.title")}>
-            <RecordGroup variant="list">
-              {summary.byDay.map((day) => (
-                <ListRow key={day.key}>
-                  <RecordHeading
-                    title={day.key}
-                    description={t("report.breakdown.row", {
-                      // Selects the plural form only; the exact JSONNumber is displayed.
-                      count: Number(day.coverage.calls.toString()),
-                      attempts: fmt.count(day.coverage.calls),
-                      cost: fmt.amount(day.recordedCostUsd),
-                    })}
-                  />
-                </ListRow>
-              ))}
-            </RecordGroup>
+          <Disclosure>
+            <Disclosure.Heading>
+              <Disclosure.Trigger>
+                {t("report.breakdown.title")}
+                <Disclosure.Indicator />
+              </Disclosure.Trigger>
+            </Disclosure.Heading>
+            <Disclosure.Content>
+              <Disclosure.Body>
+                <RecordGroup variant="list">
+                  {summary.byDay.map((day) => (
+                    <ListRow key={day.key}>
+                      <RecordHeading
+                        title={day.key}
+                        description={t("report.breakdown.row", {
+                          // Selects the plural form only; the exact JSONNumber is displayed.
+                          count: Number(day.coverage.calls.toString()),
+                          attempts: fmt.count(day.coverage.calls),
+                          cost: fmt.amount(day.recordedCostUsd),
+                        })}
+                      />
+                    </ListRow>
+                  ))}
+                </RecordGroup>
+              </Disclosure.Body>
+            </Disclosure.Content>
           </Disclosure>
         )}
       </PanelSection>
-      <Disclosure title={t("report.identity.title")}>
-        <Facts
-          values={[
-            [t("fact.reportId"), record.id],
-            [t("fact.observedAt"), record.observedAt],
-            [t("fact.lowerBoundUtc"), record.since],
-          ]}
-        />
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("report.identity.title")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <Facts
+              values={[
+                [t("fact.reportId"), record.id],
+                [t("fact.observedAt"), record.observedAt],
+                [t("fact.lowerBoundUtc"), record.since],
+              ]}
+            />
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
       <Toolbar label={t("report.actions.label")}>
         <Button
           ref={removeButton}
-          variant="tonal"
-          tone="negative"
           disabled={pending}
           onClick={remove}
+          variant="danger-soft"
         >
           {t("report.remove")}
         </Button>
@@ -326,31 +416,48 @@ function ReportTotals({
             fmt.count(total.inputTokens ?? implicitTokens),
           ],
           [
-            t(fullUsage ? "fact.tokens.outputTokens" : "fact.known.outputTokens"),
+            t(
+              fullUsage
+                ? "fact.tokens.outputTokens"
+                : "fact.known.outputTokens",
+            ),
             fmt.count(total.outputTokens ?? implicitTokens),
           ],
         ]}
       />
       <Metadata>
-        {t(fullUsage && fullPricing ? "overview.attempts" : "overview.summary", {
-          count: Number(String(coverage.calls)),
-          calls,
-          reported,
-          priced,
-        })}
+        {t(
+          fullUsage && fullPricing ? "overview.attempts" : "overview.summary",
+          {
+            count: Number(String(coverage.calls)),
+            calls,
+            reported,
+            priced,
+          },
+        )}
       </Metadata>
-      <Disclosure title={t("accounting.title")}>
-        <Facts
-          values={[
-            ...capturedScope,
-            [t("fact.knownSubtotal"), fmt.amount(summary.recordedCostUsd)],
-            [t("fact.totalCost"), fmt.amount(total.costUsd)],
-            [t("fact.attempts"), calls],
-            [t("fact.usageRecorded"), `${reported}/${calls}`],
-            [t("fact.pricedAttempts"), `${priced}/${calls}`],
-            [t("fact.outcomeUnknown"), fmt.count(coverage.unknownCalls)],
-          ]}
-        />
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("accounting.title")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <Facts
+              values={[
+                ...capturedScope,
+                [t("fact.knownSubtotal"), fmt.amount(summary.recordedCostUsd)],
+                [t("fact.totalCost"), fmt.amount(total.costUsd)],
+                [t("fact.attempts"), calls],
+                [t("fact.usageRecorded"), `${reported}/${calls}`],
+                [t("fact.pricedAttempts"), `${priced}/${calls}`],
+                [t("fact.outcomeUnknown"), fmt.count(coverage.unknownCalls)],
+              ]}
+            />
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
     </>
   );

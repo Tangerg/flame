@@ -1,14 +1,9 @@
 import { failureText } from "@/lib/rpcErrors";
 import { tupleKey } from "@/lib/tupleKey";
 import { useMemo } from "react";
-import {
-  activeLocale,
-  localeToBcp47,
-  type Translate,
-  useT,
-} from "@/lib/i18n/index";
+import { activeLocale, localeToBcp47, type Translate, useT } from "@/lib/i18n/index";
 import { Icon, ProviderIcon, RankedCatalogPicker, type CatalogPickerGroup } from "@/ui/index";
-import { Button, FormActions, SystemMessage } from "@flame/ui";
+import { Button, FormActions, Alert } from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
@@ -138,17 +133,33 @@ export function ModelPicker() {
       feedback={
         <>
           {selectionUnlisted && (
-            <SystemMessage>
-              {label} · {t("composer.model.unavailable")}
-            </SystemMessage>
+            <Alert status="default">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description>
+                  {label} · {t("composer.model.unavailable")}
+                </Alert.Description>
+              </Alert.Content>
+            </Alert>
           )}
           {isError ? (
-            <SystemMessage variant="warning">{t("composer.models.error")}</SystemMessage>
+            <Alert status="warning">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description>{t("composer.models.error")}</Alert.Description>
+              </Alert.Content>
+            </Alert>
           ) : (
             catalog?.failures.map(({ provider, error }) => (
-              <SystemMessage key={provider} variant="warning">
-                {providerDisplayName(provider)} · {failureText(error, t("composer.models.error"))}
-              </SystemMessage>
+              <Alert key={provider} status="warning">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Description>
+                    {providerDisplayName(provider)} ·{" "}
+                    {failureText(error, t("composer.models.error"))}
+                  </Alert.Description>
+                </Alert.Content>
+              </Alert>
             ))
           )}
         </>
@@ -158,8 +169,6 @@ export function ModelPicker() {
           label={switchLabel}
           auxiliaryAction={
             <Button
-              variant={emptyCatalog ? "soft" : "ghost"}
-              size="sm"
               onClick={() =>
                 openWorkspaceSettingsPane(
                   workspace,
@@ -167,6 +176,8 @@ export function ModelPicker() {
                   popup.triggerRef.current ?? undefined,
                 )
               }
+              variant={emptyCatalog ? "tertiary" : "ghost"}
+              size="sm"
             >
               <Icon name="settings" size="sm" />
               {t("providers.setup.action")}
@@ -174,10 +185,10 @@ export function ModelPicker() {
           }
         >
           <Button
-            variant={readFailed ? "soft" : "ghost"}
-            size="sm"
-            pending={isFetching}
             onClick={() => void refetch()}
+            variant={readFailed ? "tertiary" : "ghost"}
+            size="sm"
+            isPending={isFetching}
           >
             <Icon name="loop" size="sm" />
             {t(readFailed ? "common.retry" : "composer.models.refresh")}
@@ -202,7 +213,7 @@ export function ModelPicker() {
           ref={popup.triggerRef}
           actionLabel={switchLabel}
           aria-busy={resolvingLabel || undefined}
-          variant="soft"
+          variant="tertiary"
           title={
             selection
               ? `${label} · ${providerDisplayName(selection.provider)}${selectionUnlisted ? ` · ${t("composer.model.unavailable")}` : ""}`
@@ -219,7 +230,7 @@ export function ModelPicker() {
           label={label}
         />
       }
-      align="start"
+      placement="bottom start"
     />
   );
 }

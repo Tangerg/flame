@@ -6,7 +6,7 @@ import {
   useTransformComponent,
   useControls,
 } from "react-zoom-pan-pinch";
-import { IconButton, Button } from "@flame/ui";
+import { Button, Tooltip, Icon } from "@flame/ui";
 import { Minus, Plus, Maximize } from "@flame/icons/react";
 import { previewStyles as styles } from "./previewStyles";
 import { readCamera, saveCamera, type Size } from "./cameraPreferences";
@@ -19,16 +19,45 @@ function Controls({ locale }: { locale: LabLocale }) {
   const t = (key: keyof typeof messages) => localize(messages[key], locale);
   return (
     <div {...stylex.props(styles.cameraToolbar)} role="toolbar" aria-label={t("canvas")}>
-      <IconButton icon={Minus} aria-label={t("zoomOut")} onClick={() => void controls.zoomOut()} />
-      <Button title={t("resetCamera")} onClick={() => void controls.centerView(1)}>
+      <Tooltip>
+        <Button
+          aria-label={t("zoomOut")}
+          onClick={() => void controls.zoomOut()}
+          variant="ghost"
+          isIconOnly
+          size="md"
+        >
+          <Icon glyph={Minus} size="md" />
+        </Button>
+        <Tooltip.Content>{t("zoomOut")}</Tooltip.Content>
+      </Tooltip>
+      <Button title={t("resetCamera")} onClick={() => void controls.centerView(1)} variant="ghost">
         {Math.round(scale * 100)}%
       </Button>
-      <IconButton icon={Plus} aria-label={t("zoomIn")} onClick={() => void controls.zoomIn()} />
-      <IconButton
-        icon={Maximize}
-        aria-label={t("fit")}
-        onClick={() => void controls.fitToView({ maxScale: 1 })}
-      />
+      <Tooltip>
+        <Button
+          aria-label={t("zoomIn")}
+          onClick={() => void controls.zoomIn()}
+          variant="ghost"
+          isIconOnly
+          size="md"
+        >
+          <Icon glyph={Plus} size="md" />
+        </Button>
+        <Tooltip.Content>{t("zoomIn")}</Tooltip.Content>
+      </Tooltip>
+      <Tooltip>
+        <Button
+          aria-label={t("fit")}
+          onClick={() => void controls.fitToView({ maxScale: 1 })}
+          variant="ghost"
+          isIconOnly
+          size="md"
+        >
+          <Icon glyph={Maximize} size="md" />
+        </Button>
+        <Tooltip.Content>{t("fit")}</Tooltip.Content>
+      </Tooltip>
     </div>
   );
 }

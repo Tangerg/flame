@@ -20,7 +20,7 @@ export function ToolActivityStatus({ status }: { status: ToolActivityCounts }) {
         </span>
       )}
       {status.issues > 0 && (
-        <span {...stylex.props(styles.status, toneInk.negative)}>
+        <span {...stylex.props(styles.status, toneInk.danger)}>
           {t("tools.group.issues", { count: status.issues })}
         </span>
       )}

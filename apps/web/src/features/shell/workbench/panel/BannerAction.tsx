@@ -7,7 +7,6 @@ export function BannerAction({
   label,
   onClick,
   primary,
-  tone = "negative",
   disabled,
   pending,
 }: {
@@ -15,19 +14,17 @@ export function BannerAction({
   label: string;
   onClick: MouseEventHandler<HTMLButtonElement>;
   primary?: boolean;
-  tone?: "negative" | "warning";
   disabled?: boolean;
   pending?: boolean;
 }) {
   // One filled recovery action; the alternatives stay quiet so the banner does not read as tags.
   return (
     <Button
-      size="xs"
-      variant={primary ? "tonal" : "ghost"}
-      tone={primary ? tone : undefined}
       onClick={onClick}
       disabled={disabled}
-      pending={pending}
+      variant={primary ? "secondary" : "ghost"}
+      size="sm"
+      isPending={pending}
     >
       {icon && <Icon name={icon} size="xs" />}
       <span>{label}</span>

@@ -1,10 +1,9 @@
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { useId, useRef, useSyncExternalStore } from "react";
-import { Popover } from "@/ui/index";
 import { SectionLabel } from "@/ui/index";
 import { StatusDot } from "@/ui/index";
-import { Button, IconButton, Metadata, vocab } from "@flame/ui";
+import { Badge, Button, Metadata, vocab, Tooltip, Icon, Popover } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { formatRelative } from "@/lib/i18n/relativeTime";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
@@ -73,94 +72,124 @@ export function NotificationsBadge() {
   const operations = log.filter((entry) => entry.operation);
   const notices = log.filter((entry) => !entry.operation);
   const messageIdPrefix = useId();
-  const rows = (entries: readonly NotificationEntry[]) => entries.toReversed().map((entry) => (
-    <NotificationRow
-      key={entry.id}
-      entry={entry}
-      messageId={`${messageIdPrefix}-${entry.id}`}
-      markRead={markRead}
-      origin={trigger}
-    />
-  ));
+  const rows = (entries: readonly NotificationEntry[]) =>
+    entries
+      .toReversed()
+      .map((entry) => (
+        <NotificationRow
+          key={entry.id}
+          entry={entry}
+          messageId={`${messageIdPrefix}-${entry.id}`}
+          markRead={markRead}
+          origin={trigger}
+        />
+      ));
 
+  const badge = notificationBadgeText(unread);
   return (
-    <Popover.Root>
-      <Popover.Trigger
-        render={
-          <IconButton
-            ref={trigger}
-            icon={iconGlyph("bell")}
-            size="sm"
-            quiet
-            badge={notificationBadgeText(unread) ?? undefined}
-            aria-label={
-              unread > 0
-                ? t("status.notifications.unread", { count: unread })
-                : t("status.notifications")
-            }
-          />
+    <Popover>
+      <Button
+        ref={trigger}
+        aria-label={
+          unread > 0
+            ? t("status.notifications.unread", { count: unread })
+            : t("status.notifications")
         }
-      />
+        variant="ghost"
+        isIconOnly
+        size="sm"
+      >
+        <Icon glyph={iconGlyph("bell")} size="sm" />
+        {badge && (
+          <Badge color="accent" variant="primary" size="sm" placement="top-right">
+            {badge}
+          </Badge>
+        )}
+      </Button>
       <Popover.Content
+        placement="top start"
         ref={panel}
         initialFocus={panel}
-        side="top"
-        align="start"
-        sideOffset={6}
         aria-label={t("notifications.title")}
         className={stylex.props(styles.panel).className}
       >
-        <SectionLabel
-          className={stylex.props(styles.header).className}
-          trailing={
-            <>
-              {settingsPane !== PLUGINS_PANE && (
-                <IconButton
-                  icon={iconGlyph("settings")}
-                  size="sm"
-                  aria-label={t("notifications.settings")}
-                  onClick={() =>
-                    openWorkspaceSettingsPane(workspace, settingsPane, trigger.current ?? undefined)
-                  }
-                />
-              )}
-              {log.some((entry) => !entry.operation?.pending) && (
-                <IconButton
-                  icon={iconGlyph("trash")}
-                  size="sm"
-                  aria-label={t("notifications.clearAll")}
-                  onClick={() => {
-                    panel.current?.focus();
-                    clearAll();
-                  }}
-                />
-              )}
-            </>
-          }
-        >
-          {t("notifications.title")}
-        </SectionLabel>
-        {log.length === 0 ? (
-          <Metadata className={stylex.props(styles.empty).className}>
-            {t("notifications.empty.title")}
-          </Metadata>
-        ) : (
-          <div {...stylex.props(styles.reader)}>
-            {operations.length > 0 && (
+        <Popover.Dialog>
+          <SectionLabel
+            className={stylex.props(styles.header).className}
+            trailing={
               <>
-                <SectionLabel className={stylex.props(styles.header).className}>
-                  {t("notifications.operations")}
-                </SectionLabel>
-                <ul role="list" aria-label={t("notifications.operations")} {...stylex.props(styles.list)}>
-                  {rows(operations)}
-                </ul>
+                {settingsPane !== PLUGINS_PANE && (
+                  <Tooltip>
+                    <Button
+                      aria-label={t("notifications.settings")}
+                      onClick={() =>
+                        openWorkspaceSettingsPane(
+                          workspace,
+                          settingsPane,
+                          trigger.current ?? undefined,
+                        )
+                      }
+                      variant="ghost"
+                      isIconOnly
+                      size="sm"
+                    >
+                      <Icon glyph={iconGlyph("settings")} size="sm" />
+                    </Button>
+                    <Tooltip.Content>{t("notifications.settings")}</Tooltip.Content>
+                  </Tooltip>
+                )}
+                {log.some((entry) => !entry.operation?.pending) && (
+                  <Tooltip>
+                    <Button
+                      aria-label={t("notifications.clearAll")}
+                      onClick={() => {
+                        panel.current?.focus();
+                        clearAll();
+                      }}
+                      variant="ghost"
+                      isIconOnly
+                      size="sm"
+                    >
+                      <Icon glyph={iconGlyph("trash")} size="sm" />
+                    </Button>
+                    <Tooltip.Content>{t("notifications.clearAll")}</Tooltip.Content>
+                  </Tooltip>
+                )}
               </>
-            )}
-            {notices.length > 0 && <ul role="list" {...stylex.props(styles.list)}>{rows(notices)}</ul>}
-          </div>
-        )}
+            }
+          >
+            {t("notifications.title")}
+          </SectionLabel>
+          {log.length === 0 ? (
+            <Metadata className={stylex.props(styles.empty).className}>
+              {t("notifications.empty.title")}
+            </Metadata>
+          ) : (
+            <div {...stylex.props(styles.reader)}>
+              {operations.length > 0 && (
+                <>
+                  <SectionLabel className={stylex.props(styles.header).className}>
+                    {t("notifications.operations")}
+                  </SectionLabel>
+                  <ul
+                    role="list"
+                    aria-label={t("notifications.operations")}
+                    {...stylex.props(styles.list)}
+                  >
+                    {rows(operations)}
+                  </ul>
+                </>
+              )}
+              {notices.length > 0 && (
+                <ul role="list" {...stylex.props(styles.list)}>
+                  {rows(notices)}
+                </ul>
+              )}
+            </div>
+          )}
+        </Popover.Dialog>
       </Popover.Content>
-    </Popover.Root>
+    </Popover>
   );
 }
 
@@ -185,7 +214,10 @@ function NotificationRow({
   const detail = hasNamedResult ? entry.message : operation?.detail;
   return (
     <li ref={row} tabIndex={-1} {...stylex.props(styles.row, action && styles.operationRow)}>
-      <StatusDot tone={pending ? "running" : dotTone[entry.level]} className={stylex.props(styles.dot).className} />
+      <StatusDot
+        tone={pending ? "running" : dotTone[entry.level]}
+        className={stylex.props(styles.dot).className}
+      />
       <div {...stylex.props(vocab.fill)}>
         <div
           id={messageId}
@@ -193,37 +225,44 @@ function NotificationRow({
         >
           {summary}
         </div>
-        {detail && (
-          <div {...stylex.props(styles.detail, vocab.muted, typeStep.uiSm)}>{detail}</div>
+        {detail && <div {...stylex.props(styles.detail, vocab.muted, typeStep.uiSm)}>{detail}</div>}
+        {!operation && (
+          <div {...stylex.props(vocab.faint, typeStep.uiSm)}>{formatRelative(entry.timestamp)}</div>
         )}
-        {!operation && <div {...stylex.props(vocab.faint, typeStep.uiSm)}>{formatRelative(entry.timestamp)}</div>}
       </div>
       {action ? (
         <Button
-          size="sm"
-          styles={styles.action}
           aria-describedby={messageId}
           onClick={({ currentTarget }) => {
             if (operation.scope.aborted) return;
             markRead(entry.id);
             action.open(origin.current ?? currentTarget);
           }}
+          variant="ghost"
+          size="sm"
+          {...stylex.props(styles.action)}
         >
           {action.label}
         </Button>
       ) : pending ? null : entry.read ? (
         <span className="sr-only">{t("notifications.read")}</span>
       ) : (
-        <IconButton
-          icon={iconGlyph("check")}
-          size="xs"
-          aria-label={t("notifications.markRead")}
-          aria-describedby={messageId}
-          onClick={() => {
-            row.current?.focus({ preventScroll: true });
-            markRead(entry.id);
-          }}
-        />
+        <Tooltip>
+          <Button
+            aria-label={t("notifications.markRead")}
+            aria-describedby={messageId}
+            onClick={() => {
+              row.current?.focus({ preventScroll: true });
+              markRead(entry.id);
+            }}
+            variant="ghost"
+            isIconOnly
+            size="sm"
+          >
+            <Icon glyph={iconGlyph("check")} size="xs" />
+          </Button>
+          <Tooltip.Content>{t("notifications.markRead")}</Tooltip.Content>
+        </Tooltip>
       )}
     </li>
   );

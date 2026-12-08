@@ -1,15 +1,15 @@
 import { useRef, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
-  ActionMenu,
+  AlertDialog,
   Button,
   Disclosure,
+  Dropdown,
   FormField,
-  ModalDialog,
   Popover,
-  RichTooltip,
-  TextField,
   Tooltip,
+  Input,
+  Modal,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
@@ -18,25 +18,25 @@ import type { LabExampleProps } from "./story";
 
 export function TooltipExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
-  const side = foundationPlacement(variant);
+  const placement = foundationPlacement(variant);
   return (
     <div {...stylex.props(styles.row)}>
-      <Tooltip label={copy.helpDescription} side={side}>
+      <Tooltip>
         <Button variant="outline" onClick={() => observe("click", "tooltip")}>
           {copy.help}
         </Button>
+        <Tooltip.Content placement={placement}>{copy.helpDescription}</Tooltip.Content>
       </Tooltip>
-      <RichTooltip
-        trigger={
-          <Button variant="outline" onClick={() => observe("click", "rich-tooltip")}>
-            {copy.details}
-          </Button>
-        }
-        side={side}
-      >
-        <strong>{copy.title}</strong>
-        <p>{copy.helpDescription}</p>
-      </RichTooltip>
+      <Tooltip>
+        <Button variant="outline" onClick={() => observe("click", "rich-tooltip")}>
+          {copy.details}
+        </Button>
+        <Tooltip.Content placement={placement} showArrow>
+          <Tooltip.Arrow />
+          <strong>{copy.title}</strong>
+          <p>{copy.helpDescription}</p>
+        </Tooltip.Content>
+      </Tooltip>
     </div>
   );
 }
@@ -50,23 +50,27 @@ export function PopoverExample({ variant, locale, observe }: LabExampleProps) {
     observe("openChange", next);
   };
   return (
-    <Popover.Root open={open} onOpenChange={change}>
-      <Popover.Trigger render={<Button variant="outline" />}>{copy.details}</Popover.Trigger>
-      <Popover.Content side={foundationPlacement(variant)} sideOffset={8} aria-label={copy.details}>
-        <div {...stylex.props(styles.stack, styles.popup)}>
-          <FormField label={copy.note}>
-            <TextField
-              value={value}
-              onChange={(event) => {
-                setValue(event.target.value);
-                observe("valueChange.length", event.target.value.length);
-              }}
-            />
-          </FormField>
-          <Button onClick={() => change(false)}>{copy.close}</Button>
-        </div>
+    <Popover open={open} onOpenChange={change}>
+      <Button variant="outline">{copy.details}</Button>
+      <Popover.Content placement={foundationPlacement(variant)} aria-label={copy.details}>
+        <Popover.Dialog>
+          <div {...stylex.props(styles.stack, styles.popup)}>
+            <FormField label={copy.note}>
+              <Input
+                value={value}
+                onChange={(event) => {
+                  setValue(event.target.value);
+                  observe("valueChange.length", event.target.value.length);
+                }}
+              />
+            </FormField>
+            <Button onClick={() => change(false)} variant="ghost">
+              {copy.close}
+            </Button>
+          </div>
+        </Popover.Dialog>
       </Popover.Content>
-    </Popover.Root>
+    </Popover>
   );
 }
 
@@ -76,11 +80,18 @@ export function ModalExample({ variant, locale, observe }: LabExampleProps) {
   const [draft, setDraft] = useState(copy.draft);
   const [settlement, setSettlement] = useState<"saved" | "discarded" | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const confirmation = variant === views.confirmation.id;
   const size = variant === views.sm.id || variant === views.lg.id ? variant : "md";
   const change = (next: boolean) => {
     setOpen(next);
     observe("openChange", next);
+  };
+  const settle = (next: "saved" | "discarded") => {
+    setSettlement(next);
+    if (next === "discarded") {
+      setDraft("");
+      observe("discard");
+    } else observe("save.length", draft.length);
+    change(false);
   };
   return (
     <div {...stylex.props(styles.stack)}>
@@ -88,50 +99,69 @@ export function ModalExample({ variant, locale, observe }: LabExampleProps) {
         {copy.openDialog}
       </Button>
       {settlement && <p role="status">{copy[settlement]}</p>}
-      <ModalDialog
-        open={open}
-        onOpenChange={change}
-        title={confirmation ? copy.confirmTitle : copy.title}
-        description={confirmation ? copy.confirmDescription : copy.overlayDescription}
-        closeLabel={copy.close}
-        size={size}
-        role={confirmation ? "alertdialog" : "dialog"}
-        finalFocus={opener}
-        footer={
-          <>
-            <Button onClick={() => change(false)}>{copy.cancel}</Button>
-            <Button
-              variant={confirmation ? "tonal" : "primary"}
-              tone={confirmation ? "negative" : undefined}
-              onClick={() => {
-                if (confirmation) setDraft("");
-                setSettlement(confirmation ? "discarded" : "saved");
-                if (confirmation) observe("discard");
-                else observe("save.length", draft.length);
-                change(false);
-              }}
-            >
-              {confirmation ? copy.discard : copy.save}
-            </Button>
-          </>
-        }
-      >
-        <FormField label={copy.note}>
-          <TextField
-            value={draft}
-            readOnly={confirmation}
-            onChange={(event) => {
-              setDraft(event.target.value);
-              observe("valueChange.length", event.target.value.length);
-            }}
-          />
-        </FormField>
-      </ModalDialog>
+      {variant === views.confirmation.id ? (
+        <AlertDialog open={open} onOpenChange={change}>
+          <AlertDialog.Backdrop>
+            <AlertDialog.Container size="sm" finalFocus={opener}>
+              <AlertDialog.Dialog>
+                <AlertDialog.Header>
+                  <AlertDialog.Icon status="danger" />
+                  <AlertDialog.Heading>{copy.confirmTitle}</AlertDialog.Heading>
+                </AlertDialog.Header>
+                <AlertDialog.Body>
+                  <p>{copy.confirmDescription}</p>
+                </AlertDialog.Body>
+                <AlertDialog.Footer>
+                  <Button onClick={() => change(false)} variant="tertiary">
+                    {copy.cancel}
+                  </Button>
+                  <Button onClick={() => settle("discarded")} variant="danger">
+                    {copy.discard}
+                  </Button>
+                </AlertDialog.Footer>
+              </AlertDialog.Dialog>
+            </AlertDialog.Container>
+          </AlertDialog.Backdrop>
+        </AlertDialog>
+      ) : (
+        <Modal open={open} onOpenChange={change}>
+          <Modal.Backdrop>
+            <Modal.Container size={size} finalFocus={opener}>
+              <Modal.Dialog>
+                <Modal.CloseTrigger aria-label={copy.close} />
+                <Modal.Header>
+                  <Modal.Heading>{copy.title}</Modal.Heading>
+                </Modal.Header>
+                <Modal.Body>
+                  <Modal.Description>{copy.overlayDescription}</Modal.Description>
+                  <FormField label={copy.note}>
+                    <Input
+                      value={draft}
+                      onChange={(event) => {
+                        setDraft(event.target.value);
+                        observe("valueChange.length", event.target.value.length);
+                      }}
+                    />
+                  </FormField>
+                </Modal.Body>
+                <Modal.Footer>
+                  <Button onClick={() => change(false)} variant="secondary">
+                    {copy.cancel}
+                  </Button>
+                  <Button onClick={() => settle("saved")} variant="primary">
+                    {copy.save}
+                  </Button>
+                </Modal.Footer>
+              </Modal.Dialog>
+            </Modal.Container>
+          </Modal.Backdrop>
+        </Modal>
+      )}
     </div>
   );
 }
 
-export function ActionMenuExample({ variant, locale, observe }: LabExampleProps) {
+export function DropdownExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   type Action = "open" | "duplicate" | "remove" | "unavailable";
   const [selected, setSelected] = useState<Action | null>(null);
@@ -141,17 +171,23 @@ export function ActionMenuExample({ variant, locale, observe }: LabExampleProps)
   };
   return (
     <div {...stylex.props(styles.stack)}>
-      <ActionMenu
-        label={copy.actions}
-        triggerContent={copy.actions}
-        disabled={variant === views.disabled.id}
-        items={[
-          { label: copy.open, onSelect: () => select("open") },
-          { label: copy.duplicate, onSelect: () => select("duplicate") },
-          { label: copy.remove, onSelect: () => select("remove"), tone: "negative" },
-          { label: copy.unavailable, onSelect: () => select("unavailable"), disabled: true },
-        ]}
-      />
+      <Dropdown>
+        <Button variant="secondary" disabled={variant === views.disabled.id}>
+          {copy.actions}
+        </Button>
+        <Dropdown.Popover placement="bottom start" aria-label={copy.actions}>
+          <Dropdown.Menu>
+            <Dropdown.Item onClick={() => select("open")}>{copy.open}</Dropdown.Item>
+            <Dropdown.Item onClick={() => select("duplicate")}>{copy.duplicate}</Dropdown.Item>
+            <Dropdown.Item variant="danger" onClick={() => select("remove")}>
+              {copy.remove}
+            </Dropdown.Item>
+            <Dropdown.Item disabled onClick={() => select("unavailable")}>
+              {copy.unavailable}
+            </Dropdown.Item>
+          </Dropdown.Menu>
+        </Dropdown.Popover>
+      </Dropdown>
       {selected && (
         <p role="status">
           {copy.actionResult}: {copy[selected]}
@@ -166,7 +202,7 @@ function DisclosureDraft({ locale, observe }: Pick<LabExampleProps, "locale" | "
   const [draft, setDraft] = useState(copy.draft);
   return (
     <FormField label={copy.retainedDraft}>
-      <TextField
+      <Input
         value={draft}
         onChange={(event) => {
           setDraft(event.target.value);
@@ -182,19 +218,26 @@ export function DisclosureExample({ variant, locale, observe }: LabExampleProps)
   const [open, setOpen] = useState(false);
   return (
     <Disclosure
-      title={copy.disclosure}
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
         observe("openChange", next);
       }}
-      variant={variant === views.row.id ? "row" : "plain"}
-      keepMounted={variant === views.retained.id}
     >
-      <div {...stylex.props(styles.stack)}>
-        <p>{copy.disclosureBody}</p>
-        <DisclosureDraft locale={locale} observe={observe} />
-      </div>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {copy.disclosure}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content keepMounted={variant === views.retained.id}>
+        <Disclosure.Body>
+          <div {...stylex.props(styles.stack)}>
+            <p>{copy.disclosureBody}</p>
+            <DisclosureDraft locale={locale} observe={observe} />
+          </div>
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }

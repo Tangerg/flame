@@ -1,9 +1,10 @@
+import * as stylex from "@stylexjs/stylex";
 import { useId } from "react";
 import * as token from "@flame/ui/tokens.stylex";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import type { Translate } from "@flame/component-sdk";
 import type { Provider } from "@flame/runtime-client/wire";
-import { FormField, TextField } from "@flame/ui";
+import { FormField, Input, vocab } from "@flame/ui";
 import type { ProviderCredentialsDraft } from "./draft";
 
 function pathHint(
@@ -54,11 +55,9 @@ export function EndpointField({
           : "providers.baseUrl.label",
       )}
     >
-      <TextField
-        font="mono"
+      <Input
         type="text"
         required={provider.requiresBaseUrl}
-        invalid={error !== undefined}
         aria-label={t("providers.baseUrl.aria", {
           provider: providerDisplayName(provider.id),
         })}
@@ -70,9 +69,22 @@ export function EndpointField({
         value={draft.baseURL(provider)}
         onChange={(event) => change(draft.withBaseURL(event.target.value))}
         placeholder={provider.endpoint?.example}
+        aria-invalid={error !== undefined || undefined}
+        spellCheck={false}
+        autoCorrect="off"
+        autoCapitalize="none"
+        {...stylex.props(vocab.mono)}
       />
-      {hint && <span id={hintId} style={{ color: token.color.fgMuted }}>{hint}</span>}
-      {issue && <span id={errorId} style={{ color: token.color.negative }}>{issue}</span>}
+      {hint && (
+        <span id={hintId} style={{ color: token.color.muted }}>
+          {hint}
+        </span>
+      )}
+      {issue && (
+        <span id={errorId} style={{ color: token.color.dangerSoftForeground }}>
+          {issue}
+        </span>
+      )}
     </FormField>
   );
 }

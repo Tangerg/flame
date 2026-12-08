@@ -1,5 +1,12 @@
 import { summarizeWorkingTreeChanges } from "./workingTreeChanges";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Copy, FileDiff } from "@flame/icons/react";
 import {
   defineComponent,
@@ -12,7 +19,6 @@ import {
   Checkbox,
   type DiffLineRange,
   DiffStat,
-  IconButton,
   isImeKey,
   Metadata,
   Panel,
@@ -22,6 +28,10 @@ import {
   SearchField,
   useContentVisible,
   useCopy,
+  Label,
+  Button,
+  Tooltip,
+  Icon,
 } from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -56,7 +66,11 @@ import {
 } from "./diffViews";
 import { DiffReview } from "./DiffReview";
 import { reviewSource, type ReviewNote } from "./reviewFeedback";
-import { captureViewedFiles, viewedFilesScope, type ViewedFileStore } from "./viewedFiles";
+import {
+  captureViewedFiles,
+  viewedFilesScope,
+  type ViewedFileStore,
+} from "./viewedFiles";
 
 const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 
@@ -84,10 +98,14 @@ export const WorkspaceDiff = defineComponent((source) => {
   const bookmarks = new Map<string, DiffBookmark>();
   const reviews = new Map<string, readonly ReviewNote[]>();
   const viewedFiles = captureViewedFiles(source);
-  source.signal.addEventListener("abort", () => {
-    bookmarks.clear();
-    reviews.clear();
-  }, { once: true });
+  source.signal.addEventListener(
+    "abort",
+    () => {
+      bookmarks.clear();
+      reviews.clear();
+    },
+    { once: true },
+  );
 
   return function WorkspaceDiffView({ context, locale }) {
     const workspace = useMemo(
@@ -142,25 +160,31 @@ function DiffPane({
       ? previous
       : undefined;
   });
-  const [query, setQuery] = useState<Query>(() =>
-    bookmark?.query ?? {
-      mode: "worktree",
-      ...(workspace.focusPath ? { path: workspace.focusPath } : {}),
-    },
+  const [query, setQuery] = useState<Query>(
+    () =>
+      bookmark?.query ?? {
+        mode: "worktree",
+        ...(workspace.focusPath ? { path: workspace.focusPath } : {}),
+      },
   );
   const timeFormat = useMemo(
     () => new Intl.DateTimeFormat(locale, { timeStyle: "medium" }),
     [locale],
   );
   const [filter, setFilter] = useState(bookmark?.filter ?? "");
-  const [layout, setLayout] = useState<DiffLayout>(bookmark?.layout ?? "unified");
+  const [layout, setLayout] = useState<DiffLayout>(
+    bookmark?.layout ?? "unified",
+  );
   const [notes, setNotes] = useState(() => reviews.get(scope) ?? []);
-  const viewed = useSyncExternalStore(viewedFiles.subscribe, () => viewedFiles.read(scope));
-  const [selection, setSelection] = useState<Selection>(() =>
-    bookmark?.selection ??
-    (workspace.focusPath
-      ? { view: "file", path: workspace.focusPath, returnTo: "source" }
-      : { view: "files", path: null }),
+  const viewed = useSyncExternalStore(viewedFiles.subscribe, () =>
+    viewedFiles.read(scope),
+  );
+  const [selection, setSelection] = useState<Selection>(
+    () =>
+      bookmark?.selection ??
+      (workspace.focusPath
+        ? { view: "file", path: workspace.focusPath, returnTo: "source" }
+        : { view: "files", path: null }),
   );
   const [changedReader, setChangedReader] = useState<string>();
 
@@ -175,7 +199,10 @@ function DiffPane({
   const lastFocus = useRef<HTMLElement>(null);
   const pendingFocus = useRef<PendingFocus | null>(null);
   const reviewLine = useRef<(lines: DiffLineRange) => void>(null);
-  const openReview = useCallback((lines: DiffLineRange) => reviewLine.current?.(lines), []);
+  const openReview = useCallback(
+    (lines: DiffLineRange) => reviewLine.current?.(lines),
+    [],
+  );
 
   const { read, refresh, observationFailed } = useDiffRead({
     runtime,
@@ -237,56 +264,75 @@ function DiffPane({
   );
   const copyPatch = useCopy(patch, copyLabel);
   const copyAction = patch ? (
-    <IconButton
-      icon={Copy}
-      size="sm"
-      aria-label={copyLabel}
-      onClick={() => void copyPatch()}
-    />
+    <Tooltip>
+      <Button
+        aria-label={copyLabel}
+        onClick={() => void copyPatch()}
+        variant="ghost"
+        isIconOnly
+        size="sm"
+      >
+        <Icon glyph={Copy} size="sm" />
+      </Button>
+      <Tooltip.Content>{copyLabel}</Tooltip.Content>
+    </Tooltip>
   ) : null;
   const currentRead = !read.loading && !read.error && accepted?.query === query;
   const viewedInMode = accepted && viewed?.[accepted.query.mode];
   const progress = useMemo(
-    () => context.sessionId && accepted ? reviewProgress(accepted, viewedInMode) : undefined,
+    () =>
+      context.sessionId && accepted
+        ? reviewProgress(accepted, viewedInMode)
+        : undefined,
     [accepted, context.sessionId, viewedInMode],
   );
   const fileState = file && progress?.states.get(file.path);
-  const viewedAction = accepted && file && fileState && filePatch ? (
-    <Checkbox
-      label={t("review.viewed")}
-      checked={fileState === "viewed"}
-      onCheckedChange={(checked) => {
-        if (sourceSignal.aborted || componentSignal.aborted) return;
-        viewedFiles.update(
-          scope,
-          accepted.query.mode,
-          file.path,
-          checked ? { baseline: accepted.diff.baseline, patch: filePatch } : undefined,
-        );
-      }}
-    />
-  ) : null;
+  const viewedAction =
+    accepted && file && fileState && filePatch ? (
+      <Checkbox
+        checked={fileState === "viewed"}
+        onCheckedChange={(checked) => {
+          if (sourceSignal.aborted || componentSignal.aborted) return;
+          viewedFiles.update(
+            scope,
+            accepted.query.mode,
+            file.path,
+            checked
+              ? { baseline: accepted.diff.baseline, patch: filePatch }
+              : undefined,
+          );
+        }}
+      >
+        <Checkbox.Content>
+          <Checkbox.Control>
+            <Checkbox.Indicator />
+          </Checkbox.Control>
+          <Label>{t("review.viewed")}</Label>
+        </Checkbox.Content>
+      </Checkbox>
+    ) : null;
   const canReview = Boolean(context.sessionId && context.composer);
   const review = canReview ? reviewSource(accepted, file) : undefined;
-  const reviewAction = canReview && (review || notes.length > 0) ? (
-    <DiffReview
-      ref={reviewLine}
-      context={context}
-      t={t}
-      workspace={workspace.ref}
-      source={review}
-      notes={notes}
-      onNotes={(next) => {
-        if (sourceSignal.aborted) return;
-        if (next.length) reviews.set(scope, next);
-        else reviews.delete(scope);
-        setNotes(next);
-      }}
-      onRemoveLast={() => {
-        (refreshButton.current ?? heading.current)?.focus();
-      }}
-    />
-  ) : null;
+  const reviewAction =
+    canReview && (review || notes.length > 0) ? (
+      <DiffReview
+        ref={reviewLine}
+        context={context}
+        t={t}
+        workspace={workspace.ref}
+        source={review}
+        notes={notes}
+        onNotes={(next) => {
+          if (sourceSignal.aborted) return;
+          if (next.length) reviews.set(scope, next);
+          else reviews.delete(scope);
+          setNotes(next);
+        }}
+        onRemoveLast={() => {
+          (refreshButton.current ?? heading.current)?.focus();
+        }}
+      />
+    ) : null;
   const acceptedStatus = accepted
     ? t(
         currentRead
@@ -369,10 +415,18 @@ function DiffPane({
   );
   useLayoutEffect(() => {
     const body = bodyViewport.current;
-    if (visible && body?.clientHeight && accepted && positionVersion !== undefined) {
+    if (
+      visible &&
+      body?.clientHeight &&
+      accepted &&
+      positionVersion !== undefined
+    ) {
       const previous = position.current;
       if (previous && positionedRead.current !== accepted) {
-        if (previous.version === positionVersion && previous.patch === positionPatch) {
+        if (
+          previous.version === positionVersion &&
+          previous.patch === positionPatch
+        ) {
           body.scrollTop = previous.top;
         } else if (filePath !== undefined && previous.filePath === filePath) {
           body.scrollTop = 0;
@@ -412,7 +466,12 @@ function DiffPane({
       }}
       onScrollCapture={(event) => {
         const body = bodyViewport.current;
-        if (visible && event.target === body && body?.clientHeight && position.current)
+        if (
+          visible &&
+          event.target === body &&
+          body?.clientHeight &&
+          position.current
+        )
           position.current.top = body.scrollTop;
       }}
       onKeyDown={(event) => {
@@ -442,15 +501,18 @@ function DiffPane({
               refreshRef={refreshButton}
               filter={
                 hasFiles && (
-                  <SearchField
-                    ref={search}
-                    aria-label={t("filter.label")}
-                    placeholder={t("filter.placeholder")}
-                    value={filter}
-                    onChange={(event) => filterFiles(event.target.value)}
-                    onClear={() => filterFiles("")}
-                    clearLabel={t("filter.clear")}
-                  />
+                  <SearchField value={filter} onClear={() => filterFiles("")}>
+                    <SearchField.Group>
+                      <SearchField.SearchIcon />
+                      <SearchField.Input
+                        ref={search}
+                        aria-label={t("filter.label")}
+                        placeholder={t("filter.placeholder")}
+                        onChange={(event) => filterFiles(event.target.value)}
+                      />
+                      <SearchField.ClearButton aria-label={t("filter.clear")} />
+                    </SearchField.Group>
+                  </SearchField>
                 )
               }
               reviewAction={reviewAction}
@@ -594,7 +656,9 @@ function WorktreeChangesRow({
   locale,
   input,
   viewedFiles,
-}: PluginComponentProps<WorkspaceChangesActionInput> & { viewedFiles: ViewedFileStore }) {
+}: PluginComponentProps<WorkspaceChangesActionInput> & {
+  viewedFiles: ViewedFileStore;
+}) {
   const t = useTranslator(CATALOGS, locale);
   const visible = useContentVisible();
   const summary = summarizeWorkingTreeChanges(input?.changes);
@@ -623,7 +687,9 @@ function WorktreeChangesRow({
               t={t}
               fileCount={summary.files}
             />
-          ) : t("worktree.files", { count: summary.files })
+          ) : (
+            t("worktree.files", { count: summary.files })
+          )
         }
       />
       {counted && <DiffStat added={summary.added} removed={summary.removed} />}
@@ -648,7 +714,9 @@ function WorktreeReviewStatus({
 }) {
   const workspace = useMemo(() => ({ ref: { path } }), [path]);
   const scope = viewedFilesScope(context.sessionId, path);
-  const viewed = useSyncExternalStore(viewedFiles.subscribe, () => viewedFiles.read(scope));
+  const viewed = useSyncExternalStore(viewedFiles.subscribe, () =>
+    viewedFiles.read(scope),
+  );
   const { runtime, signal, track } = context;
   const { read, observationFailed } = useDiffRead({
     runtime,
@@ -658,10 +726,14 @@ function WorktreeReviewStatus({
     query: worktreeQuery,
     visible: true,
   });
-  const progress = observationFailed ? undefined : worktreeReviewProgress(read, viewed?.worktree);
+  const progress = observationFailed
+    ? undefined
+    : worktreeReviewProgress(read, viewed?.worktree);
   return (
     <span role="status">
-      {progress ? t("review.remaining", progress) : t("worktree.files", { count: fileCount })}
+      {progress
+        ? t("review.remaining", progress)
+        : t("worktree.files", { count: fileCount })}
     </span>
   );
 }

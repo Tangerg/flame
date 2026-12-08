@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { flushSync } from "react-dom";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
@@ -17,6 +18,8 @@ import {
   Select,
   TextArea,
   Toolbar,
+  vocab,
+  ListBox,
 } from "@flame/ui";
 import type { ExecuteInput, Surface } from "./types";
 import { LIMITS } from "../contracts/limits";
@@ -42,18 +45,56 @@ function reviewTargetsSurface(
 function SurfaceContext({ surface, t }: { surface: Surface; t: Translate }) {
   return (
     <>
-      <Disclosure title={t("context.instructions")}>
-        <Source
-          t={t}
-          value={surface.instructions}
-          label={t("context.instructions")}
-        />
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("context.instructions")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <Source
+              t={t}
+              value={surface.instructions}
+              label={t("context.instructions")}
+            />
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
-      <Disclosure title={t("context.tools")}>
-        <Source value={surface.toolsJSON} label={t("context.tools")} t={t} />
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("context.tools")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <Source
+              value={surface.toolsJSON}
+              label={t("context.tools")}
+              t={t}
+            />
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
-      <Disclosure title={t("context.server")}>
-        <Source value={surface.serverJSON} label={t("context.server")} t={t} />
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("context.server")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <Source
+              value={surface.serverJSON}
+              label={t("context.server")}
+              t={t}
+            />
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
     </>
   );
@@ -172,6 +213,7 @@ function ExecuteForm({
               onClick={() => {
                 closeReview();
               }}
+              variant="ghost"
             >
               {t("execute.back")}
             </Button>
@@ -191,19 +233,36 @@ function ExecuteForm({
       )}
       <RecordGroup hidden={!editing}>
         <Select
-          label={t("execute.tool")}
           value={tool}
-          options={ENGINE_TOOLS.map((value) => ({ value, label: value }))}
           disabled={!ready || pending}
           onValueChange={(value) => {
             setTool(value as ExecuteInput["tool"]);
             setArgumentsJSON("{}");
           }}
-        />
+          items={ENGINE_TOOLS.map((value) => ({ value, label: value }))}
+        >
+          <Select.Trigger aria-label={t("execute.tool")}>
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              {(option) => (
+                <ListBox.Item
+                  id={option.value}
+                  textValue={option.label}
+                  disabled={option.disabled}
+                >
+                  {option.label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              )}
+            </ListBox>
+          </Select.Popover>
+        </Select>
         <FormField label={t("execute.arguments")}>
           <TextArea
             ref={editor}
-            font="mono"
             value={argumentsJSON}
             onChange={(event) => {
               setArgumentsJSON(event.target.value);
@@ -211,9 +270,13 @@ function ExecuteForm({
             }}
             rows={8}
             maxLength={LIMITS.maxInputBytes}
-            readOnly={!ready || pending}
-            invalid={error !== undefined}
             aria-describedby={error ? errorId : undefined}
+            aria-invalid={error !== undefined || undefined}
+            readOnly={!ready || pending}
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="none"
+            {...stylex.props(vocab.mono)}
           />
         </FormField>
         {error && (
@@ -221,7 +284,7 @@ function ExecuteForm({
             <RecordBody>{error}</RecordBody>
           </div>
         )}
-        <Button disabled={!ready || pending} onClick={prepare}>
+        <Button disabled={!ready || pending} onClick={prepare} variant="ghost">
           {t("execute.review")}
         </Button>
       </RecordGroup>

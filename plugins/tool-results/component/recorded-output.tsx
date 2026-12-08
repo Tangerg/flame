@@ -17,7 +17,6 @@ import {
   Button,
   CodeCaption,
   CodeFrame,
-  IconButton,
   Metadata,
   Popover,
   copyReaderSelection,
@@ -31,6 +30,8 @@ import {
   selectAllInReader,
   trackHorizontalScroll,
   useCodeWrap,
+  Tooltip,
+  Icon,
 } from "@flame/ui";
 import type { CapturedToolResult, Translate } from "@flame/component-sdk";
 import { ansiLineStyles, ansiText, renderAnsi } from "./ansi";
@@ -152,9 +153,10 @@ function OutputCaptionActions({
     <>
       {hasEarlier && (
         <Button
-          size="xs"
           aria-expanded={expanded}
           onClick={(event) => onToggle(event.currentTarget)}
+          variant="ghost"
+          size="sm"
         >
           {expanded
             ? t("output.collapse")
@@ -164,20 +166,32 @@ function OutputCaptionActions({
         </Button>
       )}
       {expanded && !atEnd && (
-        <IconButton
-          icon={ArrowDownToLine}
-          size="xs"
-          aria-label={t("output.jumpToLatest")}
-          onClick={onJumpToLatest}
-        />
+        <Tooltip>
+          <Button
+            aria-label={t("output.jumpToLatest")}
+            onClick={onJumpToLatest}
+            variant="ghost"
+            isIconOnly
+            size="sm"
+          >
+            <Icon glyph={ArrowDownToLine} size="xs" />
+          </Button>
+          <Tooltip.Content>{t("output.jumpToLatest")}</Tooltip.Content>
+        </Tooltip>
       )}
       {expanded && view.mode !== "finding" && (
-        <IconButton
-          icon={Search}
-          size="xs"
-          aria-label={t("find.open")}
-          onClick={onFind}
-        />
+        <Tooltip>
+          <Button
+            aria-label={t("find.open")}
+            onClick={onFind}
+            variant="ghost"
+            isIconOnly
+            size="sm"
+          >
+            <Icon glyph={Search} size="xs" />
+          </Button>
+          <Tooltip.Content>{t("find.open")}</Tooltip.Content>
+        </Tooltip>
       )}
     </>
   );
@@ -188,25 +202,45 @@ type OutputPage = NonNullable<CapturedToolResult["outputPage"]>;
 function OutputPageDetails({ page, t }: { page: OutputPage; t: Translate }) {
   const label = t("output.details");
   return (
-    <Popover.Root>
-      <Popover.Trigger render={<Button variant="ghost" size="xs">{label}</Button>} />
-      <Popover.Content aria-label={label} side="top" align="end" sideOffset={4}>
-        <div style={{ display: "grid", gap: token.space.s1, padding: token.space.s2 }}>
-          <Metadata>
-            {t("output.byteRange", {
-              start: String(page.offset),
-              end: String(page.nextOffset),
-            })}
-          </Metadata>
-          {page.shellId && <Metadata>{t("output.shell", { id: page.shellId })}</Metadata>}
-          {page.status && <Metadata>{page.status}</Metadata>}
-        </div>
+    <Popover>
+      <Button variant="ghost" size="sm">
+        {label}
+      </Button>
+      <Popover.Content placement="top end" aria-label={label}>
+        <Popover.Dialog>
+          <div
+            style={{
+              display: "grid",
+              gap: token.space.s1,
+              padding: token.space.s2,
+            }}
+          >
+            <Metadata>
+              {t("output.byteRange", {
+                start: String(page.offset),
+                end: String(page.nextOffset),
+              })}
+            </Metadata>
+            {page.shellId && (
+              <Metadata>{t("output.shell", { id: page.shellId })}</Metadata>
+            )}
+            {page.status && <Metadata>{page.status}</Metadata>}
+          </div>
+        </Popover.Dialog>
       </Popover.Content>
-    </Popover.Root>
+    </Popover>
   );
 }
 
-export function RecordedOutput({ text, page, t }: { text: string; page?: OutputPage; t: Translate }) {
+export function RecordedOutput({
+  text,
+  page,
+  t,
+}: {
+  text: string;
+  page?: OutputPage;
+  t: Translate;
+}) {
   const details = page && <OutputPageDetails page={page} t={t} />;
   const notices = [];
   if (page?.hasMore) notices.push(t("result.morePages"));
@@ -217,10 +251,19 @@ export function RecordedOutput({ text, page, t }: { text: string; page?: OutputP
   return (
     <>
       {notices.length > 0 && (
-        <Metadata style={{ marginBlockEnd: token.space.s1_5 }}>{notices.join(" · ")}</Metadata>
+        <Metadata style={{ marginBlockEnd: token.space.s1_5 }}>
+          {notices.join(" · ")}
+        </Metadata>
       )}
       {text === "" ? (
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: token.space.s1_5 }}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: token.space.s1_5,
+          }}
+        >
           <Metadata>{t("output.empty")}</Metadata>
           {details}
         </div>
@@ -231,7 +274,15 @@ export function RecordedOutput({ text, page, t }: { text: string; page?: OutputP
   );
 }
 
-function OutputReader({ text, details, t }: { text: string; details?: ReactNode; t: Translate }) {
+function OutputReader({
+  text,
+  details,
+  t,
+}: {
+  text: string;
+  details?: ReactNode;
+  t: Translate;
+}) {
   const wrapped = useCodeWrap();
   const lines = useMemo(() => text.replace(/\n$/, "").split("\n"), [text]);
   const lineIndices = useMemo(
@@ -413,7 +464,9 @@ function OutputReader({ text, details, t }: { text: string; details?: ReactNode;
           <ReadingList
             ref={reader}
             className={
-              wrapped ? "reading-focus-edge" : "reading-focus-edge reading-unwrapped-rows"
+              wrapped
+                ? "reading-focus-edge"
+                : "reading-focus-edge reading-unwrapped-rows"
             }
             style={wrapped ? { flexDirection: "column" } : undefined}
             data={lineIndices}

@@ -19,7 +19,8 @@ import {
   PanelSection,
   PanelTitle,
   Select,
-  TextField,
+  ListBox,
+  Input,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -203,7 +204,7 @@ function ProjectSales({
     <>
       {error && <p role="alert">{error}</p>}
       {retry && (
-        <Button disabled={!!pending} onClick={retry}>
+        <Button disabled={!!pending} onClick={retry} variant="ghost">
           {t("recover")}
         </Button>
       )}
@@ -211,21 +212,41 @@ function ProjectSales({
         {datasets.length > 0 && (
           <FormField label={t("dataset")}>
             <Select
-              label={t("dataset")}
+              placeholder={t("dataset")}
               value={datasetId ?? null}
               disabled={!available}
               onValueChange={(id) => {
+                if (id === null) return;
                 setSelection(id);
                 setOpened(undefined);
                 setView(undefined);
                 setRecent([]);
                 setDraft(undefined);
               }}
-              options={datasets.map((item) => ({
+              items={datasets.map((item) => ({
                 value: item.datasetId,
                 label: `${item.filename} · v${item.revision}`,
               }))}
-            />
+            >
+              <Select.Trigger aria-label={t("dataset")}>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {(option) => (
+                    <ListBox.Item
+                      id={option.value}
+                      textValue={option.label}
+                      disabled={option.disabled}
+                    >
+                      {option.label}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  )}
+                </ListBox>
+              </Select.Popover>
+            </Select>
           </FormField>
         )}
         <FormField label={t("file")}>
@@ -241,6 +262,7 @@ function ProjectSales({
           <Button
             disabled={!available || !file}
             onClick={() => void importFile(false)}
+            variant="ghost"
           >
             {t("newDataset")}
           </Button>
@@ -248,6 +270,7 @@ function ProjectSales({
             <Button
               disabled={!available || !file}
               onClick={() => void importFile(true)}
+              variant="ghost"
             >
               {t("replace")}
             </Button>
@@ -262,18 +285,28 @@ function ProjectSales({
               })}
             </Metadata>
             {dataset.issues.length > 0 && (
-              <Disclosure title={t("quality")}>
-                <ul>
-                  {dataset.issues.map((issue) => (
-                    <li key={String(issue.line)}>
-                      {String(issue.line)} · {issue.reason}
-                    </li>
-                  ))}
-                </ul>
+              <Disclosure>
+                <Disclosure.Heading>
+                  <Disclosure.Trigger>
+                    {t("quality")}
+                    <Disclosure.Indicator />
+                  </Disclosure.Trigger>
+                </Disclosure.Heading>
+                <Disclosure.Content>
+                  <Disclosure.Body>
+                    <ul>
+                      {dataset.issues.map((issue) => (
+                        <li key={String(issue.line)}>
+                          {String(issue.line)} · {issue.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </Disclosure.Body>
+                </Disclosure.Content>
               </Disclosure>
             )}
             <FormField label={t("basisPoints")}>
-              <TextField
+              <Input
                 type="number"
                 min={0}
                 max={20000}
@@ -284,8 +317,6 @@ function ProjectSales({
               />
             </FormField>
             <Button
-              variant="primary"
-              pending={pending === "calculate"}
               disabled={
                 !available || !validBasis || projectNumber(dataset.rows) === 0
               }
@@ -304,6 +335,8 @@ function ProjectSales({
                   "calculate",
                 );
               }}
+              variant="primary"
+              isPending={pending === "calculate"}
             >
               {pending === "calculate" ? t("generating") : t("run")}
             </Button>
@@ -313,17 +346,37 @@ function ProjectSales({
       {recent.length > 0 && (
         <PanelSection title={t("resultList")}>
           <Select
-            label={t("resultList")}
+            placeholder={t("resultList")}
             value={opened ?? null}
             onValueChange={(id) => {
+              if (id === null) return;
               setView(undefined);
               setOpened(id);
             }}
-            options={recent.map((result) => ({
+            items={recent.map((result) => ({
               value: result.id,
               label: `v${result.datasetRevision} · ${result.parameters.costBasisPoints} · ${new Date(result.finishedAt).toLocaleString(locale)}`,
             }))}
-          />
+          >
+            <Select.Trigger aria-label={t("resultList")}>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {(option) => (
+                  <ListBox.Item
+                    id={option.value}
+                    textValue={option.label}
+                    disabled={option.disabled}
+                  >
+                    {option.label}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                )}
+              </ListBox>
+            </Select.Popover>
+          </Select>
         </PanelSection>
       )}
       {view && (

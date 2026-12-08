@@ -205,7 +205,7 @@ export const businessStories: readonly LabStory[] = [
     id: "business-message",
     ...messages.stories.message,
     group: messages.groups.workspace,
-    source: "apps/web/src/ui/atoms/system-message.tsx",
+    source: "packages/ui/src/alert.tsx",
     ...COMPACT_PREVIEW,
     variants: messageVariants,
     load: () => import("./businessFeedback").then((module) => ({ default: module.MessageExample })),

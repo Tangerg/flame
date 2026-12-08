@@ -12,7 +12,6 @@ import {
 } from "react";
 import { ARTIFACT_SURFACE } from "./artifact-surface";
 import { useCopy } from "./clipboard";
-import { IconButton } from "./icon-button";
 import { isImeKey } from "./keyboard";
 import { presentCodeContent } from "./reading-text";
 import {
@@ -30,6 +29,10 @@ import {
   type DiffSourceProps,
 } from "./source-renderers";
 import { color, font, leading, space, type, weight } from "./tokens.stylex";
+import { Button } from "./button";
+import { ToggleButton } from "./toggle-button";
+import { Tooltip } from "./tooltip";
+import { Icon } from "./font-scale";
 
 let wrapCode = false;
 const wrapListeners = new Set<() => void>();
@@ -98,7 +101,7 @@ const styles = stylex.create({
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
-    color: color.fgMuted,
+    color: color.muted,
     fontWeight: weight.medium,
   },
   actions: {
@@ -164,20 +167,25 @@ export function CodeFrame({
 
 export function CodeWrapButton({
   labels = ENGLISH_CODE_ACTIONS,
-  size = "xs",
 }: {
   labels?: Pick<CodeActionLabels, "wrap" | "unwrap">;
-  size?: ComponentPropsWithoutRef<typeof IconButton>["size"];
 }) {
   const wrapped = useCodeWrap();
+  const label = wrapped ? labels.unwrap : labels.wrap;
   return (
-    <IconButton
-      icon={wrapped ? WrapText : UnfoldHorizontal}
-      size={size}
-      active={wrapped}
-      onClick={() => setCodeWrap(!wrapped)}
-      aria-label={wrapped ? labels.unwrap : labels.wrap}
-    />
+    <Tooltip>
+      <ToggleButton
+        pressed={wrapped}
+        onPressedChange={setCodeWrap}
+        aria-label={label}
+        variant="ghost"
+        isIconOnly
+        size="sm"
+      >
+        <Icon glyph={wrapped ? WrapText : UnfoldHorizontal} />
+      </ToggleButton>
+      <Tooltip.Content>{label}</Tooltip.Content>
+    </Tooltip>
   );
 }
 
@@ -206,14 +214,19 @@ export function CodeActions({
       {children}
       {wrappable && <CodeWrapButton labels={labels} />}
       {copyable && (
-        <IconButton
-          icon={Copy}
-          size="xs"
-          tone={undefined}
-          onClick={() => void copy()}
-          {...copyReveal}
-          aria-label={labels.copy}
-        />
+        <Tooltip>
+          <Button
+            onClick={() => void copy()}
+            {...copyReveal}
+            aria-label={labels.copy}
+            variant="ghost"
+            isIconOnly
+            size="sm"
+          >
+            <Icon glyph={Copy} />
+          </Button>
+          <Tooltip.Content>{labels.copy}</Tooltip.Content>
+        </Tooltip>
       )}
     </span>
   );

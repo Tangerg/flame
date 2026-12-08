@@ -71,8 +71,8 @@ export const businessMessages = {
     message: {
       title: { "zh-CN": "业务反馈", en: "Product feedback" },
       summary: {
-        "zh-CN": "比较真实 SystemMessage 的语义色、可访问角色与操作。",
-        en: "Compare SystemMessage semantics, accessible roles and actions.",
+        "zh-CN": "比较真实 Alert 的语义色、可访问角色与操作。",
+        en: "Compare Alert statuses, accessible roles and actions.",
       },
     },
     files: {

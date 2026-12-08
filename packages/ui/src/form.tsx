@@ -32,7 +32,7 @@ const styles = stylex.create({
     // The leading field's fill bleeds by the row inset (see TextField `hang`).
     "--field-hang": space.s3,
   },
-  fieldLabel: { color: color.fgSoft, fontWeight: weight.medium },
+  fieldLabel: { color: color.foregroundSoft, fontWeight: weight.medium },
   form: {
     display: "grid",
     gridTemplateColumns: "minmax(0,1fr)",
@@ -76,7 +76,7 @@ const styles = stylex.create({
   legend: {
     padding: 0,
     marginBlockEnd: layout.contentGap,
-    color: color.fgMuted,
+    color: color.muted,
     fontWeight: weight.semibold,
   },
   recordForm: {

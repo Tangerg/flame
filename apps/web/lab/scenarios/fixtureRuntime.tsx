@@ -25,7 +25,7 @@ import { FIXTURE_DEFAULT_LOCALE, fixtureColors, fixtureTheme } from "../selectio
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import "@flame/ui/styles.css";
-import { TooltipProvider, FontScaleProvider } from "@flame/ui";
+import { FontScaleProvider, Tooltip } from "@flame/ui";
 import { CodeHighlighting } from "@/lib/highlight/CodeHighlighting";
 import { queryClient } from "@/lib/queryClient";
 import { LOCALE } from "@/features/i18n/public/extensionPoints";
@@ -211,9 +211,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
 
     const requestedLocale = query.get("locale") ?? FIXTURE_DEFAULT_LOCALE;
 
-    rootElement.classList.remove("theme-light", "theme-dark");
-
-    rootElement.classList.add(`theme-${theme}`);
+    rootElement.dataset.theme = theme;
 
     rootElement.style.setProperty("--motion-scale", String(motionScale));
 
@@ -522,7 +520,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
             <MotionConfig reducedMotion="user">
               <FontScaleProvider fontSize={visualClient.theme.store.getState().fontSize ?? 14}>
                 <CodeHighlighting>
-                  <TooltipProvider>{children}</TooltipProvider>
+                  <Tooltip.Provider>{children}</Tooltip.Provider>
                 </CodeHighlighting>
               </FontScaleProvider>
             </MotionConfig>
@@ -547,11 +545,7 @@ function startFixture(messages: NotificationFeed, render: (node: ReactNode) => v
           const pending = rootElement.querySelector("[data-surface-pending]");
           if (container!.firstElementChild && !pending) resolve();
           else if (performance.now() > expiry)
-            reject(
-              new Error(
-                "fixture surfaces did not settle before the readiness deadline",
-              ),
-            );
+            reject(new Error("fixture surfaces did not settle before the readiness deadline"));
           else requestAnimationFrame(check);
         };
         check();

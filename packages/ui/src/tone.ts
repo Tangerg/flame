@@ -1,2 +1,2 @@
-export type Tone =
-  "neutral" | "accent" | "success" | "warning" | "negative" | "info";
+/** HeroUI's semantic color vocabulary. */
+export type Tone = "default" | "accent" | "success" | "warning" | "danger";

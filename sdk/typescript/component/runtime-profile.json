@@ -1,5 +1,5 @@
 {
-  "profile": "io.github.tangerg.flame/component-runtime@18",
+  "profile": "io.github.tangerg.flame/component-runtime@19",
   "browserTargets": ["chrome137", "safari26"],
   "modules": [
     "react",
@@ -17,7 +17,6 @@
     "@flame/ui/empty-state",
     "@flame/ui/floating-surface",
     "@flame/ui/glyph-swap",
-    "@flame/ui/icon-button",
     "@flame/ui/icon-scale",
     "@flame/ui/panel",
     "@flame/ui/select",

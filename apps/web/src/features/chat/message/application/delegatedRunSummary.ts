@@ -1,5 +1,5 @@
+import { type Tone } from "@flame/ui";
 import { type DotTone } from "@/lib/tone";
-import { type Tone } from "@flame/ui/badge";
 import { type Translate, type MessageKey } from "@/lib/i18n/index";
 import { type AgentRunView } from "@/features/agent/public/sessionView";
 import {
@@ -38,17 +38,17 @@ const STATUS_VIEW: Record<
   finished: {
     labelKey: "agent.runTree.status.finished",
     dotTone: "ok",
-    ink: "neutral",
+    ink: "default",
   },
   error: {
     labelKey: "agent.runTree.status.error",
     dotTone: "err",
-    ink: "negative",
+    ink: "danger",
   },
   canceled: {
     labelKey: "agent.runTree.status.canceled",
     dotTone: "idle",
-    ink: "neutral",
+    ink: "default",
   },
   unconfirmed: {
     labelKey: "agent.runOutcome.ended",

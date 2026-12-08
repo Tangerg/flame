@@ -17,6 +17,7 @@ import { space } from "@flame/ui/tokens.stylex";
 const sf = stylex.create({
   centre: { display: "grid", placeItems: "center" },
   statusLine: { display: "flex", alignItems: "center", gap: space.s0_5 },
+  settings: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
 });
 
 function ThemeToggle() {
@@ -27,11 +28,12 @@ function ThemeToggle() {
   const isLight = isLightTheme(themeAccess, theme);
   return (
     <Button
-      variant="ghost"
-      size="icon-sm"
       onClick={() => toggleThemeScheme(themeAccess)}
       data-chrome-focus=""
       title={t(isLight ? "theme.switchToDark" : "theme.switchToLight")}
+      variant="ghost"
+      size="sm"
+      isIconOnly
     >
       <AnimatePresence initial={false} mode="popLayout">
         <motion.span
@@ -57,7 +59,7 @@ function SidebarFooter() {
     <AgentWorkIndexFooter>
       <AgentRow
         icon="settings"
-        flex="fill"
+        styles={sf.settings}
         onClick={(event) => actions.openSettings(event.currentTarget)}
       >
         {t("sidebar.action.settings")}

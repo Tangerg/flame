@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import {
   useEffect,
   useMemo,
@@ -29,9 +30,11 @@ import {
   RecordSummary,
   Select,
   TextArea,
-  TextField,
   handoffFocus,
   useCopy,
+  ListBox,
+  Input,
+  vocab,
 } from "@flame/ui";
 import {
   type MethodInputs,
@@ -512,11 +515,12 @@ function Research({
           <Button
             disabled={busy}
             onClick={() => setRefresh((current) => current + 1)}
+            variant="ghost"
           >
             {t("refresh")}
           </Button>
           {retry && (
-            <Button disabled={busy} onClick={retry}>
+            <Button disabled={busy} onClick={retry} variant="ghost">
               {t("recover")}
             </Button>
           )}
@@ -554,7 +558,7 @@ function Research({
           />
         </FormField>
         <FormField label={t("materialTitle")}>
-          <TextField
+          <Input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
@@ -563,6 +567,7 @@ function Research({
           <Button
             disabled={mutable || !file}
             onClick={() => void addFile(false)}
+            variant="ghost"
           >
             {t("import")}
           </Button>
@@ -570,6 +575,7 @@ function Research({
             <Button
               disabled={mutable || !file}
               onClick={() => void addFile(true)}
+              variant="ghost"
             >
               {t("replace")}
             </Button>
@@ -655,6 +661,7 @@ function Research({
                         event.currentTarget,
                       )
                     }
+                    variant="ghost"
                   >
                     {item.title} · {item.source} · {String(item.page)}:
                     {String(item.firstLine)}–{String(item.lastLine)}
@@ -718,6 +725,7 @@ function Research({
                         ),
                     );
                   }}
+                  variant="ghost"
                 >
                   {t("revise")}
                 </Button>
@@ -726,16 +734,16 @@ function Research({
         )}
         <FormField label={t("statement")}>
           <TextArea
-            autosize
             value={statement}
             onChange={(e) => setStatement(e.target.value)}
+            {...stylex.props(vocab.autosize)}
           />
         </FormField>
         <FormField label={t("reason")}>
           <TextArea
-            autosize
             value={reason}
             onChange={(e) => setReason(e.target.value)}
+            {...stylex.props(vocab.autosize)}
           />
         </FormField>
         <RecordGroup>
@@ -747,6 +755,7 @@ function Research({
                   existing.filter((_, i) => i !== index),
                 )
               }
+              variant="ghost"
             >
               {t("remove")} · {item.documentId} · v{String(item.revision)} ·{" "}
               {String(item.page)}:{String(item.firstLine)}–
@@ -798,6 +807,7 @@ function Research({
                 },
               );
             }}
+            variant="ghost"
           >
             {t("accept")}
           </Button>
@@ -961,20 +971,21 @@ function Research({
                       },
                     })
                   }
+                  variant="ghost"
                 >
                   {t(delta === -1 ? "previous" : "next")}
                 </Button>
               ))}
             </FormActions>
             <FormField label={t("first")}>
-              <TextField
+              <Input
                 inputMode="numeric"
                 value={first}
                 onChange={(e) => update({ ...reading, first: e.target.value })}
               />
             </FormField>
             <FormField label={t("last")}>
-              <TextField
+              <Input
                 inputMode="numeric"
                 value={last}
                 onChange={(e) => update({ ...reading, last: e.target.value })}
@@ -991,6 +1002,7 @@ function Research({
                   lastLine: end,
                 })
               }
+              variant="ghost"
             >
               {t("cite")}
             </Button>
@@ -1075,20 +1087,40 @@ function MoveMaterial({
   return (
     <FormActions label={t("move")}>
       <Select
-        label={t("targetProject")}
+        placeholder={t("targetProject")}
         value={selection ?? null}
-        onValueChange={setSelection}
+        onValueChange={(value) => value !== null && setSelection(value)}
         disabled={disabled}
-        options={projects.map((value) => ({
+        items={projects.map((value) => ({
           value: value.id,
           label: value.name,
         }))}
-      />
+      >
+        <Select.Trigger aria-label={t("targetProject")}>
+          <Select.Value />
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {(option) => (
+              <ListBox.Item
+                id={option.value}
+                textValue={option.label}
+                disabled={option.disabled}
+              >
+                {option.label}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            )}
+          </ListBox>
+        </Select.Popover>
+      </Select>
       <Button
         disabled={disabled || !selection}
         onClick={() => {
           if (selection) onMove(selection);
         }}
+        variant="ghost"
       >
         {t("move")}
       </Button>

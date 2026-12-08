@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import {
   useEffect,
   useMemo,
@@ -29,7 +30,9 @@ import {
   RecordGroup,
   Select,
   TextArea,
-  TextField,
+  vocab,
+  Input,
+  ListBox,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -71,7 +74,11 @@ function newerWork(current: Work | undefined, observed: Work): Work {
     : observed;
 }
 
-export function GitHubTaskReview({ context, input, locale }: PluginComponentProps<SessionSummaryInput>) {
+export function GitHubTaskReview({
+  context,
+  input,
+  locale,
+}: PluginComponentProps<SessionSummaryInput>) {
   const t = useTranslator(catalogs, locale);
   return <CheckoutReview context={context} checkout={input?.checkout} t={t} />;
 }
@@ -129,14 +136,14 @@ function ProjectReviews({
           }}
         >
           <FormField label={t("address")}>
-            <TextField
+            <Input
               value={address}
               placeholder="owner/repo#42"
               onChange={(event) => setAddress(event.target.value)}
             />
           </FormField>
           <FormActions label={t("open")}>
-            <Button type="submit" disabled={!selected}>
+            <Button type="submit" disabled={!selected} variant="ghost">
               {t("open")}
             </Button>
           </FormActions>
@@ -312,6 +319,7 @@ function Review({
             <Button
               disabled={busy || loading || !!recover}
               onClick={() => change({ revision: undefined })}
+              variant="ghost"
             >
               {t("inspect")}
             </Button>
@@ -320,6 +328,7 @@ function Review({
                 <Button
                   disabled={busy || loading || !!recover}
                   onClick={() => change({ revision: selected.id })}
+                  variant="ghost"
                 >
                   {t("checksRefresh")}
                 </Button>
@@ -328,13 +337,14 @@ function Review({
                   onClick={() =>
                     change({ revision: selected.id, follow: !state.following })
                   }
+                  variant="ghost"
                 >
                   {t(state.following ? "pauseFollow" : "follow")}
                 </Button>
               </>
             )}
             {recover && (
-              <Button disabled={busy} onClick={recover}>
+              <Button disabled={busy} onClick={recover} variant="ghost">
                 {t("recover")}
               </Button>
             )}
@@ -345,15 +355,33 @@ function Review({
           {selected && (
             <>
               <Select
-                label={t("revision")}
                 value={selected.id}
                 disabled={busy || loading}
-                onValueChange={setRevision}
-                options={state.versions.map(({ id, baseSha, headSha }) => ({
+                onValueChange={(value) => value !== null && setRevision(value)}
+                items={state.versions.map(({ id, baseSha, headSha }) => ({
                   value: id,
                   label: `${baseSha.slice(0, 12)} → ${headSha.slice(0, 12)}`,
                 }))}
-              />
+              >
+                <Select.Trigger aria-label={t("revision")}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
               {stale && (
                 <p role="status">
                   {t("stalePublish", { sha: state.currentHead.slice(0, 12) })}
@@ -534,6 +562,7 @@ function Review({
                     key={original.idempotencyKey}
                     disabled={busy}
                     onClick={() => void recoverPublication(original)}
+                    variant="ghost"
                   >
                     {t("recover")}
                   </Button>
@@ -596,6 +625,7 @@ function Review({
                       `Continue review of ${state.repository} #${state.number} at ${comment.receivedAtRevision}. Discussion comment ${comment.id} observed at version ${comment.updatedAt}: ${comment.url}\n${comment.body}`,
                     )
                   }
+                  variant="ghost"
                 >
                   {t("continue")}
                 </Button>
@@ -636,32 +666,47 @@ function FindingForm({
       }}
     >
       <FormField label={t("path")}>
-        <TextField
-          value={path}
-          onChange={(event) => setPath(event.target.value)}
-        />
+        <Input value={path} onChange={(event) => setPath(event.target.value)} />
       </FormField>
       <FormField label={t("line")}>
-        <TextField
+        <Input
           inputMode="numeric"
           value={line}
           onChange={(event) => setLine(event.target.value)}
         />
       </FormField>
       <Select
-        label={t("side")}
         value={side}
-        onValueChange={setSide}
-        options={[
+        onValueChange={(value) => value !== null && setSide(value)}
+        items={[
           { value: "LEFT", label: t("base") },
           { value: "RIGHT", label: t("head") },
         ]}
-      />
+      >
+        <Select.Trigger aria-label={t("side")}>
+          <Select.Value />
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {(option) => (
+              <ListBox.Item
+                id={option.value}
+                textValue={option.label}
+                disabled={option.disabled}
+              >
+                {option.label}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            )}
+          </ListBox>
+        </Select.Popover>
+      </Select>
       <FormField label={t("summary")}>
         <TextArea
-          autosize
           value={summary}
           onChange={(event) => setSummary(event.target.value)}
+          {...stylex.props(vocab.autosize)}
         />
       </FormField>
       <FormActions label={t("record")}>
@@ -673,6 +718,7 @@ function FindingForm({
             !Number.isSafeInteger(number) ||
             !summary.trim()
           }
+          variant="ghost"
         >
           {t("record")}
         </Button>
@@ -715,7 +761,7 @@ function FindingRow({
       )}
       {decide && (
         <FormField label={t("reason")}>
-          <TextField
+          <Input
             value={reason}
             onChange={(event) => setReason(event.target.value)}
           />
@@ -727,6 +773,7 @@ function FindingRow({
             <Button
               disabled={disabled || !reason.trim()}
               onClick={() => decide("accepted", reason.trim())}
+              variant="ghost"
             >
               {t(resolve ? "confirmFinding" : "accept")}
             </Button>
@@ -734,6 +781,7 @@ function FindingRow({
               <Button
                 disabled={disabled || !reason.trim()}
                 onClick={() => decide("resolved", reason.trim())}
+                variant="ghost"
               >
                 {t("resolveFinding")}
               </Button>
@@ -741,12 +789,15 @@ function FindingRow({
             <Button
               disabled={disabled || !reason.trim()}
               onClick={() => decide("deferred", reason.trim())}
+              variant="ghost"
             >
               {t("defer")}
             </Button>
           </>
         )}
-        <Button onClick={ask}>{t("ask")}</Button>
+        <Button onClick={ask} variant="ghost">
+          {t("ask")}
+        </Button>
       </FormActions>
     </RecordGroup>
   );
@@ -774,13 +825,17 @@ function PublishForm({
     >
       <FormField label={t("publishComment")}>
         <TextArea
-          autosize
           value={body}
           onChange={(event) => edit(event.target.value)}
+          {...stylex.props(vocab.autosize)}
         />
       </FormField>
       <FormActions label={t("publish")}>
-        <Button type="submit" disabled={disabled || !body.trim()}>
+        <Button
+          type="submit"
+          disabled={disabled || !body.trim()}
+          variant="ghost"
+        >
           {t("publish")}
         </Button>
       </FormActions>

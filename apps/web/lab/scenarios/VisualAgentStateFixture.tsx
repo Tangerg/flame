@@ -90,7 +90,7 @@ function StateSidebar({
     <div data-fixture-chrome="" {...stylex.props(fx.pane)}>
       <AgentSurfaceHeader corner="drawer" divider={false} />
       {delivery && (
-        <Button variant="soft" size="sm" disabled={queued} onClick={() => setQueued(true)}>
+        <Button disabled={queued} onClick={() => setQueued(true)} variant="tertiary" size="sm">
           {delivery.label}
         </Button>
       )}

@@ -1,6 +1,15 @@
 import { useInstalledPlugins } from "@/features/plugins/context";
 import { mutationSettlementIsUnknown, pluginContract } from "@flame/runtime-client";
-import { use, useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import {
+  use,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react";
 import * as stylex from "@stylexjs/stylex";
 import {
   type PluginClientComponent,
@@ -15,14 +24,18 @@ import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useRuntime } from "@/features/connection/public/runtime";
 import { useWorkspaceViews } from "@/features/workspace/public/views";
-import { WORKSPACE_SETTINGS_VIEW, openWorkspaceSettingsPane, openWorkspaceView } from "@/features/workspace/public/navigation";
+import {
+  WORKSPACE_SETTINGS_VIEW,
+  openWorkspaceSettingsPane,
+  openWorkspaceView,
+} from "@/features/workspace/public/navigation";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import { failureText } from "@/lib/rpcErrors";
 import { useCodeActionLabels } from "@/ui/index";
-import { DataError, DataView, SkeletonList } from "@/ui/index";
+import { DataError, DataView, Icon, SkeletonList } from "@/ui/index";
 import {
-  ActionMenu,
+  Dropdown,
   Button,
   Checkbox,
   CodeBlock,
@@ -34,17 +47,20 @@ import {
   isConcealed,
   isImeKey,
   Metadata,
-  ModalDialog,
   PanelSection,
   PinnedList,
   RecordGroup,
   RecordMeta,
   RecordSummary,
   SearchField,
-  TextField,
-  SystemMessage,
   TextEditorDialog,
   useContentVisible,
+  Alert,
+  Input,
+  vocab,
+  Label,
+  Modal,
+  ListRow,
 } from "@flame/ui";
 import { face, layout, rowInset, space } from "@flame/ui/tokens.stylex";
 import {
@@ -134,7 +150,15 @@ function IsolationPreference({
   onCheckedChange: (value: boolean) => void;
 }) {
   const field = useSettingsField(REQUIRE_ISOLATION_FIELD);
-  return <Checkbox {...field} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />;
+  return (
+    <Checkbox {...field} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange}>
+      <Checkbox.Content>
+        <Checkbox.Control>
+          <Checkbox.Indicator />
+        </Checkbox.Control>
+      </Checkbox.Content>
+    </Checkbox>
+  );
 }
 
 function packagePresentation(installation: PluginInstallation, locale: string) {
@@ -219,7 +243,9 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   const realization = packages.useFailure();
   const operations = packages.useOperations();
   const target = workspace.navigation.useViewTarget(WORKSPACE_SETTINGS_VIEW);
-  const targetId = target?.startsWith(PACKAGE_ID_PREFIX) ? target.slice(PACKAGE_ID_PREFIX.length) : null;
+  const targetId = target?.startsWith(PACKAGE_ID_PREFIX)
+    ? target.slice(PACKAGE_ID_PREFIX.length)
+    : null;
   const targetRelease = catalog.data?.find((item) => item.id === targetId);
   useEffect(() => {
     if (!targetId) {
@@ -252,12 +278,20 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
   const install = () => {
     if (!operations || busy || !source.trim()) return;
     return run(async () => {
-      const finish = messages.beginOperation("packages", t("packages.installProgress"), operations.signal);
+      const finish = messages.beginOperation(
+        "packages",
+        t("packages.installProgress"),
+        operations.signal,
+      );
       let receipt: PluginReleaseRef;
       try {
         receipt = await operations.install({ source, isolated });
       } catch (cause) {
-        const message = t(mutationSettlementIsUnknown(cause) ? "packages.installUnconfirmed" : "packages.installFailed");
+        const message = t(
+          mutationSettlementIsUnknown(cause)
+            ? "packages.installUnconfirmed"
+            : "packages.installFailed",
+        );
         finish?.({ level: "warn", message, detail: failureText(cause, "") || undefined });
         throw cause;
       }
@@ -277,7 +311,13 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
           detail: completedName,
           action: {
             label: t("packages.showInstalled"),
-            open: (origin) => openWorkspaceSettingsPane(workspace, PLUGINS_PANE, origin, packageId(receipt.installationId)),
+            open: (origin) =>
+              openWorkspaceSettingsPane(
+                workspace,
+                PLUGINS_PANE,
+                origin,
+                packageId(receipt.installationId),
+              ),
           },
         });
       }
@@ -305,24 +345,27 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
             <FilterBar
               label={catalogLabel}
               search={
-                retained && operations && (
-                  <SearchField
-                    size="sm"
-                    aria-label={filterLabel}
-                    placeholder={filterLabel}
-                    value={filter}
-                    onChange={(event) => setFilter(event.target.value)}
-                    clearLabel={t("packages.filter.clear")}
-                    onClear={() => setFilter("")}
-                  />
+                retained &&
+                operations && (
+                  <SearchField value={filter} onClear={() => setFilter("")}>
+                    <SearchField.Group>
+                      <SearchField.SearchIcon />
+                      <SearchField.Input
+                        aria-label={filterLabel}
+                        placeholder={filterLabel}
+                        onChange={(event) => setFilter(event.target.value)}
+                      />
+                      <SearchField.ClearButton aria-label={t("packages.filter.clear")} />
+                    </SearchField.Group>
+                  </SearchField>
                 )
               }
               actions={
                 <Button
                   ref={installTrigger}
-                  variant="soft"
-                  size="sm"
                   onClick={() => setInstallIntent("manual")}
+                  variant="tertiary"
+                  size="sm"
                 >
                   {t("packages.installTitle")}
                 </Button>
@@ -332,7 +375,12 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
         >
           {realization && <RealizationFailure failure={realization} />}
           {targetId && catalog.isSuccess && !targetRelease && (
-            <SystemMessage variant="warning">{t("packages.installUnavailable")}</SystemMessage>
+            <Alert status="warning">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description>{t("packages.installUnavailable")}</Alert.Description>
+              </Alert.Content>
+            </Alert>
           )}
           {retained && catalog.error != null && (
             <CatalogRefreshFailure catalog={catalog} focusTarget={catalogTitle} />
@@ -395,82 +443,122 @@ export function PackageManager({ diagnostics }: { diagnostics: ReactNode }) {
         </PinnedList>
       </PanelSection>
       {operations && <PendingCommands operations={operations} />}
-      <Disclosure title={t("packages.advanced")} keepMounted>
-        {operations && catalog.data && (
-          <ProviderSelections installations={catalog.data} operations={operations} />
-        )}
-        {diagnostics}
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("packages.advanced")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content keepMounted>
+          <Disclosure.Body>
+            {operations && catalog.data && (
+              <ProviderSelections installations={catalog.data} operations={operations} />
+            )}
+            {diagnostics}
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
-      <ModalDialog
+      <Modal
         open={visible && installIntent !== null}
         onOpenChange={(open) => {
           if (!open) setInstallIntent(null);
         }}
-        title={t("packages.installTitle")}
-        description={t("packages.trust")}
-        closeLabel={t("common.close")}
-        initialFocus={installIntent === "field" && operations && !busy ? false : sourceRef}
-        finalFocus={() => {
-          const target = revealOnClose.current && visible ? installedTrigger.current : null;
-          revealOnClose.current = false;
-          // The dialog's focus restoration does not scroll the underlying list.
-          target?.scrollIntoView({ block: "nearest" });
-          return target ?? installTrigger.current ?? undefined;
-        }}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void install();
-        }}
-        footer={
-          <Button
-            type="submit"
-            variant="primary"
-            pending={busy}
-            disabled={!source.trim() || !operations}
-          >
-            {t("packages.install")}
-          </Button>
-        }
       >
-        <FormField label={t("packages.source")}>
-          <TextField
-            ref={sourceRef}
-            font="mono"
-            value={source}
-            onChange={(event) => {
-              reset();
-              setInstalled(undefined);
-              setDraft({ ...draft, source: event.target.value });
+        <Modal.Backdrop>
+          <Modal.Container
+            initialFocus={installIntent === "field" && operations && !busy ? false : sourceRef}
+            finalFocus={() => {
+              const target = revealOnClose.current && visible ? installedTrigger.current : null;
+              revealOnClose.current = false;
+              // The dialog's focus restoration does not scroll the underlying list.
+              target?.scrollIntoView({ block: "nearest" });
+              return target ?? installTrigger.current ?? undefined;
             }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && isImeKey(event.nativeEvent)) event.preventDefault();
-            }}
-            pending={busy}
-          />
-        </FormField>
-        <IsolationPreference
-          checked={isolated}
-          disabled={busy || !operations}
-          onCheckedChange={(isolated) => {
-            reset();
-            setInstalled(undefined);
-            setDraft({ ...draft, isolated });
-          }}
-        />
-        {error && <SystemMessage variant="warning">{error}</SystemMessage>}
-        {installedName && (
-          <SystemMessage
-            variant="success"
-            action={
-              installedRelease && !busy
-                ? { label: t("packages.showInstalled"), onClick: showInstalled }
-                : undefined
-            }
           >
-            {t("packages.installed", { name: installedName })}
-          </SystemMessage>
-        )}
-      </ModalDialog>
+            <Modal.Dialog>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void install();
+                }}
+                style={{ display: "contents" }}
+              >
+                <Modal.CloseTrigger aria-label={t("common.close")} />
+                <Modal.Header>
+                  <Modal.Heading>{t("packages.installTitle")}</Modal.Heading>
+                </Modal.Header>
+                <Modal.Body>
+                  <Modal.Description>{t("packages.trust")}</Modal.Description>
+                  <FormField label={t("packages.source")}>
+                    <Input
+                      ref={sourceRef}
+                      value={source}
+                      onChange={(event) => {
+                        reset();
+                        setInstalled(undefined);
+                        setDraft({ ...draft, source: event.target.value });
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && isImeKey(event.nativeEvent))
+                          event.preventDefault();
+                      }}
+                      readOnly={busy}
+                      aria-disabled={busy || undefined}
+                      spellCheck={false}
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      {...stylex.props(vocab.mono)}
+                    />
+                  </FormField>
+                  <IsolationPreference
+                    checked={isolated}
+                    disabled={busy || !operations}
+                    onCheckedChange={(isolated) => {
+                      reset();
+                      setInstalled(undefined);
+                      setDraft({ ...draft, isolated });
+                    }}
+                  />
+                  {error && (
+                    <Alert status="warning">
+                      <Alert.Indicator />
+                      <Alert.Content>
+                        <Alert.Description>{error}</Alert.Description>
+                      </Alert.Content>
+                    </Alert>
+                  )}
+                  {installedName && (
+                    <Alert status="success">
+                      <Alert.Indicator />
+                      <Alert.Content>
+                        <Alert.Description>
+                          {t("packages.installed", { name: installedName })}
+                        </Alert.Description>
+                      </Alert.Content>
+                      {installedRelease && !busy && (
+                        <Button size="sm" variant="tertiary" onClick={showInstalled}>
+                          {t("packages.showInstalled")}
+                        </Button>
+                      )}
+                    </Alert>
+                  )}
+                </Modal.Body>
+                <Modal.Footer>
+                  <Button
+                    type="submit"
+                    disabled={!source.trim() || !operations}
+                    variant="primary"
+                    isPending={busy}
+                  >
+                    {t("packages.install")}
+                  </Button>
+                </Modal.Footer>
+              </form>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      </Modal>
     </>
   );
 }
@@ -522,10 +610,7 @@ function PackageProvenance({ installation }: { installation: PluginInstallation 
             t("packages.source.label"),
             <span {...stylex.props(face.mono)}>{installation.source}</span>,
           ],
-          [
-            t("packages.digest"),
-            <span {...stylex.props(face.mono)}>{selected.digest}</span>,
-          ],
+          [t("packages.digest"), <span {...stylex.props(face.mono)}>{selected.digest}</span>],
         ]}
       />
       <CodeBlock label={manifestLabel} caption={manifestLabel} language="json" labels={codeLabels}>
@@ -565,9 +650,10 @@ function PackageRow({
   const t = useT();
   const runtime = useRuntime();
   const [capturedEdit, setEdit] = useState<PackageEdit>();
-  const edit = capturedEdit?.signal === operations.signal && !operations.signal.aborted
-    ? capturedEdit
-    : undefined;
+  const edit =
+    capturedEdit?.signal === operations.signal && !operations.signal.aborted
+      ? capturedEdit
+      : undefined;
   if (capturedEdit && !edit) setEdit(undefined);
   const configuration = edit?.type === "configure" ? edit : undefined;
   const textEdit = edit?.type !== "configure" ? edit : undefined;
@@ -578,7 +664,7 @@ function PackageRow({
   const request = { installationId: installation.id, digest: installation.selected.digest };
   const identity = { name, version: installation.selected.version };
   const configureLabel = t("packages.configure");
-  const actionsLabel = t("packages.actions");
+  const actionsMenuLabel = packageActionLabel(t, t("packages.actions"), identity);
   const { followCatalog, staged } = installation;
   const tracking = followCatalog
     ? t(staged ? "packages.releasePaused" : "packages.releaseFollowing", { catalog: followCatalog })
@@ -588,17 +674,16 @@ function PackageRow({
   const { description, inputs, servers, skills } = installation.selected;
   const configurable = inputs.length + servers.length + skills.length > 0;
   const enablementLabel = enabled ? "packages.disable" : "packages.enable";
-  const openEdit = (opener: HTMLButtonElement, next: PackageEditDraft) => {
+  const openEdit = (next: PackageEditDraft) => {
     if (operations.signal.aborted) return;
-    editTrigger.current = opener;
     reset();
     setEdit({ ...identity, ...next, signal: operations.signal });
   };
-  const openConfiguration = (opener: HTMLButtonElement) => {
+  const openConfiguration = () => {
     const endpoint = runtime.endpoint.currentRuntimeEndpoint();
     const registration = runtime.endpoint.trustedRuntime();
     const name = registration?.endpoint === endpoint ? registration.name : endpoint;
-    openEdit(opener, {
+    openEdit({
       type: "configure",
       draft: packageConfigurationEdit(installation, name),
     });
@@ -608,7 +693,7 @@ function PackageRow({
       await operation();
       if (operations.signal.aborted) return { ok: true };
       await refresh();
-      setEdit((current) => current === edit ? undefined : current);
+      setEdit((current) => (current === edit ? undefined : current));
       return { ok: true };
     }, label);
   const save = () => {
@@ -629,113 +714,154 @@ function PackageRow({
   ];
   return (
     <div role="listitem" hidden={hidden}>
-      <Disclosure
-        triggerRef={triggerRef}
-        variant="row"
-        indicator="leading"
-        title={
-          <span {...stylex.props(styles.releaseSummary)}>
-            <span {...stylex.props(styles.releaseName)}>
-              <RecordSummary title={name} />
-            </span>
-            <span {...stylex.props(styles.releaseMetadata)}>
-              <RecordMeta>
-                <span {...stylex.props(face.mono)}>{identity.version}</span>
-              </RecordMeta>
-              <RecordMeta>{status}</RecordMeta>
-            </span>
-          </span>
-        }
-        label={
-          identity.version
-            ? t("packages.details.label", { name, version: identity.version, status })
-            : undefined
-        }
-        actions={
-          <ActionMenu
-            label={packageActionLabel(t, actionsLabel, identity)}
-            disabled={busy}
-            items={[
-              ...(onOpen ? [{ label: t("packages.openView"), onSelect: onOpen }] : []),
-              ...(configurable
-                ? [{ label: configureLabel, onSelect: openConfiguration }]
-                : []),
-              {
-                label: t(enablementLabel),
-                onSelect: () =>
-                  void run(t(enablementLabel), () =>
-                    operations.setEnablement({
-                      installationId: installation.id,
-                      enabled: !enabled,
-                    }),
-                  ),
-              },
-              {
-                label: t("packages.stage"),
-                onSelect: (opener) =>
-                  openEdit(opener, {
-                    type: "stage",
-                    target: { installationId: installation.id },
-                    value: installation.source,
-                  }),
-              },
-              ...(staged
-                ? [{
-                    label: t("packages.select"),
-                    onSelect: () =>
-                      void run(t("packages.select"), () =>
-                        operations.select({
+      <ListRow>
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger
+              ref={triggerRef}
+              aria-label={
+                identity.version
+                  ? t("packages.details.label", { name, version: identity.version, status })
+                  : undefined
+              }
+            >
+              <span {...stylex.props(styles.releaseSummary)}>
+                <span {...stylex.props(styles.releaseName)}>
+                  <RecordSummary title={name} />
+                </span>
+                <span {...stylex.props(styles.releaseMetadata)}>
+                  <RecordMeta>
+                    <span {...stylex.props(face.mono)}>{identity.version}</span>
+                  </RecordMeta>
+                  <RecordMeta>{status}</RecordMeta>
+                </span>
+              </span>
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+            <Dropdown>
+              <Button
+                ref={editTrigger}
+                aria-label={actionsMenuLabel}
+                disabled={busy}
+                variant="ghost"
+                isIconOnly
+              >
+                <Icon name="more" />
+              </Button>
+              <Dropdown.Popover placement="bottom end" aria-label={actionsMenuLabel}>
+                <Dropdown.Menu>
+                  {onOpen && (
+                    <Dropdown.Item onClick={() => onOpen(editTrigger.current!)}>
+                      {t("packages.openView")}
+                    </Dropdown.Item>
+                  )}
+                  {configurable && (
+                    <Dropdown.Item onClick={openConfiguration}>{configureLabel}</Dropdown.Item>
+                  )}
+                  <Dropdown.Item
+                    onClick={() =>
+                      void run(t(enablementLabel), () =>
+                        operations.setEnablement({
                           installationId: installation.id,
-                          digest: staged.digest,
+                          enabled: !enabled,
                         }),
-                      ),
-                  }]
-                : []),
-              {
-                label: t("packages.releaseTracking"),
-                onSelect: (opener) =>
-                  openEdit(opener, {
-                    type: "tracking",
-                    target: request,
-                    value: followCatalog ?? "",
-                  }),
-              },
-              {
-                label: t("packages.uninstall"),
-                tone: "negative",
-                onSelect: () =>
-                  void run(t("packages.uninstall"), () => operations.uninstall(installation.id)),
-              },
-            ]}
-          />
-        }
-      >
-        {description && <Metadata>{description}</Metadata>}
-        <Facts
-          values={[
-            [
-              t("packages.id.label"),
-              <span {...stylex.props(face.mono)}>{installation.selected.name}</span>,
-            ],
-            [
-              t("packages.profile"),
-              t(installation.selected.isolated ? "packages.isolated" : "packages.standard"),
-            ],
-            [t("packages.releaseTracking"), tracking],
-          ]}
-        />
-        <ContributionRequirements installation={installation} operations={operations} />
-        <PointInspection installation={installation} operations={operations} />
-        <Disclosure title={t("packages.sourceAndManifest")}>
-          <PackageProvenance installation={installation} />
+                      )
+                    }
+                  >
+                    {t(enablementLabel)}
+                  </Dropdown.Item>
+                  <Dropdown.Item
+                    onClick={() =>
+                      openEdit({
+                        type: "stage",
+                        target: { installationId: installation.id },
+                        value: installation.source,
+                      })
+                    }
+                  >
+                    {t("packages.stage")}
+                  </Dropdown.Item>
+                  {staged && (
+                    <Dropdown.Item
+                      onClick={() =>
+                        void run(t("packages.select"), () =>
+                          operations.select({
+                            installationId: installation.id,
+                            digest: staged.digest,
+                          }),
+                        )
+                      }
+                    >
+                      {t("packages.select")}
+                    </Dropdown.Item>
+                  )}
+                  <Dropdown.Item
+                    onClick={() =>
+                      openEdit({
+                        type: "tracking",
+                        target: request,
+                        value: followCatalog ?? "",
+                      })
+                    }
+                  >
+                    {t("packages.releaseTracking")}
+                  </Dropdown.Item>
+                  <Dropdown.Item
+                    variant="danger"
+                    onClick={() =>
+                      void run(t("packages.uninstall"), () => operations.uninstall(installation.id))
+                    }
+                  >
+                    {t("packages.uninstall")}
+                  </Dropdown.Item>
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body>
+              {description && <Metadata>{description}</Metadata>}
+              <Facts
+                values={[
+                  [
+                    t("packages.id.label"),
+                    <span {...stylex.props(face.mono)}>{installation.selected.name}</span>,
+                  ],
+                  [
+                    t("packages.profile"),
+                    t(installation.selected.isolated ? "packages.isolated" : "packages.standard"),
+                  ],
+                  [t("packages.releaseTracking"), tracking],
+                ]}
+              />
+              <ContributionRequirements installation={installation} operations={operations} />
+              <PointInspection installation={installation} operations={operations} />
+              <Disclosure>
+                <Disclosure.Heading>
+                  <Disclosure.Trigger>
+                    {t("packages.sourceAndManifest")}
+                    <Disclosure.Indicator />
+                  </Disclosure.Trigger>
+                </Disclosure.Heading>
+                <Disclosure.Content>
+                  <Disclosure.Body>
+                    <PackageProvenance installation={installation} />
+                  </Disclosure.Body>
+                </Disclosure.Content>
+              </Disclosure>
+            </Disclosure.Body>
+          </Disclosure.Content>
         </Disclosure>
-      </Disclosure>
+      </ListRow>
       {notices.length > 0 && (
         <div {...stylex.props(styles.notices)}>
           {notices.map((message, index) => (
-            <SystemMessage key={`${index}:${message}`} variant="warning">
-              {message}
-            </SystemMessage>
+            <Alert key={`${index}:${message}`} status="warning">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description>{message}</Alert.Description>
+              </Alert.Content>
+            </Alert>
           ))}
         </div>
       )}
@@ -749,7 +875,7 @@ function PackageRow({
           onClose={() => setEdit(undefined)}
           onChange={(draft) => {
             reset();
-            setEdit((current) => current?.type === "configure" ? { ...current, draft } : current);
+            setEdit((current) => (current?.type === "configure" ? { ...current, draft } : current));
           }}
           onSave={(request) => void run(configureLabel, () => operations.configure(request))}
         />
@@ -760,18 +886,22 @@ function PackageRow({
           if (!open) setEdit(undefined);
         }}
         title={textEdit ? packageActionLabel(t, t(EDIT_LABEL[textEdit.type]), textEdit) : ""}
-        description={textEdit && t(
-          textEdit.type === "tracking" ? "packages.releaseTrackingContext" : "packages.stageContext",
-        )}
+        description={
+          textEdit &&
+          t(
+            textEdit.type === "tracking"
+              ? "packages.releaseTrackingContext"
+              : "packages.stageContext",
+          )
+        }
         closeLabel={t("common.close")}
         finalFocus={editTrigger}
         label={textEdit ? t(EDIT_INPUT[textEdit.type]) : ""}
         value={textEdit?.value ?? ""}
         onChange={(value) => {
           reset();
-          setEdit((current) => current && current.type !== "configure"
-            ? { ...current, value }
-            : current,
+          setEdit((current) =>
+            current && current.type !== "configure" ? { ...current, value } : current,
           );
         }}
         cancelLabel={t("common.cancel")}
@@ -803,11 +933,18 @@ function realizationMessages(t: Translate, realization: PluginRealization): stri
 function RealizationFailure({ failure }: { failure: PackageRealizationFailure }) {
   const t = useT();
   return (
-    <SystemMessage
-      variant="warning"
-      action={failure.retry ? { label: t("common.retry"), onClick: failure.retry } : undefined}
-    >
-      {t("packages.realizationFailed", { reason: failure.reason })}
-    </SystemMessage>
+    <Alert status="warning">
+      <Alert.Indicator />
+      <Alert.Content>
+        <Alert.Description>
+          {t("packages.realizationFailed", { reason: failure.reason })}
+        </Alert.Description>
+      </Alert.Content>
+      {failure.retry && (
+        <Button size="sm" variant="tertiary" onClick={failure.retry}>
+          {t("common.retry")}
+        </Button>
+      )}
+    </Alert>
   );
 }

@@ -6,7 +6,7 @@ import {
   serialize,
   type DefaultTreeAdapterTypes,
 } from "parse5";
-import { TooltipProvider } from "@flame/ui";
+import { Tooltip } from "@flame/ui";
 import { expect, it, vi } from "vitest";
 import { Chip } from "@/ui/atoms/chip";
 
@@ -22,7 +22,7 @@ it("labels each review and remove button with its own visible chip value", () =>
   const first = "recipe.txt:1177-1179";
   const second = "recipe.txt:1377-1379";
   const markup = renderToStaticMarkup(
-    createElement(TooltipProvider, {
+    createElement(Tooltip.Provider, {
       children: [first, second].map((value) =>
         createElement(Chip, {
           key: value,

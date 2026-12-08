@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { type KeyboardEventHandler, type ReactNode, type Ref } from "react";
-import { IconButton, vocab } from "@flame/ui";
+import { vocab, Button, Tooltip, Icon } from "@flame/ui";
 import { space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
 import { iconGlyph } from "@/ui/icons/index";
@@ -65,21 +65,33 @@ export function WorkspaceWindowHeader({
       <div {...stylex.props(styles.actions)}>
         {children}
         {onOpenInDock && (
-          <IconButton
-            icon={iconGlyph("open")}
-            size="sm"
-            aria-label={t("workspace.view.openBeside")}
-            onClick={onOpenInDock}
-          />
+          <Tooltip>
+            <Button
+              aria-label={t("workspace.view.openBeside")}
+              onClick={onOpenInDock}
+              variant="ghost"
+              isIconOnly
+              size="sm"
+            >
+              <Icon glyph={iconGlyph("open")} size="sm" />
+            </Button>
+            <Tooltip.Content>{t("workspace.view.openBeside")}</Tooltip.Content>
+          </Tooltip>
         )}
         {exit.kind === "close" && (
-          <IconButton
-            icon={iconGlyph("x")}
-            size="sm"
-            aria-label={t("common.close")}
-            data-chrome-focus=""
-            onClick={exit.onClose}
-          />
+          <Tooltip>
+            <Button
+              aria-label={t("common.close")}
+              data-chrome-focus=""
+              onClick={exit.onClose}
+              variant="ghost"
+              isIconOnly
+              size="sm"
+            >
+              <Icon glyph={iconGlyph("x")} size="sm" />
+            </Button>
+            <Tooltip.Content>{t("common.close")}</Tooltip.Content>
+          </Tooltip>
         )}
       </div>
     </AgentSurfaceHeader>

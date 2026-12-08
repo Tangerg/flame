@@ -7,7 +7,7 @@ import { color } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
   root: { display: "flex", minWidth: 0, alignItems: "baseline" },
   wrapped: { minWidth: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
-  directoryInk: { color: color.fgFaint },
+  directoryInk: { color: color.foregroundFaint },
   directory: {
     minWidth: 0,
     maxWidth: "max-content",

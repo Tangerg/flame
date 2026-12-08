@@ -142,7 +142,7 @@ export function ProjectReviewLinks({
         </ul>
       )}
       {original?.state === "recoverable" && (
-        <Button onClick={() => void settle(original.recover)}>
+        <Button onClick={() => void settle(original.recover)} variant="ghost">
           {t("recover")}
         </Button>
       )}
@@ -189,13 +189,15 @@ export function ProjectReviewLinks({
                 void refresh(context.signal);
               }}
               disabled={original !== undefined}
+              variant="ghost"
             >
               {t("linksCancel")}
             </Button>
             <Button
               type="submit"
               disabled={original !== undefined}
-              pending={original?.state === "active"}
+              variant="ghost"
+              isPending={original?.state === "active"}
             >
               {t("linksSave")}
             </Button>
@@ -203,7 +205,6 @@ export function ProjectReviewLinks({
         </form>
       ) : (
         <Button
-          size="sm"
           disabled={!links || original !== undefined}
           onClick={() =>
             links &&
@@ -212,6 +213,8 @@ export function ProjectReviewLinks({
               revision: links.revision,
             })
           }
+          variant="ghost"
+          size="sm"
         >
           {t("linksEdit")}
         </Button>

@@ -3,7 +3,7 @@ import { tupleKey } from "@/lib/tupleKey";
 import { pluginContract } from "@flame/runtime-client";
 import { useState, useSyncExternalStore } from "react";
 import { type PluginInstallation, type PluginProviderSelection } from "@flame/runtime-client/wire";
-import { Button, PanelSection, Select, Toolbar, SystemMessage } from "@flame/ui";
+import { Button, PanelSection, Select, Toolbar, Alert, Icon, ListBox } from "@flame/ui";
 import { DataError, DataView } from "@/ui/index";
 import { SettingRow } from "@/ui/settings/SettingRow";
 import { SettingsGroup } from "@/ui/settings/SettingsGroup";
@@ -38,10 +38,10 @@ export function ProviderSelections({
       title={t("packages.providers.title")}
       actions={
         <Button
-          variant="soft"
-          size="sm"
-          pending={providers.isFetching}
           onClick={() => void providers.refetch()}
+          variant="tertiary"
+          size="sm"
+          isPending={providers.isFetching}
         >
           {t("packages.providers.refresh")}
         </Button>
@@ -105,7 +105,10 @@ function ProviderRole({
   );
   const commands = operations.providerSelections;
   const state = useSyncExternalStore(commands.subscribe, () => commands.snapshot(role));
-  const [draftChoice, setDraftChoice] = useState<{ source: typeof commands; value: string | null }>();
+  const [draftChoice, setDraftChoice] = useState<{
+    source: typeof commands;
+    value: string | null;
+  }>();
   const draft = draftChoice?.source === commands ? draftChoice.value : null;
   const clearDraft = () =>
     setDraftChoice((previous) => (previous?.source === commands ? undefined : previous));
@@ -149,41 +152,68 @@ function ProviderRole({
     >
       <Toolbar label={role}>
         <Select
-          label={t("packages.providers.chooseFor", { role })}
           placeholder={t("packages.providers.choose")}
           value={draft ?? chosenKey}
-          options={candidates.map((value) => ({
+          onValueChange={(value) => setDraftChoice({ source: commands, value })}
+          disabled={busy || !!unconfirmed || operations.signal.aborted}
+          items={candidates.map((value) => ({
             value: candidateKey(value),
             label: `${value.installation.selected.name} · ${value.contribution}${value.installation.enabled && !value.installation.disabledServers.includes(value.server) ? "" : ` · ${t("packages.disabled")}`}`,
           }))}
-          onValueChange={(value) => setDraftChoice({ source: commands, value })}
-          disabled={busy || !!unconfirmed || operations.signal.aborted}
-        />
+        >
+          <Select.Trigger aria-label={t("packages.providers.chooseFor", { role })}>
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              {(option) => (
+                <ListBox.Item id={option.value} textValue={option.label} disabled={option.disabled}>
+                  {option.label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              )}
+            </ListBox>
+          </Select.Popover>
+        </Select>
         {candidate && draft !== chosenKey && (
           <Button
-            variant="soft"
-            pending={busy && !unconfirmed}
             disabled={!!unconfirmed || operations.signal.aborted}
             onClick={() => void select()}
+            variant="tertiary"
+            isPending={busy && !unconfirmed}
           >
             {t("packages.providers.apply")}
           </Button>
         )}
       </Toolbar>
-      {failure && <SystemMessage variant="warning">{failure}</SystemMessage>}
+      {failure && (
+        <Alert status="warning">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Description>{failure}</Alert.Description>
+          </Alert.Content>
+        </Alert>
+      )}
       {unconfirmed && (
-        <SystemMessage variant="warning">
-          {t("packages.providers.unknown", { id: unconfirmed.idempotencyKey })}
-          <Button
-            pending={busy}
-            disabled={operations.signal.aborted}
-            onClick={async () => {
-              if (await commands.check(role, unconfirmed)) clearDraft();
-            }}
-          >
-            {t("packages.providers.reconcile")}
-          </Button>
-        </SystemMessage>
+        <Alert status="warning">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Description>
+              {t("packages.providers.unknown", { id: unconfirmed.idempotencyKey })}
+              <Button
+                disabled={operations.signal.aborted}
+                onClick={async () => {
+                  if (await commands.check(role, unconfirmed)) clearDraft();
+                }}
+                variant="ghost"
+                isPending={busy}
+              >
+                {t("packages.providers.reconcile")}
+              </Button>
+            </Alert.Description>
+          </Alert.Content>
+        </Alert>
       )}
     </SettingRow>
   );

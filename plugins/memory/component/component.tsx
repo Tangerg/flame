@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { type ReactNode } from "react";
 import {
   CommandActivity,
@@ -9,10 +10,8 @@ import {
   Button,
   Panel,
   PanelHeader,
-  IconButton,
   Icon,
   Hang,
-  Segmented,
   PanelFooter,
   Disclosure,
   FormActions,
@@ -29,6 +28,12 @@ import {
   Select,
   Toolbar,
   isImeKey,
+  vocab,
+  Label,
+  ListBox,
+  ToggleButtonGroup,
+  ToggleButton,
+  Tooltip,
 } from "@flame/ui";
 import { type CommandPresentation, type Edit, type Scope } from "./types";
 import { MemoryDeleteConfirmation } from "./MemoryDeleteConfirmation";
@@ -207,14 +212,20 @@ function MemoryPanel({
             filters={filters}
             onClearFilters={clearFiltersAndFocusSearch}
             refresh={
-              <IconButton
-                icon={Refresh}
-                aria-label={t("refresh")}
-                size="md"
-                pending={read.loading}
-                disabled={noTarget || pending}
-                onClick={() => showPage(current?.cursors)}
-              />
+              <Tooltip>
+                <Button
+                  aria-label={t("refresh")}
+                  disabled={noTarget || pending}
+                  onClick={() => showPage(current?.cursors)}
+                  variant="ghost"
+                  isIconOnly
+                  isPending={read.loading}
+                  size="md"
+                >
+                  <Icon glyph={Refresh} size="md" />
+                </Button>
+                <Tooltip.Content>{t("refresh")}</Tooltip.Content>
+              </Tooltip>
             }
           />
         </>
@@ -311,16 +322,20 @@ function MemoryToolbar({
   return (
     <Toolbar label={t("nav.label")}>
       <Hang>
-        <Segmented
-          ariaLabel={t("segment.label")}
-          value={scope}
-          options={[
-            { value: "project", label: t(`segment.${scopeLabel("project")}`) },
-            { value: "user", label: t("segment.user") },
-          ]}
-          onChange={(value) => onScope(value as Scope)}
+        <ToggleButtonGroup
           disabled={locked || editing}
-        />
+          aria-label={t("segment.label")}
+          disallowEmptySelection
+          value={[scope]}
+          onValueChange={([value]) =>
+            value !== undefined && onScope(value as Scope)
+          }
+        >
+          <ToggleButton value="project">
+            {t(`segment.${scopeLabel("project")}`)}
+          </ToggleButton>
+          <ToggleButton value="user">{t("segment.user")}</ToggleButton>
+        </ToggleButtonGroup>
       </Hang>
       <Button
         variant={editing ? "outline" : "primary"}
@@ -358,6 +373,7 @@ function MemoryPager({
           focusableWhenDisabled
           disabled={loading || pending || cursors.length === 1}
           onClick={(event) => onPage(cursors.slice(0, -1), event.currentTarget)}
+          variant="ghost"
         >
           {t("pages.previous")}
         </Button>
@@ -367,6 +383,7 @@ function MemoryPager({
           onClick={(event) =>
             onPage([...cursors, nextCursor], event.currentTarget)
           }
+          variant="ghost"
         >
           {t("pages.next")}
         </Button>
@@ -404,59 +421,103 @@ function MemoryFilters({
       label={t("controls.label")}
       actions={refresh}
       search={
-        <SearchField
-          id="search"
-          ref={searchElement}
-          aria-label={t("search.label")}
-          placeholder={t("search.placeholder")}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          onClear={() => setSearch("")}
-          clearLabel={t("search.clear")}
-        />
+        <SearchField value={search} onClear={() => setSearch("")}>
+          <SearchField.Group>
+            <SearchField.SearchIcon />
+            <SearchField.Input
+              id="search"
+              ref={searchElement}
+              aria-label={t("search.label")}
+              placeholder={t("search.placeholder")}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <SearchField.ClearButton aria-label={t("search.clear")} />
+          </SearchField.Group>
+        </SearchField>
       }
     >
-      <Disclosure
-        open={filtersOpen}
-        onOpenChange={setFiltersOpen}
-        title={
-          activeFilters
-            ? t("filters.active", { n: activeFilters })
-            : t("filters.title")
-        }
-        actions={
-          activeFilters > 0 && (
+      <Disclosure open={filtersOpen} onOpenChange={setFiltersOpen}>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {activeFilters
+              ? t("filters.active", { n: activeFilters })
+              : t("filters.title")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+          {activeFilters > 0 && (
             <Button size="sm" variant="ghost" onClick={onClearFilters}>
               {t("filters.clear")}
             </Button>
-          )
-        }
-      >
-        <Toolbar label={t("filters.label")}>
-          <Select
-            label={t("status.label")}
-            value={status}
-            onValueChange={setStatus}
-            options={STATUS_FILTERS.map((value) => ({
-              value,
-              label: t(`status.${value}`),
-            }))}
-          />
-          <Select
-            label={t("origin.label")}
-            value={origin}
-            onValueChange={setOrigin}
-            options={ORIGIN_FILTERS.map((value) => ({
-              value,
-              label: t(`origin.${value}`),
-            }))}
-          />
-          <Checkbox
-            checked={pinned}
-            onCheckedChange={setPinned}
-            label={t("pinned.only")}
-          />
-        </Toolbar>
+          )}
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <Toolbar label={t("filters.label")}>
+              <Select
+                value={status}
+                onValueChange={(value) => value !== null && setStatus(value)}
+                items={STATUS_FILTERS.map((value) => ({
+                  value,
+                  label: t(`status.${value}`),
+                }))}
+              >
+                <Select.Trigger aria-label={t("status.label")}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
+              <Select
+                value={origin}
+                onValueChange={(value) => value !== null && setOrigin(value)}
+                items={ORIGIN_FILTERS.map((value) => ({
+                  value,
+                  label: t(`origin.${value}`),
+                }))}
+              >
+                <Select.Trigger aria-label={t("origin.label")}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
+              <Checkbox checked={pinned} onCheckedChange={setPinned}>
+                <Checkbox.Content>
+                  <Checkbox.Control>
+                    <Checkbox.Indicator />
+                  </Checkbox.Control>
+                  <Label>{t("pinned.only")}</Label>
+                </Checkbox.Content>
+              </Checkbox>
+            </Toolbar>
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
     </FilterBar>
   );
@@ -507,13 +568,14 @@ function MemoryEditor({
             aria-label={t("content.label")}
             autoFocus
             rows={2}
-            autosize
             style={EDITOR_STYLE}
             value={edit.content}
-            pending={locked}
             onChange={(event) =>
               setEdit({ ...edit, content: event.target.value })
             }
+            readOnly={locked}
+            aria-disabled={locked || undefined}
+            {...stylex.props(vocab.autosize)}
           />
         </FormField>
       </RecordGroup>
@@ -527,12 +589,12 @@ function MemoryEditor({
           {t("cancel")}
         </Button>
         <Button
-          variant="primary"
-          pending={pending}
           disabled={
             check ? pending : locked || !edit.content.trim() || unchanged
           }
           onClick={check ?? saveEdit}
+          variant="primary"
+          isPending={pending}
         >
           {check ? t("feedback.check") : t("save")}
         </Button>

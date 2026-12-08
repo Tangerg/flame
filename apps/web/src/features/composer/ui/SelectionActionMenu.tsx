@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { TextSelectionInvocation } from "@flame/component-sdk";
 import { useComposer } from "@/features/composer/public/composer";
-import { DropdownMenu } from "@flame/ui";
+import { Dropdown } from "@flame/ui";
 import {
   captureTextSelection,
   useTextSelectionActions,
@@ -40,28 +40,30 @@ export function SelectionActionMenu() {
   }, [captureAddReference, hasActions]);
   if (!hasActions || !menu) return null;
   return (
-    <DropdownMenu.Root
+    <Dropdown
       open
       onOpenChange={(open) => {
         if (!open) setMenu(null);
       }}
     >
-      <DropdownMenu.Content
+      <Dropdown.Popover
         anchor={{ getBoundingClientRect: () => new DOMRect(menu.x, menu.y, 0, 0) }}
         finalFocus={false}
       >
-        {actions.map((action) => (
-          <DropdownMenu.Item
-            key={action.id}
-            onClick={() => {
-              action.run(menu.selection);
-              setMenu(null);
-            }}
-          >
-            {action.label}
-          </DropdownMenu.Item>
-        ))}
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
+        <Dropdown.Menu>
+          {actions.map((action) => (
+            <Dropdown.Item
+              key={action.id}
+              onClick={() => {
+                action.run(menu.selection);
+                setMenu(null);
+              }}
+            >
+              {action.label}
+            </Dropdown.Item>
+          ))}
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
   );
 }

@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef } from "react";
 import { Toast } from "@base-ui/react/toast";
-import { Button, IconButton } from "@flame/ui";
+import { Button, Tooltip, Icon } from "@flame/ui";
 import { iconGlyph } from "@/ui/icons/index";
 import { useT } from "@/lib/i18n/index";
 import { contributeLayout } from "@/extensions/contributeHelpers";
@@ -55,9 +55,9 @@ const styles = stylex.create({
     borderRadius: radius.floatingPanel,
     borderWidth: 0,
     backgroundColor: surface.card,
-    color: color.fg,
+    color: color.foreground,
     fontFamily: font.sans,
-    boxShadow: "var(--shadow-overlay)",
+    boxShadow: "var(--overlay-shadow)",
     transform: "translate(var(--toast-swipe-movement-x, 0px), var(--toast-swipe-movement-y, 0px))",
     opacity: { default: 1, ":is([data-starting-style], [data-ending-style])": 0 },
     transitionProperty: "opacity",
@@ -67,7 +67,7 @@ const styles = stylex.create({
   content: { display: "flex", alignItems: "start", gap: space.s2, minWidth: 0 },
   text: { flex: 1, minWidth: 0, overflowWrap: "anywhere" },
   title: { fontWeight: weight.medium },
-  description: { marginBlockStart: space.s1, color: color.fgMuted, whiteSpace: "pre-wrap" },
+  description: { marginBlockStart: space.s1, color: color.muted, whiteSpace: "pre-wrap" },
   action: { marginBlockStart: space.s2 },
 });
 
@@ -108,7 +108,7 @@ export function AppToaster() {
                       <Toast.Description {...stylex.props(styles.description, typeStep.uiMd)} />
                       <Toast.Action
                         tabIndex={0}
-                        render={<Button size="sm" variant="soft" />}
+                        render={<Button variant="tertiary" size="sm" />}
                         {...stylex.props(styles.action)}
                       />
                     </div>
@@ -116,11 +116,14 @@ export function AppToaster() {
                       aria-hidden={false}
                       tabIndex={0}
                       render={
-                        <IconButton
-                          icon={iconGlyph("x")}
-                          size="xs"
+                        <Button
                           aria-label={t("notifications.dismiss")}
-                        />
+                          variant="ghost"
+                          isIconOnly
+                          size="sm"
+                        >
+                          <Icon glyph={iconGlyph("x")} size="xs" />
+                        </Button>
                       }
                     />
                   </Toast.Content>

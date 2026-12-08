@@ -294,13 +294,15 @@ export function Grid({
     row: Math.min(Math.max(point.row, 1), MAX_ROWS),
     column: Math.min(Math.max(point.column, 1), MAX_COLUMNS),
   });
-  const move = (point: Point, extend = false) => onSelect(boundedPoint(point), extend);
+  const move = (point: Point, extend = false) =>
+    onSelect(boundedPoint(point), extend);
   const begin = (text: string) => {
     if (!writable(focus)) return;
     onEdit({ ref: refOf(focus), text, source: "cell" });
   };
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (editing || event.defaultPrevented || isImeKey(event.nativeEvent)) return;
+    if (editing || event.defaultPrevented || isImeKey(event.nativeEvent))
+      return;
     const intent = gridIntent(event);
     if (!intent) return;
     event.preventDefault();
@@ -324,7 +326,8 @@ export function Grid({
     }
   };
   const editorKeys = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (!editing || event.defaultPrevented || isImeKey(event.nativeEvent)) return;
+    if (!editing || event.defaultPrevented || isImeKey(event.nativeEvent))
+      return;
     if (event.key === "Escape") {
       event.preventDefault();
       onEdit(undefined);
@@ -345,8 +348,8 @@ export function Grid({
   const cellStyle = {
     height: ROW_HEIGHT,
     boxSizing: "border-box" as const,
-    borderRight: `1px solid ${token.surface.field}`,
-    borderBottom: `1px solid ${token.surface.field}`,
+    borderRight: `1px solid ${token.surface.border}`,
+    borderBottom: `1px solid ${token.surface.border}`,
     padding: "0 6px",
     whiteSpace: "nowrap" as const,
     overflow: "hidden",
@@ -358,8 +361,8 @@ export function Grid({
   const headerStyle = {
     ...cellStyle,
     position: "sticky" as const,
-    background: token.surface.surface2,
-    color: token.color.fgSoft,
+    background: token.surface.default,
+    color: token.color.foregroundSoft,
     fontWeight: 500,
     textAlign: "center" as const,
   };
@@ -393,9 +396,9 @@ export function Grid({
         position: "relative",
         maxHeight: ROW_HEIGHT * (VIEW_ROWS + 1),
         overflow: "auto",
-        border: `1px solid ${token.surface.field}`,
+        border: `1px solid ${token.surface.border}`,
         borderRadius: token.radius.sm,
-        background: token.surface.surface,
+        background: token.surface.surfaceSecondary,
         fontVariantNumeric: "tabular-nums",
         userSelect: "none",
       }}
@@ -499,13 +502,15 @@ export function Grid({
                       style={{
                         ...cellStyle,
                         textAlign: shown.numeric ? "end" : "start",
-                        color: shown.pending ? token.color.fgSoft : undefined,
+                        color: shown.pending
+                          ? token.color.foregroundSoft
+                          : undefined,
                         background: edited
-                          ? token.surface.infoWash
+                          ? token.surface.accentSoft
                           : lock
-                            ? token.surface.sunken
+                            ? token.surface.surfaceTertiary
                             : selected && !focused
-                              ? token.surface.surface2
+                              ? token.surface.default
                               : undefined,
                         outline: focused
                           ? `2px solid ${token.color.accent}`

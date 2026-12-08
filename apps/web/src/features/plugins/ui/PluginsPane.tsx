@@ -1,6 +1,5 @@
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { SharedEffectSettings } from "./SharedEffects";
-import { iconGlyph } from "@/ui/icons/index";
 import { PackageManager } from "@/features/plugins/ui/PackageManager";
 import * as stylex from "@stylexjs/stylex";
 import { type PluginError, type PluginErrorSource } from "@/extensions/errors";
@@ -8,7 +7,7 @@ import { formatClock } from "@/lib/i18n/relativeTime";
 import { useId, useRef, useState } from "react";
 import { Icon } from "@/ui/index";
 import { TextButton } from "@/ui/index";
-import { Button, Badge, IconButton, PanelSection, ScrollRegion, vocab } from "@flame/ui";
+import { Button, PanelSection, ScrollRegion, vocab, Tooltip, Chip } from "@flame/ui";
 import { writeToClipboard } from "@/lib/clipboard";
 import { useT, type MessageKey } from "@/lib/i18n/index";
 import { useLoadedPluginNames } from "@/extensions/kernel";
@@ -27,7 +26,7 @@ import {
 import { SettingsGroup } from "@/ui/settings/SettingsGroup";
 import { settingStyles as ss } from "@/ui/settings/settingStyles";
 const pp = stylex.create({
-  faulted: { backgroundColor: surface.negativeWash },
+  faulted: { backgroundColor: surface.dangerSoft },
   name: { overflowWrap: "anywhere" },
   head: {
     display: "grid",
@@ -52,7 +51,7 @@ const pp = stylex.create({
     gridTemplateColumns: "minmax(0, 1fr)",
     gap: space.s1_5,
     borderRadius: radius.card,
-    backgroundColor: surface.sunken,
+    backgroundColor: surface.surfaceTertiary,
     paddingInline: space.s2_5,
     paddingBlock: space.s2,
   },
@@ -70,7 +69,7 @@ const pp = stylex.create({
     overflowWrap: "anywhere",
     fontFamily: font.mono,
     lineHeight: leading.body,
-    color: color.fgMuted,
+    color: color.muted,
   },
 });
 
@@ -142,7 +141,7 @@ function ClientPluginDiagnostics() {
                   <div {...stylex.props(pp.name, ss.label, typeStep.uiMd)}>{name}</div>
                   {errCount > 0 && (
                     <TextButton
-                      tone="negative"
+                      tone="danger"
                       onClick={() => toggle(name)}
                       aria-expanded={open}
                       title={open ? t("plugins.errorDetail.hide") : t("plugins.errorDetail.show")}
@@ -157,12 +156,12 @@ function ClientPluginDiagnostics() {
                 <div {...stylex.props(vocab.lineTight)}>
                   {errCount > 0 && (
                     <Button
-                      variant="soft"
-                      size="sm"
                       onClick={() => {
                         clearFor(name);
                         loadedRef.current?.focus({ preventScroll: true });
                       }}
+                      variant="tertiary"
+                      size="sm"
                     >
                       {t("plugins.clear")}
                     </Button>
@@ -213,18 +212,24 @@ function ErrorEntry({ err }: { err: PluginError }) {
         {err.message}
       </p>
       <div {...stylex.props(pp.errorHead)}>
-        <Badge tone="negative" face="mono">
+        <Chip color="danger" {...stylex.props(vocab.mono)}>
           {source}
-        </Badge>
+        </Chip>
         <div {...stylex.props(pp.errorActions, vocab.lineTight)}>
           <span {...stylex.props(vocab.faint, typeStep.uiXs, face.mono)}>{time}</span>
-          <IconButton
-            icon={iconGlyph("copy")}
-            size="xs"
-            aria-label={t("plugins.copyError")}
-            aria-describedby={messageId}
-            onClick={copy}
-          />
+          <Tooltip>
+            <Button
+              aria-label={t("plugins.copyError")}
+              aria-describedby={messageId}
+              onClick={copy}
+              variant="ghost"
+              isIconOnly
+              size="sm"
+            >
+              <Icon name="copy" size="xs" />
+            </Button>
+            <Tooltip.Content>{t("plugins.copyError")}</Tooltip.Content>
+          </Tooltip>
         </div>
       </div>
       {err.detail && (

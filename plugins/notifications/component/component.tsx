@@ -128,14 +128,21 @@ export function NotificationSettings({
                     preferences.systemNotifications
                   }
                   disabled={blocked || requesting}
-                  ariaLabel={t("settings.notifications")}
-                  aria-describedby={
-                    permissionHint ? permissionHintId : undefined
-                  }
                   onCheckedChange={(value) => {
                     void updateSystemNotifications(value);
                   }}
-                />
+                >
+                  <Switch.Content
+                    aria-label={t("settings.notifications")}
+                    aria-describedby={
+                      permissionHint ? permissionHintId : undefined
+                    }
+                  >
+                    <Switch.Control>
+                      <Switch.Thumb />
+                    </Switch.Control>
+                  </Switch.Content>
+                </Switch>
               }
             />
           </ListRow>
@@ -145,9 +152,14 @@ export function NotificationSettings({
               actions={
                 <Switch
                   checked={preferences.completionSound}
-                  ariaLabel={t("settings.completionSound")}
                   onCheckedChange={(value) => change("completionSound", value)}
-                />
+                >
+                  <Switch.Content aria-label={t("settings.completionSound")}>
+                    <Switch.Control>
+                      <Switch.Thumb />
+                    </Switch.Control>
+                  </Switch.Content>
+                </Switch>
               }
             />
           </ListRow>

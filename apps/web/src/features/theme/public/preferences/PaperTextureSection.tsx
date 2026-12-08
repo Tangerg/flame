@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { Segmented, Slider } from "@flame/ui";
+import { Slider, ToggleButtonGroup, ToggleButton } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import {
   PAPER_TEXTURES,
@@ -28,31 +28,50 @@ export function PaperTextureSection() {
   return (
     <>
       <SettingRow label={textureField.label}>
-        <Segmented
-          selectedRef={(control) => {
-            textureField.ref.current = control;
-            if (!hasTexture) strengthField.ref.current = control;
-          }}
-          value={paperTexture}
-          options={TEXTURE_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))}
-          onChange={setPaperTexture}
-          ariaLabel={textureField.label}
-        />
+        <ToggleButtonGroup
+          aria-label={textureField.label}
+          disallowEmptySelection
+          value={[paperTexture]}
+          onValueChange={([next]) => next !== undefined && setPaperTexture(next)}
+        >
+          {TEXTURE_OPTIONS.map((option) => (
+            <ToggleButton
+              key={option.value}
+              ref={
+                option.value === paperTexture
+                  ? (control) => {
+                      textureField.ref.current = control;
+                      if (!hasTexture) strengthField.ref.current = control;
+                    }
+                  : undefined
+              }
+              value={option.value}
+            >
+              {t(option.label)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
       </SettingRow>
       {hasTexture && (
         <SettingRow label={strengthField.label}>
           <div {...stylex.props(ss.lineWide)}>
             <Slider
-              ref={(input) => {
-                strengthField.ref.current = input;
-              }}
               value={strength}
               min={1}
               max={5}
               step={1}
               onValueChange={setPaperTextureStrength}
-              ariaLabel={strengthField.label}
-            />
+            >
+              <Slider.Track>
+                <Slider.Fill />
+                <Slider.Thumb
+                  aria-label={strengthField.label}
+                  inputRef={(input) => {
+                    strengthField.ref.current = input;
+                  }}
+                />
+              </Slider.Track>
+            </Slider>
             <span {...stylex.props(ss.readout, typeStep.uiMd)}>{strength}</span>
           </div>
         </SettingRow>

@@ -10,10 +10,12 @@ import {
   type PluginComponentProps,
 } from "@flame/component-sdk";
 import {
-  IconButton,
   Metadata,
   ScrollRegion,
   TextEditorDialog,
+  Button,
+  Tooltip,
+  Icon,
 } from "@flame/ui";
 import { leading } from "@flame/ui/tokens.stylex";
 import {
@@ -102,15 +104,20 @@ function ObjectiveEditor({
   const latest = t("latest");
   return (
     <>
-      <IconButton
-        type="button"
-        size="xs"
-        icon={Pencil}
-        quiet
-        aria-label={t("edit")}
-        disabled={busy || input.disabled}
-        onClick={begin}
-      />
+      <Tooltip>
+        <Button
+          type="button"
+          aria-label={t("edit")}
+          disabled={busy || input.disabled}
+          onClick={begin}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          <Icon glyph={Pencil} size="xs" />
+        </Button>
+        <Tooltip.Content>{t("edit")}</Tooltip.Content>
+      </Tooltip>
       <TextEditorDialog
         open={!!edit}
         onOpenChange={(open) => {

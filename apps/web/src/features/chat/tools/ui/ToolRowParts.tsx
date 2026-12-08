@@ -6,7 +6,7 @@ import { knownIconName } from "@/ui/index";
 import { reveal } from "@/ui/index";
 import { StatusDot } from "@/ui/index";
 import { compactFilePathOverflows } from "@/ui/atoms/file-path";
-import { IconButton, useClampedText, vocab } from "@flame/ui";
+import { useClampedText, vocab, Button, Tooltip, Icon } from "@flame/ui";
 import { useMemo, useRef, type ReactNode } from "react";
 import { useT, labelText } from "@/lib/i18n/index";
 import { type AsyncFeedback, useAsyncFeedback } from "@/lib/useAsyncFeedback";
@@ -27,12 +27,12 @@ import {
 import { color, font, space, type as typeStep } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
   sans: { fontFamily: font.sans },
-  failure: { flexShrink: 0, color: color.negative },
+  failure: { flexShrink: 0, color: color.dangerSoftForeground },
   failureLine: {
     marginTop: space.s0_5,
     marginLeft: space.s6,
     overflowWrap: "anywhere",
-    color: color.fg,
+    color: color.foreground,
   },
   preWrap: { whiteSpace: "pre-wrap" },
   actions: {
@@ -66,7 +66,7 @@ export function ToolStatusMarks({ model }: { model: ToolCardModel }) {
       return (
         <span
           data-slot="tool-status"
-          data-tone="negative"
+          data-tone="danger"
           {...stylex.props(styles.sans, styles.failure, typeStep.uiXs)}
         >
           {t("tool.state.failed")}
@@ -147,51 +147,61 @@ export function useToolRowActions(tool: ToolCall, summaryId: string) {
   };
 
   const controls = actions.map((action) => (
-    <IconButton
-      key={action.id}
-      data-reveal="hover"
-      icon={iconGlyph(knownIconName(action.icon) ?? "tool")}
-      size="xs"
-      quiet
-      aria-label={labelText(action.title, t)}
-      aria-describedby={summaryId}
-      onClick={(event) => {
-        event.stopPropagation();
-        activate(
-          labelText(action.title, t),
-          lookupToolActionOwner(action.id) ?? "unknown",
-          `[plugin] tool action ${action.id} threw:`,
-          `tool action: ${action.id}`,
-          () => action.run(tool),
-        );
-      }}
-      className={stylex.props(reveal.shown).className}
-    />
-  ));
-  if (opener) {
-    controls.push(
-      <IconButton
-        key="open-view"
+    <Tooltip>
+      <Button
+        key={action.id}
         data-reveal="hover"
-        data-slot="tool-open-view"
-        icon={iconGlyph("open")}
-        size="xs"
-        quiet
-        aria-label={labelText(opener.label(tool), t)}
+        aria-label={labelText(action.title, t)}
         aria-describedby={summaryId}
         onClick={(event) => {
           event.stopPropagation();
-          const anchor = event.currentTarget;
           activate(
-            labelText(opener.label(tool), t),
-            lookupToolViewOpenerOwner(opener.id) ?? "unknown",
-            `[plugin] tool view opener ${opener.id} threw:`,
-            `tool view opener: ${opener.id}`,
-            () => opener.open(tool, anchor),
+            labelText(action.title, t),
+            lookupToolActionOwner(action.id) ?? "unknown",
+            `[plugin] tool action ${action.id} threw:`,
+            `tool action: ${action.id}`,
+            () => action.run(tool),
           );
         }}
         className={stylex.props(reveal.shown).className}
-      />,
+        variant="ghost"
+        isIconOnly
+        size="sm"
+      >
+        <Icon glyph={iconGlyph(knownIconName(action.icon) ?? "tool")} size="xs" />
+      </Button>
+      <Tooltip.Content>{labelText(action.title, t)}</Tooltip.Content>
+    </Tooltip>
+  ));
+  if (opener) {
+    controls.push(
+      <Tooltip>
+        <Button
+          key="open-view"
+          data-reveal="hover"
+          data-slot="tool-open-view"
+          aria-label={labelText(opener.label(tool), t)}
+          aria-describedby={summaryId}
+          onClick={(event) => {
+            event.stopPropagation();
+            const anchor = event.currentTarget;
+            activate(
+              labelText(opener.label(tool), t),
+              lookupToolViewOpenerOwner(opener.id) ?? "unknown",
+              `[plugin] tool view opener ${opener.id} threw:`,
+              `tool view opener: ${opener.id}`,
+              () => opener.open(tool, anchor),
+            );
+          }}
+          className={stylex.props(reveal.shown).className}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          <Icon glyph={iconGlyph("open")} size="xs" />
+        </Button>
+        <Tooltip.Content>{labelText(opener.label(tool), t)}</Tooltip.Content>
+      </Tooltip>,
     );
   }
   return { controls, feedback };

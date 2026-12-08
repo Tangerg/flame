@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { useLayoutEffect, useRef, useState } from "react";
 import { parseJSON } from "@frame/sdk/json";
 import { checkRequest } from "@flame/runtime-client";
@@ -14,10 +15,12 @@ import {
   FormRow,
   Metadata,
   PanelSection,
-  TextField,
-  SystemMessage,
+  Alert,
+  Icon,
+  Input,
+  TextArea,
+  vocab,
 } from "@flame/ui";
-import { TextArea } from "@flame/ui/text-field";
 import { useT } from "@/lib/i18n/index";
 import { useCodeActionLabels } from "@/ui/index";
 import { type PackageOperations } from "@/features/plugins/adapters/packages";
@@ -112,11 +115,11 @@ function InspectPoint({
       description={t("packages.points.readOnly")}
       actions={
         <Button
-          variant="soft"
-          size="sm"
-          pending={current?.pending}
           disabled={!reference || operations.signal.aborted}
           onClick={() => void inspect()}
+          variant="tertiary"
+          size="sm"
+          isPending={current?.pending}
         >
           {t("packages.points.inspect")}
         </Button>
@@ -129,7 +132,7 @@ function InspectPoint({
         {t(metadata.optional ? "packages.requirements.optional" : "packages.requirements.required")}
       </Metadata>
       <FormField label={t("packages.points.target")}>
-        <TextField
+        <Input
           aria-label={t("packages.points.target")}
           placeholder={t("packages.points.target")}
           value={reference}
@@ -140,23 +143,36 @@ function InspectPoint({
         <FormField label={t("packages.points.attributes")}>
           <TextArea
             rows={3}
-            font="mono"
             aria-label={t("packages.points.attributes")}
             value={attributes}
             onChange={(event) => setAttributes(event.target.value)}
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="none"
+            {...stylex.props(vocab.mono)}
           />
         </FormField>
         <FormField label={t("packages.points.order")}>
           <TextArea
             rows={3}
-            font="mono"
             aria-label={t("packages.points.order")}
             value={order}
             onChange={(event) => setOrder(event.target.value)}
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="none"
+            {...stylex.props(vocab.mono)}
           />
         </FormField>
       </FormRow>
-      {current?.error && <SystemMessage variant="warning">{current.error}</SystemMessage>}
+      {current?.error && (
+        <Alert status="warning">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Description>{current.error}</Alert.Description>
+          </Alert.Content>
+        </Alert>
+      )}
       {current?.accepted ? (
         <>
           <Metadata>{t("packages.points.lastInspected")}</Metadata>

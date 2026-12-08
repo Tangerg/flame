@@ -102,13 +102,13 @@ export function Brand({ context, locale }: PluginComponentProps) {
             >
               <strong>{t(`${asset.id}.title`)}</strong>
               <Button
-                variant="soft"
-                size="sm"
-                pending={savingID === asset.id}
                 disabled={savingID !== undefined && savingID !== asset.id}
                 aria-label={`${t("downloadPng")} — ${t(`${asset.id}.title`)}`}
                 style={{ marginBlockStart: "auto" }}
                 onClick={() => void download(asset)}
+                variant="tertiary"
+                size="sm"
+                isPending={savingID === asset.id}
               >
                 {/* The glyph says download and the label names the format; the full
                     phrase broke onto two lines in narrow tiles, so it lives in the name. */}
@@ -158,11 +158,11 @@ export function Brand({ context, locale }: PluginComponentProps) {
             />
           </div>
           <Button
-            variant="soft"
-            size="sm"
             onClick={() => {
               if (!context.signal.aborted) void copy();
             }}
+            variant="tertiary"
+            size="sm"
           >
             <Icon glyph={Copy} />
             {t("copyHex")}

@@ -6,13 +6,13 @@ const styles = stylex.create({
     display: "inline-block",
     overflow: "hidden",
     borderRadius: radius.xs,
-    backgroundColor: surface.surface2,
+    backgroundColor: surface.default,
   },
   sweep: {
     position: "absolute",
     inset: 0,
     backgroundImage:
-      "linear-gradient(100deg, transparent 0%, var(--color-surface) 50%, transparent 100%)",
+      "linear-gradient(100deg, transparent 0%, var(--surface-secondary) 50%, transparent 100%)",
     animation: { default: motion.sweep, "@media (prefers-reduced-motion: reduce)": "none" },
   },
   rowStacked: { display: "flex", flexDirection: "column", gap: space.s1_5, paddingBlock: space.s2 },

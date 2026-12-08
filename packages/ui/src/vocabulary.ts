@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { color, space, weight } from "./tokens.stylex";
+import { color, font, space, weight } from "./tokens.stylex";
 
 export const vocab = stylex.create({
   fill: { minWidth: 0, flex: 1 },
@@ -26,17 +26,27 @@ export const vocab = stylex.create({
   wrapText: { whiteSpace: "pre-wrap", overflowWrap: "break-word" },
   pretty: { textWrap: "pretty" },
   figures: { fontVariantNumeric: "tabular-nums" },
+  mono: { fontFamily: font.mono, "::placeholder": { fontFamily: font.sans } },
+  // A text area grows with its content up to a reading height, then scrolls.
+  autosize: {
+    resize: "vertical",
+    maxHeight: "min(24lh, 60dvh)",
+    overflowY: "auto",
+    fieldSizing: {
+      default: null,
+      "@supports (field-sizing: content)": "content",
+    },
+  },
   strong: { fontWeight: weight.semibold },
 
-  ink: { color: color.fg },
-  soft: { color: color.fgSoft },
-  muted: { color: color.fgMuted },
-  faint: { color: color.fgFaint },
-  accent: { color: color.accentText },
-  success: { color: color.success },
-  warning: { color: color.warning },
-  negative: { color: color.negative },
-  info: { color: color.info },
+  ink: { color: color.foreground },
+  soft: { color: color.foregroundSoft },
+  muted: { color: color.muted },
+  faint: { color: color.foregroundFaint },
+  accent: { color: color.accentSoftForeground },
+  success: { color: color.successSoftForeground },
+  warning: { color: color.warningSoftForeground },
+  danger: { color: color.dangerSoftForeground },
 });
 
 export const gap = stylex.create({

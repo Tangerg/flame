@@ -1,10 +1,9 @@
 import { type Ref, useMemo } from "react";
 import { useTheme } from "@/features/theme/public/theme";
 import * as stylex from "@stylexjs/stylex";
-import { DropdownMenu } from "@/ui/index";
 import { SelectTrigger } from "@/ui/index";
-import { Switch } from "@flame/ui";
-import { Select, type SelectOption, vocab } from "@flame/ui";
+import { Switch, ListBox, Dropdown } from "@flame/ui";
+import { Select, type ListBoxItemData, vocab } from "@flame/ui";
 import {
   UI_FONT_SIZE_DEFAULT_PX,
   UI_FONT_SIZE_MAX_PX,
@@ -38,7 +37,7 @@ const fsx = stylex.create({
     flex: "1 1 12rem",
     minInlineSize: 0,
   },
-  sizeLabel: { color: color.fgMuted },
+  sizeLabel: { color: color.muted },
   defaultOption: {
     display: "flex",
     minInlineSize: 0,
@@ -46,7 +45,7 @@ const fsx = stylex.create({
     alignItems: "baseline",
     columnGap: space.s2,
   },
-  defaultStatus: { color: color.fgMuted },
+  defaultStatus: { color: color.muted },
 });
 
 const DEFAULT_FONT = "";
@@ -72,53 +71,50 @@ function FontPicker({
   const defaultStatus = t("settings.font.default");
 
   return (
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger
-        render={
-          <SelectTrigger
-            ref={ref}
-            label={value || defaultName}
-            purpose={label}
-            detail={value ? undefined : defaultStatus}
-            styles={fsx.trigger}
-          />
-        }
+    <Dropdown>
+      <SelectTrigger
+        ref={ref}
+        label={value || defaultName}
+        purpose={label}
+        detail={value ? undefined : defaultStatus}
+        styles={fsx.trigger}
       />
-      <DropdownMenu.Content align="start" sideOffset={4}>
-        <DropdownMenu.RadioGroup value={value} onValueChange={onChange}>
-          <DropdownMenu.RadioItem
-            value={DEFAULT_FONT}
-            label={`${defaultName}, ${defaultStatus}`}
-            layout="pickPlain"
+      <Dropdown.Popover placement="bottom start">
+        <Dropdown.Menu>
+          <Dropdown.Section
+            selectionMode="single"
+            selectedKeys={[value]}
+            onSelectionChange={([key]) => key !== undefined && onChange(key)}
           >
-            <span {...stylex.props(fsx.defaultOption)}>
-              <span
-                {...stylex.props(vocab.min, vocab.wrapText)}
-                style={{ fontFamily: fontStack(DEFAULT_FONT, fontKind) }}
+            <Dropdown.Item id={DEFAULT_FONT} textValue={`${defaultName}, ${defaultStatus}`}>
+              <span {...stylex.props(fsx.defaultOption)}>
+                <span
+                  {...stylex.props(vocab.min, vocab.wrapText)}
+                  style={{ fontFamily: fontStack(DEFAULT_FONT, fontKind) }}
+                >
+                  {defaultName}
+                </span>
+                <span {...stylex.props(fsx.defaultStatus, typeStep.uiXs, vocab.wrapText)}>
+                  {defaultStatus}
+                </span>
+              </span>
+              <Dropdown.ItemIndicator />
+            </Dropdown.Item>
+            {fonts.map((family) => (
+              <Dropdown.Item
+                id={family}
+                textValue={family}
+                key={family}
+                style={{ fontFamily: fontStack(family, fontKind) }}
               >
-                {defaultName}
-              </span>
-              <span {...stylex.props(fsx.defaultStatus, typeStep.uiXs, vocab.wrapText)}>
-                {defaultStatus}
-              </span>
-            </span>
-            <DropdownMenu.RadioCheck />
-          </DropdownMenu.RadioItem>
-          {fonts.map((family) => (
-            <DropdownMenu.RadioItem
-              key={family}
-              value={family}
-              label={family}
-              style={{ fontFamily: fontStack(family, fontKind) }}
-              layout="pickPlain"
-            >
-              <span {...stylex.props(vocab.min, vocab.wrapText)}>{family}</span>
-              <DropdownMenu.RadioCheck />
-            </DropdownMenu.RadioItem>
-          ))}
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
+                <span {...stylex.props(vocab.min, vocab.wrapText)}>{family}</span>
+                <Dropdown.ItemIndicator />
+              </Dropdown.Item>
+            ))}
+          </Dropdown.Section>
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
   );
 }
 
@@ -139,7 +135,7 @@ function FontSizePicker({
   ref,
 }: {
   value: number | null;
-  options: readonly SelectOption[];
+  options: readonly ListBoxItemData[];
   onChange(value: number | null): void;
   label: string;
   ref: Ref<HTMLButtonElement>;
@@ -151,12 +147,27 @@ function FontSizePicker({
         {t("settings.font.sizeShort")}
       </span>
       <Select
-        ref={ref}
         value={value === null ? SIZE_RESET : String(value)}
-        options={options}
-        onValueChange={(next) => onChange(next === SIZE_RESET ? null : Number(next))}
-        label={label}
-      />
+        onValueChange={(next) =>
+          next !== null && onChange(next === SIZE_RESET ? null : Number(next))
+        }
+        items={options}
+      >
+        <Select.Trigger aria-label={label} ref={ref}>
+          <Select.Value />
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {(option) => (
+              <ListBox.Item id={option.value} textValue={option.label} disabled={option.disabled}>
+                {option.label}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            )}
+          </ListBox>
+        </Select.Popover>
+      </Select>
     </div>
   );
 }
@@ -238,12 +249,13 @@ export function FontSection() {
         </SettingRow>
       </div>
       <SettingRow label={smoothingField.label}>
-        <Switch
-          checked={fontSmoothing}
-          onCheckedChange={setFontSmoothing}
-          ariaLabel={smoothingField.label}
-          ref={smoothingField.ref}
-        />
+        <Switch checked={fontSmoothing} onCheckedChange={setFontSmoothing} ref={smoothingField.ref}>
+          <Switch.Content aria-label={smoothingField.label}>
+            <Switch.Control>
+              <Switch.Thumb />
+            </Switch.Control>
+          </Switch.Content>
+        </Switch>
       </SettingRow>
     </>
   );

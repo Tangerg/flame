@@ -164,27 +164,33 @@ remembered background for custom and package themes.
 
 ### Roles
 
-| Role                                             | Step (light / dark)    | Use                                                                                                                                                               |
-| ------------------------------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--color-floor`                                  | neutral 1              | The window floor: the native window and first paint.                                                                                                             |
-| `--color-bg`                                     | near-white / neutral 2 | The reading plane: every island. Classic: the floor.                                                                                                             |
-| `--color-drawer`                                 | neutral 1              | The drawer: the floor itself. Classic: neutral 2 / 1.                                                                                                            |
-| `--color-dock`                                   | `--color-bg`           | The Dock. Classic: `surface` with a quarter of the reading plane mixed in.                                                                                |
-| `--color-surface`                                | neutral 2 / 3          | Region chrome inside an island.                                                                                                                                   |
-| `--color-elevated`                               | near-white / neutral 3 | Cards, fields, menus.                                                                                                                                             |
-| `--color-sunken`                                 | neutral 3 / 4          | Wells: code bodies, terminals, tracks.                                                                                                                            |
-| `--color-thumb`                                  | white / neutral 12     | Switch and slider thumbs: a light physical part on any track, never the accent's on-fill ink.                                                                     |
-| `--color-divider` / `-border` / `-border-strong` | neutral 4, 5, 7        | Separators, bars, region boundaries (weakest to strongest).                                                                                                       |
-| `--color-text` / `-soft` / `-muted` / `-faint`   | neutral 12 → 10        | Ink ladder; soft/muted/faint track the contrast preference.                                                                                                       |
-| `--color-accent`, `--color-cta`                  | accent 9               | Solid fills: primary actions, checked/on controls, progress (`--color-cta-hover` is accent 10).                                                                   |
-| `--color-accent-line`                            | accent 7               | Quote rules and other accent strokes.                                                                                                                             |
-| `--color-accent-text`                            | accent 11              | Links, file references, list markers, accent-tone labels, and glyph or state marks drawn on a plane (favorite, running ring and dot, selected check, icon marks). |
-| `--color-accent-strong`                          | accent 12              | Inline code.                                                                                                                                                     |
-| `--color-{negative,warning,success,info}`        | status 11              | Status words and icons.                                                                                                                                           |
-| `--tone-{accent,negative,warning,success,info}`  | scale 9                | The fill every `-wash` / `-badge` / `-edge` tint and callout rule mixes.                                                                                          |
+Flame's palette overrides HeroUI's base theme variables on the document root;
+HeroUI's own formulas in `@flame/ui` derive the hover, soft and status colors from
+them. The scheme switches with `data-theme="light|dark"`.
 
-`surface-2/3` still derive from `surface` via `--depth-step`, and the focus ring
-and unchecked control edge are derived by the palette to clear 3:1 on the canvas.
+| Role                                              | Step (light / dark)    | Use                                                                                           |
+| ------------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------- |
+| `--background`                                    | neutral 1              | The window floor: the native window and first paint.                                          |
+| `--color-canvas`                                  | near-white / neutral 2 | The reading plane: every island. Classic: the floor.                                          |
+| `--surface`                                       | near-white / neutral 3 | HeroUI's lifted plane: cards and the plane fields share.                                      |
+| `--color-drawer`                                  | neutral 1              | The drawer: the floor itself. Classic: neutral 2 / 1.                                         |
+| `--color-dock`                                    | `--color-canvas`       | The Dock. Classic: the canvas with a quarter of `surface-secondary` mixed in.                 |
+| `--surface-secondary`                             | neutral 2 / 3          | Region chrome inside an island.                                                               |
+| `--overlay`                                       | `--surface`            | Menus, popovers, dialogs and other floating surfaces.                                         |
+| `--surface-tertiary`                              | neutral 3 / 4          | Wells: code bodies, terminals, tracks.                                                        |
+| `--default`                                       | one depth step         | HeroUI's neutral control fill: secondary buttons, chips, hovered list items.                  |
+| `--field-background`                              | `--surface`            | Text fields and select triggers; inside a surface they take the `--default` fill.             |
+| `--separator` / `--border` / `--border-strong`    | neutral 4, 5, 7        | Separators, bars, region boundaries (weakest to strongest).                                   |
+| `--foreground` / `-soft` / `--muted` / `-faint`   | neutral 12 → 10        | Ink ladder; soft, muted and faint track the contrast preference.                              |
+| `--accent`                                        | accent 9               | Solid fills: primary actions, checked and on controls, progress.                              |
+| `--accent-line`                                   | accent 7               | Quote rules and other accent strokes.                                                         |
+| `--accent-soft-foreground`                        | HeroUI derived         | Links, file references, list markers, accent labels and marks drawn on a plane.               |
+| `--accent-strong`                                 | accent 12              | Inline code.                                                                                  |
+| `--{success,warning,danger}-soft-foreground`      | HeroUI derived         | Status words and icons.                                                                       |
+| `--{accent,success,warning,danger}-soft`          | HeroUI derived         | The tint behind status chips, alerts and callouts.                                            |
+
+The focus ring (`--focus`) and the unchecked control edge are derived by the
+palette to clear 3:1 on every plane they sit on.
 
 ### Boundary roles
 
@@ -214,9 +220,8 @@ those roles rather than drawing their own region boundaries.
 - **Resource surfaces** group through fill and the shared contact shadow.
   **Floating overlays** use one optical ring with elevation, without a second
   border. Wells and row states use fill.
-- **Semantic attention** can require an explicit edge: the failed-run banner
-  takes a 1px `--color-negative-edge` over a neutral fill. Hairline colors are
-  opaque per theme so they do not shift across surface lifts.
+- **Semantic attention** uses HeroUI's `Alert` with its status tint and icon.
+  Hairline colors are opaque per theme so they do not shift across surface lifts.
 
 Optional paper grain sits behind the reading surfaces and navigation. The
 window frame stays solid. The dark theme uses a smaller grain contrast so
@@ -230,8 +235,8 @@ take `accent-text`, with a tinted underline on links and references. Quote rules
 use `accent-line`, inline code uses `accent-strong` on a 9% accent tint, and the
 user's messages sit on an accent tint (10% light, 18% dark). File references and
 inline code use the mono face at the code size. GitHub-style callouts take their
-status scale: a 2px solid rule, the status wash, and a title and list markers in
-the on-tint ink (`--color-*-badge-text`). Titles read in natural case ("Note",
+status: a 2px solid rule, the status soft tint, and a title and list markers in
+the status ink (`--{accent,success,warning,danger}-soft-foreground`). Titles read in natural case ("Note",
 "Warning"), and the body keeps the quote's paragraph rhythm.
 
 Forbidden: accent as a section or card fill, decorative borders, a second
@@ -241,19 +246,17 @@ the text caret.
 
 ### Semantic palette
 
-| Token              | Use                                                                   |
-| ------------------ | --------------------------------------------------------------------- |
-| `--color-success`  | Run finished cleanly, action confirmed.                               |
-| `--color-warning`  | User attention required: approvals, pending reviews and proposals.    |
-| `--color-negative` | Error: the run error banner, a failed tool call, destructive actions. |
-| `--color-info`     | Informational notes and info badges.                                  |
+| Token                       | Use                                                                   |
+| --------------------------- | --------------------------------------------------------------------- |
+| `--success-soft-foreground` | Run finished cleanly, action confirmed.                               |
+| `--warning-soft-foreground` | User attention required: approvals, pending reviews and proposals.    |
+| `--danger-soft-foreground`  | Error: the run error banner, a failed tool call, destructive actions. |
+| `--accent-soft-foreground`  | Informational notes and info badges.                                  |
 
-Each status scale is seeded by its Radix step-9 hue (red, amber, green, blue).
-Ink (step 11) is for anything legible on its own; tints mix from `--tone-*`
-(step 9), because a tint mixed from a deepened text ink reads as dirt. Badge
-labels use `--color-*-badge-text`, 70% of the scale's readable ink (step 11, so
-`--color-accent-text` for the accent, never the solid fill) and 30% of the main ink,
-so the hue stays readable on its tint over every host surface.
+The status colors are HeroUI's `--success`, `--warning` and `--danger` with their
+derived soft tints and soft inks; Flame's palette does not reseed them. A status
+chip, alert or callout pairs a soft tint with its soft ink, so the hue stays
+readable on every host surface.
 
 ## 3. Typography
 
@@ -817,13 +820,13 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
 shadow. Floating overlays (menus, popovers, tooltips, command palette, lightbox)
 need greater depth because they can land over any surface.
 
-| Level | Treatment                                              | Use                                                                            |
-| ----- | ------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| 0     | Region fill only                                       | The reading plane, prose, a message body                                       |
-| 1     | `bg-card`                                              | Message card, tool card, composer, plan card, table                            |
-| 2     | `bg-sunken`                                            | Code body, terminal, diff hunk, text field, progress track                     |
-| 3     | `surface-2` / `-3`                                     | Chips, badges, kbd, the current navigation row — on chrome, not on the plane   |
-| 4     | `--shadow-raised` / `-overlay` / `-popover` / `-modal` | Floating overlays only — one ladder, each rung `--shadow-ring` plus more depth |
+| Level | Treatment                                | Use                                                                          |
+| ----- | ---------------------------------------- | ---------------------------------------------------------------------------- |
+| 0     | Region fill only                         | The reading plane, prose, a message body                                     |
+| 1     | `--overlay` with `--surface-shadow`      | Message card, tool card, composer, plan card, table                          |
+| 2     | `--surface-tertiary`                     | Code body, terminal, diff hunk, progress track                               |
+| 3     | `--default`                              | Chips, badges, kbd, the current navigation row — on chrome, not on the plane |
+| 4     | `--overlay` with `--overlay-shadow`      | Floating overlays only: menus, popovers, tooltips and dialogs (HeroUI)       |
 
 Each role owns exactly ONE edge mechanism. A border and a shadow ring on the same
 surface is a double edge; two 1px semi-transparent lines sharing a pixel double
@@ -842,8 +845,8 @@ and the ordinary hover.
 Menus, pickers and choice lists keep `--wash-hover` for the highlight and the
 accent `--wash-selected` for the chosen value, because there the highlight is
 the keyboard cursor and must not be confused with the choice.
-Segmented controls lift the chosen item from the neutral track with
-`--color-segment` and one contact shadow. Keyboard focus keeps its own outline.
+Tabs and toggle groups lift the chosen item from the neutral track with
+HeroUI's `--segment` indicator. Keyboard focus keeps its own outline.
 
 This holds identically in **both schemes**; the edge takes the scheme's
 `border-strong`, while elevation uses the scheme's `--shadow-cast`.
@@ -859,16 +862,17 @@ multiplies through.
 
 | Semantic role           | Default                       | Use                                                     |
 | ----------------------- | ----------------------------- | ------------------------------------------------------- |
-| `button-radius`         | 16px                          | Buttons, icon buttons, text chips and status labels     |
-| `field-radius`          | 12px                          | Text, search and select controls at every size          |
-| `mark-radius`           | 6px                           | Checkbox marks                                          |
+| `button-radius`         | 16px                          | Flame-owned text chips and status labels                |
+| `--field-radius`        | `--radius` × 1.5 (HeroUI)     | Text, search and select controls at every size          |
+| `mark-radius`           | 6px                           | Choice-list marks                                       |
 | `row-radius`            | 10px                          | Navigation rows                                         |
-| `surface-card-radius`   | 16px                          | Settings groups, resource lists, cards and inline forms |
-| `floating-panel-radius` | 16px                          | Popovers, menus and dialogs                             |
-| `floating-tip-radius`   | 8px                           | Tooltips                                                |
-| `segmented-radius`      | 10px                          | Segmented tracks                                        |
-| `segment-radius`        | Track radius minus padding    | Segmented items and their moving backplate              |
-| `menu-item-radius`      | Panel radius minus menu inset | Nested menu rows                                        |
+| `surface-card-radius`   | `--radius` × 3, at most 32px  | Settings groups, resource lists, cards and inline forms |
+| `floating-panel-radius` | `--radius` × 3, at most 32px  | Flame-owned floating panels                             |
+| `floating-tip-radius`   | `--radius` × 1.5              | Flame-owned tips                                        |
+| `menu-item-radius`      | `--radius` × 2                | Flame-owned menu rows (HeroUI's list-box item)          |
+
+HeroUI's components keep their own radii derived from `--radius`: buttons use
+HeroUI's `rounded-3xl`, and popovers and dialogs HeroUI's panel radius.
 
 Components consume semantic roles. The visual style maps those roles to the
 shape ladder; resizing a field does not choose another radius. Card padding,
@@ -888,11 +892,6 @@ Composer corner actions subtract the footer inset from the Composer radius and
 follow its curve. The even footer inset grows when the preferred corner would
 outgrow a control. The editor and transcript retain their alignment as that
 inset changes.
-
-Segmented tracks take the compact navigation step so Default and Soft keep a
-visible difference on their short items. The track radius is capped at half the
-single-line height. The track has padding and no border, so its items and moving
-backplate subtract only that padding from the track radius.
 
 ### Corner curve
 
@@ -1022,7 +1021,7 @@ on Project Home. The full-width header shows that directory and offers to start
 a session there in the same Project. File reads and their navigation are scoped
 to the visit until the user creates a session.
 
-Use Select for a field value. Use ActionMenu for commands on the current object.
+Use Select for a field value. Use Dropdown for commands on the current object.
 Theme and font settings use a radio menu so each value can show its own swatch or
 font specimen. Keep keyboard focus, checked state, current location, and disclosure
 expansion independently visible.
@@ -1142,11 +1141,11 @@ keyboard navigation.
 Accent comes from one generated scale and appears only through its roles:
 
 1. **Interactive state** — selected navigation and dock tabs, checked and on
-   controls, progress, primary actions (`--color-cta`).
-2. **Focus ring** — `:focus-visible`, a single thin stroke (**no halo / glow**, and never on plain mouse-focus of inputs). One global rule in globals.css draws it; mark `data-focus-inset` where it would land outside the box, `data-chrome-focus` where a row fills instead. The palette derives `--color-focus-ring`. Never drawn at a callsite.
+   controls, progress, primary actions (`--accent`).
+2. **Focus ring** — `:focus-visible`, a single thin stroke (**no halo / glow**, and never on plain mouse-focus of inputs). One global rule in globals.css draws it; mark `data-focus-inset` where it would land outside the box, `data-chrome-focus` where a row fills instead. The palette derives `--focus`. Never drawn at a callsite.
 3. **Live indicator** — the running `StatusDot`, the live status pill, the reasoning pulse.
-   A mark drawn on a plane takes `--color-accent-text`, which is searched to read on
-   every plane; the solid `--color-accent` is a fill and may be too light to stand alone
+   A mark drawn on a plane takes `--accent-soft-foreground`, which is searched to read on
+   every plane; the solid `--accent` is a fill and may be too light to stand alone
    (Flame Orange is 2.6:1 on the light canvas). Ink on an accent fill comes from the
    palette's on-fill rule for that exact fill, as the accent picker's selection check does.
 4. **Content** — links, list markers, quote rules, inline code and the user bubble (see §2 Accent in content).
@@ -1174,7 +1173,7 @@ tool-call success (use `success`), input focus rings, or decorative fills.
 - **Don't assign button geometry at call sites.** Shared controls consume the scaled `--button-radius` role; an explicit round shape is reserved for geometric controls.
 - **Don't use weight 700+ for display.** 600 is the ceiling, Linear and Vercel both forbid this.
 - **Don't add call-site shadows.** Workbench regions stay flush. Resource groups and forms use the shared contact-shadow token; overlays use their elevation role.
-- **Don't hardcode canvas colors at call sites.** The default achromatic canvas reaches call sites only through `--color-bg`.
+- **Don't hardcode canvas colors at call sites.** The default achromatic canvas reaches call sites only through `--surface`.
 - **Don't flash a bright accent ring or halo on focus or click.** Keyboard focus uses the control's focus cue.
 - **Don't introduce a second chromatic accent.** Flame has one accent scale + four status scales. No more.
 - **Don't use accent decoratively, or a raw step in a component.** Use the role tokens §2 names; a missing role is added to the palette, not mixed at a call site.
@@ -1236,8 +1235,8 @@ The HTML document does not enforce those physical minimum dimensions: browser re
 reflow content independently. At narrow widths, work navigation precedes the
 reading pane and Settings navigation precedes its content; each scroll region
 retains keyboard access. A focused Settings control stays visible in its pane as
-the split layout reflows into the compact detail view. Setting rows and segmented
-choices reflow inside their actual container without changing saved appearance or
+the split layout reflows into the compact detail view. Setting rows and toggle
+groups reflow inside their actual container without changing saved appearance or
 navigation preferences.
 
 First-party Tool results and Markdown renderer controls are compiled from

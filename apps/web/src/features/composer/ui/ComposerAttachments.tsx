@@ -13,10 +13,17 @@ import { countLines } from "@/features/composer/domain/largePaste";
 import { AnimatePresence, motion } from "motion/react";
 import { chipPresence } from "@/lib/motion";
 import { Chip } from "@/ui/index";
-import { ImagePreview, ButtonPrimitive, ModalDialog, TextEditorDialog } from "@flame/ui";
+import {
+  ImagePreview,
+  ButtonPrimitive,
+  TextEditorDialog,
+  Modal,
+  Button,
+  Tooltip,
+  Icon,
+} from "@flame/ui";
 
 import { reveal } from "@/ui/index";
-import { IconButton } from "@flame/ui";
 import { useT, type Translate } from "@/lib/i18n/index";
 import { composerStyles } from "@/features/composer/ui/composerStyles";
 import { face, type as typeStep } from "@flame/ui/tokens.stylex";
@@ -36,8 +43,7 @@ function textAttachmentName(text: string, t: Translate): string {
   }
   let graphemes = 0;
   for (const { index } of textPreviewSegmenter.segment(firstLine)) {
-    if (graphemes === TEXT_PREVIEW_GRAPHEMES)
-      return `${firstLine.slice(0, index).trimEnd()}…`;
+    if (graphemes === TEXT_PREVIEW_GRAPHEMES) return `${firstLine.slice(0, index).trimEnd()}…`;
     graphemes++;
   }
   return firstLine;
@@ -204,15 +210,20 @@ function ImageThumb({
           </ButtonPrimitive>
         }
       />
-      <IconButton
-        icon={iconGlyph("x")}
-        size="xs"
-        title={t("composer.removeImage", { name })}
-        aria-label={t("composer.removeImage", { name })}
-        onClick={onRemove}
-        data-reveal="hover"
-        className={stylex.props(reveal.shown, composerStyles.thumbRemove).className}
-      />
+      <Tooltip>
+        <Button
+          aria-label={t("composer.removeImage", { name })}
+          onClick={onRemove}
+          data-reveal="hover"
+          className={stylex.props(reveal.shown, composerStyles.thumbRemove).className}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          <Icon glyph={iconGlyph("x")} size="xs" />
+        </Button>
+        <Tooltip.Content>{t("composer.removeImage", { name })}</Tooltip.Content>
+      </Tooltip>
     </div>
   );
 }
@@ -240,7 +251,7 @@ function ReferenceChip({
       >
         {reference.label}
       </Chip>
-      <ModalDialog
+      <Modal
         open={open}
         onOpenChange={setOpen}
         onOpenChangeComplete={(opened) => {
@@ -249,18 +260,29 @@ function ReferenceChip({
           openSource.current = null;
           navigate?.();
         }}
-        title={reference.label}
-        closeLabel={t("common.close")}
-        bodyStyles={[composerStyles.referenceText, face.mono, typeStep.code]}
       >
-        <ReferenceBody
-          text={reference.text}
-          onNavigate={(navigate) => {
-            openSource.current = navigate;
-            setOpen(false);
-          }}
-        />
-      </ModalDialog>
+        <Modal.Backdrop>
+          <Modal.Container>
+            <Modal.Dialog>
+              <Modal.CloseTrigger aria-label={t("common.close")} />
+              <Modal.Header>
+                <Modal.Heading>{reference.label}</Modal.Heading>
+              </Modal.Header>
+              <Modal.Body
+                {...stylex.props([composerStyles.referenceText, face.mono, typeStep.code])}
+              >
+                <ReferenceBody
+                  text={reference.text}
+                  onNavigate={(navigate) => {
+                    openSource.current = navigate;
+                    setOpen(false);
+                  }}
+                />
+              </Modal.Body>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      </Modal>
     </>
   );
 }

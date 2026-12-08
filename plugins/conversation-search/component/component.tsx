@@ -5,7 +5,7 @@ import {
   type PluginComponentProps,
   type TranscriptSearchInput,
 } from "@flame/component-sdk";
-import { IconButton, isConcealed, isImeKey, TextField } from "@flame/ui";
+import { isConcealed, isImeKey, Button, Tooltip, Icon, Input } from "@flame/ui";
 import { color, font, fontSize, space } from "@flame/ui/tokens.stylex";
 import {
   useEffect,
@@ -40,7 +40,7 @@ const styles = {
     flexShrink: 0,
     paddingInline: space.s1_5,
     whiteSpace: "nowrap",
-    color: color.fgFaint,
+    color: color.foregroundFaint,
     fontSize: fontSize.uiSm,
     fontFamily: font.mono,
   },
@@ -333,9 +333,8 @@ function Search({
       style={styles.bar}
     >
       <style>{highlights.stylesheet()}</style>
-      <TextField
+      <Input
         ref={inputRef}
-        size="sm"
         aria-label={t("label")}
         value={query}
         onChange={(event) => changeQuery(event.target.value)}
@@ -345,31 +344,46 @@ function Search({
       <span role="status" style={styles.count}>
         {total > 0 ? `${activeIndex + 1} / ${total}` : query ? "0 / 0" : ""}
       </span>
-      <IconButton
-        icon={ChevronUp}
-        size="xs"
-        title={`${t("prev")} (⇧⏎)`}
-        aria-label={t("prev")}
-        disabled={total === 0}
-        focusableWhenDisabled
-        onClick={() => move(-1)}
-      />
-      <IconButton
-        icon={ChevronDown}
-        size="xs"
-        title={`${t("next")} (⏎)`}
-        aria-label={t("next")}
-        disabled={total === 0}
-        focusableWhenDisabled
-        onClick={() => move(1)}
-      />
-      <IconButton
-        icon={X}
-        size="xs"
-        title={`${reader.closeLabel} (Esc)`}
-        aria-label={reader.closeLabel}
-        onClick={close}
-      />
+      <Tooltip>
+        <Button
+          aria-label={t("prev")}
+          disabled={total === 0}
+          focusableWhenDisabled
+          onClick={() => move(-1)}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          <Icon glyph={ChevronUp} size="xs" />
+        </Button>
+        <Tooltip.Content>{`${t("prev")} (⇧⏎)`}</Tooltip.Content>
+      </Tooltip>
+      <Tooltip>
+        <Button
+          aria-label={t("next")}
+          disabled={total === 0}
+          focusableWhenDisabled
+          onClick={() => move(1)}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          <Icon glyph={ChevronDown} size="xs" />
+        </Button>
+        <Tooltip.Content>{`${t("next")} (⏎)`}</Tooltip.Content>
+      </Tooltip>
+      <Tooltip>
+        <Button
+          aria-label={reader.closeLabel}
+          onClick={close}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          <Icon glyph={X} size="xs" />
+        </Button>
+        <Tooltip.Content>{`${reader.closeLabel} (Esc)`}</Tooltip.Content>
+      </Tooltip>
     </div>
   );
 }

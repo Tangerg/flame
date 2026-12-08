@@ -11,7 +11,10 @@ const styles = stylex.create({
     flexShrink: 0,
     borderRadius: radius.lg,
   },
-  accent: { color: color.accentText, backgroundImage: surface.emphasis },
+  accent: {
+    color: color.accentSoftForeground,
+    backgroundImage: surface.emphasis,
+  },
   small: { width: space.s7, height: space.s7 },
   medium: { width: space.s9, height: space.s9 },
   large: { width: space.s10, height: space.s10 },

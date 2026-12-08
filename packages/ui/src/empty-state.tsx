@@ -17,7 +17,7 @@ const styles = stylex.create({
     alignItems: "center",
     justifyContent: "center",
     textAlign: "center",
-    color: color.fgFaint,
+    color: color.foregroundFaint,
     minWidth: 0,
   },
   rootCompact: {
@@ -36,7 +36,7 @@ const styles = stylex.create({
     gap: space.s2,
     paddingBlock: layout.rowPadding,
     textAlign: "start",
-    color: color.fgFaint,
+    color: color.foregroundFaint,
     minWidth: 0,
   },
   inlineCopy: {
@@ -50,13 +50,13 @@ const styles = stylex.create({
   title: {
     fontWeight: weight.medium,
     letterSpacing: "normal",
-    color: color.fg,
+    color: color.foreground,
     overflowWrap: "anywhere",
     textWrap: "balance",
   },
   sub: {
     lineHeight: leading.body,
-    color: color.fgMuted,
+    color: color.muted,
     overflowWrap: "break-word",
     textWrap: "pretty",
   },

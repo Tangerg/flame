@@ -1,6 +1,13 @@
 import { useRef, useState, type CSSProperties } from "react";
 import type { Translate } from "@flame/component-sdk";
-import { Badge, Button, Metadata, Segmented, Toolbar } from "@flame/ui";
+import {
+  Button,
+  Metadata,
+  Toolbar,
+  Chip,
+  ToggleButtonGroup,
+  ToggleButton,
+} from "@flame/ui";
 import * as token from "@flame/ui/tokens.stylex";
 import {
   DEFAULT_PARAGRAPH_STYLE,
@@ -145,7 +152,7 @@ function BlockContent({ block, t }: { block: BlockView; t: Translate }) {
                 <td
                   key={column}
                   style={{
-                    border: `1px solid ${token.surface.field}`,
+                    border: `1px solid ${token.surface.border}`,
                     padding: "4px 8px",
                     verticalAlign: "top",
                     whiteSpace: "pre-wrap",
@@ -171,7 +178,9 @@ function BlockContent({ block, t }: { block: BlockView; t: Translate }) {
     <p style={paragraphStyle(block.style, block.alignment)}>
       {block.list && "• "}
       {empty ? (
-        <span style={{ color: token.color.fgSoft }}>{t("docs.empty")}</span>
+        <span style={{ color: token.color.foregroundSoft }}>
+          {t("docs.empty")}
+        </span>
       ) : (
         <ParagraphText paragraph={block} />
       )}
@@ -191,16 +200,19 @@ function StyleChoice({
   t: Translate;
 }) {
   return (
-    <Segmented<ParagraphStyle>
-      ariaLabel={t("docs.style")}
-      value={styleOf(value) as ParagraphStyle}
+    <ToggleButtonGroup
       disabled={disabled}
-      options={PARAGRAPH_STYLES.map((style) => ({
-        value: style,
-        label: t(`docs.style.${style}`),
-      }))}
-      onChange={onChange}
-    />
+      aria-label={t("docs.style")}
+      disallowEmptySelection
+      value={[styleOf(value) as ParagraphStyle]}
+      onValueChange={([next]) => next !== undefined && onChange(next)}
+    >
+      {PARAGRAPH_STYLES.map((style) => (
+        <ToggleButton key={style} value={style}>
+          {t(`docs.style.${style}`)}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
   );
 }
 
@@ -208,7 +220,7 @@ const frame = (selected: boolean, deleted: boolean): CSSProperties => ({
   padding: "6px 8px",
   borderRadius: token.radius.sm,
   outline: selected ? `2px solid ${token.color.accent}` : undefined,
-  background: deleted ? token.surface.sunken : undefined,
+  background: deleted ? token.surface.surfaceTertiary : undefined,
 });
 
 export function SavedBlock({
@@ -280,8 +292,8 @@ export function SavedBlock({
           <BlockContent block={block} t={t} />
         )}
       </div>
-      {item.changed && !deleted && <Badge>{t("docs.changed")}</Badge>}
-      {deleted && <Badge>{t("docs.deleted")}</Badge>}
+      {item.changed && !deleted && <Chip>{t("docs.changed")}</Chip>}
+      {deleted && <Chip>{t("docs.deleted")}</Chip>}
       {selected && (
         <SavedActions
           block={saved}
@@ -337,7 +349,11 @@ function SavedActions({
             t={t}
           />
         )}
-        <Button disabled={!editable || deleted} onClick={() => onInsert(block)}>
+        <Button
+          disabled={!editable || deleted}
+          onClick={() => onInsert(block)}
+          variant="ghost"
+        >
           {t("docs.insert")}
         </Button>
         <Button
@@ -347,10 +363,11 @@ function SavedActions({
               deleted ? restore(draft, block) : remove(draft, block),
             )
           }
+          variant="ghost"
         >
           {t(deleted ? "docs.restore" : "docs.delete")}
         </Button>
-        <Button disabled={dirty} onClick={() => onHand(block)}>
+        <Button disabled={dirty} onClick={() => onHand(block)} variant="ghost">
           {handLabel}
         </Button>
       </Toolbar>
@@ -387,7 +404,7 @@ export function InsertedBlock({
       role="listitem"
       style={{
         ...frame(selected, false),
-        background: token.surface.infoWash,
+        background: token.surface.accentSoft,
       }}
     >
       <div
@@ -410,14 +427,14 @@ export function InsertedBlock({
         ) : (
           <p style={paragraphStyle(style)}>
             {paragraph.text || (
-              <span style={{ color: token.color.fgSoft }}>
+              <span style={{ color: token.color.foregroundSoft }}>
                 {t("docs.empty")}
               </span>
             )}
           </p>
         )}
       </div>
-      <Badge>{t("docs.new")}</Badge>
+      <Chip>{t("docs.new")}</Chip>
       {selected && (
         <Toolbar label={t("docs.actions")}>
           <StyleChoice
@@ -434,6 +451,7 @@ export function InsertedBlock({
               apply((draft) => changeInserted(draft, index, undefined));
               onSelect(undefined);
             }}
+            variant="ghost"
           >
             {t("docs.delete")}
           </Button>

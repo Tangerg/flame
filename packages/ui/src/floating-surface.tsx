@@ -10,9 +10,9 @@ const styles = stylex.create({
     position: "relative",
     isolation: "isolate",
     overflow: "hidden",
-    color: color.fg,
+    color: color.foreground,
     backgroundColor: surface.floating,
-    boxShadow: "var(--shadow-popover)",
+    boxShadow: "var(--overlay-shadow)",
     backdropFilter: "var(--floating-backdrop)",
   },
   motion: {
@@ -49,7 +49,7 @@ const styles = stylex.create({
     position: "fixed",
     inset: 0,
     zIndex: "var(--layer-modal)",
-    backgroundColor: surface.scrim,
+    backgroundColor: surface.backdrop,
   },
   fadeMotion: {
     transitionProperty: {
@@ -82,8 +82,8 @@ const styles = stylex.create({
     zIndex: "var(--layer-modal)",
     borderRadius: radius.floatingPanel,
     backgroundColor: surface.card,
-    color: color.fg,
-    boxShadow: "var(--shadow-modal)",
+    color: color.foreground,
+    boxShadow: "var(--overlay-shadow)",
     maxHeight: "calc(100dvh - var(--layout-compact-gutter) * 2)",
     overflowY: "auto",
     overscrollBehavior: "contain",

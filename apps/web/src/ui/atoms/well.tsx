@@ -7,8 +7,8 @@ import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
 const styles = stylex.create({
   base: { margin: 0 },
   block: { display: "block" },
-  soft: { color: color.fgSoft },
-  strong: { color: color.fg, fontWeight: weight.medium },
+  soft: { color: color.foregroundSoft },
+  strong: { color: color.foreground, fontWeight: weight.medium },
   wrap: { whiteSpace: "pre-wrap", overflowWrap: "break-word" },
   anywhere: { whiteSpace: "pre-wrap", wordBreak: "break-all" },
   pre: { whiteSpace: "pre" },

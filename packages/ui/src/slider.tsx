@@ -1,90 +1,96 @@
-import * as stylex from "@stylexjs/stylex";
-import { type Ref } from "react";
-import { clsx as cn } from "clsx";
-import { color, corner, edge, space, surface } from "./tokens.stylex";
-import { Slider as SliderPrimitive } from "@base-ui/react/slider";
+import { Slider as BaseSlider } from "@base-ui/react/slider";
+import type { ComponentPropsWithRef } from "react";
+import { composeClassName } from "./class-name";
+import { FieldContext } from "./field-text";
+import { sliderVariants } from "./styles/components/slider.styles";
 
-const styles = stylex.create({
-  root: {
-    position: "relative",
-    display: "flex",
-    height: "var(--control-height-xs)",
-    width: "calc(var(--spacing) * 36)",
-    touchAction: "none",
-    userSelect: "none",
-    alignItems: "center",
-  },
-  control: {
-    position: "relative",
-    display: "flex",
-    height: "var(--control-height-xs)",
-    flexGrow: 1,
-    alignItems: "center",
-  },
-  track: {
-    position: "relative",
-    height: space.s1,
-    flexGrow: 1,
-    backgroundColor: surface.surface3,
-  },
-  fill: { position: "absolute", height: "100%", backgroundColor: color.accent },
-  thumb: {
-    display: "block",
-    height: "var(--control-mark-size)",
-    width: "var(--control-mark-size)",
-    borderWidth: edge.control,
-    borderStyle: "solid",
-    borderColor: surface.controlEdge,
-    backgroundColor: surface.thumb,
-    boxShadow: "var(--shadow-control)",
-  },
-});
+const slots = sliderVariants();
 
-interface SliderProps {
-  value: number;
-  min?: number;
-  max?: number;
-  step?: number;
-  onValueChange: (value: number) => void;
-  ariaLabel: string;
-  className?: string;
-  ref?: Ref<HTMLInputElement>;
-}
+const SLIDER_FIELD = { Label: BaseSlider.Label };
 
-export function Slider({
-  value,
-  min = 0,
-  max = 100,
-  step = 1,
-  onValueChange,
-  ariaLabel,
+export type SliderProps<Value extends number | readonly number[]> =
+  BaseSlider.Root.Props<Value>;
+
+function SliderRoot<Value extends number | readonly number[]>({
   className,
-  ref,
-}: SliderProps) {
-  const root = stylex.props(styles.root);
+  ...props
+}: SliderProps<Value>) {
   return (
-    <SliderPrimitive.Root
-      {...root}
-      className={cn(root.className, className)}
-      value={value}
-      min={min}
-      max={max}
-      step={step}
-      onValueChange={onValueChange}
-    >
-      <SliderPrimitive.Control {...stylex.props(styles.control)}>
-        <SliderPrimitive.Track {...stylex.props(styles.track, corner.pill)}>
-          <SliderPrimitive.Indicator
-            {...stylex.props(styles.fill, corner.pill)}
-          />
-        </SliderPrimitive.Track>
-        <SliderPrimitive.Thumb
-          inputRef={ref}
-          data-focus-proxy=""
-          getAriaLabel={() => ariaLabel}
-          {...stylex.props(styles.thumb, corner.pill)}
-        />
-      </SliderPrimitive.Control>
-    </SliderPrimitive.Root>
+    <FieldContext value={SLIDER_FIELD}>
+      <BaseSlider.Root
+        data-slot="slider"
+        {...props}
+        className={composeClassName(slots.base(), className)}
+      />
+    </FieldContext>
   );
 }
+
+function SliderOutput({
+  className,
+  ...props
+}: ComponentPropsWithRef<typeof BaseSlider.Value>) {
+  return (
+    <BaseSlider.Value
+      data-slot="slider-output"
+      {...props}
+      className={composeClassName(slots.output(), className)}
+    />
+  );
+}
+
+// HeroUI's track is both the hit area and the bar; Base UI splits them, so the bar fills the
+// control's content box, inside the transparent borders that give the thumb room at each end.
+function SliderTrack({
+  children,
+  className,
+  ...props
+}: ComponentPropsWithRef<typeof BaseSlider.Control>) {
+  return (
+    <BaseSlider.Control
+      data-slot="slider-track"
+      data-fill-start=""
+      {...props}
+      className={composeClassName(slots.track(), className)}
+    >
+      <BaseSlider.Track style={{ position: "relative", height: "100%", width: "100%" }}>
+        {children}
+      </BaseSlider.Track>
+    </BaseSlider.Control>
+  );
+}
+
+function SliderFill({
+  className,
+  ...props
+}: ComponentPropsWithRef<typeof BaseSlider.Indicator>) {
+  return (
+    <BaseSlider.Indicator
+      data-slot="slider-fill"
+      {...props}
+      className={composeClassName(slots.fill(), className)}
+    />
+  );
+}
+
+function SliderThumb({
+  className,
+  ...props
+}: ComponentPropsWithRef<typeof BaseSlider.Thumb>) {
+  return (
+    <BaseSlider.Thumb
+      data-slot="slider-thumb"
+      {...props}
+      className={composeClassName(slots.thumb(), className)}
+    />
+  );
+}
+
+export const Slider = Object.assign(SliderRoot, {
+  Root: SliderRoot,
+  Output: SliderOutput,
+  Track: SliderTrack,
+  Fill: SliderFill,
+  Thumb: SliderThumb,
+});
+

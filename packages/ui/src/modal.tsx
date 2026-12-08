@@ -1,0 +1,393 @@
+import { Dialog as BaseDialog } from "@base-ui/react/dialog";
+import { AlertDialog as BaseAlertDialog } from "@base-ui/react/alert-dialog";
+import {
+  Children,
+  createContext,
+  isValidElement,
+  use,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ComponentProps,
+  type ComponentPropsWithRef,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { clsx } from "clsx";
+import { composeClassName } from "./class-name";
+import { CloseButton, type CloseButtonProps } from "./close-button";
+import { DangerIcon, InfoIcon, SuccessIcon, WarningIcon } from "./icons";
+import { ContentVisibilityContext } from "./content-visibility";
+import { isImeKey } from "./keyboard";
+import { useHiddenRootRetirement } from "./popup-visibility";
+import { SurfaceContext } from "./surface-context";
+import {
+  alertDialogVariants,
+  type AlertDialogVariants,
+} from "./styles/components/alert-dialog.styles";
+import {
+  modalVariants,
+  type ModalVariants,
+} from "./styles/components/modal.styles";
+
+type Slots = ReturnType<typeof modalVariants>;
+type Placement = "auto" | "top" | "center" | "bottom";
+
+interface Dismissal {
+  isDismissable: boolean;
+  isKeyboardDismissDisabled: boolean;
+}
+
+interface DialogContext {
+  slots: Slots;
+  placement?: Placement;
+  setDismissal(dismissal: Dismissal): void;
+}
+
+type FinalFocus = ComponentProps<typeof BaseDialog.Popup>["finalFocus"];
+type CloseType = Parameters<
+  Extract<FinalFocus, (...args: never[]) => unknown>
+>[0];
+
+type DialogVariants = { size?: unknown; variant?: unknown; scroll?: unknown };
+
+export interface ModalBackdropProps<
+  Variants extends DialogVariants = ModalVariants,
+> extends ComponentPropsWithRef<typeof BaseDialog.Viewport> {
+  variant?: Variants["variant"];
+  /** Closes the dialog on a press outside it. */
+  isDismissable?: boolean;
+  /** Keeps Escape from closing the dialog. */
+  isKeyboardDismissDisabled?: boolean;
+}
+
+export interface ModalContainerProps<
+  Variants extends DialogVariants = ModalVariants,
+> extends ComponentPropsWithRef<typeof BaseDialog.Popup> {
+  placement?: Placement;
+  scroll?: Variants["scroll"];
+  size?: Variants["size"];
+}
+
+// Modal and AlertDialog differ only in their Base UI root and trigger and in HeroUI's slot classes.
+function dialogComponent<Variants extends DialogVariants>(
+  variants: (props?: Variants) => Slots,
+  base: {
+    Root: (props: BaseDialog.Root.Props) => ReactNode;
+    Trigger: typeof BaseDialog.Trigger;
+  },
+  {
+    block,
+    dismissal: defaultDismissal,
+  }: { block: string; dismissal: Dismissal },
+) {
+  const Context = createContext<DialogContext>({
+    slots: variants(),
+    setDismissal() {},
+  });
+
+  function Root({ children, onOpenChange, ...props }: BaseDialog.Root.Props) {
+    // The backdrop owns HeroUI's dismissal props; Base UI reads them on the root.
+    const [dismissal, setDismissal] = useState(defaultDismissal);
+    const retirement = useHiddenRootRetirement<
+      BaseDialog.Root.Actions,
+      BaseDialog.Root.ChangeEventDetails
+    >({
+      ...props,
+      onOpenChange: (next, details) => {
+        // Base UI checks only isComposing; WebKit reports some IME keys solely as keyCode 229.
+        if (
+          !next &&
+          details.reason === "escape-key" &&
+          (dismissal.isKeyboardDismissDisabled || isImeKey(details.event))
+        ) {
+          details.cancel();
+          return;
+        }
+        onOpenChange?.(next, details);
+      },
+    });
+    const context = useMemo(() => ({ slots: variants(), setDismissal }), []);
+    return (
+      <Context value={context}>
+        <base.Root
+          {...props}
+          {...retirement}
+          disablePointerDismissal={!dismissal.isDismissable}
+        >
+          {typeof children === "function"
+            ? children
+            : Children.map(children, (child) =>
+                isValidElement(child) &&
+                child.type !== Backdrop &&
+                child.type !== Trigger &&
+                child.type !== base.Trigger ? (
+                  <base.Trigger
+                    render={child as ReactElement<Record<string, unknown>>}
+                  />
+                ) : (
+                  child
+                ),
+              )}
+        </base.Root>
+      </Context>
+    );
+  }
+
+  function Trigger({ className, ...props }: ComponentPropsWithRef<"div">) {
+    const { slots } = use(Context);
+    return (
+      <base.Trigger
+        nativeButton={false}
+        render={
+          <div
+            role="button"
+            tabIndex={0}
+            data-slot={`${block}-trigger`}
+            {...props}
+            className={clsx(slots.trigger(), className)}
+          />
+        }
+      />
+    );
+  }
+
+  function Backdrop({
+    children,
+    className,
+    variant,
+    isDismissable = defaultDismissal.isDismissable,
+    isKeyboardDismissDisabled = defaultDismissal.isKeyboardDismissDisabled,
+    ...props
+  }: ModalBackdropProps<Variants>) {
+    const parent = use(Context);
+    const owner = use(ContentVisibilityContext);
+    const { setDismissal } = parent;
+    useLayoutEffect(
+      () => setDismissal({ isDismissable, isKeyboardDismissDisabled }),
+      [setDismissal, isDismissable, isKeyboardDismissDisabled],
+    );
+    const slots = variants({ variant } as Variants);
+    const context = useMemo(() => ({ ...parent, slots }), [parent, slots]);
+    // Portaled content is visible while the dialog is, whatever its opener's owner shows.
+    const visibility = useMemo(
+      () => ({ visible: true, fallbackFocus: owner.fallbackFocus }),
+      [owner.fallbackFocus],
+    );
+    return (
+      <BaseDialog.Portal>
+        <ContentVisibilityContext value={visibility}>
+          <Context value={context}>
+            <BaseDialog.Viewport
+              data-slot={`${block}-backdrop`}
+              {...props}
+              className={composeClassName(slots.backdrop(), className)}
+            >
+              {children}
+            </BaseDialog.Viewport>
+          </Context>
+        </ContentVisibilityContext>
+      </BaseDialog.Portal>
+    );
+  }
+
+  function Container({
+    children,
+    className,
+    placement = "auto",
+    scroll,
+    size,
+    finalFocus,
+    ...props
+  }: ModalContainerProps<Variants>) {
+    const parent = use(Context);
+    const owner = use(ContentVisibilityContext);
+    const slots = variants({ scroll, size } as Variants);
+    const context = useMemo(
+      () => ({
+        ...parent,
+        placement,
+        slots: { ...parent.slots, ...pick(slots) },
+      }),
+      [parent, placement, slots],
+    );
+    return (
+      <BaseDialog.Popup
+        data-placement={placement}
+        data-slot={`${block}-container`}
+        {...props}
+        finalFocus={
+          owner.visible
+            ? finalFocus
+            : (closeType) =>
+                hiddenOwnerFinalFocus(
+                  finalFocus,
+                  closeType,
+                  owner.fallbackFocus,
+                )
+        }
+        className={composeClassName(slots.container(), className)}
+      >
+        <Context value={context}>{children}</Context>
+      </BaseDialog.Popup>
+    );
+  }
+
+  // The parent's backdrop class survives the container's size and scroll slots.
+  function pick(slots: Slots): Partial<Slots> {
+    const { backdrop: _backdrop, ...rest } = slots;
+    return rest;
+  }
+
+  function Dialog({ className, ...props }: ComponentPropsWithRef<"div">) {
+    const { slots, placement } = use(Context);
+    return (
+      <SurfaceContext value>
+        <div
+          data-placement={placement}
+          data-slot={`${block}-dialog`}
+          {...props}
+          className={clsx(slots.dialog(), className)}
+        />
+      </SurfaceContext>
+    );
+  }
+
+  function part(slot: "header" | "icon" | "body" | "footer") {
+    function Part({ className, ...props }: ComponentPropsWithRef<"div">) {
+      const { slots } = use(Context);
+      return (
+        <div
+          data-slot={`${block}-${slot}`}
+          {...props}
+          className={clsx(slots[slot](), className)}
+        />
+      );
+    }
+    return Part;
+  }
+
+  function Heading({
+    className,
+    ...props
+  }: ComponentPropsWithRef<typeof BaseDialog.Title>) {
+    const { slots } = use(Context);
+    return (
+      <BaseDialog.Title
+        data-slot={`${block}-heading`}
+        {...props}
+        className={composeClassName(slots.heading(), className)}
+      />
+    );
+  }
+
+  function CloseTrigger({ className, ...props }: CloseButtonProps) {
+    const { slots } = use(Context);
+    return (
+      <BaseDialog.Close
+        render={
+          <CloseButton
+            data-slot={`${block}-close-trigger`}
+            {...props}
+            className={clsx(slots.closeTrigger(), className as string)}
+          />
+        }
+      />
+    );
+  }
+
+  return Object.assign(Root, {
+    Trigger,
+    Backdrop,
+    Container,
+    Dialog,
+    Header: part("header"),
+    Icon: part("icon"),
+    Heading,
+    Description: BaseDialog.Description,
+    Body: part("body"),
+    Footer: part("footer"),
+    CloseTrigger,
+  });
+}
+
+// Base UI returns focus to the opener, which lives in a hidden owner; focusing it would land in
+// content the user cannot see.
+function hiddenOwnerFinalFocus(
+  finalFocus: FinalFocus,
+  closeType: CloseType,
+  fallbackFocus: RefObject<HTMLElement | null> | undefined,
+): HTMLElement | false | undefined {
+  if (finalFocus === false) return false;
+  let target: HTMLElement | null = null;
+  if (typeof finalFocus === "function") {
+    const resolved = finalFocus(closeType);
+    if (resolved === undefined) return undefined;
+    if (resolved === false) return false;
+    if (resolved instanceof HTMLElement) target = resolved;
+  } else if (finalFocus && finalFocus !== true) {
+    target = finalFocus.current;
+  }
+  if (target && isShown(target)) return target;
+  return fallbackFocus?.current ?? false;
+}
+
+function isShown(element: HTMLElement): boolean {
+  if (!element.isConnected || element.getClientRects().length === 0)
+    return false;
+  // CSS-hidden boxes keep their layout rectangles but cannot hold focus.
+  const { visibility } = getComputedStyle(element);
+  return visibility !== "hidden" && visibility !== "collapse";
+}
+
+export type ModalProps = BaseDialog.Root.Props;
+
+export const Modal = dialogComponent<ModalVariants>(modalVariants, BaseDialog, {
+  block: "modal",
+  dismissal: { isDismissable: true, isKeyboardDismissDisabled: false },
+});
+
+export type AlertDialogProps = BaseDialog.Root.Props;
+
+type AlertDialogStatus = NonNullable<AlertDialogVariants["status"]>;
+
+const STATUS_ICON = {
+  default: InfoIcon,
+  accent: InfoIcon,
+  success: SuccessIcon,
+  warning: WarningIcon,
+  danger: DangerIcon,
+} satisfies Record<AlertDialogStatus, unknown>;
+
+function AlertDialogIcon({
+  children,
+  className,
+  status = "danger",
+  ...props
+}: ComponentPropsWithRef<"div"> & { status?: AlertDialogStatus }) {
+  const Glyph = STATUS_ICON[status];
+  return (
+    <div
+      data-slot="alert-dialog-icon"
+      {...props}
+      className={clsx(alertDialogVariants({ status }).icon(), className)}
+    >
+      {children ?? <Glyph data-slot="alert-dialog-default-icon" />}
+    </div>
+  );
+}
+
+export const AlertDialog = Object.assign(
+  dialogComponent<AlertDialogVariants>(
+    alertDialogVariants as unknown as (props?: AlertDialogVariants) => Slots,
+    BaseAlertDialog as unknown as typeof BaseDialog,
+    {
+      block: "alert-dialog",
+      dismissal: { isDismissable: false, isKeyboardDismissDisabled: true },
+    },
+  ),
+  { Icon: AlertDialogIcon },
+);
+
+export { modalVariants, alertDialogVariants };

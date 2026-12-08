@@ -22,7 +22,7 @@ const styles = stylex.create({
   top: { alignItems: "flex-start" },
   centre: { alignContent: "center", alignItems: "center" },
   copy: { flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere" },
-  name: { color: color.fg, fontWeight: weight.medium },
+  name: { color: color.foreground, fontWeight: weight.medium },
   control: {
     minWidth: 0,
     maxWidth: "100%",

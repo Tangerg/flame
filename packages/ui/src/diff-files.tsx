@@ -9,10 +9,18 @@ import {
 import { DiffStat } from "./diff-stat";
 import { useHeadingTag } from "./heading-level";
 import { RecordButton, RecordGroup } from "./records";
-import { color, font, layout, radius, space, type, weight } from "./tokens.stylex";
-import { Tooltip, useClampedText } from "./tooltip";
+import {
+  color,
+  font,
+  layout,
+  radius,
+  space,
+  type,
+  weight,
+} from "./tokens.stylex";
 import { vocab } from "./vocabulary";
 import { workspaceLabels } from "./workspace-labels";
+import { Tooltip, useClampedText } from "./tooltip";
 
 export interface DiffFileSummary {
   path: string;
@@ -35,7 +43,12 @@ const styles = stylex.create({
     flex: 1,
     minWidth: 0,
   },
-  listDirectory: { flexShrink: 0, minWidth: 0, maxInlineSize: "42%", color: color.fgMuted },
+  listDirectory: {
+    flexShrink: 0,
+    minWidth: 0,
+    maxInlineSize: "42%",
+    color: color.muted,
+  },
   listTooltip: { display: "grid", gap: space.s1 },
   identity: {
     display: "flex",
@@ -50,7 +63,7 @@ const styles = stylex.create({
     fontWeight: weight.medium,
     overflowWrap: "anywhere",
     minWidth: 0,
-    color: color.fg,
+    color: color.foreground,
   },
   clamp: {
     display: "-webkit-box",
@@ -59,13 +72,13 @@ const styles = stylex.create({
     overflow: "hidden",
   },
   directory: {
-    color: color.fgMuted,
+    color: color.muted,
     fontFamily: font.mono,
     fontWeight: weight.regular,
     overflowWrap: "anywhere",
     minWidth: 0,
   },
-  state: { color: color.fgMuted, fontWeight: weight.regular },
+  state: { color: color.muted, fontWeight: weight.regular },
   listState: {
     display: "flex",
     flexWrap: "wrap",
@@ -105,7 +118,8 @@ const styles = stylex.create({
 });
 
 const directoryEnd = (path: string) => path.lastIndexOf("/") + 1;
-const parentDirectory = (path: string) => path.slice(0, Math.max(0, directoryEnd(path) - 1));
+const parentDirectory = (path: string) =>
+  path.slice(0, Math.max(0, directoryEnd(path) - 1));
 
 export function DiffFilePath({ path }: { path: string }) {
   return (
@@ -125,7 +139,10 @@ export function DiffFilePath({ path }: { path: string }) {
   );
 }
 
-function PreviousPath({ path, label }: NonNullable<DiffFileSummary["previous"]>) {
+function PreviousPath({
+  path,
+  label,
+}: NonNullable<DiffFileSummary["previous"]>) {
   return (
     <span {...stylex.props(styles.identity)}>
       <span>{label}</span> <DiffFilePath path={path} />
@@ -186,13 +203,6 @@ function DiffFileListRow({
     !file.binary && (!file.previous || file.added !== 0 || file.removed !== 0);
   return (
     <Tooltip
-      align="start"
-      label={
-        <span aria-hidden="true" {...stylex.props(styles.listTooltip)}>
-          <DiffFilePath path={file.path} />
-          {file.previous && <PreviousPath {...file.previous} />}
-        </span>
-      }
       canOpen={(button) =>
         Boolean(file.previous) ||
         Boolean(parent && directory !== parent) ||
@@ -212,8 +222,7 @@ function DiffFileListRow({
           {file.previous && (
             <>
               {" "}
-              {file.previous.label}{" "}
-              <bdi dir="ltr">{file.previous.path}</bdi>
+              {file.previous.label} <bdi dir="ltr">{file.previous.path}</bdi>
             </>
           )}
         </span>
@@ -238,10 +247,18 @@ function DiffFileListRow({
         {(file.status || showCounts) && (
           <span {...stylex.props(styles.listState, styles.state, type.uiSm)}>
             {file.status && <span>{file.status}</span>}
-            {showCounts && <DiffStat added={file.added} removed={file.removed} />}
+            {showCounts && (
+              <DiffStat added={file.added} removed={file.removed} />
+            )}
           </span>
         )}
       </RecordButton>
+      <Tooltip.Content placement="top start">
+        <span aria-hidden="true" {...stylex.props(styles.listTooltip)}>
+          <DiffFilePath path={file.path} />
+          {file.previous && <PreviousPath {...file.previous} />}
+        </span>
+      </Tooltip.Content>
     </Tooltip>
   );
 }
@@ -265,7 +282,9 @@ export function DiffFileList({
 }) {
   // Git paths use slash separators. A root prefix preserves literal backslashes.
   const directories = workspaceLabels(
-    (allPaths ?? files.map(({ path }) => path)).map((path) => `/${parentDirectory(path)}`),
+    (allPaths ?? files.map(({ path }) => path)).map(
+      (path) => `/${parentDirectory(path)}`,
+    ),
   );
   return (
     <RecordGroup
@@ -318,15 +337,13 @@ export function DiffFileHeader({
     parentPath,
     compact ? "span" : undefined,
   );
-  const truncated = nameClipped || (compact && parentPath !== "" && directoryClipped);
+  const truncated =
+    nameClipped || (compact && parentPath !== "" && directoryClipped);
 
   return (
     <div {...stylex.props(styles.heading, compact && styles.toolbarHeading)}>
       <div {...stylex.props(styles.headingLine, compact && styles.toolbarLine)}>
-        <Tooltip
-          label={<span dir="ltr">{file.path}</span>}
-          disabled={!truncated}
-        >
+        <Tooltip disabled={!truncated}>
           <Tag
             ref={heading}
             aria-label={compact ? file.path : undefined}
@@ -341,6 +358,9 @@ export function DiffFileHeader({
           >
             {file.path.slice(cut)}
           </Tag>
+          <Tooltip.Content>
+            <span dir="ltr">{file.path}</span>
+          </Tooltip.Content>
         </Tooltip>
         {compact && <FileState file={file} compact />}
         {children && (

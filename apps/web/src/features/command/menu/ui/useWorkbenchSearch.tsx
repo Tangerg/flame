@@ -34,7 +34,7 @@ const styles = stylex.create({
     gap: space.s0_5,
     paddingInline: space.s2,
     paddingBlockEnd: space.s2,
-    color: color.fgMuted,
+    color: color.muted,
   },
   row: {
     flex: 1,
@@ -53,8 +53,8 @@ const styles = stylex.create({
     overflowWrap: "anywhere",
     lineHeight: leading.snug,
   },
-  detail: { color: color.fgMuted },
-  stamp: { flexShrink: 0, color: color.fgMuted, whiteSpace: "nowrap" },
+  detail: { color: color.muted },
+  stamp: { flexShrink: 0, color: color.muted, whiteSpace: "nowrap" },
 });
 
 export function useWorkbenchSearch(open: boolean, query: string) {

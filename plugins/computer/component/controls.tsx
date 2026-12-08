@@ -54,12 +54,15 @@ export function ConsoleControls({
       actions={
         <>
           {state.watchError && (
-            <Button onClick={state.reconnect}>{t("watch.reconnect")}</Button>
+            <Button onClick={state.reconnect} variant="ghost">
+              {t("watch.reconnect")}
+            </Button>
           )}
           <Button
             ref={refresh}
             disabled={state.read?.loading}
             onClick={() => void state.refresh()}
+            variant="ghost"
           >
             {t("refresh")}
           </Button>
@@ -74,6 +77,7 @@ export function ConsoleControls({
           onClick={() =>
             void state.submit(METHODS.close, { sessionId: activeSession.id })
           }
+          variant="ghost"
         >
           {t("close.action")}
         </Button>
@@ -147,7 +151,10 @@ export function ConsoleFeedback({
               </p>
               {command.error && <RecordBody>{command.error}</RecordBody>}
               {command.state === "recoverable" && (
-                <Button onClick={() => void state.recover(command.id)}>
+                <Button
+                  onClick={() => void state.recover(command.id)}
+                  variant="ghost"
+                >
                   {t("command.recover")}
                 </Button>
               )}

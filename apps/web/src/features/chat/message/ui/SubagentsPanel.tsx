@@ -1,3 +1,4 @@
+import { ChevronLeft } from "@flame/icons/react";
 import type { ReadingListHandle } from "@flame/ui";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { iconGlyph } from "@/ui/icons/index";
@@ -22,7 +23,10 @@ import {
   useMarkChildFailureRead,
 } from "@/features/agent/public/session";
 import { isAgentRunFailure, useActiveRun } from "@/features/agent/public/run";
-import { type AgentRunFailureOutcome, type AgentRunView } from "@/features/agent/public/sessionView";
+import {
+  type AgentRunFailureOutcome,
+  type AgentRunView,
+} from "@/features/agent/public/sessionView";
 import { delegatedTranscriptRows } from "@/features/agent/public/conversation";
 import { agentRunIsFinished, agentRunIsRunning } from "@/features/agent/public/runPresentation";
 import {
@@ -38,7 +42,16 @@ import { ScrollArea } from "@/ui/index";
 import { SectionLabel } from "@/ui/index";
 import { StatusDot } from "@/ui/index";
 import { ContentVisibility, useContentVisible } from "@/ui/index";
-import { BackButton, EmptyState, RecordBody, toneInk, vocab, isConcealed } from "@flame/ui";
+import {
+  EmptyState,
+  RecordBody,
+  toneInk,
+  vocab,
+  isConcealed,
+  Button,
+  Tooltip,
+  Icon,
+} from "@flame/ui";
 import { AgentJumpToBottom } from "@/ui/agent/index";
 import { AgentWorkspaceView } from "@/ui/agent/index";
 import { layout, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
@@ -243,9 +256,8 @@ export function SubagentsPanel() {
   const selected = entries.find(({ narrative }) => narrative.run.id === selectedId);
   const storedRun = useActiveRun(selected ? null : selectedId);
   const catalog = useActiveSession();
-  const storedFailure = storedRun?.parentRunId && isAgentRunFailure(storedRun.outcome)
-    ? storedRun
-    : null;
+  const storedFailure =
+    storedRun?.parentRunId && isAgentRunFailure(storedRun.outcome) ? storedRun : null;
   const storedLabel = catalog?.childFailures?.find(({ runId }) => runId === selectedId)?.taskLabel;
   const [visitedRunIds, setVisitedRunIds] = useState<ReadonlySet<string>>(() => new Set());
   if (visible && selected && !visitedRunIds.has(selected.narrative.run.id)) {
@@ -293,12 +305,20 @@ export function SubagentsPanel() {
     >
       {selectedId && (
         <header data-slot="subagent-header" {...stylex.props(styles.header)}>
-          <BackButton
-            ref={backRef}
-            aria-label={t("subagents.all")}
-            data-chrome-focus=""
-            onClick={() => openWorkspaceSubagentRun(workspaceAccess, null)}
-          />
+          <Tooltip>
+            <Button
+              ref={backRef}
+              aria-label={t("subagents.all")}
+              data-chrome-focus=""
+              onClick={() => openWorkspaceSubagentRun(workspaceAccess, null)}
+              variant="ghost"
+              isIconOnly
+              size="sm"
+            >
+              <Icon glyph={ChevronLeft} size="sm" />
+            </Button>
+            <Tooltip.Content>{t("subagents.all")}</Tooltip.Content>
+          </Tooltip>
           {summary && (
             <div {...stylex.props(styles.summary)}>
               <ScrollArea
@@ -380,32 +400,40 @@ export function SubagentsPanel() {
           </ScrollArea>
         )}
         {!selected && selectedId && !storedFailure ? (
-          <EmptyState
-            icon={iconGlyph("alert")}
-            tone="negative"
-            title={t("subagents.unavailable")}
-          />
+          <EmptyState icon={iconGlyph("alert")} tone="danger" title={t("subagents.unavailable")} />
         ) : null}
       </div>
     </SubagentPanelLayout>
   );
 }
 
-function ChildFailureDetails({ run, outcome }: { run: AgentRunView; outcome: AgentRunFailureOutcome }) {
+function ChildFailureDetails({
+  run,
+  outcome,
+}: {
+  run: AgentRunView;
+  outcome: AgentRunFailureOutcome;
+}) {
   const visible = useContentVisible();
   const [reveal, setReveal] = useTranscriptReveal();
   const markRead = useMarkChildFailureRead();
   const targetRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!visible || !setReveal || reveal?.kind !== "childFailure" ||
-      reveal.sessionId !== run.sessionId || reveal.runId !== run.id) return;
+    if (
+      !visible ||
+      !setReveal ||
+      reveal?.kind !== "childFailure" ||
+      reveal.sessionId !== run.sessionId ||
+      reveal.runId !== run.id
+    )
+      return;
     const target = targetRef.current;
     if (!target || isConcealed(target)) return;
     target.scrollIntoView({ block: "nearest", inline: "nearest" });
     target.focus({ preventScroll: true });
     if (target.ownerDocument.activeElement !== target) return;
     markRead(run.sessionId, { runId: run.id, rootRunId: run.rootRunId });
-    setReveal((current) => current === reveal ? null : current);
+    setReveal((current) => (current === reveal ? null : current));
   }, [visible, reveal, setReveal, run, markRead]);
   return <RootRunOutcome ref={targetRef} runId={run.id} outcome={outcome} />;
 }

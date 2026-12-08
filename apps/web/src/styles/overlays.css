@@ -6,7 +6,7 @@
 .plugin-boundary-error code {
   font-family: var(--font-mono);
   font-size: var(--fs-code);
-  color: var(--color-text-muted);
+  color: var(--muted);
   background: transparent;
   padding: 0;
   border: none;

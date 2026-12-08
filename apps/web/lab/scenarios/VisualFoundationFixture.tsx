@@ -5,7 +5,7 @@ import { AgentContentCard } from "@/ui/agent/index";
 import { AgentRow } from "@/ui/agent/index";
 import { AgentStatusPill } from "@/ui/agent/index";
 import { AgentSurfaceHeader } from "@/ui/agent/index";
-import { Button, IconButton } from "@flame/ui";
+import { Button, Tooltip, Icon } from "@flame/ui";
 import * as stylex from "@stylexjs/stylex";
 import { fx } from "./fixtureStyles";
 import { type as typeStep } from "@flame/ui/tokens.stylex";
@@ -25,8 +25,18 @@ function WorkIndexFixture() {
       <AgentSurfaceHeader divider={false}>
         <span {...stylex.props(fx.semibold, fx.ink, typeStep.uiMd)}>Flame</span>
         <span {...stylex.props(fx.minRail)} />
-        <IconButton icon={iconGlyph("search")} size="sm" aria-label="Search" />
-        <IconButton icon={iconGlyph("edit")} size="sm" aria-label="New session" />
+        <Tooltip>
+          <Button aria-label="Search" variant="ghost" isIconOnly size="sm">
+            <Icon glyph={iconGlyph("search")} size="sm" />
+          </Button>
+          <Tooltip.Content>Search</Tooltip.Content>
+        </Tooltip>
+        <Tooltip>
+          <Button aria-label="New session" variant="ghost" isIconOnly size="sm">
+            <Icon glyph={iconGlyph("edit")} size="sm" />
+          </Button>
+          <Tooltip.Content>New session</Tooltip.Content>
+        </Tooltip>
       </AgentSurfaceHeader>
       <div {...stylex.props(fx.pane, fx.listPad)}>
         <div {...stylex.props(typeStep.uiXs, fx.specimenLabel)}>Work index</div>
@@ -52,7 +62,12 @@ function WorkIndexFixture() {
         </div>
       </div>
       <div {...stylex.props(fx.captionRow)}>
-        <IconButton icon={iconGlyph("settings")} size="sm" aria-label="Settings" />
+        <Tooltip>
+          <Button aria-label="Settings" variant="ghost" isIconOnly size="sm">
+            <Icon glyph={iconGlyph("settings")} size="sm" />
+          </Button>
+          <Tooltip.Content>Settings</Tooltip.Content>
+        </Tooltip>
         <span {...stylex.props(fx.muted, typeStep.uiSm)}>Visual fixture</span>
       </div>
     </div>
@@ -66,14 +81,19 @@ function ComposerFixture() {
         Ask Flame to inspect, change, or explain this workspace…
       </div>
       <div {...stylex.props(fx.footerBox)}>
-        <Button variant="ghost" size="xs">
+        <Button variant="ghost" size="sm">
           Agent
         </Button>
-        <Button variant="ghost" size="xs">
+        <Button variant="ghost" size="sm">
           Auto
         </Button>
         <span {...stylex.props(fx.minRail)} />
-        <IconButton icon={iconGlyph("arrow-up")} size="md" aria-label="Send" variant="primary" />
+        <Tooltip>
+          <Button aria-label="Send" variant="primary" isIconOnly size="md">
+            <Icon glyph={iconGlyph("arrow-up")} size="md" />
+          </Button>
+          <Tooltip.Content>Send</Tooltip.Content>
+        </Tooltip>
       </div>
     </AgentComposerSurface>
   );
@@ -83,7 +103,12 @@ function FoundationSurface({ sidebarOpen }: { sidebarOpen: boolean }) {
   return (
     <AgentContentCard label="Visual foundation" data-testid="content-card">
       <AgentSurfaceHeader corner="window">
-        <IconButton icon={iconGlyph("panel-l")} size="sm" aria-label="Toggle work index" />
+        <Tooltip>
+          <Button aria-label="Toggle work index" variant="ghost" isIconOnly size="sm">
+            <Icon glyph={iconGlyph("panel-l")} size="sm" />
+          </Button>
+          <Tooltip.Content>Toggle work index</Tooltip.Content>
+        </Tooltip>
         <span {...stylex.props(typeStep.uiSm, fx.mono, fx.faint)}>scope</span>
         <span {...stylex.props(fx.faint, typeStep.uiMd)}>/</span>
         <span {...stylex.props(fx.truncate, fx.semibold, fx.ink, typeStep.uiMd)}>
@@ -91,7 +116,12 @@ function FoundationSurface({ sidebarOpen }: { sidebarOpen: boolean }) {
         </span>
         <AgentStatusPill tone="idle">Ready</AgentStatusPill>
         <span {...stylex.props(fx.minRail)} />
-        <IconButton icon={iconGlyph("panel-r")} size="sm" aria-label="Open context dock" />
+        <Tooltip>
+          <Button aria-label="Open context dock" variant="ghost" isIconOnly size="sm">
+            <Icon glyph={iconGlyph("panel-r")} size="sm" />
+          </Button>
+          <Tooltip.Content>Open context dock</Tooltip.Content>
+        </Tooltip>
       </AgentSurfaceHeader>
 
       <div {...stylex.props(fx.pane)}>

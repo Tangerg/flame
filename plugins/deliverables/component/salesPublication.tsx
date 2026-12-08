@@ -8,7 +8,8 @@ import {
   Metadata,
   Select,
   TextArea,
-  TextField,
+  ListBox,
+  Input,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import {
@@ -181,84 +182,124 @@ export function SalesPublication({
       state.selectRevision(revision, selection),
     );
   }
-  if ((readingDocument && !original) || (!available && !original && !error)) return null;
+  if ((readingDocument && !original) || (!available && !original && !error))
+    return null;
   return (
-    <Disclosure title={t.title}>
-      {original && (
-        <Metadata role="status">
-          {t[check?.revision === revision && check ? check.state : "checking"]}
-        </Metadata>
-      )}
-      {available && (!readingDocument || update) && (
-        <>
-          <FormField label={t.source}>
-            <TextArea
-              value={reference}
-              rows={2}
-              onChange={(event) => setReference(event.target.value)}
-            />
-          </FormField>
-          {!readingDocument && (
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t.title}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
+          {original && (
+            <Metadata role="status">
+              {
+                t[
+                  check?.revision === revision && check
+                    ? check.state
+                    : "checking"
+                ]
+              }
+            </Metadata>
+          )}
+          {available && (!readingDocument || update) && (
             <>
-              <FormField label={t.documentTitle}>
-                <TextField
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
+              <FormField label={t.source}>
+                <TextArea
+                  value={reference}
+                  rows={2}
+                  onChange={(event) => setReference(event.target.value)}
                 />
               </FormField>
-              <FormField label={t.format}>
-                <Select
-                  label={t.format}
-                  value={format}
-                  onValueChange={(value) =>
-                    setFormat(value === "xlsx" ? "xlsx" : "docx")
-                  }
-                  options={[
-                    { value: "xlsx", label: "Excel (.xlsx)" },
-                    { value: "docx", label: "Word (.docx)" },
-                  ]}
-                />
-              </FormField>
+              {!readingDocument && (
+                <>
+                  <FormField label={t.documentTitle}>
+                    <Input
+                      value={title}
+                      onChange={(event) => setTitle(event.target.value)}
+                    />
+                  </FormField>
+                  <FormField label={t.format}>
+                    <Select
+                      value={format}
+                      onValueChange={(value) =>
+                        setFormat(value === "xlsx" ? "xlsx" : "docx")
+                      }
+                      items={[
+                        { value: "xlsx", label: "Excel (.xlsx)" },
+                        { value: "docx", label: "Word (.docx)" },
+                      ]}
+                    >
+                      <Select.Trigger aria-label={t.format}>
+                        <Select.Value />
+                        <Select.Indicator />
+                      </Select.Trigger>
+                      <Select.Popover>
+                        <ListBox>
+                          {(option) => (
+                            <ListBox.Item
+                              id={option.value}
+                              textValue={option.label}
+                              disabled={option.disabled}
+                            >
+                              {option.label}
+                              <ListBox.ItemIndicator />
+                            </ListBox.Item>
+                          )}
+                        </ListBox>
+                      </Select.Popover>
+                    </Select>
+                  </FormField>
+                </>
+              )}
+              <FormActions label={t.title}>
+                {!readingDocument && (
+                  <Button
+                    disabled={
+                      !reference.trim() || !title.trim() || state.blocked
+                    }
+                    onClick={() => void submit(false)}
+                    variant="ghost"
+                  >
+                    {t.create}
+                  </Button>
+                )}
+                {update && (
+                  <Button
+                    disabled={!reference.trim() || state.blocked}
+                    onClick={() => void submit(true)}
+                    variant="ghost"
+                  >
+                    {t.update}
+                  </Button>
+                )}
+              </FormActions>
             </>
           )}
-          <FormActions label={t.title}>
-            {!readingDocument && (
-              <Button
-                disabled={!reference.trim() || !title.trim() || state.blocked}
-                onClick={() => void submit(false)}
-              >
-                {t.create}
-              </Button>
-            )}
-            {update && (
-              <Button
-                disabled={!reference.trim() || state.blocked}
-                onClick={() => void submit(true)}
-              >
-                {t.update}
-              </Button>
-            )}
-          </FormActions>
-        </>
-      )}
-      {original && context.views?.openRelated && (
-        <Button
-          onClick={(event) => {
-            void context.views!.openRelated!(
-              salesDependency,
-              original.installationId,
-              "sales-analysis",
-              original.project + "/" + original.resultId,
-              event.currentTarget,
-            ).catch((cause) => {
-              if (!signal.aborted) setError(failureText(cause));
-            });
-          }}
-        >
-          {t.open}
-        </Button>
-      )}
-      {error && <Metadata role="alert">{error}</Metadata>}
+          {original && context.views?.openRelated && (
+            <Button
+              onClick={(event) => {
+                void context.views!.openRelated!(
+                  salesDependency,
+                  original.installationId,
+                  "sales-analysis",
+                  original.project + "/" + original.resultId,
+                  event.currentTarget,
+                ).catch((cause) => {
+                  if (!signal.aborted) setError(failureText(cause));
+                });
+              }}
+              variant="ghost"
+            >
+              {t.open}
+            </Button>
+          )}
+          {error && <Metadata role="alert">{error}</Metadata>}
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }

@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import {
   failureText,
   type PluginComponentProps,
@@ -50,7 +56,7 @@ const styles = {
   },
   workspace: {
     minWidth: 0,
-    color: color.fgMuted,
+    color: color.muted,
     fontSize: fontSize.uiXs,
     overflow: "hidden",
     whiteSpace: "nowrap",
@@ -59,13 +65,13 @@ const styles = {
   },
   stamp: {
     flexShrink: 0,
-    color: color.fgMuted,
+    color: color.muted,
     fontSize: fontSize.uiXs,
     whiteSpace: "nowrap",
   },
   notice: {
     padding: space.s2,
-    color: color.fgMuted,
+    color: color.muted,
   },
   noticeRow: {
     display: "flex",
@@ -187,8 +193,6 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
           {problem.message}
         </p>
         <Button
-          size="sm"
-          pending={catalog?.failure?.retrying}
           onClick={() => {
             queryRef.current?.focus();
             setOpenFailure(undefined);
@@ -202,6 +206,9 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
             );
             setAttempt((current) => current + 1);
           }}
+          variant="ghost"
+          size="sm"
+          isPending={catalog?.failure?.retrying}
         >
           {t("retry")}
         </Button>
@@ -237,44 +244,48 @@ export function SessionSearch({ context, locale }: PluginComponentProps) {
           : (problemView ?? <p role="status">{t("loading")}</p>)
       }
       options={(query) =>
-        (search?.matches(query) ?? []).map(({ id, title, path, time, workspace, repeatedTitle }) => {
-          const day = formatDay(locale, time);
-          const clock = formatClock(locale, time, "second");
-          const exactTime = `${day} ${clock}`.trim();
-          return {
-            key: id,
-            onSelect: () => {
-              if (!openSession) return;
-              const unavailable = (failure?: unknown) => {
-                if (signal.aborted) return;
-                setOpenFailure({ detail: failureText(failure, "") || undefined });
-                setOpen(true);
-              };
-              void openSession(id).then((outcome) => {
-                if (outcome === "missing") unavailable();
-              }, unavailable);
-            },
-            children: (
-              <span style={styles.label}>
-                <span style={styles.heading}>
-                  <span style={styles.title}>{title}</span>
-                  <time
-                    dateTime={time}
-                    title={repeatedTitle ? undefined : exactTime}
-                    style={styles.stamp}
-                  >
-                    {repeatedTitle ? exactTime : formatRelative(locale, time)}
-                  </time>
-                </span>
-                {path && (
-                  <span dir="ltr" title={path} style={styles.workspace}>
-                    {workspace}
+        (search?.matches(query) ?? []).map(
+          ({ id, title, path, time, workspace, repeatedTitle }) => {
+            const day = formatDay(locale, time);
+            const clock = formatClock(locale, time, "second");
+            const exactTime = `${day} ${clock}`.trim();
+            return {
+              key: id,
+              onSelect: () => {
+                if (!openSession) return;
+                const unavailable = (failure?: unknown) => {
+                  if (signal.aborted) return;
+                  setOpenFailure({
+                    detail: failureText(failure, "") || undefined,
+                  });
+                  setOpen(true);
+                };
+                void openSession(id).then((outcome) => {
+                  if (outcome === "missing") unavailable();
+                }, unavailable);
+              },
+              children: (
+                <span style={styles.label}>
+                  <span style={styles.heading}>
+                    <span style={styles.title}>{title}</span>
+                    <time
+                      dateTime={time}
+                      title={repeatedTitle ? undefined : exactTime}
+                      style={styles.stamp}
+                    >
+                      {repeatedTitle ? exactTime : formatRelative(locale, time)}
+                    </time>
                   </span>
-                )}
-              </span>
-            ),
-          };
-        })
+                  {path && (
+                    <span dir="ltr" title={path} style={styles.workspace}>
+                      {workspace}
+                    </span>
+                  )}
+                </span>
+              ),
+            };
+          },
+        )
       }
     />
   );

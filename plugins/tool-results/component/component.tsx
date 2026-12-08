@@ -53,7 +53,7 @@ export function RecordedResult({ context, locale }: PluginComponentProps) {
                     overflowWrap: "anywhere",
                     paddingInlineEnd: token.layout.contentGap,
                     verticalAlign: "baseline",
-                    color: token.color.fgMuted,
+                    color: token.color.muted,
                     fontSize: token.fontSize.uiSm,
                   }}
                 >

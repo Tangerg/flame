@@ -15,11 +15,13 @@ import { Refresh, Server } from "@flame/icons/react";
 import {
   EmptyState,
   FilterBar,
-  IconButton,
   Metadata,
   PanelSection,
   RecordGroup,
   SearchField,
+  Button,
+  Tooltip,
+  Icon,
 } from "@flame/ui";
 import { ProviderSettings } from "./settings";
 import { ProviderRow } from "./providerRow";
@@ -44,7 +46,7 @@ const groupHeading = {
   margin: 0,
   paddingInline: token.space.s3,
   paddingBlockStart: token.space.s2,
-  color: token.color.fgMuted,
+  color: token.color.muted,
   fontSize: token.fontSize.uiSm,
   fontWeight: token.weight.semibold,
 } as const;
@@ -55,7 +57,9 @@ const roleSection = {
 export const Providers = defineComponent((source) => {
   const settings = new ProviderSettings(source);
   return function ProviderSettingsView({ context, locale }) {
-    return <ProvidersPane context={context} locale={locale} settings={settings} />;
+    return (
+      <ProvidersPane context={context} locale={locale} settings={settings} />
+    );
   };
 });
 
@@ -128,22 +132,34 @@ function ProvidersPane({
       <FilterBar
         label={t("title")}
         search={
-          <SearchField
-            aria-label={t("providers.filter")}
-            placeholder={t("providers.filter")}
-            value={filter}
-            onChange={(event) => setFilter(event.currentTarget.value)}
-            clearLabel={t("providers.filter.clear")}
-            onClear={() => setFilter("")}
-          />
+          <SearchField value={filter} onClear={() => setFilter("")}>
+            <SearchField.Group>
+              <SearchField.SearchIcon />
+              <SearchField.Input
+                aria-label={t("providers.filter")}
+                placeholder={t("providers.filter")}
+                onChange={(event) => setFilter(event.currentTarget.value)}
+              />
+              <SearchField.ClearButton
+                aria-label={t("providers.filter.clear")}
+              />
+            </SearchField.Group>
+          </SearchField>
         }
         actions={
-          <IconButton
-            icon={Refresh}
-            aria-label={t("refresh")}
-            pending={state.providers.phase === "loading"}
-            onClick={() => setAttempt((value) => value + 1)}
-          />
+          <Tooltip>
+            <Button
+              aria-label={t("refresh")}
+              onClick={() => setAttempt((value) => value + 1)}
+              variant="ghost"
+              isIconOnly
+              isPending={state.providers.phase === "loading"}
+              size="md"
+            >
+              <Icon glyph={Refresh} size="md" />
+            </Button>
+            <Tooltip.Content>{t("refresh")}</Tooltip.Content>
+          </Tooltip>
         }
       />
       <Metadata>

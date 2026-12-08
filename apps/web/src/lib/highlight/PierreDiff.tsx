@@ -41,9 +41,9 @@ const styles = stylex.create({
 
 const appearance = `${PIERRE_APPEARANCE}
 :host {
-  --diffs-addition-base: var(--color-success);
-  --diffs-deletion-base: var(--color-negative);
-  --diffs-modified-base: var(--color-info);
+  --diffs-addition-base: var(--success-soft-foreground);
+  --diffs-deletion-base: var(--danger-soft-foreground);
+  --diffs-modified-base: var(--accent-soft-foreground);
   --diffs-bg-separator-override: var(--diffs-bg);
 }
 [data-separator=line-info-basic] {
@@ -54,7 +54,7 @@ const appearance = `${PIERRE_APPEARANCE}
   inline-size: max-content;
 }
 [data-separator=line-info-basic] [data-separator-content] {
-  color: var(--color-text-muted);
+  color: var(--muted);
 }`;
 
 interface PresentedDiff {
@@ -180,13 +180,7 @@ class DiffPresentation extends Component<DiffPresentationProps, unknown, DiffLin
   }
 }
 
-export function PierreDiff({
-  patch,
-  layout,
-  label,
-  wrapped = false,
-  reviewLine,
-}: DiffSourceProps) {
+export function PierreDiff({ patch, layout, label, wrapped = false, reviewLine }: DiffSourceProps) {
   const pool = useWorkerPool();
   if (!pool) throw new Error("diff rendering requires its shared worker pool");
   const scheme = useScheme();
@@ -212,27 +206,27 @@ export function PierreDiff({
     [file],
   );
   const enableGutterUtility = visible && reviewLine !== undefined;
-  const renderReview: DiffPresentationProps["renderGutterUtility"] =
-    enableGutterUtility
-      ? (getHoveredLine) => (
-          <Button
-            variant="soft"
-            size="icon-xs"
-            aria-label={reviewLine.label}
-            onClick={() => {
-              const line = getHoveredLine();
-              if (!line) return;
-              reviewLine.select({
-                side: line.side === "deletions" ? "before" : "after",
-                start: line.lineNumber,
-                end: line.lineNumber,
-              });
-            }}
-          >
-            <Icon glyph={Plus} size="xs" />
-          </Button>
-        )
-      : undefined;
+  const renderReview: DiffPresentationProps["renderGutterUtility"] = enableGutterUtility
+    ? (getHoveredLine) => (
+        <Button
+          aria-label={reviewLine.label}
+          onClick={() => {
+            const line = getHoveredLine();
+            if (!line) return;
+            reviewLine.select({
+              side: line.side === "deletions" ? "before" : "after",
+              start: line.lineNumber,
+              end: line.lineNumber,
+            });
+          }}
+          variant="tertiary"
+          size="sm"
+          isIconOnly
+        >
+          <Icon glyph={Plus} size="xs" />
+        </Button>
+      )
+    : undefined;
   const options = useMemo<FileDiffOptions<undefined, undefined>>(
     () => ({
       ...CODE_RENDERING,

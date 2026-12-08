@@ -13,15 +13,22 @@ import {
   surface,
   type,
 } from "@flame/ui/tokens.stylex";
-import { vocab, ButtonPrimitive, ContentVisibility, Tooltip, useClampedText } from "@flame/ui";
+import {
+  vocab,
+  ButtonPrimitive,
+  ContentVisibility,
+  ProgressBar,
+  Tooltip,
+  useClampedText,
+  type Tone,
+} from "@flame/ui";
 import { Collapsible } from "@base-ui/react/collapsible";
 
-import { ProgressBar } from "@flame/ui";
 import { Icon, type IconName } from "@/ui/icons/index";
 import { toneInk } from "@flame/ui/tone-ink";
 import { chevron } from "@/ui/atoms/chevron";
 
-type ActivityTone = "neutral" | "warning" | "negative";
+type ActivityTone = Extract<Tone, "default" | "warning" | "danger">;
 
 type ActivityShell = "line" | "card";
 
@@ -48,7 +55,7 @@ const styles = stylex.create({
     backgroundColor: surface.card,
     borderWidth: edge.control,
     borderStyle: "solid",
-    borderColor: surface.field,
+    borderColor: surface.border,
   },
   header: { display: "flex", minWidth: 0, alignItems: "center" },
   headerStacked: { alignItems: "flex-start" },
@@ -83,9 +90,9 @@ const styles = stylex.create({
   markLine: { width: space.s4 },
   markCard: { width: space.s5 },
   markFramed: { height: space.s5, borderRadius: radius.sm },
-  trayNeutral: { backgroundColor: surface.surface2 },
-  trayWarning: { backgroundColor: surface.warningBadge },
-  trayNegative: { backgroundColor: surface.negativeBadge },
+  trayNeutral: { backgroundColor: surface.default },
+  trayWarning: { backgroundColor: surface.warningSoft },
+  trayNegative: { backgroundColor: surface.dangerSoft },
   label: {
     display: "flex",
     minWidth: 0,
@@ -114,22 +121,22 @@ const styles = stylex.create({
     flexShrink: 0,
     alignItems: "center",
     gap: space.s1_5,
-    color: color.fgFaint,
+    color: color.foregroundFaint,
     fontVariantNumeric: "tabular-nums",
   },
   headerPublishes: {
-    "--row-ink": { default: color.fgMuted, ":hover": color.fg },
-    "--row-detail-ink": { default: color.fgFaint, ":hover": color.fgMuted },
+    "--row-ink": { default: color.muted, ":hover": color.foreground },
+    "--row-detail-ink": { default: color.foregroundFaint, ":hover": color.muted },
   },
   headerPublishesDim: {
-    "--row-ink": { default: color.fgFaint, ":hover": color.fgMuted },
-    "--row-detail-ink": color.fgFaint,
+    "--row-ink": { default: color.foregroundFaint, ":hover": color.muted },
+    "--row-detail-ink": color.foregroundFaint,
   },
   chevron: {
     pointerEvents: "none",
     display: "flex",
     marginInlineStart: "calc(var(--spacing) * -1)",
-    color: color.fgFaint,
+    color: color.foregroundFaint,
   },
   actions: {
     display: "flex",
@@ -152,10 +159,10 @@ export const activityLine = stylex.create({
 });
 
 const TRAY_TONE = {
-  neutral: styles.trayNeutral,
+  default: styles.trayNeutral,
   warning: styles.trayWarning,
-  negative: styles.trayNegative,
-} as const;
+  danger: styles.trayNegative,
+} as const satisfies Record<ActivityTone, unknown>;
 
 const SHELL_SKINS = {
   line: {
@@ -212,7 +219,7 @@ export function AgentActivityDisclosure({
   open,
   onOpenChange,
   progress,
-  tone = "neutral",
+  tone = "default",
   ink,
   shell,
   summaryId,
@@ -324,7 +331,13 @@ export function AgentActivityDisclosure({
           </div>
         )}
       </div>
-      {progress && <ProgressBar value={progress.value} label={progress.label} weight="seam" />}
+      {progress && (
+        <ProgressBar value={progress.value} aria-label={progress.label} size="sm">
+          <ProgressBar.Track>
+            <ProgressBar.Fill />
+          </ProgressBar.Track>
+        </ProgressBar>
+      )}
       {feedback}
       {disclosable && (
         <ActivityPanel
@@ -438,7 +451,7 @@ function TriggerShell({
   disclosable: boolean;
   shell: ActivityShell;
   id: string;
-  tooltip?: Pick<ComponentProps<typeof Tooltip>, "label" | "disabled">;
+  tooltip?: { label: string; disabled: boolean };
   className?: string;
   children: ReactNode;
 }) {
@@ -462,7 +475,13 @@ function TriggerShell({
       {children}
     </Collapsible.Trigger>
   );
-  return tooltip ? <Tooltip {...tooltip}>{trigger}</Tooltip> : trigger;
+  if (!tooltip) return trigger;
+  return (
+    <Tooltip disabled={tooltip.disabled}>
+      {trigger}
+      <Tooltip.Content>{tooltip.label}</Tooltip.Content>
+    </Tooltip>
+  );
 }
 
 export function AgentActivityBody({ open, children }: { open: boolean; children: ReactNode }) {

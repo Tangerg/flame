@@ -4,9 +4,8 @@ import { clsx } from "clsx";
 import { type ReactNode } from "react";
 import { type Scheme } from "@/lib/appearance";
 import { type ColorThemeSpec } from "@/features/theme/public/types";
-import { DropdownMenu } from "@/ui/index";
 import { SelectTrigger } from "@/ui/index";
-import { vocab } from "@flame/ui";
+import { vocab, Dropdown } from "@flame/ui";
 import { labelText, useT } from "@/lib/i18n/index";
 import { COLOR_THEME } from "@/features/theme/public/extensionPoints";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
@@ -57,7 +56,7 @@ const th = stylex.create({
   half: { position: "absolute", insetBlock: 0, width: "50%" },
   halfStart: { left: 0 },
   halfEnd: { right: 0 },
-  name: { color: color.fg },
+  name: { color: color.foreground },
 });
 
 function ThemeSwatch({
@@ -97,11 +96,11 @@ function SystemSwatch({ themes }: { themes: readonly ColorThemeSpec[] }) {
 
 function ThemeItem({ swatch, label, value }: { swatch: ReactNode; label: string; value: string }) {
   return (
-    <DropdownMenu.RadioItem value={value} label={label} layout="pickWide">
+    <Dropdown.Item id={value} textValue={label}>
       {swatch}
       <span {...stylex.props(th.name, vocab.truncate, typeStep.uiMd)}>{label}</span>
-      <DropdownMenu.RadioCheck size="sm" />
-    </DropdownMenu.RadioItem>
+      <Dropdown.ItemIndicator />
+    </Dropdown.Item>
   );
 }
 
@@ -125,35 +124,37 @@ export function ThemeSection() {
 
   return (
     <SettingRow label={field.label}>
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger
-          render={
-            <SelectTrigger
-              ref={field.ref}
-              label={triggerLabel}
-              leading={triggerSwatch}
-              purpose={field.label}
-            />
-          }
+      <Dropdown>
+        <SelectTrigger
+          ref={field.ref}
+          label={triggerLabel}
+          leading={triggerSwatch}
+          purpose={field.label}
         />
-        <DropdownMenu.Content align="start" sideOffset={4}>
-          <DropdownMenu.RadioGroup value={theme} onValueChange={(id) => setTheme(id)}>
-            <ThemeItem
-              swatch={<SystemSwatch themes={themes} />}
-              label={t("settings.theme.system")}
-              value={SYSTEM_THEME}
-            />
-            {themes.map((spec) => (
+        <Dropdown.Popover placement="bottom start">
+          <Dropdown.Menu>
+            <Dropdown.Section
+              selectionMode="single"
+              selectedKeys={[theme]}
+              onSelectionChange={([id]) => id !== undefined && setTheme(id)}
+            >
               <ThemeItem
-                key={spec.id}
-                swatch={<ThemeSwatch {...previewTokens(spec, themes)} />}
-                label={labelText(spec.label, t)}
-                value={spec.id}
+                swatch={<SystemSwatch themes={themes} />}
+                label={t("settings.theme.system")}
+                value={SYSTEM_THEME}
               />
-            ))}
-          </DropdownMenu.RadioGroup>
-        </DropdownMenu.Content>
-      </DropdownMenu.Root>
+              {themes.map((spec) => (
+                <ThemeItem
+                  key={spec.id}
+                  swatch={<ThemeSwatch {...previewTokens(spec, themes)} />}
+                  label={labelText(spec.label, t)}
+                  value={spec.id}
+                />
+              ))}
+            </Dropdown.Section>
+          </Dropdown.Menu>
+        </Dropdown.Popover>
+      </Dropdown>
     </SettingRow>
   );
 }

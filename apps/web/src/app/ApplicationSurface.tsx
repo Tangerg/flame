@@ -1,10 +1,5 @@
 import { type ReactNode } from "react";
-import {
-  ClipboardReceiptProvider,
-  type CopyReceipt,
-  FontScaleProvider,
-  TooltipProvider,
-} from "@flame/ui";
+import { ClipboardReceiptProvider, type CopyReceipt, FontScaleProvider, Tooltip } from "@flame/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { CodeHighlighting } from "@/lib/highlight/CodeHighlighting";
@@ -34,7 +29,7 @@ export function ApplicationSurface({
         <FontScaleProvider fontSize={fontSize}>
           <CodeHighlighting>
             <ApplicationCalloutLabels>
-              <TooltipProvider>{content}</TooltipProvider>
+              <Tooltip.Provider>{content}</Tooltip.Provider>
             </ApplicationCalloutLabels>
           </CodeHighlighting>
         </FontScaleProvider>

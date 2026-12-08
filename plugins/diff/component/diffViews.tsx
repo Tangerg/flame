@@ -1,5 +1,12 @@
 import * as token from "@flame/ui/tokens.stylex";
-import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import {
   ArrowLeft,
@@ -24,7 +31,6 @@ import {
   Facts,
   FilterBar,
   Icon,
-  IconButton,
   Metadata,
   PanelSection,
   Hang,
@@ -34,6 +40,8 @@ import {
   useContentVisible,
   type DiffFileSummary,
   type DiffLineRange,
+  ListBox,
+  Tooltip,
 } from "@flame/ui";
 import { type DiffFile, type Read, type reviewProgress } from "./diffRead";
 
@@ -91,20 +99,36 @@ export function DiffReaderNavigation({
           })}
         </span>
       </Metadata>
-      <IconButton
-        icon={ChevronLeft}
-        aria-label={t("nav.previous")}
-        size="sm"
-        disabled={index <= 0}
-        onClick={(event) => onOpen(files[index - 1]!.path, event.currentTarget)}
-      />
-      <IconButton
-        icon={ChevronRight}
-        aria-label={t("nav.next")}
-        size="sm"
-        disabled={index < 0 || index >= files.length - 1}
-        onClick={(event) => onOpen(files[index + 1]!.path, event.currentTarget)}
-      />
+      <Tooltip>
+        <Button
+          aria-label={t("nav.previous")}
+          disabled={index <= 0}
+          onClick={(event) =>
+            onOpen(files[index - 1]!.path, event.currentTarget)
+          }
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          <Icon glyph={ChevronLeft} size="sm" />
+        </Button>
+        <Tooltip.Content>{t("nav.previous")}</Tooltip.Content>
+      </Tooltip>
+      <Tooltip>
+        <Button
+          aria-label={t("nav.next")}
+          disabled={index < 0 || index >= files.length - 1}
+          onClick={(event) =>
+            onOpen(files[index + 1]!.path, event.currentTarget)
+          }
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          <Icon glyph={ChevronRight} size="sm" />
+        </Button>
+        <Tooltip.Content>{t("nav.next")}</Tooltip.Content>
+      </Tooltip>
     </>
   );
 }
@@ -196,7 +220,9 @@ export function DiffOverview({
           const summary = fileSummary(t, item);
           const viewed = progress?.states.get(item.path);
           if (viewed !== "viewed" && viewed !== "changed") return summary;
-          const label = t(viewed === "viewed" ? "review.viewed" : "review.again");
+          const label = t(
+            viewed === "viewed" ? "review.viewed" : "review.again",
+          );
           return {
             ...summary,
             status: summary.status ? `${summary.status} · ${label}` : label,
@@ -254,16 +280,15 @@ function DiffFailureDetails({
   if (failure === undefined) return null;
   const label = t("read.failedShort");
   return (
-    <Popover.Root>
-      <Popover.Trigger render={<Button variant="ghost" size="sm" />}>
+    <Popover>
+      <Button variant="ghost" size="sm">
         {label}
         <Icon glyph={ChevronDown} size="xs" />
-      </Popover.Trigger>
+      </Button>
       <Popover.Content
+        placement="bottom start"
         aria-label={label}
         aria-describedby={detailId}
-        align="start"
-        sideOffset={6}
         style={{
           boxSizing: "border-box",
           width: "min(20rem, var(--available-width))",
@@ -274,11 +299,13 @@ function DiffFailureDetails({
           userSelect: "text",
         }}
       >
-        <Metadata id={detailId} style={{ whiteSpace: "pre-wrap" }}>
-          {failure}
-        </Metadata>
+        <Popover.Dialog>
+          <Metadata id={detailId} style={{ whiteSpace: "pre-wrap" }}>
+            {failure}
+          </Metadata>
+        </Popover.Dialog>
       </Popover.Content>
-    </Popover.Root>
+    </Popover>
   );
 }
 
@@ -336,28 +363,52 @@ export function DiffScopeToolbar({
               </Button>
             )}
             <DiffFailureDetails t={t} failure={failure} />
-            <IconButton
-              ref={refreshRef}
-              icon={Refresh}
-              aria-label={t("refresh")}
-              size="md"
-              pending={loading}
-              onClick={onRefresh}
-            />
+            <Tooltip>
+              <Button
+                ref={refreshRef}
+                aria-label={t("refresh")}
+                onClick={onRefresh}
+                variant="ghost"
+                isIconOnly
+                isPending={loading}
+                size="md"
+              >
+                <Icon glyph={Refresh} size="md" />
+              </Button>
+              <Tooltip.Content>{t("refresh")}</Tooltip.Content>
+            </Tooltip>
             {reviewAction}
           </>
         }
       >
         <Hang>
           <Select
-            label={t("comparison.label")}
             value={mode}
-            options={COMPARISONS.map((value) => ({
+            onValueChange={(value) => onMode(value as DiffMode)}
+            items={COMPARISONS.map((value) => ({
               value,
               label: t(`comparison.${value}`),
             }))}
-            onValueChange={(value) => onMode(value as DiffMode)}
-          />
+          >
+            <Select.Trigger aria-label={t("comparison.label")}>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {(option) => (
+                  <ListBox.Item
+                    id={option.value}
+                    textValue={option.label}
+                    disabled={option.disabled}
+                  >
+                    {option.label}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                )}
+              </ListBox>
+            </Select.Popover>
+          </Select>
         </Hang>
       </Toolbar>
       {filter && (
@@ -409,28 +460,50 @@ export function DiffReaderToolbar({
         <>
           {navigation}
           <DiffFailureDetails t={t} failure={failure} />
-          <IconButton
-            icon={Refresh}
-            aria-label={t("refresh")}
-            size="sm"
-            pending={loading}
-            onClick={onRefresh}
-          />
+          <Tooltip>
+            <Button
+              aria-label={t("refresh")}
+              onClick={onRefresh}
+              variant="ghost"
+              isIconOnly
+              isPending={loading}
+              size="sm"
+            >
+              <Icon glyph={Refresh} size="sm" />
+            </Button>
+            <Tooltip.Content>{t("refresh")}</Tooltip.Content>
+          </Tooltip>
           {file && !file.binary && readable && (
             <>
               <Select
-                size="sm"
-                label={t("layout.label")}
                 value={layout}
                 onValueChange={(value) => onLayout(value as DiffLayout)}
-                options={[
+                items={[
                   { value: "unified", label: t("layout.unified") },
                   { value: "split", label: t("layout.split") },
                 ]}
-              />
+              >
+                <Select.Trigger aria-label={t("layout.label")}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
               <CodeWrapButton
                 labels={{ wrap: t("patch.wrap"), unwrap: t("patch.unwrap") }}
-                size="sm"
               />
             </>
           )}
@@ -517,7 +590,11 @@ export function DiffFileReader({
           patch={rendered.source}
           layout={layout}
           label={t("reader.region", { path: file.path })}
-          reviewLine={onReviewLines ? { label: t("review.add"), select: onReviewLines } : undefined}
+          reviewLine={
+            onReviewLines
+              ? { label: t("review.add"), select: onReviewLines }
+              : undefined
+          }
         />
       ) : (
         <Metadata>{t("file.noLineChanges")}</Metadata>
@@ -548,51 +625,67 @@ export function DiffDetails({
     baseline.type === "emptyTree"
       ? undefined
       : {
-          ref: t(baseline.type === "head" ? "baseline.head" : "baseline.mergeBase"),
+          ref: t(
+            baseline.type === "head" ? "baseline.head" : "baseline.mergeBase",
+          ),
           commit: baseline.commit,
         };
   return (
-    <Disclosure
-      title={
-        baselineArgs
-          ? t("baseline.label", {
-              ...baselineArgs,
-              commit: baselineArgs.commit.slice(0, 8),
-            })
-          : t("baseline.emptyTree")
-      }
-      actions={
-        acceptedStatus && <Metadata role="status">{acceptedStatus}</Metadata>
-      }
-    >
-      {file && (
-        <Facts
-          values={[
-            [t("details.file"), <DiffFilePath path={file.path} />],
-            [
-              t("file.renamed"),
-              file.previousPath && <DiffFilePath path={file.previousPath} />,
-            ],
-          ]}
-        />
-      )}
-      <Metadata>
-        {baseline.type === "emptyTree"
-          ? t("details.emptyTree")
-          : accepted.query.mode === "worktree"
-            ? t("details.worktree")
-            : t("details.base")}
-      </Metadata>
-      {baselineArgs && <Metadata>{t("baseline.label", baselineArgs)}</Metadata>}
-      <Metadata>
-        <DiffFilePath path={root} />
-      </Metadata>
-      <Metadata>
-        <time dateTime={accepted.at}>
-          {t("read.at", { time: timeFormat.format(new Date(accepted.at)) })}
-        </time>
-      </Metadata>
-      {terminal && <DiffTerminalHandoff t={t} open={terminal.open} refresh={terminal.refresh} />}
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {baselineArgs
+            ? t("baseline.label", {
+                ...baselineArgs,
+                commit: baselineArgs.commit.slice(0, 8),
+              })
+            : t("baseline.emptyTree")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+        {acceptedStatus && <Metadata role="status">{acceptedStatus}</Metadata>}
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
+          {file && (
+            <Facts
+              values={[
+                [t("details.file"), <DiffFilePath path={file.path} />],
+                [
+                  t("file.renamed"),
+                  file.previousPath && (
+                    <DiffFilePath path={file.previousPath} />
+                  ),
+                ],
+              ]}
+            />
+          )}
+          <Metadata>
+            {baseline.type === "emptyTree"
+              ? t("details.emptyTree")
+              : accepted.query.mode === "worktree"
+                ? t("details.worktree")
+                : t("details.base")}
+          </Metadata>
+          {baselineArgs && (
+            <Metadata>{t("baseline.label", baselineArgs)}</Metadata>
+          )}
+          <Metadata>
+            <DiffFilePath path={root} />
+          </Metadata>
+          <Metadata>
+            <time dateTime={accepted.at}>
+              {t("read.at", { time: timeFormat.format(new Date(accepted.at)) })}
+            </time>
+          </Metadata>
+          {terminal && (
+            <DiffTerminalHandoff
+              t={t}
+              open={terminal.open}
+              refresh={terminal.refresh}
+            />
+          )}
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }
@@ -650,7 +743,9 @@ function DiffTerminalHandoff({
       >
         {t("terminal.open")}
       </Button>
-      {outcome?.kind === "opened" && <Metadata role="status">{t("terminal.opened")}</Metadata>}
+      {outcome?.kind === "opened" && (
+        <Metadata role="status">{t("terminal.opened")}</Metadata>
+      )}
       {outcome?.kind === "failed" && (
         <Metadata role="alert" title={failureText(outcome.reason, "")}>
           {t("terminal.failed")}

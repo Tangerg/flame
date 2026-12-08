@@ -1,8 +1,8 @@
+import * as stylex from "@stylexjs/stylex";
 import { useComposer } from "@/features/composer/public/composer";
 import { use } from "react";
 import { ComposerImageDelivery } from "@/features/composer/ui/composerImageDelivery";
-import { iconGlyph } from "@/ui/icons/index";
-import { Button, IconButton } from "@flame/ui";
+import { Button, Tooltip } from "@flame/ui";
 import { Icon } from "@/ui/index";
 import {
   useCurrentRootMaterial,
@@ -45,48 +45,52 @@ function SendButton() {
   });
 
   const stopButton = (primary: boolean) => (
-    <IconButton
-      icon={iconGlyph("stop")}
-      iconSize={16}
-      focusableWhenDisabled
-      disabled={!stop || !runtimeAvailable || stopping}
-      aria-busy={stopping}
-      aria-label={t(stopping ? "composer.action.stopping" : "composer.action.stop")}
-      tooltipSide="inline-end"
-      onClick={() => {
-        const restoreFocus = captureComposerFocus(composerAccess);
-        if (stop?.()) restoreFocus();
-      }}
-      variant={primary ? "primary" : "ghost"}
-      press={primary ? "nudge" : "scale"}
-      styles={composerStyles.cornerAction}
-    />
+    <Tooltip>
+      <Button
+        focusableWhenDisabled
+        disabled={!stop || !runtimeAvailable || stopping}
+        aria-busy={stopping}
+        aria-label={t(stopping ? "composer.action.stopping" : "composer.action.stop")}
+        onClick={() => {
+          const restoreFocus = captureComposerFocus(composerAccess);
+          if (stop?.()) restoreFocus();
+        }}
+        variant={primary ? "primary" : "ghost"}
+        isIconOnly
+        {...stylex.props(composerStyles.cornerAction)}
+        size="md"
+      >
+        <Icon name="stop" />
+      </Button>
+      <Tooltip.Content placement="end">
+        {t(stopping ? "composer.action.stopping" : "composer.action.stop")}
+      </Tooltip.Content>
+    </Tooltip>
   );
 
   const sendButton = (label: string, enabled: boolean) => (
-    <IconButton
-      icon={iconGlyph("arrow-up")}
-      iconSize={16}
-      focusableWhenDisabled
-      disabled={!enabled}
-      aria-busy={deliveryPending || readingImages}
-      aria-label={label}
-      aria-describedby={warningId}
-      tooltipSide="inline-end"
-      onClick={submit}
-      variant="primary"
-      press="nudge"
-      styles={composerStyles.cornerAction}
-    />
+    <Tooltip>
+      <Button
+        focusableWhenDisabled
+        disabled={!enabled}
+        aria-busy={deliveryPending || readingImages}
+        aria-label={label}
+        aria-describedby={warningId}
+        onClick={submit}
+        variant="primary"
+        isIconOnly
+        {...stylex.props(composerStyles.cornerAction)}
+        size="md"
+      >
+        <Icon name="arrow-up" />
+      </Button>
+      <Tooltip.Content placement="end">{label}</Tooltip.Content>
+    </Tooltip>
   );
 
   // While a run is going the arrow joins that run instead of starting one, so it says so.
   const steerButton = (
     <Button
-      variant="primary"
-      size="md"
-      press="nudge"
-      styles={composerStyles.cornerAction}
       data-composer-steer=""
       focusableWhenDisabled
       disabled={!canSend}
@@ -94,6 +98,9 @@ function SendButton() {
       aria-label={t("composer.action.steer")}
       aria-describedby={warningId}
       onClick={submit}
+      variant="primary"
+      size="md"
+      {...stylex.props(composerStyles.cornerAction)}
     >
       <Icon name="arrow-up" size="md" />
       {t("composer.action.steerShort")}

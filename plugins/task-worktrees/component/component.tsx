@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { Ellipsis } from "@flame/icons/react";
 import {
   failureText,
   type PluginComponentProps,
@@ -14,8 +15,9 @@ import {
   watchRuntimeTopics,
 } from "@flame/component-sdk";
 import {
-  ActionMenu,
   Button,
+  Dropdown,
+  Icon,
   Disclosure,
   Facts,
   FormActions,
@@ -29,7 +31,8 @@ import {
   RecordGroup,
   Select,
   TextArea,
-  TextField,
+  Input,
+  ListBox,
 } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import {
@@ -279,6 +282,7 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
     <Button
       disabled={busy}
       onClick={() => void settle(command.operation, () => commands.recover())}
+      variant="ghost"
     >
       {t("recover")}
     </Button>
@@ -294,11 +298,31 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
         <search aria-label={t("scope")}>
           <FormField label={t("scope")}>
             <Select
-              label={t("scope")}
               value={scope}
-              onValueChange={setSourceFilter}
-              options={scopeOptions}
-            />
+              onValueChange={(value) =>
+                value !== null && setSourceFilter(value)
+              }
+              items={scopeOptions}
+            >
+              <Select.Trigger aria-label={t("scope")}>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {(option) => (
+                    <ListBox.Item
+                      id={option.value}
+                      textValue={option.label}
+                      disabled={option.disabled}
+                    >
+                      {option.label}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  )}
+                </ListBox>
+              </Select.Popover>
+            </Select>
           </FormField>
         </search>
       }
@@ -316,51 +340,61 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
         <p role="status">{t("created")}</p>
       )}
       {recovery}
-      <Disclosure title={t("create")} indicator="trailing">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (disabled || !location.trim() || !base.trim()) return;
-            void settle(
-              "create",
-              () =>
-                commands.create({
-                  source: { path: location.trim() },
-                  base: base.trim(),
-                  setup: setup.trim() ? setup : undefined,
-                }),
-              setup,
-            );
-          }}
-        >
-          <FormField label={t("source")}>
-            <TextField
-              value={location}
-              onChange={(event) => setSource(event.target.value)}
-            />
-          </FormField>
-          <FormField label={t("base")}>
-            <TextField
-              value={base}
-              onChange={(event) => setBase(event.target.value)}
-            />
-          </FormField>
-          <FormField label={t("setup")}>
-            <TextArea
-              value={setup}
-              onChange={(event) => setSetup(event.target.value)}
-            />
-          </FormField>
-          <FormActions label={t("create")}>
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={disabled || !location.trim() || !base.trim()}
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("create")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (disabled || !location.trim() || !base.trim()) return;
+                void settle(
+                  "create",
+                  () =>
+                    commands.create({
+                      source: { path: location.trim() },
+                      base: base.trim(),
+                      setup: setup.trim() ? setup : undefined,
+                    }),
+                  setup,
+                );
+              }}
             >
-              {t("create")}
-            </Button>
-          </FormActions>
-        </form>
+              <FormField label={t("source")}>
+                <Input
+                  value={location}
+                  onChange={(event) => setSource(event.target.value)}
+                />
+              </FormField>
+              <FormField label={t("base")}>
+                <Input
+                  value={base}
+                  onChange={(event) => setBase(event.target.value)}
+                />
+              </FormField>
+              <FormField label={t("setup")}>
+                <TextArea
+                  value={setup}
+                  onChange={(event) => setSetup(event.target.value)}
+                />
+              </FormField>
+              <FormActions label={t("create")}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={disabled || !location.trim() || !base.trim()}
+                >
+                  {t("create")}
+                </Button>
+              </FormActions>
+            </form>
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
       {tasks === undefined && matchingCatalog?.error === undefined && (
         <Metadata role="status">{t("worktreesLoading")}</Metadata>
@@ -407,32 +441,26 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
               )}
               <FormActions label={t("taskActions")}>
                 <Button
-                  variant="soft"
-                  size="sm"
                   disabled={disabled || !task.available || !context.openSession}
                   onClick={() => void open(task)}
+                  variant="tertiary"
+                  size="sm"
                 >
                   {t("open")}
                 </Button>
-                <ActionMenu
+                <TaskMenu
                   label={t("taskActions")}
                   disabled={disabled}
-                  items={[
-                    {
-                      label: t("preview"),
-                      disabled: !task.available,
-                      onSelect: (opener) => {
-                        previewTrigger.current = opener;
-                        void showPreview(task);
-                      },
-                    },
-                    {
-                      label: t("release"),
-                      tone: "negative",
-                      onSelect: () =>
-                        void settle("release", () => commands.release(task.id)),
-                    },
-                  ]}
+                  previewLabel={t("preview")}
+                  previewDisabled={!task.available}
+                  onPreview={(opener) => {
+                    previewTrigger.current = opener;
+                    void showPreview(task);
+                  }}
+                  releaseLabel={t("release")}
+                  onRelease={() =>
+                    void settle("release", () => commands.release(task.id))
+                  }
                 />
               </FormActions>
             </ListRow>
@@ -505,6 +533,7 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
                     <Button
                       onClick={() => void showPreview(previewState.task)}
                       disabled={disabled}
+                      variant="ghost"
                     >
                       {t("previewRefresh")}
                     </Button>
@@ -516,5 +545,52 @@ export function TaskWorktrees({ context, locale }: PluginComponentProps) {
         </Panel>
       )}
     </>
+  );
+}
+
+function TaskMenu({
+  label,
+  disabled,
+  previewLabel,
+  previewDisabled,
+  onPreview,
+  releaseLabel,
+  onRelease,
+}: {
+  label: string;
+  disabled: boolean;
+  previewLabel: string;
+  previewDisabled: boolean;
+  onPreview(opener: HTMLButtonElement): void;
+  releaseLabel: string;
+  onRelease(): void;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <Dropdown>
+      <Button
+        ref={trigger}
+        aria-label={label}
+        disabled={disabled}
+        variant="ghost"
+        isIconOnly
+        size="sm"
+      >
+        <Icon glyph={Ellipsis} />
+      </Button>
+      <Dropdown.Popover placement="bottom end" aria-label={label}>
+        <Dropdown.Menu>
+          <Dropdown.Item
+            disabled={previewDisabled}
+            onClick={() => onPreview(trigger.current!)}
+          >
+            {previewLabel}
+          </Dropdown.Item>
+          <Dropdown.Item variant="danger" onClick={onRelease}>
+            {releaseLabel}
+          </Dropdown.Item>
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
   );
 }

@@ -15,11 +15,11 @@ const teb = stylex.create({
     justifyContent: "space-between",
     gap: space.s3,
     borderRadius: radius.lg,
-    backgroundColor: surface.negativeWash,
+    backgroundColor: surface.dangerSoft,
     paddingInline: space.s4,
     paddingBlock: space.s3,
   },
-  label: { color: color.negative },
+  label: { color: color.dangerSoftForeground },
 });
 
 function TurnErrorFallback({ resetErrorBoundary }: FallbackProps) {
@@ -37,7 +37,7 @@ function TurnErrorFallback({ resetErrorBoundary }: FallbackProps) {
     <div ref={root} {...stylex.props(rc.box, rc.gutter, teb.frame)}>
       <div role="alert" {...stylex.props(teb.card, typeStep.uiMd)}>
         <span {...stylex.props(teb.label)}>{t("chat.error.title")}</span>
-        <Button type="button" variant="soft" size="sm" onClick={retry}>
+        <Button type="button" onClick={retry} variant="tertiary" size="sm">
           {t("chat.error.retry")}
         </Button>
       </div>

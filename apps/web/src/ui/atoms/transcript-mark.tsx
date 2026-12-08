@@ -9,8 +9,8 @@ const styles = stylex.create({
     marginBlock: space.s2,
     fontWeight: weight.medium,
   },
-  neutral: { color: color.fgFaint },
-  accent: { color: color.accentText },
+  neutral: { color: color.foregroundFaint },
+  accent: { color: color.accentSoftForeground },
   label: { minWidth: 0 },
 });
 

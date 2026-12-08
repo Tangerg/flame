@@ -2,7 +2,6 @@ import { useRef, type ReactNode } from "react";
 import { type Translate } from "@flame/component-sdk";
 
 import {
-  Badge,
   FormSection,
   Disclosure,
   Facts,
@@ -11,6 +10,7 @@ import {
   RecordButton,
   RecordHeading,
   RecordSummary,
+  Chip,
 } from "@flame/ui";
 import { type SkillRecord } from "./types";
 // The tab already names proposals and available Skills, and Active is the resting
@@ -18,9 +18,9 @@ import { type SkillRecord } from "./types";
 function skillStatus(item: SkillRecord, t: Translate): ReactNode {
   if ("lifecycle" in item)
     return (
-      item.lifecycle === "archived" && <Badge>{t("lifecycle.archived")}</Badge>
+      item.lifecycle === "archived" && <Chip>{t("lifecycle.archived")}</Chip>
     );
-  if ("scope" in item) return <Badge>{t(`scope.${item.scope}`)}</Badge>;
+  if ("scope" in item) return <Chip>{t(`scope.${item.scope}`)}</Chip>;
   return undefined;
 }
 
@@ -97,13 +97,30 @@ export function SkillRow({
       </ListRow>
     );
   return (
-    <Disclosure ref={element} variant="row" actions={children} title={summary}>
-      {"instructions" in item && (
-        <FormSection title={t("instructions.heading")}>
-          <RecordBody>{item.instructions}</RecordBody>
-        </FormSection>
-      )}
-      <Facts values={skillFacts(item, review, t)} />
-    </Disclosure>
+    <ListRow>
+      <Disclosure
+        ref={(node) => {
+          element.current = node;
+        }}
+      >
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {summary}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+          {children}
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            {"instructions" in item && (
+              <FormSection title={t("instructions.heading")}>
+                <RecordBody>{item.instructions}</RecordBody>
+              </FormSection>
+            )}
+            <Facts values={skillFacts(item, review, t)} />
+          </Disclosure.Body>
+        </Disclosure.Content>
+      </Disclosure>
+    </ListRow>
   );
 }

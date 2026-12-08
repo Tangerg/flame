@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import { parseJSON, projectNumbers } from "@frame/sdk/json";
@@ -14,8 +15,10 @@ import {
   RecordGroup,
   Select,
   TextArea,
-  TextField,
   Toolbar,
+  vocab,
+  Input,
+  ListBox,
 } from "@flame/ui";
 import {
   documentContentSchema,
@@ -190,7 +193,7 @@ export function CreateForm({
     >
       <FormRow>
         <FormField label={t("author.title")}>
-          <TextField
+          <Input
             value={title}
             required
             disabled={busy}
@@ -199,36 +202,73 @@ export function CreateForm({
         </FormField>
         <FormGroup label={t("author.format")}>
           <Select
-            label={t("author.format")}
             value={format}
             disabled={busy}
-            options={OFFICE_FORMATS.map((value) => ({
-              value,
-              label: t(`format.${value}`),
-            }))}
             onValueChange={(value) => {
+              if (value === null) return;
               setFormat(officeFormatSchema.parse(value));
               setError(undefined);
             }}
-          />
+            items={OFFICE_FORMATS.map((value) => ({
+              value,
+              label: t(`format.${value}`),
+            }))}
+          >
+            <Select.Trigger aria-label={t("author.format")}>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {(option) => (
+                  <ListBox.Item
+                    id={option.value}
+                    textValue={option.label}
+                    disabled={option.disabled}
+                  >
+                    {option.label}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                )}
+              </ListBox>
+            </Select.Popover>
+          </Select>
         </FormGroup>
       </FormRow>
       <Select
-        label={t("author.mode")}
         value={mode}
         disabled={busy}
-        options={AUTHORING_MODES.map((value) => ({
+        onValueChange={(value) => value !== null && setMode(value)}
+        items={AUTHORING_MODES.map((value) => ({
           value,
           label: t(`author.${value}`),
         }))}
-        onValueChange={setMode}
-      />
+      >
+        <Select.Trigger aria-label={t("author.mode")}>
+          <Select.Value />
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {(option) => (
+              <ListBox.Item
+                id={option.value}
+                textValue={option.label}
+                disabled={option.disabled}
+              >
+                {option.label}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            )}
+          </ListBox>
+        </Select.Popover>
+      </Select>
       {mode === "guided" ? (
         <RecordGroup>
           <Metadata>{t(`author.help.${format}`)}</Metadata>
           {format === "xlsx" && (
             <FormField label={t("author.sheet")}>
-              <TextField
+              <Input
                 value={sheet}
                 disabled={busy}
                 onChange={(event) => setSheet(event.target.value)}
@@ -252,13 +292,16 @@ export function CreateForm({
           <Metadata>{t("author.advancedHelp")}</Metadata>
           <FormField label={t("author.content")}>
             <TextArea
-              font="mono"
               rows={16}
               value={json}
               disabled={busy}
               onChange={(event) =>
                 setJSONDrafts({ ...jsonDrafts, [format]: event.target.value })
               }
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="none"
+              {...stylex.props(vocab.mono)}
             />
           </FormField>
           <Toolbar label={t("author.examples")}>
@@ -267,6 +310,7 @@ export function CreateForm({
               onClick={() =>
                 setJSONDrafts({ ...jsonDrafts, [format]: entry?.exampleJSON })
               }
+              variant="ghost"
             >
               {t("author.loadExample")}
             </Button>
@@ -287,6 +331,7 @@ export function CreateForm({
                   setError(failureText(cause));
                 }
               }}
+              variant="ghost"
             >
               {t("author.fromGuided")}
             </Button>

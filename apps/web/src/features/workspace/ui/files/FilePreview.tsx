@@ -15,13 +15,12 @@ import { fileRangeText } from "@/lib/format";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { WORKSPACE_FILE_RENDERER } from "@/features/workspace/public/views";
 import { DataError, DataView, SkeletonList } from "@/ui/index";
-import { Segmented, SystemMessage } from "@flame/ui";
+import { Alert, ToggleButtonGroup, ToggleButton } from "@flame/ui";
 import { Icon, fileIconName } from "@/ui/index";
 import {
   Button,
   EmptyState,
   handoffFocus,
-  IconButton,
   Tooltip,
   useClampedText,
   useContentVisible,
@@ -76,16 +75,16 @@ function FilePreviewMode({
 }) {
   const t = useT();
   return (
-    <Segmented
+    <ToggleButtonGroup
       ref={ref}
-      value={mode}
-      onChange={onChange}
-      ariaLabel={t("file.mode")}
-      options={[
-        { value: "rendered", label: t("file.mode.rendered") },
-        { value: "source", label: t("file.mode.source") },
-      ]}
-    />
+      aria-label={t("file.mode")}
+      disallowEmptySelection
+      value={[mode]}
+      onValueChange={([next]) => next !== undefined && onChange(next)}
+    >
+      <ToggleButton value="rendered">{t("file.mode.rendered")}</ToggleButton>
+      <ToggleButton value="source">{t("file.mode.source")}</ToggleButton>
+    </ToggleButtonGroup>
   );
 }
 
@@ -130,15 +129,14 @@ function FileReadFeedback({
   if (fetching) return <SkeletonList count={1} variant="compact" label={t("common.loading")} />;
   if (pageErrorTitle !== undefined && !isUnsupportedMethod(error))
     return (
-      <SystemMessage
-        ref={retryRef}
-        role="group"
-        variant="error"
-        hideIcon
-        action={{ label: t("common.retry"), onClick: () => void onRetry() }}
-      >
-        {pageErrorTitle}
-      </SystemMessage>
+      <Alert ref={retryRef} role="group" status="danger">
+        <Alert.Content>
+          <Alert.Description>{pageErrorTitle}</Alert.Description>
+        </Alert.Content>
+        <Button size="sm" variant="tertiary" onClick={() => void onRetry()}>
+          {t("common.retry")}
+        </Button>
+      </Alert>
     );
   return (
     <DataError
@@ -173,7 +171,7 @@ function UnsupportedFile({
       action={
         cwd &&
         workspaceAccess.local.available() && (
-          <Button size="sm" onClick={() => fileActions.open(cwd, path)}>
+          <Button onClick={() => fileActions.open(cwd, path)} variant="ghost" size="sm">
             {t("file.open")}
           </Button>
         )
@@ -202,19 +200,31 @@ function FilePreviewActions({
     <>
       {rendererControl}
       {onGoToLine && <GoToLine key={path} onGo={onGoToLine} />}
-      <IconButton
-        icon={iconGlyph("copy")}
-        size="sm"
-        aria-label={t("file.copyPath")}
-        onClick={() => void copy()}
-      />
-      {cwd && workspaceAccess.local.available() && (
-        <IconButton
-          icon={iconGlyph("folder-open")}
+      <Tooltip>
+        <Button
+          aria-label={t("file.copyPath")}
+          onClick={() => void copy()}
+          variant="ghost"
+          isIconOnly
           size="sm"
-          aria-label={t("file.reveal")}
-          onClick={() => fileActions.reveal(cwd, path)}
-        />
+        >
+          <Icon name="copy" size="sm" />
+        </Button>
+        <Tooltip.Content>{t("file.copyPath")}</Tooltip.Content>
+      </Tooltip>
+      {cwd && workspaceAccess.local.available() && (
+        <Tooltip>
+          <Button
+            aria-label={t("file.reveal")}
+            onClick={() => fileActions.reveal(cwd, path)}
+            variant="ghost"
+            isIconOnly
+            size="sm"
+          >
+            <Icon name="folder-open" size="sm" />
+          </Button>
+          <Tooltip.Content>{t("file.reveal")}</Tooltip.Content>
+        </Tooltip>
       )}
     </>
   );
@@ -240,7 +250,7 @@ function fileSubline({
       {statusLabel && (
         <span
           aria-hidden="true"
-          {...stylex.props(styles.readStatus, rejectedJump ? vocab.negative : vocab.accent)}
+          {...stylex.props(styles.readStatus, rejectedJump ? vocab.danger : vocab.accent)}
         >
           {statusLabel}
         </span>
@@ -410,7 +420,11 @@ export function FilePreview({
       : undefined;
   const quotedVersion = displayedViewer.intent.expectedSha256;
   const versionNotice =
-    quotedVersion && shown && data && !isFetching && error == null &&
+    quotedVersion &&
+    shown &&
+    data &&
+    !isFetching &&
+    error == null &&
     (data.version.sha256 !== quotedVersion || data.version.path !== displayedViewer.intent.path)
       ? t("file.quote.versionChanged")
       : undefined;
@@ -451,9 +465,12 @@ export function FilePreview({
             focusTarget={scrollPort}
           />
           {versionNotice && (
-            <SystemMessage variant="warning" role="group">
-              {versionNotice}
-            </SystemMessage>
+            <Alert role="group" status="warning">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Description>{versionNotice}</Alert.Description>
+              </Alert.Content>
+            </Alert>
           )}
           <FilePageAction edge="earlier" paging={sourcePaging} />
         </>
@@ -461,7 +478,7 @@ export function FilePreview({
       navigation={navigation}
       icon={<Icon name={icon} size="sm" />}
       identity={
-        <Tooltip label={<span dir="ltr">{path}</span>} disabled={!nameClamped}>
+        <Tooltip disabled={!nameClamped}>
           <span
             ref={nameRef}
             role={nameClamped ? "group" : undefined}
@@ -471,6 +488,9 @@ export function FilePreview({
           >
             {name}
           </span>
+          <Tooltip.Content>
+            <span dir="ltr">{path}</span>
+          </Tooltip.Content>
         </Tooltip>
       }
       sub={fileSubline({
@@ -484,11 +504,12 @@ export function FilePreview({
           <FilePreviewMode ref={readingControlRef} mode={mode} onChange={setDisplayedMode} />
         ) : canOpenFromStart ? (
           <Button
-            size="sm"
             onClick={(event) => {
               handoffFocus(event.currentTarget, scrollPort.current);
               openFromStart();
             }}
+            variant="ghost"
+            size="sm"
           >
             {t("file.openFromStart")}
           </Button>

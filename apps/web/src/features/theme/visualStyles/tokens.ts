@@ -20,16 +20,9 @@ type VisualStyleTokenName =
   | "layout-field-gap"
   | "layout-control-gap"
   | "layout-menu-inset"
-  | "layout-segment-inset"
-  | "field-background"
-  | "field-border"
-  | "field-shadow"
   | "mark-radius"
   | "menu-item-radius"
   | "button-radius"
-  | "field-radius"
-  | "segmented-radius"
-  | "segment-radius"
   | "surface-card-radius"
   | "row-radius"
   | "floating-panel-radius"
@@ -72,11 +65,7 @@ type VisualStyleTokenName =
   | "shadow-composer-depth"
   | "shadow-ring"
   | "shadow-raised"
-  | "shadow-overlay"
-  | "shadow-popover"
-  | "shadow-modal"
-  | "shadow-well"
-  | "shadow-surface-card";
+  | "shadow-well";
 
 type VisualStyleTokens = Record<VisualStyleTokenName, string>;
 
@@ -101,22 +90,13 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "layout-field-gap": "calc(var(--spacing) * 4)",
   "layout-control-gap": "calc(var(--spacing) * 2)",
   "layout-menu-inset": "calc(var(--spacing) * 1)",
-  "layout-segment-inset": "calc(var(--spacing) * 0.5)",
-  "field-background": "var(--color-sunken)",
-  "field-border": "transparent",
-  "field-shadow": "none",
   "mark-radius": "var(--shape-sm)",
-  "menu-item-radius": "max(0px, calc(var(--floating-panel-radius) - var(--layout-menu-inset)))",
+  "menu-item-radius": "calc(var(--radius) * 2)",
   "button-radius": "var(--shape-bubble)",
-  "field-radius": "var(--shape-xl)",
-  "segmented-radius":
-    "min(var(--shape-lg), calc(max(var(--control-height-md), var(--control-target-min)) / 2))",
-  "segment-radius": "max(0px, calc(var(--segmented-radius) - var(--layout-segment-inset)))",
-  "surface-card-radius": "var(--shape-bubble)",
+  "surface-card-radius": "min(32px, calc(var(--radius) * 3))",
   "row-radius": "var(--shape-lg)",
-  "floating-panel-radius":
-    "min(var(--shape-bubble), calc(var(--layout-menu-inset) + max(var(--menu-row-height), var(--control-target-min)) / 2))",
-  "floating-tip-radius": "var(--shape-md)",
+  "floating-panel-radius": "min(32px, calc(var(--radius) * 3))",
+  "floating-tip-radius": "min(32px, calc(var(--radius) * 1.5))",
   "dock-tab-radius": "min(var(--shape-lg), calc(var(--dock-tab-height) / 2))",
 
   "control-height-xs": "24px",
@@ -131,21 +111,21 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "composer-edge-width": "var(--hairline-width)",
 
   "app-drawer-surface": "var(--color-drawer)",
-  "app-content-surface": "var(--color-bg)",
+  "app-content-surface": "var(--color-canvas)",
   "app-header-surface": "transparent",
   "app-dock-surface": "var(--color-dock)",
   "app-dock-tabstrip-surface":
-    "color-mix(in oklab, var(--color-text) calc(var(--depth-step) * 0.75), var(--app-dock-surface))",
+    "color-mix(in oklab, var(--foreground) calc(var(--depth-step) * 0.75), var(--app-dock-surface))",
   "dock-tab-active-surface": "var(--app-dock-surface)",
-  "app-card-surface": "var(--color-elevated)",
+  "app-card-surface": "var(--overlay)",
   "surface-emphasis":
-    "linear-gradient(145deg, color-mix(in oklab, var(--color-accent) 18%, var(--app-card-surface)), color-mix(in oklab, var(--color-accent) 5%, var(--app-card-surface)))",
+    "linear-gradient(145deg, color-mix(in oklab, var(--accent) 18%, var(--app-card-surface)), color-mix(in oklab, var(--accent) 5%, var(--app-card-surface)))",
   "app-composer-surface": "color-mix(in oklab, var(--app-content-surface) 86%, transparent)",
   "composer-backdrop": "blur(20px) saturate(1.4)",
   "app-composer-tray-surface": "color-mix(in oklab, var(--app-content-surface) 70%, transparent)",
   "composer-tray-backdrop": "blur(8px)",
-  "composer-tray-edge-color": "color-mix(in oklab, var(--color-border) 80%, transparent)",
-  "app-floating-surface": "var(--color-elevated)",
+  "composer-tray-edge-color": "color-mix(in oklab, var(--border) 80%, transparent)",
+  "app-floating-surface": "var(--overlay)",
   "floating-backdrop": "blur(8px) saturate(1.4)",
   "app-card-edge": "inset 0.5px 0 0 0",
   "app-island-gap": "calc(var(--spacing) * 2)",
@@ -154,7 +134,7 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "app-header-edge": "inset 0 -0.5px 0 0",
   "app-pane-wash": "inset 12px 0 12px -6px",
   "app-pane-wash-end": "inset -12px 0 12px -6px",
-  "seam-line": "var(--color-border-strong)",
+  "seam-line": "var(--border-strong)",
 
   "shadow-control": "0 1px 2px color-mix(in oklab, var(--shadow-cast) 20%, transparent)",
   "shadow-composer-depth":
@@ -162,15 +142,7 @@ const WORKBENCH_TOKENS: VisualStyleTokens = {
   "shadow-ring": "0 0 0 0.5px var(--seam-line)",
   "shadow-raised":
     "var(--shadow-ring), 0 1px 2px -1px color-mix(in oklab, var(--shadow-cast) 40%, transparent)",
-  "shadow-overlay":
-    "var(--shadow-ring), 0 4px 8px -2px color-mix(in oklab, var(--shadow-cast) 50%, transparent)",
-  "shadow-popover":
-    "var(--shadow-ring), 0 8px 16px -4px color-mix(in oklab, var(--shadow-cast) 60%, transparent)",
-  "shadow-modal":
-    "var(--shadow-ring), 0 16px 32px -8px color-mix(in oklab, var(--shadow-cast) 95%, transparent)",
   "shadow-well": "none",
-  "shadow-surface-card":
-    "0 2px 4px color-mix(in oklab, var(--shadow-cast) 20%, transparent), 0 1px 2px color-mix(in oklab, var(--shadow-cast) 30%, transparent)",
 };
 
 export function visualStyleTokens(overrides: Partial<VisualStyleTokens>): VisualStyleTokens {

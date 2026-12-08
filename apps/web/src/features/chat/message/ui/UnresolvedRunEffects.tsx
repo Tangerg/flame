@@ -11,6 +11,7 @@ import {
   RecordGroup,
   RecordSummary,
   vocab,
+  ListRow,
 } from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
@@ -39,33 +40,39 @@ export function UnresolvedRunEffects({ outcome }: { outcome?: AgentRunOutcome | 
       )}
       <RecordGroup variant="list">
         {effects.map((effect, index) => (
-          <Disclosure
-            key={tupleKey(effect.processId, effect.effectId)}
-            variant="row"
-            title={
-              <RecordSummary title={t("agent.unresolved.operation", { index: index + 1 })} />
-            }
-          >
-            <Facts
-              values={[
-                [t("agent.unresolved.processId"), effect.processId],
-                [t("agent.unresolved.effectId"), effect.effectId],
-                [t("agent.unresolved.cause"), t(`agent.unresolved.causes.${effect.cause}`)],
-                [t("agent.unresolved.reason"), effect.reason],
-              ]}
-            />
-            {effect.detail && <RecordBody>{effect.detail}</RecordBody>}
-            {effect.output && (
-              <>
-                <p {...stylex.props(styles.explanation, vocab.muted, typeStep.uiSm)}>
-                  {t("agent.unresolved.output")}
-                </p>
-                <CodeBlock label={t("agent.unresolved.output")} labels={codeLabels}>
-                  {effect.output}
-                </CodeBlock>
-              </>
-            )}
-          </Disclosure>
+          <ListRow key={tupleKey(effect.processId, effect.effectId)}>
+            <Disclosure>
+              <Disclosure.Heading>
+                <Disclosure.Trigger>
+                  <RecordSummary title={t("agent.unresolved.operation", { index: index + 1 })} />
+                  <Disclosure.Indicator />
+                </Disclosure.Trigger>
+              </Disclosure.Heading>
+              <Disclosure.Content>
+                <Disclosure.Body>
+                  <Facts
+                    values={[
+                      [t("agent.unresolved.processId"), effect.processId],
+                      [t("agent.unresolved.effectId"), effect.effectId],
+                      [t("agent.unresolved.cause"), t(`agent.unresolved.causes.${effect.cause}`)],
+                      [t("agent.unresolved.reason"), effect.reason],
+                    ]}
+                  />
+                  {effect.detail && <RecordBody>{effect.detail}</RecordBody>}
+                  {effect.output && (
+                    <>
+                      <p {...stylex.props(styles.explanation, vocab.muted, typeStep.uiSm)}>
+                        {t("agent.unresolved.output")}
+                      </p>
+                      <CodeBlock label={t("agent.unresolved.output")} labels={codeLabels}>
+                        {effect.output}
+                      </CodeBlock>
+                    </>
+                  )}
+                </Disclosure.Body>
+              </Disclosure.Content>
+            </Disclosure>
+          </ListRow>
         ))}
       </RecordGroup>
     </div>

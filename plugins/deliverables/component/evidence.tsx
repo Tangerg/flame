@@ -10,6 +10,7 @@ import {
   RecordGroup,
   Select,
   Toolbar,
+  ListBox,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import { recalculate } from "./sheets";
@@ -167,28 +168,57 @@ function ReviewHistory({
     (entry) => entry.kind === "review",
   );
   return (
-    <Disclosure title={t("review.history")}>
-      {!reviews.length && <Metadata>{t("review.none")}</Metadata>}
-      {reviews.length > 0 && (
-        <Select
-          label={t("review.choose")}
-          value={reviewId ?? null}
-          onValueChange={setReviewId}
-          options={reviews.map((entry) => ({
-            value: entry.id,
-            label: `${entry.createdAt} · ${entry.id.slice(0, 12)}`,
-          }))}
-        />
-      )}
-      {reviewId && (
-        <ReviewRecord
-          key={reviewId}
-          state={state}
-          document={document}
-          id={reviewId}
-          t={t}
-        />
-      )}
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("review.history")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
+          {!reviews.length && <Metadata>{t("review.none")}</Metadata>}
+          {reviews.length > 0 && (
+            <Select
+              placeholder={t("review.choose")}
+              value={reviewId ?? null}
+              onValueChange={(value) => value !== null && setReviewId(value)}
+              items={reviews.map((entry) => ({
+                value: entry.id,
+                label: `${entry.createdAt} · ${entry.id.slice(0, 12)}`,
+              }))}
+            >
+              <Select.Trigger aria-label={t("review.choose")}>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {(option) => (
+                    <ListBox.Item
+                      id={option.value}
+                      textValue={option.label}
+                      disabled={option.disabled}
+                    >
+                      {option.label}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  )}
+                </ListBox>
+              </Select.Popover>
+            </Select>
+          )}
+          {reviewId && (
+            <ReviewRecord
+              key={reviewId}
+              state={state}
+              document={document}
+              id={reviewId}
+              t={t}
+            />
+          )}
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }
@@ -231,6 +261,7 @@ export function EvidencePanel({
               (value) => setRenderId(value.id),
             );
           }}
+          variant="ghost"
         >
           {t("preview.render")}
         </Button>
@@ -240,6 +271,7 @@ export function EvidencePanel({
               state.blocked || document.document.head !== document.revision.id
             }
             onClick={() => recalculate(state, document)}
+            variant="ghost"
           >
             {t("preview.recalculate")}
           </Button>
@@ -248,14 +280,33 @@ export function EvidencePanel({
       {!renders.length && <Metadata>{t("preview.notRendered")}</Metadata>}
       {hasRenderChoices && (
         <Select
-          label={t("preview.renderChoice")}
+          placeholder={t("preview.renderChoice")}
           value={renderId ?? null}
-          onValueChange={setRenderId}
-          options={renders.map((entry) => ({
+          onValueChange={(value) => value !== null && setRenderId(value)}
+          items={renders.map((entry) => ({
             value: entry.id,
             label: `${entry.createdAt} · ${entry.id.slice(0, 12)}`,
           }))}
-        />
+        >
+          <Select.Trigger aria-label={t("preview.renderChoice")}>
+            <Select.Value />
+            <Select.Indicator />
+          </Select.Trigger>
+          <Select.Popover>
+            <ListBox>
+              {(option) => (
+                <ListBox.Item
+                  id={option.value}
+                  textValue={option.label}
+                  disabled={option.disabled}
+                >
+                  {option.label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              )}
+            </ListBox>
+          </Select.Popover>
+        </Select>
       )}
       {read?.loading && <Metadata role="status">{t("reading")}</Metadata>}
       {(read?.error || parsed?.error) && (

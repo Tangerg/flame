@@ -4,11 +4,12 @@ import { pluginModules } from "./pluginModules.vite.mjs";
 import { webArtifacts } from "./webArtifacts.vite.mjs";
 import { BROWSER_TARGETS } from "@flame/component-sdk/build";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { STYLEX_CONDITIONS, stylexPlugin } from "./stylex.vite.mjs";
 import path from "node:path";
 
 export default defineConfig({
-  plugins: [react(), stylexPlugin(), pluginModules(), webArtifacts()],
+  plugins: [react(), tailwindcss(), stylexPlugin(), pluginModules(), webArtifacts()],
   resolve: {
     conditions: STYLEX_CONDITIONS,
     dedupe: sharedRuntimePackages,

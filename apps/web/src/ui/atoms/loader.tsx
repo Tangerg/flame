@@ -8,7 +8,7 @@ const styles = stylex.create({
   root: {
     display: "inline-block",
     fontWeight: weight.regular,
-    backgroundImage: `linear-gradient(90deg, ${color.fg} 35%, ${color.fgMuted} 50%, ${color.fg} 65%)`,
+    backgroundImage: `linear-gradient(90deg, ${color.foreground} 35%, ${color.muted} 50%, ${color.foreground} 65%)`,
     backgroundSize: "200% 100%",
     backgroundPosition: "150% 0",
     backgroundClip: "text",

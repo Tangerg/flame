@@ -155,23 +155,36 @@ function Fixture() {
           onClick={() => {
             void Promise.all([highlightsProbe(false), highlightsProbe(true)]).then(setProbes);
           }}
+          variant="ghost"
         >
           Probe Highlights
         </Button>
-        <Button onClick={() => setCode(true)}>Render code</Button>
+        <Button onClick={() => setCode(true)} variant="ghost">
+          Render code
+        </Button>
         <Button
           onClick={() =>
             void ref.current?.scrollToKey({ key: "70", viewPosition: 0.5, animated: false })
           }
+          variant="ghost"
         >
           Show interface
         </Button>
-        <Button onClick={() => void ref.current?.scrollToKey({ key: "0", animated: false })}>
+        <Button
+          onClick={() => void ref.current?.scrollToKey({ key: "0", animated: false })}
+          variant="ghost"
+        >
           Show start
         </Button>
-        <Button onClick={() => setGrowth((value) => value + 1)}>Reflow upper row</Button>
-        <Button onClick={() => setPrepended(true)}>Prepend</Button>
-        <Button onClick={() => setVisible((value) => !value)}>Toggle activity</Button>
+        <Button onClick={() => setGrowth((value) => value + 1)} variant="ghost">
+          Reflow upper row
+        </Button>
+        <Button onClick={() => setPrepended(true)} variant="ghost">
+          Prepend
+        </Button>
+        <Button onClick={() => setVisible((value) => !value)} variant="ghost">
+          Toggle activity
+        </Button>
       </nav>
       <output data-highlights aria-label="Highlights CSP probes">
         {probes.join("\n")}

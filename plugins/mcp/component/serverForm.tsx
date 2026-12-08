@@ -18,10 +18,11 @@ import {
   FormGroup,
   FormRow,
   isImeKey,
-  ModalDialog,
   RecordForm,
-  Segmented,
-  TextField,
+  Input,
+  ToggleButtonGroup,
+  ToggleButton,
+  AlertDialog,
 } from "@flame/ui";
 import type { MCPServerSettings } from "./model";
 import { MCPServerEdit, type MCPServerFields } from "./draft";
@@ -168,29 +169,36 @@ export function ServerForm({
     >
       <FormRow>
         <FormField label={t("mcp.form.name.aria")}>
-          <TextField
+          <Input
             ref={isEdit ? undefined : firstField}
             type="text"
             required
             aria-label={t("mcp.form.name.aria")}
             {...LITERAL_INPUT}
-            pending={busy}
             value={draft.name}
             disabled={isEdit}
             onChange={(e) => updateDraft("name", e.target.value)}
+            readOnly={busy}
+            aria-disabled={busy || undefined}
           />
         </FormField>
         <FormGroup label={t("mcp.form.transport.aria")}>
-          <Segmented<MCPTransport>
-            value={draft.transport}
-            options={[
-              { value: "stdio", label: t("mcp.transport.stdio") },
-              { value: "streamableHttp", label: t("mcp.transport.http") },
-            ]}
-            onChange={(value) => updateDraft("transport", value)}
-            ariaLabel={t("mcp.form.transport.aria")}
+          <ToggleButtonGroup
             disabled={busy}
-          />
+            aria-label={t("mcp.form.transport.aria")}
+            disallowEmptySelection
+            value={[draft.transport]}
+            onValueChange={([value]) =>
+              value !== undefined && updateDraft("transport", value)
+            }
+          >
+            <ToggleButton value="stdio">
+              {t("mcp.transport.stdio")}
+            </ToggleButton>
+            <ToggleButton value="streamableHttp">
+              {t("mcp.transport.http")}
+            </ToggleButton>
+          </ToggleButtonGroup>
         </FormGroup>
       </FormRow>
 
@@ -205,34 +213,38 @@ export function ServerForm({
 
       <FormRow>
         <FormField label={t("mcp.form.timeout")}>
-          <TextField
+          <Input
             type="number"
             min={1}
             step={1}
             max={MAXIMUM_MCP_HANDSHAKE_SECONDS}
             inputMode="numeric"
-            invalid={timeoutInvalid}
             aria-describedby={timeoutInvalid ? timeoutErrorId : undefined}
             aria-label={t("mcp.form.timeout")}
-            pending={busy}
             value={draft.timeoutSec}
             onChange={(e) => updateDraft("timeoutSec", e.target.value)}
             placeholder={t("mcp.form.timeout.none")}
+            aria-invalid={timeoutInvalid || undefined}
+            readOnly={busy}
+            aria-disabled={busy || undefined}
           />
           <FieldIssue
             id={timeoutErrorId}
             shown={timeoutInvalid}
-            message={t("mcp.form.timeout.invalid", { maximum: MAXIMUM_MCP_HANDSHAKE_SECONDS })}
+            message={t("mcp.form.timeout.invalid", {
+              maximum: MAXIMUM_MCP_HANDSHAKE_SECONDS,
+            })}
           />
         </FormField>
 
         <FormField label={t("mcp.form.description.aria")}>
-          <TextField
+          <Input
             type="text"
             aria-label={t("mcp.form.description.aria")}
-            pending={busy}
             value={draft.description}
             onChange={(e) => updateDraft("description", e.target.value)}
+            readOnly={busy}
+            aria-disabled={busy || undefined}
           />
         </FormField>
       </FormRow>
@@ -242,11 +254,10 @@ export function ServerForm({
         auxiliaryAction={
           isEdit && (
             <Button
-              variant="tonal"
-              tone="negative"
-              size="sm"
               disabled={writeBlocked || saving}
               onClick={() => setDeleteTarget(edit.target)}
+              variant="danger-soft"
+              size="sm"
             >
               {t("mcp.delete")}
             </Button>
@@ -265,11 +276,11 @@ export function ServerForm({
         }
       >
         <Button
+          disabled={!valid || blocked || saving}
+          onClick={() => void onTest()}
           variant="outline"
           size="sm"
-          disabled={!valid || blocked || saving}
-          pending={probing}
-          onClick={() => void onTest()}
+          isPending={probing}
         >
           {probing ? t("mcp.testing") : t("mcp.test")}
         </Button>
@@ -277,46 +288,58 @@ export function ServerForm({
           {t("common.cancel")}
         </Button>
         <Button
+          disabled={!valid || writeBlocked}
+          onClick={() => void onSave()}
           variant="primary"
           size="sm"
-          disabled={!valid || writeBlocked}
-          pending={saving}
-          onClick={() => void onSave()}
+          isPending={saving}
         >
           {saveLabel(t, saving, isEdit)}
         </Button>
       </FormActions>
       {server && (
-        <ModalDialog
+        <AlertDialog
           open={deleteTarget !== undefined}
           onOpenChange={(open) => {
             if (!open) setDeleteTarget(undefined);
           }}
-          title={t("mcp.delete.title")}
-          closeLabel={t("common.close")}
-          footer={
-            <>
-              <Button
-                variant="ghost"
-                onClick={() => setDeleteTarget(undefined)}
-              >
-                {t("common.cancel")}
-              </Button>
-              <Button
-                tone="negative"
-                disabled={writeBlocked}
-                pending={saving}
-                onClick={() => {
-                  if (deleteTarget) void onDelete(deleteTarget);
-                }}
-              >
-                {t("mcp.delete")}
-              </Button>
-            </>
-          }
         >
-          {t("mcp.delete.body", { server: server.id.name })}
-        </ModalDialog>
+          <AlertDialog.Backdrop>
+            <AlertDialog.Container size="sm">
+              <AlertDialog.Dialog>
+                <AlertDialog.Header>
+                  <AlertDialog.Icon status="danger" />
+                  <AlertDialog.Heading>
+                    {t("mcp.delete.title")}
+                  </AlertDialog.Heading>
+                </AlertDialog.Header>
+                <AlertDialog.Body>
+                  <AlertDialog.Description>
+                    {t("mcp.delete.body", { server: server.id.name })}
+                  </AlertDialog.Description>
+                </AlertDialog.Body>
+                <AlertDialog.Footer>
+                  <Button
+                    variant="tertiary"
+                    onClick={() => setDeleteTarget(undefined)}
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                  <Button
+                    disabled={writeBlocked}
+                    onClick={() => {
+                      if (deleteTarget) void onDelete(deleteTarget);
+                    }}
+                    variant="danger"
+                    isPending={saving}
+                  >
+                    {t("mcp.delete")}
+                  </Button>
+                </AlertDialog.Footer>
+              </AlertDialog.Dialog>
+            </AlertDialog.Container>
+          </AlertDialog.Backdrop>
+        </AlertDialog>
       )}
     </RecordForm>
   );

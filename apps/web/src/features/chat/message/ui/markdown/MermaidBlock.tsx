@@ -11,10 +11,9 @@ import {
   useState,
 } from "react";
 import { useDebouncedValue } from "@tanstack/react-pacer";
-import { LightboxDialog } from "@flame/ui";
+import { LightboxDialog, Button, Tooltip, Icon } from "@flame/ui";
 import { CodeArtifact } from "@/ui/index";
 import { reveal } from "@/ui/index";
-import { IconButton } from "@flame/ui";
 import { measureMermaidRender } from "@/lib/metrics";
 import { useReadingTypography, type ReadingTypography } from "@/lib/appearance";
 import { useT } from "@/lib/i18n/index";
@@ -23,7 +22,10 @@ import { clsx } from "clsx";
 import { motion, radius, space, surface } from "@flame/ui/tokens.stylex";
 import { artifactFrame } from "@/ui/atoms/artifact-frame";
 import { MermaidViewer } from "@/features/chat/message/ui/markdown/MermaidViewer";
-import { renderMermaid, type RenderedMermaidSvg } from "@/features/chat/message/ui/markdown/mermaid";
+import {
+  renderMermaid,
+  type RenderedMermaidSvg,
+} from "@/features/chat/message/ui/markdown/mermaid";
 const mb = stylex.create({
   frame: {
     position: "relative",
@@ -65,7 +67,7 @@ const mb = stylex.create({
     height: space.s8,
     width: space.s8,
     borderRadius: radius.card,
-    backgroundColor: surface.surface3,
+    backgroundColor: surface.defaultHover,
     animation: motion.breathe,
   },
 });
@@ -186,25 +188,34 @@ export function MermaidBlock({ code }: Props) {
             title={t("markdown.diagram")}
             styles={mb.viewerShell}
             trigger={
-              <IconButton
-                icon={iconGlyph("maximize")}
-                size="xs"
-                quiet
-                aria-label={t("message.mermaid.enlarge")}
-                aria-haspopup="dialog"
-              />
+              <Tooltip>
+                <Button
+                  aria-label={t("message.mermaid.enlarge")}
+                  aria-haspopup="dialog"
+                  variant="ghost"
+                  isIconOnly
+                  size="sm"
+                >
+                  <Icon glyph={iconGlyph("maximize")} size="xs" />
+                </Button>
+                <Tooltip.Content>{t("message.mermaid.enlarge")}</Tooltip.Content>
+              </Tooltip>
             }
           >
             <MermaidViewer svg={svg} onClose={() => setZoomed(false)} />
           </LightboxDialog>
-          <IconButton
-            icon={iconGlyph("copy")}
-            size="xs"
-            quiet
-            onClick={() => void copy()}
-            aria-label={t("message.mermaid.copy")}
-            tone={undefined}
-          />
+          <Tooltip>
+            <Button
+              onClick={() => void copy()}
+              aria-label={t("message.mermaid.copy")}
+              variant="ghost"
+              isIconOnly
+              size="sm"
+            >
+              <Icon glyph={iconGlyph("copy")} size="xs" />
+            </Button>
+            <Tooltip.Content>{t("message.mermaid.copy")}</Tooltip.Content>
+          </Tooltip>
         </div>
         <span className="sr-only">{t("message.mermaid.source")}</span>
         <pre className={clsx("sr-only", stylex.props(mb.sourceText).className)}>{code}</pre>

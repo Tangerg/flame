@@ -12,7 +12,7 @@ const styles = stylex.create({
     fontFamily: font.sans,
     fontWeight: weight.medium,
     lineHeight: leading.tight,
-    color: color.fgFaint,
+    color: color.foregroundFaint,
   },
   label: { minWidth: 0 },
   trailing: {

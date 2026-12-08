@@ -12,13 +12,13 @@ const styles = stylex.create({
     placeItems: "center",
     padding: space.s8,
     backgroundColor: surface.canvas,
-    color: color.fg,
+    color: color.foreground,
   },
   card: { display: "flex", maxWidth: "520px", flexDirection: "column", gap: space.s3 },
   title: { margin: 0, fontWeight: weight.semibold },
-  body: { margin: 0, lineHeight: leading.prose, color: color.fgSoft },
+  body: { margin: 0, lineHeight: leading.prose, color: color.foregroundSoft },
   actions: { display: "flex", gap: space.s2 },
-  detail: { margin: 0, overflowWrap: "anywhere", color: color.fgMuted },
+  detail: { margin: 0, overflowWrap: "anywhere", color: color.muted },
 });
 
 export const FAILURE_SCOPE = { startup: "startup", rootRender: "root-render" } as const;

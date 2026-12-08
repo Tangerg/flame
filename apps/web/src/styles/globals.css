@@ -1,9 +1,5 @@
 @import "./presentation.generated.css";
 
-:root {
-  --spacing: 0.25rem;
-}
-
 @font-face {
   font-family: "JetBrains Mono";
   font-style: normal;
@@ -27,25 +23,6 @@
 }
 :root {
   --color-line-soft: transparent;
-  --color-negative-badge: color-mix(in srgb, var(--tone-negative) 18%, transparent);
-  --color-warning-badge: color-mix(in srgb, var(--tone-warning) 18%, transparent);
-  --color-success-badge: color-mix(in srgb, var(--tone-success) 18%, transparent);
-  --color-info-badge: color-mix(in srgb, var(--tone-info) 18%, transparent);
-  --color-accent-badge: color-mix(in srgb, var(--tone-accent) 18%, transparent);
-  --color-negative-badge-text: color-mix(
-    in oklab,
-    var(--color-negative) 70%,
-    var(--color-text) 30%
-  );
-  --color-warning-badge-text: color-mix(in oklab, var(--color-warning) 70%, var(--color-text) 30%);
-  --color-success-badge-text: color-mix(in oklab, var(--color-success) 70%, var(--color-text) 30%);
-  --color-info-badge-text: color-mix(in oklab, var(--color-info) 70%, var(--color-text) 30%);
-  --color-accent-badge-text: color-mix(
-    in oklab,
-    var(--color-accent-text) 70%,
-    var(--color-text) 30%
-  );
-  --color-negative-edge: color-mix(in srgb, var(--tone-negative) 38%, transparent);
   --animate-sweep: flame-sweep calc(1300ms * var(--motion-scale)) linear infinite;
   --animate-shimmer: flame-shimmer calc(4000ms * var(--motion-scale)) linear infinite;
   --animate-pulse-dot: flame-pulse calc(1600ms * var(--motion-scale)) ease-in-out infinite;
@@ -105,17 +82,15 @@
 
 :root {
   --wash-step: max(3%, var(--depth-step));
-  --color-sunken-hover: color-mix(
+  --surface-tertiary-hover: color-mix(
     in oklab,
-    var(--color-text) calc(var(--wash-step) * 1.25),
-    var(--color-sunken)
+    var(--foreground) calc(var(--wash-step) * 1.25),
+    var(--surface-tertiary)
   );
 
   --shadow-cast: rgb(0 0 0 / 0.2);
 
-  --color-scrim: #00000022;
-  --scrollbar-thumb: var(--color-control-edge);
-  --scrollbar-thumb-strong: var(--color-text);
+  --scrollbar-thumb-strong: var(--foreground);
 
   --fw-regular: 400;
   --fw-medium: 500;
@@ -129,6 +104,8 @@
   --tracking-ui: 0em;
   --tracking-display: normal;
 
+  /* Appearance scales HeroUI's 0.5rem base radius along with Flame's shapes. */
+  --radius: calc(0.5rem * var(--radius-scale));
   --corner-scale: 1;
   --shape-2xs: calc(var(--style-shape-2xs) * var(--radius-scale));
   --shape-xs: calc(var(--style-shape-xs) * var(--radius-scale));
@@ -140,7 +117,7 @@
   --shape-bubble: calc(var(--style-shape-bubble) * var(--radius-scale) * var(--corner-scale));
   --shape-pill: 9999px;
 
-  --button-join-seam: color-mix(in oklab, var(--color-cta-text) 20%, transparent);
+  --button-join-seam: color-mix(in oklab, var(--accent-foreground) 20%, transparent);
   --control-height-xl: 40px;
   --select-min-width: 220px;
   --composer-attachment-radius: max(
@@ -187,17 +164,17 @@
   --layer-floating: 50;
   --layer-modal: 100;
 
-  --shadow-live-glow: 0 0 6px var(--color-accent);
-  --shadow-swatch-selected: 0 0 0 1.5px var(--color-text);
+  --shadow-live-glow: 0 0 6px var(--accent);
+  --shadow-swatch-selected: 0 0 0 1.5px var(--foreground);
 
   --dock-tab-active-hover-surface: color-mix(
     in oklab,
-    var(--color-text) calc(var(--wash-step) * 1.25),
+    var(--foreground) calc(var(--wash-step) * 1.25),
     var(--dock-tab-active-surface)
   );
-  --app-user-message-surface: color-mix(in oklab, var(--tone-accent) 10%, transparent);
+  --app-user-message-surface: color-mix(in oklab, var(--accent) 10%, transparent);
   --seam-wash: color-mix(in oklab, var(--shadow-cast) 20%, transparent);
-  --boundary-emphasis: color-mix(in oklab, var(--color-text) 28%, var(--color-border-strong));
+  --boundary-emphasis: color-mix(in oklab, var(--foreground) 28%, var(--border-strong));
   --content-max: 768px;
   --reading-column-max: calc(var(--content-max) + 2 * var(--reading-gutter-wide));
   --wide-column-max: 56rem;
@@ -215,7 +192,7 @@ svg {
   outline: 1px solid rgba(0, 0, 0, 0.1);
   outline-offset: -1px;
 }
-html.theme-dark .msg-content img:not([class]) {
+[data-theme="dark"] .msg-content img:not([class]) {
   outline-color: rgba(255, 255, 255, 0.1);
 }
 body {
@@ -259,18 +236,16 @@ body {
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--color-accent) 30%, transparent);
-  color: var(--color-text);
+  background: color-mix(in oklab, var(--accent) 30%, transparent);
+  color: var(--foreground);
 }
 
-html.theme-dark {
+[data-theme="dark"] {
   --wash-step: max(3%, calc(var(--depth-step) / 2));
-  --app-user-message-surface: color-mix(in oklab, var(--tone-accent) 18%, transparent);
+  --app-user-message-surface: color-mix(in oklab, var(--accent) 18%, transparent);
 
   --shadow-cast: rgb(0 0 0 / 0.55);
   --color-media-edge: rgb(255 255 255 / 0.1);
-
-  --color-scrim: rgb(0 0 0 / 0.6);
 }
 
 * {
@@ -325,13 +300,6 @@ body,
   inset: 0;
   height: 100dvh;
   overflow: clip;
-}
-
-html {
-  color-scheme: light;
-}
-html.theme-dark {
-  color-scheme: dark;
 }
 
 .agent-shell {
@@ -430,7 +398,7 @@ body:has([data-slot="notification-toast"])
 }
 
 .agent-compact-drawer-backdrop {
-  background: var(--color-scrim);
+  background: var(--backdrop);
   opacity: calc(1 - var(--drawer-swipe-progress, 0));
   transition: opacity var(--dur-drawer) var(--ease-drawer);
 }
@@ -451,7 +419,7 @@ body:has([data-slot="notification-toast"])
   border-start-end-radius: var(--app-island-radius);
   border-end-end-radius: var(--app-island-radius);
   background: var(--app-drawer-surface);
-  box-shadow: var(--shadow-modal);
+  box-shadow: var(--overlay-shadow);
   overflow: clip;
   pointer-events: auto;
   touch-action: pan-y;
@@ -541,7 +509,7 @@ body:has([data-slot="notification-toast"])
 
 :root[data-layout="classic"] .agent-content-card {
   background: var(--app-content-surface);
-  --shell-boundary: var(--color-border-strong);
+  --shell-boundary: var(--border-strong);
   box-shadow: var(--app-card-edge) var(--shell-boundary);
   transition: box-shadow var(--dur-drawer) var(--ease-drawer);
 }
@@ -592,7 +560,7 @@ body:has([data-slot="notification-toast"])
   --grip-length: calc(var(--spacing) * 9);
   --grip-inset: calc((var(--island-inset) - var(--grip-thickness)) / 2);
   --grip-ink: var(--color-control-edge);
-  --grip-focus-ink: var(--color-focus-ring);
+  --grip-focus-ink: var(--focus);
   content: "";
   position: absolute;
   border-radius: calc(var(--grip-thickness) / 2);
@@ -740,7 +708,7 @@ body:has([data-slot="notification-toast"])
 }
 
 :root[data-layout="classic"] .agent-surface-divider {
-  box-shadow: var(--app-header-edge) var(--color-border);
+  box-shadow: var(--app-header-edge) var(--border);
 }
 
 .agent-surface-header[data-window-corner] {
@@ -792,11 +760,10 @@ body:has([data-slot="notification-toast"])
 }
 .agent-workspace-view {
   container: workspace-view / inline-size;
-  background: var(--color-bg);
+  background: var(--color-canvas);
 }
 
-:root[data-paper-texture]
-  :is(.agent-drawer-surface, .agent-workspace-view, .msg-scroll-viewport),
+:root[data-paper-texture] :is(.agent-drawer-surface, .agent-workspace-view, .msg-scroll-viewport),
 :root[data-paper-texture][data-layout="classic"]
   :is(.agent-content-card, .agent-context-dock, .agent-settings-layer),
 :root[data-paper-texture][data-layout="islands"] .agent-workspace-surface {
@@ -1008,7 +975,9 @@ body:has([data-slot="notification-toast"])
   :is(.agent-conversation-pane, .agent-context-dock):focus-visible
   > .agent-workspace-surface::after,
 .agent-dock-row
-  .agent-workspace-surface:not([data-file-split]):has([data-slot="workspace-view-body"]:focus-visible)::after,
+  .agent-workspace-surface:not([data-file-split]):has(
+    [data-slot="workspace-view-body"]:focus-visible
+  )::after,
 .agent-dock-row
   [data-file-split-column]:has(> [data-slot="workspace-view-body"]:focus-visible)::after {
   content: "";
@@ -1049,7 +1018,7 @@ body:has([data-slot="notification-toast"])
     position: absolute;
     inset-block: 0;
     inset-inline-start: calc(var(--spacing) * -1.5);
-    border-inline-start: 2px solid var(--color-focus-ring);
+    border-inline-start: 2px solid var(--focus);
     border-radius: var(--shape-pill);
     pointer-events: none;
 
@@ -1060,12 +1029,12 @@ body:has([data-slot="notification-toast"])
 }
 
 .agent-composer-surface {
-  background: var(--color-surface);
-  box-shadow: var(--shadow-surface-card);
+  background: var(--surface-secondary);
+  box-shadow: var(--surface-shadow);
 }
 
 :root[data-layout="classic"] .agent-composer-surface {
-  --composer-ring: color-mix(in oklab, var(--color-text) 14%, transparent);
+  --composer-ring: color-mix(in oklab, var(--foreground) 14%, transparent);
   background: var(--app-composer-surface);
   -webkit-backdrop-filter: var(--composer-backdrop);
   backdrop-filter: var(--composer-backdrop);
@@ -1081,7 +1050,7 @@ body:has([data-slot="notification-toast"])
 }
 
 :root[data-layout="classic"] .agent-composer-surface[data-dropping] {
-  --composer-ring: var(--color-focus-ring);
+  --composer-ring: var(--focus);
 }
 
 @media (forced-colors: active) {

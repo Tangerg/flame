@@ -33,14 +33,14 @@ export const floatingRowStyles = stylex.create({
   },
   destructive: {
     color: {
-      default: color.negative,
+      default: color.dangerSoftForeground,
       ":is([data-highlighted]):not(:disabled, [aria-disabled=true], [data-disabled])":
-        color.negative,
+        color.dangerSoftForeground,
     },
     backgroundColor: {
       default: null,
       ":is([data-highlighted]):not(:disabled, [aria-disabled=true], [data-disabled])":
-        surface.negativeWash,
+        surface.dangerSoft,
     },
   },
 });

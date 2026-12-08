@@ -41,33 +41,25 @@ export const foundationViews = {
 } as const satisfies Record<string, LabVariant>;
 
 export const foundationButtonVariants = [
-  "ghost",
-  "soft",
-  "outline",
   "primary",
-  "wash",
-  "tonal",
-  "media",
-  "mediaTray",
-  "raised",
-  "bare",
-  "link",
+  "secondary",
+  "tertiary",
+  "outline",
+  "ghost",
+  "danger",
+  "danger-soft",
 ] as const satisfies readonly NonNullable<ButtonProps["variant"]>[];
 
-export const foundationControlSizes = [
-  "xs",
-  "sm",
-  "md",
-  "lg",
-] as const satisfies readonly NonNullable<ButtonProps["size"]>[];
+export const foundationControlSizes = ["sm", "md", "lg"] as const satisfies readonly NonNullable<
+  ButtonProps["size"]
+>[];
 
 export const foundationTones = [
-  "neutral",
+  "default",
   "accent",
   "success",
   "warning",
-  "negative",
-  "info",
+  "danger",
 ] as const satisfies readonly Tone[];
 
 export function foundationPlacement(value: string): "top" | "right" | "bottom" | "left" {

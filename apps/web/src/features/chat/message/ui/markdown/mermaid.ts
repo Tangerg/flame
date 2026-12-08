@@ -6,14 +6,14 @@ declare const renderedMermaid: unique symbol;
 export type RenderedMermaidSvg = string & { readonly [renderedMermaid]: true };
 
 const THEME = new Map([
-  ["--pele-bg", surface.surface2],
-  ["--pele-fg", color.fg],
-  ["--pele-line", color.fgFaint],
+  ["--pele-bg", surface.default],
+  ["--pele-fg", color.foreground],
+  ["--pele-line", color.foregroundFaint],
   ["--pele-accent", color.accent],
-  ["--pele-muted", color.fgMuted],
-  ["--pele-surface", surface.surface2],
-  ["--pele-surface-alt", surface.surface3],
-  ["--pele-border", surface.field],
+  ["--pele-muted", color.muted],
+  ["--pele-surface", surface.default],
+  ["--pele-surface-alt", surface.defaultHover],
+  ["--pele-border", surface.border],
 ]);
 
 function svgRoot(svg: string): Element {

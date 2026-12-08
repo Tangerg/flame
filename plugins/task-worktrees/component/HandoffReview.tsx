@@ -18,6 +18,7 @@ import {
   Select,
   Toolbar,
   type DiffFileSummary,
+  ListBox,
 } from "@flame/ui";
 import type { HandoffFile } from "./handoffFiles";
 
@@ -118,20 +119,36 @@ export function HandoffReview({
           file?.patches.some((patch) => patch.hasLines && !patch.binary) ? (
             <>
               <Select
-                size="sm"
-                label={t("layout")}
                 value={layout}
                 onValueChange={(value) =>
                   setLayout(value === "split" ? "split" : "unified")
                 }
-                options={[
+                items={[
                   { value: "unified", label: t("unified") },
                   { value: "split", label: t("split") },
                 ]}
-              />
+              >
+                <Select.Trigger aria-label={t("layout")}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
               <CodeWrapButton
                 labels={{ wrap: t("wrap"), unwrap: t("unwrap") }}
-                size="sm"
               />
             </>
           ) : undefined
@@ -221,10 +238,10 @@ export function HandoffReview({
         <FormActions label={t("preview")}>
           {recovery ?? (
             <Button
-              variant="primary"
               disabled={applyDisabled}
-              pending={applying}
               onClick={onApply}
+              variant="primary"
+              isPending={applying}
             >
               {t("apply")}
             </Button>

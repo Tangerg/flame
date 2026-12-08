@@ -22,6 +22,7 @@ import {
   isImeKey,
   useContentVisible,
   useCopy,
+  Label,
 } from "@flame/ui";
 import {
   color,
@@ -77,7 +78,7 @@ const styles = {
     marginInline: `calc(${layout.compactGutter} - ${space.s3})`,
     paddingBlock: space.s1,
     fontSize: fontSize.uiSm,
-    color: color.fg,
+    color: color.foreground,
   },
   firstLine: { display: "flex", alignItems: "center", height: "1lh" },
   copy: {
@@ -100,7 +101,7 @@ const styles = {
   extension: { flexShrink: 0, maxInlineSize: "40%" },
   state: {
     maxInlineSize: "40%",
-    color: color.fgMuted,
+    color: color.muted,
     fontSize: fontSize.uiXs,
     textAlign: "end",
   },
@@ -238,7 +239,10 @@ function DirectoryFeedback({
     : hasNextPage && last?.coverage.budgetExhausted
       ? "more"
       : undefined;
-  if (!action && !(path !== undefined && last && !hasNextPage && !entries.length))
+  if (
+    !action &&
+    !(path !== undefined && last && !hasNextPage && !entries.length)
+  )
     return null;
   const label = t(action ?? "empty");
   const content = (
@@ -268,6 +272,7 @@ function DirectoryFeedback({
               ? directory.refetch()
               : directory.fetchNextPage());
           }}
+          variant="ghost"
         >
           {label}
         </Button>
@@ -314,15 +319,22 @@ function Item({
   const directory = useDirectory(entry.path, open);
   const change = changes.get(entry.path);
   const changedBelow = folder && !change && changedFolders.has(entry.path);
-  const status = change ? t(change.change) : changedBelow ? t("below") : undefined;
+  const status = change
+    ? t(change.change)
+    : changedBelow
+      ? t("below")
+      : undefined;
   const previous = change?.previousPath;
   const previousPath = previous && (
     <>
       {t("previousPath")}{" "}
-      <bdi dir="ltr" style={styles.tooltipPath}>{previous}</bdi>
+      <bdi dir="ltr" style={styles.tooltipPath}>
+        {previous}
+      </bdi>
     </>
   );
-  const descriptionIds = status && (previous ? `${changeId} ${previousId}` : changeId);
+  const descriptionIds =
+    status && (previous ? `${changeId} ${previousId}` : changeId);
   const current = !folder && entry.path === currentPath;
   const dot = folder ? -1 : entry.name.lastIndexOf(".");
   const hasExtension = dot > 0 && dot < entry.name.length - 1;
@@ -341,18 +353,15 @@ function Item({
       style={({ isHovered }) => ({
         borderRadius: radius.row,
         backgroundColor: current
-          ? (isHovered ? surface.selectedHover : surface.selected)
-          : (isHovered ? surface.hover : undefined),
+          ? isHovered
+            ? surface.selectedHover
+            : surface.selected
+          : isHovered
+            ? surface.hover
+            : undefined,
       })}
       render={(props) => (
         <Tooltip
-          align="start"
-          label={
-            <span aria-hidden="true" style={styles.tooltip}>
-              <bdi dir="ltr" style={styles.tooltipPath}>{entry.path}</bdi>
-              {previousPath ? <span>{previousPath}</span> : status && <span>{status}</span>}
-            </span>
-          }
           canOpen={(row) =>
             Boolean(previous) ||
             [...row.querySelectorAll<HTMLElement>("[data-file-text]")].some(
@@ -361,6 +370,18 @@ function Item({
           }
         >
           <div {...props} aria-current={current || undefined} />
+          <Tooltip.Content placement="top start">
+            <span aria-hidden="true" style={styles.tooltip}>
+              <bdi dir="ltr" style={styles.tooltipPath}>
+                {entry.path}
+              </bdi>
+              {previousPath ? (
+                <span>{previousPath}</span>
+              ) : (
+                status && <span>{status}</span>
+              )}
+            </span>
+          </Tooltip.Content>
         </Tooltip>
       )}
       onAction={
@@ -397,18 +418,29 @@ function Item({
             </span>
             <div style={styles.copy}>
               <bdi style={styles.identity}>
-                <span data-file-text="" style={styles.ellipsis}>{name}</span>
+                <span data-file-text="" style={styles.ellipsis}>
+                  {name}
+                </span>
                 {extension && (
-                  <span data-file-text="" style={{ ...styles.ellipsis, ...styles.extension }}>
+                  <span
+                    data-file-text=""
+                    style={{ ...styles.ellipsis, ...styles.extension }}
+                  >
                     {extension}
                   </span>
                 )}
               </bdi>
               {previousPath && (
-                <span id={previousId} className="sr-only">{previousPath}</span>
+                <span id={previousId} className="sr-only">
+                  {previousPath}
+                </span>
               )}
               {status && (
-                <span id={changeId} data-file-text="" style={{ ...styles.ellipsis, ...styles.state }}>
+                <span
+                  id={changeId}
+                  data-file-text=""
+                  style={{ ...styles.ellipsis, ...styles.state }}
+                >
                   {status}
                 </span>
               )}
@@ -613,7 +645,7 @@ function TreeViewport() {
     }
   };
   return (
-    <ContextMenu.Root>
+    <ContextMenu>
       {failure && (
         <div role="alert" style={styles.statuses}>
           {failure}
@@ -622,6 +654,7 @@ function TreeViewport() {
               handoffFocus(event.currentTarget, tree.current);
               setFailure(undefined);
             }}
+            variant="ghost"
           >
             {t("close")}
           </Button>
@@ -663,7 +696,11 @@ function TreeViewport() {
               directory.isError ||
               directory.last?.coverage.budgetExhausted ? null : (
                 <div role="status" style={treeRowInsets(layout.compactGutter)}>
-                  {t(directory.last && !directory.hasNextPage ? "empty" : "loading")}
+                  {t(
+                    directory.last && !directory.hasNextPage
+                      ? "empty"
+                      : "loading",
+                  )}
                 </div>
               )
             }
@@ -690,25 +727,28 @@ function TreeViewport() {
           <DirectoryFeedback directory={directory} focusTarget={tree} />
         </div>
       </ContextMenu.Trigger>
-      <ContextMenu.Content aria-label={menuPath}>
-        <ContextMenu.IconItem glyph={Copy} onSelect={() => void copy()}>
-          {t("copy")}
-        </ContextMenu.IconItem>
-        {files.reveal && (
-          <ContextMenu.IconItem
-            glyph={FolderOpen}
-            onSelect={() =>
-              void files
-                .reveal?.(menuPath)
-                .catch((error: unknown) =>
-                  setFailure(failureText(error, t("revealFailed"))),
-                )
-            }
-          >
-            {t("reveal")}
-          </ContextMenu.IconItem>
-        )}
-      </ContextMenu.Content>
-    </ContextMenu.Root>
+      <ContextMenu.Popover aria-label={menuPath}>
+        <ContextMenu.Menu>
+          <ContextMenu.Item onClick={() => void copy()}>
+            <Icon glyph={Copy} />
+            <Label>{t("copy")}</Label>
+          </ContextMenu.Item>
+          {files.reveal && (
+            <ContextMenu.Item
+              onClick={() =>
+                void files
+                  .reveal?.(menuPath)
+                  .catch((error: unknown) =>
+                    setFailure(failureText(error, t("revealFailed"))),
+                  )
+              }
+            >
+              <Icon glyph={FolderOpen} />
+              <Label>{t("reveal")}</Label>
+            </ContextMenu.Item>
+          )}
+        </ContextMenu.Menu>
+      </ContextMenu.Popover>
+    </ContextMenu>
   );
 }

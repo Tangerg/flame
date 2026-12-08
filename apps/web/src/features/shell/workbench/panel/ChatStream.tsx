@@ -112,7 +112,7 @@ const cst = stylex.create({
     maxWidth: "620px",
     textWrap: "balance",
     textAlign: "center",
-    color: color.fg,
+    color: color.foreground,
     fontWeight: weight.medium,
   },
 });
@@ -187,11 +187,24 @@ export function ChatStream() {
 
   useEffect(() => {
     const { runId, finishedAt, status, outcome } = root;
-    if (!visible || !atEnd || !runId || !finishedAt || status !== "finished" ||
-      outcome?.type !== "completed" || !rows.some(({ message }) => message.runId === runId)) return;
+    if (
+      !visible ||
+      !atEnd ||
+      !runId ||
+      !finishedAt ||
+      status !== "finished" ||
+      outcome?.type !== "completed" ||
+      !rows.some(({ message }) => message.runId === runId)
+    )
+      return;
     const markRead = () => {
       const pane = paneRef.current;
-      if (pane && !isConcealed(pane) && document.visibilityState === "visible" && document.hasFocus()) {
+      if (
+        pane &&
+        !isConcealed(pane) &&
+        document.visibilityState === "visible" &&
+        document.hasFocus()
+      ) {
         markRunOutcomeRead(sessionId, { runId, finishedAt });
       }
     };
@@ -206,9 +219,12 @@ export function ChatStream() {
 
   useEffect(() => {
     if (
-      !visible || !reveal || !setReveal ||
+      !visible ||
+      !reveal ||
+      !setReveal ||
       (reveal.kind !== "interrupt" && reveal.kind !== "runOutcome")
-    ) return;
+    )
+      return;
     if (reveal.kind === "interrupt" && !interruptMessageId) return;
     const isCurrentOutcome =
       reveal.kind === "runOutcome" && root.runId === reveal.runId && root.status === "finished";
@@ -250,14 +266,28 @@ export function ChatStream() {
       settle(banner != null && document.activeElement === banner);
       return;
     }
-    const shown = reveal.kind === "interrupt" && list && interruptMessageId
-      ? revealTranscriptInterrupt(list, interruptMessageId, reveal.itemId, attempt.signal)
-      : reveal.kind === "runOutcome" && list && outcomeMessageId
-        ? revealTranscriptRunOutcome(list, outcomeMessageId, reveal.runId, attempt.signal)
-        : Promise.resolve(false);
+    const shown =
+      reveal.kind === "interrupt" && list && interruptMessageId
+        ? revealTranscriptInterrupt(list, interruptMessageId, reveal.itemId, attempt.signal)
+        : reveal.kind === "runOutcome" && list && outcomeMessageId
+          ? revealTranscriptRunOutcome(list, outcomeMessageId, reveal.runId, attempt.signal)
+          : Promise.resolve(false);
     void shown.then(settle, () => settle(false));
     return () => attempt.abort();
-  }, [visible, reveal, setReveal, list, composerQuestionId, interruptMessageId, outcomeMessageId, messages, t, root, sessionId, markRunOutcomeRead]);
+  }, [
+    visible,
+    reveal,
+    setReveal,
+    list,
+    composerQuestionId,
+    interruptMessageId,
+    outcomeMessageId,
+    messages,
+    t,
+    root,
+    sessionId,
+    markRunOutcomeRead,
+  ]);
 
   useLayoutEffect(() => {
     if (!visible) return;
@@ -356,9 +386,7 @@ export function ChatStream() {
                   draggable={false}
                   {...stylex.props(cst.companion)}
                 />
-                <h2 {...stylex.props(cst.heading, typeStep.displayMd)}>
-                  {t("welcome.title")}
-                </h2>
+                <h2 {...stylex.props(cst.heading, typeStep.displayMd)}>{t("welcome.title")}</h2>
               </div>
             </div>
           )}

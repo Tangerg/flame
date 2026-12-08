@@ -8,7 +8,15 @@ import { wasGenerationRetired } from "@/lib/asyncOwnership";
 import { useCallback, useRef, useState } from "react";
 import { ConfirmDialog, Icon } from "@/ui/index";
 import { Slot } from "@/extensions/host/Slot";
-import { ActionMenu, Button, Disclosure, ModalDialog, ScrollRegion, vocab } from "@flame/ui";
+import {
+  Button,
+  Dropdown,
+  Disclosure,
+  ScrollRegion,
+  vocab,
+  Modal,
+  ButtonPrimitive,
+} from "@flame/ui";
 import { AgentComposerTray } from "@/ui/agent/index";
 import { leading, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
@@ -137,7 +145,7 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
   );
   const readerRef = useRef<HTMLDivElement>(null);
   const [readerOpen, setReaderOpen] = useState(false);
-  const confirmOpener = useRef<HTMLButtonElement>(null);
+  const actionsTrigger = useRef<HTMLButtonElement>(null);
   const [confirmingIncarnation, setConfirmingIncarnation] = useState<string>();
   const [openEditor, setOpenEditor] = useState<(() => void) | null>(null);
   const registerEditor = useCallback((open: () => void) => {
@@ -188,16 +196,13 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
             size="sm"
             className={stylex.props(vocab.hold, vocab.faint).className}
           />
-          <Button
+          <ButtonPrimitive
             type="button"
             data-goal="summary"
-            variant="bare"
-            size="xs"
             disabled={busy}
-            flex="fill"
             aria-haspopup="dialog"
-            styles={gs.summary}
             onClick={() => setReaderOpen(true)}
+            {...stylex.props(gs.summary)}
           >
             <span
               data-slot="goal-objective"
@@ -212,7 +217,7 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
                 {t(GOAL_STATUS_I18N[goal.status].label)}
               </span>
             )}
-          </Button>
+          </ButtonPrimitive>
         </div>
         {writable && (
           <div data-slot="goal-actions" {...stylex.props(gs.actions)}>
@@ -220,42 +225,48 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
             {canChangeStatus && (
               <Button
                 type="button"
+                disabled={clearAction.busy || !runtimeAvailable}
+                onClick={changeStatus}
                 variant="ghost"
                 size="sm"
-                disabled={clearAction.busy || !runtimeAvailable}
-                pending={statusAction.busy}
-                onClick={changeStatus}
+                isPending={statusAction.busy}
               >
                 {t(active ? "goal.action.pause" : "goal.action.resume")}
               </Button>
             )}
-            <ActionMenu
-              label={t("goal.action.more")}
-              disabled={!runtimeAvailable}
-              items={[
-                ...(canEdit
-                  ? [
-                      {
-                        label: t("goal.action.edit"),
-                        disabled: busy || !openEditor,
-                        onSelect: (opener: HTMLButtonElement) => {
-                          opener.focus();
-                          openEditor?.();
-                        },
-                      },
-                    ]
-                  : []),
-                {
-                  label: t("goal.action.clear"),
-                  disabled: busy,
-                  tone: "negative",
-                  onSelect: (opener) => {
-                    confirmOpener.current = opener;
-                    setConfirmingIncarnation(goal.incarnationId);
-                  },
-                },
-              ]}
-            />
+            <Dropdown>
+              <Button
+                ref={actionsTrigger}
+                aria-label={t("goal.action.more")}
+                disabled={!runtimeAvailable}
+                variant="ghost"
+                isIconOnly
+              >
+                <Icon name="more" />
+              </Button>
+              <Dropdown.Popover placement="bottom end" aria-label={t("goal.action.more")}>
+                <Dropdown.Menu>
+                  {canEdit && (
+                    <Dropdown.Item
+                      disabled={busy || !openEditor}
+                      onClick={() => {
+                        actionsTrigger.current?.focus();
+                        openEditor?.();
+                      }}
+                    >
+                      {t("goal.action.edit")}
+                    </Dropdown.Item>
+                  )}
+                  <Dropdown.Item
+                    variant="danger"
+                    disabled={busy}
+                    onClick={() => setConfirmingIncarnation(goal.incarnationId)}
+                  >
+                    {t("goal.action.clear")}
+                  </Dropdown.Item>
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
           </div>
         )}
       </div>
@@ -283,21 +294,25 @@ function GoalRow({ goal, writable }: { goal: GoalReadModel; writable: boolean })
         confirmLabel={t("goal.action.clear")}
         cancelLabel={t("common.cancel")}
         destructive
-        finalFocus={confirmOpener}
+        finalFocus={actionsTrigger}
         onDismiss={() => setConfirmingIncarnation(undefined)}
         onConfirm={clear}
       />
-      <ModalDialog
-        open={readerOpen}
-        onOpenChange={setReaderOpen}
-        title={t("goal.edit.label")}
-        closeLabel={t("common.close")}
-        initialFocus={readerRef}
-        bodyRef={readerRef}
-        bodyStyles={gs.objectiveReader}
-      >
-        {goal.objective}
-      </ModalDialog>
+      <Modal open={readerOpen} onOpenChange={setReaderOpen}>
+        <Modal.Backdrop>
+          <Modal.Container initialFocus={readerRef}>
+            <Modal.Dialog>
+              <Modal.CloseTrigger aria-label={t("common.close")} />
+              <Modal.Header>
+                <Modal.Heading>{t("goal.edit.label")}</Modal.Heading>
+              </Modal.Header>
+              <Modal.Body ref={readerRef} {...stylex.props(gs.objectiveReader)}>
+                {goal.objective}
+              </Modal.Body>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      </Modal>
     </>
   );
 }
@@ -308,14 +323,24 @@ function GoalStopReason({ goal }: { goal: GoalReadModel }) {
   return (
     <div data-slot="goal-stop-reason" {...stylex.props(gs.reason, vocab.muted)}>
       {goal.reason.explanation ? (
-        <Disclosure title={t(goalReasonLabel(goal.reason))} keepMounted>
-          <ScrollRegion
-            label={t(goalReasonLabel(goal.reason))}
-            styles={gs.reasonDetail}
-            data-focus-inset=""
-          >
-            {goal.reason.explanation}
-          </ScrollRegion>
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t(goalReasonLabel(goal.reason))}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content keepMounted>
+            <Disclosure.Body>
+              <ScrollRegion
+                label={t(goalReasonLabel(goal.reason))}
+                styles={gs.reasonDetail}
+                data-focus-inset=""
+              >
+                {goal.reason.explanation}
+              </ScrollRegion>
+            </Disclosure.Body>
+          </Disclosure.Content>
         </Disclosure>
       ) : (
         <span>{t(goalReasonLabel(goal.reason))}</span>

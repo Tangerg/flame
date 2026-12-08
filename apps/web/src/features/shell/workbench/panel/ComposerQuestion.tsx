@@ -2,7 +2,10 @@ import * as stylex from "@stylexjs/stylex";
 import { useCallback, useId, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Button, handoffFocus, isImeKey } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
-import { QuestionCard, type PendingQuestionRequest } from "@/features/chat/public/message/rendering";
+import {
+  QuestionCard,
+  type PendingQuestionRequest,
+} from "@/features/chat/public/message/rendering";
 import { useT } from "@/lib/i18n/index";
 
 const styles = stylex.create({
@@ -66,7 +69,12 @@ export function ComposerQuestion({
       data-open={open ? "" : undefined}
       {...stylex.props(styles.request, open && styles.expanded)}
       onKeyDown={(event) => {
-        if (!open || event.key !== "Escape" || event.defaultPrevented || isImeKey(event.nativeEvent))
+        if (
+          !open ||
+          event.key !== "Escape" ||
+          event.defaultPrevented ||
+          isImeKey(event.nativeEvent)
+        )
           return;
         event.preventDefault();
         event.stopPropagation();
@@ -76,11 +84,11 @@ export function ComposerQuestion({
       <div {...stylex.props(styles.bar)}>
         <Button
           ref={toggle}
-          variant={open ? "ghost" : "soft"}
-          size="sm"
           aria-controls={cardId}
           aria-expanded={open}
           onClick={open ? close : openQuestion}
+          variant={open ? "ghost" : "tertiary"}
+          size="sm"
         >
           {t(open ? "question.action.close" : "question.action.open")}
         </Button>

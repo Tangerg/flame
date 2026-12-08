@@ -6,11 +6,13 @@ import {
   Button,
   FormField,
   Icon,
-  IconButton,
   SearchField,
-  Segmented,
   Select,
   Switch,
+  Tooltip,
+  ListBox,
+  ToggleButtonGroup,
+  ToggleButton,
 } from "@flame/ui";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Copy, Refresh, Trash } from "@flame/icons/react";
 import { catalog } from "./catalog";
@@ -165,28 +167,47 @@ export function ComponentLab({
           <span {...stylex.props(styles.brandSubtitle)}>{t("title")}</span>
         </a>
         <div {...stylex.props(styles.headerActions)}>
-          <Segmented
-            ariaLabel={t("theme")}
-            value={selection.theme}
-            onChange={(theme) => setSelection((previous) => ({ ...previous, theme }))}
-            options={[
-              { value: "light", label: t("light") },
-              { value: "dark", label: t("dark") },
-            ]}
-          />
+          <ToggleButtonGroup
+            aria-label={t("theme")}
+            disallowEmptySelection
+            value={[selection.theme]}
+            onValueChange={([theme]) =>
+              theme !== undefined && setSelection((previous) => ({ ...previous, theme }))
+            }
+          >
+            <ToggleButton value="light">{t("light")}</ToggleButton>
+            <ToggleButton value="dark">{t("dark")}</ToggleButton>
+          </ToggleButtonGroup>
           <Select
-            label={t("language")}
-            size="sm"
             value={selection.locale}
             onValueChange={(locale) => {
               if (locale === "zh-CN" || locale === "en")
                 setSelection((previous) => ({ ...previous, locale }));
             }}
-            options={[
+            items={[
               { value: "zh-CN", label: t("chinese") },
               { value: "en", label: t("english") },
             ]}
-          />
+          >
+            <Select.Trigger aria-label={t("language")}>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {(option) => (
+                  <ListBox.Item
+                    id={option.value}
+                    textValue={option.label}
+                    disabled={option.disabled}
+                  >
+                    {option.label}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                )}
+              </ListBox>
+            </Select.Popover>
+          </Select>
           <Button
             variant="ghost"
             size="sm"
@@ -204,43 +225,66 @@ export function ComponentLab({
           {(["foundation", "business"] as const).map((candidate) => (
             <Button
               key={candidate}
-              styles={styles.panelButton}
-              variant={panel === candidate ? "soft" : "ghost"}
-              active={panel === candidate}
               aria-pressed={panel === candidate}
               onClick={() => choosePanel(candidate)}
+              variant={panel === candidate ? "tertiary" : "ghost"}
+              {...stylex.props(styles.panelButton)}
             >
               {t(candidate)}
             </Button>
           ))}
         </div>
         <SearchField
-          aria-label={t("search")}
-          placeholder={t("searchPlaceholder")}
-          size="sm"
           value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setPage(0);
-          }}
           onClear={() => {
             setQuery("");
             setPage(0);
           }}
-          clearLabel={t("clearSearch")}
-        />
+        >
+          <SearchField.Group>
+            <SearchField.SearchIcon />
+            <SearchField.Input
+              aria-label={t("search")}
+              placeholder={t("searchPlaceholder")}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPage(0);
+              }}
+            />
+            <SearchField.ClearButton aria-label={t("clearSearch")} />
+          </SearchField.Group>
+        </SearchField>
         <div {...stylex.props(styles.compactCatalog)}>
           <Select
-            label={t("catalog")}
+            placeholder={t("catalog")}
             value={filtered.some((entry) => entry.id === story.id) ? story.id : null}
-            options={filtered.map((entry) => ({
-              value: entry.id,
-              label: localize(entry.title, selection.locale),
-            }))}
             onValueChange={(id) => {
               if (id) choose(catalog.story(id));
             }}
-          />
+            items={filtered.map((entry) => ({
+              value: entry.id,
+              label: localize(entry.title, selection.locale),
+            }))}
+          >
+            <Select.Trigger aria-label={t("catalog")}>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                {(option) => (
+                  <ListBox.Item
+                    id={option.value}
+                    textValue={option.label}
+                    disabled={option.disabled}
+                  >
+                    {option.label}
+                    <ListBox.ItemIndicator />
+                  </ListBox.Item>
+                )}
+              </ListBox>
+            </Select.Popover>
+          </Select>
         </div>
         <nav {...stylex.props(styles.storyList)} aria-label={t("catalog")}>
           {filtered.map((entry, index) => {
@@ -255,11 +299,13 @@ export function ComponentLab({
                   </h3>
                 )}
                 <Button
-                  variant="ghost"
-                  active={story.id === entry.id}
                   aria-current={story.id === entry.id ? "true" : undefined}
-                  styles={[styles.storyLink, story.id === entry.id && styles.storySelected]}
                   onClick={() => choose(entry)}
+                  variant="ghost"
+                  {...stylex.props([
+                    styles.storyLink,
+                    story.id === entry.id && styles.storySelected,
+                  ])}
                 >
                   <span {...stylex.props(styles.storyTitle)}>
                     {localize(entry.title, selection.locale)}
@@ -284,18 +330,19 @@ export function ComponentLab({
           <h1 id="lab-view-title" ref={heading} {...stylex.props(styles.heading)}>
             {selection.mode === "gallery" ? t(panel) : localize(story.title, selection.locale)}
           </h1>
-          <Segmented
-            ariaLabel={t("viewMode")}
-            value={selection.mode}
-            onChange={(mode) => {
+          <ToggleButtonGroup
+            aria-label={t("viewMode")}
+            disallowEmptySelection
+            value={[selection.mode]}
+            onValueChange={([mode]) => {
+              if (mode === undefined) return;
               if (mode === "inspect") rememberGallery();
               setSelection((previous) => ({ ...previous, mode }));
             }}
-            options={[
-              { value: "gallery", label: t("gallery") },
-              { value: "inspect", label: t("inspect") },
-            ]}
-          />
+          >
+            <ToggleButton value="gallery">{t("gallery")}</ToggleButton>
+            <ToggleButton value="inspect">{t("inspect")}</ToggleButton>
+          </ToggleButtonGroup>
         </div>
         {selection.mode === "gallery" ? (
           <div ref={galleryScroll} {...stylex.props(styles.galleryScroll)}>
@@ -315,11 +362,18 @@ export function ComponentLab({
                           {localize(entry.title, selection.locale)}
                         </h2>
                       </div>
-                      <IconButton
-                        icon={ArrowUpRight}
-                        aria-label={`${t("select")} · ${localize(entry.title, selection.locale)}`}
-                        onClick={(event) => choose(entry, event.currentTarget)}
-                      />
+                      <Tooltip>
+                        <Button
+                          aria-label={`${t("select")} · ${localize(entry.title, selection.locale)}`}
+                          onClick={(event) => choose(entry, event.currentTarget)}
+                          variant="ghost"
+                          isIconOnly
+                          size="md"
+                        >
+                          <Icon glyph={ArrowUpRight} size="md" />
+                        </Button>
+                        <Tooltip.Content>{`${t("select")} · ${localize(entry.title, selection.locale)}`}</Tooltip.Content>
+                      </Tooltip>
                     </div>
                     <GalleryPreview
                       story={entry}
@@ -340,21 +394,35 @@ export function ComponentLab({
             )}
             {filtered.length > GALLERY_PAGE_SIZE && (
               <nav {...stylex.props(styles.pagination)} aria-label={t("pagination")}>
-                <IconButton
-                  icon={ChevronLeft}
-                  aria-label={t("previous")}
-                  disabled={currentPage === 0}
-                  onClick={(event) => turnPage(currentPage - 1, event.currentTarget)}
-                />
+                <Tooltip>
+                  <Button
+                    aria-label={t("previous")}
+                    disabled={currentPage === 0}
+                    onClick={(event) => turnPage(currentPage - 1, event.currentTarget)}
+                    variant="ghost"
+                    isIconOnly
+                    size="md"
+                  >
+                    <Icon glyph={ChevronLeft} size="md" />
+                  </Button>
+                  <Tooltip.Content>{t("previous")}</Tooltip.Content>
+                </Tooltip>
                 <span>
                   {currentPage + 1} / {Math.ceil(filtered.length / GALLERY_PAGE_SIZE)}
                 </span>
-                <IconButton
-                  icon={ChevronRight}
-                  aria-label={t("next")}
-                  disabled={(currentPage + 1) * GALLERY_PAGE_SIZE >= filtered.length}
-                  onClick={(event) => turnPage(currentPage + 1, event.currentTarget)}
-                />
+                <Tooltip>
+                  <Button
+                    aria-label={t("next")}
+                    disabled={(currentPage + 1) * GALLERY_PAGE_SIZE >= filtered.length}
+                    onClick={(event) => turnPage(currentPage + 1, event.currentTarget)}
+                    variant="ghost"
+                    isIconOnly
+                    size="md"
+                  >
+                    <Icon glyph={ChevronRight} size="md" />
+                  </Button>
+                  <Tooltip.Content>{t("next")}</Tooltip.Content>
+                </Tooltip>
               </nav>
             )}
           </div>
@@ -421,75 +489,162 @@ export function ComponentLab({
           <section {...stylex.props(styles.inspectorSection)}>
             <div {...stylex.props(styles.sectionHeading)}>
               <h2 {...stylex.props(styles.inspectorHeading, styles.sectionTitle)}>{t("input")}</h2>
-              <IconButton
-                icon={Refresh}
-                aria-label={t("resetPreview")}
-                onClick={() => setGeneration((value) => value + 1)}
-              />
+              <Tooltip>
+                <Button
+                  aria-label={t("resetPreview")}
+                  onClick={() => setGeneration((value) => value + 1)}
+                  variant="ghost"
+                  isIconOnly
+                  size="md"
+                >
+                  <Icon glyph={Refresh} size="md" />
+                </Button>
+                <Tooltip.Content>{t("resetPreview")}</Tooltip.Content>
+              </Tooltip>
             </div>
             <FormField label={t("variants")}>
               <Select
-                label={t("variants")}
                 value={selection.variantId}
-                options={story.variants.map((variant) => ({
+                onValueChange={(variantId) => {
+                  if (
+                    variantId !== null &&
+                    story.variants.some((variant) => variant.id === variantId)
+                  )
+                    setSelection((previous) => ({ ...previous, variantId, mode: "inspect" }));
+                }}
+                items={story.variants.map((variant) => ({
                   value: variant.id,
                   label: localize(variant.title, selection.locale),
                 }))}
-                onValueChange={(variantId) => {
-                  if (story.variants.some((variant) => variant.id === variantId))
-                    setSelection((previous) => ({ ...previous, variantId, mode: "inspect" }));
-                }}
-              />
+              >
+                <Select.Trigger aria-label={t("variants")}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
             </FormField>
             <FormField label={t("viewport")}>
               <Select
-                label={t("viewport")}
                 value={selection.viewport}
-                options={VIEWPORTS.map(({ id }) => ({ value: id, label: t(id) }))}
                 onValueChange={(value) => {
                   const viewport = VIEWPORTS.find(({ id }) => id === value)?.id;
                   if (viewport)
                     setSelection((previous) => ({ ...previous, viewport, mode: "inspect" }));
                 }}
-              />
+                items={VIEWPORTS.map(({ id }) => ({ value: id, label: t(id) }))}
+              >
+                <Select.Trigger aria-label={t("viewport")}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
             </FormField>
             <FormField label={t("fontSize")}>
               <Select
-                label={t("fontSize")}
                 value={String(selection.fontSize)}
-                options={LAB_FONT_SIZES.map((size) => ({
-                  value: String(size),
-                  label: `${size} px`,
-                }))}
                 onValueChange={(value) => {
                   if (value && LAB_FONT_SIZES.includes(Number(value)))
                     setSelection((previous) => ({ ...previous, fontSize: Number(value) }));
                 }}
-              />
+                items={LAB_FONT_SIZES.map((size) => ({
+                  value: String(size),
+                  label: `${size} px`,
+                }))}
+              >
+                <Select.Trigger aria-label={t("fontSize")}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
             </FormField>
             <FormField label={t("motion")}>
               <Select
-                label={t("motion")}
                 value={selection.motion}
-                options={[
-                  { value: "off", label: t("motionOff") },
-                  { value: "full", label: t("motionFull") },
-                ]}
                 onValueChange={(motion) => {
                   if (motion === "off" || motion === "full")
                     setSelection((previous) => ({ ...previous, motion }));
                 }}
-              />
+                items={[
+                  { value: "off", label: t("motionOff") },
+                  { value: "full", label: t("motionFull") },
+                ]}
+              >
+                <Select.Trigger aria-label={t("motion")}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
             </FormField>
             <label {...stylex.props(styles.toggleRow)}>
               <span>{t("compare")}</span>
               <Switch
-                ariaLabel={t("compare")}
                 checked={selection.compare}
                 onCheckedChange={(compare) =>
                   setSelection((previous) => ({ ...previous, compare, mode: "inspect" }))
                 }
-              />
+              >
+                <Switch.Content aria-label={t("compare")}>
+                  <Switch.Control>
+                    <Switch.Thumb />
+                  </Switch.Control>
+                </Switch.Content>
+              </Switch>
             </label>
             <a
               {...stylex.props(styles.textLink)}
@@ -519,13 +674,20 @@ export function ComponentLab({
                 {t("observations")}
                 <span {...stylex.props(styles.count)}>{entries.length}</span>
               </h2>
-              <IconButton
-                icon={Trash}
-                aria-label={t("clearEvents")}
-                disabled={!entries.length}
-                focusableWhenDisabled
-                onClick={() => log.clear()}
-              />
+              <Tooltip>
+                <Button
+                  aria-label={t("clearEvents")}
+                  disabled={!entries.length}
+                  focusableWhenDisabled
+                  onClick={() => log.clear()}
+                  variant="ghost"
+                  isIconOnly
+                  size="md"
+                >
+                  <Icon glyph={Trash} size="md" />
+                </Button>
+                <Tooltip.Content>{t("clearEvents")}</Tooltip.Content>
+              </Tooltip>
             </div>
             {!entries.length && <p {...stylex.props(styles.noEvents)}>{t("noEvents")}</p>}
             <ol {...stylex.props(styles.events)} aria-label={t("observations")}>

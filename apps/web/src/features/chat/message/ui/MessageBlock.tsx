@@ -44,7 +44,7 @@ import {
   useVisibleActionMaterialization,
 } from "@/features/chat/message/ui/messageVisibleMaterial";
 import { ConfirmDialog, reveal, useContentVisible } from "@/ui/index";
-import { Badge, quoteSourceProps } from "@flame/ui";
+import { quoteSourceProps, Chip } from "@flame/ui";
 import { corner, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles } from "@/features/chat/message/ui/messageStyles";
 import { RootRunOutcome } from "@/features/chat/message/ui/RootRunOutcome";
@@ -211,7 +211,7 @@ function UserInputStatus({
   return (
     <>
       <SteerInputStatus feedback={feedback} messageId={message.id} />
-      {!message.steer && message.runId === null && <Badge>{t("agent.inputNotApplied")}</Badge>}
+      {!message.steer && message.runId === null && <Chip>{t("agent.inputNotApplied")}</Chip>}
     </>
   );
 }

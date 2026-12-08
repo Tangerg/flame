@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, type Ref } from "react";
 import { Icon } from "@/ui/index";
-import { Button, Disclosure, RecordBody, vocab } from "@flame/ui";
+import { Button, Disclosure, RecordBody, vocab, ButtonPrimitive, Link } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import {
   describeSessionProblem,
@@ -20,14 +20,14 @@ const ro = stylex.create({
     alignItems: "flex-start",
     // TranscriptMark's gap, so stacked quiet lines share one text edge.
     gap: space.s1_5,
-    color: color.fgFaint,
+    color: color.foregroundFaint,
   },
   text: {
     minWidth: 0,
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
   },
-  failure: { color: color.fgMuted },
+  failure: { color: color.muted },
   recovery: { display: "block", marginTop: space.s1 },
 });
 
@@ -64,7 +64,11 @@ export function RootRunOutcome({
       {failure && (
         <div {...stylex.props(ro.line, ro.failure, typeStep.uiSm)}>
           <span
-            {...stylex.props(vocab.hold, vocab.firstLine, unconfirmed ? vocab.warning : vocab.negative)}
+            {...stylex.props(
+              vocab.hold,
+              vocab.firstLine,
+              unconfirmed ? vocab.warning : vocab.danger,
+            )}
           >
             <Icon name="alert" size="xs" />
           </span>
@@ -77,19 +81,28 @@ export function RootRunOutcome({
             </span>
             {onRestore && (
               <span {...stylex.props(ro.recovery)}>
-                <Button
-                  variant="link"
-                  size="sm"
+                <Link
                   aria-describedby={reasonId}
                   onClick={(event) => onRestore(event.currentTarget)}
+                  render={<ButtonPrimitive />}
                 >
                   {t("agent.runOutcome.restoreMessage")}
-                </Button>
+                </Link>
               </span>
             )}
             {failure.detail && (
-              <Disclosure title={t("agent.runOutcome.details")}>
-                <RecordBody>{failure.detail}</RecordBody>
+              <Disclosure>
+                <Disclosure.Heading>
+                  <Disclosure.Trigger>
+                    {t("agent.runOutcome.details")}
+                    <Disclosure.Indicator />
+                  </Disclosure.Trigger>
+                </Disclosure.Heading>
+                <Disclosure.Content>
+                  <Disclosure.Body>
+                    <RecordBody>{failure.detail}</RecordBody>
+                  </Disclosure.Body>
+                </Disclosure.Content>
               </Disclosure>
             )}
           </div>

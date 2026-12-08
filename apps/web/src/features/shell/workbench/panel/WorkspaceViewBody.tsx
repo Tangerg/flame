@@ -60,7 +60,7 @@ const styles = stylex.create({
     margin: 0,
     paddingInline: layout.compactGutter,
     paddingBlock: layout.compactGutter,
-    color: color.fgMuted,
+    color: color.muted,
   },
   recovery: { paddingInline: layout.compactGutter },
   actions: { display: "flex", flexWrap: "wrap", gap: layout.contentGap },
@@ -95,49 +95,57 @@ function WorkspaceViewRecovery({
       <EmptyState
         align="start"
         title={t(message)}
-        sub={(error || failure) && (
-          <>
-            {error && <span role="alert">{error}</span>}
-            {failure && <FailureDetails diagnostics={failure.reason} />}
-          </>
-        )}
-        action={(issue || onClose) && (
-          <div {...stylex.props(styles.actions)}>
-            {action ? (
-              <Button
-                size="sm"
-                variant="soft"
-                pending={enable !== undefined && pending}
-                onClick={(event) => {
-                  handoffFocus(event.currentTarget, panel.current);
-                  action();
-                }}
-              >
-                {t(enable ? "workspace.view.enablePlugin" : "common.retry")}
-              </Button>
-            ) : issue ? (
-              <Button
-                size="sm"
-                variant="soft"
-                onClick={(event) =>
-                  openWorkspaceSettingsPane(
-                    workspace,
-                    PLUGINS_PANE,
-                    event.currentTarget,
-                    issue.settingsTarget,
-                  )
-                }
-              >
-                {t(issue.settingsTarget ? "workspace.view.showPlugin" : "workspace.view.managePlugins")}
-              </Button>
-            ) : null}
-            {onClose && (
-              <Button size="sm" variant="ghost" onClick={(event) => onClose(event.currentTarget)}>
-                {t("workspace.view.closePanel")}
-              </Button>
-            )}
-          </div>
-        )}
+        sub={
+          (error || failure) && (
+            <>
+              {error && <span role="alert">{error}</span>}
+              {failure && <FailureDetails diagnostics={failure.reason} />}
+            </>
+          )
+        }
+        action={
+          (issue || onClose) && (
+            <div {...stylex.props(styles.actions)}>
+              {action ? (
+                <Button
+                  onClick={(event) => {
+                    handoffFocus(event.currentTarget, panel.current);
+                    action();
+                  }}
+                  variant="tertiary"
+                  size="sm"
+                  isPending={enable !== undefined && pending}
+                >
+                  {t(enable ? "workspace.view.enablePlugin" : "common.retry")}
+                </Button>
+              ) : issue ? (
+                <Button
+                  onClick={(event) =>
+                    openWorkspaceSettingsPane(
+                      workspace,
+                      PLUGINS_PANE,
+                      event.currentTarget,
+                      issue.settingsTarget,
+                    )
+                  }
+                  variant="tertiary"
+                  size="sm"
+                >
+                  {t(
+                    issue.settingsTarget
+                      ? "workspace.view.showPlugin"
+                      : "workspace.view.managePlugins",
+                  )}
+                </Button>
+              ) : null}
+              {onClose && (
+                <Button size="sm" variant="ghost" onClick={(event) => onClose(event.currentTarget)}>
+                  {t("workspace.view.closePanel")}
+                </Button>
+              )}
+            </div>
+          )
+        }
       />
     </div>
   );

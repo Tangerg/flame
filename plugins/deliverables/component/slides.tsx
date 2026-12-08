@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { type Translate } from "@flame/component-sdk";
-import { Badge, Button, PanelSection, RecordGroup } from "@flame/ui";
+import { Button, PanelSection, RecordGroup, Chip } from "@flame/ui";
 import { type Frame } from "../contracts/content";
 import {
   slideLayoutSchema,
@@ -77,12 +77,16 @@ function SelectionActions({
         disabled={!saved || (element !== undefined && !original)}
         onClick={() => {
           if (saved)
-            handoff.hand(selectionReference(live.document, saved, original, t), {
-              document: live.document.document.id,
-              revision: live.document.revision.id,
-              object: original?.id ?? saved.id,
-            });
+            handoff.hand(
+              selectionReference(live.document, saved, original, t),
+              {
+                document: live.document.document.id,
+                revision: live.document.revision.id,
+                object: original?.id ?? saved.id,
+              },
+            );
         }}
+        variant="ghost"
       >
         {handoff.label}
       </Button>
@@ -294,15 +298,15 @@ export function SlideStudio({
                 <Button
                   key={entry.id}
                   aria-current={entry.id === slide.id ? "page" : undefined}
-                  active={entry.id === slide.id}
                   onClick={() => {
                     setSlideId(entry.id);
                     setElementId(undefined);
                   }}
+                  variant={entry.id === slide.id ? "tertiary" : "ghost"}
                 >
                   {t("slides.slide", { number: entry.number })}
                   {entry.name ? ` · ${entry.name}` : ""}
-                  {entry.hidden && <Badge>{t("slides.hidden")}</Badge>}
+                  {entry.hidden && <Chip>{t("slides.hidden")}</Chip>}
                 </Button>
               ))}
             </RecordGroup>
@@ -325,16 +329,16 @@ export function SlideStudio({
               {slide.elements.map((entry) => (
                 <Button
                   key={entry.id}
-                  active={entry.id === element?.id}
                   aria-pressed={entry.id === element?.id}
                   onClick={() => {
                     setElementId(entry.id);
                     handoff.clear();
                   }}
+                  variant={entry.id === element?.id ? "tertiary" : "ghost"}
                 >
                   {t(`slides.kind.${entry.kind}`)} · {label(entry, t)}
                   {!entry.frame && ` · ${t("slides.noFrame")}`}
-                  {changed(entry) && <Badge>{t("slides.changed")}</Badge>}
+                  {changed(entry) && <Chip>{t("slides.changed")}</Chip>}
                 </Button>
               ))}
             </RecordGroup>

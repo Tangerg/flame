@@ -21,47 +21,45 @@ export function ComposerChipExample({ variant, locale, observe }: LabExampleProp
   return (
     <div {...stylex.props(styles.stack)}>
       <div {...stylex.props(styles.composer, scenario.compact && styles.compactComposer)}>
-        <Popover.Root
+        <Popover
           open={open}
           onOpenChange={(next) => {
             setOpen(next);
             observe("composer.popover", next);
           }}
         >
-          <Popover.Trigger
-            render={
-              <AgentComposerChip
-                leading={<ProviderIcon provider={selected.provider} />}
-                label={label}
-                actionLabel={localize(messages.samples.modelChoice, locale)}
-                disabled={scenario.disabled}
-                shrink="gives"
-                labelVisibility={scenario.compact ? "wide" : "always"}
-              />
-            }
+          <AgentComposerChip
+            leading={<ProviderIcon provider={selected.provider} />}
+            label={label}
+            actionLabel={localize(messages.samples.modelChoice, locale)}
+            disabled={scenario.disabled}
+            shrink="gives"
+            labelVisibility={scenario.compact ? "wide" : "always"}
           />
           <Popover.Content
+            placement="bottom start"
             aria-label={localize(messages.samples.modelChoice, locale)}
-            align="start"
           >
-            <div {...stylex.props(styles.popup)}>
-              {SAMPLE_MODELS.map((model) => (
-                <AgentRow
-                  key={model.id}
-                  active={selected.id === model.id}
-                  aria-pressed={selected.id === model.id}
-                  onClick={() => {
-                    setSelected(model);
-                    setOpen(false);
-                    observe("composer.model.select", model.id);
-                  }}
-                >
-                  {localize(model.label, locale)}
-                </AgentRow>
-              ))}
-            </div>
+            <Popover.Dialog>
+              <div {...stylex.props(styles.popup)}>
+                {SAMPLE_MODELS.map((model) => (
+                  <AgentRow
+                    key={model.id}
+                    active={selected.id === model.id}
+                    aria-pressed={selected.id === model.id}
+                    onClick={() => {
+                      setSelected(model);
+                      setOpen(false);
+                      observe("composer.model.select", model.id);
+                    }}
+                  >
+                    {localize(model.label, locale)}
+                  </AgentRow>
+                ))}
+              </div>
+            </Popover.Dialog>
           </Popover.Content>
-        </Popover.Root>
+        </Popover>
       </div>
       <output
         aria-label={localize(messages.samples.selected, locale)}

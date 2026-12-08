@@ -1,35 +1,24 @@
 import * as stylex from "@stylexjs/stylex";
 import { type StyleXArray, type StyleXStyles } from "@stylexjs/stylex";
 import { type ReactNode } from "react";
-import {
-  FIELD_SIZE,
-  FIELD_SURFACE,
-  vocab,
-  ButtonPrimitive,
-  type ButtonPrimitiveProps,
-} from "@flame/ui";
+import { vocab, ButtonPrimitive, selectVariants, type ButtonPrimitiveProps } from "@flame/ui";
 import { clsx } from "clsx";
-import { color, space, type, weight } from "@flame/ui/tokens.stylex";
+import { color, space, type } from "@flame/ui/tokens.stylex";
 import { Icon } from "@/ui/icons/index";
+
+// A picker opens its own catalog popover, so the trigger wears HeroUI's select trigger without
+// a Select around it.
+const slots = selectVariants();
 
 const styles = stylex.create({
   trigger: {
-    display: "inline-flex",
-    width: "fit-content",
     minWidth: "var(--select-min-width)",
     alignItems: "center",
-    justifyContent: "space-between",
     gap: space.s2,
-    textAlign: "start",
-    fontWeight: weight.regular,
-  },
-  label: {
-    minWidth: 0,
-    flex: 1,
   },
   withDetail: { gap: space.s1_5 },
-  detail: { minInlineSize: 0, maxInlineSize: "45%", color: color.fgMuted },
-  chevronInk: { flexShrink: 0, color: color.fgFaint },
+  value: { minWidth: 0 },
+  detail: { minInlineSize: 0, maxInlineSize: "45%", color: color.muted },
 });
 
 interface SelectTriggerProps extends Omit<
@@ -52,25 +41,21 @@ export function SelectTrigger({
   className,
   ...props
 }: SelectTriggerProps) {
-  const styled = stylex.props(
-    FIELD_SURFACE.face,
-    FIELD_SURFACE.trigger,
-    FIELD_SIZE.md,
-    styles.trigger,
-    type.uiMd,
-    Boolean(detail) && styles.withDetail,
-    extra,
-  );
+  const styled = stylex.props(styles.trigger, Boolean(detail) && styles.withDetail, extra);
   return (
     <ButtonPrimitive
       {...props}
       type={props.type ?? "button"}
       aria-label={detail ? `${label}, ${detail}, ${purpose}` : `${label}, ${purpose}`}
-      {...styled}
-      className={clsx(styled.className, className)}
+      data-slot="select-trigger"
+      className={clsx(slots.trigger(), styled.className, className)}
+      style={styled.style}
     >
       {lead}
-      <span title={label} {...stylex.props(styles.label, vocab.truncate)}>
+      <span
+        title={label}
+        className={clsx(slots.value(), stylex.props(styles.value, vocab.truncate).className)}
+      >
         {label}
       </span>
       {detail && (
@@ -78,7 +63,7 @@ export function SelectTrigger({
           {detail}
         </span>
       )}
-      <Icon name="chevron-down" size="xs" {...stylex.props(styles.chevronInk)} />
+      <Icon name="chevron-down" size="sm" className={slots.indicator()} />
     </ButtonPrimitive>
   );
 }

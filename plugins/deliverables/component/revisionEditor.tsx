@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { useMemo, useState } from "react";
 import { failureText, type Translate } from "@flame/component-sdk";
 import { parseJSON, projectNumbers } from "@frame/sdk/json";
@@ -13,7 +14,9 @@ import {
   RecordGroup,
   Select,
   TextArea,
-  TextField,
+  ListBox,
+  Input,
+  vocab,
 } from "@flame/ui";
 import {
   documentEditSchema,
@@ -138,112 +141,185 @@ export function RevisionEditor({
   }
 
   return (
-    <Disclosure title={t("edit.title")} keepMounted>
-      <Metadata>{t("edit.help")}</Metadata>
-      {historical && <Callout kind="note">{t("edit.historical")}</Callout>}
-      <Form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void apply();
-        }}
-      >
-        <Select
-          label={t("edit.mode")}
-          value={mode}
-          disabled={disabled}
-          onValueChange={(value) => {
-            setMode(value as EditMode);
-            setError(undefined);
-          }}
-          options={[
-            { value: "item", label: t("edit.itemMode") },
-            ...(format === "docx"
-              ? [{ value: "append", label: t("edit.append") }]
-              : []),
-            { value: "advanced", label: t("author.advanced") },
-          ]}
-        />
-        {mode === "advanced" ? (
-          <RecordGroup>
-            <FormField label={t("edit.operations")}>
-              <TextArea
-                font="mono"
-                rows={12}
-                value={operationsJSON}
-                disabled={disabled}
-                onChange={(event) => setOperationsJSON(event.target.value)}
-              />
-            </FormField>
-            {entry && (
-              <Source label={t("edit.schema")} value={entry.editSchemaJSON} />
-            )}
-          </RecordGroup>
-        ) : (
-          <RecordGroup>
-            {mode === "item" && (
-              <Select
-                label={t("edit.item")}
-                value={selected || null}
-                disabled={disabled}
-                onValueChange={choose}
-                options={editable.map((entry) => ({
-                  value: entry.id,
-                  label: `${entry.id}: ${entry.text.slice(0, 90)}`,
-                }))}
-              />
-            )}
-            {target && (
-              <Source label={t("edit.original")} value={target.text} />
-            )}
-            {target?.kind === "cell" && (
-              <Select
-                label={t("edit.valueType")}
-                value={valueType}
-                disabled={disabled}
-                options={CELL_VALUE_TYPES.map((value) => ({
-                  value,
-                  label: t(`cell.${value}`),
-                }))}
-                onValueChange={(value) => {
-                  setValueType(value);
-                  if (value === "boolean") setText("false");
-                }}
-              />
-            )}
-            <ItemValueField
-              target={target}
-              draft={{ text, valueType, degrees }}
+    <Disclosure>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("edit.title")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content keepMounted>
+        <Disclosure.Body>
+          <Metadata>{t("edit.help")}</Metadata>
+          {historical && <Callout kind="note">{t("edit.historical")}</Callout>}
+          <Form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void apply();
+            }}
+          >
+            <Select
+              value={mode}
               disabled={disabled}
-              onText={setText}
-              onDegrees={setDegrees}
-              t={t}
-            />
-            {mode === "append" && (
-              <FormField label={t("edit.linkURL")}>
-                <TextField
-                  value={url}
+              onValueChange={(value) => {
+                if (value === null) return;
+                setMode(value as EditMode);
+                setError(undefined);
+              }}
+              items={[
+                { value: "item", label: t("edit.itemMode") },
+                ...(format === "docx"
+                  ? [{ value: "append", label: t("edit.append") }]
+                  : []),
+                { value: "advanced", label: t("author.advanced") },
+              ]}
+            >
+              <Select.Trigger aria-label={t("edit.mode")}>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {(option) => (
+                    <ListBox.Item
+                      id={option.value}
+                      textValue={option.label}
+                      disabled={option.disabled}
+                    >
+                      {option.label}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  )}
+                </ListBox>
+              </Select.Popover>
+            </Select>
+            {mode === "advanced" ? (
+              <RecordGroup>
+                <FormField label={t("edit.operations")}>
+                  <TextArea
+                    rows={12}
+                    value={operationsJSON}
+                    disabled={disabled}
+                    onChange={(event) => setOperationsJSON(event.target.value)}
+                    spellCheck={false}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    {...stylex.props(vocab.mono)}
+                  />
+                </FormField>
+                {entry && (
+                  <Source
+                    label={t("edit.schema")}
+                    value={entry.editSchemaJSON}
+                  />
+                )}
+              </RecordGroup>
+            ) : (
+              <RecordGroup>
+                {mode === "item" && (
+                  <Select
+                    placeholder={t("edit.item")}
+                    value={selected || null}
+                    disabled={disabled}
+                    onValueChange={(value) => value !== null && choose(value)}
+                    items={editable.map((entry) => ({
+                      value: entry.id,
+                      label: `${entry.id}: ${entry.text.slice(0, 90)}`,
+                    }))}
+                  >
+                    <Select.Trigger aria-label={t("edit.item")}>
+                      <Select.Value />
+                      <Select.Indicator />
+                    </Select.Trigger>
+                    <Select.Popover>
+                      <ListBox>
+                        {(option) => (
+                          <ListBox.Item
+                            id={option.value}
+                            textValue={option.label}
+                            disabled={option.disabled}
+                          >
+                            {option.label}
+                            <ListBox.ItemIndicator />
+                          </ListBox.Item>
+                        )}
+                      </ListBox>
+                    </Select.Popover>
+                  </Select>
+                )}
+                {target && (
+                  <Source label={t("edit.original")} value={target.text} />
+                )}
+                {target?.kind === "cell" && (
+                  <Select
+                    value={valueType}
+                    disabled={disabled}
+                    onValueChange={(value) => {
+                      if (value === null) return;
+                      setValueType(value);
+                      if (value === "boolean") setText("false");
+                    }}
+                    items={CELL_VALUE_TYPES.map((value) => ({
+                      value,
+                      label: t(`cell.${value}`),
+                    }))}
+                  >
+                    <Select.Trigger aria-label={t("edit.valueType")}>
+                      <Select.Value />
+                      <Select.Indicator />
+                    </Select.Trigger>
+                    <Select.Popover>
+                      <ListBox>
+                        {(option) => (
+                          <ListBox.Item
+                            id={option.value}
+                            textValue={option.label}
+                            disabled={option.disabled}
+                          >
+                            {option.label}
+                            <ListBox.ItemIndicator />
+                          </ListBox.Item>
+                        )}
+                      </ListBox>
+                    </Select.Popover>
+                  </Select>
+                )}
+                <ItemValueField
+                  target={target}
+                  draft={{ text, valueType, degrees }}
                   disabled={disabled}
-                  onChange={(event) => setURL(event.target.value)}
+                  onText={setText}
+                  onDegrees={setDegrees}
+                  t={t}
                 />
-              </FormField>
+                {mode === "append" && (
+                  <FormField label={t("edit.linkURL")}>
+                    <Input
+                      value={url}
+                      disabled={disabled}
+                      onChange={(event) => setURL(event.target.value)}
+                    />
+                  </FormField>
+                )}
+              </RecordGroup>
             )}
-          </RecordGroup>
-        )}
-        <FormActions
-          label={t("edit.actions")}
-          feedback={
-            error && (
-              <Callout kind="warning">
-                <RecordBody>{error}</RecordBody>
-              </Callout>
-            )
-          }
-        >
-          <Button type="submit" variant="primary" disabled={disabled}>
-            {t("edit.apply")}
-          </Button>
-        </FormActions>
-      </Form>
+            <FormActions
+              label={t("edit.actions")}
+              feedback={
+                error && (
+                  <Callout kind="warning">
+                    <RecordBody>{error}</RecordBody>
+                  </Callout>
+                )
+              }
+            >
+              <Button type="submit" variant="primary" disabled={disabled}>
+                {t("edit.apply")}
+              </Button>
+            </FormActions>
+          </Form>
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }
@@ -267,29 +343,65 @@ function ItemValueField({
   if (target?.kind === "page")
     return (
       <Select
-        label={t("edit.rotation")}
         value={draft.degrees}
         disabled={disabled}
-        onValueChange={onDegrees}
-        options={PAGE_ROTATIONS.map((value) => ({
+        onValueChange={(value) => value !== null && onDegrees(value)}
+        items={PAGE_ROTATIONS.map((value) => ({
           value: String(value),
           label: `${value}°`,
         }))}
-      />
+      >
+        <Select.Trigger aria-label={t("edit.rotation")}>
+          <Select.Value />
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {(option) => (
+              <ListBox.Item
+                id={option.value}
+                textValue={option.label}
+                disabled={option.disabled}
+              >
+                {option.label}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            )}
+          </ListBox>
+        </Select.Popover>
+      </Select>
     );
   if (target?.kind === "cell" && draft.valueType === "blank") return null;
   if (target?.kind === "cell" && draft.valueType === "boolean")
     return (
       <Select
-        label={t("edit.value")}
         value={draft.text === "true" ? "true" : "false"}
         disabled={disabled}
-        onValueChange={onText}
-        options={[
+        onValueChange={(value) => value !== null && onText(value)}
+        items={[
           { value: "true", label: t("yes") },
           { value: "false", label: t("no") },
         ]}
-      />
+      >
+        <Select.Trigger aria-label={t("edit.value")}>
+          <Select.Value />
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {(option) => (
+              <ListBox.Item
+                id={option.value}
+                textValue={option.label}
+                disabled={option.disabled}
+              >
+                {option.label}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            )}
+          </ListBox>
+        </Select.Popover>
+      </Select>
     );
   return (
     <FormField

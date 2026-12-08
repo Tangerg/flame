@@ -52,20 +52,12 @@ const SCHEME_BASE: Record<Scheme, { background: string; foreground: string }> = 
   light: { background: "#f5f5f5", foreground: "#1b1b1b" },
 };
 
-const STATUS_SEED = {
-  negative: "#e5484d",
-  warning: "#ffc53d",
-  success: "#30a46c",
-  info: "#0090ff",
-} as const;
-
+// Accent inks must also read on a light accent wash, such as inline code's 9% tint.
 const WASH_OPACITY = 0.1;
 const SELECTION_MIX = { selected: 10, selectedHover: 15 } as const;
 const DARK_SEGMENT_TRACK_SHARE = 80;
-const wash = (tone: "accent" | keyof typeof STATUS_SEED) =>
-  `color-mix(in srgb, var(--tone-${tone}) ${WASH_OPACITY * 100}%, transparent)`;
 const selectionPaint = (percent: number) =>
-  `color-mix(in srgb, var(--color-accent) ${percent}%, var(--color-bg))`;
+  `color-mix(in srgb, var(--accent) ${percent}%, var(--color-canvas))`;
 
 function selectionStrength(
   accent: string,
@@ -95,25 +87,18 @@ function trackedInk(text: string, ink: string, tracking: number): RgbColor {
   return { r: color.r * 255, g: color.g * 255, b: color.b * 255 };
 }
 
-// Raised control fills lift the surface toward the text by one and two depth steps. A single
-// shared strength keeps the rungs ordered while every ink painted on each stays legible; when no
-// lift qualifies the fills stay on the surface without claiming the inks pass there.
-function controlPlanes(
+// HeroUI's default fill lifts the surface one depth step toward the text, at the strongest lift
+// that keeps every ink painted on it legible; when none qualifies it stays on the surface.
+function controlPlane(
   surface: string,
   text: string,
   depth: number,
-  inks: { surface2: readonly ContrastColor[]; surface3: readonly ContrastColor[] },
-): [string, string] {
-  const lift = (strength: number): [string, string] => [
-    mixOklab(text, surface, (depth * strength) / 100),
-    mixOklab(text, surface, (2 * depth * strength) / 100),
-  ];
-  const legibleOn = (plane: string, against: readonly ContrastColor[]) =>
-    against.every((ink) => contrastRatio(ink, plane) >= WCAG_AA_TEXT);
+  inks: readonly ContrastColor[],
+): string {
+  const lift = (strength: number) => mixOklab(text, surface, (depth * strength) / 100);
   for (let strength = 100; strength > 0; strength -= 1) {
-    const [surface2, surface3] = lift(strength);
-    if (legibleOn(surface2, inks.surface2) && legibleOn(surface3, inks.surface3))
-      return [surface2, surface3];
+    const plane = lift(strength);
+    if (inks.every((ink) => contrastRatio(ink, plane) >= WCAG_AA_TEXT)) return plane;
   }
   return lift(0);
 }
@@ -145,8 +130,8 @@ function shellPlanes(layout: AppLayout, scheme: Scheme, neutral: Scale) {
 const NAVIGATION_WASH: Record<AppLayout, Record<string, string>> = {
   islands: {
     "wash-nav-hover": "color-mix(in srgb, var(--wash-hover) 50%, transparent)",
-    "wash-nav-current": "var(--color-surface-2)",
-    "wash-nav-current-hover": "var(--color-surface-2)",
+    "wash-nav-current": "var(--default)",
+    "wash-nav-current-hover": "var(--default)",
   },
   classic: {
     "wash-nav-hover": "var(--wash-hover)",
@@ -157,8 +142,8 @@ const NAVIGATION_WASH: Record<AppLayout, Record<string, string>> = {
 
 // Classic recedes an attached Dock slightly below the reading plane it borders.
 const DOCK_PLANE: Record<AppLayout, string> = {
-  islands: "var(--color-bg)",
-  classic: "color-mix(in oklab, var(--color-bg) 25%, var(--color-surface))",
+  islands: "var(--color-canvas)",
+  classic: "color-mix(in oklab, var(--color-canvas) 25%, var(--surface-secondary))",
 };
 
 function elevatedPlane(scheme: Scheme, neutral: Scale): string {
@@ -204,12 +189,6 @@ export function paletteThemePreview(
     return hueScale(solid, scheme, canvas, [...textPlanes, ...washedPlanes]);
   };
   const accent = scale(seed);
-  const status = {
-    negative: scale(STATUS_SEED.negative),
-    warning: scale(STATUS_SEED.warning),
-    success: scale(STATUS_SEED.success),
-    info: scale(STATUS_SEED.info),
-  };
   const solid = step(accent, 9);
   const selection = selectionStrength(solid, canvas, backgrounds);
   const onSolid = solidInk(solid);
@@ -222,17 +201,12 @@ export function paletteThemePreview(
   const muted = restingInk(palette.muted ?? step(neutral, 11));
   const tracking = inkTrackingMix(scheme, contrast);
   const trackedSoft = trackedInk(text, soft, tracking);
-  // Inline fields retain soft ink on surface-3; buttons use their primary hover ink.
-  const [surface2, surface3] = controlPlanes(
-    surface,
+  const surface2 = controlPlane(surface, text, Number.parseFloat(depthStep(scheme, contrast)), [
     text,
-    Number.parseFloat(depthStep(scheme, contrast)),
-    {
-      surface2: [text, trackedSoft, trackedInk(text, muted, tracking)],
-      surface3: [text, trackedSoft],
-    },
-  );
-  const controlBackgrounds = [...backgrounds, surface2, surface3];
+    trackedSoft,
+    trackedInk(text, muted, tracking),
+  ]);
+  const controlBackgrounds = [...backgrounds, surface2];
   // A dark selection lifts out of its track while keeping the theme's text readable.
   const segment =
     scheme === "light"
@@ -249,60 +223,44 @@ export function paletteThemePreview(
     scheme,
     icon: theme.icon ?? SCHEME_ICON[scheme],
     order: theme.order,
+    // Overrides HeroUI's default theme variables, whose derived and status colors keep HeroUI's
+    // formulas, alongside Flame's own shell planes and reading inks.
     tokens: {
-      "color-accent": solid,
-      "color-text-on-accent": onSolid,
-      "color-accent-line": step(accent, 7),
-      "color-accent-text": step(accent, 11),
-      "color-accent-strong": step(accent, 12),
-      "tone-accent": solid,
-      "color-accent-wash": wash("accent"),
+      accent: solid,
+      "accent-foreground": onSolid,
+      "accent-line": step(accent, 7),
+      "accent-strong": step(accent, 12),
 
-      "color-floor": floor,
-      "color-bg": canvas,
+      background: floor,
+      "color-canvas": canvas,
+      surface: elevated,
+      "surface-secondary": surface,
+      "surface-tertiary": sunken,
+      overlay: elevated,
+      segment,
+      "segment-foreground": text,
+      default: surface2,
+      "default-foreground": text,
+      "field-background": elevated,
+      "field-foreground": text,
       "color-drawer": drawer,
       "color-dock": DOCK_PLANE[preference.layout],
-      "color-surface": surface,
-      "color-elevated": elevated,
-      "color-segment": segment,
-      // A switch or slider thumb is a physical part, not ink on the accent: it stays light.
-      "color-thumb": scheme === "light" ? "#ffffff" : text,
-      "color-sunken": sunken,
-      "color-surface-2": surface2,
-      "color-surface-3": surface3,
       "wash-hover": sunken,
       "wash-selected": selectionPaint((SELECTION_MIX.selected * selection) / 100),
       "wash-selected-hover": selectionPaint((SELECTION_MIX.selectedHover * selection) / 100),
       ...NAVIGATION_WASH[preference.layout],
 
-      "color-text": text,
-      "color-text-bright": mixOklab(text, scheme === "dark" ? "#ffffff" : "#000000", 80),
-      "color-text-soft": inkTracksLadder(scheme, soft),
-      "color-text-muted": inkTracksLadder(scheme, muted),
-      "color-text-faint": inkTracksLadder(scheme, restingInk(step(neutral, 10))),
+      foreground: text,
+      "foreground-bright": mixOklab(text, scheme === "dark" ? "#ffffff" : "#000000", 80),
+      "foreground-soft": inkTracksLadder(scheme, soft),
+      muted: inkTracksLadder(scheme, muted),
+      "foreground-faint": inkTracksLadder(scheme, restingInk(step(neutral, 10))),
 
-      "color-focus-ring": focusRing(solid, text, [...controlBackgrounds, segment]),
+      focus: focusRing(solid, text, [...controlBackgrounds, segment]),
       "color-control-edge": controlEdge(text, canvas, controlBackgrounds),
-      "color-divider": step(neutral, planes.divider),
-      "color-border": palette.border ?? step(neutral, planes.border),
-      "color-border-strong": step(neutral, planes.borderStrong),
-
-      "color-negative": step(status.negative, 11),
-      "color-warning": step(status.warning, 11),
-      "color-success": step(status.success, 11),
-      "color-info": step(status.info, 11),
-      "tone-negative": step(status.negative, 9),
-      "tone-warning": step(status.warning, 9),
-      "tone-success": step(status.success, 9),
-      "tone-info": step(status.info, 9),
-      "color-negative-wash": wash("negative"),
-      "color-warning-wash": wash("warning"),
-      "color-success-wash": wash("success"),
-      "color-info-wash": wash("info"),
-
-      "color-cta": solid,
-      "color-cta-hover": step(accent, 10),
-      "color-cta-text": onSolid,
+      separator: step(neutral, planes.divider),
+      border: palette.border ?? step(neutral, planes.border),
+      "border-strong": step(neutral, planes.borderStrong),
     },
   };
   return {

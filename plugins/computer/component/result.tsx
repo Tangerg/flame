@@ -362,12 +362,22 @@ export function Outcome({
               <Content key={index} value={item} index={index} t={t} />
             ))}
           {outcome.result.structuredContent !== undefined && (
-            <Disclosure title={t("result.structured")}>
-              <Source
-                t={t}
-                value={stringifyJSON(outcome.result.structuredContent)}
-                label={t("result.structured")}
-              />
+            <Disclosure>
+              <Disclosure.Heading>
+                <Disclosure.Trigger>
+                  {t("result.structured")}
+                  <Disclosure.Indicator />
+                </Disclosure.Trigger>
+              </Disclosure.Heading>
+              <Disclosure.Content>
+                <Disclosure.Body>
+                  <Source
+                    t={t}
+                    value={stringifyJSON(outcome.result.structuredContent)}
+                    label={t("result.structured")}
+                  />
+                </Disclosure.Body>
+              </Disclosure.Content>
             </Disclosure>
           )}
         </RecordGroup>
@@ -379,23 +389,53 @@ export function Outcome({
           label={t("result.content")}
         />
       )}
-      <Disclosure title={t("result.input")}>
-        <Source value={record.inputJSON} label={t("result.input")} t={t} />
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("result.input")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <Source value={record.inputJSON} label={t("result.input")} t={t} />
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
-      <Disclosure title={t("result.invocation")}>
-        <Source
-          value={record.invocationJSON}
-          label={t("result.invocation")}
-          t={t}
-        />
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("result.invocation")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <Source
+              value={record.invocationJSON}
+              label={t("result.invocation")}
+              t={t}
+            />
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
       {record.outcomeJSON !== undefined && (
-        <Disclosure title={t("result.original")}>
-          <Source
-            value={record.outcomeJSON}
-            label={t("result.original")}
-            t={t}
-          />
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t("result.original")}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body>
+              <Source
+                value={record.outcomeJSON}
+                label={t("result.original")}
+                t={t}
+              />
+            </Disclosure.Body>
+          </Disclosure.Content>
         </Disclosure>
       )}
     </RecordGroup>

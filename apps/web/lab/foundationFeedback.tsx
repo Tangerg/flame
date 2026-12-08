@@ -1,17 +1,28 @@
 import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Bell } from "@flame/icons/react";
-import { Badge, Button, EmptyState, ProgressBar, Segmented, Slider } from "@flame/ui";
+import {
+  Button,
+  EmptyState,
+  ProgressBar,
+  Slider,
+  Chip,
+  ToggleButtonGroup,
+  ToggleButton,
+  Label,
+} from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
-import { foundationTones, foundationViews as views } from "./foundationVariants";
+import {
+  foundationControlSizes,
+  foundationTones,
+  foundationViews as views,
+} from "./foundationVariants";
 import type { LabExampleProps } from "./story";
 
 const INITIAL_PROGRESS = 40;
 const STEPPED_INCREMENT = 10;
-const PROGRESS_WEIGHTS = ["bar", "row", "seam"] as const;
-
-export function SegmentedExample({ variant, locale, observe }: LabExampleProps) {
+export function ToggleButtonGroupExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const options = [
     { value: "trace", label: copy.trace },
@@ -20,16 +31,23 @@ export function SegmentedExample({ variant, locale, observe }: LabExampleProps) 
   ] as const;
   const [value, setValue] = useState<(typeof options)[number]["value"]>("trace");
   return (
-    <Segmented
-      value={value}
-      options={options}
-      ariaLabel={copy.diagnostics}
+    <ToggleButtonGroup
       disabled={variant === views.disabled.id}
-      onChange={(next) => {
+      aria-label={copy.diagnostics}
+      disallowEmptySelection
+      value={[value]}
+      onValueChange={([next]) => {
+        if (next === undefined) return;
         setValue(next);
         observe("valueChange", next);
       }}
-    />
+    >
+      {options.map((option) => (
+        <ToggleButton key={option.value} value={option.value}>
+          {option.label}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
   );
 }
 
@@ -41,12 +59,16 @@ export function SliderExample({ variant, locale, observe }: LabExampleProps) {
       <Slider
         value={value}
         step={variant === views.stepped.id ? STEPPED_INCREMENT : 1}
-        ariaLabel={copy.volume}
         onValueChange={(next) => {
           setValue(next);
           observe("valueChange", next);
         }}
-      />
+      >
+        <Slider.Track>
+          <Slider.Fill />
+          <Slider.Thumb aria-label={copy.volume} />
+        </Slider.Track>
+      </Slider>
       <output {...stylex.props(styles.value)} aria-label={copy.value}>
         {value}
       </output>
@@ -54,14 +76,14 @@ export function SliderExample({ variant, locale, observe }: LabExampleProps) {
   );
 }
 
-export function BadgeExample({ locale }: LabExampleProps) {
+export function ChipExample({ locale }: LabExampleProps) {
   const copy = foundationMessages[locale];
   return (
     <div {...stylex.props(styles.row)}>
       {foundationTones.map((tone) => (
-        <Badge key={tone} tone={tone}>
+        <Chip key={tone} color={tone}>
           {copy[tone]}
-        </Badge>
+        </Chip>
       ))}
     </div>
   );
@@ -74,22 +96,26 @@ export function ProgressExample({ locale, observe }: LabExampleProps) {
     <div {...stylex.props(styles.stack)}>
       <Slider
         value={value}
-        ariaLabel={copy.value}
         onValueChange={(next) => {
           setValue(next);
           observe("valueChange", next);
         }}
-      />
-      {PROGRESS_WEIGHTS.map((weight) => (
-        <div key={weight} {...stylex.props(styles.stack)}>
-          <span {...stylex.props(styles.label)}>{weight}</span>
-          <ProgressBar
-            value={value}
-            label={copy.progress}
-            labelVisibility="visible"
-            locale={locale}
-            weight={weight}
-          />
+      >
+        <Slider.Track>
+          <Slider.Fill />
+          <Slider.Thumb aria-label={copy.value} />
+        </Slider.Track>
+      </Slider>
+      {foundationControlSizes.map((size) => (
+        <div key={size} {...stylex.props(styles.stack)}>
+          <span {...stylex.props(styles.label)}>{size}</span>
+          <ProgressBar size={size} value={value} locale={locale}>
+            <Label>{copy.progress}</Label>
+            <ProgressBar.Output />
+            <ProgressBar.Track>
+              <ProgressBar.Fill />
+            </ProgressBar.Track>
+          </ProgressBar>
         </div>
       ))}
     </div>

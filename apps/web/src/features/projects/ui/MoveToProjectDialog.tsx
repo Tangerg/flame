@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState, type RefObject } from "react";
-import { ModalDialog, vocab } from "@flame/ui";
+import { vocab, Modal } from "@flame/ui";
 import { AgentRow } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
 import { useT } from "@/lib/i18n/index";
@@ -43,54 +43,68 @@ export function MoveToProjectDialog({
     (project) => !project.archived || project.id === session.projectId,
   );
   return (
-    <ModalDialog
+    <Modal
       open
-      size="sm"
-      title={t("projects.move.title")}
-      description={t("projects.move.description")}
-      initialFocus={current}
-      finalFocus={finalFocus}
-      dismissible={!busy}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
     >
-      <p dir="ltr" {...stylex.props(styles.folder, typeStep.uiSm)}>
-        {session.workspacePath}
-      </p>
-      <div {...stylex.props(styles.list)}>
-        {choices.map((project) => (
-          <AgentRow
-            key={project.id}
-            ref={project.id === session.projectId ? current : undefined}
-            aria-current={project.id === session.projectId || undefined}
-            icon="blocks"
-            disabled={busy}
-            onClick={() => void choose(project.id)}
-            trailing={
-              project.id === session.projectId ? (
-                <Icon name="check" size="xs" className={stylex.props(vocab.accent).className} />
-              ) : undefined
-            }
-          >
-            {project.name}
-          </AgentRow>
-        ))}
-        <AgentRow
-          ref={session.projectId ? undefined : current}
-          aria-current={!session.projectId || undefined}
-          icon="x"
-          disabled={busy}
-          onClick={() => void choose(null)}
-          trailing={
-            !session.projectId ? (
-              <Icon name="check" size="xs" className={stylex.props(vocab.accent).className} />
-            ) : undefined
-          }
-        >
-          {t("projects.move.none")}
-        </AgentRow>
-      </div>
-    </ModalDialog>
+      <Modal.Backdrop isDismissable={!busy} isKeyboardDismissDisabled={!!busy}>
+        <Modal.Container size="sm" initialFocus={current} finalFocus={finalFocus}>
+          <Modal.Dialog>
+            <Modal.Header>
+              <Modal.Heading>{t("projects.move.title")}</Modal.Heading>
+            </Modal.Header>
+            <Modal.Body>
+              <Modal.Description>{t("projects.move.description")}</Modal.Description>
+              <p dir="ltr" {...stylex.props(styles.folder, typeStep.uiSm)}>
+                {session.workspacePath}
+              </p>
+              <div {...stylex.props(styles.list)}>
+                {choices.map((project) => (
+                  <AgentRow
+                    key={project.id}
+                    ref={project.id === session.projectId ? current : undefined}
+                    aria-current={project.id === session.projectId || undefined}
+                    icon="blocks"
+                    disabled={busy}
+                    onClick={() => void choose(project.id)}
+                    trailing={
+                      project.id === session.projectId ? (
+                        <Icon
+                          name="check"
+                          size="xs"
+                          className={stylex.props(vocab.accent).className}
+                        />
+                      ) : undefined
+                    }
+                  >
+                    {project.name}
+                  </AgentRow>
+                ))}
+                <AgentRow
+                  ref={session.projectId ? undefined : current}
+                  aria-current={!session.projectId || undefined}
+                  icon="x"
+                  disabled={busy}
+                  onClick={() => void choose(null)}
+                  trailing={
+                    !session.projectId ? (
+                      <Icon
+                        name="check"
+                        size="xs"
+                        className={stylex.props(vocab.accent).className}
+                      />
+                    ) : undefined
+                  }
+                >
+                  {t("projects.move.none")}
+                </AgentRow>
+              </div>
+            </Modal.Body>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
   );
 }

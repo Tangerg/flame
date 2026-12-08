@@ -11,7 +11,6 @@ import { MENU_SURFACE } from "./control-surface";
 import { color, layout, space, type, weight } from "./tokens.stylex";
 import { floatingRow } from "./option-row";
 import { guardComboboxEnter } from "./combobox-enter";
-import { TextField } from "./text-field";
 const styles = stylex.create({
   panel: {
     display: "flex",
@@ -26,10 +25,21 @@ const styles = stylex.create({
     gap: space.s2_5,
     paddingInline: `calc(${layout.menuInset} + ${space.s2})`,
     paddingBlock: space.s2_5,
-    color: color.fgMuted,
+    color: color.muted,
     flexShrink: 0,
   },
-  input: { flex: 1 },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    appearance: "none",
+    borderWidth: 0,
+    padding: 0,
+    backgroundColor: "transparent",
+    color: color.foreground,
+    font: "inherit",
+    outline: "none",
+    "::placeholder": { color: color.foregroundFaint },
+  },
   list: {
     minHeight: 0,
     maxHeight: "calc(var(--spacing) * 80)",
@@ -37,7 +47,7 @@ const styles = stylex.create({
     overscrollBehavior: "contain",
   },
   groupLabel: {
-    color: color.fgMuted,
+    color: color.muted,
     fontWeight: weight.medium,
     paddingInline: space.s2,
     paddingBlock: space.s1_5,
@@ -291,7 +301,6 @@ function SearchOverlayContent({
           <Icon glyph={Search} size="md" />
           <Autocomplete.Input
             ref={queryRef}
-            render={<TextField variant="bare" />}
             data-chrome-focus=""
             autoFocus={open}
             onKeyDown={(event) =>

@@ -17,7 +17,7 @@ export const failureStyles = stylex.create({
     overflow: "auto",
     overflowWrap: "anywhere",
     backgroundColor: surface.canvas,
-    color: color.fg,
+    color: color.foreground,
     fontFamily: "var(--font-sans)",
     fontSize: "var(--fs-ui-md)",
     lineHeight: 1.5,
@@ -43,7 +43,7 @@ export const failureStyles = stylex.create({
     alignItems: "center",
     minHeight: 24,
     maxWidth: "100%",
-    color: color.accentText,
+    color: color.accentSoftForeground,
     textDecoration: "underline",
     textUnderlineOffset: "0.2em",
   },
@@ -51,11 +51,11 @@ export const failureStyles = stylex.create({
 
 // Resolve semantic aliases beside the scoped request variables, rather than at the document root.
 const scopedColor = stylex.createTheme(color, {
-  fg: "var(--color-text)",
-  accentText: "var(--color-accent-text)",
+  foreground: "var(--foreground)",
+  accentSoftForeground: "var(--accent-soft-foreground)",
 });
 const scopedSurface = stylex.createTheme(surface, {
-  canvas: "var(--color-bg)",
+  canvas: "var(--color-canvas)",
 });
 export const failureRootProps = stylex.props(failureStyles.root, scopedColor, scopedSurface);
 

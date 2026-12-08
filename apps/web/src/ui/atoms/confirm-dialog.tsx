@@ -1,5 +1,5 @@
-import { useRef, type ComponentProps, type ReactNode } from "react";
-import { Button, ModalDialog } from "@flame/ui";
+import { useRef, type ReactNode } from "react";
+import { AlertDialog, Button, type ModalContainerProps } from "@flame/ui";
 interface ConfirmDialogProps {
   open: boolean;
   onDismiss: () => void;
@@ -9,7 +9,7 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   cancelLabel: string;
   destructive?: boolean;
-  finalFocus?: ComponentProps<typeof ModalDialog>["finalFocus"];
+  finalFocus?: ModalContainerProps["finalFocus"];
   onConfirm: () => void;
 }
 
@@ -27,33 +27,34 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const cancel = useRef<HTMLButtonElement>(null);
   return (
-    <ModalDialog
+    <AlertDialog
       open={open}
       onOpenChange={(next) => {
         if (!next) onDismiss();
       }}
       onOpenChangeComplete={onOpenChangeComplete}
-      title={title}
-      description={body}
-      size="sm"
-      role={destructive ? "alertdialog" : "dialog"}
-      backdropSlot="confirm-dialog-backdrop"
-      initialFocus={cancel}
-      finalFocus={finalFocus}
-      footer={
-        <>
-          <Button ref={cancel} variant="ghost" onClick={onDismiss}>
-            {cancelLabel}
-          </Button>
-          <Button
-            variant={destructive ? "tonal" : "primary"}
-            tone={destructive ? "negative" : undefined}
-            onClick={onConfirm}
-          >
-            {confirmLabel}
-          </Button>
-        </>
-      }
-    />
+    >
+      <AlertDialog.Backdrop>
+        <AlertDialog.Container size="sm" initialFocus={cancel} finalFocus={finalFocus}>
+          <AlertDialog.Dialog>
+            <AlertDialog.Header>
+              <AlertDialog.Icon status={destructive ? "danger" : "accent"} />
+              <AlertDialog.Heading>{title}</AlertDialog.Heading>
+            </AlertDialog.Header>
+            <AlertDialog.Body>
+              <AlertDialog.Description>{body}</AlertDialog.Description>
+            </AlertDialog.Body>
+            <AlertDialog.Footer>
+              <Button ref={cancel} variant="tertiary" onClick={onDismiss}>
+                {cancelLabel}
+              </Button>
+              <Button onClick={onConfirm} variant={destructive ? "danger" : "primary"}>
+                {confirmLabel}
+              </Button>
+            </AlertDialog.Footer>
+          </AlertDialog.Dialog>
+        </AlertDialog.Container>
+      </AlertDialog.Backdrop>
+    </AlertDialog>
   );
 }

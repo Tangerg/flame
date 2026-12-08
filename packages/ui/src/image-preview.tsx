@@ -1,15 +1,18 @@
 import * as stylex from "@stylexjs/stylex";
 import { useMemo, useState, type ReactElement } from "react";
 import { X } from "@flame/icons/react";
-import { IconButton } from "./icon-button";
 import {
   ImageViewport,
+  mediaButton,
   type ImageSource,
   type ImageViewportLabels,
 } from "./image-viewport";
 import { LightboxDialog } from "./lightbox-dialog";
 import { ScrollRegion } from "./scroll-region";
 import { color, space, type } from "./tokens.stylex";
+import { Button } from "./button";
+import { Tooltip } from "./tooltip";
+import { Icon } from "./font-scale";
 
 export interface ImagePreviewLabels extends ImageViewportLabels {
   close: string;
@@ -48,15 +51,29 @@ const styles = stylex.create({
   },
 });
 
-type ImagePreviewProps = Pick<ImageSource, "src" | "alt" | "width" | "height"> & {
+type ImagePreviewProps = Pick<
+  ImageSource,
+  "src" | "alt" | "width" | "height"
+> & {
   label: string;
   labels: ImagePreviewLabels;
   trigger: ReactElement;
 };
 
-export function ImagePreview({ src, alt, width, height, label, labels, trigger }: ImagePreviewProps) {
+export function ImagePreview({
+  src,
+  alt,
+  width,
+  height,
+  label,
+  labels,
+  trigger,
+}: ImagePreviewProps) {
   const [open, setOpen] = useState(false);
-  const image = useMemo(() => ({ src, alt, width, height }), [src, alt, width, height]);
+  const image = useMemo(
+    () => ({ src, alt, width, height }),
+    [src, alt, width, height],
+  );
   return (
     <LightboxDialog
       open={open}
@@ -74,13 +91,19 @@ export function ImagePreview({ src, alt, width, height, label, labels, trigger }
           >
             {label}
           </ScrollRegion>
-          <IconButton
-            icon={X}
-            aria-label={labels.close}
-            onClick={() => setOpen(false)}
-            variant="mediaTray"
-            size="xl"
-          />
+          <Tooltip>
+            <Button
+              aria-label={labels.close}
+              onClick={() => setOpen(false)}
+              variant="ghost"
+              isIconOnly
+              size="lg"
+              {...stylex.props(mediaButton.tray)}
+            >
+              <Icon glyph={X} size="md" />
+            </Button>
+            <Tooltip.Content>{labels.close}</Tooltip.Content>
+          </Tooltip>
         </header>
         <ImageViewport image={image} label={label} labels={labels} />
       </div>

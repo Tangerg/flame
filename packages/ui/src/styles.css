@@ -1,0 +1,19 @@
+/*
+ * HeroUI v3 styles (./styles, Apache-2.0, see ./styles/LICENSE) adapted to Base UI state
+ * attributes, followed by Flame's document rules.
+ */
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+@import "./styles/base/base.css" layer(base);
+@import "./styles/base/scrollbar.css" layer(base);
+@import "./styles/components/index.css" layer(components);
+@import "./styles/themes/shared/theme.css";
+@import "./styles/themes/default/variables.css" layer(theme);
+@import "./styles/utilities/index.css";
+@import "./styles/variants/index.css";
+
+@import "./document.css";

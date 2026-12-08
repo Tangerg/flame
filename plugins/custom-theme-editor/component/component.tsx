@@ -33,15 +33,19 @@ const styles = {
     transitionProperty: "background-color",
     transitionDuration: motion.color,
     transitionTimingFunction: motion.easeState,
-    color: color.fgMuted,
+    color: color.muted,
     fontSize: fontSize.uiMd,
   },
   swatchLine: { display: "inline-flex", alignItems: "center", gap: space.s2 },
-  hex: { fontFamily: font.mono, textTransform: "uppercase", color: color.fg },
+  hex: {
+    fontFamily: font.mono,
+    textTransform: "uppercase",
+    color: color.foreground,
+  },
   chip: {
     height: space.s4_5,
     width: space.s4_5,
-    border: `var(--hairline-width) solid ${surface.field}`,
+    border: `var(--hairline-width) solid ${surface.border}`,
     borderRadius: "999px",
     backgroundClip: "padding-box",
   },
@@ -56,10 +60,10 @@ const styles = {
   feedback: {
     display: "grid",
     gap: space.s1,
-    color: color.fgMuted,
+    color: color.muted,
     fontSize: fontSize.uiSm,
   },
-  invalid: { color: color.negative },
+  invalid: { color: color.dangerSoftForeground },
   actions: {
     display: "flex",
     flexWrap: "wrap",
@@ -70,9 +74,9 @@ const styles = {
 } satisfies Record<string, CSSProperties>;
 
 const rowBackground = `
-[data-slot="custom-theme-color"] { background-color: ${surface.sunken}; }
+[data-slot="custom-theme-color"] { background-color: ${surface.surfaceTertiary}; }
 @media (hover: hover) {
-  [data-slot="custom-theme-color"]:hover { background-color: ${surface.sunkenHover}; }
+  [data-slot="custom-theme-color"]:hover { background-color: ${surface.surfaceTertiaryHover}; }
 }
 `;
 
@@ -183,6 +187,7 @@ function ColorEditor({
           disabled={!changed}
           focusableWhenDisabled
           onClick={() => setDraft(undefined)}
+          variant="ghost"
         >
           {t("discard")}
         </Button>

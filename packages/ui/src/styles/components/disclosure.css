@@ -1,0 +1,66 @@
+/* Base disclosure styles */
+.disclosure {
+  @apply relative;
+}
+
+.disclosure__trigger {
+  cursor: var(--cursor-interactive);
+  @apply inline-block no-highlight;
+
+  /* Focus state */
+  &:focus-visible:not([data-focused]),
+  &[data-focus-visible] {
+    @apply status-focused;
+  }
+
+  /* Disabled state */
+  &:disabled,
+  &[aria-disabled="true"] {
+    @apply status-disabled;
+  }
+}
+
+.disclosure__indicator {
+  @apply ms-auto size-4 shrink-0 text-inherit;
+
+  /**
+   * Transitions
+   */
+  @apply transition duration-250 motion-reduce:transition-none;
+
+  /* Expanded state for indicator rotation */
+  &[data-expanded] {
+    @apply -rotate-180;
+  }
+}
+
+.disclosure__content {
+  opacity: 0;
+  height: var(--collapsible-panel-height);
+  overflow: clip;
+
+  /**
+   * Transitions
+   * CRITICAL: motion-reduce must be AFTER transition for correct override specificity
+   */
+  transition:
+    height 200ms var(--ease-out-quad),
+    opacity 200ms var(--ease-out);
+  @apply motion-reduce:transition-none;
+
+  &[data-expanded] {
+    will-change: height, opacity;
+    opacity: 1;
+  }
+
+  /* Base UI measures the panel; it grows from and collapses to nothing around those frames. */
+  &[data-starting-style],
+  &[data-ending-style] {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+.disclosure__body {
+  @apply p-2;
+}

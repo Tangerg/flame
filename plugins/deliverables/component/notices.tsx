@@ -67,12 +67,14 @@ export function PendingCommands({
             <Button
               disabled={command.state !== "recoverable"}
               onClick={() => void state.recover(command.id, command.method)}
+              variant="ghost"
             >
               {t("command.recover")}
             </Button>
             <Button
               disabled={command.state !== "recoverable"}
               onClick={() => void state.retire(command.id, command.method)}
+              variant="ghost"
             >
               {t("command.retire")}
             </Button>
@@ -115,6 +117,7 @@ export function Notices({
               onClick={() => {
                 if (notice.asset) void state.save(notice.asset);
               }}
+              variant="ghost"
             >
               {t("export.savePrepared")}
             </Button>
@@ -131,6 +134,7 @@ export function Notices({
                     event.currentTarget,
                   );
               }}
+              variant="ghost"
             >
               {t("command.openRevision")}
             </Button>
@@ -149,6 +153,7 @@ export function Notices({
           <Button
             disabled={state.transfer.received >= state.transfer.total}
             onClick={state.cancelTransfer}
+            variant="ghost"
           >
             {t("transfer.cancel")}
           </Button>

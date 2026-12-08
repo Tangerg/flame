@@ -9,6 +9,7 @@ import {
   RecordBody,
   RecordGroup,
   Toolbar,
+  Label,
 } from "@flame/ui";
 import { parseJSON, projectNumbers } from "@frame/sdk/json";
 import { METHODS } from "../contracts/methods";
@@ -61,7 +62,8 @@ function SuggestionCard<T, Operation>({
       : live.pending === suggestion.revision
         ? live.baseRead?.value
         : undefined;
-  const needsProjection = !!draft?.operations.length && projection === undefined;
+  const needsProjection =
+    !!draft?.operations.length && projection === undefined;
   const settle = (outcome: "adopted" | "dismissed") =>
     state.run(METHODS.settle, {
       id: suggestion.documentId,
@@ -86,14 +88,22 @@ function SuggestionCard<T, Operation>({
             else next.delete(index);
             setChosen(next);
           }}
-          label={describe(operation)}
-        />
+        >
+          <Checkbox.Content>
+            <Checkbox.Control>
+              <Checkbox.Indicator />
+            </Checkbox.Control>
+            <Label>{describe(operation)}</Label>
+          </Checkbox.Content>
+        </Checkbox>
       ))}
       {elsewhere && <Callout kind="note">{t("suggestions.elsewhere")}</Callout>}
       <Toolbar label={t("suggestions.actions")}>
         <Button
           variant="primary"
-          disabled={state.blocked || elsewhere || needsProjection || !chosen.size}
+          disabled={
+            state.blocked || elsewhere || needsProjection || !chosen.size
+          }
           onClick={() => {
             const offered = operations.filter((_, index) => chosen.has(index));
             const base = suggestion.revision;
@@ -118,6 +128,7 @@ function SuggestionCard<T, Operation>({
         <Button
           disabled={state.blocked}
           onClick={() => void settle("dismissed")}
+          variant="ghost"
         >
           {t("suggestions.dismiss")}
         </Button>
@@ -151,22 +162,29 @@ export function Suggestions<T, Operation>({
     ) ?? [];
   if (!pending.length) return null;
   return (
-    <Disclosure
-      title={t("suggestions.title", { count: pending.length })}
-      defaultOpen
-    >
-      {pending.map((suggestion) => (
-        <SuggestionCard
-          key={suggestion.id}
-          state={state}
-          live={live}
-          suggestion={suggestion}
-          merge={merge}
-          describe={describe}
-          dateTime={dateTime}
-          t={t}
-        />
-      ))}
+    <Disclosure defaultOpen>
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("suggestions.title", { count: pending.length })}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
+          {pending.map((suggestion) => (
+            <SuggestionCard
+              key={suggestion.id}
+              state={state}
+              live={live}
+              suggestion={suggestion}
+              merge={merge}
+              describe={describe}
+              dateTime={dateTime}
+              t={t}
+            />
+          ))}
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }

@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { iconGlyph } from "@/ui/icons/index";
 import {
   useCallback,
@@ -15,7 +16,6 @@ import {
   Button,
   handoffFocus,
   Icon,
-  IconButton,
   isImeKey,
   LightboxDialog,
   scrollReaderWithForeignSelection,
@@ -442,20 +442,21 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
           contentLabel={t("message.table.content")}
           renderEntry={(trigger) =>
             trigger && (
-              <Tooltip label={expandLabel} disabled={hasClippedRows}>
+              <Tooltip disabled={hasClippedRows}>
                 {trigger}
+                <Tooltip.Content>{expandLabel}</Tooltip.Content>
               </Tooltip>
             )
           }
           trigger={
             <Button
               ref={expandRef}
-              size={hasClippedRows ? "xs" : "icon-xs"}
-              quiet={!hasClippedRows}
-              styles={hasClippedRows && type.uiSm}
               aria-expanded={previewOpen}
               aria-haspopup="dialog"
               aria-label={expandLabel}
+              variant="ghost"
+              size="sm"
+              isIconOnly={!hasClippedRows}
             >
               <Icon glyph={iconGlyph("maximize")} size="xs" />
               {hasClippedRows && expandLabel}
@@ -478,13 +479,18 @@ export function MarkdownTable({ markdownSource, bodyRowCount, children }: Props)
             </div>
           </FileReferencePresentationContext>
         </LightboxDialog>
-        <IconButton
-          icon={iconGlyph("copy")}
-          size="xs"
-          quiet
-          onClick={() => void copy()}
-          aria-label={t("message.table.copy")}
-        />
+        <Tooltip>
+          <Button
+            onClick={() => void copy()}
+            aria-label={t("message.table.copy")}
+            variant="ghost"
+            isIconOnly
+            size="sm"
+          >
+            <Icon glyph={iconGlyph("copy")} size="xs" />
+          </Button>
+          <Tooltip.Content>{t("message.table.copy")}</Tooltip.Content>
+        </Tooltip>
       </div>
       <div
         {...scroll}

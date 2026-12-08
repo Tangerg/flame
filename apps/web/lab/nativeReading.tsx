@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -5,12 +6,13 @@ import {
   CodeBlock,
   Disclosure,
   FormField,
-  ModalDialog,
   Panel,
   PanelHeader,
   TextArea,
-  TextField,
   useFieldVisibility,
+  vocab,
+  Input,
+  Modal,
 } from "@flame/ui";
 import { createLabEnvironment } from "./environment";
 import { disposeOnHmr } from "@/lib/hmr";
@@ -38,50 +40,79 @@ function Acceptance() {
       style={{ height: "100dvh", display: "grid", gridTemplateRows: "auto minmax(0, 1fr)", gap: 8 }}
     >
       <nav aria-label="Native acceptance controls">
-        <Button onClick={() => growPanel((value) => !value)}>Grow panel content</Button>
-        <Button onClick={() => growDialog((value) => !value)}>Grow dialog content</Button>
-        <Button onClick={() => setOpen(true)}>Open native dialog</Button>
+        <Button onClick={() => growPanel((value) => !value)} variant="ghost">
+          Grow panel content
+        </Button>
+        <Button onClick={() => growDialog((value) => !value)} variant="ghost">
+          Grow dialog content
+        </Button>
+        <Button onClick={() => setOpen(true)} variant="ghost">
+          Open native dialog
+        </Button>
       </nav>
       <section ref={viewport} data-native-panel style={{ overflow: "auto", minHeight: 0 }}>
         <Panel
           label="Native form"
           header={<PanelHeader title="Normal-flow fields" />}
-          controls={<TextField aria-label="Panel filter" placeholder="Filter" />}
+          controls={<Input aria-label="Panel filter" placeholder="Filter" />}
         >
           <p style={{ height: panelGrowth ? 1100 : 120 }}>Captured content before the field.</p>
           <FormField label="Panel note">
             <TextArea rows={4} defaultValue="Keep the exact draft 保留" />
           </FormField>
-          <Button onClick={() => setCommands((value) => value + 1)}>Record native command</Button>
+          <Button onClick={() => setCommands((value) => value + 1)} variant="ghost">
+            Record native command
+          </Button>
           <p role="status">Recorded native commands: {commands}</p>
-          <Disclosure title="Native disclosure">
-            <TextField aria-label="Disclosure note" defaultValue="Retained disclosure draft" />
+          <Disclosure>
+            <Disclosure.Heading>
+              <Disclosure.Trigger>
+                Native disclosure
+                <Disclosure.Indicator />
+              </Disclosure.Trigger>
+            </Disclosure.Heading>
+            <Disclosure.Content>
+              <Disclosure.Body>
+                <Input aria-label="Disclosure note" defaultValue="Retained disclosure draft" />
+              </Disclosure.Body>
+            </Disclosure.Content>
           </Disclosure>
           <CodeBlock label="Native code reader" language="typescript">
             {source}
           </CodeBlock>
         </Panel>
       </section>
-      <ModalDialog
-        open={open}
-        onOpenChange={setOpen}
-        title="Native field reading"
-        closeLabel="Close native dialog"
-        footer={<Button onClick={() => setOpen(false)}>Finish reading</Button>}
-      >
-        <p style={{ height: dialogGrowth ? 1100 : 120, flexShrink: 0 }}>
-          Captured dialog content before the field.
-        </p>
-        <FormField label="Dialog note">
-          <TextArea rows={4} defaultValue="Keep the dialog draft 保留" />
-        </FormField>
-        <FormField label="Autosized note">
-          <TextArea autosize defaultValue="Native field sizing" />
-        </FormField>
-        <CodeBlock label="Dialog code reader" language="typescript">
-          {source}
-        </CodeBlock>
-      </ModalDialog>
+      <Modal open={open} onOpenChange={setOpen}>
+        <Modal.Backdrop>
+          <Modal.Container>
+            <Modal.Dialog>
+              <Modal.CloseTrigger aria-label="Close native dialog" />
+              <Modal.Header>
+                <Modal.Heading>{"Native field reading"}</Modal.Heading>
+              </Modal.Header>
+              <Modal.Body>
+                <p style={{ height: dialogGrowth ? 1100 : 120, flexShrink: 0 }}>
+                  Captured dialog content before the field.
+                </p>
+                <FormField label="Dialog note">
+                  <TextArea rows={4} defaultValue="Keep the dialog draft 保留" />
+                </FormField>
+                <FormField label="Autosized note">
+                  <TextArea defaultValue="Native field sizing" {...stylex.props(vocab.autosize)} />
+                </FormField>
+                <CodeBlock label="Dialog code reader" language="typescript">
+                  {source}
+                </CodeBlock>
+              </Modal.Body>
+              <Modal.Footer>
+                <Button onClick={() => setOpen(false)} variant="ghost">
+                  Finish reading
+                </Button>
+              </Modal.Footer>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      </Modal>
     </main>
   );
 }

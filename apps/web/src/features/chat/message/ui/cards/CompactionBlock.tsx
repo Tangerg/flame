@@ -10,7 +10,7 @@ const cb = stylex.create({
     overflowWrap: "anywhere",
     textAlign: "left",
     lineHeight: leading.prose,
-    color: color.fgMuted,
+    color: color.muted,
   },
 });
 

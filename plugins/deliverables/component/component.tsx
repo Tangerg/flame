@@ -21,6 +21,7 @@ import {
   PanelHeader,
   PanelSection,
   Toolbar,
+  Label,
 } from "@flame/ui";
 import { CreateForm } from "./authoring";
 import {
@@ -165,15 +166,18 @@ function Workspace({ context, locale }: PluginComponentProps) {
       controls={
         <Toolbar label={t("panel.controls")}>
           {!archiveOpen && (
-            <Button onClick={state.showArchive}>{t("list.back")}</Button>
+            <Button onClick={state.showArchive} variant="ghost">
+              {t("list.back")}
+            </Button>
           )}
           {(archiveOpen || selection) && (
             <Button
-              pending={refreshing}
               aria-busy={refreshing || undefined}
               onClick={() => {
                 void state.refresh();
               }}
+              variant="ghost"
+              isPending={refreshing}
             >
               {t("refresh")}
             </Button>
@@ -193,11 +197,31 @@ function Workspace({ context, locale }: PluginComponentProps) {
         style={archiveOpen ? { display: "contents" } : undefined}
       >
         {catalogError && <Callout kind="warning">{catalogError}</Callout>}
-        <Disclosure title={t("author.new")} keepMounted>
-          <CreateForm state={state} catalog={catalog?.formats} t={t} />
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t("author.new")}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content keepMounted>
+            <Disclosure.Body>
+              <CreateForm state={state} catalog={catalog?.formats} t={t} />
+            </Disclosure.Body>
+          </Disclosure.Content>
         </Disclosure>
-        <Disclosure title={t("import.open")} keepMounted>
-          <ImportForm state={state} t={t} />
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t("import.open")}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content keepMounted>
+            <Disclosure.Body>
+              <ImportForm state={state} t={t} />
+            </Disclosure.Body>
+          </Disclosure.Content>
         </Disclosure>
         <ArchiveList
           state={state}
@@ -230,7 +254,6 @@ function Workspace({ context, locale }: PluginComponentProps) {
               <>
                 {historical && (
                   <Button
-                    size="sm"
                     onClick={({ currentTarget }) =>
                       openForReading(
                         {
@@ -240,6 +263,8 @@ function Workspace({ context, locale }: PluginComponentProps) {
                         currentTarget,
                       )
                     }
+                    variant="ghost"
+                    size="sm"
                   >
                     {t("revision.openHead")}
                   </Button>
@@ -297,13 +322,23 @@ function Workspace({ context, locale }: PluginComponentProps) {
         />
       )}
       {selection && (
-        <Disclosure title={t("history.title")}>
-          <RevisionHistory
-            state={state}
-            dateTime={dateTime}
-            t={t}
-            inspection={inspection.value}
-          />
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t("history.title")}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body>
+              <RevisionHistory
+                state={state}
+                dateTime={dateTime}
+                t={t}
+                inspection={inspection.value}
+              />
+            </Disclosure.Body>
+          </Disclosure.Content>
         </Disclosure>
       )}
       <SalesPublication
@@ -347,7 +382,6 @@ function ViewedRevision({
   return (
     <>
       <Checkbox
-        label={t("viewed.done")}
         checked={viewed}
         onCheckedChange={(checked) => {
           if (state.signal.aborted) return;
@@ -358,7 +392,14 @@ function ViewedRevision({
             setError(failureText(failure));
           }
         }}
-      />
+      >
+        <Checkbox.Content>
+          <Checkbox.Control>
+            <Checkbox.Indicator />
+          </Checkbox.Control>
+          <Label>{t("viewed.done")}</Label>
+        </Checkbox.Content>
+      </Checkbox>
       {error && (
         <Callout kind="warning">
           {t("viewed.failed")} {error}

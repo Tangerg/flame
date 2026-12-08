@@ -24,7 +24,7 @@ const si = stylex.create({
     textOverflow: "ellipsis",
     whiteSpace: { default: "nowrap", "@container conversation (max-width: 480px)": "normal" },
     fontWeight: weight.medium,
-    color: color.fg,
+    color: color.foreground,
   },
 });
 
@@ -56,10 +56,11 @@ function SessionHeading({ title }: { title: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const clipped = useClampedText(heading, title);
   return (
-    <Tooltip label={title} disabled={!clipped} side="bottom">
+    <Tooltip disabled={!clipped}>
       <h1 ref={heading} dir="auto" {...stylex.props(si.title, typeStep.uiMd)}>
         {title}
       </h1>
+      <Tooltip.Content placement="bottom">{title}</Tooltip.Content>
     </Tooltip>
   );
 }

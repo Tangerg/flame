@@ -11,10 +11,10 @@ import { sessionIsRunning, sessionIsWaiting } from "@/features/navigation/public
 import { color, leading, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 const sr = stylex.create({
   host: { position: "relative", userSelect: "none" },
-  status: { color: color.fgMuted },
+  status: { color: color.muted },
   preview: { display: "grid", gap: space.s1, lineHeight: leading.body },
   previewTitle: { fontWeight: weight.medium },
-  metadata: { color: color.fgMuted },
+  metadata: { color: color.muted },
 });
 
 interface Props {
@@ -86,8 +86,9 @@ export function SessionRow({ session, active, indented = false, onSelect }: Prop
             active={active}
             indent={indented ? "nested" : "none"}
             render={(buttonProps) => (
-              <Tooltip
-                label={
+              <Tooltip delay={500}>
+                <button {...buttonProps} />
+                <Tooltip.Content placement="right start" offset={8}>
                   <span {...stylex.props(sr.preview)}>
                     <bdi aria-hidden="true" {...stylex.props(sr.previewTitle)}>
                       {title}
@@ -105,13 +106,7 @@ export function SessionRow({ session, active, indented = false, onSelect }: Prop
                       {session.workspacePath}
                     </bdi>
                   </span>
-                }
-                side="right"
-                align="start"
-                sideOffset={8}
-                delayDuration={500}
-              >
-                <button {...buttonProps} />
+                </Tooltip.Content>
               </Tooltip>
             )}
             look="quiet"

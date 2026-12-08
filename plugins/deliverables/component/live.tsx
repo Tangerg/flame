@@ -15,18 +15,19 @@ import {
 } from "@flame/component-sdk";
 import { withReferenceSource } from "@flame/component-sdk/view-reference";
 import {
-  Badge,
   Button,
   Callout,
-  DropdownMenu,
   Icon,
   Facts,
   FormActions,
   Metadata,
   RecordGroup,
-  Segmented,
   Toolbar,
   copyText,
+  ToggleButtonGroup,
+  ToggleButton,
+  Chip,
+  Dropdown,
 } from "@flame/ui";
 import { METHODS } from "../contracts/methods";
 import type { DocumentRead, Revision } from "./types";
@@ -393,7 +394,7 @@ export function Reconcile<Operation>({
         <RecordGroup key={index}>
           <Metadata>
             {describe(result.operation)} ·{" "}
-            <Badge>{t(`draft.status.${result.status}`)}</Badge>
+            <Chip>{t(`draft.status.${result.status}`)}</Chip>
           </Metadata>
           {result.status === "conflict" && (
             <>
@@ -403,26 +404,31 @@ export function Reconcile<Operation>({
                   [t("draft.theirs"), theirs(result)],
                 ]}
               />
-              <Segmented
-                ariaLabel={t("draft.reconcile.choice")}
-                value={kept.has(index) ? "mine" : "theirs"}
-                options={[
-                  { value: "theirs", label: t("draft.keepCurrent") },
-                  { value: "mine", label: t("draft.keepMine") },
-                ]}
-                onChange={(value) => {
+              <ToggleButtonGroup
+                aria-label={t("draft.reconcile.choice")}
+                disallowEmptySelection
+                value={[kept.has(index) ? "mine" : "theirs"]}
+                onValueChange={([value]) => {
+                  if (value === undefined) return;
                   const next = new Set(kept);
                   if (value === "mine") next.add(index);
                   else next.delete(index);
                   setKept(next);
                 }}
-              />
+              >
+                <ToggleButton value="theirs">
+                  {t("draft.keepCurrent")}
+                </ToggleButton>
+                <ToggleButton value="mine">{t("draft.keepMine")}</ToggleButton>
+              </ToggleButtonGroup>
             </>
           )}
         </RecordGroup>
       ))}
       <FormActions label={t("draft.reconcile.actions")}>
-        <Button onClick={onDiscard}>{t("draft.discard")}</Button>
+        <Button onClick={onDiscard} variant="ghost">
+          {t("draft.discard")}
+        </Button>
         <Button
           variant="primary"
           onClick={() => onRebase(rebase(head, results, kept, withCurrent))}
@@ -454,7 +460,9 @@ export function RevisionNotices<T, Operation>({
       {live.editedDraft && head !== viewed && (
         <Callout kind="warning">
           {t("draft.newer")}{" "}
-          <Button onClick={() => live.open(head)}>{t("draft.compare")}</Button>
+          <Button onClick={() => live.open(head)} variant="ghost">
+            {t("draft.compare")}
+          </Button>
         </Callout>
       )}
       {pending && draft && (
@@ -462,7 +470,7 @@ export function RevisionNotices<T, Operation>({
           {viewed !== head ? (
             <Callout kind="note">
               {t("draft.elsewhere")}{" "}
-              <Button onClick={() => live.open(pending)}>
+              <Button onClick={() => live.open(pending)} variant="ghost">
                 {t("draft.openDraft")}
               </Button>
             </Callout>
@@ -476,7 +484,9 @@ export function RevisionNotices<T, Operation>({
       {(read?.error || baseRead?.error) && (
         <Callout kind="warning">
           {read?.error ?? baseRead?.error}{" "}
-          <Button onClick={live.retry}>{t("draft.retry")}</Button>
+          <Button onClick={live.retry} variant="ghost">
+            {t("draft.retry")}
+          </Button>
         </Callout>
       )}
       {!read && <Metadata role="status">{loading}</Metadata>}
@@ -512,10 +522,14 @@ export function DraftToolbar<Operation>({
             ? t("draft.unsaved", { count: draft.operations.length })
             : t("draft.clean")}
       </Metadata>
-      <Button disabled={!draft.undo.length || saving} onClick={onUndo}>
+      <Button
+        disabled={!draft.undo.length || saving}
+        onClick={onUndo}
+        variant="ghost"
+      >
         {t("draft.undo")}
       </Button>
-      <Button disabled={saving} onClick={onDiscard}>
+      <Button disabled={saving} onClick={onDiscard} variant="ghost">
         {t("draft.discard")}
       </Button>
       <Button variant="primary" disabled={!dirty || !editable} onClick={onSave}>
@@ -545,8 +559,14 @@ export function useHandoff(state: LiveState, t: Translate) {
   return {
     label: t(composer ? "handoff.add" : "handoff.copy"),
     clear: () => setHandoff(undefined),
-    hand: (reference: ComposerReference, target: ViewTarget & { revision: string }) => {
-      const href = state.context.views?.reference(DELIVERABLES_VIEW, encodeTarget(target));
+    hand: (
+      reference: ComposerReference,
+      target: ViewTarget & { revision: string },
+    ) => {
+      const href = state.context.views?.reference(
+        DELIVERABLES_VIEW,
+        encodeTarget(target),
+      );
       const captured = href
         ? { ...reference, text: withReferenceSource(reference.text, href) }
         : reference;
@@ -590,37 +610,42 @@ export function CopyLink({
   };
   const resource = views.reference(DELIVERABLES_VIEW, encodeTarget(target));
   const selection = state.selection;
-  const task = selection?.id === live.documentId && selection.revision === live.viewed
-    ? views.taskReference?.(
-        DELIVERABLES_VIEW,
-        encodeTarget({ ...target, revision: live.viewed }),
-        encodeTarget({
-          document: selection.id,
-          revision: selection.revision,
-          object: selection.object,
-        }),
-      )
-    : undefined;
+  const task =
+    selection?.id === live.documentId && selection.revision === live.viewed
+      ? views.taskReference?.(
+          DELIVERABLES_VIEW,
+          encodeTarget({ ...target, revision: live.viewed }),
+          encodeTarget({
+            document: selection.id,
+            revision: selection.revision,
+            object: selection.object,
+          }),
+        )
+      : undefined;
   const copy = (href: string) => void copyText(href).then(setCopied);
   return (
     <>
       {task ? (
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger render={<Button />}>
+        <Dropdown>
+          <Button variant="ghost">
             {t("link.copy")}
             <Icon glyph={ChevronDown} size="xs" />
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content align="start" sideOffset={4}>
-            <DropdownMenu.Item onClick={() => copy(resource)}>
-              {t("link.copyResource")}
-            </DropdownMenu.Item>
-            <DropdownMenu.Item onClick={() => copy(task)}>
-              {t("link.copyTask")}
-            </DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Root>
+          </Button>
+          <Dropdown.Popover placement="bottom start">
+            <Dropdown.Menu>
+              <Dropdown.Item onClick={() => copy(resource)}>
+                {t("link.copyResource")}
+              </Dropdown.Item>
+              <Dropdown.Item onClick={() => copy(task)}>
+                {t("link.copyTask")}
+              </Dropdown.Item>
+            </Dropdown.Menu>
+          </Dropdown.Popover>
+        </Dropdown>
       ) : (
-        <Button onClick={() => copy(resource)}>{t("link.copyResource")}</Button>
+        <Button onClick={() => copy(resource)} variant="ghost">
+          {t("link.copyResource")}
+        </Button>
       )}
       {copied !== undefined && (
         <Metadata role="status">

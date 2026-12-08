@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import {
   useId,
   useLayoutEffect,
@@ -12,7 +13,7 @@ import {
 } from "@flame/component-sdk";
 import * as token from "@flame/ui/tokens.stylex";
 import { FileBraces } from "@flame/icons/react";
-import { Button, Icon, ModalDialog, RecordBody, TextArea } from "@flame/ui";
+import { Button, Icon, RecordBody, TextArea, vocab, Modal } from "@flame/ui";
 import { McpImportError, type McpImportIssue } from "./import";
 import { IMPORT, type MCPSettings } from "./settings";
 import { CommandFeedback } from "./feedback";
@@ -90,88 +91,101 @@ export function JsonImport({
         <Icon glyph={FileBraces} size="sm" />
         {t("mcp.import")}
       </Button>
-      <ModalDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={t("mcp.import")}
-        closeLabel={t("common.close")}
-        initialFocus={field}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!busy && state.importText.trim() && !completed) void onImport();
-        }}
-        footer={
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setOpen(false)}
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={!state.importText.trim() || busy || completed}
-              pending={command?.phase === "running"}
-            >
-              {t(
-                command?.phase === "running"
-                  ? "mcp.importing"
-                  : "mcp.import.confirm",
-              )}
-            </Button>
-          </>
-        }
-      >
-        <TextArea
-          aria-label={t("mcp.import.config")}
-          ref={field}
-          font="mono"
-          style={editorStyle}
-          invalid={error?.invalid}
-          pending={busy}
-          value={state.importText}
-          onChange={(event) => {
-            setError(undefined);
-            settings.setImportText(context, event.target.value);
-          }}
-          rows={10}
-          aria-describedby={error?.invalid ? errorId : undefined}
-          placeholder={EXAMPLE}
-        />
-        {progress && !completed && (
-          <RecordBody>
-            {t("mcp.import.partial", {
-              count: progress.completed,
-              total: progress.total,
-            })}
-          </RecordBody>
-        )}
-        {error && (
-          <div
-            ref={errorRef}
-            id={errorId}
-            role="alert"
-            style={{ whiteSpace: "normal", overflowWrap: "anywhere" }}
-          >
-            {error.text}
-          </div>
-        )}
-        <CommandFeedback
-          context={context}
-          settings={settings}
-          resource={IMPORT}
-          t={t}
-        />
-        {completed && (
-          <div role="status">
-            <RecordBody>
-              {t("mcp.import.ok", { count: progress.total })}
-            </RecordBody>
-          </div>
-        )}
-      </ModalDialog>
+      <Modal open={open} onOpenChange={setOpen}>
+        <Modal.Backdrop>
+          <Modal.Container initialFocus={field}>
+            <Modal.Dialog>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!busy && state.importText.trim() && !completed)
+                    void onImport();
+                }}
+                style={{ display: "contents" }}
+              >
+                <Modal.CloseTrigger aria-label={t("common.close")} />
+                <Modal.Header>
+                  <Modal.Heading>{t("mcp.import")}</Modal.Heading>
+                </Modal.Header>
+                <Modal.Body>
+                  <TextArea
+                    aria-label={t("mcp.import.config")}
+                    ref={field}
+                    style={editorStyle}
+                    value={state.importText}
+                    onChange={(event) => {
+                      setError(undefined);
+                      settings.setImportText(context, event.target.value);
+                    }}
+                    rows={10}
+                    aria-describedby={error?.invalid ? errorId : undefined}
+                    placeholder={EXAMPLE}
+                    aria-invalid={error?.invalid || undefined}
+                    readOnly={busy}
+                    aria-disabled={busy || undefined}
+                    spellCheck={false}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    {...stylex.props(vocab.mono)}
+                  />
+                  {progress && !completed && (
+                    <RecordBody>
+                      {t("mcp.import.partial", {
+                        count: progress.completed,
+                        total: progress.total,
+                      })}
+                    </RecordBody>
+                  )}
+                  {error && (
+                    <div
+                      ref={errorRef}
+                      id={errorId}
+                      role="alert"
+                      style={{ whiteSpace: "normal", overflowWrap: "anywhere" }}
+                    >
+                      {error.text}
+                    </div>
+                  )}
+                  <CommandFeedback
+                    context={context}
+                    settings={settings}
+                    resource={IMPORT}
+                    t={t}
+                  />
+                  {completed && (
+                    <div role="status">
+                      <RecordBody>
+                        {t("mcp.import.ok", { count: progress.total })}
+                      </RecordBody>
+                    </div>
+                  )}
+                </Modal.Body>
+                <Modal.Footer>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setOpen(false)}
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={!state.importText.trim() || busy || completed}
+                    variant="primary"
+                    isPending={command?.phase === "running"}
+                  >
+                    {t(
+                      command?.phase === "running"
+                        ? "mcp.importing"
+                        : "mcp.import.confirm",
+                    )}
+                  </Button>
+                </Modal.Footer>
+              </form>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      </Modal>
     </>
   );
 }

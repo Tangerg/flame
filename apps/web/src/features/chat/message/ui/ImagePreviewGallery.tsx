@@ -14,13 +14,16 @@ import {
 import { useT } from "@/lib/i18n/index";
 import { useCommandAction } from "@/features/command/public/commandAction";
 import {
-  IconButton,
   ScrollRegion,
   LightboxDialog,
   ImageViewport,
   type ImageSource,
   isImageCameraTarget,
-  SystemMessage,
+  Button,
+  Tooltip,
+  Icon,
+  Alert,
+  mediaButton,
 } from "@flame/ui";
 import { useImageSave } from "@/features/chat/public/imageSave";
 import { MESSAGE_CONTENT_SELECTOR } from "@/features/chat/message/ui/messageContent";
@@ -249,61 +252,86 @@ export function ImagePreviewGallery({ item, trigger, renderEntry, finalFocus }: 
               )}
             </div>
             <div {...stylex.props(ig.actions)}>
-              <IconButton
-                icon={iconGlyph("download")}
-                aria-label={t("message.image.download")}
-                aria-busy={save.busy}
-                aria-describedby={failure ? failureId : undefined}
-                pending={save.busy}
-                onClick={download}
-                variant="mediaTray"
-                size="xl"
-              />
-              <IconButton
-                icon={iconGlyph("x")}
-                aria-label={t("message.image.close")}
-                onClick={() => setGallery(null)}
-                variant="mediaTray"
-                size="xl"
-              />
+              <Tooltip>
+                <Button
+                  aria-label={t("message.image.download")}
+                  aria-busy={save.busy}
+                  aria-describedby={failure ? failureId : undefined}
+                  onClick={download}
+                  variant="ghost"
+                  isIconOnly
+                  isPending={save.busy}
+                  size="lg"
+                  {...stylex.props(mediaButton.tray)}
+                >
+                  <Icon glyph={iconGlyph("download")} size="md" />
+                </Button>
+                <Tooltip.Content>{t("message.image.download")}</Tooltip.Content>
+              </Tooltip>
+              <Tooltip>
+                <Button
+                  aria-label={t("message.image.close")}
+                  onClick={() => setGallery(null)}
+                  variant="ghost"
+                  isIconOnly
+                  size="lg"
+                  {...stylex.props(mediaButton.tray)}
+                >
+                  <Icon glyph={iconGlyph("x")} size="md" />
+                </Button>
+                <Tooltip.Content>{t("message.image.close")}</Tooltip.Content>
+              </Tooltip>
             </div>
           </div>
           {failure && (
             <ScrollRegion label={t("message.image.downloadFailed")} styles={ig.feedback}>
-              <SystemMessage id={failureId} variant="error">
-                {`${failure.message}\n${failure.label}`}
-              </SystemMessage>
+              <Alert id={failureId} status="danger">
+                <Alert.Indicator />
+                <Alert.Content>
+                  <Alert.Description>{`${failure.message}\n${failure.label}`}</Alert.Description>
+                </Alert.Content>
+              </Alert>
             </ScrollRegion>
           )}
         </div>
         {hasGallery && (
           <>
-            <IconButton
-              icon={iconGlyph("chevron-left")}
-              aria-label={t("message.image.previous")}
-              disabled={gallery!.index === 0}
-              focusableWhenDisabled
-              onClick={(event) => {
-                event.stopPropagation();
-                setGalleryIndex(gallery!.index - 1);
-              }}
-              variant="media"
-              size="xl"
-              className={stylex.props(ig.prev).className}
-            />
-            <IconButton
-              icon={iconGlyph("chevron-right")}
-              aria-label={t("message.image.next")}
-              disabled={gallery!.index === gallery!.items.length - 1}
-              focusableWhenDisabled
-              onClick={(event) => {
-                event.stopPropagation();
-                setGalleryIndex(gallery!.index + 1);
-              }}
-              variant="media"
-              size="xl"
-              className={stylex.props(ig.next).className}
-            />
+            <Tooltip>
+              <Button
+                aria-label={t("message.image.previous")}
+                disabled={gallery!.index === 0}
+                focusableWhenDisabled
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setGalleryIndex(gallery!.index - 1);
+                }}
+                className={stylex.props(mediaButton.scrim, ig.prev).className}
+                variant="ghost"
+                isIconOnly
+                size="lg"
+              >
+                <Icon glyph={iconGlyph("chevron-left")} size="md" />
+              </Button>
+              <Tooltip.Content>{t("message.image.previous")}</Tooltip.Content>
+            </Tooltip>
+            <Tooltip>
+              <Button
+                aria-label={t("message.image.next")}
+                disabled={gallery!.index === gallery!.items.length - 1}
+                focusableWhenDisabled
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setGalleryIndex(gallery!.index + 1);
+                }}
+                className={stylex.props(mediaButton.scrim, ig.next).className}
+                variant="ghost"
+                isIconOnly
+                size="lg"
+              >
+                <Icon glyph={iconGlyph("chevron-right")} size="md" />
+              </Button>
+              <Tooltip.Content>{t("message.image.next")}</Tooltip.Content>
+            </Tooltip>
           </>
         )}
         {active && (

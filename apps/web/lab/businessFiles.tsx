@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as stylex from "@stylexjs/stylex";
-import { FormField, TextField } from "@flame/ui";
+import { FormField, Input } from "@flame/ui";
 import { FilePath } from "@/ui/atoms/file-path";
 import { businessMessages as messages } from "./businessMessages";
 import { businessStyles as styles } from "./businessStyles";
@@ -21,7 +21,7 @@ function FileIdentityEditor({
   return (
     <div {...stylex.props(styles.stack)}>
       <FormField label={localize(messages.samples.path, locale)}>
-        <TextField
+        <Input
           value={path}
           autoCapitalize="off"
           autoCorrect="off"

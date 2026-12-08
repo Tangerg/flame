@@ -33,9 +33,9 @@ const CODE_BLOCK_APPEARANCE = `${CODE_SURFACE}
 
 // The pinned gutter covers source text when it scrolls horizontally.
 const FILE_APPEARANCE = `${CODE_SURFACE}
-:host { --diffs-fg-number-override: var(--color-text-muted); }
+:host { --diffs-fg-number-override: var(--muted); }
 [data-gutter] {
-  background-color: var(--color-bg);
+  background-color: var(--color-canvas);
   background-image: var(--surface-texture, none);
 }`;
 
@@ -68,7 +68,7 @@ function numberServedLines(code: HTMLElement, { startLine, endLine }: ServedRang
 function markTargetLine(line: HTMLElement): void {
   line.setAttribute(FILE_TARGET_LINE, "");
   line.style.backgroundColor = "var(--wash-selected)";
-  line.style.boxShadow = "inset 2px 0 0 var(--color-accent-text)";
+  line.style.boxShadow = "inset 2px 0 0 var(--accent-soft-foreground)";
 }
 
 function clearTargetLine(line: HTMLElement): void {

@@ -1,16 +1,21 @@
-import { useId, useState, type ComponentProps } from "react";
+import { useId, useState } from "react";
 import * as stylex from "@stylexjs/stylex";
 import { Bell } from "@flame/icons/react";
 import {
+  Badge,
   Button,
   Checkbox,
   FormField,
-  IconButton,
   SearchField,
   Select,
   Switch,
   TextArea,
-  TextField,
+  ListBox,
+  Label,
+  vocab,
+  Input,
+  Tooltip,
+  Icon,
 } from "@flame/ui";
 import { foundationMessages } from "./foundationMessages";
 import { foundationStyles as styles } from "./foundationStyles";
@@ -22,18 +27,7 @@ import {
 import type { LabExampleProps } from "./story";
 
 const CONTROL_STATES = [views.editable, views.disabled, views.pending] as const;
-const ICON_SIZES = [...foundationControlSizes, "xl"] as const satisfies readonly ComponentProps<
-  typeof IconButton
->["size"][];
-const FIELD_VARIANTS = ["boxed", "bare", "inline"] as const satisfies readonly ComponentProps<
-  typeof TextField
->["variant"][];
-const FIELD_SIZES = ["sm", "md", "lg"] as const satisfies readonly ComponentProps<
-  typeof TextField
->["size"][];
-const AREA_VARIANTS = [...FIELD_VARIANTS, "well"] as const satisfies readonly ComponentProps<
-  typeof TextArea
->["variant"][];
+const FIELD_VARIANTS = ["primary", "secondary"] as const;
 const UNREAD_NOTIFICATIONS = 3;
 
 export function ButtonExample({ variant, locale, observe }: LabExampleProps) {
@@ -59,10 +53,10 @@ export function ButtonExample({ variant, locale, observe }: LabExampleProps) {
           <div key={state.id} {...stylex.props(styles.pair)}>
             <span {...stylex.props(styles.label)}>{state.title[locale]}</span>
             <Button
-              variant="primary"
               disabled={state.id === views.disabled.id}
-              pending={state.id === views.pending.id}
               onClick={() => observe("click", state.id)}
+              variant="primary"
+              isPending={state.id === views.pending.id}
             >
               {copy.continue}
             </Button>
@@ -76,22 +70,16 @@ export function ButtonExample({ variant, locale, observe }: LabExampleProps) {
       {foundationButtonVariants.map((appearance) => (
         <div key={appearance} {...stylex.props(styles.pair)}>
           <span {...stylex.props(styles.label)}>{appearance}</span>
-          <div
-            {...stylex.props(
-              (appearance === "media" || appearance === "mediaTray") && styles.media,
-            )}
-          >
-            <Button variant={appearance} onClick={() => observe("click", appearance)}>
-              {copy.continue}
-            </Button>
-          </div>
+          <Button variant={appearance} onClick={() => observe("click", appearance)}>
+            {copy.continue}
+          </Button>
         </div>
       ))}
     </div>
   );
 }
 
-export function IconButtonExample({ variant, locale, observe }: LabExampleProps) {
+export function IconOnlyButtonExample({ variant, locale, observe }: LabExampleProps) {
   const copy = foundationMessages[locale];
   const [unread, setUnread] = useState(UNREAD_NOTIFICATIONS);
   const activate = (detail: string) => {
@@ -104,14 +92,20 @@ export function IconButtonExample({ variant, locale, observe }: LabExampleProps)
         {CONTROL_STATES.map((state) => (
           <div key={state.id} {...stylex.props(styles.pair)}>
             <span {...stylex.props(styles.label)}>{state.title[locale]}</span>
-            <IconButton
-              icon={Bell}
-              aria-label={copy.notifications}
-              disabled={state.id === views.disabled.id}
-              pending={state.id === views.pending.id}
-              badge={unread}
-              onClick={() => activate(state.id)}
-            />
+            <Tooltip>
+              <Button
+                aria-label={copy.notifications}
+                disabled={state.id === views.disabled.id}
+                onClick={() => activate(state.id)}
+                variant="ghost"
+                isIconOnly
+                isPending={state.id === views.pending.id}
+              >
+                <Icon glyph={Bell} />
+                <UnreadBadge count={unread} />
+              </Button>
+              <Tooltip.Content>{copy.notifications}</Tooltip.Content>
+            </Tooltip>
           </div>
         ))}
       </div>
@@ -119,19 +113,34 @@ export function IconButtonExample({ variant, locale, observe }: LabExampleProps)
   }
   return (
     <div {...stylex.props(styles.row, styles.comparison)}>
-      {ICON_SIZES.map((size) => (
+      {foundationControlSizes.map((size) => (
         <div key={size} {...stylex.props(styles.pair)}>
           <span {...stylex.props(styles.label)}>{size}</span>
-          <IconButton
-            icon={Bell}
-            size={size}
-            aria-label={copy.notifications}
-            badge={unread}
-            onClick={() => activate(size)}
-          />
+          <Tooltip>
+            <Button
+              aria-label={copy.notifications}
+              onClick={() => activate(size)}
+              variant="ghost"
+              isIconOnly
+              size={size}
+            >
+              <Icon glyph={Bell} />
+              <UnreadBadge count={unread} />
+            </Button>
+            <Tooltip.Content>{copy.notifications}</Tooltip.Content>
+          </Tooltip>
         </div>
       ))}
     </div>
+  );
+}
+
+function UnreadBadge({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <Badge color="accent" variant="primary" size="sm" placement="top-right">
+      {count}
+    </Badge>
   );
 }
 
@@ -143,37 +152,27 @@ export function TextFieldExample({ variant, locale, observe }: LabExampleProps) 
     setValue(next);
     observe("valueChange.length", next.length);
   };
-  if (variant === views.sizes.id) {
-    return (
-      <div {...stylex.props(styles.stack)}>
-        {FIELD_SIZES.map((size) => (
-          <FormField key={size} label={size}>
-            <TextField size={size} value={value} onChange={(event) => change(event.target.value)} />
-          </FormField>
-        ))}
-      </div>
-    );
-  }
   if (variant === views.states.id) {
     const invalid = value.trim().length === 0;
     return (
       <div {...stylex.props(styles.stack)}>
         <FormField label={copy.name}>
-          <TextField
+          <Input
             value={value}
-            invalid={invalid}
             aria-describedby={invalid ? feedback : undefined}
             onChange={(event) => change(event.target.value)}
+            aria-invalid={invalid || undefined}
           />
         </FormField>
         {invalid && <p id={feedback}>{copy.invalid}</p>}
         {CONTROL_STATES.map((state) => (
           <FormField key={state.id} label={state.title[locale]}>
-            <TextField
+            <Input
               value={value}
               disabled={state.id === views.disabled.id}
-              pending={state.id === views.pending.id}
               onChange={(event) => change(event.target.value)}
+              readOnly={state.id === views.pending.id}
+              aria-disabled={state.id === views.pending.id || undefined}
             />
           </FormField>
         ))}
@@ -184,7 +183,7 @@ export function TextFieldExample({ variant, locale, observe }: LabExampleProps) 
     <div {...stylex.props(styles.stack)}>
       {FIELD_VARIANTS.map((appearance) => (
         <FormField key={appearance} label={appearance}>
-          <TextField
+          <Input
             variant={appearance}
             value={value}
             onChange={(event) => change(event.target.value)}
@@ -206,12 +205,11 @@ export function TextAreaExample({ variant, locale, observe }: LabExampleProps) {
     return (
       <FormField label={copy.note}>
         <TextArea
-          autosize
           rows={1}
           value={value}
           placeholder={copy.notePlaceholder}
-          styles={styles.area}
           onChange={(event) => change(event.target.value)}
+          {...stylex.props(vocab.autosize, styles.area)}
         />
       </FormField>
     );
@@ -225,8 +223,9 @@ export function TextAreaExample({ variant, locale, observe }: LabExampleProps) {
               rows={2}
               value={value}
               disabled={state.id === views.disabled.id}
-              pending={state.id === views.pending.id}
               onChange={(event) => change(event.target.value)}
+              readOnly={state.id === views.pending.id}
+              aria-disabled={state.id === views.pending.id || undefined}
             />
           </FormField>
         ))}
@@ -235,7 +234,7 @@ export function TextAreaExample({ variant, locale, observe }: LabExampleProps) {
   }
   return (
     <div {...stylex.props(styles.stack)}>
-      {AREA_VARIANTS.map((appearance) => (
+      {FIELD_VARIANTS.map((appearance) => (
         <FormField key={appearance} label={appearance}>
           <TextArea
             variant={appearance}
@@ -263,14 +262,19 @@ export function SearchExample({ variant, locale, observe }: LabExampleProps) {
     <div {...stylex.props(styles.stack)}>
       <SearchField
         value={value}
-        onChange={(event) => change(event.target.value)}
         onClear={() => change("")}
-        clearLabel={copy.clear}
-        aria-label={copy.search}
-        placeholder={copy.searchPlaceholder}
         disabled={variant === views.disabled.id}
-        pending={variant === views.pending.id}
-      />
+      >
+        <SearchField.Group>
+          <SearchField.SearchIcon />
+          <SearchField.Input
+            onChange={(event) => change(event.target.value)}
+            aria-label={copy.search}
+            placeholder={copy.searchPlaceholder}
+          />
+          <SearchField.ClearButton aria-label={copy.clear} />
+        </SearchField.Group>
+      </SearchField>
       {examples.length ? (
         <ul {...stylex.props(styles.list)}>
           {examples.map((label) => (
@@ -291,12 +295,18 @@ export function CheckboxExample({ variant, locale, observe }: LabExampleProps) {
     <Checkbox
       checked={checked}
       disabled={variant === views.disabled.id}
-      label={copy.includeDetails}
       onCheckedChange={(next) => {
         setChecked(next);
         observe("checkedChange", next);
       }}
-    />
+    >
+      <Checkbox.Content>
+        <Checkbox.Control>
+          <Checkbox.Indicator />
+        </Checkbox.Control>
+        <Label>{copy.includeDetails}</Label>
+      </Checkbox.Content>
+    </Checkbox>
   );
 }
 
@@ -309,12 +319,17 @@ export function SwitchExample({ variant, locale, observe }: LabExampleProps) {
       <Switch
         checked={checked}
         disabled={variant === views.disabled.id}
-        ariaLabel={copy.enableNotifications}
         onCheckedChange={(next) => {
           setChecked(next);
           observe("checkedChange", next);
         }}
-      />
+      >
+        <Switch.Content aria-label={copy.enableNotifications}>
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+        </Switch.Content>
+      </Switch>
     </div>
   );
 }
@@ -333,19 +348,38 @@ export function SelectExample({ variant, locale, observe }: LabExampleProps) {
     setValue(next);
     observe("valueChange", next);
   };
-  if (variant === views.sizes.id)
+  if (variant === views.styles.id)
     return (
       <div {...stylex.props(styles.stack)}>
-        {FIELD_SIZES.map((size) => (
-          <div key={size} {...stylex.props(styles.pair)}>
-            <span {...stylex.props(styles.label)}>{size}</span>
+        {FIELD_VARIANTS.map((appearance) => (
+          <div key={appearance} {...stylex.props(styles.pair)}>
+            <span {...stylex.props(styles.label)}>{appearance}</span>
             <Select
+              placeholder={copy.status}
+              variant={appearance}
               value={value}
-              onValueChange={change}
-              options={options}
-              label={`${copy.status} · ${size}`}
-              size={size}
-            />
+              onValueChange={(value) => value !== null && change(value)}
+              items={options}
+            >
+              <Select.Trigger aria-label={`${copy.status} · ${appearance}`}>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {(option) => (
+                    <ListBox.Item
+                      id={option.value}
+                      textValue={option.label}
+                      disabled={option.disabled}
+                    >
+                      {option.label}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  )}
+                </ListBox>
+              </Select.Popover>
+            </Select>
           </div>
         ))}
       </div>
@@ -353,14 +387,28 @@ export function SelectExample({ variant, locale, observe }: LabExampleProps) {
   return (
     <div {...stylex.props(styles.stack)}>
       <Select
+        placeholder={copy.status}
         value={value}
-        onValueChange={change}
-        options={options}
-        label={copy.status}
+        onValueChange={(value) => value !== null && change(value)}
         disabled={variant === views.disabled.id}
         invalid={invalid}
-        aria-describedby={invalid ? feedback : undefined}
-      />
+        items={options}
+      >
+        <Select.Trigger aria-label={copy.status} aria-describedby={invalid ? feedback : undefined}>
+          <Select.Value />
+          <Select.Indicator />
+        </Select.Trigger>
+        <Select.Popover>
+          <ListBox>
+            {(option) => (
+              <ListBox.Item id={option.value} textValue={option.label} disabled={option.disabled}>
+                {option.label}
+                <ListBox.ItemIndicator />
+              </ListBox.Item>
+            )}
+          </ListBox>
+        </Select.Popover>
+      </Select>
       {invalid && <p id={feedback}>{copy.selectRequired}</p>}
     </div>
   );

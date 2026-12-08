@@ -9,16 +9,14 @@ import {
   type Translate,
   useTranslator,
 } from "@flame/component-sdk";
-import { Activity, Refresh } from "@flame/icons/react";
+import { Activity, Ellipsis, Refresh } from "@flame/icons/react";
 import {
   Toolbar,
   Panel,
   PanelHeader,
   PanelSection,
-  ActionMenu,
+  Dropdown,
   Hang,
-  Segmented,
-  IconButton,
   CodeBlock,
   Disclosure,
   EmptyState,
@@ -27,8 +25,14 @@ import {
   RecordGroup,
   RecordSummary,
   RecordBody,
-  Badge,
   type Fact,
+  ToggleButtonGroup,
+  ToggleButton,
+  Button,
+  Tooltip,
+  Icon,
+  Chip,
+  ListRow,
 } from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -66,7 +70,7 @@ function title(
         }
         status={
           row.status === "error" && (
-            <Badge tone="negative">{t("span.status.error")}</Badge>
+            <Chip color="danger">{t("span.status.error")}</Chip>
           )
         }
       />
@@ -85,14 +89,14 @@ function title(
             {clock.format(new Date(row.timeMs))}
           </time>
         }
-        status={<Badge>{row.severity}</Badge>}
+        status={<Chip>{row.severity}</Chip>}
       />
     );
   return (
     <RecordSummary
       title={row.name}
       description={row.description || undefined}
-      status={<Badge>{t(`metric.kind.${row.kind}`)}</Badge>}
+      status={<Chip>{t(`metric.kind.${row.kind}`)}</Chip>}
     />
   );
 }
@@ -143,82 +147,107 @@ function DiagnosticsReport({
       aria-label={t("observations.title")}
     >
       {rows.map((row) => (
-        <Disclosure
-          variant="row"
-          key={`${signal}:${row.id}`}
-          title={title(row, t, clock, measure)}
-        >
-          {"durationMillis" in row && (
-            <>
-              {row.statusMessage && (
-                <RecordBody>{row.statusMessage}</RecordBody>
-              )}
-              <Facts
-                values={[
-                  [t("fact.started"), moment.format(new Date(row.startMs))],
-                  [
-                    t("fact.duration"),
-                    t("duration.ms", {
-                      ms: measure.format(row.durationMillis),
-                    }),
-                  ],
-                  [t("fact.trace"), row.traceId],
-                  [t("fact.parentSpan"), row.parentSpanId],
-                ]}
-              />
-            </>
-          )}
-          {"severity" in row && (
-            <>
-              <RecordBody>{row.body}</RecordBody>
-              <Facts
-                values={[
-                  [t("fact.recorded"), moment.format(new Date(row.timeMs))],
-                  [t("fact.trace"), row.traceId],
-                  [t("fact.span"), row.spanId],
-                ]}
-              />
-            </>
-          )}
-          {"count" in row && (
-            <Facts
-              values={(["count", "sum", "p50", "p95", "avg"] as const)
-                .filter((key) => row[key] !== undefined)
-                .map(
-                  (key) =>
-                    [
-                      t(`metric.${key}`),
-                      row.unit && (key !== "count" || row.kind !== "histogram")
-                        ? `${measure.format(row[key]!)} ${row.unit}`
-                        : measure.format(row[key]!),
-                    ] as Fact,
+        <ListRow key={`${signal}:${row.id}`}>
+          <Disclosure>
+            <Disclosure.Heading>
+              <Disclosure.Trigger>
+                {title(row, t, clock, measure)}
+                <Disclosure.Indicator />
+              </Disclosure.Trigger>
+            </Disclosure.Heading>
+            <Disclosure.Content>
+              <Disclosure.Body>
+                {"durationMillis" in row && (
+                  <>
+                    {row.statusMessage && (
+                      <RecordBody>{row.statusMessage}</RecordBody>
+                    )}
+                    <Facts
+                      values={[
+                        [
+                          t("fact.started"),
+                          moment.format(new Date(row.startMs)),
+                        ],
+                        [
+                          t("fact.duration"),
+                          t("duration.ms", {
+                            ms: measure.format(row.durationMillis),
+                          }),
+                        ],
+                        [t("fact.trace"), row.traceId],
+                        [t("fact.parentSpan"), row.parentSpanId],
+                      ]}
+                    />
+                  </>
                 )}
-            />
-          )}
-          {Object.keys(row.attrs).length > 0 && (
-            <PanelSection title={t("attributes.title")}>
-              <Facts
-                values={Object.entries(row.attrs).map(([key, value]) => [
-                  key,
-                  String(value),
-                ])}
-              />
-            </PanelSection>
-          )}
-          <Disclosure title={t("raw.title")}>
-            <CodeBlock
-              label={t("raw.label")}
-              language="json"
-              labels={{
-                copy: t("code.copy"),
-                wrap: t("code.wrap"),
-                unwrap: t("code.unwrap"),
-              }}
-            >
-              {JSON.stringify(row, null, 2)}
-            </CodeBlock>
+                {"severity" in row && (
+                  <>
+                    <RecordBody>{row.body}</RecordBody>
+                    <Facts
+                      values={[
+                        [
+                          t("fact.recorded"),
+                          moment.format(new Date(row.timeMs)),
+                        ],
+                        [t("fact.trace"), row.traceId],
+                        [t("fact.span"), row.spanId],
+                      ]}
+                    />
+                  </>
+                )}
+                {"count" in row && (
+                  <Facts
+                    values={(["count", "sum", "p50", "p95", "avg"] as const)
+                      .filter((key) => row[key] !== undefined)
+                      .map(
+                        (key) =>
+                          [
+                            t(`metric.${key}`),
+                            row.unit &&
+                            (key !== "count" || row.kind !== "histogram")
+                              ? `${measure.format(row[key]!)} ${row.unit}`
+                              : measure.format(row[key]!),
+                          ] as Fact,
+                      )}
+                  />
+                )}
+                {Object.keys(row.attrs).length > 0 && (
+                  <PanelSection title={t("attributes.title")}>
+                    <Facts
+                      values={Object.entries(row.attrs).map(([key, value]) => [
+                        key,
+                        String(value),
+                      ])}
+                    />
+                  </PanelSection>
+                )}
+                <Disclosure>
+                  <Disclosure.Heading>
+                    <Disclosure.Trigger>
+                      {t("raw.title")}
+                      <Disclosure.Indicator />
+                    </Disclosure.Trigger>
+                  </Disclosure.Heading>
+                  <Disclosure.Content>
+                    <Disclosure.Body>
+                      <CodeBlock
+                        label={t("raw.label")}
+                        language="json"
+                        labels={{
+                          copy: t("code.copy"),
+                          wrap: t("code.wrap"),
+                          unwrap: t("code.unwrap"),
+                        }}
+                      >
+                        {JSON.stringify(row, null, 2)}
+                      </CodeBlock>
+                    </Disclosure.Body>
+                  </Disclosure.Content>
+                </Disclosure>
+              </Disclosure.Body>
+            </Disclosure.Content>
           </Disclosure>
-        </Disclosure>
+        </ListRow>
       ))}
     </RecordGroup>
   );
@@ -271,42 +300,62 @@ export function Diagnostics({ context, locale }: PluginComponentProps) {
           label={t("controls.label")}
           actions={
             <>
-              <IconButton
-                icon={Refresh}
-                aria-label={t("refresh")}
-                size="md"
-                disabled={componentSignal.aborted}
-                onClick={refresh}
-              />
-              <ActionMenu
-                label={t("actions.label")}
-                disabled={componentSignal.aborted}
-                items={[
-                  {
-                    label: t("actions.clear"),
-                    tone: "negative",
-                    onSelect: clear,
-                  },
-                ]}
-              />
+              <Tooltip>
+                <Button
+                  aria-label={t("refresh")}
+                  disabled={componentSignal.aborted}
+                  onClick={refresh}
+                  variant="ghost"
+                  isIconOnly
+                  size="md"
+                >
+                  <Icon glyph={Refresh} size="md" />
+                </Button>
+                <Tooltip.Content>{t("refresh")}</Tooltip.Content>
+              </Tooltip>
+              <Dropdown>
+                <Button
+                  aria-label={t("actions.label")}
+                  disabled={componentSignal.aborted}
+                  variant="ghost"
+                  isIconOnly
+                >
+                  <Icon glyph={Ellipsis} />
+                </Button>
+                <Dropdown.Popover
+                  placement="bottom end"
+                  aria-label={t("actions.label")}
+                >
+                  <Dropdown.Menu>
+                    <Dropdown.Item variant="danger" onClick={clear}>
+                      {t("actions.clear")}
+                    </Dropdown.Item>
+                  </Dropdown.Menu>
+                </Dropdown.Popover>
+              </Dropdown>
             </>
           }
         >
           <Hang>
-            <Segmented
-              ariaLabel={t("signal.label")}
-              value={signal}
-              onChange={(value) => setSignal(value as Signal)}
-              options={(["spans", "metrics", "logs"] as const).map((value) => ({
-                value,
-                label: read.snapshot
-                  ? t("signal.count", {
-                      signal: t(`signal.${value}`),
-                      count: read.snapshot[value].length,
-                    })
-                  : t(`signal.${value}`),
-              }))}
-            />
+            <ToggleButtonGroup
+              aria-label={t("signal.label")}
+              disallowEmptySelection
+              value={[signal]}
+              onValueChange={([value]) =>
+                value !== undefined && setSignal(value as Signal)
+              }
+            >
+              {(["spans", "metrics", "logs"] as const).map((value) => (
+                <ToggleButton key={value} value={value}>
+                  {read.snapshot
+                    ? t("signal.count", {
+                        signal: t(`signal.${value}`),
+                        count: read.snapshot[value].length,
+                      })
+                    : t(`signal.${value}`)}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
           </Hang>
         </Toolbar>
       }

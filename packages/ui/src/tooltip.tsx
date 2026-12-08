@@ -1,80 +1,226 @@
-import * as stylex from "@stylexjs/stylex";
-import type { StyleXStyles } from "@stylexjs/stylex";
+import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import {
+  Children,
+  createContext,
+  isValidElement,
+  use,
   useLayoutEffect,
   useState,
+  type ComponentPropsWithRef,
   type ReactElement,
   type ReactNode,
   type RefObject,
 } from "react";
-import { font, leading, space, type } from "./tokens.stylex";
-import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
-import { FLOATING_LAYER, FLOATING_TIP } from "./floating-surface";
+import { clsx } from "clsx";
+import { composeClassName } from "./class-name";
+import { cssTime } from "./css-variable";
+import { positionerPlacement, type Placement } from "./overlay-placement";
 import {
   useHiddenPopupRelease,
   useHiddenRootRetirement,
 } from "./popup-visibility";
+import { tooltipVariants } from "./styles/components/tooltip.styles";
 
-const tip = stylex.create({
-  layer: { pointerEvents: "none" },
-  measure: {
-    paddingInline: space.s3,
-    paddingBlock: space.s1_5,
-    fontFamily: font.sans,
-    lineHeight: leading.snug,
-    pointerEvents: {
-      default: "auto",
-      ':is([data-instant="focus"])': "none",
-    },
-  },
-  label: { maxWidth: "280px", overflowWrap: "anywhere" },
-});
+export type TooltipActions = BaseTooltip.Root.Actions;
 
-export interface TooltipProviderProps {
+interface TooltipTiming {
+  delay?: number;
+  closeDelay?: number;
+}
+
+const TooltipContext = createContext<TooltipTiming>({});
+
+export interface TooltipProps extends TooltipTiming {
+  /** The trigger element(s) followed by `Tooltip.Content`. */
   children: ReactNode;
-}
-
-export type TooltipActions = TooltipPrimitive.Root.Actions;
-
-interface TooltipPlacement {
-  side?: TooltipPrimitive.Positioner.Props["side"];
-  align?: TooltipPrimitive.Positioner.Props["align"];
-  sideOffset?: number;
-}
-
-interface TooltipOpenBehavior {
+  disabled?: boolean;
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Vetoes an opening for its trigger, such as a label that is not truncated. */
   canOpen?: (trigger: Element) => boolean;
   actionsRef?: RefObject<TooltipActions | null>;
 }
 
-interface Props extends TooltipOpenBehavior, TooltipPlacement {
-  label?: ReactNode;
-  disabled?: boolean;
-  delayDuration?: number;
-  children: ReactElement;
+function TooltipRoot({
+  children,
+  delay,
+  closeDelay,
+  disabled,
+  open,
+  defaultOpen,
+  onOpenChange,
+  canOpen,
+  actionsRef,
+}: TooltipProps) {
+  const retirement = useHiddenRootRetirement<
+    TooltipActions,
+    BaseTooltip.Root.ChangeEventDetails
+  >({
+    open,
+    defaultOpen,
+    actionsRef,
+    onOpenChange: (next, details) => {
+      if (next && canOpen && (!details.trigger || !canOpen(details.trigger))) {
+        details.cancel();
+        return;
+      }
+      onOpenChange?.(next);
+    },
+  });
+  const timing = {
+    delay: delay ?? cssTime("--tooltip-delay"),
+    closeDelay: closeDelay ?? cssTime("--tooltip-close-delay"),
+  };
+  return (
+    <TooltipContext value={timing}>
+      <BaseTooltip.Root
+        disabled={disabled}
+        open={open}
+        defaultOpen={defaultOpen}
+        {...retirement}
+      >
+        {Children.map(children, (child) =>
+          isValidElement(child) &&
+          child.type !== TooltipContent &&
+          child.type !== TooltipTrigger ? (
+            <BaseTooltip.Trigger
+              render={child as ReactElement<Record<string, unknown>>}
+              delay={timing.delay}
+              closeDelay={timing.closeDelay}
+            />
+          ) : (
+            child
+          ),
+        )}
+      </BaseTooltip.Root>
+    </TooltipContext>
+  );
 }
 
-interface RichTooltipProps extends TooltipOpenBehavior, TooltipPlacement {
-  trigger: ReactElement;
+export interface TooltipTriggerProps extends ComponentPropsWithRef<"div"> {}
+
+// Wraps content that cannot take focus itself, as HeroUI's trigger does.
+function TooltipTrigger({ className, ...props }: TooltipTriggerProps) {
+  const timing = use(TooltipContext);
+  return (
+    <BaseTooltip.Trigger
+      delay={timing.delay}
+      closeDelay={timing.closeDelay}
+      render={
+        <div
+          role="button"
+          tabIndex={0}
+          data-slot="tooltip-trigger"
+          {...props}
+          className={clsx(tooltipVariants().trigger(), className)}
+        />
+      }
+    />
+  );
+}
+
+export interface TooltipContentProps
+  extends Omit<ComponentPropsWithRef<typeof BaseTooltip.Popup>, "children"> {
   children: ReactNode;
-  disabled?: boolean;
-  delay?: number;
-  styles?: StyleXStyles;
+  placement?: Placement;
+  offset?: number;
+  showArrow?: boolean;
+}
+
+function TooltipContent({
+  children,
+  className,
+  placement = "top",
+  offset,
+  showArrow = false,
+  ...props
+}: TooltipContentProps) {
+  const { portalRef } = useHiddenPopupRelease();
+  const { side, align } = positionerPlacement(placement);
+  return (
+    <BaseTooltip.Portal ref={portalRef}>
+      <BaseTooltip.Positioner
+        side={side}
+        align={align}
+        sideOffset={offset ?? (showArrow ? 7 : 3)}
+        style={{ zIndex: "var(--z-index-overlay)" }}
+      >
+        <BaseTooltip.Popup
+          role="tooltip"
+          data-slot="tooltip"
+          {...props}
+          className={composeClassName(tooltipVariants().base(), className)}
+        >
+          {children}
+        </BaseTooltip.Popup>
+      </BaseTooltip.Positioner>
+    </BaseTooltip.Portal>
+  );
+}
+
+function TooltipArrow({
+  children,
+  ...props
+}: ComponentPropsWithRef<typeof BaseTooltip.Arrow>) {
+  return (
+    <BaseTooltip.Arrow data-slot="tooltip-arrow" {...props}>
+      {children ?? <OverlayArrow />}
+    </BaseTooltip.Arrow>
+  );
+}
+
+export function OverlayArrow() {
+  return (
+    <svg
+      data-slot="overlay-arrow"
+      fill="none"
+      height="12"
+      viewBox="0 0 12 12"
+      width="12"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M0 0C5.48483 8 6.5 8 12 0Z" />
+    </svg>
+  );
+}
+
+export const Tooltip = Object.assign(TooltipRoot, {
+  Provider: BaseTooltip.Provider,
+  Trigger: TooltipTrigger,
+  Content: TooltipContent,
+  Arrow: TooltipArrow,
+});
+
+function textBoxClipsContent(node: HTMLElement): boolean {
+  const { clientHeight, clientWidth, scrollHeight, scrollWidth } = node;
+  return (
+    (clientHeight > 0 && scrollHeight > clientHeight) ||
+    (clientWidth > 0 && scrollWidth > clientWidth)
+  );
 }
 
 type TextAppearanceObservation = {
   listeners: Set<() => void>;
   dispose(): void;
 };
-const textAppearanceObservations = new WeakMap<Document, TextAppearanceObservation>();
+const textAppearanceObservations = new WeakMap<
+  Document,
+  TextAppearanceObservation
+>();
 
-function observeTextAppearance(document: Document, measure: () => void): () => void {
+function observeTextAppearance(
+  document: Document,
+  measure: () => void,
+): () => void {
   let observation = textAppearanceObservations.get(document);
   if (!observation) {
     const listeners = new Set<() => void>();
     const notify = () => listeners.forEach((listener) => listener());
     const appearance = new MutationObserver(notify);
-    appearance.observe(document.documentElement, { attributeFilter: ["style"] });
+    appearance.observe(document.documentElement, {
+      attributeFilter: ["style"],
+    });
     document.fonts?.addEventListener("loadingdone", notify);
     observation = {
       listeners,
@@ -94,14 +240,7 @@ function observeTextAppearance(document: Document, measure: () => void): () => v
   };
 }
 
-function textBoxClipsContent(node: HTMLElement): boolean {
-  const { clientHeight, clientWidth, scrollHeight, scrollWidth } = node;
-  return (
-    (clientHeight > 0 && scrollHeight > clientHeight) ||
-    (clientWidth > 0 && scrollWidth > clientWidth)
-  );
-}
-
+/** Whether `text` is clipped by its box; a truncated label reveals itself through a Tooltip. */
 export function useClampedText(
   ref: RefObject<HTMLElement | null>,
   text: string | undefined,
@@ -124,84 +263,4 @@ export function useClampedText(
     };
   }, [ref, text, tag, measureClipping]);
   return text !== undefined && clamped;
-}
-
-export function TooltipProvider({ children }: TooltipProviderProps) {
-  return (
-    <TooltipPrimitive.Provider delay={250} closeDelay={0} timeout={150}>
-      {children}
-    </TooltipPrimitive.Provider>
-  );
-}
-
-export function Tooltip({
-  label,
-  side,
-  align,
-  sideOffset,
-  delayDuration,
-  disabled,
-  canOpen,
-  actionsRef,
-  children,
-}: Props) {
-  if (label == null || label === "") return <>{children}</>;
-  return (
-    <RichTooltip
-      trigger={children}
-      side={side}
-      align={align}
-      sideOffset={sideOffset}
-      delay={delayDuration}
-      disabled={disabled}
-      canOpen={canOpen}
-      actionsRef={actionsRef}
-      styles={tip.label}
-    >
-      {label}
-    </RichTooltip>
-  );
-}
-
-export function RichTooltip({
-  trigger,
-  children,
-  side = "top",
-  align,
-  sideOffset = 6,
-  delay,
-  disabled,
-  canOpen,
-  actionsRef,
-  styles,
-}: RichTooltipProps) {
-  const retirement = useHiddenRootRetirement<
-    TooltipActions,
-    TooltipPrimitive.Root.ChangeEventDetails
-  >({
-    actionsRef,
-    onOpenChange: (open, details) => {
-      if (open && canOpen && (!details.trigger || !canOpen(details.trigger)))
-        details.cancel();
-    },
-  });
-  const { portalRef } = useHiddenPopupRelease();
-  const popup = stylex.props(FLOATING_TIP, type.uiSm, tip.measure, styles);
-  return (
-    <TooltipPrimitive.Root disabled={disabled} {...retirement}>
-      <TooltipPrimitive.Trigger render={trigger} delay={delay} />
-      <TooltipPrimitive.Portal ref={portalRef}>
-        <TooltipPrimitive.Positioner
-          {...stylex.props(FLOATING_LAYER, tip.layer)}
-          side={side}
-          align={align}
-          sideOffset={sideOffset}
-        >
-          <TooltipPrimitive.Popup role="tooltip" {...popup}>
-            {children}
-          </TooltipPrimitive.Popup>
-        </TooltipPrimitive.Positioner>
-      </TooltipPrimitive.Portal>
-    </TooltipPrimitive.Root>
-  );
 }

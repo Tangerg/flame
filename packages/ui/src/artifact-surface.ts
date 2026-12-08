@@ -5,7 +5,7 @@ export const ARTIFACT_SURFACE = stylex.create({
     borderRadius: radius.lg,
     borderWidth: edge.control,
     borderStyle: "solid",
-    borderColor: surface.field,
+    borderColor: surface.border,
     backgroundColor: surface.card,
   },
 });

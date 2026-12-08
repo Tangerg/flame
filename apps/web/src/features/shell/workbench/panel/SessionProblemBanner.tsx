@@ -1,10 +1,9 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
-import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { useId } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Icon } from "@/ui/index";
-import { IconButton, vocab } from "@flame/ui";
+import { vocab, Button, Tooltip } from "@flame/ui";
 import { BannerAction } from "@/features/shell/workbench/panel/BannerAction";
 import { describeSessionProblem, useActiveSessionProblem } from "@/features/agent/public/run";
 import { useT } from "@/lib/i18n/index";
@@ -45,7 +44,9 @@ export function SessionProblemBanner() {
           <Icon
             name="alert"
             size="md"
-            className={stylex.props(styles.glyph, unconfirmed ? vocab.warning : vocab.negative).className}
+            className={
+              stylex.props(styles.glyph, unconfirmed ? vocab.warning : vocab.danger).className
+            }
           />
           <div {...stylex.props(vocab.min)}>
             <div id={headlineId} {...stylex.props(sh.bannerBody, vocab.strong, typeStep.uiMd)}>
@@ -71,13 +72,18 @@ export function SessionProblemBanner() {
               />
             </div>
           </div>
-          <IconButton
-            icon={iconGlyph("x")}
-            size="xs"
-            quiet
-            aria-label={t("runError.action.dismiss")}
-            onClick={problem.dismiss}
-          />
+          <Tooltip>
+            <Button
+              aria-label={t("runError.action.dismiss")}
+              onClick={problem.dismiss}
+              variant="ghost"
+              isIconOnly
+              size="sm"
+            >
+              <Icon name="x" size="xs" />
+            </Button>
+            <Tooltip.Content>{t("runError.action.dismiss")}</Tooltip.Content>
+          </Tooltip>
         </motion.div>
       )}
     </AnimatePresence>

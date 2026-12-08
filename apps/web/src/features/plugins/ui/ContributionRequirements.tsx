@@ -5,7 +5,7 @@ import {
   type PluginContribution,
   type PluginInstallation,
 } from "@flame/runtime-client/wire";
-import { Button, ListRow, Metadata, PanelSection, RecordGroup, SystemMessage } from "@flame/ui";
+import { Button, ListRow, Metadata, PanelSection, RecordGroup, Alert, Icon } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { type PackageOperations } from "@/features/plugins/adapters/packages";
 type Read = {
@@ -90,17 +90,24 @@ function RequirementBindings({
       title={`${contribution.id} · ${t("packages.requirements.title")}`}
       actions={
         <Button
-          variant="soft"
-          size="sm"
-          pending={current?.pending}
           disabled={operations.signal.aborted}
           onClick={() => void inspect()}
+          variant="tertiary"
+          size="sm"
+          isPending={current?.pending}
         >
           {t("packages.requirements.inspect")}
         </Button>
       }
     >
-      {current?.error && <SystemMessage variant="warning">{current.error}</SystemMessage>}
+      {current?.error && (
+        <Alert status="warning">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Description>{current.error}</Alert.Description>
+          </Alert.Content>
+        </Alert>
+      )}
       <RecordGroup variant="list">
         {contribution.requires.map((required) => {
           const resolved = current?.bindings?.find((value) => value.id === required.id);

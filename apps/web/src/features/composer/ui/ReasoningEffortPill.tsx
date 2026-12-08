@@ -1,8 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { useT } from "@/lib/i18n/index";
 import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
-import { DropdownMenu } from "@/ui/index";
-import { vocab } from "@flame/ui";
+import { vocab, Dropdown } from "@flame/ui";
 import { AgentComposerChip } from "@/ui/agent/index";
 import { corner, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useComposer } from "@/features/composer/public/composer";
@@ -59,57 +58,50 @@ export function ReasoningEffortPill() {
   const current = selection.reasoningEffort;
   if (current === undefined || levels.length < 2) return null;
   return (
-    <DropdownMenu.Root onOpenChange={popup.onOpenChange}>
-      <DropdownMenu.Trigger
-        render={
-          <AgentComposerChip
-            ref={popup.triggerRef}
-            type="button"
-            actionLabel={t("composer.switchReasoningEffort")}
-            variant="ghost"
-            leading={
-              <EffortMeter index={levels.indexOf(current)} count={levels.length} size="composer" />
-            }
-            label={reasoningEffortLabel(current, t)}
-            labelVisibility="wide"
-          />
+    <Dropdown onOpenChange={popup.onOpenChange}>
+      <AgentComposerChip
+        ref={popup.triggerRef}
+        type="button"
+        actionLabel={t("composer.switchReasoningEffort")}
+        variant="ghost"
+        leading={
+          <EffortMeter index={levels.indexOf(current)} count={levels.length} size="composer" />
         }
+        label={reasoningEffortLabel(current, t)}
+        labelVisibility="wide"
       />
-      <DropdownMenu.Content
-        ref={popup.popupRef}
-        finalFocus={popup.finalFocus}
-        side="bottom"
-        align="start"
-        sideOffset={8}
-      >
-        <div aria-hidden {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
-          {t("composer.reasoningEffort")}
-        </div>
-        <DropdownMenu.RadioGroup
-          value={current}
-          onValueChange={(next) => {
-            const effort = levels.find((effort) => effort === next);
-            if (effort !== undefined) {
-              popup.resumeDraftAfterChoice();
-              setModel({
-                provider: model.provider,
-                model: model.id,
-                reasoningEffort: effort,
-              });
-            }
-          }}
-        >
-          {levels.map((effort, index) => (
-            <DropdownMenu.RadioItem key={effort} value={effort} layout="pick" styles={styles.row}>
-              <EffortMeter index={index} count={levels.length} />
-              <span {...stylex.props(vocab.fill, vocab.truncate, typeStep.uiMd)}>
-                {reasoningEffortLabel(effort, t)}
-              </span>
-              <DropdownMenu.RadioCheck />
-            </DropdownMenu.RadioItem>
-          ))}
-        </DropdownMenu.RadioGroup>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
+      <Dropdown.Popover placement="bottom start" ref={popup.popupRef} finalFocus={popup.finalFocus}>
+        <Dropdown.Menu>
+          <div aria-hidden {...stylex.props(toolbarStyles.menuHeading, typeStep.uiSm)}>
+            {t("composer.reasoningEffort")}
+          </div>
+          <Dropdown.Section
+            selectionMode="single"
+            selectedKeys={[current]}
+            onSelectionChange={([next]) => {
+              const effort = levels.find((effort) => effort === next);
+              if (effort !== undefined) {
+                popup.resumeDraftAfterChoice();
+                setModel({
+                  provider: model.provider,
+                  model: model.id,
+                  reasoningEffort: effort,
+                });
+              }
+            }}
+          >
+            {levels.map((effort, index) => (
+              <Dropdown.Item id={effort} key={effort}>
+                <EffortMeter index={index} count={levels.length} />
+                <span {...stylex.props(vocab.fill, vocab.truncate, typeStep.uiMd)}>
+                  {reasoningEffortLabel(effort, t)}
+                </span>
+                <Dropdown.ItemIndicator />
+              </Dropdown.Item>
+            ))}
+          </Dropdown.Section>
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
   );
 }

@@ -37,15 +37,14 @@ function SessionGoalModeIndicator({ sessionId }: { sessionId: string }) {
     <>
       <Button
         type="button"
-        variant="ghost"
-        size="md"
         aria-label={t("goal.mode.clear")}
         disabled={snapshot?.phase === "starting"}
-        chip
         onClick={() => {
           const restoreFocus = captureComposerFocus(composer);
           if (composer.editLeadingSlashCommand(GOAL_SLASH_COMMAND, "remove")) restoreFocus();
         }}
+        variant="ghost"
+        size="md"
       >
         <GlyphSwap
           rest={

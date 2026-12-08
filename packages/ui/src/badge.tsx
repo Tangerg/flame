@@ -1,54 +1,56 @@
-import * as stylex from "@stylexjs/stylex";
-import type { ReactNode } from "react";
-import type { StyleXArray, StyleXStyles } from "@stylexjs/stylex";
-import type { Tone } from "./tone";
-import { face, space, type, weight } from "./tokens.stylex";
-import { toneInk } from "./tone-ink";
+import { createContext, use, type ComponentPropsWithRef } from "react";
+import { clsx } from "clsx";
+import { badgeVariants, type BadgeVariants } from "./styles/components/badge.styles";
 
-const styles = stylex.create({
-  base: {
-    display: "inline-flex",
-    justifySelf: "start",
-    width: "fit-content",
-    maxWidth: "100%",
-    flexShrink: 0,
-    alignItems: "center",
-    gap: space.s1,
-    fontWeight: weight.medium,
-  },
-});
+const BadgeContext = createContext(badgeVariants());
 
-const SIZE_TYPE = { sm: type.uiXs, md: type.uiSm } as const;
+export interface BadgeProps
+  extends Omit<ComponentPropsWithRef<"span">, "color">,
+    BadgeVariants {}
 
-export type BadgeProps = {
-  tone?: Tone;
-  size?: keyof typeof SIZE_TYPE;
-  face?: keyof typeof face;
-  children: ReactNode;
-  styles?: StyleXArray<StyleXStyles | null | false>;
-  title?: string;
-};
-
-export function Badge({
-  tone = "neutral",
-  size = "sm",
-  face: textFace = "text",
-  styles: callerStyles,
+function BadgeRoot({
   children,
-  title,
+  className,
+  color,
+  placement,
+  size,
+  variant,
+  ...props
 }: BadgeProps) {
-  const styled = stylex.props(
-    styles.base,
-    toneInk[tone],
-    SIZE_TYPE[size],
-    face[textFace],
-    callerStyles,
-  );
+  const slots = badgeVariants({ color, placement, size, variant });
   return (
-    <span title={title} {...styled}>
-      {children}
-    </span>
+    <BadgeContext value={slots}>
+      <span data-slot="badge" {...props} className={clsx(slots.base(), className)}>
+        {typeof children === "string" || typeof children === "number" ? (
+          <BadgeLabel>{children}</BadgeLabel>
+        ) : (
+          children
+        )}
+      </span>
+    </BadgeContext>
   );
 }
 
-export type { Tone } from "./tone";
+function BadgeLabel({ className, ...props }: ComponentPropsWithRef<"span">) {
+  const slots = use(BadgeContext);
+  return (
+    <span data-slot="badge-label" {...props} className={clsx(slots.label(), className)} />
+  );
+}
+
+/** Positions a badge over the element it annotates. */
+function BadgeAnchor({ className, ...props }: ComponentPropsWithRef<"span">) {
+  return (
+    <span
+      data-slot="badge-anchor"
+      {...props}
+      className={clsx(badgeVariants().anchor(), className)}
+    />
+  );
+}
+
+export const Badge = Object.assign(BadgeRoot, {
+  Root: BadgeRoot,
+  Label: BadgeLabel,
+  Anchor: BadgeAnchor,
+});

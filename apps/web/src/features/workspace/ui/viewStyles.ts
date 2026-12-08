@@ -27,11 +27,16 @@ export const viewStyles = stylex.create({
   },
   // The icon sits in its own column so the metadata lines start under the name, not the icon.
   headerIdentityWithIcon: { gridTemplateColumns: "auto minmax(0, 1fr)" },
-  headerIcon: { display: "flex", alignItems: "center", height: "1lh", color: color.fgFaint },
+  headerIcon: {
+    display: "flex",
+    alignItems: "center",
+    height: "1lh",
+    color: color.foregroundFaint,
+  },
   headerName: {
     gridColumn: -2,
     minWidth: 0,
-    color: color.fg,
+    color: color.foreground,
     fontWeight: weight.medium,
     overflowWrap: "anywhere",
   },

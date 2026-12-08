@@ -1,15 +1,16 @@
 import { type RefObject } from "react";
-import { Refresh } from "@flame/icons/react";
+import { Refresh, ChevronLeft } from "@flame/icons/react";
 import { type Translate } from "@flame/component-sdk";
 import {
-  BackButton,
-  IconButton,
   DocumentBody,
   Disclosure,
   Facts,
   PanelTitle,
   RecordBody,
   Toolbar,
+  Button,
+  Tooltip,
+  Icon,
 } from "@flame/ui";
 import { type SkillDetail } from "@flame/runtime-client/wire";
 import { type SkillsState } from "./useSkills";
@@ -31,16 +32,33 @@ export function SkillDocumentToolbar({
     <Toolbar
       label={t("document.toolbar")}
       actions={
-        <IconButton
-          icon={Refresh}
-          aria-label={t("document.refresh")}
-          size="md"
-          pending={opened.loading}
-          onClick={onRefresh}
-        />
+        <Tooltip>
+          <Button
+            aria-label={t("document.refresh")}
+            onClick={onRefresh}
+            variant="ghost"
+            isIconOnly
+            isPending={opened.loading}
+            size="md"
+          >
+            <Icon glyph={Refresh} size="md" />
+          </Button>
+          <Tooltip.Content>{t("document.refresh")}</Tooltip.Content>
+        </Tooltip>
       }
     >
-      <BackButton aria-label={t("document.back")} onClick={onBack} />
+      <Tooltip>
+        <Button
+          aria-label={t("document.back")}
+          onClick={onBack}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+        >
+          <Icon glyph={ChevronLeft} size="sm" />
+        </Button>
+        <Tooltip.Content>{t("document.back")}</Tooltip.Content>
+      </Tooltip>
       <PanelTitle id={titleId} size="sm" aria-level={2}>
         {opened.name}
       </PanelTitle>
@@ -68,16 +86,26 @@ export function SkillDocument({
           <RecordBody>{document.instructions}</RecordBody>
         </DocumentBody>
       </section>
-      <Disclosure title={t("document.source")}>
-        <Facts
-          values={[
-            [t("fact.scope"), t(`scope.${document.scope}`)],
-            [t("fact.sourcePath"), document.path],
-            [t("fact.revision"), document.revision],
-            [t("fact.installation"), document.installation?.installationId],
-            [t("fact.release"), document.installation?.digest],
-          ]}
-        />
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("document.source")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <Facts
+              values={[
+                [t("fact.scope"), t(`scope.${document.scope}`)],
+                [t("fact.sourcePath"), document.path],
+                [t("fact.revision"), document.revision],
+                [t("fact.installation"), document.installation?.installationId],
+                [t("fact.release"), document.installation?.digest],
+              ]}
+            />
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
     </>
   );

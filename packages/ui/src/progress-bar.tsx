@@ -1,119 +1,80 @@
-import * as stylex from "@stylexjs/stylex";
-import { clsx } from "clsx";
+import { Progress as BaseProgress } from "@base-ui/react/progress";
+import { createContext, use, type ComponentPropsWithRef } from "react";
+import { composeClassName } from "./class-name";
+import { FieldContext } from "./field-text";
 import {
-  color,
-  corner,
-  leading,
-  motion,
-  space,
-  surface,
-  weight as fontWeight,
-} from "./tokens.stylex";
-import { Progress as ProgressPrimitive } from "@base-ui/react/progress";
-type ProgressWeight = "bar" | "row" | "seam";
+  progressBarVariants,
+  type ProgressBarVariants,
+} from "./styles/components/progress-bar.styles";
 
-interface ProgressBarProps {
-  value: number;
-  label: string;
-  max?: number;
-  locale?: string;
-  labelVisibility?: "visible" | "hidden";
-  weight?: ProgressWeight;
-  className?: string;
-}
+const ProgressContext = createContext(progressBarVariants());
 
-const styles = stylex.create({
-  root: { display: "grid", gap: space.s1_5, minWidth: 0 },
-  caption: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    columnGap: space.s2,
-    rowGap: space.s1,
-    minWidth: 0,
-    lineHeight: leading.body,
-    fontWeight: fontWeight.regular,
-  },
-  label: {
-    flex: "1 1 12rem",
-    minWidth: 0,
-    overflowWrap: "anywhere",
-    color: color.fg,
-  },
-  value: {
-    flexShrink: 0,
-    fontVariantNumeric: "tabular-nums",
-    color: color.fgMuted,
-  },
-  track: {
-    overflow: "hidden",
-    backgroundColor: surface.surface3,
-    outline: {
-      default: null,
-      "@media (forced-colors: active)": "1px solid CanvasText",
-    },
-  },
-  fill: {
-    height: "100%",
-    backgroundColor: {
-      default: color.accent,
-      "@media (forced-colors: active)": "Highlight",
-    },
-    forcedColorAdjust: {
-      default: null,
-      "@media (forced-colors: active)": "none",
-    },
-    transitionProperty: "width",
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.easeState,
-  },
-  bar: { height: space.s1_5 },
-  row: { height: space.s1 },
-  seam: { height: space.s0_5 },
-  square: { borderRadius: 0 },
-});
+const PROGRESS_FIELD = { Label: BaseProgress.Label };
 
-const CORNER = {
-  bar: corner.pill,
-  row: corner.pill,
-  seam: styles.square,
-} as const;
+export interface ProgressBarProps
+  extends Omit<ComponentPropsWithRef<typeof BaseProgress.Root>, "color">,
+    ProgressBarVariants {}
 
-export function ProgressBar({
-  value,
-  label,
-  max = 100,
-  locale,
-  labelVisibility = "hidden",
-  weight = "bar",
-  className,
-}: ProgressBarProps) {
-  const root = stylex.props(styles.root);
+function ProgressBarRoot({ className, color, size, ...props }: ProgressBarProps) {
+  const slots = progressBarVariants({ color, size });
   return (
-    <ProgressPrimitive.Root
-      value={value}
-      max={max}
-      locale={locale}
-      aria-label={labelVisibility === "hidden" ? label : undefined}
-      {...root}
-      className={clsx(root.className, className)}
-    >
-      {labelVisibility === "visible" && (
-        <div {...stylex.props(styles.caption)}>
-          <ProgressPrimitive.Label {...stylex.props(styles.label)}>
-            {label}
-          </ProgressPrimitive.Label>
-          <ProgressPrimitive.Value {...stylex.props(styles.value)} />
-        </div>
-      )}
-      <ProgressPrimitive.Track
-        {...stylex.props(styles.track, styles[weight], CORNER[weight])}
-      >
-        <ProgressPrimitive.Indicator
-          {...stylex.props(styles.fill, CORNER[weight])}
+    <ProgressContext value={slots}>
+      <FieldContext value={PROGRESS_FIELD}>
+        <BaseProgress.Root
+          data-slot="progress-bar"
+          {...props}
+          className={composeClassName(slots.base(), className)}
         />
-      </ProgressPrimitive.Track>
-    </ProgressPrimitive.Root>
+      </FieldContext>
+    </ProgressContext>
   );
 }
+
+function ProgressBarOutput({
+  className,
+  ...props
+}: ComponentPropsWithRef<typeof BaseProgress.Value>) {
+  const slots = use(ProgressContext);
+  return (
+    <BaseProgress.Value
+      data-slot="progress-bar-output"
+      {...props}
+      className={composeClassName(slots.output(), className)}
+    />
+  );
+}
+
+function ProgressBarTrack({
+  className,
+  ...props
+}: ComponentPropsWithRef<typeof BaseProgress.Track>) {
+  const slots = use(ProgressContext);
+  return (
+    <BaseProgress.Track
+      data-slot="progress-bar-track"
+      {...props}
+      className={composeClassName(slots.track(), className)}
+    />
+  );
+}
+
+function ProgressBarFill({
+  className,
+  ...props
+}: ComponentPropsWithRef<typeof BaseProgress.Indicator>) {
+  const slots = use(ProgressContext);
+  return (
+    <BaseProgress.Indicator
+      data-slot="progress-bar-fill"
+      {...props}
+      className={composeClassName(slots.fill(), className)}
+    />
+  );
+}
+
+export const ProgressBar = Object.assign(ProgressBarRoot, {
+  Root: ProgressBarRoot,
+  Output: ProgressBarOutput,
+  Track: ProgressBarTrack,
+  Fill: ProgressBarFill,
+});

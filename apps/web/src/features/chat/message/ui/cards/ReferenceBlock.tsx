@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { AgentActivityDisclosure } from "@/ui/agent/index";
 import { iconGlyph } from "@/ui/icons/index";
-import { Disclosure, RecordSummary } from "@flame/ui";
+import { Disclosure, RecordSummary, ListRow } from "@flame/ui";
 import { face, leading, type as typeStep } from "@flame/ui/tokens.stylex";
 import { ReferenceBody } from "@/features/composer/public/ReferenceBody";
 const rb = stylex.create({
@@ -28,14 +28,23 @@ export function ReferenceBlock({
   const content = stylex.props(rb.text, face.mono, typeStep.code);
   if (record) {
     return (
-      <Disclosure
-        variant="row"
-        title={<RecordSummary icon={iconGlyph("crosshair")} title={<bdi>{label}</bdi>} size="sm" />}
-      >
-        <div {...content}>
-          <ReferenceBody text={text} />
-        </div>
-      </Disclosure>
+      <ListRow>
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              <RecordSummary icon={iconGlyph("crosshair")} title={<bdi>{label}</bdi>} size="sm" />
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body>
+              <div {...content}>
+                <ReferenceBody text={text} />
+              </div>
+            </Disclosure.Body>
+          </Disclosure.Content>
+        </Disclosure>
+      </ListRow>
     );
   }
   return (

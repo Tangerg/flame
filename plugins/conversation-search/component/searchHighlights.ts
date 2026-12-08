@@ -108,8 +108,8 @@ function paintDiagramMatch(
   marker.setAttribute("aria-hidden", "true");
   marker.setAttribute("vector-effect", "non-scaling-stroke");
   marker.style.pointerEvents = "none";
-  marker.style.fill = surface.accentWash;
-  marker.style.stroke = color.accentText;
+  marker.style.fill = surface.accentSoft;
+  marker.style.stroke = color.accentSoftForeground;
   marker.style.strokeWidth = "1.5px";
   marker.style.strokeLinejoin = "round";
   diagramMarkers.add(marker);
@@ -133,9 +133,10 @@ export class SearchHighlights {
     this.#all = "flame-search-" + id.replace(/[^a-zA-Z0-9_-]/g, "");
     this.#active = this.#all + "-active";
     this.#rules = {
-      [this.#all]: `background-color: ${surface.selected}; color: ${color.fg};`,
+      [this.#all]:
+        `background-color: ${surface.selected}; color: ${color.foreground};`,
       [this.#active]:
-        `background-color: ${color.accent}; color: ${color.onAccent}; text-decoration-line: underline; text-decoration-style: double;`,
+        `background-color: ${color.accent}; color: ${color.accentForeground}; text-decoration-line: underline; text-decoration-style: double;`,
     };
     this.#styleCode = source.styleHighlights(this.#rules);
   }

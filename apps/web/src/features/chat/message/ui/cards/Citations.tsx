@@ -19,7 +19,7 @@ const cs = stylex.create({
     listStyle: "none",
   },
   item: { display: "flex", flexDirection: "column", gap: space.s0_5, minWidth: 0 },
-  title: { lineHeight: leading.body, color: color.fg, overflowWrap: "anywhere" },
+  title: { lineHeight: leading.body, color: color.foreground, overflowWrap: "anywhere" },
   target: { lineHeight: leading.body, overflowWrap: "anywhere" },
   quote: { whiteSpace: "pre-wrap", overflowWrap: "anywhere", lineHeight: leading.prose },
 });

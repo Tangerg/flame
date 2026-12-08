@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useRef, useState } from "react";
-import { isImeKey, TextField, vocab, SystemMessage } from "@flame/ui";
+import { isImeKey, vocab, Input, Alert, Icon, Button } from "@flame/ui";
 import { useActiveSession } from "@/features/agent/public/session";
 import { useRelocateSession } from "@/features/agent/public/session";
 import { BannerAction } from "@/features/shell/workbench/panel/BannerAction";
@@ -47,72 +47,83 @@ export function CwdMissingBanner() {
   };
 
   return (
-    <SystemMessage variant="warning" shape="form">
-      <div {...stylex.props(vocab.min)}>
-        <div {...stylex.props(sh.bannerBody, vocab.strong, typeStep.uiMd)}>
-          {t("cwdMissing.title")}
-        </div>
-        <div {...stylex.props(sh.bannerBody, sh.selectable, vocab.muted, typeStep.uiSm, face.mono)}>
-          {session.workspace.path}
-        </div>
-        <div {...stylex.props(sh.bannerBody, vocab.muted, typeStep.uiSm)}>
-          {t("cwdMissing.body")}
-        </div>
-        {relocateEnabled && (
-          <div {...stylex.props(sh.bannerActions)}>
-            {editing ? (
-              <div {...stylex.props(vocab.lineTight)}>
-                <TextField
-                  font="mono"
-                  type="text"
-                  size="sm"
-                  value={editing.path}
-                  onChange={(e) => {
-                    const path = e.target.value;
-                    setEdit((current) =>
-                      current?.target === editing.target ? { ...current, path } : current,
-                    );
-                  }}
-                  onKeyDown={(e) => {
-                    if (isImeKey(e.nativeEvent)) return;
-                    if (e.key === "Enter") void submit();
-                    if (e.key === "Escape") cancelEdit();
-                  }}
-                  placeholder={t("cwdMissing.placeholder")}
-                  aria-label={t("cwdMissing.placeholder")}
-                  pending={busy}
-                  autoFocus
-                  className={stylex.props(cw.field).className}
-                />
-                <BannerAction
-                  label={t("cwdMissing.action.apply")}
-                  onClick={() => void submit()}
-                  pending={busy}
-                  primary
-                  tone="warning"
-                />
-                <BannerAction
-                  label={t("cwdMissing.action.cancel")}
-                  onClick={cancelEdit}
-                  disabled={busy}
-                />
+    <Alert status="warning">
+      <Alert.Indicator />
+      <Alert.Content>
+        <Alert.Description>
+          <div {...stylex.props(vocab.min)}>
+            <div {...stylex.props(sh.bannerBody, vocab.strong, typeStep.uiMd)}>
+              {t("cwdMissing.title")}
+            </div>
+            <div
+              {...stylex.props(sh.bannerBody, sh.selectable, vocab.muted, typeStep.uiSm, face.mono)}
+            >
+              {session.workspace.path}
+            </div>
+            <div {...stylex.props(sh.bannerBody, vocab.muted, typeStep.uiSm)}>
+              {t("cwdMissing.body")}
+            </div>
+            {relocateEnabled && (
+              <div {...stylex.props(sh.bannerActions)}>
+                {editing ? (
+                  <div {...stylex.props(vocab.lineTight)}>
+                    <Input
+                      type="text"
+                      value={editing.path}
+                      onChange={(e) => {
+                        const path = e.target.value;
+                        setEdit((current) =>
+                          current?.target === editing.target ? { ...current, path } : current,
+                        );
+                      }}
+                      onKeyDown={(e) => {
+                        if (isImeKey(e.nativeEvent)) return;
+                        if (e.key === "Enter") void submit();
+                        if (e.key === "Escape") cancelEdit();
+                      }}
+                      placeholder={t("cwdMissing.placeholder")}
+                      aria-label={t("cwdMissing.placeholder")}
+                      autoFocus
+                      readOnly={busy}
+                      aria-disabled={busy || undefined}
+                      spellCheck={false}
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      {...stylex.props(cw.field, vocab.mono)}
+                    />
+                    <BannerAction
+                      label={t("cwdMissing.action.apply")}
+                      onClick={() => void submit()}
+                      pending={busy}
+                      primary
+                    />
+                    <BannerAction
+                      label={t("cwdMissing.action.cancel")}
+                      onClick={cancelEdit}
+                      disabled={busy}
+                    />
+                  </div>
+                ) : (
+                  <BannerAction
+                    label={t("cwdMissing.action.relocate")}
+                    onClick={() => {
+                      setEdit({
+                        target: Object.freeze({
+                          id: session.id,
+                          revision: session.revision,
+                          relocate,
+                        }),
+                        path: session.workspace.path,
+                      });
+                    }}
+                    primary
+                  />
+                )}
               </div>
-            ) : (
-              <BannerAction
-                label={t("cwdMissing.action.relocate")}
-                onClick={() => {
-                  setEdit({
-                    target: Object.freeze({ id: session.id, revision: session.revision, relocate }),
-                    path: session.workspace.path,
-                  });
-                }}
-                primary
-                tone="warning"
-              />
             )}
           </div>
-        )}
-      </div>
-    </SystemMessage>
+        </Alert.Description>
+      </Alert.Content>
+    </Alert>
   );
 }

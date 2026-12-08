@@ -2,22 +2,21 @@ import * as stylex from "@stylexjs/stylex";
 import { color, surface } from "./tokens.stylex";
 
 export const toneFill = stylex.create({
-  neutral: { color: color.fgMuted },
+  default: { color: color.muted },
   accent: {
-    backgroundColor: surface.accentBadge,
-    color: color.accentBadgeText,
+    backgroundColor: surface.accentSoft,
+    color: color.accentSoftForeground,
   },
   success: {
-    backgroundColor: surface.successBadge,
-    color: color.successBadgeText,
+    backgroundColor: surface.successSoft,
+    color: color.successSoftForeground,
   },
   warning: {
-    backgroundColor: surface.warningBadge,
-    color: color.warningBadgeText,
+    backgroundColor: surface.warningSoft,
+    color: color.warningSoftForeground,
   },
-  negative: {
-    backgroundColor: surface.negativeBadge,
-    color: color.negativeBadgeText,
+  danger: {
+    backgroundColor: surface.dangerSoft,
+    color: color.dangerSoftForeground,
   },
-  info: { backgroundColor: surface.infoBadge, color: color.infoBadgeText },
 });

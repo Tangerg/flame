@@ -9,9 +9,10 @@ import {
   FormActions,
   FormField,
   FormRow,
-  ModalDialog,
   RecordSummary,
-  TextField,
+  Input,
+  AlertDialog,
+  ListRow,
 } from "@flame/ui";
 import { ProviderCredentialsDraft } from "./draft";
 import {
@@ -22,7 +23,7 @@ import {
 import { EndpointField } from "./endpointField";
 import { CommandFeedback } from "./feedback";
 const mono = { fontFamily: token.font.mono } as const;
-const hint = { color: token.color.fgMuted } as const;
+const hint = { color: token.color.muted } as const;
 const MASKED = "\u0000";
 
 // A stored key replaces the effective key, whether that key was stored or read from the environment.
@@ -97,140 +98,180 @@ export function ProviderRow({
   const changeRemovalOpen = (open: boolean) =>
     setRemoval((current) => ({ ...current, open }));
   const removalLabel =
-    removal.kind === "connection" ? "providers.connection.remove" : "providers.apiKey.clear";
+    removal.kind === "connection"
+      ? "providers.connection.remove"
+      : "providers.apiKey.clear";
   return (
-    <Disclosure
-      variant="row"
-      title={<RecordSummary title={providerName} />}
-    >
-      <FormRow>
-        <FormField label={t("providers.apiKey.label")}>
-          <TextField
-            ref={keyField}
-            type="password"
-            autoComplete="off"
-            aria-label={t("providers.apiKey.aria", { provider: providerName })}
-            aria-describedby={
-              [credential ? keyHintId : undefined, describedBy].filter(Boolean).join(" ") ||
-              undefined
-            }
-            value={draft.apiKey}
-            onChange={(event) => change(draft.withAPIKey(event.target.value))}
-            placeholder={apiKeyPlaceholder(provider, t)}
-          />
-          {credential && (
-            <span id={keyHintId} style={hint}>
-              {keyPrefix}
-              <span style={mono}>{credential.masked}</span>
-              {keySuffix}
-              {credential.source === "env" && ` · ${t("providers.fromEnv")}`}
-            </span>
-          )}
-        </FormField>
-        <EndpointField
-          provider={provider}
-          draft={draft}
-          error={dirty ? error : undefined}
-          feedback={describedBy}
-          change={change}
-          t={t}
-        />
-      </FormRow>
-      {!idle && (
-        <FormActions
-          label={t("providers.save")}
-          auxiliaryAction={(hasStoredKey || hasAddress) && (
-            <>
-              {hasStoredKey && (
+    <ListRow>
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            <RecordSummary title={providerName} />
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <FormRow>
+              <FormField label={t("providers.apiKey.label")}>
+                <Input
+                  ref={keyField}
+                  type="password"
+                  autoComplete="off"
+                  aria-label={t("providers.apiKey.aria", {
+                    provider: providerName,
+                  })}
+                  aria-describedby={
+                    [credential ? keyHintId : undefined, describedBy]
+                      .filter(Boolean)
+                      .join(" ") || undefined
+                  }
+                  value={draft.apiKey}
+                  onChange={(event) =>
+                    change(draft.withAPIKey(event.target.value))
+                  }
+                  placeholder={apiKeyPlaceholder(provider, t)}
+                />
+                {credential && (
+                  <span id={keyHintId} style={hint}>
+                    {keyPrefix}
+                    <span style={mono}>{credential.masked}</span>
+                    {keySuffix}
+                    {credential.source === "env" &&
+                      ` · ${t("providers.fromEnv")}`}
+                  </span>
+                )}
+              </FormField>
+              <EndpointField
+                provider={provider}
+                draft={draft}
+                error={dirty ? error : undefined}
+                feedback={describedBy}
+                change={change}
+                t={t}
+              />
+            </FormRow>
+            {!idle && (
+              <FormActions
+                label={t("providers.save")}
+                auxiliaryAction={
+                  (hasStoredKey || hasAddress) && (
+                    <>
+                      {hasStoredKey && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => requestRemoval("key")}
+                        >
+                          {t("providers.apiKey.clear")}
+                        </Button>
+                      )}
+                      {hasAddress && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() => requestRemoval("connection")}
+                        >
+                          {t("providers.connection.remove")}
+                        </Button>
+                      )}
+                    </>
+                  )
+                }
+              >
                 <Button
-                  variant="ghost"
+                  disabled={
+                    Boolean(command) || (dirty ? !valid : !provider.configured)
+                  }
+                  onClick={() => void settings.test(context, provider, draft)}
+                  variant="outline"
                   size="sm"
-                  disabled={busy}
-                  onClick={() => requestRemoval("key")}
+                  isPending={probing}
                 >
-                  {t("providers.apiKey.clear")}
+                  {t(testLabel(dirty, probing))}
                 </Button>
-              )}
-              {hasAddress && (
                 <Button
-                  variant="ghost"
+                  disabled={
+                    !dirty || !valid || probing || command?.phase === "unknown"
+                  }
+                  onClick={() => void settings.save(context, provider, draft)}
+                  variant="primary"
                   size="sm"
-                  disabled={busy}
-                  onClick={() => requestRemoval("connection")}
+                  isPending={command?.phase === "running"}
                 >
-                  {t("providers.connection.remove")}
+                  {command?.phase === "running"
+                    ? t("providers.saving")
+                    : t("providers.save")}
                 </Button>
-              )}
-            </>
-          )}
-        >
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={
-              Boolean(command) || (dirty ? !valid : !provider.configured)
-            }
-            pending={probing}
-            onClick={() => void settings.test(context, provider, draft)}
-          >
-            {t(testLabel(dirty, probing))}
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={
-              !dirty || !valid || probing || command?.phase === "unknown"
-            }
-            pending={command?.phase === "running"}
-            onClick={() => void settings.save(context, provider, draft)}
-          >
-            {command?.phase === "running"
-              ? t("providers.saving")
-              : t("providers.save")}
-          </Button>
-        </FormActions>
-      )}
-      <div id={feedbackId}>
-        <CommandFeedback
-          context={context}
-          settings={settings}
-          resource={resource}
-          command={command}
-          feedback={feedback}
-          t={t}
-        />
-      </div>
-      <ModalDialog
-        open={removal.open}
-        onOpenChange={changeRemovalOpen}
-        title={t(`${removalLabel}.title`)}
-        description={t(`${removalLabel}.body`, {
-          provider: providerName,
-        })}
-        role="alertdialog"
-        size="sm"
-        initialFocus={cancelRemoval}
-        finalFocus={() => (focusKeyOnClose.current ? (keyField.current ?? true) : true)}
-        closeLabel={t("close")}
-        footer={
-          <>
-            <Button ref={cancelRemoval} onClick={() => changeRemovalOpen(false)}>
-              {t("cancel")}
-            </Button>
-            <Button
-              tone="negative"
-              disabled={busy}
-              onClick={() => {
-                focusKeyOnClose.current = true;
-                changeRemovalOpen(false);
-                void settings.removeSaved(context, provider.id, removal.kind);
-              }}
-            >
-              {t(removalLabel)}
-            </Button>
-          </>
-        }
-      />
-    </Disclosure>
+              </FormActions>
+            )}
+            <div id={feedbackId}>
+              <CommandFeedback
+                context={context}
+                settings={settings}
+                resource={resource}
+                command={command}
+                feedback={feedback}
+                t={t}
+              />
+            </div>
+            <AlertDialog open={removal.open} onOpenChange={changeRemovalOpen}>
+              <AlertDialog.Backdrop>
+                <AlertDialog.Container
+                  size="sm"
+                  initialFocus={cancelRemoval}
+                  finalFocus={() =>
+                    focusKeyOnClose.current ? (keyField.current ?? true) : true
+                  }
+                >
+                  <AlertDialog.Dialog>
+                    <AlertDialog.CloseTrigger aria-label={t("close")} />
+                    <AlertDialog.Header>
+                      <AlertDialog.Icon status="danger" />
+                      <AlertDialog.Heading>
+                        {t(`${removalLabel}.title`)}
+                      </AlertDialog.Heading>
+                    </AlertDialog.Header>
+                    <AlertDialog.Body>
+                      <AlertDialog.Description>
+                        {t(`${removalLabel}.body`, {
+                          provider: providerName,
+                        })}
+                      </AlertDialog.Description>
+                    </AlertDialog.Body>
+                    <AlertDialog.Footer>
+                      <Button
+                        ref={cancelRemoval}
+                        onClick={() => changeRemovalOpen(false)}
+                        variant="tertiary"
+                      >
+                        {t("cancel")}
+                      </Button>
+                      <Button
+                        disabled={busy}
+                        onClick={() => {
+                          focusKeyOnClose.current = true;
+                          changeRemovalOpen(false);
+                          void settings.removeSaved(
+                            context,
+                            provider.id,
+                            removal.kind,
+                          );
+                        }}
+                        variant="danger"
+                      >
+                        {t(removalLabel)}
+                      </Button>
+                    </AlertDialog.Footer>
+                  </AlertDialog.Dialog>
+                </AlertDialog.Container>
+              </AlertDialog.Backdrop>
+            </AlertDialog>
+          </Disclosure.Body>
+        </Disclosure.Content>
+      </Disclosure>
+    </ListRow>
   );
 }

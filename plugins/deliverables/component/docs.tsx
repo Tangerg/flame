@@ -282,6 +282,7 @@ export function DocumentStudio({
           <Button
             disabled={!live.editable}
             onClick={() => insertAfter(undefined)}
+            variant="ghost"
           >
             {t("docs.insertStart")}
           </Button>
@@ -294,9 +295,9 @@ export function DocumentStudio({
               gap: 4,
               padding: "16px 12px",
               marginBlockStart: 8,
-              border: `1px solid ${token.surface.field}`,
+              border: `1px solid ${token.surface.border}`,
               borderRadius: token.radius.sm,
-              background: token.surface.surface,
+              background: token.surface.surfaceSecondary,
             }}
           >
             {items.map((item) =>

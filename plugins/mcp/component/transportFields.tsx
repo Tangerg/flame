@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import {
   type ReactNode,
   type RefObject,
@@ -14,10 +15,11 @@ import {
   FormGroup,
   FormRow,
   Icon,
-  IconButton,
   Switch,
   TextArea,
-  TextField,
+  Input,
+  vocab,
+  Tooltip,
 } from "@flame/ui";
 import {
   CLEAR,
@@ -74,14 +76,20 @@ export function FieldIssue({
 }) {
   if (!shown) return null;
   return (
-    <span id={id} role="alert" style={{ color: token.color.negative }}>
+    <span
+      id={id}
+      role="alert"
+      style={{ color: token.color.dangerSoftForeground }}
+    >
       {message}
     </span>
   );
 }
 
 function FieldWarning({ message }: { message: string }) {
-  return <span style={{ color: token.color.warning }}>{message}</span>;
+  return (
+    <span style={{ color: token.color.warningSoftForeground }}>{message}</span>
+  );
 }
 
 function ClearStoredSecret({
@@ -98,12 +106,13 @@ function ClearStoredSecret({
   return (
     <div style={split}>
       <span>{label}</span>
-      <Switch
-        checked={clear}
-        onCheckedChange={onChange}
-        ariaLabel={label}
-        disabled={disabled}
-      />
+      <Switch checked={clear} onCheckedChange={onChange} disabled={disabled}>
+        <Switch.Content aria-label={label}>
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+        </Switch.Content>
+      </Switch>
     </div>
   );
 }
@@ -156,18 +165,23 @@ function EditableRows<Row extends ArgumentRow>({
               rows.map((entry) => (entry.id === row.id ? value : entry)),
             ),
           )}
-          <IconButton
-            icon={X}
-            size="sm"
-            variant="ghost"
-            disabled={busy}
-            aria-label={removeLabel}
-            onClick={() => {
-              nextFocus.current =
-                rows[index + 1]?.id ?? rows[index - 1]?.id ?? "add";
-              onChange(rows.filter((entry) => entry.id !== row.id));
-            }}
-          />
+          <Tooltip>
+            <Button
+              disabled={busy}
+              aria-label={removeLabel}
+              onClick={() => {
+                nextFocus.current =
+                  rows[index + 1]?.id ?? rows[index - 1]?.id ?? "add";
+                onChange(rows.filter((entry) => entry.id !== row.id));
+              }}
+              variant="ghost"
+              isIconOnly
+              size="sm"
+            >
+              <Icon glyph={X} size="sm" />
+            </Button>
+            <Tooltip.Content>{removeLabel}</Tooltip.Content>
+          </Tooltip>
         </div>
       ))}
       <div>
@@ -242,49 +256,57 @@ function CredentialRows({
           }
           fields={(row, update) => (
             <div style={pair}>
-              <TextField
-                font="mono"
-                size="sm"
+              <Input
                 required
                 aria-label={t("mcp.form.rows.name")}
                 placeholder={t("mcp.form.rows.name")}
                 {...LITERAL_INPUT}
                 value={row.name}
-                pending={busy}
                 onChange={(event) =>
                   update({ ...row, name: event.currentTarget.value })
                 }
+                readOnly={busy}
+                aria-disabled={busy || undefined}
+                spellCheck={false}
+                autoCorrect="off"
+                autoCapitalize="none"
+                {...stylex.props(vocab.mono)}
               />
               {isHeader ? (
-                <TextField
-                  font="mono"
-                  size="sm"
+                <Input
                   type="password"
                   aria-label={t("mcp.form.rows.value")}
                   placeholder={t("mcp.form.rows.value")}
                   autoComplete="off"
                   {...LITERAL_INPUT}
                   value={row.value}
-                  pending={busy}
                   onChange={(event) =>
                     update({ ...row, value: event.currentTarget.value })
                   }
+                  readOnly={busy}
+                  aria-disabled={busy || undefined}
+                  spellCheck={false}
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  {...stylex.props(vocab.mono)}
                 />
               ) : (
                 <TextArea
-                  font="mono"
-                  size="sm"
                   rows={1}
-                  autosize
                   style={entryArea}
                   aria-label={t("mcp.form.rows.value")}
                   placeholder={t("mcp.form.rows.value")}
                   {...LITERAL_INPUT}
                   value={row.value}
-                  pending={busy}
                   onChange={(event) =>
                     update({ ...row, value: event.currentTarget.value })
                   }
+                  readOnly={busy}
+                  aria-disabled={busy || undefined}
+                  spellCheck={false}
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  {...stylex.props(vocab.mono, vocab.autosize)}
                 />
               )}
             </div>
@@ -337,27 +359,35 @@ export function StdioFields({
     <>
       <FormRow>
         <FormField label={t("mcp.form.command.aria")}>
-          <TextField
+          <Input
             ref={firstField}
-            font="mono"
             type="text"
             required
             aria-label={t("mcp.form.command.aria")}
             {...LITERAL_INPUT}
-            pending={busy}
             value={draft.command}
             onChange={(e) => updateDraft("command", e.target.value)}
+            readOnly={busy}
+            aria-disabled={busy || undefined}
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="none"
+            {...stylex.props(vocab.mono)}
           />
         </FormField>
         <FormField label={t("mcp.form.dir.aria")}>
-          <TextField
-            font="mono"
+          <Input
             type="text"
             aria-label={t("mcp.form.dir.aria")}
             {...LITERAL_INPUT}
-            pending={busy}
             value={draft.dir}
             onChange={(e) => updateDraft("dir", e.target.value)}
+            readOnly={busy}
+            aria-disabled={busy || undefined}
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="none"
+            {...stylex.props(vocab.mono)}
           />
         </FormField>
       </FormRow>
@@ -371,18 +401,20 @@ export function StdioFields({
           onChange={(value) => updateDraft("args", value)}
           fields={(row, update) => (
             <TextArea
-              font="mono"
-              size="sm"
               rows={1}
-              autosize
               style={entryArea}
               aria-label={t("mcp.form.args.value")}
               {...LITERAL_INPUT}
               value={row.value}
-              pending={busy}
               onChange={(event) =>
                 update({ ...row, value: event.currentTarget.value })
               }
+              readOnly={busy}
+              aria-disabled={busy || undefined}
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="none"
+              {...stylex.props(vocab.mono, vocab.autosize)}
             />
           )}
         />
@@ -416,25 +448,28 @@ export function HttpFields({
   return (
     <>
       <FormField label={t("mcp.form.url.aria")}>
-        <TextField
+        <Input
           ref={firstField}
-          font="mono"
           type="text"
           required
           aria-label={t("mcp.form.url.aria")}
           {...LITERAL_INPUT}
-          pending={busy}
           value={draft.url}
           onChange={(e) => updateDraft("url", e.target.value)}
+          readOnly={busy}
+          aria-disabled={busy || undefined}
+          spellCheck={false}
+          autoCorrect="off"
+          autoCapitalize="none"
+          {...stylex.props(vocab.mono)}
         />
       </FormField>
       <FormField label={t("mcp.form.auth.aria")}>
-        <TextField
+        <Input
           type="password"
           aria-label={t("mcp.form.auth.aria")}
           {...LITERAL_INPUT}
           autoComplete="off"
-          pending={busy}
           value={
             authorization.disposition === "replace" ? authorization.value : ""
           }
@@ -450,6 +485,8 @@ export function HttpFields({
               ? "mcp.form.auth.keep"
               : "mcp.form.auth.placeholder",
           )}
+          readOnly={busy}
+          aria-disabled={busy || undefined}
         />
       </FormField>
       {authorizationStored && (

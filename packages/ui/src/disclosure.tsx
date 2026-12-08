@@ -1,179 +1,168 @@
+import { Collapsible as BaseCollapsible } from "@base-ui/react/collapsible";
 import * as stylex from "@stylexjs/stylex";
-import { type ComponentPropsWithRef, type ReactNode, type Ref } from "react";
-import { ChevronRight } from "@flame/icons/react";
-import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
-import { Button } from "./button";
-import { Icon } from "./font-scale";
-import { layout, space, type, rowInset } from "./tokens.stylex";
+import {
+  createContext,
+  use,
+  useState,
+  type ComponentPropsWithRef,
+  type ReactNode,
+} from "react";
+import { clsx } from "clsx";
+import { composeClassName } from "./class-name";
+import { IconChevronDown } from "./icons";
+import { disclosureVariants } from "./styles/components/disclosure.styles";
+import { layout, space, weight } from "./tokens.stylex";
 
+const slots = disclosureVariants();
+
+// HeroUI leaves the heading and trigger unstyled for a Button to fill; its end-aligned indicator
+// implies the row these lay out, with any heading actions after the trigger.
 const styles = stylex.create({
-  root: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0,1fr)",
-    minWidth: 0,
-  },
-  header: {
+  heading: {
     display: "flex",
-    flexWrap: "wrap",
     alignItems: "center",
-    columnGap: layout.contentGap,
-    rowGap: layout.controlGap,
+    gap: layout.controlGap,
     minWidth: 0,
-  },
-  row: {
-    paddingInline: rowInset.inline,
-    paddingBlock: `var(--disclosure-row-padding, ${space.s3})`,
-  },
-  // Bleed toward the outer list edges while leaving room beside row actions.
-  rowTrigger: {
-    marginInlineStart: `calc(-1 * ${rowInset.inline})`,
-    paddingInline: rowInset.inline,
-    maxWidth: "none",
-    borderWidth: 0,
-    lineHeight: "inherit",
-  },
-  rowTriggerTrailingBleed: {
-    marginInlineEnd: `calc(-1 * ${rowInset.inline})`,
+    fontWeight: weight.medium,
   },
   trigger: {
-    width: "auto",
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: "auto",
-    minWidth: 0,
-    height: "auto",
-    justifyContent: "flex-start",
-    textAlign: "start",
-    whiteSpace: "normal",
-    overflowWrap: "anywhere",
-    paddingBlock: space.s1,
-    paddingInline: 0,
-  },
-  // A plain summary is text with a chevron on the column edge; a hover or open
-  // fill would have to start at the chevron, so it only changes ink.
-  plainTrigger: { backgroundColor: "transparent" },
-  // The chevron drawing starts 6/16 into its box; pull it back so the stroke,
-  // not the box, sits on the column edge the label's column starts from.
-  leadGlyph: { marginInlineStart: "calc(var(--icon-xs, 12px) * -0.3125)" },
-  // A row's trailing chevron ends its stroke, not its box, on the row's text edge.
-  trailGlyph: { marginInlineEnd: "calc(var(--icon-xs, 12px) * -0.3125)" },
-  glyph: {
-    flexShrink: 0,
-    transform: {
-      default: "rotate(0deg)",
-      ":dir(rtl)": "rotate(180deg)",
-      ":is([data-panel-open] > *)": "rotate(90deg)",
-      ":is([data-panel-open] > *):dir(rtl)": "rotate(90deg)",
-    },
-  },
-  title: { minWidth: 0, flex: 1, overflowWrap: "anywhere" },
-  content: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0,1fr)",
-    gap: layout.controlGap,
-    paddingBlock: space.s3,
-  },
-  rowContent: {
-    paddingBlockStart: space.s4,
-    marginBlockStart: space.s2,
-  },
-  actions: {
     display: "flex",
-    flex: "0 1 auto",
-    minWidth: 0,
-    maxWidth: "100%",
+    flex: "1 1 auto",
     alignItems: "center",
-    flexWrap: "wrap",
-    gap: layout.controlGap,
+    gap: space.s2,
+    minWidth: 0,
+    paddingBlock: space.s1,
+    textAlign: "start",
+    overflowWrap: "anywhere",
   },
 });
-export function Disclosure({
-  title,
-  label,
-  triggerRef,
-  children,
+
+const ExpandedContext = createContext(false);
+
+export type DisclosureProps = ComponentPropsWithRef<
+  typeof BaseCollapsible.Root
+>;
+
+// HeroUI marks expansion on the parts it styles; Base UI's Root owns it, so the root mirrors
+// its state for the indicator and content.
+function DisclosureRoot({
+  className,
   open,
-  defaultOpen,
+  defaultOpen = false,
   onOpenChange,
-  keepMounted,
-  variant = "plain",
-  indicator = variant === "row" ? "trailing" : "leading",
-  actions,
-  "data-focused": focused,
   ...props
-}: Omit<ComponentPropsWithRef<"section">, "title" | "onChange"> & {
-  title: ReactNode;
-  // Names the trigger when its visible title leans on the surrounding row, as in repeated lists.
-  label?: string;
-  triggerRef?: Ref<HTMLButtonElement>;
-  open?: boolean;
-  defaultOpen?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  keepMounted?: boolean;
-  variant?: "plain" | "row";
-  indicator?: "leading" | "trailing";
-  actions?: ReactNode;
-  "data-focused"?: boolean;
-}) {
-  const leading = indicator === "leading";
-  const chevron = (
-    <Icon
-      glyph={ChevronRight}
-      size="xs"
-      {...stylex.props(styles.glyph, leading ? styles.leadGlyph : styles.trailGlyph)}
-    />
-  );
+}: DisclosureProps) {
+  const [uncontrolled, setUncontrolled] = useState(defaultOpen);
+  const expanded = open ?? uncontrolled;
   return (
-    <CollapsiblePrimitive.Root
-      open={open}
-      defaultOpen={defaultOpen}
-      onOpenChange={onOpenChange}
-      render={
-        <section
-          {...props}
-          data-focused={focused}
-          {...stylex.props(styles.root, variant === "row" && styles.row)}
-        />
-      }
-    >
-      <div data-focus-unit="" {...stylex.props(styles.header)}>
-        <CollapsiblePrimitive.Trigger
-          ref={triggerRef}
-          aria-label={label}
-          render={
-            <Button
-              variant="ghost"
-              size="sm"
-              active={focused}
-              press={variant === "row" ? "none" : undefined}
-              styles={
-                variant === "row"
-                  ? [
-                      styles.trigger,
-                      styles.rowTrigger,
-                      !actions && styles.rowTriggerTrailingBleed,
-                    ]
-                  : [styles.trigger, styles.plainTrigger]
-              }
-            />
-          }
-        >
-          {leading && chevron}
-          <span {...stylex.props(styles.title, type.uiSm)}>{title}</span>
-          {!leading && chevron}
-        </CollapsiblePrimitive.Trigger>
-        {actions && <div {...stylex.props(styles.actions)}>{actions}</div>}
-      </div>
-      <CollapsiblePrimitive.Panel
-        keepMounted={keepMounted}
-        {...stylex.props(
-          styles.content,
-          variant === "row" && styles.rowContent,
-          type.uiSm,
-        )}
-      >
-        {children}
-      </CollapsiblePrimitive.Panel>
-    </CollapsiblePrimitive.Root>
+    <ExpandedContext value={expanded}>
+      <BaseCollapsible.Root
+        data-slot="disclosure"
+        data-expanded={expanded ? "" : undefined}
+        {...props}
+        open={expanded}
+        onOpenChange={(next, details) => {
+          if (open === undefined) setUncontrolled(next);
+          onOpenChange?.(next, details);
+        }}
+        className={composeClassName(slots.base(), className)}
+      />
+    </ExpandedContext>
   );
 }
+
+function DisclosureHeading({
+  className,
+  level = 3,
+  ...props
+}: ComponentPropsWithRef<"h3"> & { level?: 1 | 2 | 3 | 4 | 5 | 6 }) {
+  const Heading = `h${level}` as "h3";
+  return (
+    <Heading
+      data-slot="disclosure-heading"
+      {...props}
+      className={clsx(
+        slots.heading(),
+        stylex.props(styles.heading).className,
+        className,
+      )}
+    />
+  );
+}
+
+function DisclosureTrigger({
+  className,
+  ...props
+}: ComponentPropsWithRef<typeof BaseCollapsible.Trigger>) {
+  return (
+    <BaseCollapsible.Trigger
+      data-slot="disclosure-trigger"
+      {...props}
+      className={composeClassName(
+        clsx(slots.trigger(), stylex.props(styles.trigger).className),
+        className,
+      )}
+    />
+  );
+}
+
+function DisclosureContent({
+  className,
+  ...props
+}: ComponentPropsWithRef<typeof BaseCollapsible.Panel>) {
+  const expanded = use(ExpandedContext);
+  return (
+    <BaseCollapsible.Panel
+      data-slot="disclosure-content"
+      data-expanded={expanded ? "" : undefined}
+      {...props}
+      className={composeClassName(slots.content(), className)}
+    />
+  );
+}
+
+function DisclosureBody({
+  children,
+  className,
+  ...props
+}: ComponentPropsWithRef<"div">) {
+  return (
+    <div data-slot="disclosure-body" {...props} className={slots.body()}>
+      <div className={clsx(slots.bodyInner(), className)}>{children}</div>
+    </div>
+  );
+}
+
+function DisclosureIndicator({
+  children,
+  className,
+  ...props
+}: Omit<ComponentPropsWithRef<"svg">, "children"> & { children?: ReactNode }) {
+  const expanded = use(ExpandedContext);
+  const state = {
+    "data-slot": "disclosure-indicator",
+    "data-expanded": expanded ? "" : undefined,
+  };
+  if (children)
+    return (
+      <span {...state} className={clsx(slots.indicator(), className)}>
+        {children}
+      </span>
+    );
+  return (
+    <IconChevronDown
+      {...state}
+      {...props}
+      className={clsx(slots.indicator(), className)}
+    />
+  );
+}
+
+export const Disclosure = Object.assign(DisclosureRoot, {
+  Root: DisclosureRoot,
+  Heading: DisclosureHeading,
+  Trigger: DisclosureTrigger,
+  Content: DisclosureContent,
+  Body: DisclosureBody,
+  Indicator: DisclosureIndicator,
+});

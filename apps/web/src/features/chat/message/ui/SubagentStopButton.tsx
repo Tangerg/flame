@@ -1,5 +1,5 @@
 import { useAgent } from "@/features/agent/public/agent";
-import { IconButton } from "@flame/ui";
+import { Button, Tooltip, Icon } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
@@ -26,24 +26,44 @@ export function SubagentStopButton({
   const canceling = useRunCancellationPending(run.id);
   const stoppingTurn = useRunCancellationPending(run.rootRunId);
   return (
-    <IconButton
-      data-subagent-stop=""
-      icon={iconGlyph("stop")}
-      size="sm"
-      variant="soft"
-      round
-      focusableWhenDisabled
-      disabled={!available || canceling || stoppingTurn}
-      aria-busy={canceling || stoppingTurn}
-      aria-label={
-        stoppingTurn
+    <Tooltip>
+      <Button
+        data-subagent-stop=""
+        focusableWhenDisabled
+        disabled={!available || canceling || stoppingTurn}
+        aria-busy={canceling || stoppingTurn}
+        aria-label={
+          stoppingTurn
+            ? t("composer.action.stopping")
+            : t(
+                canceling
+                  ? "agent.runTree.action.cancelingNamed"
+                  : "agent.runTree.action.cancelNamed",
+                {
+                  title: runLabel,
+                },
+              )
+        }
+        aria-describedby={descriptionId}
+        onClick={() => agentAccess.cancelSessionRun({ sessionId: run.sessionId, runId: run.id })}
+        variant="tertiary"
+        isIconOnly
+        size="sm"
+      >
+        <Icon glyph={iconGlyph("stop")} size="sm" />
+      </Button>
+      <Tooltip.Content>
+        {stoppingTurn
           ? t("composer.action.stopping")
-          : t(canceling ? "agent.runTree.action.cancelingNamed" : "agent.runTree.action.cancelNamed", {
-              title: runLabel,
-            })
-      }
-      aria-describedby={descriptionId}
-      onClick={() => agentAccess.cancelSessionRun({ sessionId: run.sessionId, runId: run.id })}
-    />
+          : t(
+              canceling
+                ? "agent.runTree.action.cancelingNamed"
+                : "agent.runTree.action.cancelNamed",
+              {
+                title: runLabel,
+              },
+            )}
+      </Tooltip.Content>
+    </Tooltip>
   );
 }

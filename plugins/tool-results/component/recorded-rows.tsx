@@ -14,13 +14,14 @@ import {
   Button,
   CodeCaption,
   CodeFrame,
-  IconButton,
   Metadata,
   RecordBody,
   RecordMeta,
   copyReaderSelection,
   RecordSummary,
   selectAllInReader,
+  Tooltip,
+  Icon,
 } from "@flame/ui";
 import { renderAnsi } from "./ansi";
 import {
@@ -177,13 +178,18 @@ export function RecordedRows({
             </span>
           )}
           {!finding && (
-            <IconButton
-              icon={Search}
-              size="xs"
-              quiet
-              aria-label={t("find.open")}
-              onClick={openFind}
-            />
+            <Tooltip>
+              <Button
+                aria-label={t("find.open")}
+                onClick={openFind}
+                variant="ghost"
+                isIconOnly
+                size="sm"
+              >
+                <Icon glyph={Search} size="xs" />
+              </Button>
+              <Tooltip.Content>{t("find.open")}</Tooltip.Content>
+            </Tooltip>
           )}
         </CodeCaption>
         {finding && (
@@ -254,6 +260,7 @@ export function RecordedRows({
               <Button
                 onClick={(event) => showMore(event.currentTarget)}
                 style={{ marginBlockStart: token.layout.controlGap }}
+                variant="ghost"
               >
                 {t("result.showMore", {
                   rows: Math.min(RESULT_PAGE_ROWS, matching.length - visible),
@@ -304,7 +311,7 @@ function RowLead({ row, t }: { row: Row; t: Translate }) {
     return (
       <span
         style={{
-          color: token.color.fgFaint,
+          color: token.color.foregroundFaint,
           textAlign: "end",
           userSelect: "none",
           fontVariantNumeric: "tabular-nums",
@@ -344,8 +351,8 @@ function RowLead({ row, t }: { row: Row; t: Translate }) {
 
 // Compiler-style diagnostics keep their severity colour in recorded output.
 function diagnosticInk(body: string): string | undefined {
-  if (/^error\b/.test(body)) return token.color.negative;
-  if (/^warning\b/.test(body)) return token.color.warning;
+  if (/^error\b/.test(body)) return token.color.dangerSoftForeground;
+  if (/^warning\b/.test(body)) return token.color.warningSoftForeground;
   return undefined;
 }
 

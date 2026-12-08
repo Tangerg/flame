@@ -15,8 +15,10 @@ import {
   RecordForm,
   RecordGroup,
   Select,
-  TextField,
   Toolbar,
+  Input,
+  ListBox,
+  Label,
 } from "@flame/ui";
 import {
   fieldChoices,
@@ -78,7 +80,6 @@ function ChoiceSet({
       {options.map((option) => (
         <Checkbox
           key={option.value}
-          label={option.label}
           checked={selected.includes(option.value)}
           disabled={disabled}
           onCheckedChange={(checked) =>
@@ -88,7 +89,14 @@ function ChoiceSet({
                 : selected.filter((item) => item !== option.value),
             )
           }
-        />
+        >
+          <Checkbox.Content>
+            <Checkbox.Control>
+              <Checkbox.Indicator />
+            </Checkbox.Control>
+            <Label>{option.label}</Label>
+          </Checkbox.Content>
+        </Checkbox>
       ))}
     </FormSection>
   );
@@ -103,18 +111,36 @@ function BooleanSelect({
 }: ControlProps<boolean> & { t: Translate }) {
   return (
     <Select
-      label={title}
       value={value === undefined ? "unset" : value ? "true" : "false"}
       disabled={disabled}
-      options={[
+      onValueChange={(selected) =>
+        update(selected === "unset" ? undefined : selected === "true")
+      }
+      items={[
         { value: "unset", label: t("approval.choose") },
         { value: "true", label: t("approval.true") },
         { value: "false", label: t("approval.false") },
       ]}
-      onValueChange={(selected) =>
-        update(selected === "unset" ? undefined : selected === "true")
-      }
-    />
+    >
+      <Select.Trigger aria-label={title}>
+        <Select.Value />
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover>
+        <ListBox>
+          {(option) => (
+            <ListBox.Item
+              id={option.value}
+              textValue={option.label}
+              disabled={option.disabled}
+            >
+              {option.label}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          )}
+        </ListBox>
+      </Select.Popover>
+    </Select>
   );
 }
 
@@ -129,20 +155,38 @@ function ChoiceSelect({
   const selected = options.findIndex((option) => option.value === value);
   return (
     <Select
-      label={title}
       value={selected < 0 ? "" : String(selected)}
       disabled={disabled}
-      options={[
+      onValueChange={(selected) =>
+        update(selected === "" ? undefined : options[Number(selected)]!.value)
+      }
+      items={[
         { value: "", label: t("approval.choose") },
         ...options.map((option, index) => ({
           value: String(index),
           label: option.label,
         })),
       ]}
-      onValueChange={(selected) =>
-        update(selected === "" ? undefined : options[Number(selected)]!.value)
-      }
-    />
+    >
+      <Select.Trigger aria-label={title}>
+        <Select.Value />
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover>
+        <ListBox>
+          {(option) => (
+            <ListBox.Item
+              id={option.value}
+              textValue={option.label}
+              disabled={option.disabled}
+            >
+              {option.label}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          )}
+        </ListBox>
+      </Select.Popover>
+    </Select>
   );
 }
 
@@ -164,7 +208,7 @@ function TextControl({
   const format = "format" in field ? field.format : undefined;
   return (
     <FormField label={title}>
-      <TextField
+      <Input
         id={id}
         type={format ? FORMAT_INPUT_TYPE[format] : "text"}
         inputMode={
@@ -392,6 +436,7 @@ export function ApprovalForm({
             disabled={disabled}
             focusableWhenDisabled
             onClick={() => void answer("accept", scope)}
+            variant="ghost"
           >
             {t(PERSISTENCE_LABEL[scope])}
           </Button>
@@ -400,6 +445,7 @@ export function ApprovalForm({
           disabled={disabled}
           focusableWhenDisabled
           onClick={() => void answer("decline")}
+          variant="ghost"
         >
           {t("approval.decline")}
         </Button>
@@ -407,16 +453,27 @@ export function ApprovalForm({
           disabled={disabled}
           focusableWhenDisabled
           onClick={() => void answer("cancel")}
+          variant="ghost"
         >
           {t("approval.cancel")}
         </Button>
       </Toolbar>
-      <Disclosure title={t("approval.original")}>
-        <Source
-          value={approval.requestJSON}
-          label={t("approval.original")}
-          t={t}
-        />
+      <Disclosure>
+        <Disclosure.Heading>
+          <Disclosure.Trigger>
+            {t("approval.original")}
+            <Disclosure.Indicator />
+          </Disclosure.Trigger>
+        </Disclosure.Heading>
+        <Disclosure.Content>
+          <Disclosure.Body>
+            <Source
+              value={approval.requestJSON}
+              label={t("approval.original")}
+              t={t}
+            />
+          </Disclosure.Body>
+        </Disclosure.Content>
       </Disclosure>
     </RecordForm>
   );

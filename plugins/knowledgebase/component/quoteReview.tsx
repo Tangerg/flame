@@ -17,7 +17,9 @@ import {
   RecordGroup,
   RecordHeading,
   Select,
-  TextField,
+  Label,
+  Input,
+  ListBox,
 } from "@flame/ui";
 import type {
   MethodInputs,
@@ -234,22 +236,41 @@ export function QuoteReview({
           {providers.length > 1 && (
             <FormField label={t("quoteProvider")}>
               <Select
-                label={t("quoteProvider")}
+                placeholder={t("quoteProvider")}
                 value={installation || null}
-                onValueChange={setProvider}
-                options={providers.map((id) => ({ value: id, label: id }))}
-              />
+                onValueChange={(value) => value !== null && setProvider(value)}
+                items={providers.map((id) => ({ value: id, label: id }))}
+              >
+                <Select.Trigger aria-label={t("quoteProvider")}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
             </FormField>
           )}
           <FormRow>
             <FormField label={t("quoteTargetCurrency")}>
-              <TextField
+              <Input
                 value={currency}
                 onChange={(event) => setCurrency(event.target.value)}
               />
             </FormField>
             <FormField label={t("quoteUnit")}>
-              <TextField
+              <Input
                 value={unit}
                 onChange={(event) => setUnit(event.target.value)}
               />
@@ -264,7 +285,7 @@ export function QuoteReview({
                   {citationPosition(price)}
                 </Metadata>
                 <FormField label={t("quoteOffer")}>
-                  <TextField
+                  <Input
                     value={draft.label}
                     onChange={(event) =>
                       setTerm(key, "label", event.target.value)
@@ -276,27 +297,46 @@ export function QuoteReview({
                     {terms.size ? (
                       <FormField label={t("quoteTermsSource")}>
                         <Select
-                          label={t("quoteTermsSource")}
+                          placeholder={t("quoteTermsSource")}
                           value={
                             terms.has(draft.termsSource)
                               ? draft.termsSource
                               : null
                           }
-                          options={[...terms].map(([value, source]) => ({
+                          onValueChange={(value) =>
+                            value !== null && setTerm(key, "termsSource", value)
+                          }
+                          items={[...terms].map(([value, source]) => ({
                             value,
                             label: citationPosition(source),
                           }))}
-                          onValueChange={(value) =>
-                            setTerm(key, "termsSource", value)
-                          }
-                        />
+                        >
+                          <Select.Trigger aria-label={t("quoteTermsSource")}>
+                            <Select.Value />
+                            <Select.Indicator />
+                          </Select.Trigger>
+                          <Select.Popover>
+                            <ListBox>
+                              {(option) => (
+                                <ListBox.Item
+                                  id={option.value}
+                                  textValue={option.label}
+                                  disabled={option.disabled}
+                                >
+                                  {option.label}
+                                  <ListBox.ItemIndicator />
+                                </ListBox.Item>
+                              )}
+                            </ListBox>
+                          </Select.Popover>
+                        </Select>
                       </FormField>
                     ) : (
                       <Metadata>{t("quoteSelectTerms")}</Metadata>
                     )}
                     <FormRow>
                       <FormField label={t("quoteSourceCurrency")}>
-                        <TextField
+                        <Input
                           value={draft.currency}
                           onChange={(event) =>
                             setTerm(key, "currency", event.target.value)
@@ -304,7 +344,7 @@ export function QuoteReview({
                         />
                       </FormField>
                       <FormField label={t("quoteRate")}>
-                        <TextField
+                        <Input
                           value={draft.rate}
                           inputMode="decimal"
                           onChange={(event) =>
@@ -313,7 +353,7 @@ export function QuoteReview({
                         />
                       </FormField>
                       <FormField label={t("quoteQuantity")}>
-                        <TextField
+                        <Input
                           value={draft.commonQuantity}
                           inputMode="decimal"
                           onChange={(event) =>
@@ -324,7 +364,7 @@ export function QuoteReview({
                     </FormRow>
                     <FormRow>
                       <FormField label={t("quoteTax")}>
-                        <TextField
+                        <Input
                           value={draft.taxBasisPoints}
                           inputMode="numeric"
                           onChange={(event) =>
@@ -333,12 +373,18 @@ export function QuoteReview({
                         />
                       </FormField>
                       <Checkbox
-                        label={t("quoteTaxIncluded")}
                         checked={draft.taxIncluded}
                         onCheckedChange={(checked) =>
                           setTerm(key, "taxIncluded", checked)
                         }
-                      />
+                      >
+                        <Checkbox.Content>
+                          <Checkbox.Control>
+                            <Checkbox.Indicator />
+                          </Checkbox.Control>
+                          <Label>{t("quoteTaxIncluded")}</Label>
+                        </Checkbox.Content>
+                      </Checkbox>
                     </FormRow>
                   </>
                 )}
@@ -349,6 +395,7 @@ export function QuoteReview({
             <Button
               disabled={!valid || (!!current && !visible)}
               onClick={() => setSelected(request)}
+              variant="ghost"
             >
               {t("quoteCompare")}
             </Button>
@@ -378,7 +425,9 @@ export function QuoteReview({
             terms={row.termsEvidence}
             t={t}
             open={
-              views && ((target, opener) => views.open(context.component.componentId, target, opener))
+              views &&
+              ((target, opener) =>
+                views.open(context.component.componentId, target, opener))
             }
           />
         </RecordGroup>
@@ -422,6 +471,7 @@ export function QuoteReview({
                   });
                   onUse([...lines, result.rule].join("\n"));
                 }}
+                variant="ghost"
               >
                 {t("quoteUse")}
               </Button>

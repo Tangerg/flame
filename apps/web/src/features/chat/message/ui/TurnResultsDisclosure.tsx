@@ -8,6 +8,8 @@ import {
   RecordSummary,
   toneInk,
   vocab,
+  ButtonPrimitive,
+  Link,
 } from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useT } from "@/lib/i18n/index";
@@ -104,16 +106,15 @@ function TurnResultsDetails({
             ))}
           </RecordGroup>
           {diffView && (
-            <Button
-              variant="link"
-              size="sm"
-              styles={styles.review}
+            <Link
               onClick={({ currentTarget }) =>
                 openWorkspaceViewAtPath(workspace, diffView.id, "", currentTarget)
               }
+              {...stylex.props(styles.review)}
+              render={<ButtonPrimitive />}
             >
               {t("agent.turnResults.review")}
-            </Button>
+            </Link>
           )}
         </PanelSection>
       )}
@@ -136,7 +137,7 @@ function TurnResultsDetails({
                         <span
                           {...stylex.props(
                             vocab.hold,
-                            tool.exitCode === 0 ? vocab.muted : toneInk.negative,
+                            tool.exitCode === 0 ? vocab.muted : toneInk.danger,
                             typeStep.uiXs,
                           )}
                         >

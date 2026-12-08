@@ -2,11 +2,11 @@ import * as token from "@flame/ui/tokens.stylex";
 import type { CSSProperties } from "react";
 
 const INK = {
-  muted: token.color.fgMuted,
-  negative: token.color.negative,
-  success: token.color.success,
-  warning: token.color.warning,
-  accent: token.color.accentText,
+  muted: token.color.muted,
+  danger: token.color.dangerSoftForeground,
+  success: token.color.successSoftForeground,
+  warning: token.color.warningSoftForeground,
+  accent: token.color.accentSoftForeground,
 } as const;
 
 type AnsiStyle = {
@@ -17,7 +17,7 @@ type AnsiStyle = {
 };
 const tones: readonly (keyof typeof INK)[] = [
   "muted",
-  "negative",
+  "danger",
   "success",
   "warning",
   "accent",

@@ -5,9 +5,9 @@ type StepState = "done" | "active" | "pending";
 
 const styles = stylex.create({
   mark: { display: "grid", height: "1lh", width: space.s4, flexShrink: 0, placeItems: "center" },
-  done: { color: color.success },
-  active: { color: color.fg },
-  pending: { color: color.fgFaint },
+  done: { color: color.successSoftForeground },
+  active: { color: color.foreground },
+  pending: { color: color.foregroundFaint },
 });
 
 const GLYPH: Record<StepState, IconName> = {

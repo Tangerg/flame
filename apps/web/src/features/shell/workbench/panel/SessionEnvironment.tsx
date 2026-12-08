@@ -1,9 +1,13 @@
 import * as stylex from "@stylexjs/stylex";
 import { type ReactNode } from "react";
-import { IconButton, SystemMessage, useContentVisible, vocab } from "@flame/ui";
+import { useContentVisible, vocab, Alert, Button, Tooltip } from "@flame/ui";
 import { color, face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useRuntimeCapability } from "@/features/connection/public/capabilities";
-import { runtimeName, useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
+import {
+  runtimeName,
+  useRuntime,
+  useRuntimeGeneration,
+} from "@/features/connection/public/runtime";
 import { useNotifications } from "@/features/notifications/public/notifier";
 import { useWorkspaceCheckout } from "@/features/workspace/public/queries";
 import { revealLocalPath, useWorkspace } from "@/features/workspace/public/workspace";
@@ -19,7 +23,7 @@ const styles = stylex.create({
     gap: `${space.s2} ${space.s3}`,
     margin: 0,
   },
-  label: { display: "flex", alignItems: "flex-start", gap: space.s2, color: color.fgMuted },
+  label: { display: "flex", alignItems: "flex-start", gap: space.s2, color: color.muted },
   value: { margin: 0, minWidth: 0, overflowWrap: "anywhere", userSelect: "text" },
   directory: {
     display: "flex",
@@ -148,24 +152,35 @@ export function EnvironmentDetails({ path, available }: { path: string; availabl
             {path}
           </code>
           {canOpen && (
-            <IconButton
-              icon={iconGlyph("folder-open")}
-              size="sm"
-              aria-label={t("session.environment.openFolder")}
-              pending={feedback.state === "busy"}
-              onClick={() => {
-                if (runtime.connection.connectionGeneration() !== connection) return;
-                void run(
-                  () => revealLocalPath(messages, workspace, path),
-                  t("file.revealFailed", { path }),
-                );
-              }}
-            />
+            <Tooltip>
+              <Button
+                aria-label={t("session.environment.openFolder")}
+                onClick={() => {
+                  if (runtime.connection.connectionGeneration() !== connection) return;
+                  void run(
+                    () => revealLocalPath(messages, workspace, path),
+                    t("file.revealFailed", { path }),
+                  );
+                }}
+                variant="ghost"
+                isIconOnly
+                isPending={feedback.state === "busy"}
+                size="sm"
+              >
+                <Icon name="folder-open" size="sm" />
+              </Button>
+              <Tooltip.Content>{t("session.environment.openFolder")}</Tooltip.Content>
+            </Tooltip>
           )}
         </div>
         {!available && <div {...stylex.props(vocab.muted)}>{t("folder.row.missing")}</div>}
         {feedback.state === "error" && (
-          <SystemMessage variant="error">{feedback.reason}</SystemMessage>
+          <Alert status="danger">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Description>{feedback.reason}</Alert.Description>
+            </Alert.Content>
+          </Alert>
         )}
       </EnvironmentFact>
       <EnvironmentFact icon="server" label="Runtime">

@@ -55,9 +55,14 @@ export function AppearancePane() {
             <Switch
               checked={showActivitySteps}
               onCheckedChange={setShowActivitySteps}
-              ariaLabel={activityStepsField.label}
               ref={activityStepsField.ref}
-            />
+            >
+              <Switch.Content aria-label={activityStepsField.label}>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+              </Switch.Content>
+            </Switch>
           </SettingRow>
         </SettingsGroup>
       </PanelSection>

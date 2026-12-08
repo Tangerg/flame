@@ -1,13 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
-import {
-  Button,
-  FormField,
-  Metadata,
-  ModalDialog,
-  Select,
-  vocab,
-} from "@flame/ui";
+import { Button, FormField, Metadata, Select, vocab, ListBox, Modal } from "@flame/ui";
 import { color, space, type } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { isErrorType } from "@flame/runtime-client";
@@ -21,7 +14,7 @@ import { ChoiceList, ChoiceOption } from "@/ui/atoms/index";
 
 const styles = stylex.create({
   option: { display: "grid", minWidth: 0, gap: space.s0_5 },
-  description: { color: color.fgMuted },
+  description: { color: color.muted },
   destination: { display: "grid", gap: space.s2, minWidth: 0 },
   path: { display: "block", overflowWrap: "anywhere", userSelect: "text" },
   patch: { maxHeight: "32vh", overflow: "auto", overscrollBehavior: "contain" },
@@ -161,111 +154,142 @@ export function SessionForkDialog({
   };
 
   return (
-    <ModalDialog
+    <Modal
       open
-      title={title}
-      closeLabel={t("common.close")}
-      size="md"
-      initialFocus={firstLocation}
-      finalFocus={finalFocus}
-      dismissible={!submitting}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void apply();
-      }}
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      footer={
-        <>
-          <Button type="button" variant="ghost" onClick={close} disabled={submitting}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" variant="primary" disabled={!canSubmit} aria-busy={submitting}>
-            {t(location === "existing" ? "session.fork.start" : "session.fork.confirm")}
-          </Button>
-        </>
-      }
     >
-      <span id={locationLabel} className="sr-only">
-        {t("session.directory.path")}
-      </span>
-      <ChoiceList
-        multiple={false}
-        value={[location]}
-        values={choices.map(({ value }) => value)}
-        labelledBy={locationLabel}
-        pending={submitting || sharedFolderChanged}
-        onValueChange={([value]) => {
-          const next = choices.find((entry) => entry.value === value)?.value;
-          if (next && next !== location) {
-            setChoice(next);
-            setReview(undefined);
-            setError(undefined);
-          }
-        }}
-      >
-        {choices.map(({ value, label, description }) => (
-          <ChoiceOption
-            key={value}
-            ref={value === "shared" ? firstLocation : undefined}
-            multiple={false}
-            value={value}
-            selected={value === location}
-            label={label}
-            description={description}
-            pending={submitting || sharedFolderChanged}
-          >
-            <span {...stylex.props(styles.option)}>
-              <span {...stylex.props(vocab.wrapText)}>{label}</span>
-              <span {...stylex.props(vocab.wrapText, styles.description, type.uiSm)}>
-                {description}
-              </span>
-            </span>
-          </ChoiceOption>
-        ))}
-      </ChoiceList>
-      <div {...stylex.props(styles.destination)}>
-        {loading && <Metadata role="status">{t("common.loading")}</Metadata>}
-        {existing &&
-          (existing.length > 0 ? (
-            <FormField label={t("session.fork.chooseWorktree")}>
-              <Select
-                value={selectedWorktree?.id ?? null}
-                label={t("session.fork.chooseWorktree")}
-                placeholder={t("session.fork.chooseWorktree")}
-                disabled={submitting}
-                onValueChange={setExistingId}
-                options={existing.map((tree) => ({
-                  value: tree.id,
-                  label: existingLabels.get(tree.workspace.path) ?? tree.workspace.path,
-                  title: tree.workspace.path,
-                }))}
-              />
-            </FormField>
-          ) : (
-            <Metadata role="status">{t("session.fork.noWorktrees")}</Metadata>
-          ))}
-        {destination && (
-          <Metadata>
-            <code dir="ltr" {...stylex.props(styles.path)}>
-              {destination}
-            </code>
-          </Metadata>
-        )}
-        {proposal?.patch && (
-          <details>
-            <summary>{t("session.fork.reviewPatch")}</summary>
-            <pre {...stylex.props(styles.patch)}>{proposal.patch}</pre>
-          </details>
-        )}
-        {error && <Metadata role="alert">{error}</Metadata>}
-        {error && location !== "shared" && !review && available && (
-          <Button variant="soft" size="sm" onClick={reload}>
-            {t("common.retry")}
-          </Button>
-        )}
-      </div>
-    </ModalDialog>
+      <Modal.Backdrop isDismissable={!submitting} isKeyboardDismissDisabled={!!submitting}>
+        <Modal.Container size="md" initialFocus={firstLocation} finalFocus={finalFocus}>
+          <Modal.Dialog>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void apply();
+              }}
+              style={{ display: "contents" }}
+            >
+              <Modal.CloseTrigger aria-label={t("common.close")} disabled={!!submitting} />
+              <Modal.Header>
+                <Modal.Heading>{title}</Modal.Heading>
+              </Modal.Header>
+              <Modal.Body>
+                <span id={locationLabel} className="sr-only">
+                  {t("session.directory.path")}
+                </span>
+                <ChoiceList
+                  multiple={false}
+                  value={[location]}
+                  values={choices.map(({ value }) => value)}
+                  labelledBy={locationLabel}
+                  pending={submitting || sharedFolderChanged}
+                  onValueChange={([value]) => {
+                    const next = choices.find((entry) => entry.value === value)?.value;
+                    if (next && next !== location) {
+                      setChoice(next);
+                      setReview(undefined);
+                      setError(undefined);
+                    }
+                  }}
+                >
+                  {choices.map(({ value, label, description }) => (
+                    <ChoiceOption
+                      key={value}
+                      ref={value === "shared" ? firstLocation : undefined}
+                      multiple={false}
+                      value={value}
+                      selected={value === location}
+                      label={label}
+                      description={description}
+                      pending={submitting || sharedFolderChanged}
+                    >
+                      <span {...stylex.props(styles.option)}>
+                        <span {...stylex.props(vocab.wrapText)}>{label}</span>
+                        <span {...stylex.props(vocab.wrapText, styles.description, type.uiSm)}>
+                          {description}
+                        </span>
+                      </span>
+                    </ChoiceOption>
+                  ))}
+                </ChoiceList>
+                <div {...stylex.props(styles.destination)}>
+                  {loading && <Metadata role="status">{t("common.loading")}</Metadata>}
+                  {existing &&
+                    (existing.length > 0 ? (
+                      <FormField label={t("session.fork.chooseWorktree")}>
+                        <Select
+                          placeholder={t("session.fork.chooseWorktree")}
+                          value={selectedWorktree?.id ?? null}
+                          disabled={submitting}
+                          onValueChange={setExistingId}
+                          items={existing.map((tree) => ({
+                            value: tree.id,
+                            label: existingLabels.get(tree.workspace.path) ?? tree.workspace.path,
+                            title: tree.workspace.path,
+                          }))}
+                        >
+                          <Select.Trigger aria-label={t("session.fork.chooseWorktree")}>
+                            <Select.Value />
+                            <Select.Indicator />
+                          </Select.Trigger>
+                          <Select.Popover>
+                            <ListBox>
+                              {(option) => (
+                                <ListBox.Item
+                                  id={option.value}
+                                  textValue={option.label}
+                                  disabled={option.disabled}
+                                >
+                                  {option.label}
+                                  <ListBox.ItemIndicator />
+                                </ListBox.Item>
+                              )}
+                            </ListBox>
+                          </Select.Popover>
+                        </Select>
+                      </FormField>
+                    ) : (
+                      <Metadata role="status">{t("session.fork.noWorktrees")}</Metadata>
+                    ))}
+                  {destination && (
+                    <Metadata>
+                      <code dir="ltr" {...stylex.props(styles.path)}>
+                        {destination}
+                      </code>
+                    </Metadata>
+                  )}
+                  {proposal?.patch && (
+                    <details>
+                      <summary>{t("session.fork.reviewPatch")}</summary>
+                      <pre {...stylex.props(styles.patch)}>{proposal.patch}</pre>
+                    </details>
+                  )}
+                  {error && <Metadata role="alert">{error}</Metadata>}
+                  {error && location !== "shared" && !review && available && (
+                    <Button onClick={reload} variant="tertiary" size="sm">
+                      {t("common.retry")}
+                    </Button>
+                  )}
+                </div>
+              </Modal.Body>
+              <Modal.Footer>
+                <Button type="button" variant="secondary" onClick={close} disabled={submitting}>
+                  {t("common.cancel")}
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={!canSubmit}
+                  aria-busy={submitting}
+                >
+                  {t(location === "existing" ? "session.fork.start" : "session.fork.confirm")}
+                </Button>
+              </Modal.Footer>
+            </form>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
   );
 }

@@ -46,7 +46,7 @@ const gm = stylex.create({
     paddingInlineEnd: space.s1,
     borderRadius: radius.sm,
     textAlign: "start",
-    color: { default: color.fgMuted, ":hover": color.fg },
+    color: { default: color.muted, ":hover": color.foreground },
   },
   mark: {
     display: "grid",
@@ -60,7 +60,7 @@ const gm = stylex.create({
     display: "flex",
     marginInlineStart: "calc(var(--spacing) * -1)",
   },
-  rowExpanded: { color: color.fg },
+  rowExpanded: { color: color.foreground },
   // Like AgentActivityDisclosure: the chevron follows the object, and the detail truncates first.
   labelBeforeDetail: { flexShrink: 0, maxWidth: "60%" },
   detail: { minWidth: 0, flex: "0 1 auto" },
@@ -157,15 +157,7 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
     <div {...{ [TRANSCRIPT_TOOL_ITEM]: tool.id }}>
       <div {...stylex.props(gm.line, reveal.host)}>
         {disclosable ? (
-          <Tooltip
-            label={
-              <span aria-hidden="true" dir="ltr">
-                {compactPath}
-              </span>
-            }
-            disabled={!compactPath || disclosed}
-            canOpen={compactFilePathOverflows}
-          >
+          <Tooltip disabled={!compactPath || disclosed} canOpen={compactFilePathOverflows}>
             <ButtonPrimitive
               id={summaryId}
               data-tool={tool.name}
@@ -179,6 +171,11 @@ export function ToolGroupMember({ tool, expanded, onExpandedChange }: Props) {
             >
               {summary}
             </ButtonPrimitive>
+            <Tooltip.Content>
+              <span aria-hidden="true" dir="ltr">
+                {compactPath}
+              </span>
+            </Tooltip.Content>
           </Tooltip>
         ) : (
           <div id={summaryId} data-tool={tool.name} className={rowClassName}>

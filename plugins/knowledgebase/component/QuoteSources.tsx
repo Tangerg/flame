@@ -1,8 +1,18 @@
 import { useId } from "react";
 import { type Translate } from "@flame/component-sdk";
-import { Button, Disclosure, RecordBody, RecordGroup, RecordHeading } from "@flame/ui";
+import {
+  Button,
+  Disclosure,
+  RecordBody,
+  RecordGroup,
+  RecordHeading,
+} from "@flame/ui";
 import type { MethodOutputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
-import { citationTarget, researchTarget, type Citation } from "./researchTarget";
+import {
+  citationTarget,
+  researchTarget,
+  type Citation,
+} from "./researchTarget";
 
 export type QuoteSource = NonNullable<
   MethodOutputs["flame.knowledgebase/compare-quotes.v2"]["rows"][number]["evidence"]
@@ -41,14 +51,26 @@ function QuoteEvidence({
         }
         description={
           <>
-            {t("quoteEvidenceRevision", { revision: String(evidence.revision) })} ·{" "}
-            <bdi>{citationPosition(evidence)}</bdi>
+            {t("quoteEvidenceRevision", {
+              revision: String(evidence.revision),
+            })}{" "}
+            · <bdi>{citationPosition(evidence)}</bdi>
           </>
         }
       />
       {evidence.excerpt && (
-        <Disclosure title={t("quoteEvidenceExcerpt")}>
-          <RecordBody as="blockquote">{evidence.excerpt}</RecordBody>
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t("quoteEvidenceExcerpt")}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body>
+              <RecordBody as="blockquote">{evidence.excerpt}</RecordBody>
+            </Disclosure.Body>
+          </Disclosure.Content>
         </Disclosure>
       )}
       {open && (
@@ -80,10 +102,12 @@ export function QuoteSources({
   t: Translate;
   open?: (target: string, opener: HTMLButtonElement) => void;
 }) {
-  return ([
-    ["quotePriceSource", price],
-    ["quoteTermsSource", terms],
-  ] as const).map(([role, evidence]) => {
+  return (
+    [
+      ["quotePriceSource", price],
+      ["quoteTermsSource", terms],
+    ] as const
+  ).map(([role, evidence]) => {
     if (!evidence) return null;
     const target = researchTarget(citationTarget(project, evidence));
     return (

@@ -16,7 +16,9 @@ const readEvidence = z.object({
 });
 
 type EvidenceContent = { title: string; text: string };
-export type ReadEvidenceSource = (signal: AbortSignal) => Promise<EvidenceContent>;
+export type ReadEvidenceSource = (
+  signal: AbortSignal,
+) => Promise<EvidenceContent>;
 
 export function readExactSource(
   output: string | undefined,
@@ -29,28 +31,40 @@ export function readExactSource(
     read.document.project !== source.project ||
     read.document.revision !== source.revision ||
     read.page !== source.page
-  ) throw new Error("genui: source read returned a different document, revision, or page");
+  )
+    throw new Error(
+      "genui: source read returned a different document, revision, or page",
+    );
   return { title: read.document.title, text: read.text };
 }
 
 export function evidencePosition(source: EvidenceLocation, t: Translate) {
-  return t(source.firstLine === source.lastLine ? "evidence.line" : "evidence.range", {
-    revision: source.revision,
-    page: source.page,
-    start: source.firstLine,
-    end: source.lastLine,
-  });
+  return t(
+    source.firstLine === source.lastLine ? "evidence.line" : "evidence.range",
+    {
+      revision: source.revision,
+      page: source.page,
+      start: source.firstLine,
+      end: source.lastLine,
+    },
+  );
 }
 
-export function EvidenceSource({ read, t }: { read: ReadEvidenceSource; t: Translate }) {
+export function EvidenceSource({
+  read,
+  t,
+}: {
+  read: ReadEvidenceSource;
+  t: Translate;
+}) {
   const [state, setState] = useState<
-    { phase: "loading" | "unavailable" } | { phase: "loaded"; content: EvidenceContent }
+    | { phase: "loading" | "unavailable" }
+    | { phase: "loaded"; content: EvidenceContent }
   >();
   const current = useRef<AbortController>(undefined);
   useEffect(() => () => current.current?.abort(), []);
   return (
     <Disclosure
-      title={t("evidence.open")}
       onOpenChange={(open) => {
         current.current?.abort();
         if (!open) return;
@@ -59,7 +73,8 @@ export function EvidenceSource({ read, t }: { read: ReadEvidenceSource; t: Trans
         setState({ phase: "loading" });
         void read(controller.signal).then(
           (content) => {
-            if (!controller.signal.aborted) setState({ phase: "loaded", content });
+            if (!controller.signal.aborted)
+              setState({ phase: "loaded", content });
           },
           () => {
             if (!controller.signal.aborted) setState({ phase: "unavailable" });
@@ -67,14 +82,28 @@ export function EvidenceSource({ read, t }: { read: ReadEvidenceSource; t: Trans
         );
       }}
     >
-      {state?.phase === "loading" && <Metadata role="status">{t("evidence.loading")}</Metadata>}
-      {state?.phase === "unavailable" && <Metadata role="alert">{t("evidence.unavailable")}</Metadata>}
-      {state?.phase === "loaded" && (
-        <>
-          <RecordHeading title={state.content.title} />
-          <RecordBody>{state.content.text}</RecordBody>
-        </>
-      )}
+      <Disclosure.Heading>
+        <Disclosure.Trigger>
+          {t("evidence.open")}
+          <Disclosure.Indicator />
+        </Disclosure.Trigger>
+      </Disclosure.Heading>
+      <Disclosure.Content>
+        <Disclosure.Body>
+          {state?.phase === "loading" && (
+            <Metadata role="status">{t("evidence.loading")}</Metadata>
+          )}
+          {state?.phase === "unavailable" && (
+            <Metadata role="alert">{t("evidence.unavailable")}</Metadata>
+          )}
+          {state?.phase === "loaded" && (
+            <>
+              <RecordHeading title={state.content.title} />
+              <RecordBody>{state.content.text}</RecordBody>
+            </>
+          )}
+        </Disclosure.Body>
+      </Disclosure.Content>
     </Disclosure>
   );
 }

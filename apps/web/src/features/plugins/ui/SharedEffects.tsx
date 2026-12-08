@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ComponentType } from "react";
-import { Select } from "@flame/ui";
+import { Select, ListBox } from "@flame/ui";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { useInstalledPlugins } from "@/features/plugins/context";
@@ -62,12 +62,22 @@ function EffectSetting({ group, candidates }: { group: string; candidates: Share
   ];
   if (preferred && !selected) options.push({ value: preferred, label: t("renderer.unavailable") });
   return (
-    <Select
-      label={t("packages.effects.choose", { name: candidates[0]!.title })}
-      options={options}
-      value={preferred ?? ""}
-      onValueChange={(id) => choose(id || null)}
-    />
+    <Select value={preferred ?? ""} onValueChange={(id) => choose(id || null)} items={options}>
+      <Select.Trigger aria-label={t("packages.effects.choose", { name: candidates[0]!.title })}>
+        <Select.Value />
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover>
+        <ListBox>
+          {(option) => (
+            <ListBox.Item id={option.value} textValue={option.label} disabled={option.disabled}>
+              {option.label}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          )}
+        </ListBox>
+      </Select.Popover>
+    </Select>
   );
 }
 export function SharedEffectSettings() {

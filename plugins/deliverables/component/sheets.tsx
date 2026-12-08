@@ -5,9 +5,10 @@ import {
   isImeKey,
   Metadata,
   PanelSection,
-  Segmented,
-  TextField,
   Toolbar,
+  Input,
+  ToggleButtonGroup,
+  ToggleButton,
 } from "@flame/ui";
 import { type CellValue } from "../contracts/content";
 import {
@@ -222,6 +223,7 @@ function SheetActions({
               object: cellId(sheet.id, refOf(range.start)),
             })
           }
+          variant="ghost"
         >
           {handoff.label}
         </Button>
@@ -230,6 +232,7 @@ function SheetActions({
           <Button
             disabled={dirty || state.blocked || !current}
             onClick={() => recalculate(state, document)}
+            variant="ghost"
           >
             {t("preview.recalculate")}
           </Button>
@@ -405,24 +408,27 @@ export function WorkbookStudio({
           }}
         >
           {layout.sheets.length > 1 && (
-            <Segmented
-              ariaLabel={t("sheets.list")}
-              value={sheet.id}
-              options={layout.sheets.map((entry) => ({
-                value: entry.id,
-                label: entry.name,
-              }))}
-              onChange={(value) => {
+            <ToggleButtonGroup
+              aria-label={t("sheets.list")}
+              disallowEmptySelection
+              value={[sheet.id]}
+              onValueChange={([value]) => {
+                if (value === undefined) return;
                 setSheetId(value);
                 edit(undefined);
                 select({ row: 1, column: 1 }, false);
               }}
-            />
+            >
+              {layout.sheets.map((entry) => (
+                <ToggleButton key={entry.id} value={entry.id}>
+                  {entry.name}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
           )}
-          <TextField
+          <Input
             aria-label={t("sheets.formula", { ref: focusRef })}
             value={barText}
-            readOnly={!editable || !!focusLock}
             onChange={(event) =>
               edit({ ref: focusRef, text: event.target.value, source: "bar" })
             }
@@ -434,6 +440,7 @@ export function WorkbookStudio({
                 commit();
               } else if (event.key === "Escape") edit(undefined);
             }}
+            readOnly={!editable || !!focusLock}
           />
           {focusLock && <Metadata>{t(`sheets.locked.${focusLock}`)}</Metadata>}
           <Grid

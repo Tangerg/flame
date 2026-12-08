@@ -50,7 +50,9 @@ export function SkillCommandFeedback({
                   key: command.command.promise.idempotencyKey,
                 })}
               </Metadata>
-              <Button onClick={reconcile}>{t("command.reconcile")}</Button>
+              <Button onClick={reconcile} variant="ghost">
+                {t("command.reconcile")}
+              </Button>
             </>
           )}
         </section>
@@ -81,7 +83,8 @@ export function SkillReadStatus({
   const retained = opened ? Boolean(skillDocument) : Boolean(snapshot);
   const readDetail = catalogError?.detail ?? opened?.error;
   const manualUpdates = Boolean(retained && !readDetail && observationError);
-  const diagnostic = readDetail ?? (manualUpdates ? observationError : undefined);
+  const diagnostic =
+    readDetail ?? (manualUpdates ? observationError : undefined);
   const copy = useCopy(diagnostic ?? "", t("diagnostic.details"));
   return (
     <>
@@ -114,13 +117,23 @@ export function SkillReadStatus({
         <Metadata role="status">{t("observation.error")}</Metadata>
       )}
       {diagnostic && (
-        <Disclosure title={t("diagnostic.details")}>
-          <RecordBody>{diagnostic}</RecordBody>
-          <div>
-            <Button variant="wash" size="sm" onClick={copy}>
-              {t("diagnostic.copy")}
-            </Button>
-          </div>
+        <Disclosure>
+          <Disclosure.Heading>
+            <Disclosure.Trigger>
+              {t("diagnostic.details")}
+              <Disclosure.Indicator />
+            </Disclosure.Trigger>
+          </Disclosure.Heading>
+          <Disclosure.Content>
+            <Disclosure.Body>
+              <RecordBody>{diagnostic}</RecordBody>
+              <div>
+                <Button onClick={copy} variant="ghost" size="sm">
+                  {t("diagnostic.copy")}
+                </Button>
+              </div>
+            </Disclosure.Body>
+          </Disclosure.Content>
         </Disclosure>
       )}
     </>

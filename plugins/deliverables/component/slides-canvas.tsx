@@ -38,16 +38,16 @@ function frameAt(gesture: Gesture, event: PointerEvent<HTMLElement>): Frame {
 
 // Data-bearing and picture elements are tinted so their frames read apart from text.
 const ELEMENT_FILL: Partial<Record<ElementView["kind"], string>> = {
-  chart: token.surface.infoWash,
-  table: token.surface.infoWash,
-  picture: token.surface.sunken,
+  chart: token.surface.accentSoft,
+  table: token.surface.accentSoft,
+  picture: token.surface.surfaceTertiary,
   text: "transparent",
 };
 
 function selectionChrome(active: boolean) {
   return {
     border: `1px ${active ? "solid" : "dashed"} ${
-      active ? token.color.accent : token.surface.fieldStrong
+      active ? token.color.accent : token.surface.borderStrong
     }`,
     outline: active ? `2px solid ${token.color.accent}` : "none",
     outlineOffset: 1,
@@ -157,8 +157,8 @@ export function Canvas({
         width: "100%",
         aspectRatio: `${layout.width} / ${layout.height}`,
         overflow: "hidden",
-        background: token.surface.surface,
-        border: `1px solid ${token.surface.field}`,
+        background: token.surface.surfaceSecondary,
+        border: `1px solid ${token.surface.border}`,
         borderRadius: token.radius.sm,
       }}
     >
@@ -198,10 +198,10 @@ export function Canvas({
               font: "inherit",
               fontSize: "0.7rem",
               lineHeight: 1.25,
-              color: token.color.fgSoft,
+              color: token.color.foregroundSoft,
               cursor: editable && element.frame ? "move" : "pointer",
               touchAction: editable ? "none" : undefined,
-              background: ELEMENT_FILL[element.kind] ?? token.surface.surface2,
+              background: ELEMENT_FILL[element.kind] ?? token.surface.default,
               ...selectionChrome(active),
             }}
           >

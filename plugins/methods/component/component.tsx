@@ -17,7 +17,8 @@ import {
   PanelTitle,
   Select,
   TextArea,
-  TextField,
+  ListBox,
+  Input,
 } from "@flame/ui";
 import {
   CAPABILITY_JSON,
@@ -252,7 +253,7 @@ function MethodBoard({
                 key={field}
                 label={field === "title" ? t.name : t[field]}
               >
-                <TextField
+                <Input
                   required
                   value={draft[field]}
                   onChange={(event) =>
@@ -272,7 +273,7 @@ function MethodBoard({
                 />
               </FormField>
             ))}
-            <Button type="submit" disabled={locked}>
+            <Button type="submit" disabled={locked} variant="ghost">
               {t.save}
             </Button>
           </form>
@@ -293,6 +294,7 @@ function MethodBoard({
               )
             }
             disabled={locked}
+            variant="ghost"
           >
             {t.edit}
           </Button>
@@ -301,15 +303,34 @@ function MethodBoard({
           <>
             <FormField label={t.worktree}>
               <Select
-                label={t.worktree}
+                placeholder={t.worktree}
                 value={worktree || null}
-                options={trees.map(({ id, workspace }) => ({
+                onValueChange={(value) => value !== null && setWorktree(value)}
+                disabled={locked || trees.length === 0}
+                items={trees.map(({ id, workspace }) => ({
                   value: id,
                   label: workspace.path,
                 }))}
-                onValueChange={setWorktree}
-                disabled={locked || trees.length === 0}
-              />
+              >
+                <Select.Trigger aria-label={t.worktree}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
             </FormField>
             <Button
               disabled={locked || !trees.some((tree) => tree.id === worktree)}
@@ -323,6 +344,7 @@ function MethodBoard({
                   select(started.id);
                 })
               }
+              variant="ghost"
             >
               {t.start}
             </Button>
@@ -334,9 +356,10 @@ function MethodBoard({
             entry.state === "recoverable" && (
               <Button
                 key={entry.idempotencyKey}
-                size="sm"
                 disabled={locked}
                 onClick={() => void perform(() => entry.recover())}
+                variant="ghost"
+                size="sm"
               >
                 {t.recover}
               </Button>
@@ -384,6 +407,7 @@ function MethodBoard({
                       Promise.resolve(),
                   )
                 }
+                variant="ghost"
               >
                 {t.run}
               </Button>
@@ -397,6 +421,7 @@ function MethodBoard({
                       Promise.resolve(),
                   )
                 }
+                variant="ghost"
               >
                 {t.review}
               </Button>

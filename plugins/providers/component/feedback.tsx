@@ -5,7 +5,7 @@ import {
   type ComponentContext,
   type Translate,
 } from "@flame/component-sdk";
-import { AlertMessage, Button, Metadata, RecordBody } from "@flame/ui";
+import { Alert, Button, Metadata, RecordBody } from "@flame/ui";
 import type { Command, Feedback, ProviderSettings } from "./settings";
 const column = {
   display: "grid",
@@ -27,7 +27,9 @@ export function ReadFailure({
     <div role="alert" style={column}>
       <RecordBody>{failureText(error)}</RecordBody>
       {retained && <Metadata>{t("read.retained")}</Metadata>}
-      <Button onClick={retry}>{t("retry")}</Button>
+      <Button onClick={retry} variant="ghost">
+        {t("retry")}
+      </Button>
     </div>
   );
 }
@@ -57,12 +59,13 @@ export function CommandFeedback({
       {unknown && <RecordBody>{failureText(unknown.error)}</RecordBody>}
       {message}
       <Button
-        pending={command?.phase === "running"}
         disabled={!command}
         focusableWhenDisabled
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onClick={() => void settings.recover(context, resource)}
+        variant="ghost"
+        isPending={command?.phase === "running"}
       >
         {t(command ? "command.reconcile" : "command.confirmed")}
       </Button>
@@ -72,7 +75,7 @@ export function CommandFeedback({
 
 function feedbackMessage(feedback: Feedback, t: Translate) {
   if (feedback.kind === "error")
-    return <AlertMessage>{failureText(feedback.error)}</AlertMessage>;
+    return <DangerAlert>{failureText(feedback.error)}</DangerAlert>;
   if (feedback.kind === "saved")
     return <p role="status">{t("providers.saved")}</p>;
   if (feedback.kind === "connectionRemoved")
@@ -85,5 +88,16 @@ function feedbackMessage(feedback: Feedback, t: Translate) {
     timedOut: "rpcError.timeout",
     failed: "providers.testOutcome.failed",
   }[feedback.outcome];
-  return <AlertMessage>{t(key)}</AlertMessage>;
+  return <DangerAlert>{t(key)}</DangerAlert>;
+}
+
+function DangerAlert({ children }: { children: string }) {
+  return (
+    <Alert status="danger">
+      <Alert.Indicator />
+      <Alert.Content>
+        <Alert.Description>{children}</Alert.Description>
+      </Alert.Content>
+    </Alert>
+  );
 }

@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { DropdownMenu } from "@/ui/index";
 import { SelectTrigger } from "@/ui/index";
-import { vocab, SystemMessage } from "@flame/ui";
+import { vocab, Alert, Icon, Button, Dropdown } from "@flame/ui";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { LOCALE } from "@/features/i18n/public/extensionPoints";
 import { type LocaleSpec } from "@/features/i18n/public/types";
@@ -28,59 +27,61 @@ export function LanguageSection() {
 
   return (
     <SettingRow label={field.label}>
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger
-          render={
-            <SelectTrigger
-              ref={field.ref}
-              label={active?.label ?? locale}
-              purpose={field.label}
-            />
-          }
-        />
-        <DropdownMenu.Content align="start" sideOffset={4}>
-          <DropdownMenu.RadioGroup
-            value={locale}
-            onValueChange={(id) => {
-              const chosen = locales.find((l) => l.id === id);
-              if (chosen) choose(chosen);
-            }}
-          >
-            {locales.map((l) => (
-              <DropdownMenu.RadioItem
-                key={l.id}
-                value={l.id}
-                label={l.label}
-                layout="pickPlain"
-                onClick={() => {
-                  if (l.id === locale) choose(l);
-                }}
-              >
-                <span {...stylex.props(vocab.truncate)}>{l.label}</span>
-                <DropdownMenu.RadioCheck />
-              </DropdownMenu.RadioItem>
-            ))}
-          </DropdownMenu.RadioGroup>
-        </DropdownMenu.Content>
-      </DropdownMenu.Root>
-      {feedback.state === "busy" && <SystemMessage hideIcon>{t("common.loading")}</SystemMessage>}
+      <Dropdown>
+        <SelectTrigger ref={field.ref} label={active?.label ?? locale} purpose={field.label} />
+        <Dropdown.Popover placement="bottom start">
+          <Dropdown.Menu>
+            <Dropdown.Section
+              selectionMode="single"
+              selectedKeys={[locale]}
+              onSelectionChange={([id]) => {
+                const chosen = locales.find((l) => l.id === id);
+                if (chosen) choose(chosen);
+              }}
+            >
+              {locales.map((l) => (
+                <Dropdown.Item
+                  id={l.id}
+                  textValue={l.label}
+                  key={l.id}
+                  onClick={() => {
+                    if (l.id === locale) choose(l);
+                  }}
+                >
+                  <span {...stylex.props(vocab.truncate)}>{l.label}</span>
+                  <Dropdown.ItemIndicator />
+                </Dropdown.Item>
+              ))}
+            </Dropdown.Section>
+          </Dropdown.Menu>
+        </Dropdown.Popover>
+      </Dropdown>
+      {feedback.state === "busy" && (
+        <Alert status="default">
+          <Alert.Content>
+            <Alert.Description>{t("common.loading")}</Alert.Description>
+          </Alert.Content>
+        </Alert>
+      )}
       {feedback.state === "error" && (
-        <SystemMessage
-          variant="warning"
-          action={
-            active
-              ? {
-                  label: t("common.retry"),
-                  onClick: () => {
-                    field.ref.current?.focus();
-                    choose(active);
-                  },
-                }
-              : undefined
-          }
-        >
-          {feedback.reason}
-        </SystemMessage>
+        <Alert status="warning">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Description>{feedback.reason}</Alert.Description>
+          </Alert.Content>
+          {active && (
+            <Button
+              size="sm"
+              variant="tertiary"
+              onClick={() => {
+                field.ref.current?.focus();
+                choose(active);
+              }}
+            >
+              {t("common.retry")}
+            </Button>
+          )}
+        </Alert>
       )}
     </SettingRow>
   );

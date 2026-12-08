@@ -14,14 +14,14 @@ import {
 } from "react";
 import { type Translate } from "@flame/component-sdk";
 import { type MethodInputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
-import { Brain } from "@flame/icons/react";
+import { Brain, Ellipsis } from "@flame/icons/react";
 import {
   Button,
   PanelSection,
-  ActionMenu,
+  Dropdown,
+  Icon,
   Disclosure,
   Facts,
-  Badge,
   EmptyState,
   ListRow,
   RecordBody,
@@ -29,6 +29,7 @@ import {
   RecordGroup,
   Toolbar,
   handoffFocus,
+  Chip,
 } from "@flame/ui";
 import { MemoryAction } from "./MemoryAction";
 import {
@@ -160,9 +161,9 @@ export function MemoryReport({
                 action={
                   rows.length ? (
                     <Button
-                      variant="soft"
-                      size="sm"
                       onClick={clearSearchAndFilters}
+                      variant="tertiary"
+                      size="sm"
                     >
                       {t("catalog.empty.filtered.action")}
                     </Button>
@@ -178,26 +179,26 @@ export function MemoryReport({
                 data-status={item.status}
               >
                 <RecordBody>{item.content}</RecordBody>
-                <Disclosure
-                  title={
-                    <RecordMeta>
-                      <span>{t("record.details")}</span>
-                      {/* Active is the resting state; only review and pinning need a word. */}
-                      {item.status === "pending" && (
-                        <Badge tone="warning">{t("status.pending")}</Badge>
-                      )}
-                      {item.pinned && <Badge>{t("pinned")}</Badge>}
-                    </RecordMeta>
-                  }
-                  actions={
+                <Disclosure>
+                  <Disclosure.Heading>
+                    <Disclosure.Trigger>
+                      <RecordMeta>
+                        <span>{t("record.details")}</span>
+                        {/* Active is the resting state; only review and pinning need a word. */}
+                        {item.status === "pending" && (
+                          <Chip color="warning">{t("status.pending")}</Chip>
+                        )}
+                        {item.pinned && <Chip>{t("pinned")}</Chip>}
+                      </RecordMeta>
+                      <Disclosure.Indicator />
+                    </Disclosure.Trigger>
                     <Toolbar label={t("actions.for", { id: item.id })}>
                       {item.status === "pending" ? (
                         <>
                           <MemoryAction
                             result={resultFocus}
                             canRestoreFocus={canRestoreFocus}
-                            variant="wash"
-                            tone="negative"
+                            variant="danger-soft"
                             size="md"
                             disabled={disabled}
                             focusableWhenDisabled
@@ -218,7 +219,7 @@ export function MemoryReport({
                           <MemoryAction
                             result={resultFocus}
                             canRestoreFocus={canRestoreFocus}
-                            variant="soft"
+                            variant="tertiary"
                             size="md"
                             disabled={disabled}
                             focusableWhenDisabled
@@ -240,11 +241,11 @@ export function MemoryReport({
                       ) : (
                         <>
                           <Button
-                            variant="soft"
-                            size="md"
                             disabled={disabled || authoring}
                             focusableWhenDisabled
                             onClick={(event) => edit(item, event.currentTarget)}
+                            variant="tertiary"
+                            size="md"
                           >
                             {t("edit.action")}
                           </Button>
@@ -260,22 +261,25 @@ export function MemoryReport({
                         </>
                       )}
                     </Toolbar>
-                  }
-                >
-                  <Facts
-                    values={[
-                      [t("fact.id"), item.id],
-                      [t("fact.scope"), t(`scope.${item.scope}`)],
-                      [
-                        t("fact.origin"),
-                        item.origin === "auto"
-                          ? t("origin.auto")
-                          : t("origin.user"),
-                      ],
-                      [t("fact.session"), item.sessionId || undefined],
-                      [t("fact.day"), item.day || undefined],
-                    ]}
-                  />
+                  </Disclosure.Heading>
+                  <Disclosure.Content>
+                    <Disclosure.Body>
+                      <Facts
+                        values={[
+                          [t("fact.id"), item.id],
+                          [t("fact.scope"), t(`scope.${item.scope}`)],
+                          [
+                            t("fact.origin"),
+                            item.origin === "auto"
+                              ? t("origin.auto")
+                              : t("origin.user"),
+                          ],
+                          [t("fact.session"), item.sessionId || undefined],
+                          [t("fact.day"), item.day || undefined],
+                        ]}
+                      />
+                    </Disclosure.Body>
+                  </Disclosure.Content>
                 </Disclosure>
               </ListRow>
             ))}
@@ -304,42 +308,58 @@ function MemoryMenu({
   t: Translate;
 }) {
   const [selectedCommand, setSelectedCommand] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const label = t("actions.more", { id: item.id });
   return (
-    <ActionMenu
-      label={t("actions.more", { id: item.id })}
-      disabled={disabled}
-      finalFocus={
-        selectedCommand
-          ? () => {
-              // Settlement can finish before the popup closes; selection owns this handoff.
-              setSelectedCommand(false);
-              return result.current ?? true;
-            }
-          : undefined
-      }
-      items={[
-        {
-          label: item.pinned ? t("action.unpin") : t("action.pin"),
-          onSelect: () => {
-            setSelectedCommand(true);
-            command(
-              METHODS.update,
-              {
-                id: item.id,
-                expectedRevision: item.revision,
-                pinned: !item.pinned,
-              },
-              { action: item.pinned ? "unpin" : "pin", id: item.id },
-            );
-          },
-        },
-        {
-          label: t("action.delete"),
-          tone: "negative",
-          disabled: authoring,
-          onSelect: (opener) => remove(item, opener),
-        },
-      ]}
-    />
+    <Dropdown>
+      <Button
+        ref={trigger}
+        aria-label={label}
+        disabled={disabled}
+        variant="ghost"
+        isIconOnly
+      >
+        <Icon glyph={Ellipsis} />
+      </Button>
+      <Dropdown.Popover
+        placement="bottom end"
+        aria-label={label}
+        finalFocus={
+          selectedCommand
+            ? () => {
+                // Settlement can finish before the popup closes; selection owns this handoff.
+                setSelectedCommand(false);
+                return result.current ?? true;
+              }
+            : undefined
+        }
+      >
+        <Dropdown.Menu>
+          <Dropdown.Item
+            onClick={() => {
+              setSelectedCommand(true);
+              command(
+                METHODS.update,
+                {
+                  id: item.id,
+                  expectedRevision: item.revision,
+                  pinned: !item.pinned,
+                },
+                { action: item.pinned ? "unpin" : "pin", id: item.id },
+              );
+            }}
+          >
+            {item.pinned ? t("action.unpin") : t("action.pin")}
+          </Dropdown.Item>
+          <Dropdown.Item
+            variant="danger"
+            disabled={authoring}
+            onClick={() => remove(item, trigger.current!)}
+          >
+            {t("action.delete")}
+          </Dropdown.Item>
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
   );
 }

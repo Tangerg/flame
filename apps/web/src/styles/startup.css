@@ -6,13 +6,13 @@
   display: flex;
   flex-direction: column;
   padding: 24px;
-  background: var(--color-bg);
-  color: var(--color-text);
+  background: var(--color-canvas);
+  color: var(--foreground);
   font: var(--fs-ui-md) / var(--leading-body) var(--font-sans, system-ui, sans-serif);
   user-select: text;
 }
 [data-slot="startup-failure"]:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
+  outline: 2px solid var(--focus);
   outline-offset: -4px;
 }
 [data-slot="startup-failure"] > div {
@@ -51,11 +51,11 @@
   padding: 6px 12px;
   border: var(--control-edge-width) solid var(--color-control-edge);
   border-radius: var(--style-shape-sm);
-  background: var(--color-elevated);
+  background: var(--overlay);
   color: inherit;
   font: inherit;
 }
 [data-slot="startup-failure"] :is(button, summary, pre):focus-visible {
-  outline: 2px solid var(--color-focus-ring);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

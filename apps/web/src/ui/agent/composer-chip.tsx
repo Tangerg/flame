@@ -33,7 +33,7 @@ const chipStyles = stylex.create({
     },
   },
   leading: { display: "flex", alignItems: "center" },
-  chevron: { color: color.fgFaint },
+  chevron: { color: color.foregroundFaint },
   holds: { flexShrink: 0 },
   gives: { flexShrink: 1, minWidth: 0 },
   wrapLabel: {
@@ -58,21 +58,21 @@ export function AgentComposerChip({
   labelVisibility = "always",
   ...props
 }: Props) {
-  // Mixing these overrides into Button's styles would drop its wide spacing.
-  const compact = stylex.props(
+  const skin = stylex.props(
+    chipStyles.grid,
+    shrink === "gives" ? chipStyles.gives : chipStyles.holds,
     chipStyles.compact,
     labelVisibility === "wide" && chipStyles.iconOnly,
   );
   return (
     <Button
-      variant={variant}
-      size="md"
-      chip
       title={title ?? label}
-      styles={[chipStyles.grid, shrink === "gives" ? chipStyles.gives : chipStyles.holds]}
-      className={clsx(className, compact.className)}
+      style={skin.style}
+      className={clsx(skin.className, className)}
       {...props}
       aria-label={label === actionLabel ? label : `${label}, ${actionLabel}`}
+      variant={variant}
+      size="md"
     >
       <span {...stylex.props(chipStyles.leading)}>{leading}</span>
       <span

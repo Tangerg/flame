@@ -8,7 +8,8 @@ import {
   PanelSection,
   RecordGroup,
   Toolbar,
-  SystemMessage,
+  Alert,
+  Icon,
 } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useCodeActionLabels } from "@/ui/index";
@@ -30,9 +31,14 @@ function CommandOutcome({ outcome }: { outcome: PluginCommandOutcome }) {
           {outcome.output}
         </CodeBlock>
       ) : outcome.type !== "retired" ? (
-        <SystemMessage variant="warning">
-          {failureText(outcome.error, t("packages.commands.failed"))}
-        </SystemMessage>
+        <Alert status="warning">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Description>
+              {failureText(outcome.error, t("packages.commands.failed"))}
+            </Alert.Description>
+          </Alert.Content>
+        </Alert>
       ) : null}
     </div>
   );
@@ -61,7 +67,7 @@ export function PendingCommands({
       description={t("packages.commands.explanation")}
       actions={
         read.type === "failed" && (
-          <Button variant="soft" size="sm" disabled={disabled} onClick={commands.refresh}>
+          <Button disabled={disabled} onClick={commands.refresh} variant="tertiary" size="sm">
             {t("packages.commands.refresh")}
           </Button>
         )
@@ -69,9 +75,14 @@ export function PendingCommands({
     >
       {checking && <p role="status">{t("packages.commands.checking", { id: observation.key })}</p>}
       {read.type === "failed" ? (
-        <SystemMessage variant="warning">
-          {failureText(read.error, t("packages.commands.failed"))}
-        </SystemMessage>
+        <Alert status="warning">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Description>
+              {failureText(read.error, t("packages.commands.failed"))}
+            </Alert.Description>
+          </Alert.Content>
+        </Alert>
       ) : (
         <>
           {!checking && !read.commands.length && <Metadata>{t("packages.commands.none")}</Metadata>}
@@ -94,6 +105,7 @@ export function PendingCommands({
                       handoffFocus(event.currentTarget, panel.current);
                       void commands.observe(command.idempotencyKey, "recover");
                     }}
+                    variant="ghost"
                   >
                     {t("packages.commands.recover")}
                   </Button>
@@ -103,6 +115,7 @@ export function PendingCommands({
                       handoffFocus(event.currentTarget, panel.current);
                       void commands.observe(command.idempotencyKey, "retire");
                     }}
+                    variant="ghost"
                   >
                     {t("packages.commands.retire")}
                   </Button>

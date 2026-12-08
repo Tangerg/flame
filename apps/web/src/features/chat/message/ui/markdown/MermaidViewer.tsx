@@ -3,7 +3,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useId, useMemo, useState } from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import { useT } from "@/lib/i18n/index";
-import { Button, IconButton, selectionTransition } from "@flame/ui";
+import { Button, selectionTransition, Tooltip, Icon, ToggleButton } from "@flame/ui";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { copyMermaidSvg, type RenderedMermaidSvg } from "./mermaid";
 const styles = stylex.create({
@@ -72,30 +72,77 @@ export function MermaidViewer({ svg, onClose }: { svg: RenderedMermaidSvg; onClo
         {(controls) => (
           <>
             <div {...stylex.props(styles.bar, typeStep.uiSm)}>
-              <Button onClick={() => void controls.fitToView(selectionTransition.duration === 0 ? { maxScale: 1, animationTime: 0 } : { maxScale: 1 })}>
+              <Button
+                onClick={() =>
+                  void controls.fitToView(
+                    selectionTransition.duration === 0
+                      ? { maxScale: 1, animationTime: 0 }
+                      : { maxScale: 1 },
+                  )
+                }
+                variant="ghost"
+              >
                 {t("message.mermaid.fit")}
               </Button>
               <Button
                 aria-label={`${scaleLabel}, ${centerLabel}`}
                 title={centerLabel}
-                onClick={() => void controls.centerView(1, selectionTransition.duration === 0 ? 0 : undefined)}
+                onClick={() =>
+                  void controls.centerView(1, selectionTransition.duration === 0 ? 0 : undefined)
+                }
+                variant="ghost"
               >
                 {scaleLabel}
               </Button>
-              <IconButton
-                icon={iconGlyph("zoom-out")}
-                aria-label={t("message.mermaid.zoomOut")}
-                onClick={() => void controls.zoomOut(undefined, selectionTransition.duration === 0 ? 0 : undefined)}
-              />
-              <IconButton
-                icon={iconGlyph("zoom-in")}
-                aria-label={t("message.mermaid.zoomIn")}
-                onClick={() => void controls.zoomIn(undefined, selectionTransition.duration === 0 ? 0 : undefined)}
-              />
-              <Button active={hand} aria-pressed={hand} onClick={() => setHand((value) => !value)}>
+              <Tooltip>
+                <Button
+                  aria-label={t("message.mermaid.zoomOut")}
+                  onClick={() =>
+                    void controls.zoomOut(
+                      undefined,
+                      selectionTransition.duration === 0 ? 0 : undefined,
+                    )
+                  }
+                  variant="ghost"
+                  isIconOnly
+                  size="md"
+                >
+                  <Icon glyph={iconGlyph("zoom-out")} size="md" />
+                </Button>
+                <Tooltip.Content>{t("message.mermaid.zoomOut")}</Tooltip.Content>
+              </Tooltip>
+              <Tooltip>
+                <Button
+                  aria-label={t("message.mermaid.zoomIn")}
+                  onClick={() =>
+                    void controls.zoomIn(
+                      undefined,
+                      selectionTransition.duration === 0 ? 0 : undefined,
+                    )
+                  }
+                  variant="ghost"
+                  isIconOnly
+                  size="md"
+                >
+                  <Icon glyph={iconGlyph("zoom-in")} size="md" />
+                </Button>
+                <Tooltip.Content>{t("message.mermaid.zoomIn")}</Tooltip.Content>
+              </Tooltip>
+              <ToggleButton pressed={hand} onPressedChange={setHand} variant="ghost">
                 {t("message.mermaid.pan")}
-              </Button>
-              <IconButton icon={iconGlyph("x")} aria-label={t("common.close")} onClick={onClose} />
+              </ToggleButton>
+              <Tooltip>
+                <Button
+                  aria-label={t("common.close")}
+                  onClick={onClose}
+                  variant="ghost"
+                  isIconOnly
+                  size="md"
+                >
+                  <Icon glyph={iconGlyph("x")} size="md" />
+                </Button>
+                <Tooltip.Content>{t("common.close")}</Tooltip.Content>
+              </Tooltip>
             </div>
             <div {...stylex.props(styles.port)} data-slot="mermaid-full">
               <TransformComponent

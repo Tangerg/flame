@@ -113,7 +113,10 @@ export function InboxSessionLink({
   const [error, setError] = useState<string>();
   const open = () => {
     setError(undefined);
-    void openSession?.(sessionId, interrupt ? { interrupt } : { refreshHistory: true }).then(
+    void openSession?.(
+      sessionId,
+      interrupt ? { interrupt } : { refreshHistory: true },
+    ).then(
       (outcome) => {
         if (outcome === "missing" && !signal.aborted)
           setError(t("inboxSessionMissing"));
@@ -127,10 +130,15 @@ export function InboxSessionLink({
     <>
       {description ? (
         <RecordButton disabled={!openSession} onClick={open}>
-          <RecordSummary title={<bdi>{label}</bdi>} description={<bdi>{description}</bdi>} />
+          <RecordSummary
+            title={<bdi>{label}</bdi>}
+            description={<bdi>{description}</bdi>}
+          />
         </RecordButton>
       ) : (
-        <Button disabled={!openSession} onClick={open}>{label}</Button>
+        <Button disabled={!openSession} onClick={open} variant="ghost">
+          {label}
+        </Button>
       )}
       {error && <Metadata role="alert">{error}</Metadata>}
     </>

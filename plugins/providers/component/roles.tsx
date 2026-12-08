@@ -16,7 +16,10 @@ import {
   RecordBody,
   RecordHeading,
   Select,
-  type SelectOption,
+  type ListBoxItemData,
+  ListBox,
+  Label,
+  Description,
 } from "@flame/ui";
 import type { ProviderSettings, Read, RoleKind } from "./settings";
 import { CommandFeedback } from "./feedback";
@@ -78,11 +81,16 @@ function roleChoices(kind: RoleKind, state: Snapshot): Choice[] {
 
 const DEFAULT_ROLE = "default";
 
+interface RoleOption extends ListBoxItemData {
+  value: string;
+  detail?: string;
+}
+
 function roleOptions(
   choices: Choice[],
   unsetLabel: string,
   unlisted: ModelRef | undefined,
-): SelectOption[] {
+): RoleOption[] {
   const rows = unlisted
     ? [...choices, { ...unlisted, label: unlisted.model }]
     : choices;
@@ -111,7 +119,6 @@ function roleOptions(
         value,
         label: choice.label,
         detail: detail || undefined,
-        title: `${provider} · ${choice.model}`,
         disabled: value === unlistedKey,
       };
     }),
@@ -166,14 +173,18 @@ function RolePending({
 }) {
   if (!failed)
     return (
-      <Button variant="soft" disabled aria-label={title}>
+      <Button disabled aria-label={title} variant="tertiary">
         {t("reading")}
       </Button>
     );
   return (
     <>
       <p role="alert">{t("providers.role.loadError")}</p>
-      <Button aria-label={`${t("retry")} · ${title}`} onClick={onRetry}>
+      <Button
+        aria-label={`${t("retry")} · ${title}`}
+        onClick={onRetry}
+        variant="ghost"
+      >
         {t("retry")}
       </Button>
     </>
@@ -273,14 +284,39 @@ export function RoleSection({
             ) : (
               <>
                 <Select
-                  label={title}
-                  aria-describedby={descriptionId}
                   value={value}
-                  options={options}
                   disabled={options.length === 1 || Boolean(command)}
-                  focusableWhenDisabled
-                  onValueChange={pick}
-                />
+                  onValueChange={(value) => value !== null && pick(value)}
+                  items={options}
+                >
+                  <Select.Trigger
+                    aria-label={title}
+                    aria-describedby={descriptionId}
+                  >
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      {options.map((option) => (
+                        <ListBox.Item
+                          key={option.value}
+                          id={option.value}
+                          textValue={option.label}
+                          disabled={option.disabled}
+                        >
+                          <div style={column}>
+                            <Label>{option.label}</Label>
+                            {option.detail && (
+                              <Description>{option.detail}</Description>
+                            )}
+                          </div>
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      ))}
+                    </ListBox>
+                  </Select.Popover>
+                </Select>
                 <span id={descriptionId} hidden>
                   {[selected?.label, selected?.detail, catalogNotice]
                     .filter(Boolean)
@@ -328,7 +364,10 @@ function ModelCatalogStatus({
     read.phase === "failed"
       ? failureText(read.error)
       : read.data?.failures
-          .map(({ provider, error }) => `${providerDisplayName(provider)}: ${failureText(error)}`)
+          .map(
+            ({ provider, error }) =>
+              `${providerDisplayName(provider)}: ${failureText(error)}`,
+          )
           .join("\n");
   if (!issue) return null;
   return (
@@ -339,7 +378,9 @@ function ModelCatalogStatus({
       {read.phase === "failed" && read.data !== undefined && (
         <Metadata>{t("read.retained")}</Metadata>
       )}
-      <Button onClick={refresh}>{t("retry")}</Button>
+      <Button onClick={refresh} variant="ghost">
+        {t("retry")}
+      </Button>
     </div>
   );
 }

@@ -2,18 +2,20 @@ import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
 import { prettyJSON } from "@frame/sdk/json";
 import { toolIconFor } from "@/features/agent/public/toolIcon";
-import { approvalDecisionLabel, approvalReasonLabel } from "@/features/agent/public/messagePresentation";
+import {
+  approvalDecisionLabel,
+  approvalReasonLabel,
+} from "@/features/agent/public/messagePresentation";
 import { type ApprovalDecision } from "@/features/agent/public/hitl";
 import { type RememberScope } from "@/features/agent/public/hitl";
 import type { ContentBlock } from "@/features/agent/public/contentBlock";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useT, type MessageKey } from "@/lib/i18n/index";
-import { DropdownMenu } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { Surface } from "@/ui/index";
 import { Well } from "@/ui/index";
 import { AgentActivityDisclosure, SETTLED_APPROVAL_SLOT } from "@/ui/agent/index";
-import { Button, Disclosure, vocab } from "@flame/ui";
+import { Button, Disclosure, vocab, Dropdown, ButtonGroup } from "@flame/ui";
 import { useApprovalArgsEditor } from "@/features/chat/message/application/approvalArgsEditor";
 import { useApprovalCardActions } from "@/features/chat/message/application/approvalCardActions";
 import { ApprovalArgsEditor } from "@/features/chat/message/ui/cards/ApprovalArgsEditor";
@@ -22,7 +24,6 @@ import { shellApprovalPreview } from "@/features/chat/message/ui/cards/shellAppr
 import { face, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { messageStyles as ms } from "@/features/chat/message/ui/messageStyles";
 const ac = stylex.create({
-  actionLabel: { display: "flex", alignItems: "center" },
   settled: { minInlineSize: 0 },
   target: { display: "block", marginBlockStart: space.s1_5, overflowWrap: "anywhere" },
   reason: { marginBlockStart: space.s1_5, overflowWrap: "anywhere" },
@@ -262,11 +263,20 @@ export function ApprovalCard({
             />
           )}
           {showRecordedArgs && (
-            <Disclosure
-              title={t(shellPreview ? "approval.args.additional" : "approval.args.label")}
-              defaultOpen={!command && !patch && !replacement}
-            >
-              <Well cap="md">{shellPreview ? prettyJSON(shellPreview.remaining) : argsText}</Well>
+            <Disclosure defaultOpen={!command && !patch && !replacement}>
+              <Disclosure.Heading>
+                <Disclosure.Trigger>
+                  {t(shellPreview ? "approval.args.additional" : "approval.args.label")}
+                  <Disclosure.Indicator />
+                </Disclosure.Trigger>
+              </Disclosure.Heading>
+              <Disclosure.Content>
+                <Disclosure.Body>
+                  <Well cap="md">
+                    {shellPreview ? prettyJSON(shellPreview.remaining) : argsText}
+                  </Well>
+                </Disclosure.Body>
+              </Disclosure.Content>
             </Disclosure>
           )}
         </div>
@@ -282,51 +292,34 @@ export function ApprovalCard({
         >
           {t("approval.action.deny")}
         </Button>
-        <div
-          role="group"
-          aria-label={t("approval.action.allowOptions")}
-          className={stylex.props(ac.actionLabel).className}
-        >
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={disabled}
-            focusableWhenDisabled
-            join={rememberable ? "start" : undefined}
-            onClick={() => approve()}
-          >
+        <ButtonGroup aria-label={t("approval.action.allowOptions")} variant="primary" size="sm">
+          <Button disabled={disabled} focusableWhenDisabled onClick={() => approve()}>
             {t("approval.action.allowOnce")}
           </Button>
           {rememberable && (
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger
+            <Dropdown>
+              <Button
+                focusableWhenDisabled
+                aria-label={t("approval.action.allowOptions")}
+                variant="primary"
+                size="sm"
+                isIconOnly
                 disabled={disabled}
-                render={
-                  <Button
-                    variant="primary"
-                    size="icon-sm"
-                    focusableWhenDisabled
-                    aria-label={t("approval.action.allowOptions")}
-                    join="end"
-                  >
-                    <Icon name="chevron-down" size="xs" />
-                  </Button>
-                }
-              />
-              <DropdownMenu.Content align="end" sideOffset={4}>
-                {REMEMBER_ACTIONS.map((action) => (
-                  <DropdownMenu.Item
-                    key={action.scope}
-                    onClick={() => approve(action.scope)}
-                    layout="pickPlain"
-                  >
-                    <span {...stylex.props(vocab.truncate)}>{t(action.labelKey)}</span>
-                  </DropdownMenu.Item>
-                ))}
-              </DropdownMenu.Content>
-            </DropdownMenu.Root>
+              >
+                <Icon name="chevron-down" size="xs" />
+              </Button>
+              <Dropdown.Popover placement="bottom end">
+                <Dropdown.Menu>
+                  {REMEMBER_ACTIONS.map((action) => (
+                    <Dropdown.Item key={action.scope} onClick={() => approve(action.scope)}>
+                      <span {...stylex.props(vocab.truncate)}>{t(action.labelKey)}</span>
+                    </Dropdown.Item>
+                  ))}
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
           )}
-        </div>
+        </ButtonGroup>
       </div>
     </Surface>
   );

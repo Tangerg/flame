@@ -1,3 +1,4 @@
+import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState } from "react";
 import { type Translate } from "@flame/component-sdk";
 import {
@@ -6,7 +7,8 @@ import {
   FormField,
   RecordGroup,
   TextArea,
-  TextField,
+  Input,
+  vocab,
 } from "@flame/ui";
 import { type ChartData, type Frame } from "../contracts/content";
 import { type ElementView } from "../contracts/layouts";
@@ -59,13 +61,11 @@ export function FrameFields({
     <RecordGroup>
       {fields.map((field) => (
         <FormField key={field} label={t(`slides.frame.${field}`)}>
-          <TextField
+          <Input
             type="number"
             step="0.01"
             inputMode="decimal"
             value={values[field]}
-            readOnly={!editable}
-            invalid={invalid}
             onChange={(event) =>
               setValues({ ...values, [field]: event.target.value })
             }
@@ -73,6 +73,8 @@ export function FrameFields({
             onKeyDown={(event) => {
               if (event.key === "Enter") commit();
             }}
+            aria-invalid={invalid || undefined}
+            readOnly={!editable}
           />
         </FormField>
       ))}
@@ -97,14 +99,13 @@ export function RunField({
   return (
     <FormField label={title}>
       <TextArea
-        autosize
-        size="sm"
         value={value}
-        readOnly={!editable}
         onChange={(event) => setValue(event.target.value)}
         onBlur={() => {
           if (value !== text) onCommit(value);
         }}
+        readOnly={!editable}
+        {...stylex.props(vocab.autosize)}
       />
     </FormField>
   );
@@ -171,18 +172,17 @@ export function ChartFields({
               </th>
               {grid.names.map((name, series) => (
                 <th key={series} scope="col" style={cell}>
-                  <TextField
-                    size="sm"
+                  <Input
                     aria-label={t("slides.chart.series", {
                       number: series + 1,
                     })}
                     value={name}
-                    readOnly={!writable}
                     onChange={(event) => {
                       const names = [...grid.names];
                       names[series] = event.target.value;
                       setGrid({ ...grid, names });
                     }}
+                    readOnly={!writable}
                   />
                 </th>
               ))}
@@ -192,34 +192,32 @@ export function ChartFields({
             {grid.categories.map((category, point) => (
               <tr key={point}>
                 <th scope="row" style={cell}>
-                  <TextField
-                    size="sm"
+                  <Input
                     aria-label={t("slides.chart.categoryNumber", {
                       number: point + 1,
                     })}
                     value={category}
-                    readOnly={!writable}
                     onChange={(event) => {
                       const categories = [...grid.categories];
                       categories[point] = event.target.value;
                       setGrid({ ...grid, categories });
                     }}
+                    readOnly={!writable}
                   />
                 </th>
                 {grid.values.map((series, index) => (
                   <td key={index} style={cell}>
-                    <TextField
-                      size="sm"
+                    <Input
                       inputMode="decimal"
                       aria-label={`${grid.names[index]} · ${category}`}
                       value={series[point]}
-                      readOnly={!writable}
-                      invalid={invalid}
                       onChange={(event) => {
                         const values = grid.values.map((entry) => [...entry]);
                         values[index]![point] = event.target.value;
                         setGrid({ ...grid, values });
                       }}
+                      aria-invalid={invalid || undefined}
+                      readOnly={!writable}
                     />
                   </td>
                 ))}
@@ -229,7 +227,7 @@ export function ChartFields({
         </table>
       </div>
       {invalid && <Callout kind="warning">{t("slides.chart.invalid")}</Callout>}
-      <Button disabled={!writable} onClick={apply}>
+      <Button disabled={!writable} onClick={apply} variant="ghost">
         {t("slides.chart.apply")}
       </Button>
     </RecordGroup>

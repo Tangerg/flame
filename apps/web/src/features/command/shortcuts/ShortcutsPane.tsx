@@ -17,15 +17,11 @@ import {
   PanelSection,
   PinnedList,
   SearchField,
-  TextField,
   useContentVisible,
+  Input,
 } from "@flame/ui";
 import { useT, labelText, type MessageKey } from "@/lib/i18n/index";
-import {
-  MODIFIER_ALIASES,
-  normalizeHotkey,
-  formatForDisplay,
-} from "@tanstack/hotkeys";
+import { MODIFIER_ALIASES, normalizeHotkey, formatForDisplay } from "@tanstack/hotkeys";
 import { useHotkeyRecorder } from "@tanstack/react-hotkeys";
 import { SHORTCUT } from "@/features/command/public/commands";
 import {
@@ -54,13 +50,13 @@ const sc = stylex.create({
     gap: layout.controlGap,
   },
   alternative: { display: "inline-flex", alignItems: "center", gap: space.s2 },
-  alternativeLead: { color: color.fgMuted },
+  alternativeLead: { color: color.muted },
   change: {
     marginInlineEnd: "calc(-1 * var(--button-inset))",
     whiteSpace: "nowrap",
   },
   recorder: { width: "12em", maxWidth: "100%" },
-  warn: { color: color.warning },
+  warn: { color: color.warningSoftForeground },
 });
 
 interface Row {
@@ -218,27 +214,27 @@ function ShortcutRow({
           {!mine && (
             <Button
               ref={change}
-              variant="ghost"
-              size="sm"
               disabled={locked}
               aria-label={t("shortcuts.editAria", { action: row.label })}
               aria-describedby={row.combo ? keysId : undefined}
               onClick={beginRecording}
-              styles={sc.change}
+              variant="ghost"
+              size="sm"
+              {...stylex.props(sc.change)}
             >
               {row.combo && <Keys combo={row.combo} id={keysId} />}
               <Icon name={row.combo ? "edit" : "plus"} size="sm" />
             </Button>
           )}
           {mine && (
-            <TextField
+            <Input
               ref={recordingInput}
-              readOnly
               autoFocus
               aria-label={t("shortcuts.editAria", { action: row.label })}
               aria-describedby={statusId}
               value={displayedCombo ? formatForDisplay(normalizeHotkey(displayedCombo)) : ""}
-              styles={sc.recorder}
+              readOnly
+              {...stylex.props(sc.recorder)}
             />
           )}
           {review && owner?.kind === "command" && (
@@ -377,17 +373,18 @@ export function ShortcutsPane() {
         <FilterBar
           label={t("settings.pane.shortcuts")}
           search={
-            <SearchField
-              ref={filter}
-              size="lg"
-              disabled={editingActive}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              onClear={() => setQuery("")}
-              clearLabel={t("common.clearSearch")}
-              placeholder={t("shortcuts.filter")}
-              aria-label={t("shortcuts.filterAria")}
-            />
+            <SearchField value={query} onClear={() => setQuery("")} disabled={editingActive}>
+              <SearchField.Group>
+                <SearchField.SearchIcon />
+                <SearchField.Input
+                  ref={filter}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t("shortcuts.filter")}
+                  aria-label={t("shortcuts.filterAria")}
+                />
+                <SearchField.ClearButton aria-label={t("common.clearSearch")} />
+              </SearchField.Group>
+            </SearchField>
           }
           actions={
             Object.keys(overrides).length > 0 && (

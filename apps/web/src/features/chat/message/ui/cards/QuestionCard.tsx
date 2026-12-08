@@ -1,11 +1,10 @@
-import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { type BlockStatus, type QuestionItem } from "@/features/agent/public/contentBlock";
 import { useId, useLayoutEffect, useRef, useState, type ChangeEvent } from "react";
 import { ChoiceList, ChoiceOption } from "@/ui/index";
 import { Icon } from "@/ui/index";
 import { Surface } from "@/ui/index";
-import { Badge, Button, IconButton, isConcealed, TextArea, TextField } from "@flame/ui";
+import { Button, isConcealed, TextArea, Input, Chip, Tooltip } from "@flame/ui";
 import { AgentActivityDisclosure } from "@/ui/agent/index";
 import { useT } from "@/lib/i18n/index";
 import {
@@ -62,20 +61,20 @@ const qc = stylex.create({
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
     lineHeight: leading.body,
-    color: color.fgMuted,
+    color: color.muted,
   },
   settledAnswer: {
     whiteSpace: "pre-wrap",
     overflowWrap: "break-word",
     lineHeight: leading.body,
-    color: color.fgFaint,
+    color: color.foregroundFaint,
   },
   pager: {
     display: "flex",
     flexShrink: 0,
     alignItems: "center",
     gap: space.s1,
-    color: color.fgFaint,
+    color: color.foregroundFaint,
   },
   pageCount: { minWidth: space.s10, textAlign: "center", fontVariantNumeric: "tabular-nums" },
   choices: {
@@ -101,7 +100,7 @@ const qc = stylex.create({
     maxWidth: "100%",
     overflowWrap: "anywhere",
     fontWeight: weight.medium,
-    color: color.fg,
+    color: color.foreground,
   },
   optionDescription: { flexBasis: "100%", minWidth: 0, overflowWrap: "anywhere" },
   field: {
@@ -135,11 +134,15 @@ const qc = stylex.create({
     borderWidth: edge.control,
     borderStyle: "solid",
   },
-  freeMarkOn: { borderColor: color.fg, backgroundColor: color.fg, color: surface.canvas },
+  freeMarkOn: {
+    borderColor: color.foreground,
+    backgroundColor: color.foreground,
+    color: surface.canvas,
+  },
   freeMarkOff: {
-    borderColor: surface.field,
-    backgroundColor: surface.surface2,
-    color: color.fgMuted,
+    borderColor: surface.border,
+    backgroundColor: surface.default,
+    color: color.muted,
   },
   freeField: { height: space.s5, padding: 0, lineHeight: leading.body },
   footer: {
@@ -249,8 +252,8 @@ export function QuestionCard({
   const unansweredId = `${questionCardId}-unanswered`;
 
   useLayoutEffect(() => {
-    const intent = questionFocusIntent.current ??
-      (opening !== previousOpening.current ? opening : null);
+    const intent =
+      questionFocusIntent.current ?? (opening !== previousOpening.current ? opening : null);
     previousOpening.current = opening;
     questionFocusIntent.current = null;
     if (!intent) return;
@@ -264,10 +267,8 @@ export function QuestionCard({
     // Let composite items publish their roving indexes before moving page focus.
     queueMicrotask(() => {
       const active = doc.activeElement;
-      const ownsFocus =
-        active === origin || (!origin?.isConnected && active === doc.body);
-      if (canceled || !question.isConnected || isConcealed(question) || !ownsFocus)
-        return;
+      const ownsFocus = active === origin || (!origin?.isConnected && active === doc.body);
+      if (canceled || !question.isConnected || isConcealed(question) || !ownsFocus) return;
       reading.scrollTop = 0;
       const target =
         question.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)') ??
@@ -367,27 +368,37 @@ export function QuestionCard({
           </h3>
           {questions.length > 1 && (
             <div {...stylex.props(qc.pager, typeStep.uiXs)}>
-              <IconButton
-                icon={iconGlyph("chevron-left")}
-                size="xs"
-                quiet
-                disabled={activeIndex === 0}
-                focusableWhenDisabled
-                aria-label={t("question.action.previous")}
-                onClick={() => navigateQuestion(activeIndex - 1)}
-              />
+              <Tooltip>
+                <Button
+                  disabled={activeIndex === 0}
+                  focusableWhenDisabled
+                  aria-label={t("question.action.previous")}
+                  onClick={() => navigateQuestion(activeIndex - 1)}
+                  variant="ghost"
+                  isIconOnly
+                  size="sm"
+                >
+                  <Icon name="chevron-left" size="xs" />
+                </Button>
+                <Tooltip.Content>{t("question.action.previous")}</Tooltip.Content>
+              </Tooltip>
               <span {...stylex.props(qc.pageCount)}>
                 {t("question.progress", { current: activeIndex + 1, total: questions.length })}
               </span>
-              <IconButton
-                icon={iconGlyph("chevron-right")}
-                size="xs"
-                quiet
-                disabled={isLastQuestion}
-                focusableWhenDisabled
-                aria-label={t("question.action.next")}
-                onClick={() => navigateQuestion(activeIndex + 1)}
-              />
+              <Tooltip>
+                <Button
+                  disabled={isLastQuestion}
+                  focusableWhenDisabled
+                  aria-label={t("question.action.next")}
+                  onClick={() => navigateQuestion(activeIndex + 1)}
+                  variant="ghost"
+                  isIconOnly
+                  size="sm"
+                >
+                  <Icon name="chevron-right" size="xs" />
+                </Button>
+                <Tooltip.Content>{t("question.action.next")}</Tooltip.Content>
+              </Tooltip>
             </div>
           )}
         </div>
@@ -424,7 +435,7 @@ export function QuestionCard({
                   >
                     <span {...stylex.props(qc.optionLine)}>
                       <span {...stylex.props(qc.optionLabel, typeStep.uiMd)}>{label}</span>
-                      {recommended && <Badge>{t("question.recommended")}</Badge>}
+                      {recommended && <Chip>{t("question.recommended")}</Chip>}
                       {option.description && (
                         <span
                           className={
@@ -449,16 +460,15 @@ export function QuestionCard({
           {activeQuestion.type === "text" && (
             <div {...stylex.props(qc.field)}>
               <TextArea
-                size="sm"
                 rows={2}
-                autosize
                 value={activeDraft.text}
                 aria-label={activeQuestion.prompt}
                 placeholder={t("question.freetext.placeholder")}
                 disabled={!runtimeAvailable}
-                pending={actions.disabled}
                 onChange={handleAnswerChange}
-                className={stylex.props(qc.textArea).className}
+                readOnly={actions.disabled}
+                aria-disabled={actions.disabled || undefined}
+                {...stylex.props(qc.textArea, vocab.autosize)}
               />
             </div>
           )}
@@ -475,15 +485,15 @@ export function QuestionCard({
               >
                 <Icon name="edit" size="xs" />
               </span>
-              <TextField
-                variant="bare"
+              <Input
                 value={activeDraft.text}
                 aria-label={activeQuestion.prompt}
                 placeholder={t("question.freetext.placeholder")}
                 disabled={!runtimeAvailable}
-                pending={actions.disabled}
                 onChange={handleAnswerChange}
-                styles={qc.freeField}
+                readOnly={actions.disabled}
+                aria-disabled={actions.disabled || undefined}
+                {...stylex.props(qc.freeField)}
               />
             </div>
           )}
@@ -497,22 +507,22 @@ export function QuestionCard({
         )}
         <div {...stylex.props(qc.actions)}>
           <Button
-            variant="outline"
-            size="sm"
-            styles={qc.action}
             disabled={actionsBlocked}
             aria-describedby={unansweredElsewhere > 0 ? unansweredId : undefined}
             onClick={skipCurrent}
+            variant="outline"
+            size="sm"
+            {...stylex.props(qc.action)}
           >
             {t(isLastQuestion ? "question.action.skipSubmit" : "question.action.skip")}
           </Button>
           <Button
-            variant="primary"
-            size="sm"
-            styles={qc.action}
             disabled={actionsBlocked || !activeQuestionComplete}
             aria-describedby={unansweredElsewhere > 0 ? unansweredId : undefined}
             onClick={confirmCurrent}
+            variant="primary"
+            size="sm"
+            {...stylex.props(qc.action)}
           >
             {t(isLastQuestion ? "question.action.submit" : "question.action.advance")}
           </Button>

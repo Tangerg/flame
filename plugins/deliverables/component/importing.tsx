@@ -13,8 +13,9 @@ import {
   RecordBody,
   RecordGroup,
   Select,
-  TextField,
   Toolbar,
+  ListBox,
+  Input,
 } from "@flame/ui";
 import { FORMATS, formatSchema, type Format } from "../contracts/content";
 import { FIELD_LIMITS, LIMITS } from "../contracts/limits";
@@ -314,7 +315,7 @@ export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
         </FormField>
         <FormRow>
           <FormField label={t("author.title")}>
-            <TextField
+            <Input
               value={title}
               required
               disabled={blocked}
@@ -323,15 +324,33 @@ export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
           </FormField>
           <FormGroup label={t("author.format")}>
             <Select
-              label={t("author.format")}
               value={format}
               disabled={blocked}
-              options={FORMATS.map((value) => ({
+              onValueChange={(value) => setFormat(formatSchema.parse(value))}
+              items={FORMATS.map((value) => ({
                 value,
                 label: t(`format.${value}`),
               }))}
-              onValueChange={(value) => setFormat(formatSchema.parse(value))}
-            />
+            >
+              <Select.Trigger aria-label={t("author.format")}>
+                <Select.Value />
+                <Select.Indicator />
+              </Select.Trigger>
+              <Select.Popover>
+                <ListBox>
+                  {(option) => (
+                    <ListBox.Item
+                      id={option.value}
+                      textValue={option.label}
+                      disabled={option.disabled}
+                    >
+                      {option.label}
+                      <ListBox.ItemIndicator />
+                    </ListBox.Item>
+                  )}
+                </ListBox>
+              </Select.Popover>
+            </Select>
           </FormGroup>
         </FormRow>
         <SelectionStatus selection={selection} t={t} />
@@ -356,7 +375,11 @@ export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
           }
         >
           {uploadId && (
-            <Button disabled={blocked} onClick={() => setUploadId(undefined)}>
+            <Button
+              disabled={blocked}
+              onClick={() => setUploadId(undefined)}
+              variant="ghost"
+            >
               {t("import.new")}
             </Button>
           )}
@@ -395,6 +418,7 @@ export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
                     setUploadId(upload.id);
                     setSubmission({ kind: "idle" });
                   }}
+                  variant="ghost"
                 >
                   {t("import.select")}
                 </Button>
@@ -416,6 +440,7 @@ export function ImportForm({ state, t }: { state: ImportState; t: Translate }) {
                         ),
                     );
                   }}
+                  variant="ghost"
                 >
                   {t("import.discard")}
                 </Button>

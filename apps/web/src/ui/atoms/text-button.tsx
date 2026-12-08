@@ -18,18 +18,18 @@ const styles = stylex.create({
   },
   muted: {
     color: {
-      default: color.fgMuted,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.fg,
+      default: color.muted,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.foreground,
     },
   },
   faint: {
     color: {
-      default: color.fgFaint,
-      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.fg,
+      default: color.foregroundFaint,
+      ":hover:not(:disabled, [aria-disabled=true], [data-disabled])": color.foreground,
     },
   },
-  negative: {
-    color: color.negative,
+  danger: {
+    color: color.dangerSoftForeground,
     textDecorationLine: "underline",
     textDecorationColor: {
       default: "transparent",
@@ -60,7 +60,7 @@ const TONE = {
   muted: styles.muted,
   faint: styles.faint,
   accent: vocab.accent,
-  negative: styles.negative,
+  danger: styles.danger,
 } as const;
 
 const SIZE = { xs: type.uiSm, sm: type.uiMd, md: type.uiMd } as const;

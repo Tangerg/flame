@@ -18,7 +18,10 @@ const styles = stylex.create({
     paddingInline: space.s3,
     paddingBlock: space.s2,
     backgroundColor: surface.canvas,
-    backgroundImage: { default: null, ":is([data-paper-texture] *)": surface.texture },
+    backgroundImage: {
+      default: null,
+      ":is([data-paper-texture] *)": surface.texture,
+    },
   },
 });
 
@@ -45,7 +48,8 @@ export function PinnedList({
           header &&
           currentTarget.contains(target) &&
           !header.contains(target) &&
-          target.getBoundingClientRect().top < header.getBoundingClientRect().bottom
+          target.getBoundingClientRect().top <
+            header.getBoundingClientRect().bottom
         ) {
           target.scrollIntoView({ block: "center", inline: "nearest" });
         }

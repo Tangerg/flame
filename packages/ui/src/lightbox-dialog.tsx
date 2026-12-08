@@ -10,14 +10,13 @@ import {
   type ReactNode,
 } from "react";
 import { clsx as cn } from "clsx";
-import { X } from "@flame/icons/react";
 import { layout, space, surface, type, weight } from "./tokens.stylex";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import { IconButton } from "./icon-button";
 import { ScrollRegion } from "./scroll-region";
 import { scrollReaderWithLocalArrow } from "./reader-selection";
 import { useContentVisible } from "./content-visibility";
 import { MODAL_SCRIM, modalPanel } from "./floating-surface";
+import { CloseButton } from "./close-button";
 const styles = stylex.create({
   figure: {
     width: "fit-content",
@@ -183,14 +182,7 @@ export function LightboxDialog(props: LightboxDialogProps) {
                   {title}
                 </DialogPrimitive.Title>
                 <DialogPrimitive.Close
-                  render={
-                    <IconButton
-                      icon={X}
-                      size="sm"
-                      quiet
-                      aria-label={props.closeLabel}
-                    />
-                  }
+                  render={<CloseButton aria-label={props.closeLabel} />}
                 />
               </div>
               <ScrollRegion

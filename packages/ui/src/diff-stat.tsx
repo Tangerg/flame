@@ -15,11 +15,11 @@ const styles = stylex.create({
     rowGap: space.s1,
     fontFamily: font.mono,
     fontVariantNumeric: "tabular-nums",
-    color: color.fgMuted,
+    color: color.muted,
   },
   count: { whiteSpace: "nowrap" },
-  added: { color: color.success },
-  removed: { color: color.negative },
+  added: { color: color.successSoftForeground },
+  removed: { color: color.dangerSoftForeground },
 });
 
 export function DiffStat({

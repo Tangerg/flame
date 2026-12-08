@@ -12,7 +12,7 @@ import {
   type TranscriptRailMessage,
 } from "@flame/component-sdk";
 import { Check, List } from "@flame/icons/react";
-import { Button, DropdownMenu, Icon } from "@flame/ui";
+import { Button, Icon, Dropdown } from "@flame/ui";
 import { space } from "@flame/ui/tokens.stylex";
 import { en } from "./locales/en";
 import { de } from "./locales/de";
@@ -134,7 +134,7 @@ function TurnRail({
   if (turns.length < 2) return null;
 
   return (
-    <DropdownMenu.Root
+    <Dropdown
       onOpenChangeComplete={(open) => {
         const item = currentItem.current;
         if (!open || !item) return;
@@ -144,32 +144,31 @@ function TurnRail({
         item.scrollIntoView({ block: "nearest", inline: "nearest" });
       }}
     >
-      <DropdownMenu.Trigger
-        render={<Button variant="ghost" size="sm" style={styles.trigger} />}
-      >
+      <Button variant="ghost" size="sm" style={styles.trigger}>
         <Icon glyph={List} size="sm" />
         <span style={styles.label}>{t("title")}</span>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="start" sideOffset={6} style={styles.menu}>
-        {turns.map(({ id, label }) => {
-          const active = id === current;
-          return (
-            <DropdownMenu.Item
-              key={id}
-              ref={active ? currentItem : undefined}
-              aria-current={active ? "location" : undefined}
-              label={label}
-              layout="pickPlain"
-              onClick={() => navigation.reveal(id)}
-            >
-              <span dir="auto" style={styles.label}>
-                {label}
-              </span>
-              {active && <Icon glyph={Check} size="xs" />}
-            </DropdownMenu.Item>
-          );
-        })}
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
+      </Button>
+      <Dropdown.Popover placement="bottom start" style={styles.menu}>
+        <Dropdown.Menu>
+          {turns.map(({ id, label }) => {
+            const active = id === current;
+            return (
+              <Dropdown.Item
+                textValue={label}
+                key={id}
+                ref={active ? currentItem : undefined}
+                aria-current={active ? "location" : undefined}
+                onClick={() => navigation.reveal(id)}
+              >
+                <span dir="auto" style={styles.label}>
+                  {label}
+                </span>
+                {active && <Icon glyph={Check} size="xs" />}
+              </Dropdown.Item>
+            );
+          })}
+        </Dropdown.Menu>
+      </Dropdown.Popover>
+    </Dropdown>
   );
 }

@@ -35,7 +35,9 @@ export function toolCardModel(t: Translate, tool: ToolCall): ToolCardModel {
   return {
     status: tool.status,
     disclosable:
-      tool.status !== "denied" || tool.args.length > 0 || Boolean(declinedToolApproval(tool)?.reason),
+      tool.status !== "denied" ||
+      tool.args.length > 0 ||
+      Boolean(declinedToolApproval(tool)?.reason),
     intent,
     detail: namesOneOfMany(intent.detail, tool) ? undefined : intent.detail,
     ...(tool.status === "err" && tool.error ? { error: tool.error } : {}),
@@ -45,7 +47,7 @@ export function toolCardModel(t: Translate, tool: ToolCall): ToolCardModel {
 
 export function headlineToolMetaItem(items: readonly ToolMetaItem[]): ToolMetaItem | undefined {
   return (
-    items.find((item) => item.tone === "negative") ??
+    items.find((item) => item.tone === "danger") ??
     items.find((item) => item.id === "range") ??
     items[items.length - 1]
   );

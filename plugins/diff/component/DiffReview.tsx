@@ -18,13 +18,14 @@ import {
   DiffFilePath,
   Disclosure,
   Icon,
-  IconButton,
   Metadata,
   Popover,
   Select,
   TextArea,
-  TextField,
   type DiffLineRange,
+  Tooltip,
+  Input,
+  ListBox,
 } from "@flame/ui";
 import { layout, space } from "@flame/ui/tokens.stylex";
 import type { WorkspaceRef } from "@flame/runtime-client/wire";
@@ -204,7 +205,7 @@ export function DiffReview({
   }
 
   return (
-    <Popover.Root
+    <Popover
       open={open}
       onOpenChange={changeOpen}
       onOpenChangeComplete={(next) => {
@@ -218,26 +219,21 @@ export function DiffReview({
         });
       }}
     >
-      <Popover.Trigger
+      <Button
+        ref={trigger}
+        variant="ghost"
+        size="sm"
+        isIconOnly={!notes.length}
         aria-label={label}
         title={label}
-        render={
-          <Button
-            ref={trigger}
-            variant="ghost"
-            size={notes.length ? "sm" : "icon-sm"}
-          />
-        }
       >
         <Icon glyph={MessageText} size="sm" />
         {notes.length || null}
-      </Popover.Trigger>
+      </Button>
       <Popover.Content
+        placement="bottom end"
         aria-label={name}
         initialFocus={text}
-        side="bottom"
-        align="end"
-        sideOffset={6}
         style={{
           display: "grid",
           gap: layout.contentGap,
@@ -248,180 +244,232 @@ export function DiffReview({
           padding: space.s3,
         }}
       >
-        {editor ? (
-          <form
-            onSubmit={addNote}
-            style={{ display: "grid", gap: layout.controlGap }}
-          >
-            <Metadata>
-              <DiffFilePath path={editor.source.file.path} />
-              {editor.lines && <span> · {rangeLabel(t, editor.lines)}</span>}
-            </Metadata>
-            <label htmlFor={textId}>
-              <Metadata>{t("review.comment")}</Metadata>
-            </label>
-            <TextArea
-              ref={text}
-              id={textId}
-              name="review-comment"
-              size="sm"
-              required
-              value={editor.text}
-              onChange={(event) =>
-                setEditor({ ...editor, text: event.target.value })
-              }
-            />
-            {!editor.lines && editor.source.rendered.file.hunks.length > 0 && (
-              <Disclosure title={t("review.chooseLines")}>
-                <div style={{ display: "grid", gap: layout.controlGap }}>
-                  <Select
-                    value={editor.side}
-                    label={t("review.side")}
-                    size="sm"
-                    options={[
-                      { value: "after", label: t("review.after") },
-                      { value: "before", label: t("review.before") },
-                    ]}
-                    onValueChange={(side) => {
-                      setInvalidRange(false);
-                      setEditor({ ...editor, side });
-                    }}
-                  />
-                  <TextField
-                    ref={lineInput}
-                    name="review-lines"
-                    aria-label={t("review.chooseLines")}
-                    aria-describedby={invalidRange ? rangeErrorId : undefined}
-                    size="sm"
-                    value={editor.range}
-                    placeholder="12–15"
-                    invalid={invalidRange}
-                    onChange={(event) => {
-                      setInvalidRange(false);
-                      setEditor({ ...editor, range: event.target.value });
-                    }}
-                  />
-                  {invalidRange && (
-                    <Metadata id={rangeErrorId} role="alert">
-                      {t("review.invalidLines")}
-                    </Metadata>
-                  )}
-                </div>
-              </Disclosure>
-            )}
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                justifyContent: "end",
-                gap: layout.controlGap,
-              }}
+        <Popover.Dialog>
+          {editor ? (
+            <form
+              onSubmit={addNote}
+              style={{ display: "grid", gap: layout.controlGap }}
             >
-              <Button
-                size="sm"
-                variant="ghost"
-                type="button"
-                onClick={() => {
-                  setEditor(undefined);
-                  setInvalidRange(false);
-                  if (!notes.length) changeOpen(false);
-                }}
-              >
-                {t("review.cancel")}
-              </Button>
-              <Button size="sm" variant="primary" type="submit">
-                {t("review.add")}
-              </Button>
-            </div>
-          </form>
-        ) : (
-          source && (
-            <Button
-              ref={addFile}
-              size="sm"
-              variant="ghost"
-              disabled={pending}
-              onClick={() => {
-                setEditor(editorFor(source));
-                requestAnimationFrame(() => text.current?.focus());
-              }}
-            >
-              {t("review.addFile")}
-            </Button>
-          )
-        )}
-        {notes.length > 0 && (
-          <ul
-            aria-label={label}
-            style={{
-              display: "grid",
-              gap: layout.controlGap,
-              padding: 0,
-              margin: 0,
-              listStyle: "none",
-            }}
-          >
-            {notes.map((note) => (
-              <li
-                key={note.id}
+              <Metadata>
+                <DiffFilePath path={editor.source.file.path} />
+                {editor.lines && <span> · {rangeLabel(t, editor.lines)}</span>}
+              </Metadata>
+              <label htmlFor={textId}>
+                <Metadata>{t("review.comment")}</Metadata>
+              </label>
+              <TextArea
+                ref={text}
+                id={textId}
+                name="review-comment"
+                required
+                value={editor.text}
+                onChange={(event) =>
+                  setEditor({ ...editor, text: event.target.value })
+                }
+              />
+              {!editor.lines &&
+                editor.source.rendered.file.hunks.length > 0 && (
+                  <Disclosure>
+                    <Disclosure.Heading>
+                      <Disclosure.Trigger>
+                        {t("review.chooseLines")}
+                        <Disclosure.Indicator />
+                      </Disclosure.Trigger>
+                    </Disclosure.Heading>
+                    <Disclosure.Content>
+                      <Disclosure.Body>
+                        <div
+                          style={{ display: "grid", gap: layout.controlGap }}
+                        >
+                          <Select
+                            value={editor.side}
+                            onValueChange={(side) => {
+                              if (side === null) return;
+                              setInvalidRange(false);
+                              setEditor({ ...editor, side });
+                            }}
+                            items={[
+                              { value: "after", label: t("review.after") },
+                              { value: "before", label: t("review.before") },
+                            ]}
+                          >
+                            <Select.Trigger aria-label={t("review.side")}>
+                              <Select.Value />
+                              <Select.Indicator />
+                            </Select.Trigger>
+                            <Select.Popover>
+                              <ListBox>
+                                {(option) => (
+                                  <ListBox.Item
+                                    id={option.value}
+                                    textValue={option.label}
+                                    disabled={option.disabled}
+                                  >
+                                    {option.label}
+                                    <ListBox.ItemIndicator />
+                                  </ListBox.Item>
+                                )}
+                              </ListBox>
+                            </Select.Popover>
+                          </Select>
+                          <Input
+                            ref={lineInput}
+                            name="review-lines"
+                            aria-label={t("review.chooseLines")}
+                            aria-describedby={
+                              invalidRange ? rangeErrorId : undefined
+                            }
+                            value={editor.range}
+                            placeholder="12–15"
+                            onChange={(event) => {
+                              setInvalidRange(false);
+                              setEditor({
+                                ...editor,
+                                range: event.target.value,
+                              });
+                            }}
+                            aria-invalid={invalidRange || undefined}
+                          />
+                          {invalidRange && (
+                            <Metadata id={rangeErrorId} role="alert">
+                              {t("review.invalidLines")}
+                            </Metadata>
+                          )}
+                        </div>
+                      </Disclosure.Body>
+                    </Disclosure.Content>
+                  </Disclosure>
+                )}
+              <div
                 style={{
                   display: "flex",
-                  alignItems: "start",
+                  flexWrap: "wrap",
+                  justifyContent: "end",
                   gap: layout.controlGap,
-                  minWidth: 0,
                 }}
               >
-                <div style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
-                  <Metadata>
-                    <DiffFilePath path={note.source.file.path} />
-                    {note.lines && <span> · {rangeLabel(t, note.lines)}</span>}
-                  </Metadata>
-                  <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>
-                    {note.text}
-                  </p>
-                  {stale?.has(note.id) && (
-                    <Metadata>{t("review.stale")}</Metadata>
-                  )}
-                </div>
-                <IconButton
-                  icon={X}
+                <Button
                   size="sm"
-                  aria-label={t("review.remove", {
-                    file: note.source.file.path,
-                  })}
-                  disabled={pending}
+                  variant="ghost"
+                  type="button"
                   onClick={() => {
-                    updateNotes(notes.filter((item) => item.id !== note.id));
-                    if (notes.length === 1 && !source) {
-                      onRemoveLast();
-                    } else {
-                      (
-                        addFile.current ??
-                        text.current ??
-                        trigger.current
-                      )?.focus();
-                    }
+                    setEditor(undefined);
+                    setInvalidRange(false);
+                    if (!notes.length) changeOpen(false);
                   }}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-        {error && <Metadata role="alert">{error}</Metadata>}
-        {stale?.size ? (
-          <Metadata role="status">{t("review.staleHelp")}</Metadata>
-        ) : null}
-        {notes.length > 0 && !editor && (
-          <Button
-            size="sm"
-            variant="primary"
-            pending={pending}
-            onClick={() => void toComposer()}
-          >
-            {t(stale?.size ? "review.attachOriginal" : "review.attach")}
-          </Button>
-        )}
+                >
+                  {t("review.cancel")}
+                </Button>
+                <Button size="sm" variant="primary" type="submit">
+                  {t("review.add")}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            source && (
+              <Button
+                ref={addFile}
+                size="sm"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => {
+                  setEditor(editorFor(source));
+                  requestAnimationFrame(() => text.current?.focus());
+                }}
+              >
+                {t("review.addFile")}
+              </Button>
+            )
+          )}
+          {notes.length > 0 && (
+            <ul
+              aria-label={label}
+              style={{
+                display: "grid",
+                gap: layout.controlGap,
+                padding: 0,
+                margin: 0,
+                listStyle: "none",
+              }}
+            >
+              {notes.map((note) => (
+                <li
+                  key={note.id}
+                  style={{
+                    display: "flex",
+                    alignItems: "start",
+                    gap: layout.controlGap,
+                    minWidth: 0,
+                  }}
+                >
+                  <div
+                    style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}
+                  >
+                    <Metadata>
+                      <DiffFilePath path={note.source.file.path} />
+                      {note.lines && (
+                        <span> · {rangeLabel(t, note.lines)}</span>
+                      )}
+                    </Metadata>
+                    <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>
+                      {note.text}
+                    </p>
+                    {stale?.has(note.id) && (
+                      <Metadata>{t("review.stale")}</Metadata>
+                    )}
+                  </div>
+                  <Tooltip>
+                    <Button
+                      aria-label={t("review.remove", {
+                        file: note.source.file.path,
+                      })}
+                      disabled={pending}
+                      onClick={() => {
+                        updateNotes(
+                          notes.filter((item) => item.id !== note.id),
+                        );
+                        if (notes.length === 1 && !source) {
+                          onRemoveLast();
+                        } else {
+                          (
+                            addFile.current ??
+                            text.current ??
+                            trigger.current
+                          )?.focus();
+                        }
+                      }}
+                      variant="ghost"
+                      isIconOnly
+                      size="sm"
+                    >
+                      <Icon glyph={X} size="sm" />
+                    </Button>
+                    <Tooltip.Content>
+                      {t("review.remove", {
+                        file: note.source.file.path,
+                      })}
+                    </Tooltip.Content>
+                  </Tooltip>
+                </li>
+              ))}
+            </ul>
+          )}
+          {error && <Metadata role="alert">{error}</Metadata>}
+          {stale?.size ? (
+            <Metadata role="status">{t("review.staleHelp")}</Metadata>
+          ) : null}
+          {notes.length > 0 && !editor && (
+            <Button
+              onClick={() => void toComposer()}
+              variant="primary"
+              size="sm"
+              isPending={pending}
+            >
+              {t(stale?.size ? "review.attachOriginal" : "review.attach")}
+            </Button>
+          )}
+        </Popover.Dialog>
       </Popover.Content>
-    </Popover.Root>
+    </Popover>
   );
 }

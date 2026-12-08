@@ -99,7 +99,7 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
     textOverflow: "ellipsis",
     pointerEvents: "none",
-    color: color.fgMuted,
+    color: color.muted,
   },
   editor: {
     minHeight: "var(--composer-editor-min-height)",
@@ -130,7 +130,7 @@ const styles = stylex.create({
     textAlign: "start",
     padding: space.s2,
     borderRadius: radius.menu,
-    color: color.fg,
+    color: color.foreground,
     backgroundColor: "transparent",
     borderWidth: 0,
   },
@@ -145,7 +145,7 @@ const styles = stylex.create({
   optionDescription: {
     minWidth: 0,
     overflow: "hidden",
-    color: color.fgMuted,
+    color: color.muted,
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
@@ -155,7 +155,7 @@ const styles = stylex.create({
     alignItems: "center",
     gap: space.s2,
     padding: space.s2,
-    color: color.fgMuted,
+    color: color.muted,
     overflowWrap: "anywhere",
   },
 });
@@ -552,7 +552,8 @@ function Commands({ draftKey, onAddImages, onAddPaste, acceptsImages }: EditorPr
   useEffect(() => {
     const initial = editor.getEditorState();
     // Lexical's first update needs an existing entry to make it undoable.
-    if (history.current === null && !initial.isEmpty()) history.current = { editor, editorState: initial };
+    if (history.current === null && !initial.isEmpty())
+      history.current = { editor, editorState: initial };
   }, [editor, history]);
   // Return focus in the reveal commit. On hide Lexical still needs to observe
   // blur from the workspace's focus handoff before it stops listening.

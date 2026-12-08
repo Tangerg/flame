@@ -1,5 +1,28 @@
 # Flame UI
 
+`@flame/ui` is HeroUI v3 rebuilt on Base UI. Component names, compound parts
+(`Modal.Header`, `Dropdown.Item`, `Tabs.Indicator`), variant vocabulary
+(`primary`, `secondary`, `tertiary`, `outline`, `ghost`, `danger`,
+`danger-soft`) and `data-slot` names follow HeroUI. `src/styles` vendors HeroUI's
+stylesheets (Apache-2.0, see `src/styles/LICENSE`) and their `tailwind-variants`
+slot tables. The only local edits translate React Aria state attributes to Base
+UI's (`data-open`, `data-starting-style`, `data-side`, `data-highlighted`), so the
+pixels stay HeroUI's. Copy a component's CSS and `*.styles.ts` from HeroUI when
+porting it; unused HeroUI components are not vendored.
+
+`styles.css` declares `theme, base, components, utilities` layers. HeroUI's
+component CSS lives in `components`; StyleX output is unlayered and wins, so local
+adjustments override a part without editing the vendored rule. Button colors read
+`--button-bg`, `--button-bg-hover`, `--button-bg-pressed` and `--button-fg`, which
+a consumer may set from StyleX (see `mediaButton`).
+
+HeroUI's `themes/default/variables.css` owns the theme variables (`--accent`,
+`--surface`, `--default`, `--field-*`, `--radius` and their derived, soft and
+status colors). A host overrides base variables on the root and switches schemes
+with `data-theme="light|dark"`; HeroUI's formulas derive the rest. Flame reads on
+the host's `--color-canvas` (`surface.canvas`); HeroUI's `--surface`, `--overlay`
+and `--field-background` stay the lifted plane of cards, popovers and fields.
+
 Controls import Base UI directly at their implementation owner. A package-wide
 primitive alias layer would republish the same semantics without owning them.
 `ButtonPrimitive` remains public because it owns Flame's disabled and loading
@@ -33,9 +56,8 @@ navigation and native commands. The shared render boundary preserves that policy
 for native buttons and custom renderers without a command-specific override.
 Pending buttons enter that same focusable-disabled activation boundary, including
 native form submission, and expose `aria-busy` without changing their accessible
-name. The styled Button and IconButton mark the operation with an inset activity
-track, without replacing the label or glyph or taking any layout space.
-The mark remains visible without animation when motion is off. Reserve `pending`
+name. The styled `Button` follows HeroUI's `isPending`: a `Spinner` joins the
+label, and an `isIconOnly` button shows the spinner in place of its glyph. Reserve `isPending`
 for the operation the control represents; related controls blocked by that work
 remain `disabled`. Non-activation keys also reach composed trigger handlers, so
 Escape closes a tooltip before an enclosing reader handles another Escape.
@@ -44,11 +66,11 @@ Bare buttons preserve whole words in intrinsic width calculations, including
 table sorting and location selection. A constrained label can still wrap inside
 a word when it cannot fit; consumers do not need local sizing overrides.
 
-Filled primary buttons, selected checkboxes and switches keep their focus
-perimeter on the surrounding surface. Their `data-focus-outset` marker takes
-precedence over an ancestor's `data-focus-inset`, so the focus color cannot
-disappear inside the control's own fill. Unfilled controls and readers retain
-the enclosing inset rule.
+HeroUI parts draw their own focus ring (`--focus` at 2px with a 2px offset) and
+clear the outline in the components layer. Flame's document-wide `:focus-visible`
+outline uses the same ring and lives in the base layer, so it reaches only
+elements no component styles. A `data-focus-inset` ancestor draws that outline
+inside the element instead; `data-focus-outset` opts a filled element back out.
 The `reading-focus-edge` class reserves the same inset on `ReadingList`'s
 frame and shows its outline when the viewport has visible keyboard focus.
 The viewport and its measured scroll area share the frame's inner edge.
@@ -62,32 +84,29 @@ not turn every descendant focus into a visible ring. Explicit command destinatio
 may indicate actual `:focus` locally when their navigation contract requires it.
 Components do not track another pointer or keyboard modality.
 
-`Checkbox` accepts either a visible `label` or an `ariaLabel` when adjacent
-content already identifies the object. The latter keeps a named, controlled
-checkbox without repeating a technical identifier in the reading surface.
-The label meets the shared touch target, and the icon-only variant centers the
-mark in its existing control size. `invalid` gives the mark the validation edge
-and exposes the invalid state on the focusable checkbox. Use
-`aria-describedby` to associate the checkbox with its field feedback.
+`Checkbox` composes HeroUI's `Checkbox.Control`, `Checkbox.Indicator` and
+`Checkbox.Content`. Control props, including `aria-label` for a checkbox without
+visible content, reach Base UI's control. The root mirrors its checked,
+indeterminate and disabled state, which HeroUI styles on the field root rather
+than the control.
 
-`Tabs` owns horizontal Base UI tab navigation, token-dressed controls and retained
-panels. Its controlled value belongs to the consumer; arrow focus activates the
-corresponding panel. Hidden panels keep drafts mounted and use `ContentVisibility`
-to retire descendant popups. `Segmented` supplies single-choice radio semantics,
-including invalid and description associations for consumer-owned validation.
-Its moving backplate uses the theme's selected segment fill and a contact shadow.
-Forced colors use a system-colored edge for the selected item. The keyboard
-focus outline is independent of that selected backplate.
+`Tabs` composes `Tabs.ListContainer`, `Tabs.List`, `Tabs.Tab`, `Tabs.Indicator`
+and `Tabs.Panel`. Base UI owns the roving focus and selection; the controlled value
+belongs to the consumer and arrow focus activates the corresponding panel. Each
+selected tab mounts its own `Tabs.Indicator`, which slides in from the previous
+tab's box as React Aria's selection indicator does. A `Tabs.ListContainer` scrolls
+an overflowing list behind HeroUI's scroll shadow and edge buttons.
+`ToggleButtonGroup` replaces a segmented control: `disallowEmptySelection` keeps
+one value selected, and `ToggleButton` carries HeroUI's selected fill.
 
-`Tooltip` and `RichTooltip` accept the primitive's `disabled` state. Consumers
-that reveal a label only while it is truncated keep the same trigger mounted
-and disable its tooltip when the complete text fits. `useClampedText` detects
-clipping across either axis. Plain `Tooltip` labels wrap unbroken paths and
-identifiers within their existing bounded width.
+`Tooltip` composes a trigger with `Tooltip.Content` and an optional
+`OverlayArrow`. `disabled` keeps the same trigger mounted, and `canOpen` vetoes an
+opening for its trigger, so consumers that reveal a label only while it is
+truncated pair it with `useClampedText`, which detects clipping across either axis.
 Focus-opened tips retain their keyboard owner while pointer activation passes
 through to overlapping controls. Hover-opened tips remain pointer-reachable,
 so moving from a trigger into its supporting text keeps it readable.
-Both tips use the shared `ContentVisibility` retirement boundary. Hiding their
+Tips use the shared `ContentVisibility` retirement boundary. Hiding their
 retained owner closes an open tip without reclaiming outside focus; revealing the
 same trigger requires a fresh interaction to reopen it.
 
@@ -107,11 +126,10 @@ Positioning, initial/final focus
 and dismissal remain with Base UI. Consumers own their content measure and
 available-height scrolling, not another document-level outside-press listener.
 
-`ProgressBar` owns the themed track and its existing bar, row and seam weights.
-Compact application chrome keeps its surrounding caption; portable reading views
-use `labelVisibility="visible"` for a complete wrapping label and tabular value
-above the track. Base UI derives the indicator, accessible value and localized
-percentage from the same `value` and `max`. The default maximum remains 100.
+`ProgressBar` composes HeroUI's `Label`, `ProgressBar.Output`, `ProgressBar.Track`
+and `ProgressBar.Fill` over Base UI's Progress. Base UI derives the indicator,
+accessible value and localized percentage from the same `value` and `max`. The
+default maximum remains 100.
 The host supplies the locale and the meaning of the progress; the component owns
 neither an elapsed-time estimate nor an execution state.
 
@@ -123,13 +141,15 @@ empty label is an explicit contract error. Standalone and component-SDK hosts
 must wrap their roots in this provider when using Callouts.
 
 ```tsx
-import { Button, IconButton, FontScaleProvider } from "@flame/ui";
+import { Button, FontScaleProvider } from "@flame/ui";
 import { Brain } from "@flame/icons/react";
 import "@flame/ui/styles.css";
 
 <FontScaleProvider fontSize={14}>
   <Button variant="primary">Review</Button>
-  <IconButton icon={Brain} aria-label="Memory" />
+  <Button isIconOnly variant="ghost" aria-label="Memory">
+    <Brain />
+  </Button>
 </FontScaleProvider>;
 ```
 
@@ -182,17 +202,8 @@ scrolls from inside that gutter so the fills are not clipped. Callers own read a
 native `hidden` attribute, and the group never infers visibility from transient
 DOM emptiness while its children are replaced. Its `cards` variant provides the responsive schedule grid;
 `ListRow variant="card"` owns each independent card surface.
-`Disclosure variant="row"` owns resource summaries that expand directly. Hover
-feedback belongs to its summary trigger; the expanded reading body remains
-untinted while the pointer moves through it. Header and body keep the shared row
-insets in normal content flow. The summary fill keeps the header gap beside
-adjacent actions. Use `indicator="leading"` for a list with
-varying row actions so the disclosure marks share one column. Whitespace
-separates an expanded row's summary and body.
-A consumer's `data-focused` record marker uses the summary button's shared active
-state; it never tints the expanded source or its semantic change colors. A plain
-`Disclosure` summary is text with its chevron stroke on the column edge, so hover,
-focus marker and open state change its ink only, never a fill.
+A resource summary that expands in a list is a `Disclosure` inside a `ListRow`:
+the row owns the shared insets and hover fill, the disclosure owns expansion.
 `DiffStat` gives Tool summaries, workspace entry points and portable Diff files one
 compact numeric voice. Positive additions and removals use their semantic ink;
 known zeroes and unrecorded counts remain quiet and distinct. A count keeps its
@@ -254,7 +265,7 @@ rows; controls stay centered within each group's own rows. The whole bar hangs b
 whichever control starts a line, before or after a wrap, puts its fill on the
 panel's fill line and its glyph or text on the column edge. Multiple actions use
 one named `Toolbar` in the `actions` slot. A filled control that starts a
-column outside `FilterBar` (a leading `Segmented` or `Select`) is wrapped in
+column outside `FilterBar` (a leading `ToggleButtonGroup` or `Select`) is wrapped in
 `Hang` for the same alignment. When a page's actions are creation commands, as in
 Schedules, refresh stays with the filters it re-reads so the creation pair keeps
 one row. Scope and catalog navigation keep their own preceding `Toolbar` group.
@@ -270,12 +281,13 @@ Section headings and form legends use the smaller, semibold supporting role;
 record identities retain the main text role within each group.
 Management filters use the shared `lg` size for both search and selection; compact
 workbench controls keep their own smaller roles.
-`Disclosure` keeps content lazy by default. A sustained reader can opt into
-`keepMounted` to preserve its local reading state; the primitive still hides
-the closed content from keyboard and accessibility navigation. When a repeated
-row's visible title leans on that row (a count under a server name), `label`
-gives the trigger an accessible name that contains the visible title and the
-row's identity.
+`Disclosure` composes HeroUI's `Disclosure.Heading`, `Disclosure.Trigger`,
+`Disclosure.Indicator`, `Disclosure.Content` and `Disclosure.Body` over Base UI's
+Collapsible. HeroUI leaves the heading and trigger for a Button to fill; Flame
+lays them out as one row, with any heading actions after the growing trigger.
+Content stays lazy by default; `Disclosure.Content keepMounted` preserves a
+sustained reader's local state while Base UI still hides the closed content from
+keyboard and accessibility navigation.
 
 `RecordHeading` groups identity, state and the main action. Use `titleActions`
 for compact controls that should stay centered beside the title block, even
@@ -284,66 +296,53 @@ such as switches that sit centered beside the full title-and-description
 column and wrap below it once the column falls below its `12rem` basis.
 The actions are at least an md control tall. Long prose in a description (schedule instructions, MCP tool
 descriptions) goes through `RecordExcerpt`: collapsed whitespace and two visible
-lines, with the whole text kept for assistive technology. `Disclosure` owns a
-full-width expanding panel with an optional adjacent action slot. The growing
-trigger carries the actions to the trailing edge while both fit on one row; once
-the actions wrap as a unit, they start at the leading edge beneath the trigger.
-DOM and keyboard order follow the normal-flow header and body. Base UI owns
-expansion, keyboard activation and content visibility.
-`Select` keeps its popup anchored beside the trigger rather than overlapping the
-selected item with it. Base UI tracks ancestor scrolling and resizing, handles
-viewport collisions and retains selection and focus ownership. Desktop appearance
-sizes and portable filters use this same positioning contract. The popup consumes
-the shared focus-managed panel closing rule; selection, focus restoration and
-active-anchor policies remain with the control.
-`Select.label` names the trigger and supplies the default text for a `null`
-value. Set `placeholder` to give that empty value a shorter visible prompt.
-`Select.invalid` exposes the same semantic invalid state and field boundary as
-text input. Its `aria-describedby` links the trigger to field-specific feedback;
-`FormGroup` accepts that description and invalid state for composite choices.
-Consumers own validation and error content.
-`Select.focusableWhenDisabled` keeps a disabled trigger available to keyboard
-focus through its existing Button. The Select root still blocks opening,
-typeahead and selection, and ordinary disabled controls retain native disabled
-behavior. Consumers own the pending command and accepted value; the control
-neither moves later focus nor creates another command state.
-When Base UI reports the trigger fully clipped, the Select retires its own root
-without choosing a value. It returns focus to the nearest focusable scrolling
-owner without moving that viewport, and preserves any later outside focus.
-Revealing the trigger again leaves the menu closed. Geometry remains with Base
-UI; the component does not maintain a second positioning or scroll listener.
-Base UI retains closed item content and its last anchor sample. The component
-waits for its positioned frame before hiding or retiring an open popup; the
-initial zero-opacity frame can still carry the closed pass's clipping result.
-Actual clipping after positioning still retires the popup, including on reopening.
+lines, with the whole text kept for assistive technology.
+`Select` composes HeroUI's `Select.Trigger`, `Select.Value`, `Select.Indicator`
+and `Select.Popover` over Base UI's Select, with a `ListBox` of `ListBox.Item`,
+`ListBox.ItemIndicator` and `ListBox.Section` inside the popover. The root is a
+Base UI Field, so `Label`, `Description` and `FieldError` inside it name and
+describe the trigger, and `invalid` marks the field and shows its `FieldError`.
+Passing `items` lets `Select.Value` show an item's `label` as React Aria's
+collections do, and the root's `placeholder` stands in while nothing is selected.
+The library carries no localized strings, so there is no default placeholder. The popover stays anchored beside the trigger rather than
+overlapping the selected item; Base UI tracks ancestor scrolling and resizing,
+handles viewport collisions and retains selection and focus ownership.
+When Base UI reports the trigger fully clipped, the Select closes without choosing
+a value. It returns focus to the nearest focusable scrolling owner without moving
+that viewport, and preserves any later outside focus. Revealing the trigger again
+leaves the menu closed. Base UI's initial zero-opacity frame can still carry the
+closed pass's clipping result, so the Select waits for its positioned frame.
 `FLOATING_PANEL` and `FLOATING_TIP` apply the theme's backdrop filter directly to
 the surface. Keeping the filter on a negative-layer pseudo-element inside a
 scrolling popup can leave its options unpainted in WKWebView at native page zoom.
-The surface keeps the same background, blur token, corners, shadow and motion.
-`ActionMenu` owns secondary action presentation, keyboard behavior and focus return; each command
-receives its actual trigger as the opener for an inline editor. `triggerContent`
-replaces the default ellipsis with a text trigger for named action menus; an
-ellipsis menu ends on its trigger's trailing edge, a named one opens from its
-trigger's start so its items begin under the label.
-`DropdownMenu.IconItem` and `ContextMenu.IconItem` use the same wrapping label
-and first-line glyph alignment. The menu surface owns the minimum control
-target. Floating row sizes can raise that minimum and supply the row padding.
-`finalFocus` delegates a task handoff to Base UI's popup focus lifecycle, for
-example when admitting a command disables its original trigger. Omitting it
-retains the ordinary trigger return. Hidden owners suppress the handoff as well
-as the default return.
+`Dropdown` composes HeroUI's `Dropdown.Trigger`, `Dropdown.Popover`,
+`Dropdown.Menu`, `Dropdown.Section`, `Dropdown.Item` and
+`Dropdown.ItemIndicator` over Base UI's Menu; `Dropdown.SubmenuTrigger` opens a
+nested menu. `ContextMenu` shares those parts and opens from the pointer, or from
+Shift+F10 on its trigger. `finalFocus` delegates a task handoff to Base UI's popup
+focus lifecycle, for example when admitting a command disables its original
+trigger. Omitting it retains the ordinary trigger return. Hidden owners suppress
+the handoff as well as the default return.
+`Modal` and `AlertDialog` compose HeroUI's `Backdrop`, `Container`, `Dialog`,
+`Header`, `Icon`, `Heading`, `Body`, `Footer` and `CloseTrigger` over Base UI's
+Dialog and AlertDialog. Supporting text sits in the `Body`, as in HeroUI. Where
+HeroUI leaves a body's layout to each caller, Flame stacks the body's children at
+the field gap, so a description, fields and feedback need no wrapper. The
+`Backdrop` owns HeroUI's `isDismissable` and `isKeyboardDismissDisabled`; an
+`AlertDialog` defaults to neither an outside press nor Escape dismissing it, so
+its footer actions decide.
 `ContentVisibility` lets a host that retains hidden content tell its descendants they
 are hidden; nested providers combine, so any hidden ancestor wins. While hidden,
-`Select` and `ActionMenu` close their open popup without choosing or acting, release
-focus only from inside the popup, and skip focus return; the control, its value and
-any focus the user moved elsewhere survive the reveal unchanged. A host may supply
-`fallbackFocus`, inherited by nested providers. An open `ModalDialog` is a bounded
-task above its owner: its content stays visible while the owner hides, so nested
-popups keep working. Closing it over a hidden owner keeps an explicit `false`, a
-do-nothing callback, or a visible target, and otherwise focuses the host's
-`fallbackFocus` rather than the hidden opener, or nothing without one. A target
-whose computed `visibility` is `hidden` or `collapse` keeps its layout box but is
-not a visible final-focus target.
+`Select`, `Dropdown` and `Popover` close their open popup without choosing or
+acting, release focus only from inside the popup, and skip focus return; the
+control, its value and any focus the user moved elsewhere survive the reveal
+unchanged. A host may supply `fallbackFocus`, inherited by nested providers. An
+open `Modal` is a bounded task above its owner: its content stays visible while
+the owner hides, so nested popups keep working. Closing it over a hidden owner
+keeps an explicit `false`, a do-nothing callback, or a visible target, and
+otherwise focuses the host's `fallbackFocus` rather than the hidden opener, or
+nothing without one. A target whose computed `visibility` is `hidden` or
+`collapse` keeps its layout box but is not a visible final-focus target.
 `Facts` keeps labels with their values in equal, container-responsive columns.
 Column edges remain shared across rows; narrow containers reduce the column count.
 Long identities and paths wrap completely inside each pair, and visual reading
@@ -361,11 +360,7 @@ natural text layout. The body centers its children on the tile's centered text,
 so a trailing action sits under its title rather than on the leading edge.
 `Stats` groups metrics in one shared card with a single inset and compact,
 content-driven columns that wrap with the available width;
-`MetricValue` and `ShareBar` render existing values without calculating business totals. `Segmented` owns controlled single-value selection in
-Desktop and portable views. Settings, catalog/scope filters and document display
-modes use Base UI RadioGroup/Radio semantics, preserving typed values, one roving
-tab stop and arrow-key selection. Actual workspace and Settings panels keep their
-separate Tabs owners and panel lifetimes.
+`MetricValue` and `ShareBar` render existing values without calculating business totals.
 `Form`, `RecordForm`, `FormSection`, `FormRow`, `FormField` and `FormGroup` provide responsive form grouping and visible
 native labels; `DocumentBody` styles already-parsed semantic document content.
 These components own presentation only and do not query or advance product facts.
@@ -509,8 +504,8 @@ do not navigate: their link labels remain ordinary text, and a destination shown
 beside a label uses the muted `link-destination` slot.
 Panel titles and prose headings use the host's neutral foreground. Size,
 weight and spacing establish their hierarchy. Inline code uses
-`--color-accent-strong`, links and list markers use `--color-accent-text`, and
-quote rules use `--color-accent-line`.
+`--accent-strong`, links and list markers use `--accent-soft-foreground`, and
+quote rules use `--accent-line`.
 `Callout` owns the GitHub alert presentation for every Markdown adapter: the
 marker grammar (`readCalloutMarker`), the shared remark transform (`remarkCallouts`),
 the icon per kind and the host-supplied
@@ -547,16 +542,13 @@ inside one.
 
 The component lab renders the library with the real Flame appearance owner. Run `npm run lab --workspace @flame/web` from the repository root and open `/lab/?story=product-atoms&mode=inspect&theme=light` or the dark counterpart. The shared-panel specimen includes the Memory toolbar, status filter and record row. This preview uses an isolated in-memory transport and does not contact a user Runtime.
 
-Field `invalid` owns both error styling and the accessible invalid state. Search
-clear actions require an explicit localized label. Compact controls retain a
-24px minimum target; hover effects run only on hover-capable pointers.
-Invalid fields retain their validation border while the document focus rule adds
-the existing outset ring for keyboard focus. Valid fields keep their own focused
-border, and pointer focus keeps the existing field skin.
-Text buttons wrap long labels and grow vertically within their available width;
-size tokens define their minimum height. Standalone icon controls retain square
-geometry. Within a flex row, joined controls share the row's actual height and
-their default pressed feedback keeps the seam intact.
+Field `invalid` owns both error styling and the accessible invalid state; HeroUI's
+`input` styles draw the invalid border and the focus ring. Search clear actions
+require an explicit localized label.
+Buttons keep HeroUI's heights while their label fits. Those heights are minimums,
+so a translated label that outgrows a narrow container wraps and the button grows;
+`isIconOnly` buttons are square. An `Alert` row wraps too: an action that no longer
+fits moves below the message, and an unbroken identifier wraps inside it. A `ButtonGroup` joins its buttons on HeroUI's seams.
 The shared stylesheet owns the 44px coarse-pointer floor; controls and their
 layout hosts include that floor in their geometry.
 
@@ -577,12 +569,9 @@ The field paints its focus ring on its frame. A popup whose only input keeps foc
 for the popup's whole life passes `ring={false}`; the caret then marks focus.
 A `Button` with `variant="outline"` is the secondary action beside a filled
 `primary` (Deny beside Approve, Test beside Save). An action that stands alone
-in a row, header, empty state or error state is `soft`.
-`IconButton` requires either
-`aria-label` or `aria-labelledby`; `title` only overrides the tooltip.
-`BackButton` is the small left-chevron `IconButton` that returns from a detail
-view. It requires `aria-label`, and its chevron stroke, not its button, starts
-the header's text edge.
+in a row, header, empty state or error state is `tertiary`. A destructive action
+is `danger` when it confirms the task and `danger-soft` beside other actions.
+An `isIconOnly` button requires either `aria-label` or `aria-labelledby`.
 `CodeFrame` opts into the shared viewport-height budget with `bounded`; its
 caption measurement owns that geometry for bounded literal code. Workspace diffs
 leave vertical reading with their enclosing viewport.
@@ -693,44 +682,34 @@ result set. A recovery action can use the query input ref to return focus.
 
 ## Shared visual ownership
 
-Fields share a quiet filled surface without a resting outline. The host supplies
-`--field-background`, `--field-border` and `--field-shadow`; the default host
-uses its sunken plane, a transparent edge and no shadow. Shared keyboard focus
-remains independent from validation. Search outlines its existing composite root;
-its inner text field keeps the chrome exception. Unboxed invalid fields retain
-an inset validation mark beside the focus perimeter. Forced colors restore a
-system-colored field edge.
+Fields use HeroUI's `--field-*` variables: a filled `--field-background` without
+a resting border, `--field-radius`, and the focus and invalid rings from the
+`input` and `textfield` styles. `Input`, `TextArea`, `SearchField` and `Select`
+take HeroUI's `primary` and `secondary` variants. HeroUI asks for `secondary` on a
+surface, whose fill the primary field shares; `Card`, `Surface`, `Modal`,
+`AlertDialog` and `Popover` publish HeroUI's surface context, so a field inside
+them defaults to `secondary` and an explicit variant still wins. Search outlines
+its existing composite root.
 
-The host visual-style contribution owns colors, shape, layout, and timing tokens.
-`FIELD_SURFACE`, `MENU_SURFACE`, `CARD_SURFACE`, and `CHOICE_SURFACE` own their
-respective control skins. Desktop atoms and portable components consume these
-same surfaces. `layout` tokens own page measure, gutters, section and field gaps,
-card padding, row padding, label and content gaps, compact viewport gutters,
-control spacing, and menu insets; consumers keep only structural
-layout and content-specific geometry.
+The host visual-style contribution owns Flame's layout, motion and density
+tokens; HeroUI's theme variables own color, radius and shadow. `MENU_SURFACE`
+supplies HeroUI's list-box item geometry to Flame's own menus, `CARD_SURFACE`
+the card radius, fill and `--surface-shadow`, and `CHOICE_SURFACE` the radio and
+checkbox marks of choice lists. `layout` tokens own page measure, gutters, section
+and field gaps, card padding, row padding, label and content gaps, compact
+viewport gutters, control spacing, and menu insets; consumers keep only
+structural layout and content-specific geometry.
 
-`HoverTrack` and `ItemHighlight` own the moving item backplate, also used by
-`Segmented`. They share the host's Motion runtime. The spring reads the slow
-motion rung and motion scale from the current CSS projection, so a theme change
-affects the next movement without a second animation preference. No animation
-runs before styles are available, during server rendering, or when motion is
+`HoverTrack` and `ItemHighlight` own the moving item backplate of navigation
+lists. They share the host's Motion runtime. The spring reads the slow motion
+rung and motion scale from the current CSS projection, so a theme change affects
+the next movement without a second animation preference. No animation runs
+before styles are available, during server rendering, or when motion is
 disabled. Both system reduced motion and a zero computed transition duration
-retain the static backplate without shared layout projection. Each `Segmented`
-item supplies a non-animating layout root on its existing button, so surrounding
-reflow and scrolling carry the label and its selected background together.
-Changing the selection still hands the shared backplate between items and can
-reverse from its painted position. The controls themselves retain native layout;
-no position state or scroll listener is added. A `Segmented` track uses
-`segmented-radius`; its items and backplate share the host-derived
-`segment-radius`, the track radius minus the track padding.
+retain the static backplate without shared layout projection. The controls
+themselves retain native layout; no position state or scroll listener is added.
+The backplate uses the host-derived `segment-radius`.
 
-All field sizes use `field-radius`. Independent cards use `app-card-surface`.
-Resource lists retain their frame while reading on the existing canvas.
-Repository consumers migrate together; external authored components must use
-these shared roles when rebuilt.
-
-`FIELD_SIZE` owns the minimum height and inline inset for single-line text,
-search, and select controls. Large fields have the same skin as compact ones.
 For interactive preview, append `&motion=full` to the fixture URL. Geometry
 fixtures disable motion by default; they do not represent the application
 motion preference.
@@ -743,11 +722,9 @@ Standalone fields keep their intrinsic layout. `FormField` uses a native label
 for one labelable control;
 `FormGroup` names a composite control group without replacing its option names.
 Both share field spacing and label typography.
-Boxed single-line and multiline fields share `FIELD_SIZE` text insets and reset
-native WebKit appearance; focus and invalid borders remain with `FIELD_SURFACE`.
 Keyboard focus reinforces an invalid field's existing semantic edge with a
 thicker stroke.
-Under a `FormField` or `FormGroup` label a boxed field, `Select` or `Segmented` hangs by the row bleed: its
+Under a `FormField` or `FormGroup` label a boxed field, `Select` or `ToggleButtonGroup` hangs by the row bleed: its
 text starts on the label's edge, its fill starts outside it, and its end edge
 stays on the column's end. A `FormField` without a label holds a sole field that
 its surface's title already names, such as a text editor dialog's; the field

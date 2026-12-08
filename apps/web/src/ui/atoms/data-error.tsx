@@ -2,8 +2,7 @@ import { iconGlyph, type IconName } from "@/ui/icons/index";
 import { type CSSProperties, type RefObject } from "react";
 import { useT } from "@/lib/i18n/index";
 import { isUnsupportedMethod } from "@/lib/rpcErrors";
-import { handoffFocus } from "@flame/ui";
-import { Button } from "@flame/ui/button";
+import { handoffFocus, Button } from "@flame/ui";
 import { EmptyState, type EmptyStateAlign, type EmptyStateSize } from "@flame/ui/empty-state";
 export interface UnsupportedConfig {
   icon?: IconName;
@@ -54,7 +53,7 @@ export function DataError({
   return (
     <EmptyState
       icon={iconGlyph("alert")}
-      tone="negative"
+      tone="danger"
       title={title ?? t("dataView.error.title")}
       sub={sub ?? t("dataView.error.sub")}
       size={size}
@@ -63,8 +62,6 @@ export function DataError({
       action={
         onRetry && (
           <Button
-            variant="soft"
-            size={size === "compact" ? "xs" : "sm"}
             onClick={(event) => {
               const retiring = event.currentTarget;
               handoffFocus(
@@ -73,6 +70,8 @@ export function DataError({
               );
               onRetry();
             }}
+            variant="tertiary"
+            size="sm"
           >
             {retryLabel ?? t("common.retry")}
           </Button>

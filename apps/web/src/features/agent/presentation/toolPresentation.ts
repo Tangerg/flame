@@ -13,7 +13,7 @@ export interface ToolIntent {
   detail?: ToolDetail;
 }
 
-export type ToolMetaTone = "muted" | "negative";
+export type ToolMetaTone = "muted" | "danger";
 
 export interface ToolMetaItem {
   id: string;
@@ -118,7 +118,7 @@ export function toolMetaItems(t: Translate, tool: ToolCall): ToolMetaItem[] {
     items.push({
       id: "exit",
       label: t("tool.meta.exit", { code: tool.exitCode }),
-      tone: "negative",
+      tone: "danger",
     });
   }
   if (tool.durationMillis != null && tool.durationMillis >= 1000) {

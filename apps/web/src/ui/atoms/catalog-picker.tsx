@@ -9,12 +9,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { MENU_SURFACE, SearchField } from "@flame/ui";
+import { Button, MENU_SURFACE, SearchField, type OverlayPlacement } from "@flame/ui";
 import { clsx } from "clsx";
 import { color, edge, layout, radius, space, surface, type, weight } from "@flame/ui/tokens.stylex";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { Icon } from "@/ui/icons/index";
-import { dress } from "@flame/ui/button";
 import { Popover } from "@flame/ui";
 import { floatingRow } from "@flame/ui";
 import { guardComboboxEnter } from "@flame/ui";
@@ -35,8 +34,8 @@ const styles = stylex.create({
   rowLine: { display: "flex", minWidth: 0, alignItems: "baseline", columnGap: space.s1_5 },
   captionedLine: { flexWrap: "wrap", rowGap: space.s0_5 },
   fitRowText: { maxInlineSize: "100%" },
-  caption: { flexShrink: 0, color: color.fgFaint },
-  mark: { color: color.accentText },
+  caption: { flexShrink: 0, color: color.foregroundFaint },
+  mark: { color: color.accentSoftForeground },
 
   popup: {
     display: "flex",
@@ -56,7 +55,7 @@ const styles = stylex.create({
     paddingInline: space.s2,
     paddingBlock: space.s6,
     textAlign: "center",
-    color: color.fgFaint,
+    color: color.foregroundFaint,
   },
   list: {
     minHeight: 0,
@@ -83,7 +82,7 @@ const styles = stylex.create({
     gap: space.s2,
     paddingInline: space.s2,
     paddingBlock: `${space.s1_5} ${space.s1}`,
-    color: color.fgFaint,
+    color: color.foregroundFaint,
     fontWeight: weight.medium,
     userSelect: "none",
   },
@@ -101,7 +100,7 @@ const styles = stylex.create({
   optionSummary: {
     flex: "1 1 auto",
     minInlineSize: 0,
-    color: color.fgMuted,
+    color: color.muted,
     overflowWrap: "anywhere",
   },
   feedback: { display: "grid", gap: space.s1, paddingInline: space.s1 },
@@ -171,32 +170,24 @@ interface CatalogSurfaceProps {
   className?: string;
   contentClassName?: string;
   trigger?: ReactElement;
-  side?: "top" | "bottom" | "left" | "right";
-  align?: "start" | "center" | "end";
+  placement?: OverlayPlacement;
 }
 
-function CatalogTrigger({
-  trigger,
-  label,
-  className,
-}: {
-  trigger?: ReactElement;
-  label: string;
-  className?: string;
-}) {
-  if (trigger) return <Popover.Trigger render={trigger} />;
-  const trig = stylex.props(dress({ variant: "ghost", size: "icon-sm" }));
+// A direct child of Popover, so the root makes it the trigger.
+function catalogTrigger(trigger: ReactElement | undefined, label: string, className?: string) {
   return (
-    <Popover.Trigger
-      aria-label={label}
-      title={label}
-      data-slot="button"
-      data-variant="ghost"
-      {...trig}
-      className={clsx(trig.className, className)}
-    >
-      <Icon name="plus" size="sm" />
-    </Popover.Trigger>
+    trigger ?? (
+      <Button
+        aria-label={label}
+        title={label}
+        variant="ghost"
+        isIconOnly
+        size="sm"
+        className={className}
+      >
+        <Icon name="plus" size="sm" />
+      </Button>
+    )
   );
 }
 
@@ -204,14 +195,12 @@ function CatalogSearch({
   placeholder,
   clearLabel,
   onClear,
-  ring,
   ref,
   listRef,
 }: {
   placeholder: string;
   clearLabel: string;
   onClear: () => void;
-  ring: boolean;
   ref?: Ref<HTMLInputElement>;
   listRef: RefObject<HTMLDivElement | null>;
 }) {
@@ -221,15 +210,16 @@ function CatalogSearch({
       onKeyDown={(event) => guardComboboxEnter(event, listRef.current)}
       render={({ defaultValue: _defaultValue, ...input }) => (
         <SearchField
-          {...input}
-          aria-label={placeholder}
-          placeholder={placeholder}
           value={"value" in input && typeof input.value === "string" ? input.value : ""}
           onClear={onClear}
-          clearLabel={clearLabel}
-          ring={ring}
-          styles={styles.searchBox}
-        />
+          {...stylex.props(styles.searchBox)}
+        >
+          <SearchField.Group>
+            <SearchField.SearchIcon />
+            <SearchField.Input {...input} aria-label={placeholder} placeholder={placeholder} />
+            <SearchField.ClearButton aria-label={clearLabel} />
+          </SearchField.Group>
+        </SearchField>
       )}
     />
   );
@@ -315,11 +305,9 @@ export function CatalogList({
   clearLabel,
   onSelect,
   inputRef,
-  searchRing = true,
 }: Pick<CatalogSurfaceProps, "label" | "placeholder" | "emptyLabel" | "clearLabel" | "onSelect"> & {
   groups: CatalogPickerGroup[];
   inputRef?: Ref<HTMLInputElement>;
-  searchRing?: boolean;
 }) {
   const { query, setQuery, searching, items } = useCatalogSearch(groups);
   const listRef = useRef<HTMLDivElement>(null);
@@ -345,7 +333,6 @@ export function CatalogList({
           placeholder={placeholder}
           clearLabel={clearLabel}
           onClear={() => setQuery("")}
-          ring={searchRing}
         />
         <CatalogResults
           label={label}
@@ -368,14 +355,13 @@ export function CatalogPicker({
   className,
   contentClassName,
   trigger,
-  side = "bottom",
-  align = "end",
+  placement = "bottom end",
 }: CatalogSurfaceProps & { groups: CatalogPickerGroup[] }) {
   const [open, setOpen] = useState(false);
   const selection = useRef<{ deliver: (() => void) | undefined } | null>(null);
 
   return (
-    <Popover.Root
+    <Popover
       open={open}
       onOpenChange={(nextOpen) => {
         setOpen(nextOpen);
@@ -389,33 +375,33 @@ export function CatalogPicker({
         select?.();
       }}
     >
-      <CatalogTrigger trigger={trigger} label={label} className={className} />
+      {catalogTrigger(trigger, label, className)}
 
       <Popover.Content
         aria-label={label}
         finalFocus={() => selection.current === null}
-        align={align}
-        side={side}
-        sideOffset={6}
+        placement={placement}
+        offset={6}
         className={clsx(
           stylex.props(MENU_SURFACE.content, styles.popup, styles.stackedPopup).className,
           contentClassName,
         )}
       >
-        <CatalogList
-          groups={groups}
-          label={label}
-          placeholder={placeholder}
-          emptyLabel={emptyLabel}
-          clearLabel={clearLabel}
-          searchRing={false}
-          onSelect={(item) => {
-            selection.current = { deliver: () => onSelect(item) };
-            setOpen(false);
-          }}
-        />
+        <Popover.Dialog>
+          <CatalogList
+            groups={groups}
+            label={label}
+            placeholder={placeholder}
+            emptyLabel={emptyLabel}
+            clearLabel={clearLabel}
+            onSelect={(item) => {
+              selection.current = { deliver: () => onSelect(item) };
+              setOpen(false);
+            }}
+          />
+        </Popover.Dialog>
       </Popover.Content>
-    </Popover.Root>
+    </Popover>
   );
 }
 
@@ -436,8 +422,7 @@ export function RankedCatalogPicker({
   className,
   contentClassName,
   trigger,
-  side = "bottom",
-  align = "end",
+  placement = "bottom end",
 }: CatalogSurfaceProps &
   Pick<ComponentProps<typeof Popover.Content>, "anchor" | "finalFocus"> & {
     popupRef?: Ref<HTMLDivElement>;
@@ -471,7 +456,7 @@ export function RankedCatalogPicker({
   }, [open, searching, groups]);
 
   return (
-    <Popover.Root
+    <Popover
       open={open}
       onOpenChange={(nextOpen) => {
         setOpen(nextOpen);
@@ -480,7 +465,7 @@ export function RankedCatalogPicker({
         setHighlightedId(undefined);
       }}
     >
-      <CatalogTrigger trigger={trigger} label={label} className={className} />
+      {catalogTrigger(trigger, label, className)}
 
       <Popover.Content
         ref={popupRef}
@@ -488,59 +473,58 @@ export function RankedCatalogPicker({
         initialFocus={searchRef}
         finalFocus={finalFocus}
         aria-label={label}
-        align={align}
-        side={side}
-        sideOffset={8}
+        placement={placement}
         className={clsx(
           stylex.props(MENU_SURFACE.content, styles.popup, styles.rankedPopup).className,
           contentClassName,
         )}
       >
-        <ComboboxPrimitive.Root<CatalogPickerItem>
-          items={items}
-          filter={null}
-          value={null}
-          inputValue={query}
-          onInputValueChange={setQuery}
-          onItemHighlighted={(item) => {
-            if (item) setHighlightedId(item.id);
-          }}
-          onValueChange={(item) => {
-            if (!item) return;
-            onSelect(item);
-            setOpen(false);
-          }}
-          itemToStringLabel={(item) => item.label}
-          autoHighlight
-          inline
-          open
-        >
-          <div {...stylex.props(styles.content)}>
-            <CatalogSearch
-              ref={searchRef}
-              listRef={listRef}
-              placeholder={placeholder}
-              clearLabel={clearLabel}
-              onClear={clearSearch}
-              ring={false}
-            />
-            <div {...stylex.props(styles.feedback, styles.hideWhenEmpty)}>{feedback}</div>
-            <CatalogResults
-              label={label}
-              emptyLabel={emptyLabel}
-              searching={searching}
-              listRef={listRef}
-            />
-          </div>
-          {(previewAction || options.some((item) => item.summary)) && (
-            <div {...stylex.props(styles.optionPreview)}>
-              <span {...stylex.props(styles.optionSummary, type.uiXs)}>{preview?.summary}</span>
-              {previewAction}
+        <Popover.Dialog>
+          <ComboboxPrimitive.Root<CatalogPickerItem>
+            items={items}
+            filter={null}
+            value={null}
+            inputValue={query}
+            onInputValueChange={setQuery}
+            onItemHighlighted={(item) => {
+              if (item) setHighlightedId(item.id);
+            }}
+            onValueChange={(item) => {
+              if (!item) return;
+              onSelect(item);
+              setOpen(false);
+            }}
+            itemToStringLabel={(item) => item.label}
+            autoHighlight
+            inline
+            open
+          >
+            <div {...stylex.props(styles.content)}>
+              <CatalogSearch
+                ref={searchRef}
+                listRef={listRef}
+                placeholder={placeholder}
+                clearLabel={clearLabel}
+                onClear={clearSearch}
+              />
+              <div {...stylex.props(styles.feedback, styles.hideWhenEmpty)}>{feedback}</div>
+              <CatalogResults
+                label={label}
+                emptyLabel={emptyLabel}
+                searching={searching}
+                listRef={listRef}
+              />
             </div>
-          )}
-          {footer && <div {...stylex.props(styles.footer)}>{footer}</div>}
-        </ComboboxPrimitive.Root>
+            {(previewAction || options.some((item) => item.summary)) && (
+              <div {...stylex.props(styles.optionPreview)}>
+                <span {...stylex.props(styles.optionSummary, type.uiXs)}>{preview?.summary}</span>
+                {previewAction}
+              </div>
+            )}
+            {footer && <div {...stylex.props(styles.footer)}>{footer}</div>}
+          </ComboboxPrimitive.Root>
+        </Popover.Dialog>
       </Popover.Content>
-    </Popover.Root>
+    </Popover>
   );
 }

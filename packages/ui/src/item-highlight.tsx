@@ -13,7 +13,7 @@ import {
   reducedSelectionTransition,
   selectionTransition,
 } from "./selection-motion";
-import { edge, radius, surface } from "./tokens.stylex";
+import { radius, surface } from "./tokens.stylex";
 
 interface HoverTrack {
   layoutId: string;
@@ -76,26 +76,13 @@ const highlight = stylex.create({
     borderRadius: radius.row,
     backgroundColor: surface.navHover,
   },
-  segment: {
-    borderRadius: radius.segment,
-    backgroundColor: surface.segment,
-    borderWidth: { default: 0, "@media (forced-colors: active)": edge.control },
-    borderStyle: "solid",
-    borderColor: {
-      default: null,
-      "@media (forced-colors: active)": "Highlight",
-    },
-    boxShadow: "var(--shadow-control)",
-  },
 });
 
 export function ItemHighlight({
   layoutId,
-  variant = "hover",
   styles,
 }: {
   layoutId: string;
-  variant?: "hover" | "segment";
   styles?: StyleXArray<StyleXStyles | null | false>;
 }) {
   const still = useReducedMotion() || selectionTransition.duration === 0;
@@ -106,11 +93,7 @@ export function ItemHighlight({
       initial={false}
       layoutId={still ? undefined : layoutId}
       transition={still ? reducedSelectionTransition : selectionTransition}
-      {...stylex.props(
-        highlight.fill,
-        variant === "segment" && highlight.segment,
-        styles,
-      )}
+      {...stylex.props(highlight.fill, styles)}
     />
   );
 }

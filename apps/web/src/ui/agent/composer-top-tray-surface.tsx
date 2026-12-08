@@ -22,7 +22,7 @@ const styles = stylex.create({
     borderStyle: "solid",
     borderColor: "var(--composer-tray-edge-color)",
     backgroundColor: "var(--app-composer-tray-surface)",
-    color: color.fg,
+    color: color.foreground,
     WebkitBackdropFilter: "var(--composer-tray-backdrop)",
     backdropFilter: "var(--composer-tray-backdrop)",
   },

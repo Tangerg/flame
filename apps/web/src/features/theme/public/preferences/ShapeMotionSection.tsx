@@ -1,5 +1,5 @@
 import { APP_LAYOUTS, UI_DENSITY_MODES } from "@/features/theme/public/appearance";
-import { Segmented } from "@flame/ui";
+import { ToggleButtonGroup, ToggleButton } from "@flame/ui";
 import { useT, type MessageKey } from "@/lib/i18n/index";
 import { useAppearance, useAppearanceEdit } from "@/features/theme/public/appearance";
 import { APPEARANCE_FIELDS, useSettingsField } from "@/features/settings/public/fieldFocus";
@@ -29,10 +29,10 @@ const MOTION_OPTIONS: { value: number; label: MessageKey }[] = [
 
 export function ShapeMotionSection() {
   const t = useT();
-  const layoutField = useSettingsField(APPEARANCE_FIELDS.layout);
-  const densityField = useSettingsField(APPEARANCE_FIELDS.density);
-  const cornersField = useSettingsField(APPEARANCE_FIELDS.corners);
-  const motionField = useSettingsField(APPEARANCE_FIELDS.motion);
+  const layoutField = useSettingsField<HTMLButtonElement>(APPEARANCE_FIELDS.layout);
+  const densityField = useSettingsField<HTMLButtonElement>(APPEARANCE_FIELDS.density);
+  const cornersField = useSettingsField<HTMLButtonElement>(APPEARANCE_FIELDS.corners);
+  const motionField = useSettingsField<HTMLButtonElement>(APPEARANCE_FIELDS.motion);
   const layout = useAppearance((s) => s.layout);
   const density = useAppearance((s) => s.density);
   const radiusScale = useAppearance((s) => s.radiusScale);
@@ -42,40 +42,76 @@ export function ShapeMotionSection() {
   return (
     <>
       <SettingRow label={layoutField.label}>
-        <Segmented
-          selectedRef={layoutField.ref}
-          value={layout}
-          options={LAYOUT_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))}
-          onChange={setLayout}
-          ariaLabel={layoutField.label}
-        />
+        <ToggleButtonGroup
+          aria-label={layoutField.label}
+          disallowEmptySelection
+          value={[layout]}
+          onValueChange={([next]) => next !== undefined && setLayout(next)}
+        >
+          {LAYOUT_OPTIONS.map((option) => (
+            <ToggleButton
+              key={option.value}
+              ref={option.value === layout ? layoutField.ref : undefined}
+              value={option.value}
+            >
+              {t(option.label)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
       </SettingRow>
       <SettingRow label={densityField.label}>
-        <Segmented
-          selectedRef={densityField.ref}
-          value={density}
-          options={DENSITY_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))}
-          onChange={setDensity}
-          ariaLabel={densityField.label}
-        />
+        <ToggleButtonGroup
+          aria-label={densityField.label}
+          disallowEmptySelection
+          value={[density]}
+          onValueChange={([next]) => next !== undefined && setDensity(next)}
+        >
+          {DENSITY_OPTIONS.map((option) => (
+            <ToggleButton
+              key={option.value}
+              ref={option.value === density ? densityField.ref : undefined}
+              value={option.value}
+            >
+              {t(option.label)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
       </SettingRow>
       <SettingRow label={cornersField.label}>
-        <Segmented
-          selectedRef={cornersField.ref}
-          value={radiusScale}
-          options={RADIUS_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))}
-          onChange={setRadiusScale}
-          ariaLabel={t("shape.radius.aria")}
-        />
+        <ToggleButtonGroup
+          aria-label={t("shape.radius.aria")}
+          disallowEmptySelection
+          value={[String(radiusScale)]}
+          onValueChange={([next]) => next !== undefined && setRadiusScale(Number(next))}
+        >
+          {RADIUS_OPTIONS.map((option) => (
+            <ToggleButton
+              key={option.value}
+              ref={option.value === radiusScale ? cornersField.ref : undefined}
+              value={String(option.value)}
+            >
+              {t(option.label)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
       </SettingRow>
       <SettingRow label={motionField.label}>
-        <Segmented
-          selectedRef={motionField.ref}
-          value={motionScale}
-          options={MOTION_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))}
-          onChange={setMotionScale}
-          ariaLabel={t("shape.motion.aria")}
-        />
+        <ToggleButtonGroup
+          aria-label={t("shape.motion.aria")}
+          disallowEmptySelection
+          value={[String(motionScale)]}
+          onValueChange={([next]) => next !== undefined && setMotionScale(Number(next))}
+        >
+          {MOTION_OPTIONS.map((option) => (
+            <ToggleButton
+              key={option.value}
+              ref={option.value === motionScale ? motionField.ref : undefined}
+              value={String(option.value)}
+            >
+              {t(option.label)}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
       </SettingRow>
     </>
   );

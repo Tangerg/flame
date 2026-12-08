@@ -22,10 +22,8 @@ import {
 } from "@flame/runtime-client/wire";
 import { Refresh } from "@flame/icons/react";
 import {
-  Badge,
   Button,
   EmptyState,
-  IconButton,
   ListRow,
   Metadata,
   PanelSection,
@@ -35,6 +33,9 @@ import {
   RecordMeta,
   Switch,
   Toolbar,
+  Chip,
+  Tooltip,
+  Icon,
 } from "@flame/ui";
 import { en } from "./locales/en";
 import { zh } from "./locales/zh";
@@ -163,15 +164,22 @@ export function Hooks({ context, locale }: PluginComponentProps) {
       <Toolbar
         label={t("title")}
         actions={
-          <IconButton
-            icon={Refresh}
-            aria-label={t("refresh")}
-            pending={read.loading}
-            onClick={() => {
-              setObservationError(undefined);
-              void refresh();
-            }}
-          />
+          <Tooltip>
+            <Button
+              aria-label={t("refresh")}
+              onClick={() => {
+                setObservationError(undefined);
+                void refresh();
+              }}
+              variant="ghost"
+              isIconOnly
+              isPending={read.loading}
+              size="md"
+            >
+              <Icon glyph={Refresh} size="md" />
+            </Button>
+            <Tooltip.Content>{t("refresh")}</Tooltip.Content>
+          </Tooltip>
         }
       >
         {null}
@@ -181,13 +189,18 @@ export function Hooks({ context, locale }: PluginComponentProps) {
         <div role="alert">
           <RecordBody>{read.error}</RecordBody>
           {snapshot && <Metadata>{t("read.retained")}</Metadata>}
-          <Button onClick={() => void refresh()}>{t("retry")}</Button>
+          <Button onClick={() => void refresh()} variant="ghost">
+            {t("retry")}
+          </Button>
         </div>
       )}
       {observationError && (
         <div role="alert">
           <RecordBody>{observationError}</RecordBody>
-          <Button onClick={() => setObservationError(undefined)}>
+          <Button
+            onClick={() => setObservationError(undefined)}
+            variant="ghost"
+          >
             {t("retry")}
           </Button>
         </div>
@@ -209,6 +222,7 @@ export function Hooks({ context, locale }: PluginComponentProps) {
                 ),
               )
             }
+            variant="ghost"
           >
             {t("command.reconcile")}
           </Button>
@@ -242,8 +256,13 @@ export function Hooks({ context, locale }: PluginComponentProps) {
                             checked={snapshot.repositoryTrusted}
                             disabled={Boolean(command) || read.loading}
                             onCheckedChange={trust}
-                            ariaLabel={t("trust.aria")}
-                          />
+                          >
+                            <Switch.Content aria-label={t("trust.aria")}>
+                              <Switch.Control>
+                                <Switch.Thumb />
+                              </Switch.Control>
+                            </Switch.Content>
+                          </Switch>
                         }
                       />
                     </ListRow>
@@ -290,7 +309,7 @@ function HookRow({ value, t }: { value: HookInfo; t: Translate }) {
               <RecordMeta>{t("kind.inject")}</RecordMeta>
             )}
             {value.failurePolicy === "required" && (
-              <Badge tone="warning">{t("failure.required")}</Badge>
+              <Chip color="warning">{t("failure.required")}</Chip>
             )}
           </>
         }

@@ -1,19 +1,18 @@
-import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
 import { useId } from "react";
 import { AgentRow } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
 import { StatusDot } from "@/ui/atoms/status-dot";
-import { IconButton, Tooltip, vocab } from "@flame/ui";
+import { Tooltip, vocab, Button } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { type WorkFolder } from "@/features/navigation/public/workIndex";
 import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 const pr = stylex.create({
-  count: { fontVariantNumeric: "tabular-nums", lineHeight: 1, color: color.fgFaint },
+  count: { fontVariantNumeric: "tabular-nums", lineHeight: 1, color: color.foregroundFaint },
   line: { display: "flex", minWidth: 0, alignItems: "center", gap: space.s1_5 },
   path: { whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
-  warn: { flexShrink: 0, color: color.warning },
-  pending: { flexShrink: 0, fontWeight: weight.medium, color: color.warning },
+  warn: { flexShrink: 0, color: color.warningSoftForeground },
+  pending: { flexShrink: 0, fontWeight: weight.medium, color: color.warningSoftForeground },
   trailing: { display: "inline-flex", alignItems: "center", gap: space.s1_5 },
 });
 
@@ -47,16 +46,13 @@ export function FolderRow({
       active={active}
       onClick={() => onToggle()}
       render={(buttonProps) => (
-        <Tooltip
-          label={
+        <Tooltip disabled={!showPath}>
+          <button {...buttonProps} />
+          <Tooltip.Content placement="right">
             <span dir="ltr" {...stylex.props(pr.path)}>
               {folder.id}
             </span>
-          }
-          side="right"
-          disabled={!showPath}
-        >
-          <button {...buttonProps} />
+          </Tooltip.Content>
         </Tooltip>
       )}
       aria-describedby={showPath ? pathId : undefined}
@@ -78,15 +74,23 @@ export function FolderRow({
         )
       }
       action={
-        !folder.cwdMissing && canCreateSession && (
-          <IconButton
-            icon={iconGlyph("plus")}
-            size="sm"
-            quiet
-            data-chrome-focus=""
-            aria-label={t("workIndex.row.newSession", { name: folder.name })}
-            onClick={() => onNewSession(folder)}
-          />
+        !folder.cwdMissing &&
+        canCreateSession && (
+          <Tooltip>
+            <Button
+              data-chrome-focus=""
+              aria-label={t("workIndex.row.newSession", { name: folder.name })}
+              onClick={() => onNewSession(folder)}
+              variant="ghost"
+              isIconOnly
+              size="sm"
+            >
+              <Icon name="plus" size="sm" />
+            </Button>
+            <Tooltip.Content>
+              {t("workIndex.row.newSession", { name: folder.name })}
+            </Tooltip.Content>
+          </Tooltip>
         )
       }
     >

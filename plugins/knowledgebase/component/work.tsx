@@ -16,7 +16,9 @@ import {
   PanelSection,
   Select,
   TextArea,
-  TextField,
+  Input,
+  ListBox,
+  Label,
 } from "@flame/ui";
 import type {
   MethodInputs,
@@ -295,11 +297,12 @@ export function WorkReview({
           </Button>
         ))}
         <Button
-          size="sm"
           onClick={() => {
             setError(undefined);
             setReload((value) => value + 1);
           }}
+          variant="ghost"
+          size="sm"
         >
           {t.refresh}
         </Button>
@@ -345,23 +348,24 @@ export function WorkReview({
           {visible.artifact && (
             <FormActions label={t.title}>
               <Button
-                size="sm"
                 onClick={(event) =>
                   openArtifact(visible, false, event.currentTarget)
                 }
+                variant="ghost"
+                size="sm"
               >
                 {t.pinned}
               </Button>
               <Button
-                size="sm"
                 onClick={(event) =>
                   openArtifact(visible, true, event.currentTarget)
                 }
+                variant="ghost"
+                size="sm"
               >
                 {t.latest}
               </Button>
               <Button
-                size="sm"
                 disabled={
                   busy ||
                   !!recover ||
@@ -373,6 +377,8 @@ export function WorkReview({
                   )
                 }
                 onClick={() => editAcceptance(visible)}
+                variant="ghost"
+                size="sm"
               >
                 {t.edit}
               </Button>
@@ -380,9 +386,10 @@ export function WorkReview({
           )}
           {visible.method && (
             <Button
-              size="sm"
               disabled={busy || !!recover}
               onClick={() => setDraft({ ...empty, method: visible.method! })}
+              variant="ghost"
+              size="sm"
             >
               {t.reuse}
             </Button>
@@ -422,7 +429,7 @@ export function WorkReview({
         <fieldset disabled={busy || !!recover}>
           <FormRow>
             <FormField label={t.key}>
-              <TextField
+              <Input
                 required
                 value={draft.id}
                 disabled={draft.expectedRevision > 0}
@@ -432,7 +439,7 @@ export function WorkReview({
               />
             </FormField>
             <FormField label={t.name}>
-              <TextField
+              <Input
                 required
                 value={draft.title}
                 onChange={(event) =>
@@ -442,7 +449,7 @@ export function WorkReview({
             </FormField>
           </FormRow>
           <FormField label={t.method}>
-            <TextField
+            <Input
               required
               value={draft.method.name}
               onChange={(event) =>
@@ -475,8 +482,14 @@ export function WorkReview({
                 key={claim.id}
                 checked
                 onCheckedChange={(checked) => selectClaim(claim, checked)}
-                label={claimLabel(claim)}
-              />
+              >
+                <Checkbox.Content>
+                  <Checkbox.Control>
+                    <Checkbox.Indicator />
+                  </Checkbox.Control>
+                  <Label>{claimLabel(claim)}</Label>
+                </Checkbox.Content>
+              </Checkbox>
             ))}
             {currentClaims.map(({ id, revision, statement }) => {
               const choice = { id, revision, statement };
@@ -487,28 +500,53 @@ export function WorkReview({
                     sameClaimVersion(selected, choice),
                   )}
                   onCheckedChange={(checked) => selectClaim(choice, checked)}
-                  label={claimLabel(choice)}
-                />
+                >
+                  <Checkbox.Content>
+                    <Checkbox.Control>
+                      <Checkbox.Indicator />
+                    </Checkbox.Control>
+                    <Label>{claimLabel(choice)}</Label>
+                  </Checkbox.Content>
+                </Checkbox>
               );
             })}
           </fieldset>
           {providers.length > 1 && (
             <FormField label={t.provider}>
               <Select
-                label={t.provider}
-                options={providers.map((id) => ({ value: id, label: id }))}
                 value={draft.artifact.installationId || providers[0]}
                 onValueChange={(installationId) =>
+                  installationId !== null &&
                   setDraft({
                     ...draft,
                     artifact: { ...draft.artifact, installationId },
                   })
                 }
-              />
+                items={providers.map((id) => ({ value: id, label: id }))}
+              >
+                <Select.Trigger aria-label={t.provider}>
+                  <Select.Value />
+                  <Select.Indicator />
+                </Select.Trigger>
+                <Select.Popover>
+                  <ListBox>
+                    {(option) => (
+                      <ListBox.Item
+                        id={option.value}
+                        textValue={option.label}
+                        disabled={option.disabled}
+                      >
+                        {option.label}
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                    )}
+                  </ListBox>
+                </Select.Popover>
+              </Select>
             </FormField>
           )}
           <FormField label={t.artifact}>
-            <TextField
+            <Input
               required
               pattern="[a-f0-9]{64}"
               value={draft.artifact.id}
@@ -521,7 +559,7 @@ export function WorkReview({
             />
           </FormField>
           <FormField label={t.revision}>
-            <TextField
+            <Input
               required
               pattern="[a-f0-9]{64}"
               value={draft.artifact.revision}
@@ -534,7 +572,7 @@ export function WorkReview({
             />
           </FormField>
           <FormField label={t.chart}>
-            <TextField
+            <Input
               value={draft.artifact.object}
               onChange={(event) =>
                 setDraft({
@@ -549,13 +587,19 @@ export function WorkReview({
           {recover ? (
             <Button
               type="button"
-              pending={busy}
               onClick={() => void commit(recover.retry())}
+              variant="ghost"
+              isPending={busy}
             >
               {t.retry}
             </Button>
           ) : (
-            <Button type="submit" pending={busy} disabled={!canSubmit}>
+            <Button
+              type="submit"
+              disabled={!canSubmit}
+              variant="ghost"
+              isPending={busy}
+            >
               {t.accept}
             </Button>
           )}
