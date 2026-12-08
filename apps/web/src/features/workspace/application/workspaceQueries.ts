@@ -112,6 +112,7 @@ export const useWorkspaceReadFile = createParameterizedDataQuery<
   WorkspaceReadFileQuery,
   WorkspaceFileRead
 >(WORKSPACE_READ_FILE_KEY, {
+  staleTime: 0,
   keepWhenContinuous: (previous, next) => previous.cwd === next.cwd && previous.path === next.path,
 });
 

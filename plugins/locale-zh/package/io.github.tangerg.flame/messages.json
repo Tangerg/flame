@@ -743,6 +743,7 @@
   "composer.removeImage": "移除 {{name}}",
   "file.readRefreshError.title": "文件刷新失败",
   "file.readRefreshError.sub": "当前显示上次加载的内容。",
+  "file.readPosition.updated": "文件已更新，阅读位置已重置。",
   "file.error.title": "无法打开文件",
   "file.error.sub": "它可能已移动，或位于工作区之外。",
   "file.error.requestedLine": "无法从第 {{line}} 行打开",

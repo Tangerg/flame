@@ -816,6 +816,7 @@
   "settings.theme.custom": "Eigenes",
   "file.readRefreshError.title": "Datei konnte nicht aktualisiert werden",
   "file.readRefreshError.sub": "Es wird der zuletzt geladene Inhalt angezeigt.",
+  "file.readPosition.updated": "Datei aktualisiert. Leseposition zurückgesetzt.",
   "file.error.title": "Datei konnte nicht geöffnet werden",
   "file.error.sub": "Sie wurde möglicherweise verschoben oder liegt außerhalb des Arbeitsbereichs.",
   "file.error.requestedLine": "Datei konnte ab Zeile {{line}} nicht geöffnet werden",

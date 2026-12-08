@@ -803,6 +803,7 @@
   "settings.theme.custom": "カスタム",
   "file.readRefreshError.title": "ファイルを更新できませんでした",
   "file.readRefreshError.sub": "前回読み込んだ内容を表示しています。",
+  "file.readPosition.updated": "ファイルが更新されたため、表示位置をリセットしました。",
   "file.error.title": "ファイルを開けませんでした",
   "file.error.sub": "移動されたか、ワークスペース外にある可能性があります。",
   "file.error.requestedLine": "{{line}} 行目から開けませんでした",

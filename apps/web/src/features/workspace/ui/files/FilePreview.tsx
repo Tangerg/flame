@@ -335,6 +335,7 @@ export function FilePreview({
     targetLine,
     data,
     cached,
+    positionReset,
     loading,
     shown,
     unsupported,
@@ -406,7 +407,10 @@ export function FilePreview({
     readable && cached && (!refreshFailed || pageError !== undefined)
       ? t("file.readRefreshError.sub")
       : undefined;
-  const statusLabel = navigationStatus ?? cachedStatus;
+  const statusLabel =
+    navigationStatus ??
+    cachedStatus ??
+    (positionReset ? t("file.readPosition.updated") : undefined);
   const unsupportedTitle = unsupported
     ? t(fileKind(path) === "image" ? "file.unsupported.image" : "file.unsupported.binary")
     : undefined;

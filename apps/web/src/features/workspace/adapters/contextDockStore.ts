@@ -221,7 +221,11 @@ export function createContextDockStore() {
       lastViewId: scope.lastViewId,
       fileFocus: WorkspaceFileFocus.restore(scope.fileFocus.path, BigInt(scope.fileFocus.revision)),
       fileViewer: fileViewer
-        ? { intent: { path: fileViewer.path, line: fileViewer.line }, mode: fileViewer.mode }
+        ? {
+            intent: { path: fileViewer.path, line: fileViewer.line },
+            mode: fileViewer.mode,
+            scroll: { current: null },
+          }
         : null,
       memory: scope.memory,
     };

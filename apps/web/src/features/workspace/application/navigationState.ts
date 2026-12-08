@@ -1,3 +1,5 @@
+import { type FileVersion } from "@flame/runtime-client/wire";
+
 export interface DockTabPosition {
   position: number;
   total: number;
@@ -31,10 +33,20 @@ export interface WorkspaceFileLineWindow {
   readonly fromEnd?: boolean;
 }
 
+interface WorkspaceFileScrollPosition {
+  readonly version: FileVersion;
+  readonly startLine: number;
+  readonly endLine: number;
+  readonly mode: WorkspaceFileMode;
+  readonly top: number;
+}
+
 export interface WorkspaceFileViewer {
   readonly intent: WorkspaceFileIntent;
   readonly mode?: WorkspaceFileMode;
   readonly page?: WorkspaceFileLineWindow;
+  // The active reader records scroll without publishing or persisting each event.
+  readonly scroll: { current: WorkspaceFileScrollPosition | null };
 }
 
 // Inspection history uses this instance until the tab closes.

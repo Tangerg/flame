@@ -549,6 +549,9 @@ Source uses the file preview's reading plane. The pinned gutter uses the same
 plane and muted ink so line numbers stay readable during horizontal scrolling.
 Paging through source starts at the edge nearest the previous view. An earlier
 page opens at its end, and a later page opens at its start.
+Returning to a session restores the scroll position for the same file version,
+line range and reading mode. When the file has changed, the reader opens the
+updated content at its entry point and names the change in the header.
 
 File references, tool material actions and the worktree summary carry their
 explicit source into the existing Workspace navigation owner. The transient

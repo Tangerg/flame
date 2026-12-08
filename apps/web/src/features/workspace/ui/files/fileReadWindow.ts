@@ -18,7 +18,6 @@ import {
 import {
   useCachedWorkspaceReadFile,
   useWorkspaceReadFile,
-  type WorkspaceFileContent,
   type WorkspaceReadFileQuery,
 } from "@/features/workspace/application/workspaceQueries";
 import {
@@ -58,13 +57,12 @@ function coversWholeFile(file: { truncated?: boolean }, moreBefore: boolean, mor
   return !file.truncated && !moreBefore && !moreAfter;
 }
 
-type FileReadChange =
-  Pick<WorkspaceFileViewer, "intent"> | { readonly page: WorkspaceFileLineWindow };
-type FileScrollPosition = { mode: WorkspaceFileMode; top: number };
-type FileArrival = WorkspaceFileIntent | WorkspaceFileLineWindow;
+type FileScroll = WorkspaceFileViewer["scroll"];
+type FileReadChange = Pick<WorkspaceFileViewer, "scroll"> &
+  (Pick<WorkspaceFileViewer, "intent"> | { readonly page: WorkspaceFileLineWindow });
 
 function applyReadChange(viewer: WorkspaceFileViewer, change: FileReadChange): WorkspaceFileViewer {
-  return "intent" in change ? change : { ...viewer, page: change.page };
+  return "intent" in change ? change : { ...viewer, ...change };
 }
 
 // Local navigation keeps the exact read it replaces on screen until the new read is accepted.
@@ -137,20 +135,27 @@ export function useFileReadWindow(
     setTransitionFor((current) => (current === transitionFor ? undefined : current));
   }, [acceptedRead, folderVisitId, intent, navigation, transition, transitionFor, visible]);
 
-  const arrival = displayedViewer.page ?? displayedViewer.intent;
+  const { scroll } = displayedViewer;
   const placeLine = displayedViewer.page === undefined && displayedViewer.intent.line > 0;
   const placeAtEnd = displayedViewer.page?.fromEnd === true;
   const scrollMode = showRendered ? "rendered" : "source";
-  const scrollData =
-    shown && !unsupported && (displayedViewer.page || placeLine || wholeFile) ? data : undefined;
-  const positions = useRef(
-    new WeakMap<WorkspaceFileContent, WeakMap<FileArrival, FileScrollPosition>>(),
-  );
-  const arrived = useRef<FileArrival>(null);
+  const scrollData = shown && !unsupported ? data : undefined;
+  const cached =
+    displayedRead !== undefined && (connection === null || displayedRead.connection !== connection);
+  const arrived = useRef<FileScroll>(null);
+  const [resetScroll, setResetScroll] = useState<FileScroll>();
   const savedPosition = useCallback(() => {
-    const position = scrollData && positions.current.get(scrollData)?.get(arrival);
-    return position?.mode === scrollMode ? position : undefined;
-  }, [arrival, scrollData, scrollMode]);
+    const position = scroll.current;
+    return position &&
+      scrollData &&
+      position.mode === scrollMode &&
+      position.version.path === scrollData.version.path &&
+      position.version.sha256 === scrollData.version.sha256 &&
+      position.startLine === scrollData.startLine &&
+      position.endLine === scrollData.endLine
+      ? position
+      : undefined;
+  }, [scroll, scrollData, scrollMode]);
   const shouldCenterTarget = useCallback(() => savedPosition() === undefined, [savedPosition]);
   useLayoutEffect(() => {
     const host = scrollPort.current;
@@ -159,8 +164,23 @@ export function useFileReadWindow(
       arrived.current = null;
       return;
     }
-    if (arrived.current === arrival) return;
+    if (arrived.current === scroll) return;
+    // The cached response can precede validation of the file on return.
+    if (scroll.current && read.isFetching && !retainedPrevious) return;
     const position = savedPosition();
+    const previousVersion = scroll.current?.version;
+    if (
+      previousVersion &&
+      scrollData &&
+      !cached &&
+      read.error == null &&
+      previousVersion.path === scrollData.version.path &&
+      previousVersion.sha256 !== scrollData.version.sha256
+    ) {
+      scroll.current = null;
+      setResetScroll(scroll);
+      host.scrollTop = 0;
+    }
     const initialTop = position?.top ?? (placeAtEnd ? "end" : 0);
     // FileView places fresh positive line targets.
     if (!placeLine || position) host.scrollTop = 0;
@@ -172,18 +192,23 @@ export function useFileReadWindow(
         if (scrollMode === "rendered" && sourceBody.current) return;
         if (host.scrollHeight <= host.clientHeight) return;
         observer.disconnect();
-        arrived.current = arrival;
+        arrived.current = scroll;
         if (host.scrollTop === 0)
           host.scrollTop = initialTop === "end" ? host.scrollHeight : initialTop;
       });
       observer.observe(body);
       return () => observer.disconnect();
     }
-    arrived.current = arrival;
+    arrived.current = scroll;
   }, [
-    arrival,
+    cached,
     placeLine,
     placeAtEnd,
+    read.error,
+    read.isFetching,
+    retainedPrevious,
+    scroll,
+    scrollData,
     scrollPort,
     shown,
     savedPosition,
@@ -194,13 +219,14 @@ export function useFileReadWindow(
   ]);
 
   const onScroll = ({ currentTarget, target }: UIEvent<HTMLDivElement>) => {
-    if (!visible || target !== currentTarget || !scrollData || arrived.current !== arrival) return;
-    let positionsForRead = positions.current.get(scrollData);
-    if (!positionsForRead) {
-      positionsForRead = new WeakMap();
-      positions.current.set(scrollData, positionsForRead);
-    }
-    positionsForRead.set(arrival, { mode: scrollMode, top: currentTarget.scrollTop });
+    if (!visible || target !== currentTarget || !scrollData || arrived.current !== scroll) return;
+    scroll.current = {
+      version: scrollData.version,
+      startLine: scrollData.startLine,
+      endLine: scrollData.endLine,
+      mode: scrollMode,
+      top: Math.max(0, currentTarget.scrollTop),
+    };
   };
 
   const loadPage = (control: HTMLElement, window: WorkspaceFileLineWindow) => {
@@ -208,10 +234,13 @@ export function useFileReadWindow(
     if (control.ownerDocument.activeElement === control) {
       scrollPort.current?.focus({ preventScroll: true });
     }
-    setTransitionFor({ intent, change: { page: window } });
+    setTransitionFor({ intent, change: { page: window, scroll: { current: null } } });
   };
   const goToLine = (line: number) => {
-    setTransitionFor({ intent, change: { intent: { ...intent, line } } });
+    setTransitionFor({
+      intent,
+      change: { intent: { ...intent, line }, scroll: { current: null } },
+    });
   };
 
   const pagePending = page !== undefined && retainedPending;
@@ -221,9 +250,8 @@ export function useFileReadWindow(
     page,
     targetLine: requestedIntent.line,
     data,
-    cached:
-      displayedRead !== undefined &&
-      (connection === null || displayedRead.connection !== connection),
+    cached,
+    positionReset: resetScroll === scroll,
     loading,
     shown,
     unsupported,

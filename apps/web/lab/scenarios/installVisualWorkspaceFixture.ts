@@ -925,7 +925,9 @@ export async function installVisualWorkspaceFixture(
     expandedToolIds: new Set(),
   });
   // The viewer owner also records the path and parent folders used when returning to the tree.
-  visual.workspace.dock.store.getState().setFileViewer(fileViewer && { intent: fileViewer });
+  visual.workspace.dock.store
+    .getState()
+    .setFileViewer(fileViewer && { intent: fileViewer, scroll: { current: null } });
   visual.navigation.go({
     session: VISUAL_SESSION_ID,
     dock: dockViewId,

@@ -829,6 +829,7 @@
   "settings.theme.custom": "Personalizado",
   "file.readRefreshError.title": "No se pudo actualizar el archivo",
   "file.readRefreshError.sub": "Se muestra el último contenido cargado.",
+  "file.readPosition.updated": "Archivo actualizado. Se restableció la posición de lectura.",
   "file.error.title": "No se pudo abrir el archivo",
   "file.error.sub": "Puede haberse movido o estar fuera del espacio de trabajo.",
   "file.error.requestedLine": "No se pudo abrir desde la línea {{line}}",

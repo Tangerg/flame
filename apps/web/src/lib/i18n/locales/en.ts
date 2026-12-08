@@ -772,6 +772,7 @@ export const en = {
 
   "file.readRefreshError.title": "Couldn’t refresh file",
   "file.readRefreshError.sub": "Showing the last loaded content.",
+  "file.readPosition.updated": "File updated. Reading position reset.",
   "file.error.title": "Couldn’t open file",
   "file.error.sub": "It may have moved or live outside the workspace.",
   "file.error.requestedLine": "Couldn’t open from line {{line}}",

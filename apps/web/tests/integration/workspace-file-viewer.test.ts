@@ -55,9 +55,12 @@ it("restores each Session's file viewer and ignores updates for a replaced inten
 
   dock.store.getState().activateSessionScope("second");
   const secondIntent = { ...address };
-  dock.store.getState().setFileViewer({ intent: secondIntent });
+  dock.store.getState().setFileViewer({ intent: secondIntent, scroll: { current: null } });
   const jumped = { ...secondIntent, line: 12 };
-  dock.store.getState().updateFileViewer(secondIntent, () => ({ intent: jumped }));
+  dock.store.getState().updateFileViewer(secondIntent, () => ({
+    intent: jumped,
+    scroll: { current: null },
+  }));
   dock.store.getState().updateFileViewer(jumped, (viewer) => ({ ...viewer, mode: "rendered" }));
   dock.store.getState().activateSessionScope("first");
   const firstAgain = dock.store.getState().fileViewer;
@@ -68,14 +71,18 @@ it("restores each Session's file viewer and ignores updates for a replaced inten
   const reloaded = createContextDockStore();
   reloaded.activate("runtime");
   reloaded.store.getState().activateSessionScope("second");
-  expect(reloaded.store.getState().fileViewer).toEqual({ intent: jumped, mode: "rendered" });
+  expect(reloaded.store.getState().fileViewer).toEqual({
+    intent: jumped,
+    mode: "rendered",
+    scroll: { current: null },
+  });
   reloaded.store.getState().activateSessionScope("first");
   const restored = reloaded.store.getState().fileViewer;
   if (!restored) throw new Error("the first Session did not restore its file");
-  expect(restored).toEqual({ intent: address, mode: "source" });
+  expect(restored).toEqual({ intent: address, mode: "source", scroll: { current: null } });
 
   const reopened = { ...address };
-  reloaded.store.getState().setFileViewer({ intent: reopened });
+  reloaded.store.getState().setFileViewer({ intent: reopened, scroll: { current: null } });
   reloaded.store
     .getState()
     .updateFileViewer(restored.intent, (viewer) => ({ ...viewer, mode: "source", page }));

@@ -557,7 +557,7 @@ export function createWorkspaceNavigation(
         origin?.closest(`[${fileBrowserCompanionAttribute}]`) != null;
       if (!readingBesideTree) inspectFrom("file", origin, { restoreOrigin });
       if (expectedSha256) void refreshWorkspaceFileRead(path);
-      state.setFileViewer({ intent }, folderId);
+      state.setFileViewer({ intent, scroll: { current: null } }, folderId);
       if (!readingBesideTree) {
         openView(
           "file",
