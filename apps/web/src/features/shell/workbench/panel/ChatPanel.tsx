@@ -197,7 +197,6 @@ function StartFolderSession({ folder }: { folder: WorkspaceFolderVisit }) {
 
 export function ChatPanel({ ref }: Props) {
   const pickerRef = useRef<HTMLButtonElement>(null);
-  const summaryTriggerRef = useRef<HTMLButtonElement>(null);
   const composerAccess = useComposer();
   const workspaceAccess = useWorkspace();
   const folderVisit = workspaceAccess.navigation.useFolderVisit();
@@ -256,6 +255,7 @@ export function ChatPanel({ ref }: Props) {
     settingsLayerRef,
     dockRef,
     catalogSearchRef,
+    dockFallbackFocus,
     conversationRef,
     mainViewRef,
     presentationRef,
@@ -418,7 +418,7 @@ export function ChatPanel({ ref }: Props) {
                           tabs={dockTabs}
                           groups={catalog}
                           openPanels={openPanels}
-                          summaryTriggerRef={summaryTriggerRef}
+                          fallbackFocus={dockFallbackFocus}
                           returnAction={materialReturn}
                         />
                       )}
@@ -445,7 +445,7 @@ export function ChatPanel({ ref }: Props) {
             </Group>
             {dockToggleShown && (
               <div className="agent-dock-control">
-                <TaskOverviewAction ref={summaryTriggerRef} />
+                <TaskOverviewAction />
                 <AgentDockToggle
                   open={dockVisible}
                   onToggle={(origin) =>

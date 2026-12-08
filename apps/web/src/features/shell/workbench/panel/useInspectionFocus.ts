@@ -6,6 +6,7 @@ import { focusComposer as focusComposerTarget } from "@/features/composer/public
 import { useOpenReferenceSource } from "@/features/workspace/public/useOpenReferenceSource";
 import { readTranscriptSource } from "@/ui/agent/transcript-source";
 import {
+  closeWorkspaceView,
   collapseWorkspaceDock,
   resolveInspectionReturn,
   returnFromWorkspaceInspection,
@@ -89,6 +90,7 @@ export function useInspectionFocus({
   const fullDock = mainViewId === null && fullPaneViewId !== null && fullPaneViewId === dockViewId;
   const materialViewId = workspaceFullPaneViewId ?? (workspaceDockVisible ? dockViewId : null);
   const presentedViewId = settingsOpen ? WORKSPACE_SETTINGS_VIEW : materialViewId;
+  const showingCatalog = presentedViewId === WORKSPACE_DOCK_CATALOG;
 
   const subagentRunId = useWorkspaceSubagentRunId();
   const delivered = useRef<WorkspaceInspection | null>(null);
@@ -101,10 +103,17 @@ export function useInspectionFocus({
   const conversationRef = useRef<HTMLDivElement>(null);
   const mainViewRef = useRef<HTMLDivElement>(null);
   const presentationRef = fullPaneViewId ? mainViewRef : dockVisible ? dockRef : conversationRef;
+  const dockFallbackFocus = () => {
+    const search = catalogSearchRef.current;
+    return search?.checkVisibility({ visibilityProperty: true }) && !isConcealed(search)
+      ? search
+      : dockRef.current;
+  };
   const previousPresentation = useRef({
     sessionId,
     fullPaneViewId: null as string | null,
     dockVisible,
+    showingCatalog,
   });
   const composerRequest = useRef<ComposerRequest | null>(null);
   const [composerRender, setComposerRender] = useState<symbol | null>(null);
@@ -248,17 +257,19 @@ export function useInspectionFocus({
 
   useLayoutEffect(() => {
     const previous = previousPresentation.current;
-    previousPresentation.current = { sessionId, fullPaneViewId, dockVisible };
+    previousPresentation.current = { sessionId, fullPaneViewId, dockVisible, showingCatalog };
     const settingsReturning = settingsReturningRef.current;
     settingsReturningRef.current = null;
+    const enteringCatalog = showingCatalog && !previous.showingCatalog;
     if (
-      (previous.sessionId === sessionId &&
+      (!enteringCatalog &&
+        previous.sessionId === sessionId &&
         previous.fullPaneViewId === fullPaneViewId &&
         (dockVisible || !previous.dockVisible)) ||
       returningRef.current
     )
       return;
-    const target = presentationRef.current;
+    const target = (showingCatalog ? catalogSearchRef.current : null) ?? presentationRef.current;
     if (!target) return;
     const doc = target.ownerDocument;
     const active = doc.activeElement;
@@ -296,11 +307,12 @@ export function useInspectionFocus({
     if (
       active === doc.body ||
       (previous.fullPaneViewId === null && active === dockRef.current) ||
+      (enteringCatalog && active && dockRef.current?.contains(active) && isConcealed(active)) ||
       hiddenOrigin
     ) {
       target.focus({ preventScroll: true });
     }
-  }, [sessionId, fullPaneViewId, dockVisible, presentationRef]);
+  }, [sessionId, fullPaneViewId, dockVisible, showingCatalog, presentationRef]);
 
   // Settings keeps the underlying controls mounted so its captured focus can return.
   const inspectionReturn =
@@ -353,7 +365,13 @@ export function useInspectionFocus({
   const leaveMaterial =
     returnToTaskSource ??
     inspectionReturn?.onReturn ??
-    (fullDock ? () => collapseWorkspaceDock(workspaceAccess) : undefined);
+    (showingCatalog || fullDock
+      ? () => {
+          if (mainViewId === WORKSPACE_DOCK_CATALOG)
+            closeWorkspaceView(workspaceAccess, WORKSPACE_DOCK_CATALOG);
+          else collapseWorkspaceDock(workspaceAccess);
+        }
+      : undefined);
   const onMaterialKeyDown =
     !settingsOpen && leaveMaterial
       ? (event: KeyboardEvent<HTMLElement>) => {
@@ -375,6 +393,7 @@ export function useInspectionFocus({
     settingsLayerRef,
     dockRef,
     catalogSearchRef,
+    dockFallbackFocus,
     conversationRef,
     mainViewRef,
     presentationRef,

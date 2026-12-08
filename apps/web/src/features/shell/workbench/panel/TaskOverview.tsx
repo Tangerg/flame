@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, useState, type Ref } from "react";
+import { useMemo, useState } from "react";
 import {
   Button,
   Disclosure,
@@ -91,7 +91,7 @@ const styles = stylex.create({
   text: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
 
-export function TaskOverviewAction({ ref }: { ref: Ref<HTMLButtonElement> }) {
+export function TaskOverviewAction() {
   const t = useT();
   const workspace = useWorkspace();
   const dock = useWorkspaceDock();
@@ -108,7 +108,6 @@ export function TaskOverviewAction({ ref }: { ref: Ref<HTMLButtonElement> }) {
   return (
     <Tooltip>
       <Button
-        ref={ref}
         aria-label={label}
         aria-expanded={open}
         onClick={(event) => {

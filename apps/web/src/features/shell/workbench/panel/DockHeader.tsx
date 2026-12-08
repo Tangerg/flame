@@ -164,21 +164,20 @@ export function DockHeader({
   tabs,
   groups,
   openPanels,
-  summaryTriggerRef,
+  fallbackFocus,
   returnAction,
 }: {
   activeViewId: string;
   tabs: AgentDockTab[];
   groups: ContextDockDestinationGroup[];
   openPanels: ReadonlyMap<string, string>;
-  summaryTriggerRef: RefObject<HTMLButtonElement | null>;
+  fallbackFocus: () => HTMLElement | null;
   returnAction?: { label: string; onReturn: () => void };
 }) {
   const workspaceAccess = useWorkspace();
 
   const t = useT();
   const pickerRef = useRef<HTMLButtonElement>(null);
-  const expandRef = useRef<HTMLButtonElement>(null);
   const showingCatalog = activeViewId === WORKSPACE_DOCK_CATALOG;
   const showingSummary = activeViewId === TASK_OVERVIEW_ID;
   return (
@@ -194,7 +193,7 @@ export function DockHeader({
       <AgentDockTabs
         tabs={showingCatalog ? [] : tabs}
         ariaLabel={t("dock.tabs.label")}
-        fallbackFocus={showingSummary ? summaryTriggerRef : expandRef}
+        fallbackFocus={fallbackFocus}
         reorder={{
           onMove: (id, toIndex) => {
             const result = workspaceAccess.navigation.reorderDockView(id, toIndex);
@@ -222,7 +221,6 @@ export function DockHeader({
           )}
           <Tooltip>
             <Button
-              ref={expandRef}
               aria-label={t("dock.action.expand")}
               onClick={() => showWorkspaceDock(workspaceAccess, "main")}
               variant="ghost"

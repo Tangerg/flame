@@ -580,8 +580,9 @@ This includes a Composer suggestion list while focus stays in the input.
 
 The empty Dock presents a named panel directory with a persistent search field
 above its scrolling results. Opening it with the Dock button or shortcut focuses
-that search field. Escape clears the query, then returns to the opener when the
-field is empty. Panel tabs and a search button appear while reading a panel.
+that search field. Closing the last focused tab also moves focus to search.
+Escape clears the query, then returns to the opener or the conversation when
+the field is empty. Panel tabs and a search button appear while reading a panel.
 Both ways to browse put a switch-to group above overview and outputs, files
 and changes, task activity, and environment and diagnostics. The switch-to group
 includes file previews and retained tabs whose plugin is unavailable. The header

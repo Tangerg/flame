@@ -10,7 +10,6 @@ import {
   type ComponentProps,
   type ReactNode,
   type Ref,
-  type RefObject,
 } from "react";
 import { clsx } from "clsx";
 import { color, font, motion, space, surface, type, weight } from "@flame/ui/tokens.stylex";
@@ -112,7 +111,7 @@ export interface AgentDockTab {
 interface AgentDockTabsProps {
   tabs: AgentDockTab[];
   ariaLabel: string;
-  fallbackFocus?: RefObject<HTMLElement | null>;
+  fallbackFocus?: () => HTMLElement | null;
   reorder?: {
     onMove: (id: string, toIndex: number) => string | null;
     handleLabel: (title: string) => string;
@@ -397,7 +396,7 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
       [...(rootRef.current?.querySelectorAll<HTMLElement>("[role=tab]") ?? [])].find(
         (element) => element.dataset.dockTabId === nextId,
       ) ??
-      fallbackFocus?.current ??
+      fallbackFocus?.() ??
       rootRef.current;
     handoffFocus(source, target);
     tab.onClose();
@@ -419,7 +418,7 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
           handoffFocus(
             owner,
             root.querySelector<HTMLElement>('[data-dock-tab-row][data-active] [role="tab"]') ??
-              fallbackFocus?.current ??
+              fallbackFocus?.() ??
               root,
           );
       });
