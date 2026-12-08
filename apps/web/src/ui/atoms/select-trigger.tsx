@@ -8,7 +8,7 @@ import { Icon } from "@/ui/icons/index";
 
 // A picker opens its own catalog popover, so the trigger wears HeroUI's select trigger without
 // a Select around it.
-const slots = selectVariants();
+const slots = selectVariants({ variant: "secondary" });
 
 const styles = stylex.create({
   trigger: {

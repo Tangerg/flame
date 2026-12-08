@@ -135,12 +135,8 @@ const styles = stylex.create({
       ":hover": "transparent",
       ":is([data-highlighted]:hover, [data-slot='settings-rail']:focus-within [data-highlighted]):not([data-active])":
         surface.hover,
-      ":is([data-active])": surface.overlay,
-      ":is([data-active]):hover": surface.overlay,
-    },
-    boxShadow: {
-      default: null,
-      ":is([data-active])": "var(--shadow-control)",
+      ":is([data-active])": surface.navCurrent,
+      ":is([data-active]):hover": surface.navCurrentHover,
     },
     paddingInline: space.s2,
     textAlign: "start",

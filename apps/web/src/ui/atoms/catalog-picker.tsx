@@ -11,7 +11,7 @@ import {
 } from "react";
 import { Button, MENU_SURFACE, SearchField, type OverlayPlacement } from "@flame/ui";
 import { clsx } from "clsx";
-import { color, edge, layout, radius, space, surface, type, weight } from "@flame/ui/tokens.stylex";
+import { color, layout, radius, space, surface, type, weight } from "@flame/ui/tokens.stylex";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { Icon } from "@/ui/icons/index";
 import { Popover } from "@flame/ui";
@@ -22,12 +22,12 @@ import { searchWithWordSegmentation } from "@/lib/i18n/searchWords";
 const styles = stylex.create({
   content: { display: "flex", flex: 1, minHeight: 0, flexDirection: "column", gap: space.s1 },
   hideWhenEmpty: { display: { default: null, ":empty": "none" } },
-  // The glyph shares the option rows' text inset, so search and rows read as one column.
-  searchBox: {
-    flexShrink: 0,
-    paddingInline: `calc(${space.s2} - ${edge.control})`,
+  searchBox: { flexShrink: 0 },
+  searchGroup: {
+    height: "max(var(--control-height-md), var(--control-target-min))",
     borderRadius: radius.menu,
   },
+  searchIcon: { marginInlineStart: space.s2 },
 
   row: { cursor: "default", userSelect: "none" },
   rowText: { minWidth: 0 },
@@ -210,12 +210,13 @@ function CatalogSearch({
       onKeyDown={(event) => guardComboboxEnter(event, listRef.current)}
       render={({ defaultValue: _defaultValue, ...input }) => (
         <SearchField
+          variant="secondary"
           value={"value" in input && typeof input.value === "string" ? input.value : ""}
           onClear={onClear}
           {...stylex.props(styles.searchBox)}
         >
-          <SearchField.Group>
-            <SearchField.SearchIcon />
+          <SearchField.Group {...stylex.props(styles.searchGroup)}>
+            <SearchField.SearchIcon {...stylex.props(styles.searchIcon)} />
             <SearchField.Input {...input} aria-label={placeholder} placeholder={placeholder} />
             <SearchField.ClearButton aria-label={clearLabel} />
           </SearchField.Group>

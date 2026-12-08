@@ -21,6 +21,7 @@ const chipStyles = stylex.create({
     display: "grid",
     gridTemplateColumns: chipColumns,
     gap: { default: space.s1_5, [compactComposer]: space.s1 },
+    paddingBlock: space.s0_5,
     paddingInline: {
       default: chipPadding,
       [compactComposer]: space.s1,

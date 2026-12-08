@@ -3,7 +3,7 @@ import { useTheme } from "@/features/theme/public/theme";
 import * as stylex from "@stylexjs/stylex";
 import { SelectTrigger } from "@/ui/index";
 import { Switch, ListBox, Dropdown } from "@flame/ui";
-import { Select, type ListBoxItemData, vocab } from "@flame/ui";
+import { Select, vocab } from "@flame/ui";
 import {
   UI_FONT_SIZE_DEFAULT_PX,
   UI_FONT_SIZE_MAX_PX,
@@ -34,9 +34,9 @@ const fsx = stylex.create({
     gridTemplateColumns: "auto minmax(0, 1fr)",
     alignItems: "center",
     gap: space.s1,
-    flex: "1 1 12rem",
     minInlineSize: 0,
   },
+  sizeTrigger: { minWidth: "7rem" },
   sizeLabel: { color: color.muted },
   defaultOption: {
     display: "flex",
@@ -127,6 +127,12 @@ const SIZE_VALUES = Array.from(
 
 const SIZE_RESET = "default";
 
+interface FontSizeOption {
+  value: string;
+  label: string;
+  detail?: string;
+}
+
 function FontSizePicker({
   value,
   options,
@@ -135,7 +141,7 @@ function FontSizePicker({
   ref,
 }: {
   value: number | null;
-  options: readonly ListBoxItemData[];
+  options: readonly FontSizeOption[];
   onChange(value: number | null): void;
   label: string;
   ref: Ref<HTMLButtonElement>;
@@ -147,24 +153,30 @@ function FontSizePicker({
         {t("settings.font.sizeShort")}
       </span>
       <Select
+        variant="secondary"
         value={value === null ? SIZE_RESET : String(value)}
         onValueChange={(next) =>
           next !== null && onChange(next === SIZE_RESET ? null : Number(next))
         }
         items={options}
       >
-        <Select.Trigger aria-label={label} ref={ref}>
+        <Select.Trigger aria-label={label} ref={ref} {...stylex.props(fsx.sizeTrigger)}>
           <Select.Value />
           <Select.Indicator />
         </Select.Trigger>
         <Select.Popover>
           <ListBox>
-            {(option) => (
-              <ListBox.Item id={option.value} textValue={option.label} disabled={option.disabled}>
-                {option.label}
+            {options.map((option) => (
+              <ListBox.Item key={option.value} id={option.value} textValue={option.label}>
+                <span {...stylex.props(fsx.defaultOption)}>
+                  <span>{option.label}</span>
+                  {option.detail && (
+                    <span {...stylex.props(fsx.defaultStatus, typeStep.uiXs)}>{option.detail}</span>
+                  )}
+                </span>
                 <ListBox.ItemIndicator />
               </ListBox.Item>
-            )}
+            ))}
           </ListBox>
         </Select.Popover>
       </Select>
@@ -190,8 +202,8 @@ export function FontSection() {
   const codeSizeOptions = [
     {
       value: SIZE_RESET,
-      label: t("settings.font.sizeValue", { size: uiTypeLadder(fontSize).code }),
-      detail: t("settings.font.followsInterface"),
+      label: t("settings.font.followsInterface"),
+      detail: t("settings.font.sizeValue", { size: uiTypeLadder(fontSize).code }),
     },
     ...CODE_SIZE_VALUES.map((size) => ({
       value: String(size),
@@ -201,8 +213,8 @@ export function FontSection() {
   const sizeOptions = [
     {
       value: SIZE_RESET,
-      label: t("settings.font.sizeValue", { size: UI_FONT_SIZE_DEFAULT_PX }),
-      detail: t("settings.font.default"),
+      label: t("settings.font.default"),
+      detail: t("settings.font.sizeValue", { size: UI_FONT_SIZE_DEFAULT_PX }),
     },
     ...SIZE_VALUES.map((size) => ({
       value: String(size),

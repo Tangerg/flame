@@ -178,6 +178,7 @@ const styles = stylex.create({
   },
   labelClosable: { paddingInlineStart: "var(--dock-tab-inset)", paddingInlineEnd: space.s1 },
   tabAction: {
+    "--control-height-sm": "var(--control-height-xs)",
     borderRadius: "max(0px, calc(var(--dock-tab-radius) - var(--dock-tab-action-inset)))",
     "corner-shape": "inherit",
   },

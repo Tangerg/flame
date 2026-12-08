@@ -154,7 +154,8 @@ const styles = stylex.create({
       position: "relative",
       isolation: "isolate",
       display: "inline-flex",
-      minHeight: "2.25rem",
+      minHeight:
+        "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
       borderRadius: "var(--field-radius)",
       borderStyle: "solid",
       borderWidth: "var(--field-border-width, var(--border-width))",
@@ -175,7 +176,8 @@ const styles = stylex.create({
         ":focus-visible": "var(--select-focus-fill)",
       },
       paddingInlineStart: "0.75rem",
-      paddingBlock: "0.5rem",
+      paddingBlock:
+        "min(0.5rem, max(0px, calc((var(--control-height-md, 2.25rem) - 1lh) / 2)))",
       paddingInlineEnd: {
         default: "0.75rem",
         ':has([data-slot="select-indicator"])': "1.75rem",

@@ -23,9 +23,9 @@ function schemeTokens(themes: readonly ColorThemeSpec[], scheme: Scheme) {
 function previewTokens(spec: ColorThemeSpec, themes: readonly ColorThemeSpec[]) {
   const tokens = { ...schemeTokens(themes, spec.scheme), ...spec.tokens };
   return {
-    bg: tokens["color-bg"],
-    surface: tokens["color-surface"],
-    accent: tokens["color-accent"] ?? solidFill(DEFAULT_ACCENT),
+    bg: tokens.background,
+    surface: tokens.surface,
+    accent: tokens.accent ?? solidFill(DEFAULT_ACCENT),
   };
 }
 
@@ -84,11 +84,11 @@ function SystemSwatch({ themes }: { themes: readonly ColorThemeSpec[] }) {
     <span {...stylex.props(th.swatch)}>
       <span
         {...stylex.props(th.half, th.halfStart)}
-        style={{ background: schemeTokens(themes, "dark")?.["color-bg"] }}
+        style={{ background: schemeTokens(themes, "dark")?.background }}
       />
       <span
         {...stylex.props(th.half, th.halfEnd)}
-        style={{ background: schemeTokens(themes, "light")?.["color-bg"] }}
+        style={{ background: schemeTokens(themes, "light")?.background }}
       />
     </span>
   );
