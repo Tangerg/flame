@@ -6,7 +6,7 @@ export default definePlugin({
   setup(ctx) {
     contributeLayout(ctx.contributions, "composer.toolbar.start", {
       id: "context-usage",
-      order: 4,
+      order: 10,
       component: ContextUsageGauge,
     });
   },

@@ -2,6 +2,9 @@ import * as stylex from "@stylexjs/stylex";
 import { motion, radius, space } from "@flame/ui/tokens.stylex";
 import { type ComponentPropsWithoutRef, type ReactNode, type Ref } from "react";
 import { clsx } from "clsx";
+
+const compactComposer = "@container composer (width < 480px)";
+
 const styles = stylex.create({
   surface: {
     position: "relative",
@@ -27,22 +30,22 @@ const styles = stylex.create({
     },
     flexShrink: 0,
     rowGap: space.s1_5,
-    columnGap: { default: space.s1_5, "@container composer (width < 480px)": space.s1 },
+    columnGap: { default: space.s1_5, [compactComposer]: space.s1 },
     paddingInline: "var(--composer-footer)",
     paddingBlockEnd: "var(--composer-footer)",
   },
   controls: {
     display: "flex",
     minWidth: 0,
-    flexWrap: "wrap",
-    alignItems: { default: "center", "@container composer (width < 480px)": "flex-end" },
+    flexWrap: { default: "nowrap", [compactComposer]: "wrap" },
+    alignItems: { default: "center", [compactComposer]: "flex-end" },
     rowGap: space.s1_5,
-    columnGap: { default: space.s1_5, "@container composer (width < 480px)": space.s1 },
+    columnGap: { default: space.s1_5, [compactComposer]: space.s1 },
   },
   actions: {
     display: "flex",
     maxWidth: "100%",
-    alignItems: "end",
+    alignItems: "center",
     alignSelf: "end",
     justifySelf: "end",
     justifyContent: "end",

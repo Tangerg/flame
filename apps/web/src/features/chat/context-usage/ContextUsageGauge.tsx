@@ -11,6 +11,7 @@ import { useModelCatalog } from "@/features/providers/public/queries";
 import { contextUsageReadout } from "@/features/chat/context-usage/contextUsageReadout";
 import { chatStyles as ct } from "@/ui/agent/chatStyles";
 const cu = stylex.create({
+  trigger: { flexShrink: 0, marginInlineStart: "auto" },
   panel: { width: "calc(var(--spacing) * 38)" },
 });
 
@@ -38,7 +39,7 @@ export function ContextUsageGauge() {
   const label = t("context.usage.aria", { percent: readout.percent });
   return (
     <Tooltip>
-      <Button aria-label={label} variant="ghost" isIconOnly size="sm">
+      <Button aria-label={label} variant="ghost" isIconOnly size="sm" {...stylex.props(cu.trigger)}>
         <Gauge value={readout.ratio} label={label} />
       </Button>
       <Tooltip.Content offset={4} {...stylex.props(cu.panel)}>

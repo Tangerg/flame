@@ -805,10 +805,14 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   images, the Composer explains how to proceed at the point of sending and
   holds the draft through keyboard and button submission. Steering uses the
   running model's capabilities. Each image's view and remove actions name
-  that image. In a narrow composer, configuration controls wrap in reading
-  order, giving the model name its preferred width first.
-  Reasoning uses an icon target. Long model names and the Runtime approval label
-  can use multiple lines. The send action stays beside the last configuration row.
+  that image. In the desktop layout, configuration controls share one row.
+  Reasoning can become an icon target to leave room for the model and approval labels.
+  Long labels can shorten in place and keep their full names on the controls.
+  The context gauge sits at the trailing edge of the configuration group,
+  beside the send or stop action. In a compact composer, configuration controls
+  wrap in reading order, giving the model name its preferred width first.
+  Long model names and the Runtime approval label can use multiple lines.
+  The send action stays beside the last configuration row.
   Text editing strengthens the composer's neutral edge. Toolbar actions show
   focus on the active control, and file drops have an accent cue. Place the
   tooltips of the leading and trailing actions beside the toolbar to keep

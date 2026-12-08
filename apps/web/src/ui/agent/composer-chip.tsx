@@ -13,6 +13,8 @@ interface Props extends Omit<ButtonProps, "children" | "size" | "aria-label" | "
 }
 
 const compactComposer = "@container composer (width < 480px)";
+const mediumComposer = "@container composer (480px <= width < 560px)";
+const narrowComposer = "@container composer (width < 560px)";
 const chipColumns = "auto minmax(0, auto) auto";
 const chipPadding = space.s2_5;
 
@@ -20,20 +22,21 @@ const chipStyles = stylex.create({
   grid: {
     display: "grid",
     gridTemplateColumns: chipColumns,
-    gap: { default: space.s1_5, [compactComposer]: space.s1 },
+    gap: { default: space.s1_5, [narrowComposer]: space.s1 },
     paddingBlock: space.s0_5,
     paddingInline: {
       default: chipPadding,
+      [mediumComposer]: space.s1_5,
       [compactComposer]: space.s1,
     },
   },
   iconOnly: {
-    gridTemplateColumns: { default: chipColumns, [compactComposer]: "auto" },
-    justifyItems: { default: null, [compactComposer]: "center" },
-    paddingInline: { default: chipPadding, [compactComposer]: 0 },
+    gridTemplateColumns: { default: chipColumns, [narrowComposer]: "auto" },
+    justifyItems: { default: null, [narrowComposer]: "center" },
+    paddingInline: { default: chipPadding, [narrowComposer]: 0 },
     width: {
       default: null,
-      [compactComposer]: "max(var(--control-height-md), var(--control-target-min))",
+      [narrowComposer]: "max(var(--control-height-md), var(--control-target-min))",
     },
   },
   leading: { display: "flex", alignItems: "center" },
@@ -48,7 +51,7 @@ const chipStyles = stylex.create({
     overflowWrap: "anywhere",
     textAlign: "start",
   },
-  wide: { display: { default: null, [compactComposer]: "none" } },
+  wide: { display: { default: null, [narrowComposer]: "none" } },
 });
 
 export function AgentComposerChip({
