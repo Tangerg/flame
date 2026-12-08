@@ -19,6 +19,7 @@ import {
 import { Icon } from "@/ui/index";
 import { Button, vocab, Dropdown } from "@flame/ui";
 import { space, type } from "@flame/ui/tokens.stylex";
+import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { ComposerEnvironment } from "./SessionEnvironment";
 interface FolderMenuContentProps {
   folders: readonly WorkspaceFolderSummary[] | undefined;
@@ -48,12 +49,8 @@ const pl = stylex.create({
   unavailable: { flexShrink: 0, maxWidth: "75%" },
   trigger: {
     alignSelf: "flex-start",
-    maxWidth: "100%",
-  },
-  project: {
     maxWidth: "min(100%, 20rem)",
   },
-  path: { minWidth: 0, textAlign: "start", overflowWrap: "anywhere" },
 });
 
 function FolderMenuContent({
@@ -141,6 +138,9 @@ export function ComposerContextPicker() {
 function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
   const t = useT();
   const activeCwd = session?.workspace.path;
+  const folderName = activeCwd
+    ? (workspaceLabels([activeCwd]).get(activeCwd) ?? activeCwd)
+    : undefined;
   const folders = useWorkspaceFolders();
   const actions = useWorkIndexActions();
   const directory = useWorkingDirectory();
@@ -179,8 +179,9 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
     <Button
       type="button"
       disabled={!canChange}
-      aria-label={activeCwd ? t("composer.folder.change", { folder: activeCwd }) : undefined}
+      aria-label={folderName ? t("composer.folder.change", { folder: folderName }) : undefined}
       aria-haspopup={opensDirectory ? "dialog" : undefined}
+      title={activeCwd}
       onClick={opensDirectory ? chooseFolder : undefined}
       className={stylex.props(pl.trigger, vocab.min).className}
       variant="tertiary"
@@ -188,9 +189,9 @@ function ComposerFolderPicker({ session }: { session?: AgentSessionSummary }) {
       isPending={busy}
     >
       <Icon name="folder" size="sm" className={stylex.props(vocab.hold).className} />
-      {activeCwd ? (
-        <bdi dir="ltr" {...stylex.props(pl.path)}>
-          {activeCwd}
+      {folderName ? (
+        <bdi dir="auto" {...stylex.props(vocab.truncate)}>
+          {folderName}
         </bdi>
       ) : (
         <span>{t("composer.folder.choose")}</span>
@@ -242,7 +243,7 @@ function ComposerProjectPicker({ session }: { session: AgentSessionSummary }) {
         aria-haspopup="dialog"
         disabled={!canChange}
         title={t("projects.move.title")}
-        className={stylex.props(pl.trigger, pl.project, vocab.min).className}
+        className={stylex.props(pl.trigger, vocab.min).className}
         onClick={() => setMoving(true)}
         variant="tertiary"
         size="sm"

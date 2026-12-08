@@ -1,8 +1,10 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import * as stylex from "@stylexjs/stylex";
+import { FolderOpen } from "@flame/icons/react";
 import {
   Button,
   FormField,
+  FormGroup,
   vocab,
   Alert,
   Icon,
@@ -10,7 +12,13 @@ import {
   Modal,
   type ModalContainerProps,
 } from "@flame/ui";
-import { type as typeStep } from "@flame/ui/tokens.stylex";
+import { layout, type as typeStep } from "@flame/ui/tokens.stylex";
+
+const styles = stylex.create({
+  pathRow: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: layout.controlGap },
+  path: { flex: "1 1 15ch", minWidth: 0 },
+});
+
 interface InputDialogProps {
   title: ReactNode;
   description?: ReactNode;
@@ -31,8 +39,10 @@ interface InputDialogProps {
 
 export function InputDialog(props: InputDialogProps) {
   const field = useRef<HTMLInputElement>(null);
+  const browse = useRef<HTMLButtonElement>(null);
   const errorRef = useRef<HTMLElement>(null);
   const errorId = useId();
+  const Field = props.browse ? FormGroup : FormField;
   const setErrorElement = (element: HTMLElement | null) => {
     errorRef.current = element;
   };
@@ -51,7 +61,10 @@ export function InputDialog(props: InputDialogProps) {
         isDismissable={props.dismissible}
         isKeyboardDismissDisabled={!props.dismissible}
       >
-        <Modal.Container initialFocus={field} finalFocus={props.finalFocus}>
+        <Modal.Container
+          initialFocus={props.browse && !props.value ? browse : field}
+          finalFocus={props.finalFocus}
+        >
           <Modal.Dialog>
             <form
               onSubmit={(event) => {
@@ -65,22 +78,36 @@ export function InputDialog(props: InputDialogProps) {
               </Modal.Header>
               <Modal.Body>
                 <Modal.Description>{props.description}</Modal.Description>
-                <FormField label={props.label}>
-                  <Input
-                    ref={field}
-                    aria-label={props.label}
-                    aria-describedby={props.fieldError || props.error ? errorId : undefined}
-                    value={props.value}
-                    onChange={(event) => props.onChange?.(event.target.value)}
-                    autoComplete="off"
-                    aria-invalid={Boolean(props.fieldError) || undefined}
-                    readOnly={props.busy || !props.onChange}
-                    aria-disabled={props.busy || undefined}
-                    spellCheck={false}
-                    autoCorrect="off"
-                    autoCapitalize="none"
-                    {...stylex.props(vocab.mono)}
-                  />
+                <Field label={props.label}>
+                  <span {...stylex.props(props.browse && styles.pathRow)}>
+                    <Input
+                      ref={field}
+                      aria-label={props.label}
+                      aria-describedby={props.fieldError || props.error ? errorId : undefined}
+                      value={props.value}
+                      onChange={(event) => props.onChange?.(event.target.value)}
+                      autoComplete="off"
+                      aria-invalid={Boolean(props.fieldError) || undefined}
+                      readOnly={props.busy || !props.onChange}
+                      aria-disabled={props.busy || undefined}
+                      spellCheck={false}
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      {...stylex.props(vocab.mono, props.browse && styles.path)}
+                    />
+                    {props.browse && (
+                      <Button
+                        ref={browse}
+                        type="button"
+                        variant="tertiary"
+                        disabled={props.busy}
+                        onClick={props.browse.run}
+                      >
+                        <Icon glyph={FolderOpen} size="sm" />
+                        {props.browse.label}
+                      </Button>
+                    )}
+                  </span>
                   {props.fieldError && (
                     <span
                       ref={setErrorElement}
@@ -91,7 +118,7 @@ export function InputDialog(props: InputDialogProps) {
                       {props.fieldError}
                     </span>
                   )}
-                </FormField>
+                </Field>
                 {props.error && !props.fieldError && (
                   <Alert ref={setErrorElement} id={errorId} status="danger">
                     <Alert.Indicator />
