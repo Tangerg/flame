@@ -19,14 +19,20 @@ export function useOpenReferenceSource() {
   const { messages } = useNotifications();
   const t = useT();
 
-  return async (source: FileReference | TranscriptSource | InstalledViewTarget, origin?: HTMLElement) => {
+  return async (
+    source: FileReference | TranscriptSource | InstalledViewTarget,
+    origin?: HTMLElement,
+    signal = new AbortController().signal,
+  ) => {
+    if (signal.aborted) return;
     try {
       if (!("kind" in source)) {
         workspace.navigation.openView(source.view, { target: source.target, origin, source: source.source ?? null });
         return;
       }
       if (source.sessionId && agent.getActiveSessionId() !== source.sessionId) {
-        const opened = await agent.openExistingAgentSession(source.sessionId, new AbortController().signal);
+        const opened = await agent.openExistingAgentSession(source.sessionId, signal);
+        if (signal.aborted) return;
         if (opened === "missing") messages.notify("info", t("reference.sourceUnavailable"));
         if (opened !== "opened") return;
       }
@@ -43,7 +49,7 @@ export function useOpenReferenceSource() {
       if (source.kind === "tool") expandTool(source.itemId, true);
       reveal({ kind: "quote", sessionId: source.sessionId, source });
     } catch {
-      messages.notify("error", t("reference.sourceUnavailable"));
+      if (!signal.aborted) messages.notify("error", t("reference.sourceUnavailable"));
     }
   };
 }

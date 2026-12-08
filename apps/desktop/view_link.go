@@ -7,8 +7,11 @@ import (
 )
 
 func (d *DesktopHost) captureViewLink(value string) *bridge.ViewLink {
+	const prefix = viewReferenceScheme + "://"
 	if len(value) > viewReferenceMaximumLength ||
-		!strings.HasPrefix(value, viewReferenceScheme+"://"+viewReferenceAuthority+"?") {
+		(!strings.HasPrefix(value, prefix+viewReferenceAuthority+"?") &&
+			!strings.HasPrefix(value, prefix+"transcript/message?") &&
+			!strings.HasPrefix(value, prefix+"transcript/tool?")) {
 		return nil
 	}
 	captured := &bridge.ViewLink{URL: value}

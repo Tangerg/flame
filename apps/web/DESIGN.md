@@ -508,8 +508,11 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   row opens the captured working directory in Finder for a connected local
   Runtime. It keeps the worktree path distinct from the Git root.
 - **Copy handoff summary** captures a timestamped text snapshot of the latest
-  loaded run and the task's current plan and pending requests. Transcript links
-  point to the messages and tool results behind the excerpt and recorded edits.
+  run and the task's current plan and pending requests. The snapshot identifies
+  when the loaded history may omit earlier messages from that run. Transcript
+  links open the exact messages and tool results in the connected Runtime.
+  The overview offers earlier history beside its sources and outputs
+  while more messages are available.
 - Start parallel task lives in the shared session menu. It shows the confirmed
   directory before creating a fork or starting a session in an existing
   worktree. A new worktree can carry the reviewed patch and completed history.

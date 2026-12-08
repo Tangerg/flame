@@ -73,21 +73,6 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
   );
 
   const navigation = createAppNavigation();
-  const disposeViewLinks = host
-    .onViewLink?.(({ view, target, source }) =>
-      navigation.navigator.go({
-        session: "",
-        view,
-        target,
-        source: source ?? null,
-        dock: null,
-        settings: null,
-        subagent: null,
-      }),
-    )
-    .catch((error: unknown) =>
-      console.error("[desktop] could not subscribe to view links:", error),
-    );
 
   const agent = createAgent(
     connection.client,
@@ -158,6 +143,7 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
     theme,
     goals,
     messages,
+    host,
   );
 
   function ApplicationContext({ children }: { children: ReactNode }) {
@@ -224,7 +210,6 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
         () => messages.dispose(),
         disposeExternalLinks,
         disposeMarkdownCopy,
-        async () => (await disposeViewLinks)?.(),
         goals.dispose,
         notifications.dispose,
         composer.dispose,

@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Button,
   Disclosure,
@@ -11,6 +11,7 @@ import {
   RecordGroup,
   RecordSummary,
   Tooltip,
+  handoffFocus,
   useCopy,
   vocab,
 } from "@flame/ui";
@@ -85,6 +86,12 @@ const styles = stylex.create({
   steps: { listStyle: "none", padding: 0, margin: 0, display: "grid", gap: space.s2 },
   leadingAction: { "--ghost-hang": 1 },
   handoffAction: { justifySelf: "start" },
+  history: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: space.s2,
+  },
   step: {
     display: "flex",
     alignItems: "baseline",
@@ -148,8 +155,14 @@ export function TaskOverview() {
     : (inputs.data?.filter(({ sessionId }) => sessionId === session?.id) ?? []);
   const root = useCurrentRootMaterial();
   const rows = useActiveConversationRows();
-  const before = useEarlierHistoryCursor();
+  const hasEarlier = useEarlierHistoryCursor() !== null;
   const history = useHistoryLoading();
+  const historyControl = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    return () => {
+      handoffFocus(button, button.closest<HTMLElement>('[role="tabpanel"], [role="region"]'));
+    };
+  }, []);
   const plan = useActiveSessionPlan();
   const goal = useActiveGoalMaterial().value;
   const context = useContextUsage();
@@ -197,6 +210,7 @@ export function TaskOverview() {
               session,
               run: root,
               rows,
+              hasEarlier,
               goal: goal?.objective,
               plan,
               pending: [...requests, ...failures].map(({ title }) => title),
@@ -224,7 +238,7 @@ export function TaskOverview() {
     steps.length ||
     evidence.sources.length ||
     outputs.length ||
-    before ||
+    hasEarlier ||
     evidence.running.length ||
     folder?.path ||
     runEnded ||
@@ -343,7 +357,7 @@ export function TaskOverview() {
           )}
         </PanelSection>
       )}
-      {(outputs.length > 0 || before) && (
+      {outputs.length > 0 && (
         <PanelSection title={t("taskOverview.results")}>
           {outputs.slice(0, resultLimit).map(({ tool, renderer }) => (
             <InlineToolResult key={tool.id} tool={tool} renderer={renderer} />
@@ -358,25 +372,30 @@ export function TaskOverview() {
               {t("taskOverview.moreResults")}
             </Button>
           )}
-          {before && (
-            <>
-              {history.status === "failed" && (
-                <p role="status" {...stylex.props(styles.text, typeStep.uiSm, vocab.muted)}>
-                  {t("chat.history.earlierFailed")}
-                </p>
-              )}
-              <Button
-                className={stylex.props(styles.leadingAction).className}
-                disabled={history.status === "loading"}
-                onClick={history.load}
-                variant="ghost"
-                size="sm"
-              >
-                {t(history.status === "loading" ? "common.loading" : "chat.history.loadEarlier")}
-              </Button>
-            </>
-          )}
         </PanelSection>
+      )}
+      {hasEarlier && (
+        <div {...stylex.props(styles.history)}>
+          <Button
+            {...stylex.props(styles.leadingAction)}
+            ref={historyControl}
+            disabled={history.status === "loading"}
+            onClick={history.load}
+            variant="ghost"
+            size="sm"
+          >
+            {t("chat.history.loadEarlier")}
+          </Button>
+          <Metadata role="status">
+            {t(
+              history.status === "failed"
+                ? "chat.history.earlierFailed"
+                : history.status === "loading"
+                  ? "common.loading"
+                  : "taskOverview.loadedHistory",
+            )}
+          </Metadata>
+        </div>
       )}
       {evidence.running.length > 0 && (
         <PanelSection title={t("taskOverview.running")}>

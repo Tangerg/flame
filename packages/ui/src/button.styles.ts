@@ -16,7 +16,8 @@ const styles = stylex.create({
       alignItems: "center",
       justifyContent: "center",
       gap: "0.5rem",
-      paddingInline: "1rem",
+      "--button-inset": "1rem",
+      paddingInline: "var(--button-inset)",
       borderRadius: "var(--button-radius, var(--radius-3xl))",
       fontSize: "0.875rem",
       lineHeight: "var(--control-line-height-sm)",
@@ -76,7 +77,7 @@ const styles = stylex.create({
           "max(var(--control-target-min, 0px), var(--control-height-sm, 2rem))",
       },
       "--button-press-scale": 0.98,
-      paddingInline: "0.75rem",
+      "--button-inset": "0.75rem",
       [icon]: {
         width: "1rem",
         height: "1rem",
@@ -156,6 +157,14 @@ const styles = stylex.create({
       "--button-bg-hover": "var(--default)",
       "--button-bg-pressed": "var(--default)",
       "--button-fg": "var(--default-foreground)",
+    },
+  },
+  leadingGhost: {
+    "@layer components": {
+      // Keep the text edge steady while the hover fill can extend into the gutter.
+      insetInlineStart: {
+        ":first-child": "calc(-1 * var(--ghost-hang, 0) * var(--button-inset))",
+      },
     },
   },
   outline: {
@@ -257,6 +266,7 @@ export function buttonClassName(
       : variant === "outline"
         ? styles.ghost
         : styles[variant],
+    variant === "ghost" && !isIconOnly && !fullWidth && styles.leadingGhost,
     variant === "outline" && styles.outline,
     pressed && styles.pressed,
     orientation && styles.joined,

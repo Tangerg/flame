@@ -1,5 +1,4 @@
 import { type NotificationAuthorization } from "@flame/component-sdk/notifications";
-import { readInstalledViewReference } from "@flame/component-sdk/view-reference";
 import { errorMessage, normalizeRuntimeEndpoint } from "@flame/runtime-client";
 import { type ClientBootstrap, type ClientHost } from "@/platform/host";
 import {
@@ -177,7 +176,7 @@ export function createDesktopHostClient(binding: DesktopHostBinding): ClientHost
         else console.error("[desktop] notification opened without a target:", data);
       });
     },
-    async onViewLink(listener) {
+    async onReferenceLink(listener) {
       let retired = false;
       let pending = Promise.resolve();
       const collect = () => {
@@ -188,8 +187,7 @@ export function createDesktopHostClient(binding: DesktopHostBinding): ClientHost
               await callDesktop(binding, "TakeViewLink"),
             );
             const parsed = url ? URL.parse(url) : null;
-            const target = parsed ? readInstalledViewReference(parsed) : undefined;
-            if (target && !retired) listener(target);
+            if (parsed && !retired) listener(parsed);
           })
           .catch((error: unknown) => console.error("[desktop] view link read failed:", error));
       };

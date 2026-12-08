@@ -9,6 +9,7 @@ interface TaskHandoff {
   session: AgentSessionSummary;
   run: CurrentRootMaterial;
   rows: readonly TranscriptRow[];
+  hasEarlier: boolean;
   goal?: string;
   plan?: AgentPlan | null;
   pending: readonly string[];
@@ -27,7 +28,18 @@ function excerpt(text: string): string {
 }
 
 export function formatTaskHandoff(
-  { session, run, rows, goal, plan, pending, pendingUnavailable, cached, outputs }: TaskHandoff,
+  {
+    session,
+    run,
+    rows,
+    hasEarlier,
+    goal,
+    plan,
+    pending,
+    pendingUnavailable,
+    cached,
+    outputs,
+  }: TaskHandoff,
   t: Translate,
   locale: Locale,
   copiedAt: Date,
@@ -92,6 +104,7 @@ export function formatTaskHandoff(
   const opening = turn.find(
     ({ message }) => message.role === "user" && message.inputOrigin === "opening",
   );
+  if (hasEarlier && !opening) lines.push(t("taskOverview.handoff.loadedRun"));
   const reply = turn.findLast(
     ({ message }) => message.role === "assistant" && message.phase === "finalAnswer",
   );

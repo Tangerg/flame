@@ -42,7 +42,8 @@ import {
 import nativeShell from "@/features/shell/native/index";
 import providerSetup from "@/features/providers/setup/index";
 import { i18nPlugin } from "@/features/i18n/index";
-import mainRoute from "@/app/routes";
+import { createMainRoute } from "@/app/routes";
+import { type ClientHost } from "@/platform/host";
 import { createNavigationBootstrapPlugin } from "@/features/navigation/bootstrap";
 import { messageCopy } from "@/features/chat/message-actions/index";
 import { messageEdit } from "@/features/chat/message-actions/index";
@@ -87,6 +88,7 @@ export function createBuiltinPlugins(
   theme: Theme,
   goals: Goals,
   messages: NotificationFeed,
+  host: ClientHost,
 ): AnyPlugin[] {
   const agentAccess = agent.access;
   const composerAccess = composerOwner.access;
@@ -109,7 +111,7 @@ export function createBuiltinPlugins(
     defaultAccents,
     ...createAppearancePlugins(theme),
     i18nPlugin,
-    mainRoute,
+    createMainRoute(host, navigation),
   ];
 
   const messageRendering: AnyPlugin[] = [defaultRoles, messageCopy, messageEdit, messageRegenerate];
