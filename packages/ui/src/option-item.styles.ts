@@ -9,11 +9,12 @@ const styles = stylex.create({
         default: "100%",
         ':where(*) [data-slot="label"]': "fit-content",
       },
-      minHeight: "2.25rem",
+      minHeight: "var(--option-popup-row-height, 2.25rem)",
       alignItems: "center",
       justifyContent: "start",
       gap: "0.75rem",
-      borderRadius: "var(--radius-2xl)",
+      borderRadius:
+        "max(0px, calc(var(--option-popup-radius, var(--radius-2xl)) - var(--option-popup-inset, 0px)))",
       paddingInline: "0.5rem",
       paddingBlock: "0.375rem",
       outline: "none",
@@ -65,10 +66,6 @@ const styles = stylex.create({
   },
   menuItem: {
     "@layer components": {
-      minHeight:
-        "max(var(--control-target-min, 0px), var(--menu-row-height, 2.25rem))",
-      borderRadius:
-        "max(0px, calc(var(--dropdown-radius, var(--radius-2xl)) - var(--dropdown-inset, 0px)))",
       willChange: {
         ":active": "transform",
       },

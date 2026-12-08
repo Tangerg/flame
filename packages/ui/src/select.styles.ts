@@ -1,5 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import {
+  optionPopupStyles,
   overlayArrowPlacement,
   overlayMotion,
   type OverlayState,
@@ -102,21 +103,14 @@ const styles = stylex.create({
     "@layer components": {
       minWidth: "var(--anchor-width)",
       transformOrigin: "var(--transform-origin)",
-      scrollPaddingBlock: "0.25rem",
       scrollbarWidth: "var(--scrollbar-width)",
       scrollbarColor: "var(--scrollbar-color)",
       scrollbarGutter: "var(--scrollbar-gutter)",
       overflowY: "auto",
       overscrollBehavior: "contain",
-      backgroundColor: "var(--overlay)",
-      padding: {
-        default: 0,
-        ':where(*) [data-slot="list-box"]': "0.375rem",
-      },
+      padding: 0,
       fontSize: ".875rem",
       lineHeight: "var(--control-line-height-sm)",
-      borderRadius: "min(32px, calc(var(--radius-2xl) + 0.25rem * 1.5))",
-      boxShadow: "var(--overlay-shadow)",
       outlineStyle: {
         ":focus-visible": "none",
         ':where(*) [data-slot="list-box"]': "none",
@@ -287,6 +281,7 @@ export function selectVariants({
       ).className,
     popover: (state?: OverlayState) =>
       stylex.props(
+        optionPopupStyles.surface,
         styles.popover,
         overlayArrowPlacement(state?.side),
         overlayMotion(state, 95, true),

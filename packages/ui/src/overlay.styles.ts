@@ -1,6 +1,23 @@
 import * as stylex from "@stylexjs/stylex";
 import { controlStyles } from "./control.styles";
 
+export const optionPopupStyles = stylex.create({
+  surface: {
+    "@layer components": {
+      "--option-popup-inset": "var(--layout-menu-inset, 0.375rem)",
+      "--option-popup-row-height":
+        "max(var(--control-target-min, 0px), var(--menu-row-height, 2.25rem))",
+      // Keep the derived row radius within half of the shortest row's height.
+      "--option-popup-radius":
+        "min(var(--floating-panel-radius, calc(var(--radius-2xl) + var(--option-popup-inset))), calc(var(--option-popup-inset) + var(--option-popup-row-height) / 2))",
+      backgroundColor: "var(--overlay)",
+      borderRadius: "var(--option-popup-radius)",
+      scrollPaddingBlock: "var(--option-popup-inset)",
+      boxShadow: "var(--menu-shadow, var(--overlay-shadow))",
+    },
+  },
+});
+
 const exit = stylex.keyframes({
   from: { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
   to: { opacity: 0, transform: "translate3d(0, 0, 0) scale(0.95)" },

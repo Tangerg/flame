@@ -89,6 +89,8 @@
   );
 
   --shadow-cast: rgb(0 0 0 / 0.2);
+  --menu-shadow:
+    var(--shadow-ring), 0 4px 8px -2px color-mix(in oklab, var(--shadow-cast) 50%, transparent);
 
   --scrollbar-thumb-strong: var(--foreground);
 

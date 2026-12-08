@@ -9,7 +9,7 @@ const styles = stylex.create({
           "94%",
       },
       overflow: "clip",
-      padding: "0.25rem",
+      padding: "var(--option-popup-inset, 0.25rem)",
       marginTop: {
         ":where(*) > * + *": "0.25rem",
       },
