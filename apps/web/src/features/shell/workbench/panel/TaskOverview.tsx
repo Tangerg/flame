@@ -230,6 +230,7 @@ export function TaskOverview() {
         </PanelSection>
       )}
       <Slot name="session.summary.changes" />
+      <Slot name="session.summary" />
       {evidence.sources.length > 0 && (
         <PanelSection title={t("taskOverview.sources")}>
           <RecordGroup variant="list">

@@ -23,6 +23,7 @@ type ComponentPlacement string
 
 const (
 	ComponentPlacementWorkspaceChangesAction ComponentPlacement = "workspaceChangesAction"
+	ComponentPlacementSessionSummary         ComponentPlacement = "sessionSummary"
 	ComponentPlacementSharedClientEffect     ComponentPlacement = "sharedClientEffect"
 	ComponentPlacementExport                 ComponentPlacement = "export"
 	ComponentPlacementWorkspaceView          ComponentPlacement = "workspaceView"
@@ -43,6 +44,7 @@ const (
 func (ComponentPlacement) Values() []string {
 	return []string{
 		string(ComponentPlacementWorkspaceChangesAction), string(ComponentPlacementSharedClientEffect),
+		string(ComponentPlacementSessionSummary),
 		string(ComponentPlacementExport), string(ComponentPlacementWorkspaceView), string(ComponentPlacementProjectView),
 		string(ComponentPlacementSettingsPane), string(ComponentPlacementCustomThemeEditor),
 		string(ComponentPlacementClientEffect), string(ComponentPlacementMessageAction),

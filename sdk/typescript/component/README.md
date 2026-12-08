@@ -238,6 +238,10 @@ is admitted and supplies the opened Project ID through
 links to details. The initial Project is the one opened from Project Home.
 `context.project` describes the active Session's Project.
 
+A `sessionSummary` has client scope and contributes to the active Session's
+Task Overview. It can render nothing when it has no relevant content. Its
+optional checkout input is the Runtime's current Git checkout observation.
+
 A `composerStatus` has Session scope and renders above that Session's
 composer. The host withdraws the component with its installation and retires
 its captured context when the displayed Session changes.

@@ -20,7 +20,7 @@ func (v VCS) Checkout(ctx context.Context, root string) (*workspaceapp.Checkout,
 	}
 	return &workspaceapp.Checkout{
 		Root: checkout.Root, Head: checkout.Head, Branch: strings.TrimPrefix(checkout.Reference, process.BranchRefPrefix),
-		Linked: checkout.Linked(),
+		UpstreamBranch: checkout.UpstreamBranch, UpstreamURL: checkout.UpstreamURL, Linked: checkout.Linked(),
 	}, nil
 }
 

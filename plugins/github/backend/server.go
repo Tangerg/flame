@@ -91,6 +91,9 @@ func newServer(connector *connector) (*sdk.Server, *pluginmcp.Backend, error) {
 			return connector.store.reviewLinks(ctx, project)
 		}),
 		pluginstorage.RegisterCommand(backend, connector.store.db, contracts.SetProjectReviewLinks, classify, connector.store.prepareReviewLinks),
+		contracts.CheckoutReview.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.CheckoutReviewInput]) (wire.CheckoutReviewResult, error) {
+			return connector.checkoutReview(ctx, command.Input)
+		}),
 		contracts.UpdateReviewWork.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[wire.ReviewWorkChange]) (wire.ReviewWork, error) {
 			return connector.changeReviewWork(ctx, command, contracts.UpdateReviewWork.Name())
 		}),

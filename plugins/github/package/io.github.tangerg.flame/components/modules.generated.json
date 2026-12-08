@@ -16,7 +16,8 @@
       "exports": [
         "GitHubIssueDeliveries",
         "GitHubProjectTeam",
-        "GitHubReviews"
+        "GitHubReviews",
+        "GitHubTaskReview"
       ]
     }
   ],

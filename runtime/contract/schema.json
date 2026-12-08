@@ -1736,6 +1736,7 @@
       "enum": [
         "workspaceChangesAction",
         "sharedClientEffect",
+        "sessionSummary",
         "export",
         "workspaceView",
         "projectView",
@@ -15529,6 +15530,12 @@
         "root": {
           "type": "string",
           "minLength": 1
+        },
+        "upstreamBranch": {
+          "type": "string"
+        },
+        "upstreamUrl": {
+          "type": "string"
         }
       },
       "required": [

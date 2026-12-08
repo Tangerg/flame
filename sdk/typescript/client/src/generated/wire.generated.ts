@@ -500,7 +500,7 @@ export interface CommandResult {
   page?: CommandOutputPage;
 }
 
-export type ComponentPlacement = "workspaceChangesAction" | "sharedClientEffect" | "export" | "workspaceView" | "projectView" | "settingsPane" | "customThemeEditor" | "clientEffect" | "messageAction" | "composerStatus" | "goalEditor" | "transcriptRail" | "transcriptSearch" | "sessionAction" | "fileRenderer" | "toolResultRenderer";
+export type ComponentPlacement = "workspaceChangesAction" | "sharedClientEffect" | "sessionSummary" | "export" | "workspaceView" | "projectView" | "settingsPane" | "customThemeEditor" | "clientEffect" | "messageAction" | "composerStatus" | "goalEditor" | "transcriptRail" | "transcriptSearch" | "sessionAction" | "fileRenderer" | "toolResultRenderer";
 
 export type ComponentScope = "installation" | "workspace" | "session" | "client" | "file" | "toolResult";
 
@@ -2873,6 +2873,8 @@ export interface WorkspaceCheckout {
   head?: string;
   linked: boolean;
   root: string;
+  upstreamBranch?: string;
+  upstreamUrl?: string;
 }
 
 export interface WorkspaceCheckoutResult {
@@ -2939,7 +2941,7 @@ export const WIRE_ENUMS = {
   CancelRunResponseType: ["root", "child"],
   CapabilityRequirementType: ["feature", "interruptType", "runtimeTopic"],
   ChangeStatus: ["added", "deleted", "modified", "moved"],
-  ComponentPlacement: ["workspaceChangesAction", "sharedClientEffect", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer"],
+  ComponentPlacement: ["workspaceChangesAction", "sharedClientEffect", "sessionSummary", "export", "workspaceView", "projectView", "settingsPane", "customThemeEditor", "clientEffect", "messageAction", "composerStatus", "goalEditor", "transcriptRail", "transcriptSearch", "sessionAction", "fileRenderer", "toolResultRenderer"],
   ComponentScope: ["installation", "workspace", "session", "client", "file", "toolResult"],
   ContentBlockType: ["text", "image", "reference"],
   DiffBaselineType: ["head", "mergeBase", "emptyTree"],

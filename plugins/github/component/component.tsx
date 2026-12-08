@@ -13,6 +13,7 @@ import {
   watchRuntimeTopics,
   type ComponentContext,
   type PluginComponentProps,
+  type SessionSummaryInput,
 } from "@flame/component-sdk";
 import type { MutationPromise } from "@flame/runtime-client";
 import { compareJSONNumbers } from "@frame/sdk/json";
@@ -44,6 +45,7 @@ import { fr } from "./locales/fr";
 import { ja } from "./locales/ja";
 import { ko } from "./locales/ko";
 import { ProjectCheckEvidence, ReviewPatch } from "./reviewEvidence";
+import { CheckoutReview } from "./checkoutReview";
 import {
   parseReviewReference,
   ProjectReviewLinks,
@@ -67,6 +69,11 @@ function newerWork(current: Work | undefined, observed: Work): Work {
   return current && compareJSONNumbers(current.version, observed.version) > 0
     ? current
     : observed;
+}
+
+export function GitHubTaskReview({ context, input, locale }: PluginComponentProps<SessionSummaryInput>) {
+  const t = useTranslator(catalogs, locale);
+  return <CheckoutReview context={context} checkout={input?.checkout} t={t} />;
 }
 
 export function GitHubReviews({ context, locale }: PluginComponentProps) {

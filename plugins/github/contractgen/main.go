@@ -41,6 +41,7 @@ func define() (*plugincontract.Capability, error) {
 	declared.add(command[wire.CommentInput, wire.DeletedComment]("delete-pull-request-comment", "Delete an inline PR review comment by its inspected comment ID."))
 	declared.add(query[wire.ReviewWorkInput, wire.ReviewWork]("review-work", "Open retained review work for one pull request and optional exact base/head revision. Access to the pull request is checked again."))
 	declared.add(query[wire.ProjectReviewTarget, wire.ProjectReviewLinks]("project-review-links", "Read the saved pull request references for one Flame Project."))
+	declared.add(query[wire.CheckoutReviewInput, wire.CheckoutReviewResult]("checkout-review", "Read the uniquely saved pull request whose head repository, branch and commit match the checkout."))
 	declared.add(projectReviewChange())
 	declared.add(reviewWorkCommand())
 	declared.add(query[wire.IssueDeliveriesInput, wire.IssueDeliveryPage]("issue-deliveries", "List source-authorized Issue deliveries for the configured Project, including exact SHA evidence and original publication outcomes."))

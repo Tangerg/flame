@@ -217,6 +217,80 @@
       ],
       "type": "object"
     },
+    "CheckoutReview": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "allOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808
+            }
+          ],
+          "minimum": 1,
+          "type": "integer"
+        },
+        "repository": {
+          "maxLength": 256,
+          "minLength": 3,
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository",
+        "number",
+        "title"
+      ],
+      "type": "object"
+    },
+    "CheckoutReviewInput": {
+      "additionalProperties": false,
+      "properties": {
+        "branch": {
+          "maxLength": 1024,
+          "minLength": 1,
+          "type": "string"
+        },
+        "head": {
+          "maxLength": 64,
+          "minLength": 40,
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "repository": {
+          "maxLength": 256,
+          "minLength": 3,
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "repository",
+        "branch",
+        "head"
+      ],
+      "type": "object"
+    },
+    "CheckoutReviewResult": {
+      "additionalProperties": false,
+      "properties": {
+        "review": {
+          "$ref": "#/$defs/CheckoutReview"
+        }
+      },
+      "type": "object"
+    },
+    "CheckoutReviewV1Input": {
+      "$ref": "#/$defs/CheckoutReviewInput"
+    },
+    "CheckoutReviewV1Output": {
+      "$ref": "#/$defs/CheckoutReviewResult"
+    },
     "CommentPage": {
       "additionalProperties": false,
       "properties": {

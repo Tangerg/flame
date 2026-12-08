@@ -5,6 +5,7 @@ export type WorkspaceInvalidationTarget =
   | "agentSessionProjection"
   | "approvalMode"
   | "approvalRules"
+  | "checkout"
   | "fileList"
   | "fileRead"
   | "filesChanged"
@@ -38,7 +39,7 @@ interface WorkspaceQueryScope {
   path?: string;
 }
 
-const FILE_TARGETS = new Set<WorkspaceInvalidationTarget>(["filesChanged", "fileList", "fileRead"]);
+const FILE_TARGETS = new Set<WorkspaceInvalidationTarget>(["checkout", "filesChanged", "fileList", "fileRead"]);
 
 export function workspaceQueryAffected(
   target: WorkspaceInvalidationTarget,
@@ -48,7 +49,9 @@ export function workspaceQueryAffected(
   if (!FILE_TARGETS.has(target)) return true;
   if (event.type !== "files.changed" && event.type !== "resync") return true;
   const roots = affectedWorkspaces(event);
-  if (roots && !workspaceInScope(roots, params?.cwd, event)) return false;
+  const cwd = target === "checkout" ? params?.path : params?.cwd;
+  if (roots && !workspaceInScope(roots, cwd, event)) return false;
+  if (target === "checkout") return !event.paths?.length;
   if (target !== "fileRead" && target !== "fileList") return true;
   return pathInScope(target, params?.path, event);
 }
@@ -116,7 +119,7 @@ function atOrBelow(path: string, parent: string): boolean {
 }
 
 const TOPIC_INVALIDATIONS = {
-  "files.changed": ["filesChanged", "fileList", "fileRead"],
+  "files.changed": ["checkout", "filesChanged", "fileList", "fileRead"],
   "skills.changed": [],
   "plugins.changed": ["approvalRules"],
   "mcp.changed": ["approvalRules"],

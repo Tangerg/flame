@@ -35,6 +35,9 @@ func TestWorkspaceCheckoutReportsTheSelectedGitWorktree(t *testing.T) {
 
 	linked := filepath.Join(t.TempDir(), "review checkout")
 	git("worktree", "add", "--quiet", "-b", "review", linked)
+	git("remote", "add", "review-source", "https://sample-user:sample-password@github.com/reviewer/project.git?sample=query")
+	git("update-ref", "refs/remotes/review-source/feature", head)
+	git("-C", linked, "branch", "--set-upstream-to", "review-source/feature")
 	linkedRoot := git("-C", linked, "rev-parse", "--show-toplevel")
 	nested := filepath.Join(linked, "nested")
 	if err := os.Mkdir(nested, 0o700); err != nil {
@@ -42,7 +45,9 @@ func TestWorkspaceCheckoutReportsTheSelectedGitWorktree(t *testing.T) {
 	}
 	assertCheckout(nested, protocol.WorkspaceCheckout{
 		Root: linkedRoot, Head: head, Branch: "review", Linked: true,
+		UpstreamBranch: "feature", UpstreamURL: "https://github.com/reviewer/project.git",
 	})
+	assertCheckout(source, protocol.WorkspaceCheckout{Root: root, Head: head, Branch: "target"})
 	git("-C", linked, "checkout", "--quiet", "--detach", head)
 	assertCheckout(nested, protocol.WorkspaceCheckout{Root: linkedRoot, Head: head, Linked: true})
 

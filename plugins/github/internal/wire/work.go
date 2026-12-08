@@ -21,6 +21,22 @@ type ProjectReviewChange struct {
 	ProjectReviewLinks
 }
 
+type CheckoutReviewInput struct {
+	ProjectReviewTarget
+	Repository string `json:"repository" jsonschema:"minLength=3,maxLength=256"`
+	Branch     string `json:"branch" jsonschema:"minLength=1,maxLength=1024"`
+	Head       string `json:"head" jsonschema:"minLength=40,maxLength=64"`
+}
+
+type CheckoutReview struct {
+	IssueInput
+	Title string `json:"title"`
+}
+
+type CheckoutReviewResult struct {
+	Review *CheckoutReview `json:"review,omitzero"`
+}
+
 type ReviewFindingInput struct {
 	Path    string   `json:"path" jsonschema:"minLength=1,maxLength=4096"`
 	Side    DiffSide `json:"side"`

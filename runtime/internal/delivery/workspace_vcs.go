@@ -35,6 +35,7 @@ func (s *Handler) GetWorkspaceCheckout(ctx context.Context, in protocol.Workspac
 	if checkout != nil {
 		result.Checkout = &protocol.WorkspaceCheckout{
 			Root: checkout.Root, Head: checkout.Head, Branch: checkout.Branch, Linked: checkout.Linked,
+			UpstreamBranch: checkout.UpstreamBranch, UpstreamURL: checkout.UpstreamURL,
 		}
 	}
 	return result, nil

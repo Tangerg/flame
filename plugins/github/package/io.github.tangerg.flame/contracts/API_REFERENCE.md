@@ -4,6 +4,7 @@ Generated from the feature's Go-owned method contracts.
 
 | Method | Kind | Target | Description |
 | --- | --- | --- | --- |
+| `flame.github/checkout-review.v1` | query | installation | Read the uniquely saved pull request whose head repository, branch and commit match the checkout. |
 | `flame.github/create-issue-comment.v1` | command | installation | Create a discussion comment on an issue or PR; code-line comments use create_pull_request_comment. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission. |
 | `flame.github/create-issue.v1` | command | installation | Create an issue with title, optional body, labels and assignees. Returns GitHub's actual values, including metadata GitHub may ignore without sufficient permissions. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission. |
 | `flame.github/create-pull-request-comment.v1` | command | installation | Create an inline PR review comment at the inspected commit/path/line/side; optional startLine/startSide defines a range. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission. |
@@ -39,6 +40,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.github/update-pull-request-comment.v1` | command | installation | Replace an inline PR review comment's body by its inspected comment ID. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission. |
 | `flame.github/update-review-work.v1` | command | installation | Capture the current pull request, inspect checks for a retained revision, record a finding or human decision, or change the follow setting. Following a pull request rechecks each captured revision and runs configured project checks in isolation. A local decision on a finding or its recheck does not publish a GitHub review. |
 
-Capability `flame.github.v1` exposes the declared methods. The published contract digest is `d39e85558ef10e330cb8af7c82820d23b6e9b49c9765c0f5855ab32db2672752`.
+Capability `flame.github.v1` exposes the declared methods. The published contract digest is `e2c89cb79af269e5c0b9f27097628531cc6f8f71bb640870be323472c7cf864d`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

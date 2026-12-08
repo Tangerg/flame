@@ -23,10 +23,12 @@ type WorkspaceInfo struct {
 }
 
 type WorkspaceCheckout struct {
-	Root   string `json:"root"`
-	Head   string `json:"head,omitempty"`
-	Branch string `json:"branch,omitempty"`
-	Linked bool   `json:"linked"`
+	Root           string `json:"root"`
+	Head           string `json:"head,omitempty"`
+	Branch         string `json:"branch,omitempty"`
+	UpstreamBranch string `json:"upstreamBranch,omitempty"`
+	UpstreamURL    string `json:"upstreamUrl,omitempty"`
+	Linked         bool   `json:"linked"`
 }
 
 type WorkspaceCheckoutResult struct {

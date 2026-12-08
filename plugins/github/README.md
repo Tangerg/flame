@@ -19,6 +19,10 @@ references. The GitHub plugin owns the links, their revision and their original
 command receipts. Saving a reference does not access GitHub or enable follow-up
 work. Opening a review uses the backend's existing access check.
 
+Task Overview shows a saved pull request when its head repository, branch and
+commit uniquely match the session checkout's configured upstream and local HEAD.
+Expanding the row reads the base repository's check runs for that exact commit.
+
 ## Credentials and private data
 
 Configure the optional secret input `token` through `plugins.configure` using the

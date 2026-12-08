@@ -93,6 +93,15 @@
   ],
   "components": [
     {
+      "id": "checkout-review",
+      "title": "Checkout pull request",
+      "scope": "client",
+      "placement": "sessionSummary",
+      "entry": "io.github.tangerg.flame/components/component.js",
+      "export": "GitHubTaskReview",
+      "contribution": "github-operations"
+    },
+    {
       "id": "github-reviews",
       "title": "Pull request reviews",
       "localizedTitles": {

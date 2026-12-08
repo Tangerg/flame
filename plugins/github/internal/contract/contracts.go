@@ -19,6 +19,7 @@ type Contracts struct {
 	PublishIssueDelivery  *pluginmcp.Method[wire.PublishIssueDeliveryInput, wire.IssueDeliveryReceipt]
 	ReviewWork            *pluginmcp.Method[wire.ReviewWorkInput, wire.ReviewWork]
 	ProjectReviewLinks    *pluginmcp.Method[wire.ProjectReviewTarget, wire.ProjectReviewLinks]
+	CheckoutReview        *pluginmcp.Method[wire.CheckoutReviewInput, wire.CheckoutReviewResult]
 	SetProjectReviewLinks *pluginmcp.Method[wire.ProjectReviewChange, wire.ProjectReviewLinks]
 	UpdateReviewWork      *pluginmcp.Method[wire.ReviewWorkChange, wire.ReviewWork]
 	List                  *pluginmcp.Method[wire.ListInput, wire.IssuePage]
@@ -63,6 +64,7 @@ func NewContracts() (Contracts, error) {
 		PublishIssueDelivery:  pluginmcp.Implement[wire.PublishIssueDeliveryInput, wire.IssueDeliveryReceipt](methods, published.PublishIssueDeliveryV1Method),
 		ReviewWork:            pluginmcp.Implement[wire.ReviewWorkInput, wire.ReviewWork](methods, published.ReviewWorkV1Method),
 		ProjectReviewLinks:    pluginmcp.Implement[wire.ProjectReviewTarget, wire.ProjectReviewLinks](methods, published.ProjectReviewLinksV1Method),
+		CheckoutReview:        pluginmcp.Implement[wire.CheckoutReviewInput, wire.CheckoutReviewResult](methods, published.CheckoutReviewV1Method),
 		SetProjectReviewLinks: pluginmcp.Implement[wire.ProjectReviewChange, wire.ProjectReviewLinks](methods, published.SetProjectReviewLinksV1Method),
 		UpdateReviewWork:      pluginmcp.Implement[wire.ReviewWorkChange, wire.ReviewWork](methods, published.UpdateReviewWorkV1Method),
 		List:                  pluginmcp.Implement[wire.ListInput, wire.IssuePage](methods, published.ListIssuesV1Method),

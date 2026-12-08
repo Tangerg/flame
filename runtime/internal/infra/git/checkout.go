@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"net/url"
 	"os"
 	"strings"
 
@@ -11,11 +12,13 @@ import (
 )
 
 type Checkout struct {
-	Root      string
-	Head      string
-	Reference string
-	gitDir    string
-	commonDir string
+	Root           string
+	Head           string
+	Reference      string
+	UpstreamBranch string
+	UpstreamURL    string
+	gitDir         string
+	commonDir      string
 }
 
 func (c Checkout) Linked() bool { return c.gitDir != c.commonDir }
@@ -73,9 +76,64 @@ func (w Workspace) worktreeAt(ctx context.Context, root string) (*Checkout, erro
 				checkout.Reference = value
 			}
 		}
+		if checkout.Head != "" && checkout.Reference != "" {
+			if err := w.readUpstream(ctx, checkout); err != nil {
+				return nil, err
+			}
+		}
 		return checkout, nil
 	}
 	return nil, fmt.Errorf("git: %q is missing from the worktree list", root)
+}
+
+func (w Workspace) readUpstream(ctx context.Context, checkout *Checkout) error {
+	const format = "--format=%(refname)%09%(objectname)%09%(upstream:remotename)%09%(upstream:remoteref)"
+	raw, err := w.run(ctx, checkout.Root, "for-each-ref", format, "--", checkout.Reference)
+	if err != nil {
+		return err
+	}
+	for line := range strings.SplitSeq(strings.TrimSuffix(string(raw), "\n"), "\n") {
+		fields := strings.Split(line, "\t")
+		if len(fields) != 4 || fields[0] != checkout.Reference || fields[1] != checkout.Head {
+			continue
+		}
+		remote := fields[2]
+		branch, tracked := strings.CutPrefix(fields[3], "refs/heads/")
+		if remote == "" || remote == "." || !tracked || branch == "" {
+			return nil
+		}
+		output, err := w.runAllowingExitCode(ctx, checkout.Root, 2, "remote", "get-url", "--", remote)
+		if err != nil {
+			return err
+		}
+		if remoteURL := publicRemoteURL(strings.TrimSuffix(string(output), "\n")); remoteURL != "" {
+			checkout.UpstreamBranch = branch
+			checkout.UpstreamURL = remoteURL
+		}
+		return nil
+	}
+	return nil
+}
+
+func publicRemoteURL(value string) string {
+	if !strings.Contains(value, "://") {
+		address, path, scp := strings.Cut(value, ":")
+		if !scp || strings.ContainsAny(address, "/\\") {
+			return ""
+		}
+		value = "ssh://" + address + "/" + strings.TrimPrefix(path, "/")
+	}
+	remote, err := url.Parse(value)
+	if err != nil || remote.Hostname() == "" || remote.Path == "" || remote.Path == "/" {
+		return ""
+	}
+	switch remote.Scheme {
+	case "https", "http", "ssh", "git":
+		// Remote credentials belong to Git and must never be projected by the Runtime.
+		return (&url.URL{Scheme: remote.Scheme, Host: remote.Host, Path: remote.Path}).String()
+	default:
+		return ""
+	}
 }
 
 func (w Workspace) gitDirectoriesOf(ctx context.Context, root string) (gitDir, commonDir string, err error) {

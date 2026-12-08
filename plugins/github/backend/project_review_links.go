@@ -38,6 +38,52 @@ func (s *store) reviewLinks(ctx context.Context, project identity.ProjectID) (wi
 	return result, err
 }
 
+func (c *connector) checkoutReview(ctx context.Context, input wire.CheckoutReviewInput) (wire.CheckoutReviewResult, error) {
+	var result wire.CheckoutReviewResult
+	project, err := identity.ParseProject(input.ProjectID)
+	if err != nil {
+		return result, refused(refusalInvalidRequest, "select a project")
+	}
+	upstream, err := newRepository(input.Repository)
+	if err != nil {
+		return result, err
+	}
+	if !commitSHA.MatchString(input.Head) {
+		return result, refused(refusalInvalidRequest, "a checkout requires its exact head commit")
+	}
+
+	links, err := c.store.reviewLinks(ctx, project)
+	if err != nil {
+		return result, err
+	}
+	pulls := make(map[wire.IssueInput]wire.PullRequest)
+	for _, link := range links.Links {
+		if link.Revision != "" && !strings.HasSuffix(link.Revision, ":"+input.Head) {
+			continue
+		}
+		pull, read := pulls[link.IssueInput]
+		if !read {
+			pull, err = c.getPull(ctx, link.IssueInput)
+			if err != nil {
+				if code, _ := classify(err); code != refusalNotFound {
+					return wire.CheckoutReviewResult{}, err
+				}
+			}
+			pulls[link.IssueInput] = pull
+		}
+		if pull.Head.Repository == nil || *pull.Head.Repository != upstream.String() ||
+			pull.Head.Ref != input.Branch || pull.Head.SHA != input.Head ||
+			(link.Revision != "" && link.Revision != pull.Base.SHA+":"+pull.Head.SHA) {
+			continue
+		}
+		if result.Review != nil && result.Review.IssueInput != link.IssueInput {
+			return wire.CheckoutReviewResult{}, nil
+		}
+		result.Review = &wire.CheckoutReview{IssueInput: link.IssueInput, Title: pull.Title}
+	}
+	return result, nil
+}
+
 func (s *store) prepareReviewLinks(ctx context.Context, _ *sdk.ServerSession, input wire.ProjectReviewChange) (pluginstorage.CommandPlan[wire.ProjectReviewLinks], error) {
 	var empty pluginstorage.CommandPlan[wire.ProjectReviewLinks]
 	invocation, err := pluginmcp.InvocationFromContext(ctx)

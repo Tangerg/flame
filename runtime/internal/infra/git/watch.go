@@ -251,6 +251,7 @@ func (g *gitWatch) refreshWorkspaces() ([]string, error) {
 
 type comparisonState struct {
 	gitDir, head, headRef, baseTip string
+	upstreamBranch, upstreamURL    string
 	staged                         [sha256.Size]byte
 }
 
@@ -319,6 +320,7 @@ func (w Workspace) observeComparison(lifetime context.Context, root string) (com
 	return comparisonObservation{
 		state: comparisonState{
 			gitDir: checkout.gitDir, head: checkout.Head, headRef: checkout.Reference, baseTip: base.tip, staged: sha256.Sum256(index),
+			upstreamBranch: checkout.UpstreamBranch, upstreamURL: checkout.UpstreamURL,
 		},
 		inputs: inputs,
 	}, nil

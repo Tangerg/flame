@@ -11,6 +11,7 @@ import {
 import { MODELS_KEY, PROVIDERS_KEY } from "@/features/providers/public/queries";
 import { PROJECTS_KEY } from "@/features/projects/public/projects";
 import {
+  WORKSPACE_CHECKOUT_KEY,
   WORKSPACE_FILES_CHANGED_KEY,
   WORKSPACE_LIST_FILES_KEY,
   WORKSPACE_READ_FILE_KEY,
@@ -30,6 +31,7 @@ const QUERY_KEYS: Record<
 > = {
   approvalMode: APPROVAL_MODE_KEY,
   approvalRules: APPROVAL_RULES_KEY,
+  checkout: WORKSPACE_CHECKOUT_KEY,
   fileList: WORKSPACE_LIST_FILES_KEY,
   fileRead: WORKSPACE_READ_FILE_KEY,
   filesChanged: WORKSPACE_FILES_CHANGED_KEY,

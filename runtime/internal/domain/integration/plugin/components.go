@@ -72,6 +72,7 @@ var componentPlacements = map[extension.ComponentPlacement]componentPlacement{
 		refusal:  "settings component requires client, workspace or installation context",
 	},
 	extension.ComponentPlacementWorkspaceChangesAction: {scopes: []extension.ComponentScope{extension.ComponentScopeWorkspace}, refusal: "workspace changes action requires workspace context"},
+	extension.ComponentPlacementSessionSummary:         {scopes: []extension.ComponentScope{extension.ComponentScopeClient}, refusal: "session summary requires client context"},
 	extension.ComponentPlacementSharedClientEffect:     {scopes: []extension.ComponentScope{extension.ComponentScopeClient}, refusal: "shared effect requires client context"},
 	extension.ComponentPlacementClientEffect: {
 		scopes:  []extension.ComponentScope{extension.ComponentScopeClient},

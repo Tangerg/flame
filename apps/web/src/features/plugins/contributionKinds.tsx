@@ -6,6 +6,7 @@ import { InstalledGoalEditor } from "@/features/plugins/ui/InstalledGoalEditor";
 import { SHARED_CLIENT_EFFECT } from "./ui/SharedEffects";
 import { tupleKey } from "@/lib/tupleKey";
 import { WorkspaceChangesAction } from "./ui/WorkspaceChangesAction";
+import { SessionSummaryContribution } from "./ui/SessionSummaryContribution";
 import { TOOL_VIEW_OPENER, TOOL_RESULT_RENDERER } from "@/features/chat/public/tools/types";
 import type { WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { openWorkspaceViewAtPath } from "@/features/workspace/public/navigation";
@@ -229,6 +230,7 @@ const SURFACELESS_PLACEMENTS = new Set<ComponentEntry["placement"]>([
   "sharedClientEffect",
   "messageAction",
   "workspaceChangesAction",
+  "sessionSummary",
   "composerStatus",
   "goalEditor",
   "transcriptRail",
@@ -263,6 +265,8 @@ function contributePlacedComponent(
             />
           ),
         };
+      case "sessionSummary":
+        return { default: () => <SessionSummaryContribution {...rendering} /> };
       case "clientEffect":
       case "sharedClientEffect":
         return { default: () => <RenderingComponent {...rendering} /> };
@@ -303,6 +307,9 @@ function contributePlacedComponent(
       return;
     case "workspaceChangesAction":
       contributeLayout(lifetime, "session.summary.changes", { id, component: PlacedComponent });
+      return;
+    case "sessionSummary":
+      contributeLayout(lifetime, "session.summary", { id, component: PlacedComponent });
       return;
     case "sharedClientEffect":
       lifetime.add(

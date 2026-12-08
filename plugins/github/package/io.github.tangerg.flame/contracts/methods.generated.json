@@ -1,5 +1,13 @@
 [
   {
+    "name": "flame.github/checkout-review.v1",
+    "kind": "query",
+    "target": "installation",
+    "description": "Read the uniquely saved pull request whose head repository, branch and commit match the checkout.",
+    "input": "schema.json#/$defs/CheckoutReviewV1Input",
+    "output": "schema.json#/$defs/CheckoutReviewV1Output"
+  },
+  {
     "name": "flame.github/create-issue-comment.v1",
     "kind": "command",
     "target": "installation",

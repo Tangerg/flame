@@ -38,10 +38,12 @@ type gitReader interface {
 }
 
 type Checkout struct {
-	Root   string
-	Head   string
-	Branch string
-	Linked bool
+	Root           string
+	Head           string
+	Branch         string
+	UpstreamBranch string
+	UpstreamURL    string
+	Linked         bool
 }
 
 func (v *VCS) Checkout(ctx context.Context, cwd string) (*Checkout, error) {

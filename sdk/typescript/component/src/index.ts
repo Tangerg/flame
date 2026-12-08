@@ -19,6 +19,7 @@ import type {
   SafetyClass,
   Session,
   Target,
+  WorkspaceCheckout,
   WorkspaceRef,
   PluginPointReference,
   RuntimeSubscribeRequest,
@@ -108,6 +109,10 @@ export interface WorkspaceChangesActionInput {
     readonly binary?: boolean;
   }[];
   openView(origin?: HTMLElement): void;
+}
+
+export interface SessionSummaryInput {
+  readonly checkout?: Readonly<WorkspaceCheckout>;
 }
 
 export type RecordedFileChange = Readonly<AppliedChange>;
