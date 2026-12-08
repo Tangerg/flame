@@ -363,6 +363,7 @@ export function ReadingList<T>({
   const root = useRef<HTMLDivElement>(null);
   const [list, setList] = useState<ReadingListHandle | null>(null);
   const currentList = useRef<ReadingListHandle | null>(null);
+  const resumeFollowing = useRef<ReadingListHandle | null>(null);
   const [windowed, setWindowed] = useState<{
     generation: number;
     anchor: { index: number; viewOffset: number } | null;
@@ -412,12 +413,18 @@ export function ReadingList<T>({
   }, [list, waitingForInitialEnd]);
   useLayoutEffect(() => {
     if (!list || !visible) return;
+    const shouldFollow = resumeFollowing.current === list;
+    resumeFollowing.current = null;
+    if (shouldFollow) void list.scrollToEnd({ animated: false });
     return () => {
       // A replaced windowed list is already unmounted; only the live list settles.
       if (currentList.current !== list) return;
+      // Cancelling a pending scroll also clears Legend's end-following intent.
+      const following = list.getState().isFollowingEnd;
+      resumeFollowing.current = following ? list : null;
       releaseInitialEnd();
       list.cancelScroll();
-      list.anchorVisibleContent();
+      if (!following) list.anchorVisibleContent();
     };
   }, [list, releaseInitialEnd, visible]);
   const compact = useEffectEvent(() => {
