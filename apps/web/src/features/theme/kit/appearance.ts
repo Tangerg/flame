@@ -48,6 +48,7 @@ export interface AppearancePreference {
   codeFontSize: number | null;
   fontSmoothing: boolean;
   density: UiDensity;
+  showActivitySteps: boolean;
   radiusScale: number;
   motionScale: number;
   paperTexture: PaperTexture;
@@ -67,6 +68,7 @@ export interface AppearanceEdit {
   setCodeFontSize: (size: number | null) => void;
   setFontSmoothing: (on: boolean) => void;
   setDensity: (density: UiDensity) => void;
+  setShowActivitySteps: (show: boolean) => void;
   setRadiusScale: (scale: number) => void;
   setMotionScale: (scale: number) => void;
   setPaperTexture: (texture: PaperTexture) => void;
@@ -90,6 +92,7 @@ export function defaultAppearance(): AppearancePreference {
     codeFontSize: null,
     fontSmoothing: true,
     density: DEFAULT_UI_DENSITY,
+    showActivitySteps: false,
     radiusScale: 1,
     motionScale: 1,
     paperTexture: "off",

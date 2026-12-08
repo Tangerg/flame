@@ -526,6 +526,7 @@ export const en = {
   "settings.density.compact": "Compact",
   "settings.density.comfortable": "Comfortable",
   "settings.density.spacious": "Spacious",
+  "settings.activitySteps": "Expand activity steps by default",
   "settings.motion": "Motion",
   "settings.contrast": "Contrast",
   "settings.paperTexture": "Paper texture",

@@ -464,6 +464,7 @@
   "settings.density.compact": "좁게",
   "settings.density.comfortable": "보통",
   "settings.density.spacious": "넓게",
+  "settings.activitySteps": "실행 단계 기본 펼침",
   "settings.motion": "모션",
   "settings.contrast": "대비",
   "settings.paperTexture": "종이 질감",

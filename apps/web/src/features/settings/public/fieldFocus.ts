@@ -15,6 +15,7 @@ export const APPEARANCE_FIELDS = {
   fontSmoothing: "settings.font.smoothing",
   layout: "settings.layout",
   density: "settings.density",
+  activitySteps: "settings.activitySteps",
   corners: "settings.radius",
   motion: "settings.motion",
   language: "settings.language.label",

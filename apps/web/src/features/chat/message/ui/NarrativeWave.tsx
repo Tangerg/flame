@@ -13,6 +13,7 @@ import { renderUnitKey } from "@/features/chat/message/application/renderUnitAnc
 import { seamStep } from "@/features/chat/message/ui/messageStyles";
 import { type BlockCtx } from "@/features/chat/message/ui/blockContext";
 import { waveGlyph } from "@/features/chat/message/ui/narrativeWaveGlyphs";
+import { useAppearance } from "@/features/theme/public/appearance";
 interface Props {
   messageId: string;
   units: MessageRenderUnit[];
@@ -28,13 +29,14 @@ interface Props {
 
 export function NarrativeWave({ messageId, units, facts, ctx, renderUnit }: Props) {
   const t = useT();
-  const [expanded, setOpen] = useState(false);
+  const showActivitySteps = useAppearance((s) => s.showActivitySteps);
+  const [expanded, setOpen] = useState<boolean | null>(null);
   const tools = waveToolCalls(units, facts.toolCalls);
   const revealing = ctx.quoteToolId !== undefined && tools.some((tool) => tool.id === ctx.quoteToolId);
   useLayoutEffect(() => {
     if (revealing) setOpen(true);
   }, [revealing]);
-  const open = expanded || revealing;
+  const open = revealing || (expanded ?? showActivitySteps);
   const summary = summarizeActivity(t, tools) || t("agent.steps", { count: waveStepCount(units) });
   const status = toolActivityStatus(tools);
 
@@ -52,6 +54,7 @@ export function NarrativeWave({ messageId, units, facts, ctx, renderUnit }: Prop
       {units.map((unit, index) => (
         <div
           key={renderUnitKey(messageId, unit)}
+          onFocusCapture={() => setOpen(true)}
           {...stylex.props(seamStep[unitSeam(units[index - 1], unit) ?? "none"])}
         >
           {unit.kind === "toolGroup" ? (

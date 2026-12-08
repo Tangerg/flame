@@ -11,6 +11,7 @@ import {
 } from "@/features/chat/tools/application/toolGroupModel";
 import { ToolGroupMember } from "@/features/chat/tools/ui/ToolGroupMember";
 import { ToolActivityStatus } from "@/features/chat/tools/ui/ToolActivityStatus";
+import { useAppearance } from "@/features/theme/public/appearance";
 import { space } from "@flame/ui/tokens.stylex";
 interface ToolGroupRowsProps {
   tools: ToolCall[];
@@ -30,11 +31,13 @@ const tg = stylex.create({
 export function ToolGroup({ tools, expandedIds, onExpandedChange, superseded, quoteToolId }: Props) {
   const [pinned, setPinned] = useState<ToolGroupPinnedState>(null);
   const t = useT();
+  const showActivitySteps = useAppearance((s) => s.showActivitySteps);
   const revealing = quoteToolId !== undefined && tools.some((tool) => tool.id === quoteToolId);
   useLayoutEffect(() => {
     if (revealing) setPinned(true);
   }, [revealing]);
-  const model = toolGroupModel(t, tools, revealing || pinned, superseded);
+  const expanded = pinned ?? (showActivitySteps ? true : null);
+  const model = toolGroupModel(t, tools, revealing || expanded, superseded);
   const status = toolActivityStatus(tools);
 
   return (

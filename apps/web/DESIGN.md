@@ -973,6 +973,10 @@ A single tool with adjacent reasoning keeps its individual row when the answer
 arrives. Its action, target, and result remain available from that row.
 Batches of tools can fold into an activity summary.
 
+Appearance can default activity summaries to open so each step is visible.
+The setting applies to the activity display only. Each summary and result can
+still be opened or closed individually.
+
 Every invocation takes the neutral tone whatever its safety class or outcome. The
 material result earns a surface only once the row is opened; colouring the
 identity glyph would turn a failure or a refusal back into a status card, which is

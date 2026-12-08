@@ -513,6 +513,7 @@
   "settings.density.compact": "紧凑",
   "settings.density.comfortable": "适中",
   "settings.density.spacious": "宽松",
+  "settings.activitySteps": "默认展开执行步骤",
   "settings.motion": "动效",
   "settings.contrast": "对比度",
   "settings.paperTexture": "纸质纹理",

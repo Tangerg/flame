@@ -464,6 +464,7 @@
   "settings.density.compact": "コンパクト",
   "settings.density.comfortable": "標準",
   "settings.density.spacious": "ゆったり",
+  "settings.activitySteps": "実行ステップを既定で展開",
   "settings.motion": "モーション",
   "settings.contrast": "コントラスト",
   "settings.paperTexture": "紙の質感",
