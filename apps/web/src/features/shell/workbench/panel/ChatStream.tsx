@@ -394,6 +394,7 @@ export function ChatStream() {
             overlayRef={composerOverlayRef}
             jumpRef={jumpRef}
             floating={started}
+            waitingForInput={root.status === "waiting"}
             notices={<ChatBanners sessionId={sessionId} />}
           >
             {pendingQuestion && (

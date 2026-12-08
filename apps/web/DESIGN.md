@@ -1139,6 +1139,10 @@ Run's last transcript row, with the receipt and the existing message-edit action
 When the original Run material is unavailable, its receipt appears at the end
 of the loaded transcript. The goal row shares the tray surface.
 
+When a Run awaits a decision, installed progress surfaces yield their space
+above the composer. The task overview still shows the current plan, and
+connection notices and recovery actions remain available.
+
 A question never takes the cursor when it arrives; the composer keeps focus and
 offers an answer button. Opening a question gives its prompt and actions space
 before the draft. The prompt and footer share the same inline inset at the

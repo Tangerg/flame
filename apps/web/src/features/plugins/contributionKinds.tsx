@@ -290,7 +290,7 @@ function contributePlacedComponent(
   );
   switch (placement) {
     case "composerStatus":
-      contributeLayout(lifetime, "composer.overlay.top", { id, component: PlacedComponent });
+      contributeLayout(lifetime, "composer.status", { id, component: PlacedComponent });
       return;
     case "goalEditor":
       contributeLayout(lifetime, "goal.editor", { id, component: PlacedComponent });

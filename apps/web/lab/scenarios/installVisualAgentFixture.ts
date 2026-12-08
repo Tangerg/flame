@@ -221,7 +221,7 @@ function visualPlanProgress(
     name: "flame.visual.plan-progress",
     setup(ctx) {
       const sources = visualComponentProps(runtime, ctx.contributions, "plan-progress");
-      contributeLayout(ctx.contributions, "composer.overlay.top", {
+      contributeLayout(ctx.contributions, "composer.status", {
         id: "plan-progress",
         component: () =>
           createElement(InstalledComponent, {

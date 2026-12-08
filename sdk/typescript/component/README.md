@@ -244,9 +244,11 @@ A `sessionSummary` has client scope and contributes to the active Session's
 Task Overview. It can render nothing when it has no relevant content. Its
 optional checkout input is the Runtime's current Git checkout observation.
 
-A `composerStatus` has Session scope and renders above that Session's
-composer. The host withdraws the component with its installation and retires
-its captured context when the displayed Session changes.
+A `composerStatus` has Session scope and provides supplementary progress above
+that Session's composer. While a run awaits a question or approval, the host
+withdraws this surface to give the pending decision priority. It mounts again
+when the run leaves that state. The host also withdraws it with its
+installation and retires the captured context when the displayed Session changes.
 
 Client effects use `registerTextSelectionAction` to offer an action in a
 reader's selection menu and command palette, with an optional keyboard

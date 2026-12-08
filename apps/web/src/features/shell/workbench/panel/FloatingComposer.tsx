@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { handoffFocus, ScrollRegion, useContentVisible } from "@flame/ui";
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useT } from "@/lib/i18n/index";
 import { Slot } from "@/extensions/host/Slot";
 import { JumpToBottomButton } from "@/features/shell/workbench/panel/JumpToBottomButton";
@@ -93,11 +93,28 @@ const fc = stylex.create({
   },
 });
 
-function ComposerNotices({ floating, children }: { floating: boolean; children: ReactNode }) {
+function ComposerNotices({
+  floating,
+  waitingForInput,
+  children,
+}: {
+  floating: boolean;
+  waitingForInput: boolean;
+  children: ReactNode;
+}) {
   const t = useT();
   const visible = useContentVisible();
   const regionRef = useRef<HTMLDivElement>(null);
   const [hasNotices, setHasNotices] = useState(false);
+  const retainStatusFocus = useCallback((status: HTMLDivElement | null) => {
+    if (!status) return;
+    const conversation = status.closest<HTMLElement>(
+      '[role="region"]:not([data-slot="composer-notices"])',
+    );
+    return () => {
+      handoffFocus(status, conversation);
+    };
+  }, []);
   useLayoutEffect(() => {
     const region = regionRef.current;
     if (!region || !visible) return;
@@ -114,6 +131,7 @@ function ComposerNotices({ floating, children }: { floating: boolean; children: 
     return () => observer.disconnect();
   }, [visible]);
 
+  const tray = stylex.props(fc.tray, floating && fc.clippedTray);
   return (
     <ScrollRegion
       ref={regionRef}
@@ -129,8 +147,13 @@ function ComposerNotices({ floating, children }: { floating: boolean; children: 
       <Slot
         name="composer.overlay.top"
         wrapper
-        className={stylex.props(fc.tray, floating && fc.clippedTray).className}
+        className={tray.className}
       />
+      {!waitingForInput && (
+        <div ref={retainStatusFocus} {...tray}>
+          <Slot name="composer.status" />
+        </div>
+      )}
     </ScrollRegion>
   );
 }
@@ -146,12 +169,14 @@ export function FloatingComposer({
   overlayRef,
   jumpRef,
   floating,
+  waitingForInput,
   notices,
   children,
 }: {
   overlayRef: RefObject<HTMLDivElement | null>;
   jumpRef: RefObject<HTMLDivElement | null>;
   floating: boolean;
+  waitingForInput: boolean;
   notices: ReactNode;
   children: ReactNode;
 }) {
@@ -165,7 +190,9 @@ export function FloatingComposer({
       <div {...stylex.props(rc.gutter, fc.floor, floating && fc.floatingFloor)}>
         {floating && <JumpToBottomButton dockRef={jumpRef} />}
         <div data-slot="composer-scrollport" {...stylex.props(fc.holder, floating && fc.scroll)}>
-          <ComposerNotices floating={floating}>{notices}</ComposerNotices>
+          <ComposerNotices floating={floating} waitingForInput={waitingForInput}>
+            {notices}
+          </ComposerNotices>
           {children}
         </div>
       </div>
