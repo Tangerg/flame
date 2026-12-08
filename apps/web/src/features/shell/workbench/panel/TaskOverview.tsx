@@ -85,7 +85,6 @@ const styles = stylex.create({
   attention: { position: "absolute", insetBlockStart: space.s0_5, insetInlineEnd: space.s0_5 },
   steps: { listStyle: "none", padding: 0, margin: 0, display: "grid", gap: space.s2 },
   leadingAction: { "--ghost-hang": 1 },
-  handoffAction: { justifySelf: "start" },
   history: {
     display: "flex",
     flexWrap: "wrap",
@@ -254,7 +253,7 @@ export function TaskOverview() {
             variant="ghost"
             size="sm"
             onClick={copyHandoff}
-            {...stylex.props(styles.leadingAction, styles.handoffAction)}
+            {...stylex.props(styles.leadingAction)}
           >
             {copyLabel}
           </Button>

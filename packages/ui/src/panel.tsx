@@ -81,8 +81,8 @@ const styles = stylex.create({
     minWidth: 0,
   },
   controls: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0,1fr)",
+    display: "flex",
+    flexDirection: "column",
     gap: layout.contentGap,
     paddingBlock: layout.controlGap,
     backgroundColor: surface.canvas,
