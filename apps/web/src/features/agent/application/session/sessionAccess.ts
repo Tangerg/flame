@@ -21,6 +21,7 @@ import {
 } from "@/features/agent/application/input/inputSubmission";
 import { type ChildFailureReads, type RunOutcomeRead, type RunOutcomeReads } from "./outcomeReads";
 import { type AgentSessionChildFailure, type AgentSessionSummary } from "./sessionQueries";
+import { type HiddenSessions, type SessionListEntry } from "./sessionListVisibility";
 
 // A refresh after an authoritative rewrite invalidates run events queued
 // against the replaced projection generation; an ordinary refresh retains them.
@@ -45,7 +46,10 @@ export interface AgentSessionStatePort {
   subscribeDeletedSession(listener: (id: string) => void): () => void;
   useRunOutcomeReads(): RunOutcomeReads;
   useChildFailureReads(): ChildFailureReads;
-  establishOutcomeReads(sessions: readonly AgentSessionSummary[]): void;
+  useHiddenSessions(): HiddenSessions;
+  getHiddenSessions(): HiddenSessions;
+  setSessionHidden(session: SessionListEntry, hidden: boolean): boolean;
+  reconcileSessionCatalog(sessions: readonly AgentSessionSummary[]): void;
   markRunOutcomeRead(id: string, outcome: RunOutcomeRead): void;
   markChildFailureRead(id: string, failure: Pick<AgentSessionChildFailure, "runId" | "rootRunId">): void;
 }

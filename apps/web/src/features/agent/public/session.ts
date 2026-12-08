@@ -10,6 +10,13 @@ export {
 export { type AgentSessionLifecycle } from "@/features/agent/application/session/sessionSelectionModel";
 export { useReconcilePersistedAgentSessions } from "@/features/agent/application/session/sessionList";
 export {
+  isSessionHidden,
+  useHiddenSessions,
+  useSetSessionHidden,
+  type HiddenSessions,
+  type SessionListEntry,
+} from "@/features/agent/application/session/sessionListVisibility";
+export {
   AGENT_SESSIONS_KEY,
   AGENT_SESSION_SUMMARY_KEY,
   fetchAgentSessionSummary,

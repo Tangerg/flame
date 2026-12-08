@@ -9,10 +9,10 @@ export function useReconcilePersistedAgentSessions(): void {
   useEffect(() => {
     const { state, runtime, commands } = agentAccess;
     if (!isSuccess || !data) return;
-    state.establishOutcomeReads(data);
+    state.reconcileSessionCatalog(data);
     const known = new Set(data.map(({ id }) => id));
     const { activeSessionId, openSessionIds } = state.getLifecycleSnapshot();
-    const candidates = new Set(openSessionIds);
+    const candidates = new Set([...openSessionIds, ...Object.keys(state.getHiddenSessions())]);
     if (activeSessionId) candidates.add(activeSessionId);
     const controller = new AbortController();
     const owner = commands.current();

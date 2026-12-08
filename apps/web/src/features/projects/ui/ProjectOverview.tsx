@@ -79,9 +79,12 @@ export function ProjectOverview({ projectId }: { projectId: string }) {
   const actions = useWorkIndexActions();
   const [, setReveal] = useTranscriptReveal();
   const catalog = useAgentSessions();
-  const { recents } = useWorkIndex();
+  const { recents, hidden } = useWorkIndex();
   const members = recents.filter((session) => session.projectId === projectId);
-  const { pending, inputFailure, retry } = useWorkAttention(members);
+  const { pending, inputFailure, retry } = useWorkAttention([
+    ...members,
+    ...hidden.filter((session) => session.projectId === projectId),
+  ]);
 
   const needsAttention = new Set(pending.map((item) => item.sessionId));
   const remaining = members.filter((session) => !needsAttention.has(session.id));

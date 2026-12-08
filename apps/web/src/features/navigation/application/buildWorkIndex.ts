@@ -1,9 +1,11 @@
 import { compareRuntimeInstants } from "@flame/runtime-client";
 import {
   isRunOutcomeRead,
+  isSessionHidden,
   unreadChildFailures,
   type AgentSessionSummary,
   type ChildFailureReads,
+  type HiddenSessions,
   type RunOutcomeReads,
 } from "@/features/agent/public/session";
 import { type WorkspaceFolderSummary } from "@/features/workspace/public/queries";
@@ -19,6 +21,7 @@ interface BuildWorkIndexInput {
   folders: readonly WorkspaceFolderSummary[] | undefined;
   projects: readonly ProjectSummary[] | undefined;
   sessions: readonly AgentSessionSummary[];
+  hiddenSessions: HiddenSessions;
   readOutcomes: RunOutcomeReads;
   childFailureReads: ChildFailureReads;
   pendingReviews: ReadonlyMap<string, number>;
@@ -26,12 +29,6 @@ interface BuildWorkIndexInput {
 
 function pinnedFirst(a: WorkSession, b: WorkSession): number {
   return Number(Boolean(b.favorite)) - Number(Boolean(a.favorite));
-}
-
-function toWorkSessionAttention(session: AgentSessionSummary): WorkSession["attention"] {
-  if (session.status === "running") return "running";
-  if (session.status === "waiting") return "waiting";
-  return "none";
 }
 
 function toWorkSession(
@@ -48,7 +45,8 @@ function toWorkSession(
     id: session.id,
     revision: session.revision,
     title: session.title,
-    attention: toWorkSessionAttention(session),
+    status: session.status,
+    lastRootOutcome: outcome,
     ...(unread && {
       unreadOutcome: { runId: outcome.runId, kind: outcome.type === "completed" ? "result" : "failure" },
     }),
@@ -73,12 +71,13 @@ export function buildWorkIndex({
   folders,
   projects,
   sessions,
+  hiddenSessions,
   readOutcomes,
   childFailureReads,
   pendingReviews,
 }: BuildWorkIndexInput): WorkIndexContent {
   const projectNames = new Map(projects?.map(({ id, name }) => [id, name]));
-  const recents = sessions
+  const catalog = sessions
     .map((session) => ({
       ...toWorkSession(session, readOutcomes, childFailureReads, pendingReviews.get(session.id)),
       projectName: session.projectId ? projectNames.get(session.projectId) : undefined,
@@ -86,7 +85,16 @@ export function buildWorkIndex({
     .sort((a, b) => compareRuntimeInstants(b.time, a.time));
   const byProject = new Map<string, WorkSession[]>();
   const byDirectory = new Map<string, WorkSession[]>();
-  for (const session of recents) {
+  const recents: WorkSession[] = [];
+  const hidden: WorkSession[] = [];
+  const indexedDirectories = new Set<string>();
+  for (const session of catalog) {
+    if (!session.projectId) indexedDirectories.add(session.workspacePath);
+    if (isSessionHidden(session, hiddenSessions)) {
+      hidden.push(session);
+      continue;
+    }
+    recents.push(session);
     if (session.projectId) {
       const members = byProject.get(session.projectId);
       if (members) members.push(session);
@@ -102,7 +110,7 @@ export function buildWorkIndex({
   // A folder whose Sessions all joined Projects has nothing left to show here.
   const groups: WorkGroup[] | undefined = folders?.flatMap((folder) => {
     const owned = byDirectory.get(folder.id) ?? [];
-    if (owned.length === 0 && folder.sessionCount > 0) return [];
+    if (!indexedDirectories.has(folder.id) && folder.sessionCount > 0) return [];
     return [
       {
         folder: toWorkFolder(folder),
@@ -116,5 +124,5 @@ export function buildWorkIndex({
     sessions: (byProject.get(project.id) ?? []).sort(pinnedFirst),
   }));
 
-  return { groups, projects: projectGroups, recents };
+  return { groups, projects: projectGroups, recents, hidden };
 }

@@ -1,12 +1,8 @@
-import { type AgentSessionChildFailure } from "@/features/agent/public/session";
+import { type AgentSessionChildFailure, type SessionListEntry } from "@/features/agent/public/session";
 
-type WorkSessionAttention = "running" | "waiting" | "none";
-
-export interface WorkSession {
-  id: string;
+export interface WorkSession extends SessionListEntry {
   revision: number;
   title: string;
-  attention: WorkSessionAttention;
   unreadOutcome?: { runId: string; kind: "result" | "failure" };
   childFailures?: readonly AgentSessionChildFailure[];
   pendingReviews?: number;
@@ -40,11 +36,11 @@ export interface WorkProjectGroup {
 }
 
 export function sessionIsRunning(session: WorkSession): boolean {
-  return session.attention === "running";
+  return session.status === "running";
 }
 
 export function sessionIsWaiting(session: WorkSession): boolean {
-  return session.attention === "waiting";
+  return session.status === "waiting";
 }
 
 export function sessionNeedsAttention(session: WorkSession): boolean {
@@ -64,6 +60,7 @@ export interface WorkIndexContent {
   groups: WorkGroup[] | undefined;
   projects: WorkProjectGroup[] | undefined;
   recents: WorkSession[];
+  hidden: WorkSession[];
 }
 
 export interface WorkIndex extends WorkIndexContent {

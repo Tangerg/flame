@@ -3,9 +3,13 @@ import * as stylex from "@stylexjs/stylex";
 import { type ReactElement, type RefObject, useRef, useState } from "react";
 import { IconButton, useContentVisible, vocab } from "@flame/ui";
 import {
+  isSessionHidden,
   sessionDisplayTitle,
   useDeleteSession,
+  useHiddenSessions,
+  useSetSessionHidden,
   useToggleFavorite,
+  type SessionListEntry,
 } from "@/features/agent/public/session";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import {
@@ -23,7 +27,7 @@ import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { ConfirmDialog, ContextMenu, DropdownMenu, Icon } from "@/ui/index";
 import { iconGlyph, type IconName } from "@/ui/icons/index";
 
-interface SessionTarget extends CapturedSession {
+interface SessionTarget extends CapturedSession, Omit<SessionListEntry, "id"> {
   projectId?: string;
   favorite?: boolean;
   workspacePath: string;
@@ -33,6 +37,7 @@ interface MenuAction {
   id: string;
   icon: IconName;
   label: string;
+  disabled?: boolean;
   run: () => void;
 }
 
@@ -49,8 +54,8 @@ function ActionItems({
   actions: readonly MenuAction[];
   disabled?: boolean;
 }) {
-  return actions.map(({ id, icon, label, run }) => (
-    <Menu.Item key={id} layout="glyph" disabled={disabled} onClick={run}>
+  return actions.map(({ id, icon, label, disabled: unavailable, run }) => (
+    <Menu.Item key={id} layout="glyph" disabled={disabled || unavailable} onClick={run}>
       <Icon name={icon} size="md" {...stylex.props(vocab.firstLine)} />
       <span {...stylex.props(vocab.wrapText)}>{label}</span>
     </Menu.Item>
@@ -73,6 +78,8 @@ export function SessionActionsMenu({
   const { messages } = useNotifications();
   const { data: projects } = useProjects();
   const contributedActions = useExtensionPoint(SESSION_ACTION);
+  const hidden = isSessionHidden(session, useHiddenSessions());
+  const setSessionHidden = useSetSessionHidden();
   const toggleFavorite = useToggleFavorite();
   const remove = useDeleteSession();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -115,6 +122,26 @@ export function SessionActionsMenu({
     icon: "fork",
     label: t("session.action.fork"),
     run: () => setDialog({ kind: "fork", session }),
+  });
+  actions.push({
+    id: "visibility",
+    icon: hidden ? "eye" : "archive",
+    label: t(hidden ? "session.action.showInLists" : "session.action.hideFromLists"),
+    disabled: session.status !== "idle",
+    run: () => {
+      const row = finalFocus?.current;
+      const sidebar = row?.closest<HTMLElement>(".agent-drawer");
+      if (!setSessionHidden(session, !hidden)) return;
+      if (!hidden) messages.show({ level: "success", message: t("session.hidden.notice") });
+      if (sidebar) {
+        requestAnimationFrame(() => {
+          const doc = sidebar.ownerDocument;
+          if (!row?.isConnected && sidebar.isConnected && doc.activeElement === doc.body) {
+            sidebar.focus();
+          }
+        });
+      }
+    },
   });
   const copies: MenuAction[] = [];
   if (workspacePath) {

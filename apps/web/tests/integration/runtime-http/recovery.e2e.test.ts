@@ -114,6 +114,7 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: restart and crash recovery", (
     expect(summaries.find(({ id }) => id === pinned.id)?.lastRootOutcome?.finishedAt).toBe(older);
     const index = buildWorkIndex({
       sessions: summaries,
+      hiddenSessions: {},
       folders: [{ id: pinned.workspace.ref.path, name: "Clock", sessionCount: 2 }],
       projects: [],
       readOutcomes: { [pinned.id]: { runId: "already-read-run", finishedAt: later } },

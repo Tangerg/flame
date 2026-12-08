@@ -13,8 +13,8 @@ const styles = stylex.create({
 
 export function AttentionSection() {
   const t = useT();
-  const { recents: sessions } = useWorkIndex();
-  const { pending, inputFailure, retry } = useWorkAttention(sessions);
+  const { recents, hidden } = useWorkIndex();
+  const { pending, inputFailure, retry } = useWorkAttention([...recents, ...hidden]);
 
   if (pending.length === 0 && !inputFailure) return null;
 

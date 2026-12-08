@@ -6,8 +6,10 @@ import { color, leading, space, type } from "@flame/ui/tokens.stylex";
 import { useAgent } from "@/features/agent/public/agent";
 import {
   fetchAgentSessionSummary,
+  isSessionHidden,
   useActiveSession,
   useAgentSessions,
+  useHiddenSessions,
 } from "@/features/agent/public/session";
 import { workbenchSessionCatalog } from "@/features/command/menu/application/sessionMatches";
 import { useRuntime } from "@/features/connection/public/runtime";
@@ -72,16 +74,19 @@ export function useWorkbenchSearch(open: boolean, query: string) {
   const active = useActiveSession();
   const cwd = active?.workspace.availability === "available" ? active.workspace.path : undefined;
   const sessions = useAgentSessions();
+  const hiddenSessions = useHiddenSessions();
   const projects = useProjects();
   const searchSessions = open && available;
-  const catalog = useMemo(
-    () =>
-      searchSessions
-        ? workbenchSessionCatalog(sessions.data ?? [], projects.data ?? [], t)
-        : undefined,
-    [searchSessions, sessions.data, projects.data, t],
-  );
   const term = query.trim();
+  const showRecents = term === "";
+  const catalog = useMemo(() => {
+    if (!searchSessions) return undefined;
+    const all = sessions.data ?? [];
+    const matches = showRecents
+      ? all.filter((session) => !isSessionHidden(session, hiddenSessions))
+      : all;
+    return workbenchSessionCatalog(matches, projects.data ?? [], t);
+  }, [searchSessions, sessions.data, projects.data, hiddenSessions, showRecents, t]);
   const [settledQuery] = useDebouncedValue(term, { wait: 160 });
   const fileScope = open && available && cwd && term;
   const fileQuery =

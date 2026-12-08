@@ -410,9 +410,12 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   file matches. Each Session shows its Project and workspace. Mod+Shift+P opens
   the actions scope of the same palette. Text search belongs to the active reader.
   Tools & plugins opens the Plugins settings pane.
-  Grouped, Recent, and Pinned are views of the same Sessions. Recent
+  Projects, Folders, Recent, and Pinned are sections of the same index. Recent
   follows Runtime activity across Projects and folders. Pinned reads the
-  existing pin. Switching views preserves the grouped disclosure state. The
+  existing pin. Idle Sessions can be hidden from daily sections on this client.
+  The collapsed Hidden section and typed search still open them, and their
+  Session menu can move them back. A new Run also brings a hidden Session back.
+  History, materials, and pending reviews keep their existing lifecycles. The
   footer keeps Settings, notifications, and appearance in reach at the bottom.
 - **Needs attention** shows open questions, approvals, unread Run failures,
   and delivered versions awaiting an explicit viewed mark.

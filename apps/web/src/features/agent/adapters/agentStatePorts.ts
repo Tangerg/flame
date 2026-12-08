@@ -150,7 +150,14 @@ export function createAgentState(
     useActiveSessionId: () => navigation.use((location) => location.session),
     useRunOutcomeReads: () => useAgentSessionStore((state) => state.readOutcomes),
     useChildFailureReads: () => useAgentSessionStore((state) => state.readChildFailures),
-    establishOutcomeReads: (sessions) => useAgentSessionStore.getState().establishOutcomeReads(sessions),
+    useHiddenSessions: () => useAgentSessionStore((state) => state.hiddenSessions),
+    getHiddenSessions: () => useAgentSessionStore.getState().hiddenSessions,
+    setSessionHidden: (session, hidden) => useAgentSessionStore.getState().setSessionHidden(session, hidden),
+    reconcileSessionCatalog: (sessions) => {
+      const store = useAgentSessionStore.getState();
+      store.establishOutcomeReads(sessions);
+      store.revealChangedSessions(sessions);
+    },
     markRunOutcomeRead: (id, outcome) => {
       if (activeSessionId() === id) useAgentSessionStore.getState().markRunOutcomeRead(id, outcome);
     },
@@ -172,7 +179,9 @@ export function createAgentState(
     closeSession,
     deleteSession: (id) => {
       closeSession(id, { replace: true });
-      useAgentSessionStore.getState().forgetOutcomeRead(id);
+      const store = useAgentSessionStore.getState();
+      store.forgetOutcomeRead(id);
+      store.forgetSessionVisibility(id);
       for (const listener of deletedSessionListeners) listener(id);
     },
     subscribeDeletedSession: (listener) => {

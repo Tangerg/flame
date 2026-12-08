@@ -54,6 +54,19 @@ function RecentSection() {
   );
 }
 
+function HiddenSection() {
+  const t = useT();
+  const { activeSessionId, hidden } = useWorkIndex();
+  const actions = useWorkIndexActions();
+  if (hidden.length === 0) return null;
+
+  return (
+    <CollectionSection title={t("workIndex.section.hidden")} collapsible>
+      <SessionList sessions={hidden} actions={actions} activeSessionId={activeSessionId} />
+    </CollectionSection>
+  );
+}
+
 export const sidebarActivity = definePlugin({
   name: "flame.builtin.sidebar-activity",
   setup(ctx) {
@@ -71,6 +84,11 @@ export const sidebarActivity = definePlugin({
       id: "recent",
       order: 10,
       component: RecentSection,
+    });
+    contributeWorkIndexItem(ctx.contributions, {
+      id: "hidden",
+      order: 20,
+      component: HiddenSection,
     });
   },
 });
