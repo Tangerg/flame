@@ -20,7 +20,9 @@ opens the retained revision. Selecting a Run opens its original Session, where
 the Runtime owns the pending reply or cancellation.
 
 Open **Work inbox** from the workspace view catalog to see pending requests
-and recent execution issues across Sessions. Select a question or approval
+and execution issues across Sessions. The inbox reports no pending work only
+after both lists finish loading. It keeps items already found if a later page
+fails and shows that the check is incomplete. Select a question or approval
 to open its original conversation or Subagent transcript at the request.
 Select an execution issue to inspect the Run outcome. Expand a Project to see its pause policy,
 source gaps, claim rechecks and reviewed deliverables. Each research entry

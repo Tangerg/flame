@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ComponentContext, Translate } from "@flame/component-sdk";
 import { asRunId, asSessionId } from "@flame/runtime-client";
-import type { RunOutcome, RunRef } from "@flame/runtime-client/wire";
+import type { RunOutcome } from "@flame/runtime-client/wire";
 import {
   Disclosure,
   Metadata,
@@ -25,18 +25,12 @@ import {
   InboxSessionLink,
   ResearchNoticeRows,
   researchNotices,
-  runAttention,
 } from "./researchInbox";
+import { readWorkInboxRuns, workInboxAttention } from "./workInboxRuns";
 import { researchTarget } from "./researchTarget";
 import { listWork, readWork } from "./work";
 
 type InboxProps = { context: ComponentContext; t: Translate };
-
-function attention(run: RunRef) {
-  return run.outcome?.unresolvedEffects?.length
-    ? "inboxUnconfirmed"
-    : runAttention(run.status, run.outcome?.type);
-}
 
 function outcomeDetail(outcome?: RunOutcome) {
   switch (outcome?.type) {
@@ -55,27 +49,7 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
   useEffect(() => context.views?.subscribeTarget(select), [context.views]);
 
   const readRuns = useCallback(
-    async (signal: AbortSignal) => {
-      const [pending, recent, sessions] = await Promise.all([
-        context.runtime.interrupts.list(undefined, signal).autoPagingToArray(),
-        context.runtime.runs.list({ statuses: ["finished"] }, signal),
-        context.runtime.sessions.list({}, signal),
-      ]);
-      const titles = new Map(sessions.data.map(({ id, title }) => [id, title]));
-      const requests = pending.flatMap(({ sessionId, rootRunId, interrupts }) =>
-        interrupts.map((interrupt) => ({
-          sessionId,
-          title: titles.get(sessionId) || sessionId,
-          childRunId: interrupt.runId === rootRunId ? null : interrupt.runId,
-          interrupt,
-        })),
-      );
-      const issues = recent.data.flatMap((run) => {
-        const state = attention(run);
-        return state ? [{ run, state, title: titles.get(run.sessionId) }] : [];
-      });
-      return { requests, issues };
-    },
+    (signal: AbortSignal) => readWorkInboxRuns(context.runtime, signal),
     [context.runtime],
   );
   const readProjects = useCallback(
@@ -90,6 +64,7 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
   const hasRuns = Boolean(
     runs.value?.requests.length || runs.value?.issues.length,
   );
+  const failures = runs.error ? [runs.error] : (runs.value?.failures ?? []);
 
   return (
     <Panel
@@ -100,7 +75,26 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
         {selected && (
           <RunReview key={selected} runId={selected} context={context} t={t} />
         )}
-        {runs.error && <Metadata role="alert">{runs.error}</Metadata>}
+        {failures.length > 0 && (
+          <>
+            <Metadata role="status">{t("inboxCheckIncomplete")}</Metadata>
+            <Disclosure>
+              <Disclosure.Heading>
+                <Disclosure.Trigger>
+                  {t("inboxErrorDetails")}
+                  <Disclosure.Indicator />
+                </Disclosure.Trigger>
+              </Disclosure.Heading>
+              <Disclosure.Content>
+                <Disclosure.Body>
+                  {failures.map((failure) => (
+                    <Metadata key={failure}>{failure}</Metadata>
+                  ))}
+                </Disclosure.Body>
+              </Disclosure.Content>
+            </Disclosure>
+          </>
+        )}
         <RecordGroup variant="list" hidden={!hasRuns}>
           {runs.value?.requests.map(
             ({ sessionId, title, childRunId, interrupt }) => (
@@ -140,8 +134,8 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
             </RecordButton>
           ))}
         </RecordGroup>
-        {!runs.error && !hasRuns && (
-          <Metadata>{t(runs.value ? "inboxEmpty" : "loading")}</Metadata>
+        {!failures.length && !hasRuns && (
+          <Metadata>{t(runs.value ? "inboxEmpty" : "inboxChecking")}</Metadata>
         )}
       </PanelSection>
       <PanelSection title={t("inboxProjects")}>
@@ -162,7 +156,9 @@ export function WorkspaceInbox({ context, t }: InboxProps) {
           </Disclosure>
         ))}
         {!projects.error && !projects.value?.length && (
-          <Metadata>{t(projects.value ? "inboxEmpty" : "loading")}</Metadata>
+          <Metadata>
+            {t(projects.value ? "inboxNoProjects" : "loading")}
+          </Metadata>
         )}
       </PanelSection>
     </Panel>
@@ -185,7 +181,7 @@ function RunReview({ context, t, runId }: InboxProps & { runId: string }) {
   if (error) return <Metadata role="alert">{error}</Metadata>;
   if (!value) return <Metadata>{t("loading")}</Metadata>;
   const { run, session } = value;
-  const state = attention(run);
+  const state = workInboxAttention(run);
   const problem = outcomeDetail(run.outcome);
   return (
     <RecordGroup>

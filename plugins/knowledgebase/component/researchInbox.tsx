@@ -17,21 +17,10 @@ import { projectNumber } from "@frame/sdk/json";
 import type { MethodOutputs } from "../package/io.github.tangerg.flame/contracts/methods.generated";
 import { researchTarget, researchView } from "./researchTarget";
 import { projectRunTopics, useInboxRead } from "./inboxRead";
+import { runAttention } from "./workInboxRuns";
 
 type Claims = MethodOutputs["flame.knowledgebase/list-claims.v1"];
 type Materials = MethodOutputs["flame.knowledgebase/list.v1"];
-const needsAttention = new Map([
-  ["failed", "inboxFailed"],
-  ["timedOut", "inboxTimedOut"],
-  ["lost", "inboxLost"],
-]);
-
-export function runAttention(status: string, outcome?: string) {
-  return status === "waiting"
-    ? "inboxWaiting"
-    : needsAttention.get(outcome ?? "");
-}
-
 type ResearchNotice = { target: string; title: string; status?: string };
 
 export function researchNotices(
