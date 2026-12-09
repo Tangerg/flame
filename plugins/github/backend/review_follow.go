@@ -18,7 +18,6 @@ import (
 )
 
 const reviewPollInterval = 2 * time.Minute
-const issueProgressInterval = 2 * time.Second
 
 type followedReview struct {
 	wire.IssueInput
@@ -60,11 +59,20 @@ func (c *connector) reviewBackground(lifetime context.Context, interval time.Dur
 		Run: func(ctx context.Context) {
 			ticker := time.NewTicker(interval)
 			defer ticker.Stop()
-			var progress <-chan time.Time
+			// Issue work advances when a Runtime Run changes; GitHub itself is
+			// only rescanned on the review interval.
+			var progress <-chan struct{}
 			if c.issuePolicy != nil && client != nil {
-				issueTicker := time.NewTicker(min(interval, issueProgressInterval))
-				defer issueTicker.Stop()
-				progress = issueTicker.C
+				changed := make(chan struct{}, 1)
+				go client.WatchRuntimeTopics(ctx, []protocol.RuntimeTopic{protocol.TopicRunsChanged, protocol.TopicProjectsChanged}, func() {
+					select {
+					case changed <- struct{}{}:
+					default:
+					}
+				}, func(err error) {
+					slog.WarnContext(ctx, "github: watch Runtime changes", "error", err)
+				})
+				progress = changed
 			}
 			announce := func() {
 				if err := notify(ctx); err != nil && ctx.Err() == nil {
@@ -72,6 +80,8 @@ func (c *connector) reviewBackground(lifetime context.Context, interval time.Dur
 				}
 			}
 			scan := true
+			failures := 0
+			var retry <-chan time.Time
 			for {
 				if scan {
 					c.pollReviews(ctx, announce)
@@ -83,10 +93,23 @@ func (c *connector) reviewBackground(lifetime context.Context, interval time.Dur
 						announce()
 					}
 				}
+				advanced := false
 				if progress != nil {
-					c.advanceIssueDeliveries(ctx, client, scan, announce)
+					var failed bool
+					advanced, failed = c.advanceIssueDeliveries(ctx, client, scan, announce)
+					retry = nil
+					if failed {
+						retry = time.After(min(time.Second<<min(failures, 5), 30*time.Second))
+						failures++
+					} else {
+						failures = 0
+					}
 				}
 				scan = true
+				if advanced {
+					scan = false
+					continue
+				}
 				select {
 				case <-ctx.Done():
 					return
@@ -96,6 +119,8 @@ func (c *connector) reviewBackground(lifetime context.Context, interval time.Dur
 					announce()
 					scan = false
 				case <-progress:
+					scan = false
+				case <-retry:
 					scan = false
 				}
 			}

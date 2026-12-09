@@ -52,45 +52,69 @@ func (c *connector) setup(ctx context.Context, setup pluginmcp.Setup) (io.Closer
 	return nil, nil
 }
 
+// Runs advance on Runtime change notices and on their own progress, since an
+// advanced record may be ready for its next step at once. Only a failed
+// observation is retried on a clock: nothing announces that its cause cleared.
 func (c *connector) runWorker(ctx context.Context, host *runtimeclient.Client, contribution string) {
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
+	changed := make(chan struct{}, 1)
+	signal := func() {
+		select {
+		case changed <- struct{}{}:
+		default:
+		}
+	}
+	go host.WatchRuntimeTopics(ctx, []protocol.RuntimeTopic{protocol.TopicRunsChanged, protocol.TopicProjectsChanged}, signal, func(err error) {
+		slog.WarnContext(ctx, "methods: watch Runtime changes", "error", err)
+	})
 	dirty := true
+	failures := 0
+	var retry <-chan time.Time
 	for {
-		if changed := c.advanceAll(ctx, host); changed || dirty {
+		select {
+		case <-ctx.Done():
+			return
+		case <-changed:
+		case <-c.wake:
+			dirty = true
+		case <-retry:
+		}
+		advanced, failed := c.advanceAll(ctx, host)
+		if advanced || dirty {
 			if err := host.NotifyPluginChange(ctx, protocol.PluginChangeNotice{Contribution: contribution}, protocol.CallOptions{}); err != nil && ctx.Err() == nil {
 				slog.WarnContext(ctx, "methods: notify project", "error", err)
 			}
 		}
-		dirty = false
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		case <-c.wake:
-			dirty = true
+		dirty, retry = false, nil
+		if advanced {
+			signal()
+		}
+		if failed {
+			retry = time.After(min(time.Second<<min(failures, 5), 30*time.Second))
+			failures++
+		} else {
+			failures = 0
 		}
 	}
 }
 
-func (c *connector) advanceAll(ctx context.Context, host *runtimeclient.Client) bool {
+func (c *connector) advanceAll(ctx context.Context, host *runtimeclient.Client) (changed, failed bool) {
 	works, err := c.store.pendingExecutions(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
 			slog.WarnContext(ctx, "methods: read pending executions", "error", err)
 		}
-		return false
+		return false, true
 	}
-	changed := false
 	for _, original := range works {
 		work := original
 		if err := c.advance(ctx, host, &work); err != nil {
 			if ctx.Err() != nil {
-				return changed
+				return changed, false
 			}
 			switch {
 			case errors.Is(err, protocol.ErrSessionBusy):
 				work.Reason = "Project admission is paused or a Run is using the worktree."
+				failed = true
 			case errors.Is(err, protocol.ErrIdempotencyStoreMismatch):
 				work.State, work.Reason = wire.Blocked, "The original Runtime authority is unavailable."
 			default:
@@ -99,21 +123,23 @@ func (c *connector) advanceAll(ctx context.Context, host *runtimeclient.Client) 
 				} else {
 					slog.WarnContext(ctx, "methods: observe execution", "execution", work.ID, "error", err)
 					work.Reason = "Waiting to confirm the original Run or evidence."
+					failed = true
 				}
 			}
 		}
 		if ctx.Err() != nil {
-			return changed
+			return changed, false
 		}
 		if !reflect.DeepEqual(work, original) {
 			if err := c.store.update(ctx, work); err != nil {
 				slog.WarnContext(ctx, "methods: retain execution", "execution", work.ID, "error", err)
+				failed = true
 			} else {
 				changed = true
 			}
 		}
 	}
-	return changed
+	return changed, failed
 }
 
 func (c *connector) advance(ctx context.Context, host *runtimeclient.Client, work *record) error {

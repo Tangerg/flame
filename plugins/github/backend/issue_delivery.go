@@ -16,7 +16,9 @@ import (
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 )
 
-func (c *connector) advanceIssueDeliveries(ctx context.Context, client *runtimeclient.Client, refreshCI bool, announce func()) {
+// An advanced item may be ready for its next step at once, and a failed one is
+// retried because nothing announces that its cause has cleared.
+func (c *connector) advanceIssueDeliveries(ctx context.Context, client *runtimeclient.Client, refreshCI bool, announce func()) (advanced, failed bool) {
 	p := c.issuePolicy
 	var repoID, before int64
 	for {
@@ -24,8 +26,9 @@ func (c *connector) advanceIssueDeliveries(ctx context.Context, client *runtimec
 		if err != nil || len(items) == 0 {
 			if err != nil && ctx.Err() == nil {
 				slog.WarnContext(ctx, "github: read issue work queue", "error", err)
+				failed = true
 			}
-			return
+			return advanced, failed
 		}
 		for _, item := range items {
 			if !c.issuePolicy.matchesCapture(item) || item.Status == issueReady && !refreshCI {
@@ -34,24 +37,27 @@ func (c *connector) advanceIssueDeliveries(ctx context.Context, client *runtimec
 			if repoID == 0 {
 				repoID, err = c.issueRepositoryID(ctx)
 				if err != nil {
-					return
+					return advanced, ctx.Err() == nil
 				}
 			}
 			changed, err := c.advanceIssue(ctx, client, repoID, &item, refreshCI)
 			if ctx.Err() != nil {
-				return
+				return advanced, false
 			}
 			if err != nil {
 				slog.WarnContext(ctx, "github: advance issue delivery", "work", item.ID, "error", err)
+				failed = true
 				if item.Reason == "" {
 					item.Reason = "The current step could not be confirmed. Flame will check again."
 					changed = true
 				}
 			}
 			if changed {
-				if err := c.store.saveIssueDelivery(ctx, item); err != nil {
-					slog.WarnContext(ctx, "github: retain issue delivery", "work", item.ID, "error", err)
+				if saveErr := c.store.saveIssueDelivery(ctx, item); saveErr != nil {
+					slog.WarnContext(ctx, "github: retain issue delivery", "work", item.ID, "error", saveErr)
+					failed = true
 				} else {
+					advanced = advanced || err == nil
 					announce()
 				}
 			}
