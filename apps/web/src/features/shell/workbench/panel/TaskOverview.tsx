@@ -108,7 +108,7 @@ const styles = stylex.create({
   text: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
 });
 
-export function TaskOverviewAction() {
+export function TaskOverviewAction({ onReturn }: { onReturn?: () => void }) {
   const t = useT();
   const workspace = useWorkspace();
   const dock = useWorkspaceDock();
@@ -128,8 +128,9 @@ export function TaskOverviewAction() {
         aria-label={label}
         aria-expanded={open}
         onClick={(event) => {
-          if (open) collapseWorkspaceDock(workspace);
-          else openWorkspaceViewInDock(workspace, TASK_OVERVIEW_ID, event.currentTarget);
+          if (!open) openWorkspaceViewInDock(workspace, TASK_OVERVIEW_ID, event.currentTarget);
+          else if (onReturn) onReturn();
+          else collapseWorkspaceDock(workspace);
         }}
         variant={open ? "tertiary" : "ghost"}
         size="sm"

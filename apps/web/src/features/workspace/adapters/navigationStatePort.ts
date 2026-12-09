@@ -253,7 +253,13 @@ export function createWorkspaceNavigation(
     if (!origin) return;
     const location = navigation.get();
     const state = useContextDockStore.getState();
-    const returnDockId = markedDockViewId(origin);
+    const restoreDockOnReturn =
+      location.view === null && registeredView(id)?.dock?.restoreDockOnReturn === true;
+    const returnDockId = restoreDockOnReturn ? location.dock : markedDockViewId(origin);
+    const hiddenDockViewId =
+      restoreDockOnReturn && location.dock === null
+        ? state.dockTabToShow(WORKSPACE_DOCK_CATALOG)
+        : null;
     const sourceViewId = location.view ?? (returnDockId === location.dock ? returnDockId : null);
     const transcript = target ? transcriptSourceAt("tool", origin) : undefined;
     const returnSource: WorkspaceInspection["returnSource"] =
@@ -274,6 +280,9 @@ export function createWorkspaceNavigation(
         restoreOrigin,
         activeElement: origin.ownerDocument.activeElement,
         returnSource,
+        dockReturn: restoreDockOnReturn
+          ? { hiddenTab: state.dockTabs.find(({ viewId }) => viewId === hiddenDockViewId) }
+          : undefined,
         returnTarget: sourceViewId !== null ? location.target : null,
         returnLinkSource: sourceViewId !== null ? location.source : null,
         taskSource: target && transcript && transcript.sessionId === location.session
@@ -404,7 +413,15 @@ export function createWorkspaceNavigation(
         if (folderId || (reader && !reader.pinned)) state.setFileViewer(viewId, fileViewer, folderId);
       }
       if (dockViewId) state.adoptDockLocation(dockViewId);
-      const replacesDock = dockViewId !== null || inspection.viewId === WORKSPACE_DOCK_CATALOG;
+      else if (inspection.dockReturn) {
+        const { hiddenTab } = inspection.dockReturn;
+        if (hiddenTab && state.dockTabs.includes(hiddenTab)) state.adoptDockLocation(hiddenTab.viewId);
+        else state.closeDockTab(inspection.viewId);
+      }
+      const replacesDock =
+        dockViewId !== null ||
+        inspection.dockReturn !== undefined ||
+        inspection.viewId === WORKSPACE_DOCK_CATALOG;
       const dock = replacesDock ? dockViewId : navigation.get().dock;
       navigation.go({
         view: mainViewId,

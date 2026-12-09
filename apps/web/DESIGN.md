@@ -502,7 +502,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   terminal outcome. The toolbar and the overview open the same transcript
   entry for an outcome with details.
 - The task overview control sits beside the Dock toggle and opens and closes the
-  overview. It marks a run waiting for input. Material navigation controls
+  overview. The control and Escape restore the prior panel and focus the opener.
+  A previously closed Dock stays closed and remembers its prior selection. The
+  overview control marks a run waiting for input. Material navigation controls
   belong to the readers. The overview puts the plan, changes, sources and
   active work before the environment. Change rows open their contributed
   review view. Source rows open captured references and images. The environment

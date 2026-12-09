@@ -79,7 +79,7 @@ import {
   WorkspaceViewPicker,
 } from "@/features/shell/workbench/panel/DockHeader";
 import { WorkspaceViewStack } from "@/features/shell/workbench/panel/WorkspaceViewStack";
-import { TaskOverviewAction } from "@/features/shell/workbench/panel/TaskOverview";
+import { TASK_OVERVIEW_ID, TaskOverviewAction } from "@/features/shell/workbench/panel/TaskOverview";
 import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
 import { useWorkIndexActions } from "@/features/navigation/public/workIndex";
 import { type WorkspaceFolderVisit } from "@/features/workspace/public/fileBrowser";
@@ -497,7 +497,13 @@ export function ChatPanel({ ref }: Props) {
             </Group>
             {dockToggleShown && (
               <div className="agent-dock-control">
-                <TaskOverviewAction />
+                <TaskOverviewAction
+                  onReturn={
+                    inspectionReturn?.inspection.viewId === TASK_OVERVIEW_ID
+                      ? inspectionReturn.onReturn
+                      : undefined
+                  }
+                />
                 <AgentDockToggle
                   open={dockVisible}
                   onToggle={(origin) =>
