@@ -464,9 +464,11 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   A selected session expands its group when it first appears in the index.
   The list's Show more control stays after the recent sessions. The additional
   rows follow it in tab order, and the current session remains visible on collapse.
-- The sidebar, folder picker, and Session search use the
-  shortest distinct directory suffix from the loaded catalog. Folder choices
-  stay on one line and preserve the complete path for inspection and use.
+- The sidebar, folder picker, and Session search use the shortest distinct
+  directory suffix from the loaded catalog. The sidebar and picker lead with
+  the folder name and show the qualifying directory on the same line when
+  needed. The qualifier keeps its distinguishing ancestor visible when the
+  rest clips. Folder choices preserve the complete path for inspection and use.
 - Choosing a working folder keeps the current surface visible until the Session
   is created. The folder dialog offers native browsing when Runtime shares the
   desktop filesystem. Its description shows the Project and working location.
