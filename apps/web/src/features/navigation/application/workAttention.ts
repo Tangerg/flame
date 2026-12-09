@@ -6,10 +6,8 @@ import { approvalHeadline } from "@/features/chat/public/message/rendering";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useOpenInterrupt } from "@/features/workspace/public/useOpenInterrupt";
-import {
-  openWorkspaceSubagentRun,
-  selectWorkspaceChat,
-} from "@/features/workspace/public/navigation";
+import { useShowTranscript } from "@/features/workspace/public/useShowTranscript";
+import { openWorkspaceSubagentRun } from "@/features/workspace/public/navigation";
 import { type WorkSession } from "@/features/navigation/domain/workIndex";
 import { useWorkIndexActions } from "@/features/navigation/application/workIndexActions";
 import { useSessionReviews } from "@/features/navigation/application/sessionReviews";
@@ -22,6 +20,7 @@ export function useWorkAttention(sessions: readonly WorkSession[]) {
   const actions = useWorkIndexActions();
   const workspace = useWorkspace();
   const openInterrupt = useOpenInterrupt();
+  const showTranscript = useShowTranscript();
   const [, setReveal] = useTranscriptReveal();
   const sessionById = new Map(sessions.map((session) => [session.id, session]));
   const inputFailure = available ? inputs.error : null;
@@ -60,7 +59,7 @@ export function useWorkAttention(sessions: readonly WorkSession[]) {
         detail: t("workIndex.pending.viewFailure"),
         open: () => {
           actions.selectSession(session.id);
-          selectWorkspaceChat(workspace, "hide-dock");
+          showTranscript(session.id);
           setReveal?.({ kind: "runOutcome", sessionId: session.id, runId: result.runId });
         },
       },

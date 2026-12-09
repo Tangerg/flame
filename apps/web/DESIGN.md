@@ -510,7 +510,8 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   overview for the full directory.
   Pending actions appear first in the overview, followed by the latest
   terminal outcome. The toolbar and the overview open the same transcript
-  entry for an outcome with details.
+  entry for an outcome with details. Opening a request or outcome in the
+  visible conversation keeps the adjacent Dock and its reading position.
 - The task overview control sits beside the Dock toggle and opens and closes the
   overview. The control and Escape restore the prior panel and focus the opener.
   A previously closed Dock stays closed and remembers its prior selection. The

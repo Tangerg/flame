@@ -15,7 +15,6 @@ import {
   useCopy,
   vocab,
 } from "@flame/ui";
-import { usePanelHostDensity } from "@flame/ui/panel";
 import { space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { useLocale, useT } from "@/lib/i18n/index";
 import { fmtTokens } from "@/lib/format";
@@ -59,6 +58,7 @@ import { useRendererTitle } from "@/features/plugins/public/renderers";
 import { useRuntimeCommandsAvailable } from "@/features/connection/public/serviceStatus";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { useOpenInterrupt } from "@/features/workspace/public/useOpenInterrupt";
+import { useShowTranscript } from "@/features/workspace/public/useShowTranscript";
 import {
   collapseWorkspaceDock,
   openWorkspaceSubagentRun,
@@ -175,7 +175,7 @@ export function TaskOverview() {
   const context = useContextUsage();
   const [, setReveal] = useTranscriptReveal();
   const openInterrupt = useOpenInterrupt();
-  const fullPane = usePanelHostDensity() === "page";
+  const showTranscript = useShowTranscript();
   const resolveRenderer = useStandaloneToolResult();
   const rendererTitle = useRendererTitle();
   const evidence = useMemo(() => taskOverviewEvidence(rows), [rows]);
@@ -287,7 +287,7 @@ export function TaskOverview() {
               <RecordButton
                 key={input.itemId}
                 onClick={({ currentTarget }) =>
-                  openInterrupt?.(input, currentTarget, fullPane ? "hide-dock" : "preserve-dock")
+                  openInterrupt?.(input, currentTarget)
                 }
               >
                 <RecordSummary title={<bdi>{title}</bdi>} />
@@ -322,7 +322,7 @@ export function TaskOverview() {
           <RecordGroup variant="list">
             <RecordButton
               onClick={() => {
-                if (fullPane) workspace.navigation.selectChat("hide-dock");
+                showTranscript(latestFinishedRun.sessionId);
                 setReveal({
                   kind: "runOutcome",
                   sessionId: latestFinishedRun.sessionId,

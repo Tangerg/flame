@@ -1,4 +1,3 @@
-import { isConcealed } from "@flame/ui";
 import { useAgent } from "@/features/agent/public/agent";
 import { type InstalledViewTarget } from "@flame/component-sdk/view-reference";
 import { useNotifications } from "@/features/notifications/public/notifier";
@@ -8,15 +7,16 @@ import {
   useSetWorkspaceToolExpanded,
 } from "@/features/workspace/public/navigation";
 import { useWorkspace } from "@/features/workspace/public/workspace";
+import { useShowTranscript } from "@/features/workspace/public/useShowTranscript";
 import { useT } from "@/lib/i18n/index";
-import { useTranscriptReader, useTranscriptReveal } from "@/ui/agent/transcript-reader";
+import { useTranscriptReveal } from "@/ui/agent/transcript-reader";
 import { type TranscriptSource } from "@/ui/agent/transcript-source";
 
 export function useOpenReferenceSource() {
   const agent = useAgent();
   const workspace = useWorkspace();
   const [, reveal] = useTranscriptReveal();
-  const reader = useTranscriptReader();
+  const showTranscript = useShowTranscript();
   const expandTool = useSetWorkspaceToolExpanded();
   const { messages } = useNotifications();
   const t = useT();
@@ -49,11 +49,7 @@ export function useOpenReferenceSource() {
       if (source.childRunId) {
         openWorkspaceSubagentRun(workspace, source.childRunId, origin);
       } else {
-        const viewport =
-          reader?.sessionId === source.sessionId ? reader.list.getScrollableNode() : null;
-        if (!viewport?.isConnected || isConcealed(viewport)) {
-          workspace.navigation.selectChat("hide-dock");
-        }
+        showTranscript(source.sessionId);
       }
       if (source.kind === "tool") expandTool(source.itemId, true);
       reveal({ kind: "quote", sessionId: source.sessionId, source });
