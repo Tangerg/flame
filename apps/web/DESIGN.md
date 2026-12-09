@@ -578,6 +578,10 @@ keyboard focus in the tree. With less room the reader uses the Files view as a
 separate step. Both layouts keep the same expanded folders and selected path.
 The reader keeps its scrollport when moving between the Dock and the main pane.
 The visible passage stays in view as the text wraps to fit the new width.
+Quoting a selection from a Session's Markdown preview adds the selected text to
+its draft with the file version and source blocks that contain it. Quoting from
+the source reader uses the served line range. From the main pane, quoting makes
+the Composer available and keeps the reader beside it when space permits.
 Each Session has one reusable file preview. Pin file in its Dock tab menu keeps
 that file in the same tab and gives the next file a new preview. A plain open
 of a pinned path selects its original tab and resumes its range, reading mode

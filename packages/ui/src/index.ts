@@ -213,8 +213,9 @@ export {
 } from "./reader-selection";
 export {
   markQuoteLine,
-  quotedLineOf,
+  quotedLineRangeOf,
   quotedReaderOf,
+  quoteLineRangeProps,
   quoteSourceProps,
   type QuoteKind,
   type QuotedReader,

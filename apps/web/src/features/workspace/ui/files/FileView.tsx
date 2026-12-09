@@ -1,8 +1,7 @@
 import { type Ref, type RefObject } from "react";
 import { type FileVersion } from "@flame/runtime-client/wire";
-import { quoteSourceProps } from "@flame/ui";
 import { PierreFile } from "@/lib/highlight/PierreFile";
-import { fileReferenceProps } from "@/features/workspace/public/fileReference";
+import { fileQuoteSourceProps } from "@/features/workspace/public/fileReference";
 export function FileView({
   path,
   content,
@@ -31,7 +30,7 @@ export function FileView({
   sourceScrollRef: RefObject<HTMLElement | null>;
 }) {
   return (
-    <div ref={ref} {...quoteSourceProps({ kind: "file", path })} {...fileReferenceProps(version, sessionId)}>
+    <div ref={ref} {...fileQuoteSourceProps(path, version, sessionId)}>
       <PierreFile
         path={path}
         source={content}

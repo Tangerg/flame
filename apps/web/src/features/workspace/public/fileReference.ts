@@ -1,5 +1,6 @@
 import { type FileVersion } from "@flame/runtime-client/wire";
 import { validateWire } from "@flame/runtime-client/validation";
+import { quoteSourceProps } from "@flame/ui";
 
 export interface FileReference extends Readonly<FileVersion> {
   readonly kind: "file";
@@ -12,8 +13,15 @@ const PATH = "data-quote-file-path";
 const VERSION = "data-quote-file-version";
 const SESSION = "data-quote-file-session";
 
-export function fileReferenceProps(version: FileVersion, sessionId?: string) {
-  return { [PATH]: version.path, [VERSION]: version.sha256, [SESSION]: sessionId };
+export function fileQuoteSourceProps(path: string, version: FileVersion, sessionId?: string) {
+  const source = quoteSourceProps({ kind: "file", path });
+  if (!sessionId) return source;
+  return {
+    ...source,
+    [PATH]: version.path,
+    [VERSION]: version.sha256,
+    [SESSION]: sessionId,
+  };
 }
 
 function readVersion(path: string | null, sha256: string | null): FileVersion | undefined {

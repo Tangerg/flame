@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { color, space, surface, type as typeStep } from "@flame/ui/tokens.stylex";
 import {
+  use,
   useCallback,
   useId,
   useLayoutEffect,
@@ -18,6 +19,7 @@ import {
   Button,
   copyReaderSelection,
   isImeKey,
+  quoteLineRangeProps,
   scrollReaderWithForeignSelection,
   scrollWithHorizontalArrow,
   selectAllInReader,
@@ -27,6 +29,8 @@ import {
 } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { useActiveSessionId } from "@/features/agent/public/session";
+import { WorkspaceFolderContext } from "@/features/workspace/public/fileBrowser";
+import { fileQuoteSourceProps } from "@/features/workspace/public/fileReference";
 import { useRendererTitle } from "@/features/plugins/public/renderers";
 import { FileView } from "@/features/workspace/ui/files/FileView";
 import { type WorkspaceFileContent } from "@/features/workspace/application/workspaceQueries";
@@ -184,7 +188,9 @@ export function FileReadingBody({
 }) {
   const titleFor = useRendererTitle();
   const sessionId = useActiveSessionId();
+  const folderVisit = use(WorkspaceFolderContext);
   const { version, ...rendererContent } = file;
+  const quoteSessionId = folderVisit ? undefined : sessionId;
   const recorded = (
     <FileView
       ref={source}
@@ -193,7 +199,7 @@ export function FileReadingBody({
       path={path}
       content={file.content}
       version={version}
-      sessionId={sessionId}
+      sessionId={quoteSessionId}
       startLine={file.startLine}
       endLine={file.endLine}
       targetLine={targetLine}
@@ -202,8 +208,14 @@ export function FileReadingBody({
     />
   );
   const Renderer = renderer?.component;
+  const previewQuote = Renderer
+    ? {
+        ...fileQuoteSourceProps(path, version, quoteSessionId),
+        ...quoteLineRangeProps(file.startLine, file.endLine),
+      }
+    : undefined;
   return (
-    <div ref={displayed}>
+    <div ref={displayed} {...previewQuote}>
       {renderer && Renderer ? (
         <div ref={previewRef} {...stylex.props(styles.preview)}>
           <PluginBoundary

@@ -248,7 +248,9 @@ export function PierreFile({
           const index = rowNumber(line) - 1;
           const number = startLine + index;
           const isServed = endLine === undefined || number <= endLine;
-          markServedLine(line, number, index, isServed);
+          // A snippet counts its own rows. Its surrounding reader owns any file coordinates.
+          if (isCodeBlock) markReaderLine(line, index);
+          else markServedLine(line, number, index, isServed);
           if (!isServed || number !== targetLine || !intent) {
             clearTargetLine(line);
             continue;

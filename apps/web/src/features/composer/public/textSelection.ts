@@ -1,5 +1,5 @@
 import { DIFFS_TAG_NAME } from "@pierre/diffs";
-import { quotedLineOf, quotedReaderOf, isConcealed } from "@flame/ui";
+import { quotedLineRangeOf, quotedReaderOf, isConcealed } from "@flame/ui";
 import type { TextSelectionAction, TextSelectionInvocation } from "@flame/component-sdk";
 import { withReferenceSource } from "@flame/component-sdk/view-reference";
 import { defineExtensionPoint } from "@/extensions/contracts";
@@ -57,11 +57,11 @@ export function captureTextSelection(
     }
     return { source: reader.source, text, composer };
   }
-  const first = quotedLineOf(range.startContainer);
-  const last = quotedLineOf(range.endContainer);
+  const first = quotedLineRangeOf(range.startContainer);
+  const last = quotedLineRangeOf(range.endContainer);
   const lines: [number, number] | null =
     first !== null && last !== null
-      ? [Math.min(first, last), Math.max(first, last)]
+      ? [Math.min(first[0], last[0]), Math.max(first[1], last[1])]
       : wholeSourceLineRange(range);
   const path = reader.source.path;
   const reference = lines ? formatFileRef({ path, line: lines[0], column: 0 }, lines[1]) : path;
@@ -91,10 +91,10 @@ function wholeSourceLineRange(range: StaticRange): [number, number] | null {
   let first: number | null = null;
   let last: number | null = null;
   for (const row of rows) {
-    const line = quotedLineOf(row);
+    const line = quotedLineRangeOf(row);
     if (line === null) continue;
-    first ??= line;
-    last = line;
+    first ??= line[0];
+    last = line[1];
   }
   return first !== null && last !== null ? [first, last] : null;
 }

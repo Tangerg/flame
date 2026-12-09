@@ -30,7 +30,9 @@ export function SelectionActionMenu() {
           event.target.closest("input,textarea,[contenteditable]"))
       )
         return;
-      const selection = captureTextSelection(captureAddReference);
+      const target = event.composedPath()[0];
+      if (!(target instanceof Node)) return;
+      const selection = captureTextSelection(captureAddReference, target);
       if (!selection) return;
       event.preventDefault();
       setMenu({ x: event.clientX, y: event.clientY, selection });
