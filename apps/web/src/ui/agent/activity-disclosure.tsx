@@ -58,7 +58,6 @@ const styles = stylex.create({
     borderColor: surface.border,
   },
   header: { display: "flex", minWidth: 0, alignItems: "center" },
-  headerStacked: { alignItems: "flex-start" },
   trigger: {
     display: "flex",
     minWidth: 0,
@@ -67,7 +66,6 @@ const styles = stylex.create({
     textAlign: "start",
   },
   triggerFit: { flex: "0 1 auto" },
-  triggerStacked: { flexWrap: "wrap", rowGap: space.s0_5 },
   triggerLine: {
     gap: space.s2,
     paddingBlock: space.s0_5,
@@ -110,7 +108,6 @@ const styles = stylex.create({
     lineHeight: leading.snug,
     color: "var(--row-detail-ink)",
   },
-  detailStacked: { flex: "0 0 100%", order: 1, paddingInlineStart: space.s6 },
   // A preview fills what the trigger leaves; sized by its content it would squeeze the label away.
   preview: { flex: "1 1 0" },
   previewLine: { paddingInlineStart: space.s2 },
@@ -188,7 +185,6 @@ type AgentActivityDisclosureProps = Omit<ComponentPropsWithoutRef<"div">, "child
     label: ReactNode;
     revealClippedLabel?: true;
     detail?: ReactNode;
-    detailPlacement?: "inline" | "below";
     preview?: ReactNode;
     trailing?: ReactNode;
     actions?: ReactNode;
@@ -212,7 +208,6 @@ export function AgentActivityDisclosure({
   label,
   revealClippedLabel,
   detail,
-  detailPlacement = "inline",
   preview,
   trailing,
   actions,
@@ -235,20 +230,13 @@ export function AgentActivityDisclosure({
   const ownSummaryId = useId();
   const triggerId = summaryId ?? ownSummaryId;
   const disclosable = children != null;
-  const stackDetail = detail != null && detailPlacement === "below";
   const hasActions = Children.count(actions) > 0;
   const tooltipLabel =
     disclosable && revealClippedLabel && typeof label === "string" ? label : undefined;
   const labelRef = useRef<HTMLSpanElement>(null);
   const labelClipped = useClampedText(labelRef, tooltipLabel ?? "");
   const detailElement = detail != null && (
-    <span
-      {...stylex.props(
-        styles.detail,
-        stackDetail ? styles.detailStacked : vocab.truncate,
-        skin.text,
-      )}
-    >
+    <span {...stylex.props(styles.detail, vocab.truncate, skin.text)}>
       {detail}
     </span>
   );
@@ -273,7 +261,6 @@ export function AgentActivityDisclosure({
           stylex.props(
             reveal.host,
             styles.header,
-            stackDetail && styles.headerStacked,
             ink === "dim" ? styles.headerPublishesDim : styles.headerPublishes,
           ).className,
         )}
@@ -288,7 +275,6 @@ export function AgentActivityDisclosure({
               styles.trigger,
               skin.trigger,
               preview != null && styles.triggerFit,
-              stackDetail && styles.triggerStacked,
             ).className
           }
         >
@@ -298,9 +284,9 @@ export function AgentActivityDisclosure({
             data-slot="agent-activity-label"
             {...stylex.props(
               styles.label,
-              stackDetail ? vocab.wrapText : vocab.truncate,
+              vocab.truncate,
               skin.text,
-              detail != null && !stackDetail && styles.labelBeforeDetail,
+              detail != null && styles.labelBeforeDetail,
             )}
           >
             {label}

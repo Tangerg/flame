@@ -10,7 +10,7 @@ import {
   type ToolGroupPinnedState,
 } from "@/features/chat/tools/application/toolGroupModel";
 import { ToolGroupMember } from "@/features/chat/tools/ui/ToolGroupMember";
-import { ToolActivityStatus } from "@/features/chat/tools/ui/ToolActivityStatus";
+import { ToolActivitySummary } from "@/features/chat/tools/ui/ToolActivitySummary";
 import { useAppearance } from "@/features/theme/public/appearance";
 import { space } from "@flame/ui/tokens.stylex";
 interface ToolGroupRowsProps {
@@ -38,17 +38,14 @@ export function ToolGroup({ tools, expandedIds, onExpandedChange, superseded, qu
   }, [revealing]);
   const expanded = pinned ?? (showActivitySteps ? true : null);
   const model = toolGroupModel(t, tools, revealing || expanded, superseded);
-  const status = toolActivityStatus(tools);
+  const status = model.expanded ? null : toolActivityStatus(tools);
 
   return (
     <AgentActivityDisclosure
       icon={toolGroupIconFor(tools)}
       shell="line"
       contentInset="rows"
-      label={model.summary}
-      // Open rows show their own running, failed and denied states; the count speaks for folded ones.
-      detail={!model.expanded && status ? <ToolActivityStatus status={status} /> : undefined}
-      detailPlacement="below"
+      label={<ToolActivitySummary label={model.summary} status={status} />}
       open={model.expanded}
       onOpenChange={setPinned}
     >

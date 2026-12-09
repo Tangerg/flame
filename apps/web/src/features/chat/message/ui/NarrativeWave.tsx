@@ -4,8 +4,7 @@ import { type MessageRenderUnit } from "@/features/agent/public/messagePresentat
 import { summarizeActivity, toolActivityStatus } from "@/features/agent/public/messagePresentation";
 import { waveStepCount, waveToolCalls } from "@/features/agent/public/messagePresentation";
 import { AgentActivityDisclosure } from "@/ui/agent/index";
-import { ToolActivityStatus } from "@/features/chat/public/tools/rendering";
-import { ToolGroupRows } from "@/features/chat/public/tools/rendering";
+import { ToolActivitySummary, ToolGroupRows } from "@/features/chat/public/tools/rendering";
 import { useT } from "@/lib/i18n/index";
 import { type TurnFacts } from "@/features/agent/public/conversation";
 import { unitSeam } from "@/features/chat/message/application/renderUnitRhythm";
@@ -38,16 +37,14 @@ export function NarrativeWave({ messageId, units, facts, ctx, renderUnit }: Prop
   }, [revealing]);
   const open = revealing || (expanded ?? showActivitySteps);
   const summary = summarizeActivity(t, tools) || t("agent.steps", { count: waveStepCount(units) });
-  const status = toolActivityStatus(tools);
+  const status = open ? null : toolActivityStatus(tools);
 
   return (
     <AgentActivityDisclosure
       shell="line"
       contentInset="rows"
       icon={waveGlyph(units, tools)}
-      label={summary}
-      detail={!open && status ? <ToolActivityStatus status={status} /> : undefined}
-      detailPlacement="below"
+      label={<ToolActivitySummary label={summary} status={status} />}
       open={open}
       onOpenChange={setOpen}
     >

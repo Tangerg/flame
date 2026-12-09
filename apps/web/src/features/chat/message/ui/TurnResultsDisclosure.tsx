@@ -25,13 +25,16 @@ import {
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { AgentActivityDisclosure, ToolText } from "@/ui/agent/index";
 import { PathLabel } from "@/ui/atoms/path-label";
-import { InlineToolResult, ToolActivityStatus } from "@/features/chat/public/tools/rendering";
+import {
+  InlineToolResult,
+  ToolActivityStatus,
+  ToolActivitySummary,
+} from "@/features/chat/public/tools/rendering";
 import { type TurnResults } from "@/features/chat/message/application/turnResults";
 
 const styles = stylex.create({
   disclosure: { marginBlockStart: space.s3 },
   sections: { display: "grid", gap: space.s3 },
-  counts: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: space.s2 },
   status: { flexShrink: 0, alignSelf: "center" },
 });
 
@@ -54,14 +57,12 @@ export function TurnResultsDisclosure({
       icon="list"
       shell="line"
       contentInset="rows"
-      label={t("agent.turnResults.title")}
-      detail={
-        files || status ? (
-          <span {...stylex.props(styles.counts, typeStep.uiXs)}>
-            {files > 0 && t("tool.meta.files", { count: files })}
-            {status && <ToolActivityStatus status={status} />}
-          </span>
-        ) : undefined
+      label={
+        <ToolActivitySummary
+          label={t("agent.turnResults.title")}
+          detail={files > 0 ? t("tool.meta.files", { count: files }) : undefined}
+          status={status}
+        />
       }
       open={open}
       onOpenChange={setOpen}

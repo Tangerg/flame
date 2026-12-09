@@ -5,14 +5,42 @@ import { StatusDot } from "@/ui/index";
 import { toneInk, vocab } from "@flame/ui";
 import { space, type } from "@flame/ui/tokens.stylex";
 const styles = stylex.create({
-  statuses: { display: "flex", flexWrap: "wrap", gap: space.s2, whiteSpace: "normal" },
+  flow: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    minInlineSize: 0,
+    columnGap: space.s2,
+    rowGap: space.s0_5,
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+  },
+  detail: { color: "var(--row-detail-ink)" },
   status: { display: "inline-flex", alignItems: "center", gap: space.s1, whiteSpace: "nowrap" },
 });
+
+export function ToolActivitySummary({
+  label,
+  detail,
+  status,
+}: {
+  label: string;
+  detail?: string;
+  status: ToolActivityCounts | null;
+}) {
+  return (
+    <span {...stylex.props(styles.flow)}>
+      <span>{label}</span>
+      {detail && <span {...stylex.props(styles.detail, type.uiXs)}>{detail}</span>}
+      {status && <ToolActivityStatus status={status} />}
+    </span>
+  );
+}
 
 export function ToolActivityStatus({ status }: { status: ToolActivityCounts }) {
   const t = useT();
   return (
-    <span {...stylex.props(styles.statuses, type.uiXs)}>
+    <span {...stylex.props(styles.flow, type.uiXs, vocab.figures)}>
       {status.running > 0 && (
         <span {...stylex.props(styles.status, toneInk.accent)}>
           <StatusDot tone="running" />

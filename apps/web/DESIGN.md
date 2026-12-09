@@ -1049,10 +1049,10 @@ material result earns a surface only once the row is opened; colouring the
 identity glyph would turn a failure or a refusal back into a status card, which is
 the thing this shape exists to avoid.
 
-Tool groups and narrative waves share `ToolActivityStatus`. Operation counts
-stay on the first line with the row's mark and chevron; ongoing calls, settled
-problems and refusals occupy the disclosure's stacked detail line when present,
-including while folded. Each settled call counts
+Tool groups, narrative waves and turn results use the same summary rhythm.
+Operation counts and folded status read together beside the disclosure mark,
+wrapping only when the available measure needs it. The open rows show their
+own status and evidence. Each settled call counts
 as one problem if it failed or returned a nonzero exit; refusal stays distinct.
 These counts describe recorded outcomes without changing the existing expansion policy. Individual
 failure marks come from the call status, even when no explanatory text exists.
