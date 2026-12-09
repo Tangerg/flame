@@ -613,6 +613,8 @@ beneath the search field. Groups have more space between them than between
 their options. Search matches words from the panel's name, group, and purpose
 in any order and puts exact matches first in one list. Chinese and Japanese
 queries can join words without spaces.
+Catalog popovers use the shared menu inset around their search and option
+fills. The list scrolls within the viewport allowance beneath the search.
 Returning from inspection preserves the directory's query and search focus.
 Selecting a panel dismisses the picker and focuses the destination.
 Dismissing the picker without a selection returns focus to its trigger.
@@ -663,8 +665,8 @@ owns its scroll following independently and shares the reading-focus guard and
 latest-content control. That control returns focus to its reading region before
 scrolling, so a hidden floating action never keeps keyboard focus.
 The focused conversation or Dock surface marks its leading gutter. The marker
-sits outside the scrolling mask. Actions inside each surface show their own
-focus feedback.
+sits outside the scrolling mask, clear of filled controls that hang into the
+gutter. Actions inside each surface show their own focus feedback.
 In the main conversation, scrolling up pauses follow. The floating control uses
 the faded edge above the composer. Its appearance keeps the reading viewport
 and composer gap steady. If the focused control hides, focus returns to the

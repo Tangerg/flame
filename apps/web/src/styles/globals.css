@@ -965,7 +965,7 @@ body:has([data-slot="notification-toast"])
   outline: none;
 }
 
-/* Anchor the cue outside the scrolling and clipping of the focused region. */
+/* Keep the cue outside the scroller and clear of controls that hang into the gutter. */
 [data-slot="reading-list"]:has(> .transcript-edges:focus-visible)::after,
 .agent-settings-layer
   [data-slot="workspace-view-body"]:focus-visible
@@ -983,7 +983,7 @@ body:has([data-slot="notification-toast"])
   content: "";
   position: absolute;
   inset-block-start: calc(var(--spacing) * 4);
-  inset-inline-start: calc(var(--spacing) * 1.5);
+  inset-inline-start: var(--focus-inset-edge);
   block-size: var(--control-height-sm);
   border-inline-start: 2px solid var(--color-control-edge);
   border-radius: var(--shape-pill);

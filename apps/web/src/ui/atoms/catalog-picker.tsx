@@ -44,7 +44,7 @@ const styles = stylex.create({
     overflow: "hidden",
   },
   stackedPopup: {
-    maxHeight: "min(480px, var(--available-height))",
+    maxHeight: "min(38rem, var(--available-height))",
     width: "300px",
   },
   rankedPopup: {
@@ -388,19 +388,17 @@ export function CatalogPicker({
           contentClassName,
         )}
       >
-        <Popover.Dialog>
-          <CatalogList
-            groups={groups}
-            label={label}
-            placeholder={placeholder}
-            emptyLabel={emptyLabel}
-            clearLabel={clearLabel}
-            onSelect={(item) => {
-              selection.current = { deliver: () => onSelect(item) };
-              setOpen(false);
-            }}
-          />
-        </Popover.Dialog>
+        <CatalogList
+          groups={groups}
+          label={label}
+          placeholder={placeholder}
+          emptyLabel={emptyLabel}
+          clearLabel={clearLabel}
+          onSelect={(item) => {
+            selection.current = { deliver: () => onSelect(item) };
+            setOpen(false);
+          }}
+        />
       </Popover.Content>
     </Popover>
   );
@@ -480,51 +478,49 @@ export function RankedCatalogPicker({
           contentClassName,
         )}
       >
-        <Popover.Dialog>
-          <ComboboxPrimitive.Root<CatalogPickerItem>
-            items={items}
-            filter={null}
-            value={null}
-            inputValue={query}
-            onInputValueChange={setQuery}
-            onItemHighlighted={(item) => {
-              if (item) setHighlightedId(item.id);
-            }}
-            onValueChange={(item) => {
-              if (!item) return;
-              onSelect(item);
-              setOpen(false);
-            }}
-            itemToStringLabel={(item) => item.label}
-            autoHighlight
-            inline
-            open
-          >
-            <div {...stylex.props(styles.content)}>
-              <CatalogSearch
-                ref={searchRef}
-                listRef={listRef}
-                placeholder={placeholder}
-                clearLabel={clearLabel}
-                onClear={clearSearch}
-              />
-              <div {...stylex.props(styles.feedback, styles.hideWhenEmpty)}>{feedback}</div>
-              <CatalogResults
-                label={label}
-                emptyLabel={emptyLabel}
-                searching={searching}
-                listRef={listRef}
-              />
+        <ComboboxPrimitive.Root<CatalogPickerItem>
+          items={items}
+          filter={null}
+          value={null}
+          inputValue={query}
+          onInputValueChange={setQuery}
+          onItemHighlighted={(item) => {
+            if (item) setHighlightedId(item.id);
+          }}
+          onValueChange={(item) => {
+            if (!item) return;
+            onSelect(item);
+            setOpen(false);
+          }}
+          itemToStringLabel={(item) => item.label}
+          autoHighlight
+          inline
+          open
+        >
+          <div {...stylex.props(styles.content)}>
+            <CatalogSearch
+              ref={searchRef}
+              listRef={listRef}
+              placeholder={placeholder}
+              clearLabel={clearLabel}
+              onClear={clearSearch}
+            />
+            <div {...stylex.props(styles.feedback, styles.hideWhenEmpty)}>{feedback}</div>
+            <CatalogResults
+              label={label}
+              emptyLabel={emptyLabel}
+              searching={searching}
+              listRef={listRef}
+            />
+          </div>
+          {(previewAction || options.some((item) => item.summary)) && (
+            <div {...stylex.props(styles.optionPreview)}>
+              <span {...stylex.props(styles.optionSummary, type.uiXs)}>{preview?.summary}</span>
+              {previewAction}
             </div>
-            {(previewAction || options.some((item) => item.summary)) && (
-              <div {...stylex.props(styles.optionPreview)}>
-                <span {...stylex.props(styles.optionSummary, type.uiXs)}>{preview?.summary}</span>
-                {previewAction}
-              </div>
-            )}
-            {footer && <div {...stylex.props(styles.footer)}>{footer}</div>}
-          </ComboboxPrimitive.Root>
-        </Popover.Dialog>
+          )}
+          {footer && <div {...stylex.props(styles.footer)}>{footer}</div>}
+        </ComboboxPrimitive.Root>
       </Popover.Content>
     </Popover>
   );
