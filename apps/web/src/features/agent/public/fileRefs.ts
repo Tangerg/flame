@@ -1,3 +1,5 @@
+import { basename } from "@/lib/path";
+
 export interface FileRef {
   path: string;
   line: number;
@@ -117,6 +119,10 @@ function isBareFileMention(path: string): boolean {
 export function formatWorkspaceFileMention(path: string): string {
   if (isBareFileMention(path)) return `@${path}`;
   return `@"${path.replace(/["\\]/g, (char) => `\\${char}`)}"`;
+}
+
+export function workspaceFileMentionLabel(path: string): string {
+  return `@${basename(path)}`;
 }
 
 export function parseWorkspaceFileMention(token: string): string | null {

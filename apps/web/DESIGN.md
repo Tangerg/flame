@@ -870,6 +870,8 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   Every file option shows its name and the shortest distinct parent location
   among the results, with an explicit label for the workspace root. The complete
   relative path names the accessible option and identifies the inserted reference.
+  Draft and sent references display the filename. Hover reveals the complete
+  path, and copying or sending a reference preserves it.
   Installed command hints can match a slash prefix already in the draft as they load.
   Without a suggestion menu, Enter submits and Escape stops the running reply.
   Shift+Enter inserts a line break. Holding Escape dismisses the menu once.

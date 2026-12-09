@@ -56,7 +56,7 @@ function textFromNode(node: Node): string {
   return BLOCK_ELEMENTS.has(node.tagName) ? `${text}\n` : text;
 }
 
-function sanitizeFragment(fragment: DocumentFragment): DocumentFragment {
+function sanitizeFragment(fragment: DocumentFragment): void {
   for (const excluded of Array.from(fragment.querySelectorAll(EXCLUDED_SELECTOR))) {
     excluded.remove();
   }
@@ -64,7 +64,9 @@ function sanitizeFragment(fragment: DocumentFragment): DocumentFragment {
     const text = block.getAttribute(COPY_TEXT_ATTR) ?? block.textContent ?? "";
     block.replaceWith(clipboardCodeElement(fragment.ownerDocument, text));
   }
-  return fragment;
+  for (const mention of fragment.querySelectorAll(`[${COPY_ATTR}="file-mention"]`)) {
+    mention.replaceWith(mention.getAttribute(COPY_TEXT_ATTR) ?? mention.textContent ?? "");
+  }
 }
 
 function markdownSelectionPayload(
@@ -76,6 +78,7 @@ function markdownSelectionPayload(
 
   const startBlock = closestCopyElement(range.startContainer);
   const endBlock = closestCopyElement(range.endContainer);
+  let fileMention: Element | null = null;
   if (startBlock && startBlock === endBlock && root.contains(startBlock)) {
     const kind = startBlock.getAttribute(COPY_ATTR);
     if (kind === "exclude") return null;
@@ -84,9 +87,12 @@ function markdownSelectionPayload(
       const htmlText = clipboardCodeElement(root.ownerDocument, plainText).outerHTML;
       return { plainText, htmlText };
     }
+    if (kind === "file-mention") fileMention = startBlock;
   }
 
-  const fragment = sanitizeFragment(range.cloneContents());
+  const fragment = range.cloneContents();
+  if (fileMention) fragment.replaceChildren(fileMention.cloneNode(true));
+  sanitizeFragment(fragment);
   const plainText = Array.from(fragment.childNodes).map(textFromNode).join("").trim();
   if (!plainText) return null;
   const wrapper = root.ownerDocument.createElement("div");

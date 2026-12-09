@@ -1,4 +1,7 @@
+import * as stylex from "@stylexjs/stylex";
+import { color } from "@flame/ui/tokens.stylex";
 import {
+  $applyNodeReplacement,
   $createLineBreakNode,
   $createParagraphNode,
   $createTextNode,
@@ -6,22 +9,29 @@ import {
   $isElementNode,
   $isLineBreakNode,
   $isTextNode,
-  TextNode,
+  DecoratorNode,
+  type DOMExportOutput,
   type EditorState,
   type LexicalNode,
   type NodeKey,
-  type SerializedTextNode,
-  type Spread,
+  type SerializedLexicalNode,
 } from "lexical";
 import { DraftContent, type DraftSegment } from "@/features/composer/domain/draft";
-import { formatWorkspaceFileMention } from "@/features/agent/public/fileRefs";
+import {
+  formatWorkspaceFileMention,
+  workspaceFileMentionLabel,
+} from "@/features/agent/public/fileRefs";
 
-type SerializedFileReference = Spread<
-  { filePath: string; type: "file-reference"; version: 1 },
-  SerializedTextNode
->;
+type SerializedFileReference = SerializedLexicalNode & { filePath: string };
 
-class FileReferenceNode extends TextNode {
+const styles = stylex.create({
+  mention: {
+    color: color.accentSoftForeground,
+    overflowWrap: "anywhere",
+  },
+});
+
+class FileReferenceNode extends DecoratorNode<null> {
   readonly __filePath: string;
   static override getType() {
     return "file-reference";
@@ -30,26 +40,43 @@ class FileReferenceNode extends TextNode {
     return new FileReferenceNode(node.__filePath, node.__key);
   }
   constructor(path: string, key?: NodeKey) {
-    super(formatWorkspaceFileMention(path), key);
+    super(key);
     this.__filePath = path;
   }
   static override importJSON(value: SerializedFileReference) {
     if (typeof value.filePath !== "string" || !value.filePath)
       throw new Error("invalid serialized file reference");
-    return $createFileReference(value.filePath).updateFromJSON(value);
+    return $createFileReference(value.filePath);
   }
   override exportJSON(): SerializedFileReference {
-    return { ...super.exportJSON(), type: "file-reference", version: 1, filePath: this.__filePath };
+    return { ...super.exportJSON(), filePath: this.__filePath };
   }
-  override isTextEntity() {
-    return true;
+  override getTextContent(): string {
+    return formatWorkspaceFileMention(this.__filePath);
+  }
+  override createDOM(): HTMLElement {
+    const label = document.createElement("span");
+    label.className = stylex.props(styles.mention).className ?? "";
+    label.dir = "auto";
+    label.textContent = workspaceFileMentionLabel(this.__filePath);
+    label.title = this.__filePath;
+    return label;
+  }
+  override updateDOM(): boolean {
+    return false;
+  }
+  override exportDOM(): DOMExportOutput {
+    return { element: document.createTextNode(this.getTextContent()) };
+  }
+  override isKeyboardSelectable(): boolean {
+    return false;
   }
 }
 
 export const COMPOSER_NODES = [FileReferenceNode];
 
 export function $createFileReference(path: string): FileReferenceNode {
-  return new FileReferenceNode(path).setMode("token");
+  return $applyNodeReplacement(new FileReferenceNode(path));
 }
 
 // Plain text is one paragraph: Lexical joins sibling paragraphs with a blank line.

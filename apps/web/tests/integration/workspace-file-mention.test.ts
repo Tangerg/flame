@@ -1,8 +1,15 @@
 import { fromMarkdown } from "mdast-util-from-markdown";
+import { $getSelection, $selectAll, createEditor } from "lexical";
 import { unified } from "unified";
 import { expect, it } from "vitest";
 import { remarkSyntax } from "@/features/chat/message/ui/markdown/remarkSyntax";
 import { DraftContent } from "@/features/composer/domain/draft";
+import {
+  $restoreContent,
+  COMPOSER_NODES,
+  readContent,
+} from "@/features/composer/adapters/composerDocument";
+import { workspaceFileMentionLabel } from "@/features/agent/public/fileRefs";
 
 const syntax = unified().use(remarkSyntax).freeze().data();
 
@@ -40,6 +47,31 @@ it("preserves Markdown punctuation and escaped characters in a selected file nam
       children: [{ type: "text", value: source }],
     },
   ]);
+});
+
+it("keeps distinct paths when copying and restoring same-name Composer references", () => {
+  const first = "projects/APAC release/notes.md";
+  const second = "projects/EMEA release/notes.md";
+  const draft = DraftContent.of([
+    { kind: "file", path: first },
+    { kind: "text", text: " and " },
+    { kind: "file", path: second },
+  ]);
+  const editor = createEditor({ nodes: COMPOSER_NODES });
+  editor.update(
+    () => {
+      $restoreContent(draft);
+      $selectAll();
+    },
+    { discrete: true },
+  );
+
+  const state = editor.getEditorState();
+  expect([first, second].map(workspaceFileMentionLabel)).toEqual(["@notes.md", "@notes.md"]);
+  expect(state.read(() => $getSelection()?.getTextContent())).toBe(`@"${first}" and @"${second}"`);
+  expect(readContent(editor.parseEditorState(JSON.stringify(state))).segments).toEqual(
+    draft.segments,
+  );
 });
 
 it("links bare paths while leaving handles, code and Markdown link labels readable", () => {

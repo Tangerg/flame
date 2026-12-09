@@ -2,6 +2,10 @@ import { ButtonPrimitive } from "@flame/ui";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { createContext, Fragment, use, type ReactNode, type RefObject } from "react";
 import { openWorkspaceFile } from "@/features/workspace/public/navigation";
+import {
+  parseWorkspaceFileMention,
+  workspaceFileMentionLabel,
+} from "@/features/agent/public/fileRefs";
 
 interface FileReferencePresentation {
   origin: RefObject<HTMLElement | null>;
@@ -26,13 +30,16 @@ export function FileRefLink({
   const workspaceAccess = useWorkspace();
 
   const presentation = use(FileReferencePresentationContext);
+  const isMention = label !== undefined && parseWorkspaceFileMention(label) === path;
   return (
     <ButtonPrimitive
       render={<span />}
       nativeButton={false}
       data-slot="file-reference"
       data-file-reference-authored-label={label === undefined ? "" : undefined}
-      title={title}
+      data-markdown-copy={isMention ? "file-mention" : undefined}
+      data-markdown-copy-text={isMention ? label : undefined}
+      title={title ?? (isMention ? path : undefined)}
       aria-label={label}
       onClick={(event) => {
         const selection = event.currentTarget.ownerDocument.getSelection();
@@ -52,15 +59,17 @@ export function FileRefLink({
         presentation?.onOpen();
       }}
     >
-      {label === undefined
-        ? children
-        : label.split("/").map((segment, index) => (
-            <Fragment key={index}>
-              {index > 0 && "/"}
-              {index > 0 && (index > 1 || !label.startsWith("/")) && <wbr />}
-              {segment}
-            </Fragment>
-          ))}
+      {isMention
+        ? workspaceFileMentionLabel(path)
+        : label === undefined
+          ? children
+          : label.split("/").map((segment, index) => (
+              <Fragment key={index}>
+                {index > 0 && "/"}
+                {index > 0 && (index > 1 || !label.startsWith("/")) && <wbr />}
+                {segment}
+              </Fragment>
+            ))}
     </ButtonPrimitive>
   );
 }
