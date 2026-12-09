@@ -32,7 +32,7 @@
             {
               "enum": [
                 "stoppedByUser",
-                "runtimeRestarted",
+                "pursuitInterrupted",
                 "runStartFailed",
                 "awaitingInput",
                 "terminalOutcomeMissing",
@@ -84,7 +84,7 @@
             {
               "enum": [
                 "stoppedByUser",
-                "runtimeRestarted",
+                "pursuitInterrupted",
                 "runStartFailed",
                 "awaitingInput",
                 "terminalOutcomeMissing",
@@ -160,7 +160,7 @@
             {
               "enum": [
                 "stoppedByUser",
-                "runtimeRestarted",
+                "pursuitInterrupted",
                 "runStartFailed",
                 "awaitingInput",
                 "terminalOutcomeMissing",

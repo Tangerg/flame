@@ -283,7 +283,7 @@
   "goal.summary.blocked": "Bloqué",
   "goal.summary.completing": "Finalisation",
   "goal.reason.stoppedByUser": "Mis en pause à votre demande.",
-  "goal.reason.runtimeRestarted": "Mis en pause après le redémarrage du Runtime.",
+  "goal.reason.pursuitInterrupted": "Mis en pause après l’interruption de Flame pendant sa poursuite.",
   "goal.reason.runStartFailed": "Une nouvelle exécution n’a pas pu démarrer.",
   "goal.reason.awaitingInput": "En attente de votre réponse ou de votre approbation.",
   "goal.reason.terminalOutcomeMissing": "L’exécution précédente n’a aucun résultat enregistré.",

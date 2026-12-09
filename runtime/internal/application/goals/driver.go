@@ -456,7 +456,7 @@ func (d *Driver) reconcileGoal(ctx context.Context, g goal.Goal) error {
 			d.publishChange(g.SessionID())
 		}
 	case g.Status() == goal.StatusActive:
-		applied, err = d.pauseAfterRestart(ctx, g)
+		applied, err = d.pauseInterrupted(ctx, g)
 	default:
 		return nil
 	}
@@ -466,8 +466,8 @@ func (d *Driver) reconcileGoal(ctx context.Context, g goal.Goal) error {
 	return ErrGoalConflict
 }
 
-func (d *Driver) pauseAfterRestart(ctx context.Context, g goal.Goal) (bool, error) {
-	replacement, err := transition(ctx, d.workflow, g, goalworkflow.Request{Signal: goalworkflow.Pause, Reason: goalworkflow.GoalReasonRuntimeRestarted}, g.IncarnationID(), d.now())
+func (d *Driver) pauseInterrupted(ctx context.Context, g goal.Goal) (bool, error) {
+	replacement, err := transition(ctx, d.workflow, g, goalworkflow.Request{Signal: goalworkflow.Pause, Reason: goalworkflow.GoalReasonPursuitInterrupted}, g.IncarnationID(), d.now())
 	if errors.Is(err, plugin.ErrUnavailable) {
 		return true, nil
 	}

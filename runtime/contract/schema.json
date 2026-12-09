@@ -3241,7 +3241,7 @@
                   "code": {
                     "enum": [
                       "stoppedByUser",
-                      "runtimeRestarted",
+                      "pursuitInterrupted",
                       "runStartFailed",
                       "awaitingInput",
                       "terminalOutcomeMissing",
@@ -3373,7 +3373,7 @@
           "if": {
             "properties": {
               "code": {
-                "const": "runtimeRestarted"
+                "const": "pursuitInterrupted"
               }
             },
             "required": [
@@ -3447,7 +3447,7 @@
       "type": "string",
       "enum": [
         "stoppedByUser",
-        "runtimeRestarted",
+        "pursuitInterrupted",
         "runStartFailed",
         "awaitingInput",
         "terminalOutcomeMissing",

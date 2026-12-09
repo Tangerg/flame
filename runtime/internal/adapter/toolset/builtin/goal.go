@@ -240,8 +240,8 @@ func reasonText(reason goal.Reason) string {
 		return ""
 	case goalworkflow.GoalReasonStoppedByUser:
 		return "stopped by the user"
-	case goalworkflow.GoalReasonRuntimeRestarted:
-		return "the service restarted; resume to continue"
+	case goalworkflow.GoalReasonPursuitInterrupted:
+		return "the service was interrupted while pursuing it; resume to continue"
 	case goalworkflow.GoalReasonRunStartFailed:
 		return "could not start the next Run"
 	case goalworkflow.GoalReasonAwaitingInput:

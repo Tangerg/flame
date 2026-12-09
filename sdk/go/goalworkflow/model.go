@@ -76,7 +76,7 @@ type GoalReasonCode string
 
 const (
 	GoalReasonStoppedByUser          GoalReasonCode = "stoppedByUser"
-	GoalReasonRuntimeRestarted       GoalReasonCode = "runtimeRestarted"
+	GoalReasonPursuitInterrupted     GoalReasonCode = "pursuitInterrupted"
 	GoalReasonRunStartFailed         GoalReasonCode = "runStartFailed"
 	GoalReasonAwaitingInput          GoalReasonCode = "awaitingInput"
 	GoalReasonTerminalOutcomeMissing GoalReasonCode = "terminalOutcomeMissing"
@@ -86,7 +86,7 @@ const (
 )
 
 func PauseReasonsWithoutOutcome() []string {
-	return []string{string(GoalReasonStoppedByUser), string(GoalReasonRuntimeRestarted),
+	return []string{string(GoalReasonStoppedByUser), string(GoalReasonPursuitInterrupted),
 		string(GoalReasonRunStartFailed), string(GoalReasonAwaitingInput), string(GoalReasonTerminalOutcomeMissing)}
 }
 

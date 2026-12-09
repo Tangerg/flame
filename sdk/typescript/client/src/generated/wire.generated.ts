@@ -790,7 +790,7 @@ export interface GoalReason {
   runOutcome?: RunOutcomeType;
 }
 
-export type GoalReasonCode = "stoppedByUser" | "runtimeRestarted" | "runStartFailed" | "awaitingInput" | "terminalOutcomeMissing" | "runNotCompleted" | "blockedByModel";
+export type GoalReasonCode = "stoppedByUser" | "pursuitInterrupted" | "runStartFailed" | "awaitingInput" | "terminalOutcomeMissing" | "runNotCompleted" | "blockedByModel";
 
 export type GoalStatus = "active" | "paused" | "blocked" | "completing";
 
@@ -2949,7 +2949,7 @@ export const WIRE_ENUMS = {
   FailurePolicy: ["advisory", "required"],
   FileEntryType: ["file", "dir", "symlink"],
   FileStatus: ["added", "modified", "deleted", "renamed", "untracked"],
-  GoalReasonCode: ["stoppedByUser", "runtimeRestarted", "runStartFailed", "awaitingInput", "terminalOutcomeMissing", "runNotCompleted", "blockedByModel"],
+  GoalReasonCode: ["stoppedByUser", "pursuitInterrupted", "runStartFailed", "awaitingInput", "terminalOutcomeMissing", "runNotCompleted", "blockedByModel"],
   GoalStatus: ["active", "paused", "blocked", "completing"],
   HealthStatus: ["ok", "degraded", "unhealthy"],
   HookEvent: ["PreToolUse", "PostToolUse", "UserPromptSubmit", "SessionStart", "PreCompact", "Stop", "Notification"],

@@ -279,7 +279,7 @@
   "goal.summary.blocked": "停滞中",
   "goal.summary.completing": "完了処理中",
   "goal.reason.stoppedByUser": "リクエストにより一時停止しました。",
-  "goal.reason.runtimeRestarted": "Runtime の再起動後に一時停止しました。",
+  "goal.reason.pursuitInterrupted": "Flame による追求が中断されたため一時停止しました。",
   "goal.reason.runStartFailed": "新しい実行を開始できませんでした。",
   "goal.reason.awaitingInput": "回答または承認を待っています。",
   "goal.reason.terminalOutcomeMissing": "前回の実行結果が記録されていません。",

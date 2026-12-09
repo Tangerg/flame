@@ -198,7 +198,7 @@ func TestGoalOwnedRunLostOnRestartIsChargedOnceAndHandedBackToTheUser(t *testing
 	}
 }
 
-func TestActiveGoalWithNoRunInFlightPausesAsRestarted(t *testing.T) {
+func TestActiveGoalWithNoRunInFlightPausesAsInterrupted(t *testing.T) {
 	cfg := testRuntimeConfig(t)
 	ctx := t.Context()
 	const (
@@ -221,8 +221,8 @@ func TestActiveGoalWithNoRunInFlightPausesAsRestarted(t *testing.T) {
 		t.Fatalf("Goal usage after restart = %+v, want nothing charged", recovered.Used())
 	}
 	if recovered.Status() != goal.StatusPaused ||
-		recovered.Reason().Code() != goalworkflow.GoalReasonRuntimeRestarted {
-		t.Fatalf("Goal after restart = %s/%s, want paused/runtimeRestarted",
+		recovered.Reason().Code() != goalworkflow.GoalReasonPursuitInterrupted {
+		t.Fatalf("Goal after restart = %s/%s, want paused/pursuitInterrupted",
 			recovered.Status(), recovered.Reason().Code())
 	}
 }

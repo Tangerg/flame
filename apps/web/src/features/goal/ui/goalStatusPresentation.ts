@@ -10,7 +10,7 @@ export const GOAL_STATUS_I18N = {
 
 const GOAL_REASON_I18N = {
   stoppedByUser: "goal.reason.stoppedByUser",
-  runtimeRestarted: "goal.reason.runtimeRestarted",
+  pursuitInterrupted: "goal.reason.pursuitInterrupted",
   runStartFailed: "goal.reason.runStartFailed",
   awaitingInput: "goal.reason.awaitingInput",
   terminalOutcomeMissing: "goal.reason.terminalOutcomeMissing",

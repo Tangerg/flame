@@ -1536,7 +1536,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, ["status"]),
       fields({
         reason: fields({
-          code: enumOf(["stoppedByUser", "runtimeRestarted", "runStartFailed", "awaitingInput", "terminalOutcomeMissing", "runNotCompleted"]),
+          code: enumOf(["stoppedByUser", "pursuitInterrupted", "runStartFailed", "awaitingInput", "terminalOutcomeMissing", "runNotCompleted"]),
         }, []),
       }, ["reason"]),
     ),
@@ -1585,7 +1585,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     ),
     ifThen(
       fields({
-        code: literal("runtimeRestarted"),
+        code: literal("pursuitInterrupted"),
       }, ["code"]),
       fields({
         explanation: absent(),
@@ -1620,7 +1620,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
       }, []),
     ),
   ]),
-  GoalReasonCode: enumOf(["stoppedByUser", "runtimeRestarted", "runStartFailed", "awaitingInput", "terminalOutcomeMissing", "runNotCompleted", "blockedByModel"]),
+  GoalReasonCode: enumOf(["stoppedByUser", "pursuitInterrupted", "runStartFailed", "awaitingInput", "terminalOutcomeMissing", "runNotCompleted", "blockedByModel"]),
   GoalStatus: enumOf(["active", "paused", "blocked", "completing"]),
   GoalTarget: object({
     incarnationId: allOf([text(), minLength(1), maxLength(128), pattern("^[^\\p{C}\\p{Z}]*$")]),
