@@ -7,6 +7,7 @@ import { color, space, type as typeStep, weight } from "@flame/ui/tokens.stylex"
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { Icon } from "@/ui/icons/index";
 import { useT } from "@/lib/i18n/index";
+import { Slot } from "@/extensions/host/Slot";
 
 const si = stylex.create({
   header: {
@@ -37,6 +38,13 @@ const si = stylex.create({
     minInlineSize: 0,
     maxInlineSize: "min(30%, 13rem)",
   },
+  transcriptActions: {
+    display: { default: "inline-flex", ":empty": "none" },
+    flexShrink: 0,
+    alignItems: "center",
+    gap: space.s1,
+    maxInlineSize: "min(40%, 14rem)",
+  },
 });
 
 interface Props {
@@ -63,6 +71,12 @@ export function SessionIdentity({ session, title }: Props): ReactElement {
           <Icon name="folder" size="sm" {...stylex.props(vocab.hold)} />
           <bdi {...stylex.props(vocab.truncate)}>{workspaceLabels([path]).get(path) ?? path}</bdi>
         </span>
+      )}
+      {session && (
+        <Slot
+          name="chat.transcript.actions"
+          className={stylex.props(si.transcriptActions).className}
+        />
       )}
     </div>
   );

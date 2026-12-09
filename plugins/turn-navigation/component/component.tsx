@@ -13,7 +13,6 @@ import {
 } from "@flame/component-sdk";
 import { Check, List } from "@flame/icons/react";
 import { Button, Icon, Dropdown } from "@flame/ui";
-import { space } from "@flame/ui/tokens.stylex";
 import { en } from "./locales/en";
 import { de } from "./locales/de";
 import { es } from "./locales/es";
@@ -26,10 +25,7 @@ import { zhTW } from "./locales/zh-TW";
 const catalogs = { en, de, es, fr, ja, ko, zh, "zh-TW": zhTW };
 const styles = {
   trigger: {
-    alignSelf: "flex-end",
-    marginBlockStart: space.s4,
-    marginInlineEnd: space.s2,
-    pointerEvents: "auto",
+    minInlineSize: 0,
   },
   menu: {
     width: "min(22rem, var(--available-width))",
@@ -133,6 +129,7 @@ function TurnRail({
 
   if (turns.length < 2) return null;
 
+  const title = t("title");
   return (
     <Dropdown
       onOpenChangeComplete={(open) => {
@@ -144,11 +141,11 @@ function TurnRail({
         item.scrollIntoView({ block: "nearest", inline: "nearest" });
       }}
     >
-      <Button variant="ghost" size="sm" style={styles.trigger}>
+      <Button variant="ghost" size="sm" style={styles.trigger} aria-label={title} data-focus-inset="">
         <Icon glyph={List} size="sm" />
-        <span style={styles.label}>{t("title")}</span>
+        <span style={styles.label}>{title}</span>
       </Button>
-      <Dropdown.Popover placement="bottom start" style={styles.menu}>
+      <Dropdown.Popover placement="bottom start" style={styles.menu} aria-label={title}>
         <Dropdown.Menu>
           {turns.map(({ id, label }) => {
             const active = id === current;

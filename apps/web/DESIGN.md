@@ -696,6 +696,9 @@ the faded edge above the composer. Its appearance keeps the reading viewport
 and composer gap steady. If the focused control hides, focus returns to the
 reading region. Returning from Settings or a full-width material preserves a
 paused reading position and catches up when following the latest output.
+Message navigation sits with the conversation title once there are multiple
+turns. It marks the current reading position and stays available beside the
+Dock, where the conversation has less reading width.
 
 Copy stays on every settled message while a later turn runs, revealed by hover,
 focus or touch; edit and regenerate wait for the run to settle. Copy is one

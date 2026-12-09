@@ -61,17 +61,6 @@ const cst = stylex.create({
   layoutFrame: { containerType: "size" },
   transcriptFrame: { containerType: "size" },
   emptyQuery: { containerName: "empty-conversation" },
-  rail: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    right: "calc(50% + var(--reading-column-max) / 2)",
-    zIndex: 1,
-    width: "var(--reading-rail-width)",
-    flexDirection: "column",
-    display: { default: "none", "@container (min-width: 1152px)": "flex" },
-    pointerEvents: "none",
-  },
   empty: {
     display: "flex",
     minHeight: 0,
@@ -358,22 +347,17 @@ export function ChatStream() {
           {...stylex.props(sh.paneAnchored, !started && cst.empty)}
         >
           {started && (
-            <>
-              <div data-slot="chat-rail" {...stylex.props(cst.rail)}>
-                <Slot name="chat.rail.start" />
-              </div>
-              <div {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}>
-                <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
-                  <MessageStream
-                    key={sessionId}
-                    rows={rows}
-                    ctx={ctx}
-                    sessionId={sessionId}
-                    hasEarlier={beforeItems !== null}
-                  />
-                </ChatErrorBoundary>
-              </div>
-            </>
+            <div {...stylex.props(sh.paneAnchored, cst.transcriptFrame)}>
+              <ChatErrorBoundary resetKey={sessionId} label={`session:${sessionId}`}>
+                <MessageStream
+                  key={sessionId}
+                  rows={rows}
+                  ctx={ctx}
+                  sessionId={sessionId}
+                  hasEarlier={beforeItems !== null}
+                />
+              </ChatErrorBoundary>
+            </div>
           )}
           {!started && (
             <div ref={emptyHeadingRef} {...stylex.props(rc.box, rc.gutter)}>
