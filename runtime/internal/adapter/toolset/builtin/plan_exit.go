@@ -22,15 +22,12 @@ const (
 	rejectLabel  = "Reject"
 )
 
-const exitDescription = `Request approval for the current session Plan and exit Plan mode.
-
-Call this only after set_plan contains the complete proposed Plan. This tool
-reads that stored Plan; it takes no Plan text or alternatives, so the approved
-value cannot differ from the stored session Plan. Approval returns the session to the
-default permission mode. Rejection keeps the session in read-only Plan mode.`
+const exitDescription = "Ask the user to approve the plan and leave Plan mode.\n\n" +
+	"Call it only after set_plan holds the complete proposed plan; the user reviews exactly that plan. " +
+	"Approval leaves Plan mode so you can carry the plan out. Rejection keeps the session in Plan mode so you can revise the plan."
 
 type exitArgs struct {
-	Revision uint64 `json:"revision" jsonschema:"minimum=1" jsonschema_description:"The exact Plan revision returned by set_plan."`
+	Revision uint64 `json:"revision" jsonschema:"minimum=1" jsonschema_description:"The revision returned by the set_plan call that wrote the plan."`
 }
 
 type exiter struct {

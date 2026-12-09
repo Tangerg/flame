@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	apphooks "github.com/Tangerg/flame/runtime/internal/application/integration/hooks"
@@ -24,6 +25,7 @@ const waitingHookReason = "interrupt"
 type WorkingContextConfig struct {
 	DistributionInstructions string
 	UserHome                 string
+	Now                      func() time.Time
 	Projects                 projectReader
 	AgentMemory              agentMemoryReader
 	Plan                     planReader
@@ -46,6 +48,9 @@ type WorkingContextComposer struct {
 func NewWorkingContextComposer(config WorkingContextConfig) (*WorkingContextComposer, error) {
 	if !filepath.IsAbs(config.UserHome) {
 		return nil, errors.New("execution: working context requires an absolute user home")
+	}
+	if config.Now == nil {
+		return nil, errors.New("execution: working context clock is required")
 	}
 	for _, required := range []struct {
 		name  string

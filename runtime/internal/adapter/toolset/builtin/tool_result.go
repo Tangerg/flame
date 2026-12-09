@@ -18,20 +18,18 @@ import (
 
 const maxToolResultWindowBytes = 20_000
 
-const toolResultDescription = `Read omitted bytes from an earlier tool result that was
-offloaded to keep the conversation small. Copy result_id from the inline
-offload marker. Use the returned offset_bytes to continue. A window contains
-whole UTF-8 characters. Call this only when the existing preview does not contain
-enough information. limit_bytes defaults to %d body bytes, the maximum per call.`
+const toolResultDescription = "Read the part of an earlier tool result that was cut from the conversation to save space.\n\n" +
+	"A shortened result keeps its beginning and end and marks the gap with the bytes offloaded and a result_id. Copy that result_id, and use this only when the kept part is not enough. " +
+	"Each call returns up to limit_bytes (default and maximum %d) from offset_bytes; continue with the offset given at the end of the window."
 
 type ToolResultStore interface {
 	Fetch(ctx context.Context, sessionID identity.SessionID, id transcript.ToolResultID) (body string, found bool, err error)
 }
 
 type toolResultReadArgs struct {
-	ResultID    string `json:"result_id" jsonschema:"minLength=2,maxLength=64,pattern=^[A-Z2-7]+$" jsonschema_description:"Offloaded result identifier copied exactly from the inline marker."`
-	OffsetBytes int    `json:"offset_bytes,omitzero" jsonschema:"minimum=0" jsonschema_description:"Zero-based byte offset at which to start reading. Defaults to 0."`
-	LimitBytes  *int   `json:"limit_bytes,omitzero" jsonschema:"minimum=1" jsonschema_description:"Maximum UTF-8 bytes of the stored result to return."`
+	ResultID    string `json:"result_id" jsonschema:"minLength=2,maxLength=64,pattern=^[A-Z2-7]+$" jsonschema_description:"The result_id from the offload marker, copied exactly."`
+	OffsetBytes int    `json:"offset_bytes,omitzero" jsonschema:"minimum=0" jsonschema_description:"Byte offset to start reading from. Defaults to 0."`
+	LimitBytes  *int   `json:"limit_bytes,omitzero" jsonschema:"minimum=1" jsonschema_description:"Maximum bytes to return."`
 }
 
 func (toolResultReadArgs) JSONSchemaConstraints() jsonschema.Constraints {

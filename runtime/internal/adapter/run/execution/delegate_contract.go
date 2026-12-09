@@ -1,13 +1,12 @@
 package execution
 
-const delegateDescription = "Delegate one self-contained task to a fresh Agent with coding tools and bounded delegation. " +
-	"Use it for focused, separable work so the current context stays uncluttered. " +
-	"The delegated Agent starts with clean context and cannot see its parent conversation, so include everything it needs in instructions. " +
-	"It returns the agent's final response or direct tool results."
+const delegateDescription = "Hand a self-contained task to a sub-agent that works in a fresh context and returns its final report.\n\n" +
+	"Use it for focused work that can be done separately, such as researching a question across many files or making an independent change, so your own context stays small. " +
+	"The sub-agent has the same workspace tools but cannot see this conversation: put every fact, path and requirement it needs in instructions, and say what it should report back."
 
 // Scope's generated schema is the sole admission contract; limits must not be
 // redefined by a second validator.
 type delegateInput struct {
-	Summary      string `json:"summary" jsonschema:"minLength=1,maxLength=80,pattern=^[^[:space:]](.*[^[:space:]])?$" jsonschema_description:"Concise 3-5 word action label, at most 80 characters, that identifies this delegated task. Do not include leading or trailing whitespace."`
-	Instructions string `json:"instructions" jsonschema:"minLength=1" jsonschema_description:"Complete self-contained work instructions. The delegated Agent cannot see the parent conversation, so include every fact it needs."`
+	Summary      string `json:"summary" jsonschema:"minLength=1,maxLength=80,pattern=^[^[:space:]](.*[^[:space:]])?$" jsonschema_description:"A 3-5 word label for the task, shown to the user, such as Audit API error handling."`
+	Instructions string `json:"instructions" jsonschema:"minLength=1" jsonschema_description:"Complete instructions for the sub-agent, with every fact it needs and what to report back. It cannot see this conversation."`
 }

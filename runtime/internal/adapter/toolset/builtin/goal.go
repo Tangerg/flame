@@ -21,39 +21,27 @@ import (
 	"github.com/samber/lo"
 )
 
-const createDescription = `Create and start a persistent autonomous Goal for the current session.
+const createDescription = "Start an autonomous Goal that keeps working on an objective across many turns until it is done.\n\n" +
+	"Use this only when the user explicitly asks for work to continue on its own, such as \"keep going until all tests pass\". For an ordinary request, do the work now and track it with set_plan instead. " +
+	"The Goal starts after this turn ends and keeps starting new turns until it reports an outcome or the user stops it. Put the user's desired end state in objective."
 
-Call this only when the user explicitly asks for work to continue autonomously
-across Runs. Do not infer Goal intent from an ordinary coding request; use
-set_plan for the current request instead. The Goal starts after the current Run
-releases the session and keeps launching Runs until it reports an outcome or
-the user stops it. Copy the user's desired end state into objective.`
+const getDescription = "Get this session's autonomous Goal with its objective, status, stop reason, usage and timestamps.\n\n" +
+	"Returns goal=null when the session has no Goal. Check it before create_goal when you are not sure whether one exists."
 
-const getDescription = `Get the current session's autonomous Goal, including its objective, status,
-stop reason, accumulated usage, model selection, and timestamps.
-Returns goal=null when no Goal exists. Use this before creating a Goal when its
-current state is uncertain.`
-
-var reportDescription = fmt.Sprintf(`Report the terminal outcome of the autonomous Goal you are currently pursuing.
-
-Call this only from an autonomous Goal Run:
-  - outcome="%s" only when the entire objective is achieved and verified;
-  - outcome="%s" only when progress genuinely requires user input or an
-    external state change, with a concrete reason.
-
-Do not report completion for a plan, partial result, intention, or because one
-Run ended. While no terminal outcome is reported, the Goal loop supplies the
-next Run automatically.`, goals.OutcomeCompleted, goals.OutcomeBlocked)
+var reportDescription = fmt.Sprintf("Report that the autonomous Goal you are working on is finished or blocked.\n\n"+
+	"Report `%s` only when the whole objective is achieved and verified. Report `%s` only when progress needs the user's input or an outside change, and give a concrete reason. "+
+	"Do not report a plan, a partial result or an intention as completion, and do not report just because this turn is ending: until an outcome is reported, the Goal continues in a new turn automatically.",
+	goals.OutcomeCompleted, goals.OutcomeBlocked)
 
 type createArgs struct {
-	Objective string `json:"objective" jsonschema:"required,minLength=1" jsonschema_description:"The complete end state to achieve autonomously, in natural language."`
+	Objective string `json:"objective" jsonschema:"required,minLength=1" jsonschema_description:"The complete end state to reach, in the user's words where possible."`
 }
 
 type getArgs struct{}
 
 type reportArgs struct {
-	Outcome goals.Outcome `json:"outcome" jsonschema:"required" jsonschema_description:"The terminal outcome described by this Tool's reporting contract."`
-	Reason  *string       `json:"reason,omitzero" jsonschema_description:"Concrete blocker and what must change. Required when reporting a blocker; omit when reporting completion."`
+	Outcome goals.Outcome `json:"outcome" jsonschema:"required" jsonschema_description:"Whether the objective is completed or blocked."`
+	Reason  *string       `json:"reason,omitzero" jsonschema_description:"What blocks progress and what must change. Required for blocked; omit for completed."`
 }
 
 type GoalReader interface {

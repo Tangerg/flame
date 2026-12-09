@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	goruntime "runtime"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -36,6 +38,7 @@ func (w *WorkingContextComposer) composeSystemMessage(
 		source := fmt.Sprintf("distribution:sha256:%x", sha256.Sum256([]byte(instructions)))
 		prompt.append(instructions, contextSourceBasePrompt.source(source))
 	}
+	prompt.append(environmentPrompt(executionCWD, w.config.Now()), contextSourceEnvironment.source(executionCWD))
 	if !projectID.IsZero() {
 		current, err := w.config.Projects.Get(ctx, projectID)
 		if err != nil {
@@ -68,6 +71,13 @@ func (w *WorkingContextComposer) composeSystemMessage(
 	}
 	message, err := prompt.systemMessage()
 	return &message, err
+}
+
+func environmentPrompt(cwd string, now time.Time) string {
+	return "## Environment\n\n" +
+		"Working directory: " + cwd + "\n" +
+		"Platform: " + goruntime.GOOS + "/" + goruntime.GOARCH + "\n" +
+		"Today's date: " + now.Format(time.DateOnly)
 }
 
 func (w *WorkingContextComposer) CurrentSessionState(

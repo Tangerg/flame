@@ -16,22 +16,18 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-var setDescription = fmt.Sprintf(`Set the current session's execution plan.
-
-Use this for non-trivial multi-step work and whenever the plan or progress
-changes. Pass the complete ordered list every time; this call replaces the
-previous plan. Use an empty steps array to clear it. Each step needs a concise
-description and a status: %s, %s, or %s. At most one step
-may be %s. This changes Agent state only; it does not modify files or
-enter or exit Plan mode.`, plandomain.StatusPending, plandomain.StatusInProgress, plandomain.StatusCompleted, plandomain.StatusInProgress)
+var setDescription = fmt.Sprintf("Write the plan for this session's work as an ordered list of steps, shown to the user as a checklist.\n\n"+
+	"Use it for work with several steps, and call it again whenever a step starts or finishes or the plan changes. Each call replaces the whole list, so always pass every step; an empty list clears the plan. "+
+	"Give each step a short description and a status of `%s`, `%s` or `%s`, with at most one step `%s`. Setting the plan does not change files or Plan mode.",
+	plandomain.StatusPending, plandomain.StatusInProgress, plandomain.StatusCompleted, plandomain.StatusInProgress)
 
 type setArgs struct {
-	Steps []stepArg `json:"steps" jsonschema_description:"The complete ordered Plan. Replaces the current Plan; an empty array clears it."`
+	Steps []stepArg `json:"steps" jsonschema_description:"Every step of the plan, in order. Replaces the current plan; an empty list clears it."`
 }
 
 type stepArg struct {
-	Description string            `json:"description" jsonschema:"minLength=1" jsonschema_description:"Concise description of the work represented by this Step."`
-	Status      plandomain.Status `json:"status" jsonschema_description:"Execution state of this Step."`
+	Description string            `json:"description" jsonschema:"minLength=1" jsonschema_description:"Short description of the step, such as Add retry to the upload client."`
+	Status      plandomain.Status `json:"status" jsonschema_description:"Progress of the step."`
 }
 
 func (s setArgs) steps() []plandomain.Step {

@@ -18,9 +18,9 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-var scriptDescription = fmt.Sprintf(`Run a JavaScript program that calls this Run's read-only tools, then return only what you need. Use it to page through, filter, join or count tool results without reading every intermediate result yourself; call a tool directly for a single lookup.
+var scriptDescription = fmt.Sprintf(`Run a JavaScript program that calls read-only tools and returns only the result you need.
 
-List in `+"`tools`"+` the exact names of the read-only tools the script calls; it can call only those. When any of them would need the user's approval, the user approves the script once, seeing its source and tools, before it runs.
+Use it to page through, filter, join or count many tool results without reading each one yourself; call the tool directly for a single lookup. List every tool the script calls in tools. If any of them needs the user's approval, the user approves the script once, seeing its source and tools, before it runs.
 
 The script is the body of an async function: use await and return. `+"`tools`"+` maps each listed tool's name to an async function taking its arguments object, for example `+"`await tools.read({ path: \"go.mod\" })`"+` or `+"`await tools[\"name-with-dash\"]({})`"+`. A call resolves to the tool's structured result, or to its text when it has none, and rejects with an Error whose status is "failed" or "rejected". A number that a JavaScript number cannot hold exactly arrives as its decimal string. `+"`describeTool(name)`"+` returns a listed tool's description, input schema and source. `+"`console.log`"+` lines and the returned value form the output.
 

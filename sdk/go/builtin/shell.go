@@ -5,9 +5,9 @@ import "github.com/Tangerg/flame/sdk/go/duration"
 const ShellAutoBackgroundSeconds duration.PositiveSeconds = 60
 
 type ShellArguments struct {
-	Command                    string                         `json:"command" jsonschema:"minLength=1" jsonschema_description:"Shell command line, run by /bin/sh -c. Each call starts a fresh shell; directory changes, variables, and shell options do not persist."`
-	Description                string                         `json:"description" jsonschema:"minLength=1,maxLength=120" jsonschema_description:"Concise action phrase shown while the command runs, such as Run backend tests. Describe the command's purpose; do not copy the command or predict its result."`
-	TimeoutMillis              *duration.PositiveMilliseconds `json:"timeout_millis,omitzero" jsonschema_description:"Hard execution timeout in milliseconds. Omit for no hard timeout."`
-	RunInBackground            bool                           `json:"run_in_background,omitzero" jsonschema_description:"Return immediately with a shell_id while the command keeps running. Use for servers and watchers."`
-	AutoBackgroundAfterSeconds *duration.PositiveSeconds      `json:"auto_background_after_seconds,omitzero" jsonschema_description:"Move a foreground command to the background after this many seconds."`
+	Command                    string                         `json:"command" jsonschema:"minLength=1" jsonschema_description:"Command line to run. Each call starts a fresh shell, so chain dependent steps with && in one command."`
+	Description                string                         `json:"description" jsonschema:"minLength=1,maxLength=120" jsonschema_description:"Short label of what the command does, shown while it runs, such as Run backend tests. Describe its purpose; do not repeat the command or predict its result."`
+	TimeoutMillis              *duration.PositiveMilliseconds `json:"timeout_millis,omitzero" jsonschema_description:"Stop the command after this many milliseconds. Omit for no time limit."`
+	RunInBackground            bool                           `json:"run_in_background,omitzero" jsonschema_description:"Start the command in the background and return its shell_id at once. Use it for servers, watchers and other long-running processes."`
+	AutoBackgroundAfterSeconds *duration.PositiveSeconds      `json:"auto_background_after_seconds,omitzero" jsonschema_description:"Seconds to wait before a still-running command moves to the background."`
 }

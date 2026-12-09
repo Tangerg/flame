@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/mcpserver"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -54,6 +56,7 @@ func sourceTools(ctx context.Context, owner *connections, descriptor mcpserver.S
 		return nil, fmt.Errorf("mcp: validate tools from server %q: %w", server, err)
 	}
 	captured := descriptor.Clone()
+	summary := serverSummary(session)
 	result := make([]Executable, 0, len(tools))
 	for _, executable := range tools {
 		identity, ok := executable.(interface{ MCPToolIdentity() (string, string) })
@@ -78,11 +81,35 @@ func sourceTools(ctx context.Context, owner *connections, descriptor mcpserver.S
 			return nil, fmt.Errorf("mcp: encode tool %q from server %q: %w", remote, server, err)
 		}
 		result = append(result, Executable{
-			Tool: executable, reference: ref, declaration: declaration,
+			Tool: executable, reference: ref, declaration: declaration, summary: summary,
 			server: captured, owner: owner, session: session, callKey: callKey,
 		})
 	}
 	return result, nil
+}
+
+const maxServerSummaryBytes = 160
+
+// The tool directory shows a server's own first instruction line so a model can
+// tell what a group of deferred tools is for before loading any of them.
+func serverSummary(session *sdk.ClientSession) string {
+	if session == nil {
+		return ""
+	}
+	initialized := session.InitializeResult()
+	if initialized == nil {
+		return ""
+	}
+	line, _, _ := strings.Cut(strings.TrimSpace(initialized.Instructions), "\n")
+	line = strings.Join(strings.Fields(line), " ")
+	if len(line) <= maxServerSummaryBytes {
+		return line
+	}
+	cut := maxServerSummaryBytes - len("…")
+	for cut > 0 && !utf8.RuneStart(line[cut]) {
+		cut--
+	}
+	return line[:cut] + "…"
 }
 
 type sourceCallMetadata struct{ _ byte }
@@ -91,6 +118,7 @@ type Executable struct {
 	toolcontract.Tool
 	reference      domaintool.Ref
 	declaration    framevalue.JSON
+	summary        string
 	server         mcpserver.Server
 	owner          *connections
 	session        *sdk.ClientSession
@@ -147,6 +175,7 @@ func (t Executable) WithCallMetadata(params sdk.ParamsBase) Executable {
 
 func (t Executable) ToolRef() domaintool.Ref     { return t.reference }
 func (t Executable) MCPSource() mcpserver.Source { return t.server.Source }
+func (t Executable) ServerSummary() string       { return t.summary }
 
 func (t Executable) ConcurrencyPolicy() func(toolcontract.Invocation) (string, bool) {
 	if declared, ok := t.Tool.(interaction.ConcurrentTool); ok {

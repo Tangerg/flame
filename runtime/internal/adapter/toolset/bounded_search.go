@@ -31,16 +31,16 @@ const (
 )
 
 type runtimeGrepRequest struct {
-	Pattern    string `json:"pattern" jsonschema:"minLength=1" jsonschema_description:"Go/RE2 regular expression matched independently against each complete text line. Use inline flags such as (?i) for case-insensitive matching. The Tool description states its UTF-8 byte budget."`
-	Path       string `json:"path,omitempty" jsonschema_description:"Workspace-relative file or directory to search. Defaults to the workspace root. The Tool description states its UTF-8 byte budget."`
-	MaxResults *int   `json:"max_results,omitzero" jsonschema_description:"Maximum complete matching lines to retain. By default stop after the file satisfying this budget; total is an observed lower bound until complete=true."`
-	ScanAll    bool   `json:"scan_all,omitzero" jsonschema_description:"Inspect remaining files after the retained result budget is full, within the source budget. Check complete and coverage; skipped or unread files prevent an exact count."`
+	Pattern    string `json:"pattern" jsonschema:"minLength=1" jsonschema_description:"Go RE2 regular expression matched against each line, such as func \\w+Handler. Use (?i) for case-insensitive matching."`
+	Path       string `json:"path,omitempty" jsonschema_description:"Workspace-relative file or directory to search. Defaults to the workspace root."`
+	MaxResults *int   `json:"max_results,omitzero" jsonschema_description:"Maximum matching lines to return."`
+	ScanAll    bool   `json:"scan_all,omitzero" jsonschema_description:"Keep scanning after max_results lines are found so that total is an exact count. Slower; set it only when you need the count."`
 }
 
 type runtimeGlobRequest struct {
-	Pattern    string `json:"pattern" jsonschema:"minLength=1" jsonschema_description:"Workspace-relative doublestar path pattern, such as **/*.go or src/**/*.ts. The Tool description states its UTF-8 byte budget."`
-	Path       string `json:"path,omitempty" jsonschema_description:"Workspace-relative file or directory to search under. Defaults to the workspace root. The Tool description states its UTF-8 byte budget."`
-	MaxResults *int   `json:"max_results,omitzero" jsonschema_description:"Maximum complete paths to retain; total still reports the exact match count."`
+	Pattern    string `json:"pattern" jsonschema:"minLength=1" jsonschema_description:"Doublestar glob matched against workspace-relative paths, such as **/*.go or src/**/*.ts."`
+	Path       string `json:"path,omitempty" jsonschema_description:"Workspace-relative directory to search under. Defaults to the workspace root."`
+	MaxResults *int   `json:"max_results,omitzero" jsonschema_description:"Maximum paths to return; total still counts every match."`
 }
 
 func runtimeSearchConstraints(patternBytes int) jsonschema.Constraints {
@@ -59,10 +59,6 @@ func (runtimeGrepRequest) JSONSchemaConstraints() jsonschema.Constraints {
 
 func (runtimeGlobRequest) JSONSchemaConstraints() jsonschema.Constraints {
 	return runtimeSearchConstraints(maxRuntimeGlobPatternBytes)
-}
-
-func runtimeSearchBudgetDescription(patternBytes int) string {
-	return fmt.Sprintf(" Pattern is limited to %d UTF-8 bytes and path to %d UTF-8 bytes. JSON Schema maxLength counts Unicode characters and is only a necessary bound. max_results defaults to %d.", patternBytes, maxRuntimeSearchPathBytes, workspaceapp.DefaultGrepLimit)
 }
 
 type runtimeSearchResponse struct {
@@ -110,8 +106,9 @@ func newRuntimeSearchTools(root string, files workspaceadapter.FileBrowser) runt
 	glob := mustRuntimeSearchFunc(
 		toolcontract.FuncConfig{
 			Name: string(builtincontract.Glob), Effect: toolcontract.EffectSafe,
-			Description: "List files from the finite, ignore-aware workspace catalog using a doublestar pattern. " +
-				"Use grep to search file contents." + runtimeSearchBudgetDescription(maxRuntimeGlobPatternBytes),
+			Description: "Find workspace files whose paths match a glob pattern, sorted by path.\n\n" +
+				fmt.Sprintf("Files excluded by .gitignore are skipped. The list stops at max_results paths (default %d), while total still counts every match. ", workspaceapp.DefaultGrepLimit) +
+				"Use grep to search file contents and read to open a file.",
 		},
 		func(ctx context.Context, request runtimeGlobRequest) (runtimePathSearchResponse, error) {
 			return runtimeGlob(ctx, files, root, request)
@@ -120,8 +117,9 @@ func newRuntimeSearchTools(root string, files workspaceadapter.FileBrowser) runt
 	grep := mustRuntimeSearchFunc(
 		toolcontract.FuncConfig{
 			Name: string(builtincontract.Grep), Effect: toolcontract.EffectSafe,
-			Description: "Search the finite, ignore-aware workspace text corpus with a Go/RE2 line regular expression. " +
-				"Use glob to choose files and read to inspect surrounding lines. Coverage reports excluded and unread files; total is exact only when complete=true. Search normally stops when enough matching lines have been found. Set scan_all=true only when an exhaustive count is useful." + runtimeSearchBudgetDescription(maxRuntimeSearchPatternBytes),
+			Description: "Search workspace file contents with a regular expression and return matching lines with their paths and line numbers.\n\n" +
+				fmt.Sprintf("Files excluded by .gitignore are skipped. The search stops after max_results matching lines (default %d), so total is a lower bound unless complete is true; coverage reports files that were skipped or not read. ", workspaceapp.DefaultGrepLimit) +
+				"Narrow the search with path, use glob to find files by name, and use read to see the lines around a match.",
 		},
 		func(ctx context.Context, request runtimeGrepRequest) (runtimeSearchResponse, error) {
 			return runtimeGrep(ctx, files, root, request)

@@ -37,10 +37,10 @@ func validateShellArguments(s builtincontract.ShellArguments) error {
 }
 
 type shellOutputArgs struct {
-	ShellID       string                         `json:"shell_id" jsonschema:"required" jsonschema_description:"Original shell id returned by shell."`
-	Offset        int64                          `json:"offset,omitzero" jsonschema:"minimum=0" jsonschema_description:"Byte offset in the original output. Start at zero and use the returned next_offset for subsequent pages."`
-	Wait          bool                           `json:"wait,omitzero" jsonschema_description:"Wait for the shell to exit before returning new output. Use this instead of sleep polling; avoid waiting indefinitely on a server or watcher."`
-	TimeoutMillis *duration.PositiveMilliseconds `json:"timeout_millis,omitzero" jsonschema_description:"When wait=true, maximum milliseconds to wait before returning current output. Omit to wait until exit. Do not pass when wait=false."`
+	ShellID       string                         `json:"shell_id" jsonschema:"required" jsonschema_description:"The shell_id returned by shell."`
+	Offset        int64                          `json:"offset,omitzero" jsonschema:"minimum=0" jsonschema_description:"Byte offset to read from. Defaults to 0; pass the previous page's next_offset to continue. Reading the same offset again returns the same page."`
+	Wait          bool                           `json:"wait,omitzero" jsonschema_description:"Wait for the command to exit before returning. Use it instead of sleeping between reads, but not for servers or watchers that never exit."`
+	TimeoutMillis *duration.PositiveMilliseconds `json:"timeout_millis,omitzero" jsonschema_description:"With wait, the longest to wait in milliseconds before returning the output so far. Omit to wait until the command exits. Only valid with wait."`
 }
 
 func (s shellOutputArgs) validate() error {
@@ -54,7 +54,7 @@ func (s shellOutputArgs) validate() error {
 }
 
 type shellIDArgs struct {
-	ShellID string `json:"shell_id" jsonschema:"required" jsonschema_description:"Background shell id returned by shell when a long-running command was moved to the background."`
+	ShellID string `json:"shell_id" jsonschema:"required" jsonschema_description:"The shell_id returned by shell."`
 }
 
 func (s shellIDArgs) validate() error {
@@ -77,12 +77,11 @@ func BuildShell(shells *shell.Registry) ([]toolcontract.Tool, error) {
 	shellTool, err := toolcontract.NewFunc[builtincontract.ShellArguments, string](
 		toolcontract.FuncConfig{
 			Name: string(builtincontract.Shell),
-			Description: "Execute a command with the workspace shell. Returns stdout/stderr, exit code, and duration. " +
-				"Set description to a concise action label that explains the command's purpose while it runs. " +
-				"Avoid `find`, `grep`, `cat`, `head`, `tail`, `sed`, `awk` here — use the dedicated `glob`, `grep`, and `read` tools instead; use `apply_patch` for file changes. Reserve `shell` for operations that genuinely need a shell (build commands, git, package managers, etc.). " +
-				"Each invocation starts a fresh shell — `cd`, exported variables, and shell options do not persist between calls. " +
-				"Output is read from the beginning in 256 KiB pages. If has_more_output is true, continue with read_shell_output using shell_id and next_offset even after exit. Logs are limited to 8 MiB per command and 64 MiB across retained commands. Exceeding capacity stops the command and reports the retained prefix. " +
-				fmt.Sprintf("A command still running after auto_background_after_seconds (default %d seconds) is moved to the background; continue with read_shell_output or stop_shell. Set run_in_background to background it immediately.", builtincontract.ShellAutoBackgroundSeconds),
+			Description: "Run a shell command in the workspace and return its output, exit code and duration.\n\n" +
+				"Use shell for builds, tests, git, package managers and other programs. Read and search files with read, glob and grep rather than cat, head, tail, find, grep, sed or awk, and change files with edit or apply_patch rather than shell redirection.\n\n" +
+				"Each call starts a fresh shell in the workspace, so cd, variables and shell options do not carry over to the next call; chain dependent steps with && in one command. " +
+				"Output comes back in 256 KiB pages: while has_more_output is true, continue with read_shell_output using shell_id and next_offset, even after the command exits. A command that writes more than 8 MiB of output is stopped.\n\n" +
+				fmt.Sprintf("A command still running after auto_background_after_seconds (default %d) moves to the background and returns its shell_id; follow it with read_shell_output or end it with stop_shell. Set run_in_background to start servers and watchers in the background right away.", builtincontract.ShellAutoBackgroundSeconds),
 		},
 		t.run,
 	)
@@ -91,8 +90,10 @@ func BuildShell(shells *shell.Registry) ([]toolcontract.Tool, error) {
 	}
 	outputTool, err := toolcontract.NewFunc[shellOutputArgs, string](
 		toolcontract.FuncConfig{
-			Name:        string(builtincontract.ReadShellOutput),
-			Description: "Read a page of the original shell output at a byte offset. Read the same offset again to replay a page. Continue with next_offset while has_more_output is true, including after exit. Use release_shell when the command has finished and the log is no longer needed. Set wait=true to wait for exit and use timeout_millis to bound that wait.",
+			Name: string(builtincontract.ReadShellOutput),
+			Description: "Read output from a command started with shell, one page at a time.\n\n" +
+				"Start at offset 0, or at the next_offset of the previous page, and continue while has_more_output is true. Set wait to block until the command exits instead of polling, bounded by timeout_millis. " +
+				"Call release_shell once a finished command's output is no longer needed.",
 		},
 		t.output,
 	)
@@ -102,7 +103,7 @@ func BuildShell(shells *shell.Registry) ([]toolcontract.Tool, error) {
 	killTool, err := toolcontract.NewFunc[shellIDArgs, string](
 		toolcontract.FuncConfig{
 			Name:        string(builtincontract.StopShell),
-			Description: "Stop one background shell by the shell_id returned from shell.",
+			Description: "Stop a running background command started with shell.",
 		},
 		t.stop,
 	)
@@ -111,7 +112,7 @@ func BuildShell(shells *shell.Registry) ([]toolcontract.Tool, error) {
 	}
 	releaseTool, err := toolcontract.NewFunc[shellIDArgs, string](toolcontract.FuncConfig{
 		Name:        string(builtincontract.ReleaseShell),
-		Description: "Release a finished shell handle and its retained output.",
+		Description: "Discard the saved output of a finished shell command when you no longer need it.",
 	}, t.release)
 	if err != nil {
 		return nil, fmt.Errorf("%s: build release_shell tool: %w", builtincontract.ReleaseShell, err)

@@ -22,6 +22,7 @@ const (
 	contextSourceLifecycleHook  contextSourceKind = "lifecycle_hook"
 	contextSourceRecalledMemory contextSourceKind = "recalled_memory"
 	contextSourceSessionGoal    contextSourceKind = "session_goal"
+	contextSourceEnvironment    contextSourceKind = "environment"
 	// The reference names the Project revision whose instructions the Run used.
 	contextSourceProjectInstructions contextSourceKind = "project_instructions"
 )
@@ -40,6 +41,7 @@ func (c contextSourceKind) source(reference string) contextSource {
 func (c contextSourceKind) purpose() contextPurpose {
 	switch c {
 	case contextSourcePinnedMemory,
+		contextSourceEnvironment,
 		contextSourceRecalledMemory,
 		contextSourceSessionGoal,
 		contextSourceSessionPlan:

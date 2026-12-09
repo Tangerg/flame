@@ -17,14 +17,14 @@ import (
 )
 
 type askUserArgs struct {
-	Questions []questionArg `json:"questions" jsonschema:"required,minItems=1" jsonschema_description:"The questions to ask the user."`
+	Questions []questionArg `json:"questions" jsonschema:"required,minItems=1" jsonschema_description:"The questions to ask, in the order the user should answer them."`
 }
 
 type questionArg struct {
-	Question    string      `json:"question" jsonschema:"minLength=1" jsonschema_description:"The full question text."`
-	Header      string      `json:"header,omitempty" jsonschema_description:"Short label that identifies the question, measured in Unicode characters."`
-	Options     []optionArg `json:"options,omitempty" jsonschema_description:"Choices for a multiple-choice question. Omit for a free-text answer."`
-	MultiSelect bool        `json:"multi_select,omitzero" jsonschema_description:"Allow the user to pick more than one option (only meaningful with options)."`
+	Question    string      `json:"question" jsonschema:"minLength=1" jsonschema_description:"The complete question, ending with a question mark."`
+	Header      string      `json:"header,omitempty" jsonschema_description:"Very short label for the question, such as Database."`
+	Options     []optionArg `json:"options,omitempty" jsonschema_description:"Choices for a multiple-choice question, recommended choice first. Omit for a free-text answer."`
+	MultiSelect bool        `json:"multi_select,omitzero" jsonschema_description:"Let the user pick more than one option. Only valid with options."`
 }
 
 func (askUserArgs) JSONSchemaConstraints() jsonschema.Constraints {
@@ -41,8 +41,8 @@ func (questionArg) JSONSchemaConstraints() jsonschema.Constraints {
 }
 
 type optionArg struct {
-	Label       string `json:"label" jsonschema:"minLength=1" jsonschema_description:"The choice shown to the user."`
-	Description string `json:"description,omitempty" jsonschema_description:"Optional one-line explanation of the choice."`
+	Label       string `json:"label" jsonschema:"minLength=1" jsonschema_description:"The choice as shown to the user, in a few words."`
+	Description string `json:"description,omitempty" jsonschema_description:"One line on what the choice means or implies."`
 }
 
 func (a askUserArgs) toFields() []transcript.QuestionField {
@@ -71,8 +71,11 @@ func (a askUserArgs) arguments() (string, error) {
 func NewAskUser(interrupt runs.InterruptFunc) (toolcontract.Tool, error) {
 	return newInterruptTool[askUserArgs](
 		toolcontract.FuncConfig{
-			Name:        string(builtincontract.AskUser),
-			Description: fmt.Sprintf("Ask the user 1 to %d questions and wait for their answers. Use this only when progress requires a decision, clarification, or information only the user can provide, not for routine progress updates. Give %d to %d `options` for a multiple-choice question and put the recommended option first; the user may still provide a custom answer. Omit `options` for free text, and set `multi_select` only when options are present and more than one may apply. Headers contain at most %d Unicode characters.", questioncontract.MaximumFields, questioncontract.MinimumOptions, questioncontract.MaximumOptions, transcript.MaximumQuestionHeaderCharacters),
+			Name: string(builtincontract.AskUser),
+			Description: fmt.Sprintf("Ask the user up to %d questions and wait for the answers.\n\n"+
+				"Use it only when you cannot continue without a decision, a clarification or information only the user has; do not use it for progress updates or to confirm what the user already asked for. "+
+				"For a multiple-choice question give %d to %d options with your recommended option first; the user can still type their own answer. Omit options for a free-text question.",
+				questioncontract.MaximumFields, questioncontract.MinimumOptions, questioncontract.MaximumOptions),
 		},
 		interrupt,
 		askUserPlan,

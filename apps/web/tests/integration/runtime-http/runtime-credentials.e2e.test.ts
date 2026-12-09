@@ -208,7 +208,7 @@ it("dispatches both commands after the desktop host supplies its local credentia
     expect(system.indexOf(distributionInstructions)).toBeLessThan(
       system.indexOf(projectInstructions),
     );
-    expect(system).not.toContain("general-purpose AI coding agent");
+    expect(system).not.toContain("You are Flame, an AI agent that works with the user");
   } finally {
     importOwner.abort();
     gate.release.resolve();

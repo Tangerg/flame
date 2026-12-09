@@ -14,21 +14,15 @@ import (
 	"github.com/samber/lo"
 )
 
-const proposalDescription = `Propose a reusable Skill for future work.
-
-Call this only when the user explicitly asks to save, preserve, or create a
-reusable workflow. Do not call it merely because a workflow seems useful, and
-do not use it for one-off facts, ordinary task progress, transient fixes, or
-secrets.
-
-This creates a pending proposal for review. It does not activate, publish, or
-run the Skill.`
+const proposalDescription = "Propose saving a reusable workflow as a Skill that future sessions can load.\n\n" +
+	"Use it only when the user explicitly asks to save or create a reusable workflow, not just because one seems useful. Do not use it for one-off facts, task progress, temporary fixes or secrets. " +
+	"The proposal waits for the user's review; it does not activate or run the Skill."
 
 type proposalArgs struct {
-	Name         string       `json:"name" jsonschema:"required,minLength=1,maxLength=64,pattern=^[a-z0-9]+(-[a-z0-9]+)*$" jsonschema_description:"Stable lowercase hyphenated Skill identifier of at most 64 characters, such as review-go-api. Describe the workflow, not the current task."`
-	Description  string       `json:"description" jsonschema:"required,minLength=1,maxLength=1024" jsonschema_description:"One or two sentences stating what reusable workflow the Skill provides and when it should be used."`
-	Instructions string       `json:"instructions" jsonschema:"required,minLength=1,maxLength=1048576" jsonschema_description:"Complete self-contained instructions an Agent should follow in future work. The value may not exceed 1 MiB and must exclude one-off progress, transient context, and secrets."`
-	Scope        skills.Scope `json:"scope" jsonschema:"required,enum=repository,enum=user" jsonschema_description:"repository = available only in the current repository; user = available across all workspaces for this user."`
+	Name         string       `json:"name" jsonschema:"required,minLength=1,maxLength=64,pattern=^[a-z0-9]+(-[a-z0-9]+)*$" jsonschema_description:"Lowercase hyphenated name for the workflow, such as review-go-api. Name the workflow, not the current task."`
+	Description  string       `json:"description" jsonschema:"required,minLength=1,maxLength=1024" jsonschema_description:"One or two sentences on what the Skill does and when to use it."`
+	Instructions string       `json:"instructions" jsonschema:"required,minLength=1,maxLength=1048576" jsonschema_description:"Complete, self-contained instructions for an agent to follow in future work. Leave out this task's progress, temporary context and secrets."`
+	Scope        skills.Scope `json:"scope" jsonschema:"required,enum=repository,enum=user" jsonschema_description:"repository makes the Skill available in this repository only; user makes it available in all of the user's workspaces."`
 }
 
 type proposalStatus string

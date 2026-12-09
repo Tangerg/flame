@@ -14,13 +14,9 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-const enterDescription = `Enter read-only Plan mode for the current session.
-
-Use this when the user asks you to investigate, design, or propose a Plan before
-making changes. It blocks write, command, and network tools only for this
-session; leaving Plan mode returns it to the default permission mode.
-It does not create or modify the Plan; use set_plan after entering. Entering
-requires no approval because it only reduces permissions.`
+const enterDescription = "Switch this session to read-only Plan mode to investigate and propose a plan before changing anything.\n\n" +
+	"Use it when the user asks you to look into, design or plan work first. Plan mode blocks tools that write files, run commands or use the network until the plan is approved. " +
+	"Entering needs no approval. Write the plan with set_plan, then ask for approval with exit_plan_mode."
 
 type enterArgs struct{}
 

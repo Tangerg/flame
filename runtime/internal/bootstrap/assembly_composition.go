@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"time"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
@@ -213,6 +214,7 @@ func buildExecutionComposition(
 	workingContexts, err := executionadapter.NewWorkingContextComposer(executionadapter.WorkingContextConfig{
 		DistributionInstructions: cfg.distribution.Instructions,
 		UserHome:                 cfg.userHome,
+		Now:                      time.Now,
 		Projects:                 cfg.stores.Projects,
 		AgentMemory:              toolRuntime.memory,
 		Plan:                     cfg.stores.Plan,
