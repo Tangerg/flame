@@ -291,8 +291,8 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 				t.Fatal(err)
 			}
 			created := readScheduleOwner(t, packages, witness.DataDirectory, witness.Request.Params, cut.title())
-			if created != witness.Response.Result.StructuredContent {
-				t.Fatalf("live model result differs from the owner's snapshot: live=%s owner=%s", witness.Response.Result.StructuredContent, created)
+			if live := wireSchedule(t, witness.Response.Result.StructuredContent); live != created {
+				t.Fatalf("live model result differs from the owner's snapshot: live=%s owner=%s", live, created)
 			}
 			if cut.inconclusive() {
 				if !cut.disables && len(recoveredRun.UnresolvedEffects()) != 1 {
@@ -308,8 +308,11 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 				t.Fatal(err)
 			}
 			restored, err := framevalue.ParseJSON(result)
-			if err != nil || restored != created {
-				t.Fatalf("recovered model result differs from the owner's snapshot: recovered=%s owner=%s err=%v", result, created, err)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if restored := wireSchedule(t, restored); restored != created {
+				t.Fatalf("recovered model result differs from the owner's snapshot: recovered=%s owner=%s", restored, created)
 			}
 			if cut.settled {
 				if _, err := os.Stat(evidence + "." + string(testsupport.ScheduleCrashFinish)); !errors.Is(err, os.ErrNotExist) {
@@ -482,7 +485,12 @@ func readScheduleOwner(t *testing.T, packages, dataDirectory string, original sd
 	if err != nil {
 		t.Fatal(err)
 	}
-	toolPage, err := framevalue.EncodeJSON(listed.StructuredContent)
+	modelPage, err := framevalue.EncodeJSON(listed.StructuredContent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The model reads the same page with snake_case keys.
+	toolPage, err := pluginsdk.WireInput[testsupport.SchedulesPage](modelPage)
 	if err != nil || toolPage != published {
 		t.Fatalf("model and typed pages differ: tool=%s typed=%s err=%v", toolPage, published, err)
 	}
@@ -506,11 +514,25 @@ func readScheduleOwner(t *testing.T, packages, dataDirectory string, original sd
 	if err != nil {
 		t.Fatal(err)
 	}
-	replayed, err := framevalue.EncodeJSON(receipt.Details)
-	if err != nil || replayed != owner {
-		t.Fatalf("durable receipt differs from the owner's snapshot: receipt=%s owner=%s err=%v", replayed, owner, err)
+	details, err := framevalue.EncodeJSON(receipt.Details)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replayed := wireSchedule(t, details); replayed != owner {
+		t.Fatalf("durable receipt differs from the owner's snapshot: receipt=%s owner=%s", replayed, owner)
 	}
 	return owner
+}
+
+// wireSchedule reads a schedule the model saw, in snake_case, with the owner's
+// published spelling.
+func wireSchedule(t *testing.T, model framevalue.JSON) framevalue.JSON {
+	t.Helper()
+	wire, err := pluginsdk.WireInput[testsupport.SchedulesListV2OutputScheduleSnapshot](model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return wire
 }
 
 type createToolItem struct {
