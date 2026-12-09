@@ -19,6 +19,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "First character, from 1, when the range is one line.",
           "minimum": 1,
           "type": "integer"
         },
@@ -29,6 +30,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "First line, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -39,6 +41,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Last character, inclusive, when the range is one line.",
           "minimum": 1,
           "type": "integer"
         },
@@ -49,6 +52,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Last line, inclusive.",
           "minimum": 1,
           "type": "integer"
         },
@@ -59,6 +63,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Page number, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -372,6 +377,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "First character, from 1, when the range is one line.",
           "minimum": 1,
           "type": "integer"
         },
@@ -382,6 +388,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "First line, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -392,6 +399,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Last character, inclusive, when the range is one line.",
           "minimum": 1,
           "type": "integer"
         },
@@ -402,6 +410,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Last line, inclusive.",
           "minimum": 1,
           "type": "integer"
         },
@@ -412,6 +421,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Page number, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -475,6 +485,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "First character, from 1, when the range is one line.",
           "minimum": 1,
           "type": "integer"
         },
@@ -485,6 +496,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "First line, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -495,6 +507,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Last character, inclusive, when the range is one line.",
           "minimum": 1,
           "type": "integer"
         },
@@ -505,6 +518,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Last line, inclusive.",
           "minimum": 1,
           "type": "integer"
         },
@@ -518,6 +532,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Page number, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -1211,6 +1226,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "First line, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -1221,6 +1237,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Last line, inclusive.",
           "minimum": 1,
           "type": "integer"
         },
@@ -1231,6 +1248,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Page number, from 1.",
           "minimum": 1,
           "type": "integer"
         }
@@ -1569,6 +1587,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Line number on the page, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -1579,6 +1598,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Page number, from 1.",
           "minimum": 1,
           "type": "integer"
         }
@@ -1693,6 +1713,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "First character, from 1, when the range is one line.",
           "minimum": 1,
           "type": "integer"
         },
@@ -1703,6 +1724,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "First line, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -1713,6 +1735,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Last character, inclusive, when the range is one line.",
           "minimum": 1,
           "type": "integer"
         },
@@ -1723,6 +1746,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Last line, inclusive.",
           "minimum": 1,
           "type": "integer"
         },
@@ -1736,6 +1760,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Page number, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -2106,6 +2131,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "First character, from 1, when the range is one line.",
           "minimum": 1,
           "type": "integer"
         },
@@ -2116,6 +2142,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "First line, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -2126,6 +2153,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Last character, inclusive, when the range is one line.",
           "minimum": 1,
           "type": "integer"
         },
@@ -2136,6 +2164,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Last line, inclusive.",
           "minimum": 1,
           "type": "integer"
         },
@@ -2149,6 +2178,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Page number, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -2536,6 +2566,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Line number on the page, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -2546,6 +2577,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Page number, from 1.",
           "minimum": 1,
           "type": "integer"
         }
@@ -2567,6 +2599,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "First character, from 1, when the range is one line.",
           "minimum": 1,
           "type": "integer"
         },
@@ -2577,6 +2610,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "First line, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -2587,6 +2621,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Last character, inclusive, when the range is one line.",
           "minimum": 1,
           "type": "integer"
         },
@@ -2597,6 +2632,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Last line, inclusive.",
           "minimum": 1,
           "type": "integer"
         },
@@ -2607,6 +2643,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Page number, from 1.",
           "minimum": 1,
           "type": "integer"
         }
@@ -2720,6 +2757,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "First line, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -2741,6 +2779,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Last line, inclusive.",
           "minimum": 1,
           "type": "integer"
         },
@@ -2751,6 +2790,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Page number, from 1.",
           "minimum": 1,
           "type": "integer"
         }
@@ -2853,6 +2893,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Line number on the page, from 1.",
           "minimum": 1,
           "type": "integer"
         },
@@ -2863,6 +2904,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Page number, from 1.",
           "minimum": 1,
           "type": "integer"
         }

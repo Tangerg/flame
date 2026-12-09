@@ -30,6 +30,8 @@ type Store interface {
 	Save(ctx context.Context, expectedRevision uint64, value project.Project) error
 	Get(ctx context.Context, id identity.ProjectID) (project.Project, error)
 	ListPage(ctx context.Context, read CatalogRead) ([]project.Project, error)
+	Background(ctx context.Context, id identity.ProjectID, now time.Time) (project.BackgroundActivity, error)
+	SetBackground(ctx context.Context, id identity.ProjectID, policy project.BackgroundPolicy) (project.BackgroundPolicy, error)
 }
 
 type Config struct {
@@ -87,6 +89,20 @@ func (c *Coordinator) Update(ctx context.Context, id identity.ProjectID, expecte
 	if changed {
 		c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Projects})
 	}
+	return nil
+}
+
+func (c *Coordinator) Background(ctx context.Context, id identity.ProjectID) (project.BackgroundActivity, error) {
+	return c.store.Background(ctx, id, c.now())
+}
+
+func (c *Coordinator) SetBackground(ctx context.Context, id identity.ProjectID, policy project.BackgroundPolicy, complete operation.Reply[project.BackgroundPolicy]) error {
+	if err := complete(ctx, func(tx context.Context) (project.BackgroundPolicy, error) {
+		return c.store.SetBackground(tx, id, policy)
+	}); err != nil {
+		return err
+	}
+	c.invalidations.Notify(invalidation.Notice{Resource: invalidation.Projects})
 	return nil
 }
 

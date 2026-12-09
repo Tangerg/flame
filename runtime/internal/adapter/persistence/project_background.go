@@ -75,6 +75,7 @@ func (s *ProjectStore) Background(ctx context.Context, id identity.ProjectID, no
 		if err != nil {
 			return err
 		}
+		_, activity.DailyResetAt = project.DailyWindow(now)
 		rows, err := db.QueryContext(ctx, `SELECT b.installation_id, b.release_digest, b.contribution, b.source_name, b.source_id, b.source_version, b.title, b.session_id, b.run_id,
 			COALESCE(r.state, 'retired'), COALESCE(r.outcome, ''), b.admitted_at
 			FROM project_background_runs b LEFT JOIN runs r ON r.run_id = b.run_id

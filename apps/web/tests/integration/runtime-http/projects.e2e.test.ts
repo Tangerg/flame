@@ -1,7 +1,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { QueryObserver } from "@tanstack/react-query";
 import { HTTP_HEADERS } from "@flame/runtime-client/wire";
 import { asSessionId, type FlameClient } from "@flame/runtime-client";
@@ -18,7 +18,7 @@ import {
 import { PROJECTS_KEY, type ProjectSummary } from "@/features/projects/application/projectQueries";
 import { queryClient } from "@/lib/queryClient";
 import { useRuntimeFixture } from "./fixture";
-import { within } from "./observation";
+import { observeRuntimeEvent, watchRuntimeEvents, within } from "./observation";
 import { openWebSession } from "./webSessionFixture";
 
 describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
@@ -187,6 +187,22 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
       await creating.close();
     }
   }, 30_000);
+
+  it("announces a committed background policy to other clients", async () => {
+    const project = await fixture.client.projects.create({ name: "Background policy" });
+    const observer = fixture.createRuntimeClient();
+    onTestFinished(() => observer.close());
+    const { events } = await watchRuntimeEvents(observer, { topics: ["projects.changed"] });
+    const { policy } = await observer.projects.background.get(project.id);
+    const saved = await fixture.client.projects.background.setPolicy({
+      projectId: project.id,
+      policy: { ...policy, paused: true },
+    });
+    await observeRuntimeEvent(events, "background policy change", (event) =>
+      event.type === "projects.changed" ? event : undefined,
+    );
+    expect((await observer.projects.background.get(project.id)).policy).toEqual(saved);
+  });
 
   it("keeps GitHub review links and their original receipt with the captured Project", async () => {
     const project = await fixture.client.projects.create({ name: "Project with saved reviews" });

@@ -2,18 +2,12 @@ package delivery
 
 import (
 	"context"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
-
-type projectBackgroundStore interface {
-	Background(context.Context, identity.ProjectID, time.Time) (project.BackgroundActivity, error)
-	SetBackground(context.Context, identity.ProjectID, project.BackgroundPolicy) (project.BackgroundPolicy, error)
-}
 
 const (
 	ProjectsGetBackground Name = "projects.background.get"
@@ -44,7 +38,7 @@ func (s *Handler) GetProjectBackground(ctx context.Context, in protocol.GetProje
 	if err != nil {
 		return nil, err
 	}
-	state, err := s.projectBackground.Background(ctx, id, time.Now())
+	state, err := s.projects.Background(ctx, id)
 	if err != nil {
 		return nil, wireProjectErr(err)
 	}
@@ -58,35 +52,35 @@ func (s *Handler) GetProjectBackground(ctx context.Context, in protocol.GetProje
 			SessionID: item.SessionID, RunID: item.RunID, Status: item.Status, Outcome: item.Outcome, AdmittedAt: item.AdmittedAt,
 		})
 	}
-	return &protocol.ProjectBackgroundActivity{Policy: presentBackgroundPolicy(state.Policy), Active: state.Active, Admitted: state.Admitted, Recent: recent}, nil
+	return &protocol.ProjectBackgroundActivity{
+		Policy: presentBackgroundPolicy(state.Policy), Active: state.Active, Admitted: state.Admitted,
+		DailyResetAt: state.DailyResetAt, Recent: recent,
+	}, nil
 }
 
 func (s *Handler) SetProjectBackgroundPolicy(ctx context.Context, in protocol.SetProjectBackgroundPolicyRequest) (*protocol.ProjectBackgroundPolicy, error) {
-	var saved *protocol.ProjectBackgroundPolicy
-	err := s.setProjectBackground(ctx, in, operation.DirectReply(&saved))
-	return saved, err
+	var saved project.BackgroundPolicy
+	if err := s.setProjectBackground(ctx, in, operation.DirectReply(&saved)); err != nil {
+		return nil, err
+	}
+	view := presentBackgroundPolicy(saved)
+	return &view, nil
 }
 
 func (s *Handler) commitProjectBackground(ctx context.Context, in protocol.SetProjectBackgroundPolicyRequest, outcome atomicOutcome) error {
-	reply := atomicReply(outcome.complete, func(saved *protocol.ProjectBackgroundPolicy) ([]byte, error) {
-		return encodeAtomicResult(outcome.method, saved)
+	reply := atomicReply(outcome.complete, func(saved project.BackgroundPolicy) ([]byte, error) {
+		view := presentBackgroundPolicy(saved)
+		return encodeAtomicResult(outcome.method, &view)
 	})
 	return outcome.settleRefusal(ctx, s.setProjectBackground(ctx, in, reply))
 }
 
-func (s *Handler) setProjectBackground(ctx context.Context, in protocol.SetProjectBackgroundPolicyRequest, reply operation.Reply[*protocol.ProjectBackgroundPolicy]) error {
+func (s *Handler) setProjectBackground(ctx context.Context, in protocol.SetProjectBackgroundPolicyRequest, complete operation.Reply[project.BackgroundPolicy]) error {
 	id, err := wireIdentity("projectId", in.ProjectID, identity.ParseProject)
 	if err != nil {
 		return err
 	}
-	return reply(ctx, func(tx context.Context) (*protocol.ProjectBackgroundPolicy, error) {
-		next, err := s.projectBackground.SetBackground(tx, id, project.BackgroundPolicy(in.Policy))
-		if err != nil {
-			return nil, wireProjectErr(err)
-		}
-		view := presentBackgroundPolicy(next)
-		return &view, nil
-	})
+	return wireProjectErr(s.projects.SetBackground(ctx, id, project.BackgroundPolicy(in.Policy), complete))
 }
 
 func presentBackgroundPolicy(value project.BackgroundPolicy) protocol.ProjectBackgroundPolicy {

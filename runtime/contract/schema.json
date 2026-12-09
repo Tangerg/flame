@@ -10382,6 +10382,10 @@
         "admitted": {
           "type": "integer"
         },
+        "dailyResetAt": {
+          "type": "string",
+          "format": "date-time"
+        },
         "policy": {
           "$ref": "#/$defs/ProjectBackgroundPolicy"
         },
@@ -10395,6 +10399,7 @@
       "required": [
         "active",
         "admitted",
+        "dailyResetAt",
         "policy",
         "recent"
       ]

@@ -236,7 +236,7 @@
       "additionalProperties": false,
       "properties": {
         "cursor": {
-          "description": "Next cursor from the previous page. Omit for the first page.",
+          "description": "next_cursor from the previous page. Omit for the first page.",
           "type": "string"
         },
         "limit": {
@@ -250,7 +250,7 @@
           "type": "integer"
         },
         "projectId": {
-          "description": "Project whose schedules to list. Omit to list all.",
+          "description": "Only list the schedules of this project. Omit to list all.",
           "type": "string"
         }
       },
@@ -424,7 +424,7 @@
       "additionalProperties": false,
       "properties": {
         "cron": {
-          "description": "Five-field cron expression: minute hour day-of-month month day-of-week.",
+          "description": "Five-field cron expression read in time_zone, such as 0 9 * * 1-5 for 9:00 on weekdays.",
           "type": "string"
         },
         "cwd": {
@@ -450,7 +450,7 @@
           "type": "string"
         },
         "instructions": {
-          "description": "Complete, self-contained instructions for each scheduled session.",
+          "description": "Complete, self-contained instructions for each session.",
           "type": "string"
         },
         "modelSelection": {
@@ -458,7 +458,7 @@
           "description": "Model for the sessions. Set provider and model together, or both to empty strings for the default model."
         },
         "projectId": {
-          "description": "Project the sessions start in. An empty string starts them outside any Project.",
+          "description": "Project the sessions start in, as project_id from schedules_list. An empty string starts them outside any project.",
           "type": "string"
         },
         "timeZone": {

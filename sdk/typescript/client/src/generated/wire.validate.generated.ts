@@ -3913,9 +3913,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
   ProjectBackgroundActivity: object({
     active: integer(),
     admitted: integer(),
+    dailyResetAt: text(),
     policy: ref(() => CHECKS.ProjectBackgroundPolicy),
     recent: array(ref(() => CHECKS.ProjectBackgroundRun)),
-  }, ["active", "admitted", "policy", "recent"]),
+  }, ["active", "admitted", "dailyResetAt", "policy", "recent"]),
   ProjectBackgroundPolicy: object({
     maxActive: allOf([integer(), minimum("1"), maximum("32")]),
     maxDailyRuns: allOf([integer(), minimum("1"), maximum("1000")]),

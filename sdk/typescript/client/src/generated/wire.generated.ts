@@ -1879,6 +1879,7 @@ export interface Project {
 export interface ProjectBackgroundActivity {
   active: number;
   admitted: number;
+  dailyResetAt: string;
   policy: ProjectBackgroundPolicy;
   recent: ProjectBackgroundRun[];
 }

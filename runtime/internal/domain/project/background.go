@@ -80,7 +80,9 @@ type BackgroundActivity struct {
 	Policy   BackgroundPolicy
 	Active   int
 	Admitted int
-	Recent   []BackgroundRun
+	// DailyResetAt ends the window that Admitted counts.
+	DailyResetAt time.Time
+	Recent       []BackgroundRun
 }
 
 func DailyWindow(now time.Time) (time.Time, time.Time) {

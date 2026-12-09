@@ -94,8 +94,9 @@ type ProjectBackgroundRun struct {
 }
 
 type ProjectBackgroundActivity struct {
-	Policy   ProjectBackgroundPolicy `json:"policy"`
-	Active   int                     `json:"active"`
-	Admitted int                     `json:"admitted"`
-	Recent   []ProjectBackgroundRun  `json:"recent"`
+	Policy       ProjectBackgroundPolicy `json:"policy"`
+	Active       int                     `json:"active"`
+	Admitted     int                     `json:"admitted"`
+	DailyResetAt time.Time               `json:"dailyResetAt"`
+	Recent       []ProjectBackgroundRun  `json:"recent"`
 }

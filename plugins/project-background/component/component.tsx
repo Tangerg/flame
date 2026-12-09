@@ -3,6 +3,7 @@ import {
   failureText,
   useContextState,
   useTranslator,
+  watchRuntimeTopics,
   type ComponentContext,
   type PluginComponentProps,
 } from "@flame/component-sdk";
@@ -96,28 +97,45 @@ function BackgroundWork({
   const disabled = saving || !!unconfirmed;
 
   useEffect(() => {
-    const controller = new AbortController();
-    const reading = AbortSignal.any([signal, controller.signal]);
-    let pending = false;
-    const load = async () => {
-      if (pending || reading.aborted) return;
-      pending = true;
-      try {
-        const data = await track(() =>
-          runtime.projects.background.get(projectId, reading),
-        );
-        if (!reading.aborted) setActivity({ data });
-      } catch (error) {
-        if (!reading.aborted) setActivity((current) => ({ ...current, error }));
-      } finally {
-        pending = false;
-      }
+    const subscription = new AbortController();
+    const watching = AbortSignal.any([signal, subscription.signal]);
+    let reader: AbortController | undefined;
+    let reset: ReturnType<typeof setTimeout> | undefined;
+    const load = () => {
+      reader?.abort();
+      clearTimeout(reset);
+      const current = (reader = new AbortController());
+      const reading = AbortSignal.any([watching, current.signal]);
+      void track(() => runtime.projects.background.get(projectId, reading)).then(
+        (data) => {
+          if (reading.aborted) return;
+          setActivity({ data });
+          // The daily count changes at its reset without a Runtime event.
+          reset = setTimeout(
+            load,
+            Math.max(0, Date.parse(data.dailyResetAt) - Date.now()),
+          );
+        },
+        (error) => {
+          if (!reading.aborted)
+            setActivity((current) => ({ ...current, error }));
+        },
+      );
     };
-    void load();
-    const interval = setInterval(() => void load(), 5_000);
+    void track(() =>
+      watchRuntimeTopics(
+        runtime,
+        { topics: ["projects.changed", "runs.changed"] },
+        watching,
+        load,
+      ),
+    ).catch((error) => {
+      if (!watching.aborted) setActivity((current) => ({ ...current, error }));
+    });
     return () => {
-      clearInterval(interval);
-      controller.abort();
+      subscription.abort();
+      reader?.abort();
+      clearTimeout(reset);
     };
   }, [projectId, runtime, signal, track, setActivity, refresh]);
 
@@ -130,7 +148,6 @@ function BackgroundWork({
       if (signal.aborted) return;
       setSaveState(undefined);
       setDraft(undefined);
-      setRefresh((version) => version + 1);
     } catch (error) {
       setSaveState(
         command && mutationSettlementIsUnknown(error)
@@ -275,13 +292,15 @@ function BackgroundWork({
         ) : activity?.error === undefined ? (
           <p role="status">{t("loading")}</p>
         ) : null}
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => setRefresh((version) => version + 1)}
-        >
-          {t("refresh")}
-        </Button>
+        {activity?.error !== undefined && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setRefresh((version) => version + 1)}
+          >
+            {t("refresh")}
+          </Button>
+        )}
       </PanelSection>
       {data && data.recent.length > 0 && (
         <PanelSection title={t("recent")}>
