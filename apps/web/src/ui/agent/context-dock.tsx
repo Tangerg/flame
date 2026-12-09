@@ -1,5 +1,10 @@
 import { Accessibility } from "@dnd-kit/dom";
-import { DragDropProvider, KeyboardSensor, PointerSensor } from "@dnd-kit/react";
+import {
+  DragDropProvider,
+  KeyboardSensor,
+  PointerSensor,
+  type DragOverEvent,
+} from "@dnd-kit/react";
 import { Separator as ResizeHandle } from "react-resizable-panels";
 import { isSortableOperation, useSortable } from "@dnd-kit/react/sortable";
 import { iconGlyph } from "@/ui/icons/index";
@@ -377,6 +382,30 @@ function dockMenuFocusOwner(menu: HTMLElement): HTMLElement | null {
   return menu.contains(focused) ? menu : null;
 }
 
+function restoreDockReorderFocus(strip: HTMLElement | null, operation: DragOverEvent["operation"]) {
+  const handle = operation.source?.handle;
+  if (
+    !strip ||
+    !(handle instanceof HTMLElement) ||
+    !(operation.activatorEvent instanceof KeyboardEvent)
+  ) {
+    return;
+  }
+  const document = strip.ownerDocument;
+  // The drag library can reinsert its focused element after the event callback.
+  document.defaultView?.requestAnimationFrame(() => {
+    const focused = document.activeElement;
+    if (
+      focused instanceof HTMLElement &&
+      document.hasFocus() &&
+      strip.contains(handle) &&
+      (focused === document.body || focused === document.documentElement)
+    ) {
+      handoffFocus(focused, handle);
+    }
+  });
+}
+
 export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: AgentDockTabsProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const cancelMenuReturn = useRef<(() => void) | null>(null);
@@ -476,8 +505,10 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
           setDraggingId(tab?.id ?? null);
           if (tab && reorder) setAnnouncement(reorder.liftedLabel(tab.title));
         }}
+        onDragOver={({ operation }) => restoreDockReorderFocus(rootRef.current, operation)}
         onDragEnd={(event) => {
           setDraggingId(null);
+          restoreDockReorderFocus(rootRef.current, event.operation);
           if (!active.current || !reorder || !isSortableOperation(event.operation)) return;
           const { source, target } = event.operation;
           if (!source) return;

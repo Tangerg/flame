@@ -782,7 +782,8 @@ without giving up their room, so the centered Composer does not move under typin
   practice for a closable tab.
   Keyboard focus outlines the whole tab, including the space reserved for its
   actions. The reorder control describes its keys and announces the panel's
-  display title and resulting position.
+  display title and resulting position. Keyboard reordering keeps focus on
+  the panel's reorder control through movement, drop and cancellation.
 
 An open workspace view has one mounted instance per exact Session and view ID.
 Dock tabs, the main view, the full-width source of an open Settings visit and
