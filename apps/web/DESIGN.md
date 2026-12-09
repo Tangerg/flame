@@ -1052,10 +1052,11 @@ Smooth output reveals whole words and Typewriter advances by grapheme. Reduced
 motion and completed replies show all available text immediately.
 
 The last reply of a finished turn can disclose its recorded outputs, file
-changes, and command outcomes. The line uses the same edge and disclosure as
-other transcript activity. Deliverables open the saved revision, file and
-command records lead to the original invocation, and the workspace review
-action reads the current worktree. Opening a source in the visible
+changes, and command outcomes. The work narrative and the copied handoff
+identify the same paths from confirmed edits and patches. The line uses the
+same edge and disclosure as other transcript activity. Deliverables open the saved
+revision. File and command records lead to the original invocation. The
+workspace review action reads the current worktree. Opening a source in the visible
 conversation keeps the adjacent Dock and its reader in place. The Runtime's
 exit receipts and unresolved effects supply the evidence for the turn.
 

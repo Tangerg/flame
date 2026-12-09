@@ -7,6 +7,7 @@ import { fileRangeText, fmtDuration } from "@/lib/format";
 import { toolVerbId } from "@/features/agent/domain/toolFamilies";
 import { builtinToolName } from "@/features/agent/domain/toolCategory";
 import { type BuiltinToolName } from "@/foundation/protocolValues.generated";
+import { hasEditReplacements } from "@/features/chat/public/tools/toolResult";
 export type ToolDetail = { kind: "path" | "machine" | "prose"; value: string };
 
 export interface ToolIntent {
@@ -61,6 +62,32 @@ const TOOL_DETAIL_KEYS: ReadonlyArray<{ key: string; kind: ToolDetail["kind"] }>
 
 function appliedPatchChanges(tool: ToolCall) {
   return tool.status === "ok" && builtinToolName(tool) === "apply_patch" ? tool.changes : undefined;
+}
+
+export function recordedChangedPaths(tool: ToolCall, workspacePath?: string): string[] {
+  if (tool.status !== "ok" || tool.source?.ref.type === "mcp") return [];
+  const name = builtinToolName(tool);
+  if (name === "apply_patch")
+    return tool.changes?.map(({ path }) => recordedPath(path, workspacePath)) ?? [];
+  if (name !== "edit" || !hasEditReplacements(tool.result)) return [];
+  const path = parseToolArgs(tool.args)?.path;
+  return typeof path === "string" && path !== "" ? [recordedPath(path, workspacePath)] : [];
+}
+
+function recordedPath(path: string, workspacePath?: string): string {
+  const absolute = path.startsWith("/");
+  const parts: string[] = [];
+  for (const part of path.split("/")) {
+    if (part === "..") {
+      if (parts.length === 0 && !absolute) return path;
+      parts.pop();
+    } else if (part !== "" && part !== ".") {
+      parts.push(part);
+    }
+  }
+  const clean = `${absolute ? "/" : ""}${parts.join("/")}`;
+  const prefix = workspacePath && workspacePath.replace(/\/*$/, "/");
+  return (prefix && clean.startsWith(prefix) ? clean.slice(prefix.length) : clean) || path;
 }
 
 export function toolIntent(t: Translate, tool: ToolCall): ToolIntent {

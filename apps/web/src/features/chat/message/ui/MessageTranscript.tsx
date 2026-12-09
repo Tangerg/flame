@@ -3,6 +3,7 @@ import { ReadingList, type ReadingListHandle } from "@flame/ui";
 import { memo, useMemo, type ComponentProps, type ReactNode, type Ref } from "react";
 import { type TranscriptRow } from "@/features/agent/public/conversation";
 import { type Message } from "@/features/agent/public/sessionView";
+import { useAgentSessionSummary } from "@/features/agent/public/session";
 import { dayKey, formatDay } from "@/lib/i18n/relativeTime";
 import { useT } from "@/lib/i18n/index";
 import { TranscriptMark } from "@/ui/index";
@@ -93,9 +94,16 @@ export function MessageTranscript({
 }: Props) {
   const t = useT();
   const standaloneToolResult = useStandaloneToolResult();
+  const { data: session } = useAgentSessionSummary(
+    ctx.childRunId === undefined ? sessionId : undefined,
+  );
+  const workspacePath = session?.workspace.path;
   const results = useMemo(
-    () => (ctx.childRunId === undefined ? resultsByMessage(rows, standaloneToolResult) : undefined),
-    [ctx.childRunId, rows, standaloneToolResult],
+    () =>
+      ctx.childRunId === undefined
+        ? resultsByMessage(rows, standaloneToolResult, workspacePath)
+        : undefined,
+    [ctx.childRunId, rows, standaloneToolResult, workspacePath],
   );
   const dayBreaks = transcriptDayBreaks(rows);
   return (

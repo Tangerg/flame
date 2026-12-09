@@ -10,6 +10,7 @@ export type {
 export {
   approvalDecisionLabel,
   approvalReasonLabel,
+  recordedChangedPaths,
   summarizeActivity,
   toolActivityStatus,
   toolGroupNeedsAttention,

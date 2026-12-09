@@ -69,7 +69,7 @@ export function TurnResultsDisclosure({
       label={
         <ToolActivitySummary
           label={t("agent.turnResults.title")}
-          detail={files > 0 ? t("tool.meta.files", { count: files }) : undefined}
+          detail={files > 0 ? t("tool.done.changedFiles", { count: files }) : undefined}
           status={status}
         />
       }
@@ -150,7 +150,7 @@ function TurnResultsDetails({
                     title={<PathLabel suffix={fileLabels.get(`/${path}`) ?? path} />}
                   />
                 </RecordButton>
-                {diffView && (
+                {diffView && !path.startsWith("/") && (
                   <Link
                     aria-label={`${path} · ${reviewFile}`}
                     onClick={({ currentTarget }) =>

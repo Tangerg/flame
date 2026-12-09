@@ -1,4 +1,5 @@
 import type { TranscriptRow } from "@/features/agent/public/conversation";
+import { recordedChangedPaths } from "@/features/agent/public/messagePresentation";
 import type { CurrentRootMaterial } from "@/features/agent/public/run";
 import type { AgentSessionSummary } from "@/features/agent/public/session";
 import type { AgentPlan, ToolCall } from "@/features/agent/public/sessionView";
@@ -136,7 +137,7 @@ export function formatTaskHandoff(
     for (const tool of Object.values(facts.toolCalls)) {
       if (tools.has(tool.id) || tool.status !== "ok") continue;
       tools.add(tool.id);
-      for (const { path } of tool.changes ?? []) files.set(path, tool);
+      for (const path of recordedChangedPaths(tool, session.workspace.path)) files.set(path, tool);
     }
   }
   const toolSource = (tool: ToolCall) =>

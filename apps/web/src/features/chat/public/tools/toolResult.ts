@@ -77,6 +77,11 @@ export function patchToolResult(raw: unknown): PatchResult | undefined {
   return { changes };
 }
 
+export function hasEditReplacements(raw: unknown): boolean {
+  const count = readRepresentableNumber(readToolResultObject(raw)?.replacements);
+  return count !== undefined && Number.isSafeInteger(count) && count > 0;
+}
+
 export function commandToolResult(raw: unknown): CommandResult | undefined {
   const value = readToolResultObject(raw);
   if (!value) return undefined;
