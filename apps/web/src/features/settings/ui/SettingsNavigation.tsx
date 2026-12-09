@@ -274,19 +274,23 @@ function SettingsRailSearch({
       itemToStringValue={(result) => result.id}
     >
       <div {...stylex.props(styles.railInset, styles.header)}>
-        <SearchField variant="secondary" value={value} onClear={() => onValueChange("")}>
-          <SearchField.Group {...stylex.props(styles.searchField)}>
-            <SearchField.SearchIcon {...stylex.props(styles.searchIcon)} />
-            <Autocomplete.Input
-              ref={inputRef}
-              onKeyDown={(event) => guardComboboxEnter(event, listRef.current)}
-              placeholder={placeholder}
-              aria-label={placeholder}
-              render={<SearchField.Input />}
-            />
-            <SearchField.ClearButton aria-label={search.clearLabel} />
-          </SearchField.Group>
-        </SearchField>
+        <Autocomplete.Input
+          ref={inputRef}
+          onKeyDown={(event) => guardComboboxEnter(event, listRef.current)}
+          render={({ defaultValue: _defaultValue, ...input }) => (
+            <SearchField
+              variant="secondary"
+              value={"value" in input && typeof input.value === "string" ? input.value : value}
+              onClear={() => onValueChange("")}
+            >
+              <SearchField.Group {...stylex.props(styles.searchField)}>
+                <SearchField.SearchIcon {...stylex.props(styles.searchIcon)} />
+                <SearchField.Input {...input} placeholder={placeholder} aria-label={placeholder} />
+                <SearchField.ClearButton aria-label={search.clearLabel} />
+              </SearchField.Group>
+            </SearchField>
+          )}
+        />
       </div>
       {results === undefined ? (
         children
