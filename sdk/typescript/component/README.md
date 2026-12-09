@@ -347,6 +347,10 @@ view's component defines and validates, such as a document and an object in
 it; the Host only carries it in the URL and drops it when another view is
 shown. Showing a view does not remount it, so a target is a request to locate
 something, not the view's state.
+An installed view can call `replaceTarget(target)` to keep its current material
+address after a direct selection inside the view. This applies to the currently
+shown view and preserves the pane and its focus. Passing `null` clears the
+address.
 When a control opens an inspection, returning to its source view restores
 the target that view was showing. The component owns its draft and selection
 throughout the visit.

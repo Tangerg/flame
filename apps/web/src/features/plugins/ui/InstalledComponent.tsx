@@ -267,7 +267,12 @@ function capturedWorkspace(workspace: WorkspaceContext): WorkspaceContext {
 
 type ViewNavigation = Pick<
   WorkspaceAccess["navigation"],
-  "openView" | "viewHref" | "viewReference" | "taskViewReference" | "subscribeViewTarget"
+  | "openView"
+  | "replaceViewTarget"
+  | "viewHref"
+  | "viewReference"
+  | "taskViewReference"
+  | "subscribeViewTarget"
 >;
 
 // Related views require a currently admitted dependency of the calling component.
@@ -282,6 +287,10 @@ function captureViews(
     open(componentId: string, target?: string, origin?: HTMLElement) {
       signal.throwIfAborted();
       navigation.openView(view(componentId), { origin, target });
+    },
+    replaceTarget(target: string | null) {
+      signal.throwIfAborted();
+      navigation.replaceViewTarget(view(component.componentId), target);
     },
     href: (componentId: string, target?: string) => navigation.viewHref(view(componentId), target),
     reference: (componentId: string, target: string) =>

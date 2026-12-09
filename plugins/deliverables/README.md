@@ -45,6 +45,9 @@ the reader. PDF revisions and links to retained render pages show their preview
 first. Render evidence is available on demand, with errors shown beside the
 preview. The document library keeps its filter and position for the return.
 The reader offers the current revision from a historical revision's title.
+Opening a revision from the library, switching revisions, or saving a new one
+keeps that exact address in the current pane for recovery. Returning to the
+library clears the address.
 The component keeps an explicit viewed marker per revision in the graphical
 client's profile. Result cards show that marker alongside the format. The
 preview uses Word body text, on-slide text or worksheet names from that revision.

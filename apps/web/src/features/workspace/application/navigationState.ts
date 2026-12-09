@@ -157,6 +157,7 @@ export interface WorkspaceNavigationPort {
   selectChat(presentation?: WorkspaceChatPresentation): void;
   resumeChatFromMaterial(showDock: boolean): boolean;
   openView(id: string, options?: WorkspaceViewOpen): void;
+  replaceViewTarget(id: string, target: string | null): void;
   // Calls the listener with each target the view is shown with, the current one first.
   subscribeViewTarget(id: string, listener: (target: string) => void): () => void;
   viewHref(id: string, target?: string): string;

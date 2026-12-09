@@ -1,5 +1,5 @@
 import { failureText } from "@flame/component-sdk";
-import { parseTarget, type RenderTarget } from "./targets";
+import { encodeTarget, parseTarget, type RenderTarget } from "./targets";
 
 export interface Selection {
   readonly id: string;
@@ -20,6 +20,17 @@ function sameSelection(a?: Selection, b?: Selection): boolean {
   return a?.id === b?.id && a?.revision === b?.revision;
 }
 
+function selectionTarget(selection?: DocumentSelection): string | null {
+  return selection
+    ? encodeTarget({
+        document: selection.id,
+        revision: selection.revision,
+        object: selection.object,
+        render: selection.render,
+      })
+    : null;
+}
+
 export class DocumentNavigation {
   #view: NavigationSnapshot = {};
   // A head read can outlive the link that requested it.
@@ -33,6 +44,7 @@ export class DocumentNavigation {
       signal: AbortSignal,
     ) => Promise<string>,
     private readonly changed: (previous?: Selection, next?: Selection) => void,
+    private readonly replaceTarget?: (target: string | null) => void,
   ) {}
 
   snapshot = () => this.#view;
@@ -49,7 +61,7 @@ export class DocumentNavigation {
   open = (selection: DocumentSelection) => {
     if (this.signal.aborted) return;
     this.#retireLink();
-    this.#select({ ...selection });
+    this.#choose({ ...selection });
   };
 
   replace(previous: Selection | undefined, next: Selection) {
@@ -58,23 +70,27 @@ export class DocumentNavigation {
       !this.#pendingLink &&
       sameSelection(this.#view.selection, previous)
     ) {
-      this.#select(next);
+      this.#choose(next);
     }
   }
 
   clear = (previous: Selection) => {
-    if (!this.signal.aborted && sameSelection(this.#view.selection, previous))
-      this.#select(undefined, this.#view.link);
+    if (!this.signal.aborted && sameSelection(this.#view.selection, previous)) {
+      const link = this.#view.link;
+      this.#select(undefined, link);
+      if (!link) this.replaceTarget?.(null);
+    }
   };
 
   showArchive = () => {
     if (this.signal.aborted) return;
     this.#retireLink();
-    this.#select();
+    this.#choose();
   };
 
   async openLink(value: string) {
-    if (this.signal.aborted) return;
+    if (this.signal.aborted || (!this.#view.link && value === selectionTarget(this.#view.selection)))
+      return;
     this.#retireLink();
     const target = parseTarget(value);
     if (!target) {
@@ -113,6 +129,11 @@ export class DocumentNavigation {
   #retireLink() {
     this.#pendingLink?.abort();
     this.#pendingLink = undefined;
+  }
+
+  #choose(selection?: DocumentSelection) {
+    this.#select(selection);
+    this.replaceTarget?.(selectionTarget(selection));
   }
 
   #select(selection?: DocumentSelection, link?: NavigationSnapshot["link"]) {

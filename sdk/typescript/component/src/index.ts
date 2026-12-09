@@ -424,6 +424,7 @@ export interface ComponentContext extends OperationContext {
 // host owns the URL that carries it.
 export interface ComponentViews {
   open(componentId: string, target?: string, origin?: HTMLElement): void;
+  replaceTarget?(target: string | null): void;
   href(componentId: string, target?: string): string;
   reference(componentId: string, target: string): string;
   // Only an inspection of the given opened target can supply a task source.

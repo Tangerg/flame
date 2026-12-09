@@ -509,6 +509,11 @@ export function createWorkspaceNavigation(
     selectChat,
     resumeChatFromMaterial,
     openView,
+    replaceViewTarget: (id, target) => {
+      const location = navigation.get();
+      if ((location.view ?? location.dock) === id)
+        navigation.go({ target }, { replace: true });
+    },
     subscribeViewTarget: (id, listener) => {
       const current = shownTarget(id, navigation.get());
       if (current !== null) listener(current);

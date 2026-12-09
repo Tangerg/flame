@@ -89,8 +89,9 @@ export function useDeliverables(context: ComponentContext) {
           abort(METHODS.threads);
           abort(METHODS.suggestions);
         },
+        context.views?.replaceTarget,
       ),
-    [signal, operations, abort],
+    [signal, operations, abort, context.views],
   );
   const { selection, link } = useSyncExternalStore(
     navigation.subscribe,
