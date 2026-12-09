@@ -147,13 +147,21 @@ func (d *Discovery) Call(ctx context.Context, invocation toolcontract.Invocation
 
 // The result carries the names actually selected after any argument rewrite.
 // Repeating a search from the original invocation would advertise a different set.
+// An earlier Run's result can name tools that are no longer installed; only
+// names this Run still defers are disclosed.
 func (d *Discovery) DiscoveryProjection() func(toolcontract.Output) (*chat.ToolDiscoveryResult, error) {
 	return func(output toolcontract.Output) (*chat.ToolDiscoveryResult, error) {
 		matched, err := decodeDiscoveryResult(output)
 		if err != nil {
 			return nil, err
 		}
-		return &chat.ToolDiscoveryResult{Loaded: append([]string{}, matched.Names...)}, nil
+		loaded := make([]string, 0, len(matched.Names))
+		for _, name := range matched.Names {
+			if _, bound := d.byName[name]; bound {
+				loaded = append(loaded, name)
+			}
+		}
+		return &chat.ToolDiscoveryResult{Loaded: loaded}, nil
 	}
 }
 

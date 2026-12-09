@@ -52,8 +52,16 @@ func (i *InteractionExecutor) StageRoot(
 			err = errors.Join(err, i.discardInteraction(session))
 		}
 	}()
+	deployments, err := session.state.boundDeployments()
+	if err != nil {
+		return runs.ExecutorRef{}, err
+	}
+	messages := cloneChatMessages(start.WorkingContext)
+	if err := deployments.toolGroups[domaintool.GroupRoot].manifest.RebindDisclosures(messages); err != nil {
+		return runs.ExecutorRef{}, fmt.Errorf("execution: Interaction: %w", err)
+	}
 	input, err := scoperun.EncodePayload(interaction.Input{
-		Messages: cloneChatMessages(start.WorkingContext), Options: executionOptions(start.ModelSelection, start.Options),
+		Messages: messages, Options: executionOptions(start.ModelSelection, start.Options),
 	})
 	if err != nil {
 		return runs.ExecutorRef{}, fmt.Errorf("execution: encode Interaction input: %w", err)

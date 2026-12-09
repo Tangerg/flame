@@ -277,6 +277,13 @@ type modelContextMessage struct {
 func normalizedModelContextMessages(messages []corechat.Message, owner string) ([]modelContextMessage, error) {
 	normalized := make([]modelContextMessage, 0, len(messages))
 	for index, message := range withoutExecutionMetadata(messages) {
+		// Each Run re-projects inherited search_tools results against its own
+		// tools, so a stored disclosure may name a tool this Run no longer has.
+		for _, part := range message.Parts {
+			if part.ToolResult != nil {
+				part.ToolResult.Discovery = nil
+			}
+		}
 		if err := message.Validate(); err != nil {
 			return nil, fmt.Errorf("execution: %s message %d: %w", owner, index, err)
 		}

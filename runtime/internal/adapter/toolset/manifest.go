@@ -10,6 +10,7 @@ import (
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/extension"
 
+	"github.com/Tangerg/scope/core/chat"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	oteltool "github.com/Tangerg/scope/otel/tool"
 )
@@ -44,6 +45,35 @@ func (m Manifest) DeferredCatalog() string {
 		return ""
 	}
 	return m.discovery.Catalog()
+}
+
+// RebindDisclosures re-projects search_tools results inherited from earlier
+// Runs against this Run's deferred tools. Scope treats every disclosure in the
+// transcript as current, so a tool removed since then would otherwise make the
+// whole session unable to start another Run.
+func (m Manifest) RebindDisclosures(messages []chat.Message) error {
+	var project func(toolcontract.Output) (*chat.ToolDiscoveryResult, error)
+	if m.discovery != nil {
+		project = m.discovery.DiscoveryProjection()
+	}
+	for _, message := range messages {
+		for _, part := range message.Parts {
+			result := part.ToolResult
+			if result == nil || result.Name != string(builtincontract.SearchTools) || result.IsError {
+				continue
+			}
+			result.Discovery = nil
+			if project == nil {
+				continue
+			}
+			disclosure, err := project(result.Output)
+			if err != nil {
+				return fmt.Errorf("toolset: rebind search_tools result %q: %w", result.ID, err)
+			}
+			result.Discovery = disclosure
+		}
+	}
+	return nil
 }
 
 func (m Manifest) Close() error {

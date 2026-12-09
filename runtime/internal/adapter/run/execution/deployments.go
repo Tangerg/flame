@@ -212,7 +212,7 @@ func (i *interactionDeploymentBuilder) buildAtDepth(ctx context.Context, depth i
 	}
 	contextPreparer := newInteractionModelContextReducer(
 		i.executor.config.ModelContextCompactor, i.executor.config.ModelContextState,
-		i.session, i.start, i.instructions, deferredCatalogMessage(bound.manifest), i.counter,
+		i.session, i.start, i.instructions, bound.manifest, i.counter,
 	)
 	model := interaction.CallModel(i.model)
 	if i.executor.config.StreamModelResponses && i.model.Streams() {

@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
+	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -34,6 +35,7 @@ type interactionModelContextReducer struct {
 	start        runs.RootExecutionStart
 	instructions []corechat.Message
 	catalog      []corechat.Message
+	rebind       func([]corechat.Message) error
 	counter      modelContextInputTokenCounter
 }
 
@@ -43,7 +45,7 @@ func newInteractionModelContextReducer(
 	session *interactionSession,
 	start runs.RootExecutionStart,
 	instructions []corechat.Message,
-	catalog []corechat.Message,
+	manifest toolset.Manifest,
 	counter modelContextInputTokenCounter,
 ) *interactionModelContextReducer {
 	return &interactionModelContextReducer{
@@ -52,7 +54,8 @@ func newInteractionModelContextReducer(
 		session:      session,
 		start:        start,
 		instructions: cloneChatMessages(instructions),
-		catalog:      cloneChatMessages(catalog),
+		catalog:      deferredCatalogMessage(manifest),
+		rebind:       manifest.RebindDisclosures,
 		counter:      counter,
 	}
 }
@@ -203,6 +206,9 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 		return nil, err
 	}
 	effective := contextView.canonical(result.Messages())
+	if err := i.rebind(effective); err != nil {
+		return nil, err
+	}
 	validation, err := i.admitContext(calling, preparation, effective, contextView.tail)
 	if err != nil {
 		return nil, err
