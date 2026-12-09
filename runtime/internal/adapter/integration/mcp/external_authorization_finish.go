@@ -16,25 +16,39 @@ import (
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 )
 
-const authorizationDeliveryRetryInterval = time.Second
+const maxAuthorizationDeliveryRetry = 30 * time.Second
 
 func (c *ExternalConnector) recordAuthorizationFinish(ctx context.Context, finish mcpapp.AuthorizationFinish) error {
 	if err := c.vault.RecordAuthorizationFinish(ctx, finish); err != nil {
 		return err
 	}
+	c.SourcesChanged()
+	return nil
+}
+
+// SourcesChanged reports that the installation owning a pending
+// authorization outcome may have become available.
+func (c *ExternalConnector) SourcesChanged() {
 	select {
 	case c.authorizationWork <- struct{}{}:
 	default:
 	}
-	return nil
 }
 
+// A failed delivery retries with backoff because nothing announces that an
+// unavailable connector's cause cleared.
 func (c *ExternalConnector) RunAuthorizationDelivery(ctx context.Context) {
+	failures := 0
 	for ctx.Err() == nil {
 		var retry <-chan time.Time
 		if err := c.deliverAuthorizationFinishes(ctx); err != nil && ctx.Err() == nil {
-			slog.WarnContext(ctx, "mcp: authorization outcomes await their connector receipts", telemetry.Error(err))
-			retry = time.After(authorizationDeliveryRetryInterval)
+			if failures == 0 {
+				slog.WarnContext(ctx, "mcp: authorization outcomes await their connector receipts", telemetry.Error(err))
+			}
+			retry = time.After(min(time.Second<<min(failures, 5), maxAuthorizationDeliveryRetry))
+			failures++
+		} else {
+			failures = 0
 		}
 		select {
 		case <-ctx.Done():

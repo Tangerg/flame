@@ -219,6 +219,12 @@ func buildAssemblyCore(
 		},
 		lifetime: lifetime,
 	}
+	policy.invalidations.follow(func(notice invalidation.Notice) {
+		switch notice.Resource {
+		case invalidation.Plugins, invalidation.Resync:
+			policy.framework.external.SourcesChanged()
+		}
+	})
 	mcpCoordinator.RestoreExternal(lifetime.context, policy.framework.ready)
 	return host, nil
 }

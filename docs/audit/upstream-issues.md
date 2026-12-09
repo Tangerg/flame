@@ -95,3 +95,15 @@ reads settled results after each tool settlement, so one long Run does work
 quadratic in its log length. The same profile spent 8.5% of samples in these
 walks. Scope already caches decoded dispatches; it should also extend the
 projection from the last projected entry instead of refolding the log.
+
+## Frame browser control pump
+
+The `@frame/sdk/browser` control pump drives each component realm by polling
+the Runtime plugin control endpoint, waiting `intervalMilliseconds` between
+polls. Flame publishes 100 ms through `pollIntervalMilliseconds`, so every open
+realm issues about ten control requests per second while idle. Frame needs a
+push channel, such as a held long poll or a stream, for control messages.
+
+When Frame provides it, remove `PluginBrowser.PollInterval` and the
+`pollIntervalMilliseconds` session field, then retest component realm latency
+and the idle request rate.
