@@ -58,6 +58,7 @@ require (
 	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	modernc.org/libc v1.83.0 // indirect
@@ -73,7 +74,6 @@ require (
 	github.com/Tangerg/frame v0.11.0
 	github.com/Tangerg/go-sdk v1.9.1-scope.1.0.20261207193639-e15fd6d43cb1
 	golang.org/x/mod v0.43.0
-	golang.org/x/sys v0.50.0
 	golang.org/x/tools v0.53.1-0.20261126161324-9b1bd87ef490
 )
 

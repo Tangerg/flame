@@ -5,9 +5,6 @@ import { delimiter, dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { root, run } from "./repository.mjs";
 
-const moduleProxyDirectory = (repository) =>
-  join(repository, "out/module-proxy");
-
 export function workspaceGoEnvironment(
   workspace = join(root, "go.work"),
   env = process.env,
@@ -80,14 +77,15 @@ export async function prepareGoDependencies(repository, env) {
 const sdkModule = "github.com/Tangerg/flame/sdk/go";
 const sdkDirectory = "sdk/go";
 
-// Author exports consume the Go SDK as a standard module. Its pseudo-version
-// names the exported commit, so one version always carries the same bytes.
+// Author exports consume the Go SDK as a standard module. The proxy publishes
+// it into the new directory `output` under the pseudo-version Go derives from
+// the exported commit, so one version always carries the same bytes.
 export async function moduleArtifacts({
   repository = root,
   revision = "HEAD",
-  output = moduleProxyDirectory(repository),
+  output,
   offline = false,
-} = {}) {
+}) {
   const git = (...args) =>
     run("git", args, repository, process.env, true).toString().trim();
   const frozen = git("rev-parse", `${revision}^{commit}`);
@@ -114,21 +112,14 @@ export async function moduleArtifacts({
       );
     };
     const tooling = await manifestAt("tooling/go.mod");
-    const bootstrapRequires = ["golang.org/x/mod", "golang.org/x/sys"].map(
-      (path) => {
-        const version = tooling.Require?.find(
-          (dependency) => dependency.Path === path,
-        )?.Version;
-        if (!version)
-          throw new Error(
-            `module proxy requires tooling's selected ${path} dependency`,
-          );
-        return `\t${path} ${version}`;
-      },
-    );
+    const mod = tooling.Require?.find(
+      (dependency) => dependency.Path === "golang.org/x/mod",
+    )?.Version;
+    if (!mod)
+      throw new Error("module proxy requires tooling's selected golang.org/x/mod");
     await writeFile(
       join(bootstrap, "go.mod"),
-      `module flame.invalid/module-proxy\n\ngo ${tooling.Go}\n\nrequire (\n${bootstrapRequires.join("\n")}\n)\n`,
+      `module flame.invalid/module-proxy\n\ngo ${tooling.Go}\n\nrequire golang.org/x/mod ${mod}\n`,
     );
     await writeFile(join(bootstrap, "go.sum"), readFrozen("tooling/go.sum"));
     for (const file of git(
@@ -156,34 +147,29 @@ export async function moduleArtifacts({
       throw new Error(`module proxy: ${sdkDirectory} must declare ${sdkModule}`);
     if (manifest.Replace?.length)
       throw new Error("module proxy: the Go SDK must not replace dependencies");
-    const committed = new Date(Number(git("show", "-s", "--format=%ct", frozen)) * 1000);
-    const time = committed.toISOString().replace(/\.\d{3}Z$/, "Z");
-    const version = `v0.0.0-${time.replaceAll(/\D/g, "")}-${frozen.slice(0, 12)}`;
-    const tree = git("rev-parse", `${frozen}:${sdkDirectory}`);
-    run(
-      tool,
-      [
-        "--repository",
+    const published = JSON.parse(
+      run(
+        tool,
+        [
+          "--repository",
+          repository,
+          "--commit",
+          frozen,
+          "--directory",
+          sdkDirectory,
+          "--output",
+          output,
+        ],
         repository,
-        "--tree",
-        tree,
-        "--time",
-        time,
-        "--output",
-        output,
-        "--module",
-        sdkModule,
-        "--version",
-        version,
-      ],
-      repository,
-      toolEnv,
+        toolEnv,
+        true,
+      ),
     );
     return {
       proxy: output,
       revision: frozen,
       toolchainRoot: toolEnv.GOROOT,
-      sdk: { path: sdkModule, version, tree, go: manifest.Go, revision: frozen },
+      sdk: { ...published, revision: frozen },
     };
   } finally {
     await rm(bootstrap, { recursive: true, force: true });

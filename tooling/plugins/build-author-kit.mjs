@@ -1,12 +1,14 @@
 import {
   access,
   mkdir,
+  mkdtemp,
   readFile,
   readdir,
   realpath,
   rm,
   writeFile,
 } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { parseArgs } from "node:util";
 import {
@@ -50,6 +52,7 @@ const exists = async (path) => {
   }
 };
 await mkdir(output);
+const proxyRoot = await mkdtemp(join(tmpdir(), "flame-author-proxy-"));
 try {
   const frozen = freezeAuthorSource(plugin, values.revision);
   const { revision } = frozen;
@@ -71,7 +74,11 @@ try {
     );
   if (!plan.native && modulePath !== undefined)
     throw new Error("--module-path is available for native backend exports");
-  const artifacts = await moduleArtifacts({ revision, offline });
+  const artifacts = await moduleArtifacts({
+    revision,
+    offline,
+    output: join(proxyRoot, "proxy"),
+  });
   const writeScript = (source, destination = source) =>
     writeFile(
       join(output, destination),
@@ -318,4 +325,6 @@ try {
 } catch (error) {
   await rm(output, { recursive: true, force: true });
   throw error;
+} finally {
+  await rm(proxyRoot, { recursive: true, force: true });
 }

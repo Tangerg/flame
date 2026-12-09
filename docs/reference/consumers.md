@@ -52,16 +52,11 @@ directly. Raw JSON sample copies are generated from Runtime-owned bytes.
 In-repo Go modules replace each other with their checkout directories, so every
 build uses the current source and no version is selected ahead of an export.
 An export reads one commit. `tooling/moduleproxy` publishes that commit's
-`sdk/go` directory as the pseudo-version `v0.0.0-<commit time>-<commit>` with
-official `x/mod/zip` rules, writing immutable `.mod`, `.info` and `.zip`
-artifacts to the task-local file proxy. The same commit always yields the same
-version and bytes, and republication checks the existing artifacts. Root
-coordination files are not shipped inside the public SDK. Any release tag must
-identify the exported commit. The discovery list exposes tagged versions in
-their original spelling; a pseudo-version resolves through its exact artifact
-path. Each open discovery file retains the complete list published when it was
-opened, and publishers serialize each module's discovery scan and list
-replacement.
+`sdk/go` directory with official `x/mod/zip` rules into a new file proxy owned
+by the export, under the pseudo-version Go derives from the commit. The same
+commit always yields the same version and bytes. Root coordination files are
+not shipped inside the public SDK. Any release tag must identify the exported
+commit.
 
 ```sh
 node tooling/plugins/build-author-kit.mjs \

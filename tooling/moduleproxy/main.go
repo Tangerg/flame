@@ -9,20 +9,18 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
-	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
 	modzip "golang.org/x/mod/zip"
 )
 
-const (
-	goModFile         = "go.mod"
-	gitExecutable     = "git"
-	versionInfoSuffix = ".info"
-)
+const gitExecutable = "git"
 
 // The proxy builds from tooling alone, so it owns its published modes instead of importing them.
 const (
@@ -37,121 +35,97 @@ func main() {
 	}
 }
 
+// Field names are fixed by the GOPROXY protocol's $version.info document.
+type versionInfo struct {
+	Version string `json:"Version"`
+	Time    string `json:"Time"`
+}
+
 type publication struct {
-	repository, tree, timestamp, output, modulePath, version string
+	Path    string `json:"path"`
+	Version string `json:"version"`
 }
 
 func run() error {
-	var p publication
-	flag.StringVar(&p.repository, "repository", "", "Git source repository")
-	flag.StringVar(&p.tree, "tree", "", "Git tree ID of the frozen module directory")
-	flag.StringVar(&p.timestamp, "time", "", "RFC3339 publication time of the module version")
-	flag.StringVar(&p.output, "output", "", "file proxy directory")
-	flag.StringVar(&p.modulePath, "module", "", "module path")
-	flag.StringVar(&p.version, "version", "", "immutable module version")
+	var repository, commit, directory, output string
+	flag.StringVar(&repository, "repository", "", "Git source repository")
+	flag.StringVar(&commit, "commit", "", "full commit ID that freezes the module")
+	flag.StringVar(&directory, "directory", "", "module directory within the commit")
+	flag.StringVar(&output, "output", "", "new file proxy directory")
 	flag.Parse()
-	if p.repository == "" || p.tree == "" || p.timestamp == "" || p.output == "" || p.modulePath == "" || p.version == "" {
-		return errors.New("module proxy: repository, tree, time, output, module and version are required")
+	if repository == "" || commit == "" || directory == "" || output == "" {
+		return errors.New("module proxy: repository, commit, directory and output are required")
 	}
-	if err := module.Check(p.modulePath, p.version); err != nil {
-		return err
-	}
-	escaped, err := module.EscapePath(p.modulePath)
+	published, err := publish(repository, commit, directory, output)
 	if err != nil {
 		return err
 	}
-	directory := filepath.Join(p.output, escaped, "@v")
-	if err := os.MkdirAll(directory, publishedDirectoryMode); err != nil {
-		return err
-	}
-	if err := p.publishArtifacts(directory); err != nil {
-		return err
-	}
-	return writeVersionList(directory)
+	return json.NewEncoder(os.Stdout).Encode(published)
 }
 
-func (p publication) publishArtifacts(directory string) error {
-	escapedVersion, err := module.EscapeVersion(p.version)
-	if err != nil {
-		return err
+// publish writes the module at commit:directory as the pseudo-version Go
+// derives from that commit, so an export names exactly the source it ships.
+func publish(repository, commit, directory, output string) (publication, error) {
+	git := func(args ...string) ([]byte, error) {
+		return exec.Command(gitExecutable, append([]string{"-C", repository}, args...)...).Output()
 	}
-	info, err := versionInfo(p.version, p.timestamp)
+	if len(commit) != 40 || strings.Trim(commit, "0123456789abcdef") != "" {
+		return publication{}, errors.New("module proxy: expected a full commit ID")
+	}
+	committed, err := git("show", "-s", "--format=%ct", commit+"^{commit}")
 	if err != nil {
-		return err
+		return publication{}, fmt.Errorf("module proxy: resolve commit: %w", err)
+	}
+	seconds, err := strconv.ParseInt(strings.TrimSpace(string(committed)), 10, 64)
+	if err != nil {
+		return publication{}, fmt.Errorf("module proxy: read commit time: %w", err)
+	}
+	tree, err := git("rev-parse", commit+":"+directory)
+	if err != nil {
+		return publication{}, fmt.Errorf("module proxy: resolve module directory: %w", err)
+	}
+	manifest, err := git("show", commit+":"+path.Join(directory, "go.mod"))
+	if err != nil {
+		return publication{}, fmt.Errorf("module proxy: read frozen manifest: %w", err)
+	}
+	modulePath := modfile.ModulePath(manifest)
+	moment := time.Unix(seconds, 0).UTC()
+	version := module.Version{Path: modulePath, Version: module.PseudoVersion("v0", "", moment, commit[:12])}
+	if err := module.Check(version.Path, version.Version); err != nil {
+		return publication{}, err
 	}
 	var archive bytes.Buffer
-	if err := archiveModule(&archive, module.Version{Path: p.modulePath, Version: p.version}, p.repository, p.tree); err != nil {
-		return err
+	if err := archiveModule(&archive, version, repository, strings.TrimSpace(string(tree))); err != nil {
+		return publication{}, err
 	}
-	command := exec.Command(gitExecutable, "-C", p.repository, "show", p.tree+":"+goModFile)
-	mod, err := command.Output()
+	info, err := json.Marshal(versionInfo{Version: version.Version, Time: moment.Format(time.RFC3339)})
 	if err != nil {
-		return fmt.Errorf("module proxy: read frozen manifest: %w", err)
+		return publication{}, err
 	}
-	for _, artifact := range []struct {
-		suffix string
-		data   []byte
-	}{{".zip", archive.Bytes()}, {".mod", mod}, {versionInfoSuffix, info}} {
-		if err := publishImmutable(filepath.Join(directory, escapedVersion+artifact.suffix), artifact.data); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func writeVersionList(directory string) (err error) {
-	// An older directory scan must not outlast and replace a newer list.
-	lock, err := os.OpenFile(filepath.Join(directory, ".list.lock"), os.O_CREATE|os.O_RDWR, publishedFileMode)
+	escapedPath, err := module.EscapePath(version.Path)
 	if err != nil {
-		return err
+		return publication{}, err
 	}
-	defer func() { err = errors.Join(err, lock.Close()) }()
-	release, err := acquireVersionListLock(lock)
+	escapedVersion, err := module.EscapeVersion(version.Version)
 	if err != nil {
-		return fmt.Errorf("module proxy: lock version list: %w", err)
+		return publication{}, err
 	}
-	defer func() { err = errors.Join(err, release()) }()
-
-	entries, err := os.ReadDir(directory)
-	if err != nil {
-		return err
+	if err := os.Mkdir(output, publishedDirectoryMode); err != nil {
+		return publication{}, err
 	}
-	var versions []string
-	for _, entry := range entries {
-		escaped, found := strings.CutSuffix(entry.Name(), versionInfoSuffix)
-		if !found || entry.IsDir() {
-			continue
-		}
-		version, err := module.UnescapeVersion(escaped)
-		if err != nil {
-			return fmt.Errorf("module proxy: decode published version %q: %w", entry.Name(), err)
-		}
-		if module.CanonicalVersion(version) != version {
-			return fmt.Errorf("module proxy: published version %q is not canonical", version)
-		}
-		if !module.IsPseudoVersion(version) {
-			versions = append(versions, version)
+	target := filepath.Join(output, escapedPath, "@v")
+	if err := os.MkdirAll(target, publishedDirectoryMode); err != nil {
+		return publication{}, err
+	}
+	for suffix, data := range map[string][]byte{".zip": archive.Bytes(), ".mod": manifest, ".info": append(info, '\n')} {
+		if err := os.WriteFile(filepath.Join(target, escapedVersion+suffix), data, publishedFileMode); err != nil {
+			return publication{}, err
 		}
 	}
-	slices.Sort(versions)
-	list := strings.Join(versions, "\n")
-	if list != "" {
-		list += "\n"
-	}
-	return publishStagedFile(filepath.Join(directory, "list"), []byte(list), os.Rename)
+	return publication{Path: version.Path, Version: version.Version}, nil
 }
 
 func archiveModule(writer io.Writer, version module.Version, repository, tree string) error {
-	if len(tree) != 40 || strings.Trim(tree, "0123456789abcdef") != "" {
-		return errors.New("module proxy: expected a full Git tree ID")
-	}
-	kind, err := exec.Command(gitExecutable, "-C", repository, "cat-file", "-t", tree).Output()
-	if err != nil {
-		return fmt.Errorf("module proxy: resolve module tree: %w", err)
-	}
-	if strings.TrimSpace(string(kind)) != "tree" {
-		return errors.New("module proxy: pin must name a module directory tree")
-	}
 	command := exec.Command(gitExecutable, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	command.Dir = repository
 	data, err := command.Output()
@@ -165,54 +139,4 @@ func archiveModule(writer io.Writer, version module.Version, repository, tree st
 	// x/mod recognizes the primary checkout, while linked worktrees identify a
 	// private Git directory. The shared store owns the same immutable tree.
 	return modzip.CreateFromVCS(writer, version, filepath.Dir(common), tree, "")
-}
-
-// Field names are fixed by the GOPROXY protocol's $version.info document.
-type proxyVersionInfo struct {
-	Version string `json:"Version"`
-	Time    string `json:"Time"`
-}
-
-func versionInfo(version, timestamp string) ([]byte, error) {
-	if _, err := time.Parse(time.RFC3339, timestamp); err != nil {
-		return nil, fmt.Errorf("module proxy: invalid source timestamp: %w", err)
-	}
-	info, err := json.Marshal(proxyVersionInfo{Version: version, Time: timestamp})
-	return append(info, '\n'), err
-}
-
-func publishImmutable(name string, data []byte) error {
-	return publishStagedFile(name, data, func(staged, destination string) error {
-		if err := os.Link(staged, destination); err == nil {
-			return nil
-		} else if !errors.Is(err, os.ErrExist) {
-			return err
-		}
-		original, err := os.ReadFile(destination)
-		if err != nil {
-			return err
-		}
-		if !bytes.Equal(original, data) {
-			return fmt.Errorf("module proxy: immutable artifact differs: %s", destination)
-		}
-		return nil
-	})
-}
-
-func publishStagedFile(destination string, data []byte, install func(staged, destination string) error) error {
-	staged, err := os.CreateTemp(filepath.Dir(destination), ".module-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(staged.Name())
-	if _, err := staged.Write(data); err != nil {
-		return errors.Join(err, staged.Close())
-	}
-	if err := staged.Chmod(publishedFileMode); err != nil {
-		return errors.Join(err, staged.Close())
-	}
-	if err := staged.Close(); err != nil {
-		return err
-	}
-	return install(staged.Name(), destination)
 }
