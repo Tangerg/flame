@@ -39,7 +39,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	model := &longContextModel{expectedInstructions: "## Decisions & constraints"}
+	model := &longContextModel{expectedInstructions: "## Decisions and constraints"}
 	client, err := chatclient.New(model)
 	if err != nil {
 		t.Fatal(err)

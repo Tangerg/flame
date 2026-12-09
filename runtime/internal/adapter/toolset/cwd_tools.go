@@ -44,8 +44,8 @@ func openCWDTools(cwd string, files workspace.FileBrowser, ci CodeIntelligence, 
 
 	// Guard order matters, innermost to outermost: format, diagnostics,
 	// read/staleness, per-path lock, path guard.
-	applyPatch := guardedMutation(applyPatchTool, ci, tracker, locker, root, fsExec)
-	edit := guardedMutation(editTool, ci, tracker, locker, root, fsExec)
+	applyPatch := guardedMutation(describedTool{Tool: applyPatchTool, description: applyPatchDescription}, ci, tracker, locker, root, fsExec)
+	edit := guardedMutation(describedTool{Tool: editTool, description: editDescription}, ci, tracker, locker, root, fsExec)
 
 	families := cwdTools{
 		readSearch: []toolcontract.Tool{

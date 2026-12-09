@@ -127,18 +127,16 @@ func admitMutationPaths(ctx context.Context, tr *readTracker, root *filesystemRo
 
 func mutationGuardMessage(verdict guardVerdict, path string) string {
 	switch verdict {
-	case readRequired:
-		return fmt.Sprintf("You must read %s before modifying it. Use the read tool first.", path)
 	case contentChanged:
-		return path + " changed since you last read it (modified by the user or a tool). Read it again before modifying it."
+		return path + " changed since you last read it. Read it again before changing it."
 	default:
-		return fmt.Sprintf("Cannot modify %s until its current contents have been read.", path)
+		return "Read " + path + " before changing it."
 	}
 }
 
 func unreadableMutationMessage(path string) string {
 	return fmt.Sprintf(
-		"%s is larger than the %d MiB read limit, so its current contents cannot be confirmed before modifying it.",
+		"%s is over the %d MiB read limit, so its contents cannot be confirmed before a change.",
 		path, maxRuntimeReadFileBytes/filesystem.MiB,
 	)
 }

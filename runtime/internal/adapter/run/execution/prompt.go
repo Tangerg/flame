@@ -95,9 +95,7 @@ func (w *WorkingContextComposer) CurrentSessionState(
 		if found {
 			var prompt promptComposition
 			prompt.append(
-				"## Current Autonomous Goal\n\nObjective: "+strconv.Quote(current.Objective())+
-					"\nStatus: "+string(current.Status())+
-					"\n\nThis snapshot is current for this model call. Use get_goal for full usage and reason details.",
+				"## Autonomous goal\n\nStatus: "+string(current.Status())+"\nObjective:\n"+current.Objective(),
 				contextSourceSessionGoal.source(sessionID.String()),
 			)
 			message, err := prompt.runtimeContextMessage(RuntimeContextSessionGoal)
@@ -136,7 +134,7 @@ func (w *WorkingContextComposer) currentSessionPlan(
 	}
 	var prompt promptComposition
 	prompt.append(
-		"## Current Plan\n\n"+planpresentation.Render(steps),
+		"## Current plan\n\n"+planpresentation.Render(steps),
 		contextSourceSessionPlan.source(sessionID.String()),
 	)
 	message, err := prompt.runtimeContextMessage(RuntimeContextSessionPlan)

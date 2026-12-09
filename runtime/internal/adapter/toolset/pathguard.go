@@ -41,13 +41,13 @@ func withPathGuard(inner toolcontract.Tool, root *filesystemRoot) toolcontract.T
 func guardMutationPath(root *filesystemRoot, path string) (refusal string, ok bool) {
 	resolved, err := resolveRootPath(root, path)
 	if errors.Is(err, fs.ErrPathOutsideRoot) {
-		return fmt.Sprintf("Refused: %q is outside this workspace. Filesystem tools may only modify files inside their workspace root.", path), false
+		return fmt.Sprintf("%s is outside the workspace; file tools change only files inside it.", path), false
 	}
 	if err != nil {
-		return fmt.Sprintf("Refused: %q could not be resolved safely (%v).", path, err), false
+		return fmt.Sprintf("%s cannot be resolved safely: %v", path, err), false
 	}
 	if dir := protectedDirHit(filepath.Join(root.identity, resolved)); dir != "" {
-		return fmt.Sprintf("Refused: %q is inside the protected %q directory, which is read-only to the agent. Use the shell/git tooling if you need to change version-control state.", path, dir), false
+		return fmt.Sprintf("%s is inside %s, which file tools cannot change; use git through shell instead.", path, dir), false
 	}
 	return "", true
 }

@@ -62,3 +62,26 @@ The transcript therefore labels a plugin call by its model name, such as
 Scope should carry the MCP title in `tool.Definition` and through discovery.
 Then Runtime can record it with the Tool reference and the transcript can show
 it. Do not list a server's Tools a second time to recover the title.
+
+## Scope file and skill tool copy
+
+Flame replaces the tool descriptions of Scope's `read`, `edit`, `apply_patch`,
+`list_skills`, `load_skill` and `read_skill_resource` with its own, in the
+[toolset adapter](../../runtime/internal/adapter/toolset/scope_descriptions.go),
+because only Flame knows its limits, workspace and sibling tools. The
+parameter descriptions and error text still come from Scope v0.68.0:
+
+- The skill tools' `cursor` says "Echo next_cursor"; "pass next_cursor as
+  cursor" is what the model has to do.
+- `edit` `new_string` warns about NUL bytes, and `old_string` explains that
+  read output has no line-number prefix. Neither helps the model choose text.
+- `apply_patch` `patch` repeats the tool description and mentions the process
+  umask, which the model cannot affect.
+- Errors start with package prefixes such as
+  `fs.edit: fs: mutation rejected without changes:`, ahead of the reason the
+  model needs.
+
+Scope should keep parameter descriptions to the value the model supplies and
+return tool errors that lead with the reason. Recheck the captured definitions
+and a rejected `edit` after that Scope release, and drop Flame's overrides that
+the new copy makes unnecessary.

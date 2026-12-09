@@ -243,11 +243,11 @@ func fileMutationScope(
 func approvalDenialMessage(denial approval.DenialCause, toolName string) string {
 	switch denial {
 	case approval.DenialPlanMode:
-		return fmt.Sprintf("plan mode is active (read-only): %s is not permitted. Continue investigating with read-only tools or request Plan approval before making changes.", toolName)
+		return fmt.Sprintf("Plan mode is read-only, so %s is not allowed. Keep investigating with read-only tools, or ask for approval with exit_plan_mode.", toolName)
 	case approval.DenialRememberedRule:
-		return "tool call denied by a remembered rule"
+		return "Denied by an approval rule the user saved."
 	default:
-		return "tool call denied by approval policy"
+		return "Denied by the approval policy."
 	}
 }
 

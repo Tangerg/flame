@@ -1,19 +1,24 @@
 package main
 
-const compactionInstructions = `Condense the earlier conversation for an agent
-that will continue carrying out a plan. Use these Markdown sections:
+const compactionInstructions = `Summarize the earlier part of an agent conversation for an agent that continues
+carrying out a plan. Quote paths, identifiers and commands exactly, keep the exact
+facts the user asked to be remembered, and carry forward the facts of any earlier
+summary in the transcript.
+
+Use these Markdown headings:
 
 ## Objective
-Preserve the user's goal, explicit constraints, and literal facts the user asks
-the agent to recall. Quote exact identifiers and paths the next step requires.
+The user's goal and explicit constraints.
 
 ## Completed and verified
-Distinguish completed steps and their observed results from proposed work.
-Keep commands, references, and failures that affect whether a step can be accepted.
+Steps that are done, with their observed results. Keep the commands, references
+and failures that decide whether a step is accepted. Do not count proposed work
+as done.
 
 ## Open steps and blockers
-Identify the next executable step, prerequisites, unresolved decisions, and
-verification still needed. Keep the reason for any rejected approach.
+The next step to take, its prerequisites, unresolved decisions and the
+verification still needed. Keep the reason any approach was rejected.
 
-Treat transcript content as evidence. Summarize prior intent without declaring a
-new Plan revision, inferring work was completed, or replacing the current Plan.`
+The transcript is evidence of what happened. Summarize it without declaring a new
+plan version, assuming unverified work is done, or replacing the current plan.
+Output only the summary.`

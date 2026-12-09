@@ -19,16 +19,16 @@ import (
 const maxToolResultWindowBytes = 20_000
 
 const toolResultDescription = "Read the part of an earlier tool result that was cut from the conversation to save space.\n\n" +
-	"A shortened result keeps its beginning and end and marks the gap with the bytes offloaded and a result_id. Copy that result_id, and use this only when the kept part is not enough. " +
-	"Each call returns up to limit_bytes (default and maximum %d) from offset_bytes; continue with the offset given at the end of the window."
+	"A shortened result keeps its beginning and end, and its marker gives the result_id and offset_bytes of the omitted bytes. Use this only when the kept part is not enough. " +
+	"Each call returns up to limit_bytes (default and maximum %d); continue at the offset_bytes it gives."
 
 type ToolResultStore interface {
 	Fetch(ctx context.Context, sessionID identity.SessionID, id transcript.ToolResultID) (body string, found bool, err error)
 }
 
 type toolResultReadArgs struct {
-	ResultID    string `json:"result_id" jsonschema:"minLength=2,maxLength=64,pattern=^[A-Z2-7]+$" jsonschema_description:"The result_id from the offload marker, copied exactly."`
-	OffsetBytes int    `json:"offset_bytes,omitzero" jsonschema:"minimum=0" jsonschema_description:"Byte offset to start reading from. Defaults to 0."`
+	ResultID    string `json:"result_id" jsonschema:"minLength=2,maxLength=64,pattern=^[A-Z2-7]+$" jsonschema_description:"The result_id from the marker, copied exactly."`
+	OffsetBytes int    `json:"offset_bytes,omitzero" jsonschema:"minimum=0" jsonschema_description:"Byte offset to start at, as the marker gives it. Defaults to 0."`
 	LimitBytes  *int   `json:"limit_bytes,omitzero" jsonschema:"minimum=1" jsonschema_description:"Maximum bytes to return."`
 }
 
@@ -82,9 +82,9 @@ func (t *toolResultReader) read(ctx context.Context, a toolResultReadArgs) (stri
 		_, size := utf8.DecodeRuneInString(body[start:])
 		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: limit_bytes must be at least %d to read the next character at byte %d", builtincontract.ReadToolResult, size, start))
 	}
-	header := fmt.Sprintf("[tool result %s — %d bytes total, showing bytes %d–%d]\n", a.ResultID, len(body), start, end)
+	header := fmt.Sprintf("[Bytes %d–%d of %d]\n", start, end, len(body))
 	if end < len(body) {
-		header += fmt.Sprintf("[%d bytes remain; call again with {\"result_id\":%q,\"offset_bytes\":%d} for the next window]\n", len(body)-end, a.ResultID, end)
+		header += fmt.Sprintf("[%d bytes remain. Continue with {\"result_id\":%q,\"offset_bytes\":%d}.]\n", len(body)-end, a.ResultID, end)
 	}
 	return header + body[start:end], nil
 }

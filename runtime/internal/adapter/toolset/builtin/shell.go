@@ -244,9 +244,9 @@ func (c *commandTools) stop(ctx context.Context, a shellIDArgs) (string, error) 
 	case err != nil:
 		return "", err
 	case requested:
-		return fmt.Sprintf("Stop requested for background shell %s. Read the retained output to confirm exit.", a.ShellID), nil
+		return fmt.Sprintf("Stop requested for shell %s. Confirm it exited with read_shell_output.", a.ShellID), nil
 	default:
-		return fmt.Sprintf("Background shell %s had already exited.", a.ShellID), nil
+		return fmt.Sprintf("Shell %s had already exited.", a.ShellID), nil
 	}
 }
 

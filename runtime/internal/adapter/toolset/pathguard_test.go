@@ -30,7 +30,7 @@ func TestPathGuardApplyPatchChecksAllTargets(t *testing.T) {
 			t.Fatal(err)
 		}
 		out := callRejectedTool(t, t.Context(), executable, string(arguments))
-		if !strings.Contains(out, "Refused") {
+		if !strings.Contains(out, "which file tools cannot change") {
 			t.Fatalf("out = %q, want refusal", out)
 		}
 		for _, path := range []string{"ok.txt", ".git/config"} {
@@ -69,7 +69,7 @@ func TestGuardMutationPathConfinesWrites(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			refusal, ok := guardMutationPath(mustRoot(t, work), tc.path)
 			if tc.wantBlock {
-				if ok || !strings.Contains(refusal, "outside this workspace") {
+				if ok || !strings.Contains(refusal, "outside the workspace") {
 					t.Fatalf("%q: ok=%v refusal=%q, want blocked at the workspace boundary", tc.path, ok, refusal)
 				}
 			} else if !ok {

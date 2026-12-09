@@ -133,7 +133,7 @@ func (d *Discovery) Unwrap() toolcontract.Tool { return d.inner }
 
 func (d *Discovery) Catalog() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d more tools are available but not loaded yet. Load them with search_tools before calling them, by exact name (query=\"select:name1,name2\") or by capability (query=\"...\").", len(d.entries))
+	fmt.Fprintf(&b, "%d more tools are available. Load the ones you need with search_tools, by name (query=\"select:name1,name2\") or by capability (query=\"edit a spreadsheet\"), then call them.", len(d.entries))
 	lastSource := ""
 	omitted := 0
 	for _, e := range d.entries {
@@ -153,7 +153,7 @@ func (d *Discovery) Catalog() string {
 		lastSource = e.source
 	}
 	if omitted > 0 {
-		fmt.Fprintf(&b, "\n%d more tools are not listed here. Search by capability to find them; every deferred tool can be searched and loaded by name.", omitted)
+		fmt.Fprintf(&b, "\n%d more tools are not listed here; find them with search_tools by capability.", omitted)
 	}
 	return b.String()
 }
@@ -332,9 +332,9 @@ func roundRobinBySource(hits []rankedTool, limit int) []discoverableTool {
 func (d *Discovery) renderMatches(matches []discoverableTool) string {
 	var b strings.Builder
 	if len(matches) == 1 {
-		b.WriteString("Loaded 1 tool. Call it directly on your next step:\n")
+		b.WriteString("Loaded 1 tool; call it from your next step:\n")
 	} else {
-		fmt.Fprintf(&b, "Loaded %d tools. Call them directly on your next step:\n", len(matches))
+		fmt.Fprintf(&b, "Loaded %d tools; call them from your next step:\n", len(matches))
 	}
 	for _, m := range matches {
 		b.WriteString("  - ")
@@ -349,7 +349,7 @@ func (d *Discovery) renderMatches(matches []discoverableTool) string {
 }
 
 func (d *Discovery) renderNoMatch(query string) string {
-	return fmt.Sprintf("No deferred tool matched %q. Try broader keywords, or load a tool from the deferred-tools directory with select:name.", query)
+	return fmt.Sprintf("No tool matched %q. Try broader keywords, or load a tool from the deferred-tools directory with select:name.", query)
 }
 
 func tokenize(name string) []string {

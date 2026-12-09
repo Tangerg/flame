@@ -176,13 +176,13 @@ func (s *maintenanceScript) Call(_ context.Context, request *chat.Request) (*cha
 
 func (s *maintenanceScript) auxiliary(prompt string) *chat.Response {
 	switch {
-	case strings.Contains(prompt, "mining a coding-agent conversation for durable facts"), strings.Contains(prompt, "project memory from an immutable fact ledger"):
+	case strings.HasPrefix(prompt, "Extract durable facts from a coding-agent conversation"), strings.HasPrefix(prompt, "Curate a coding agent's project memory"):
 		s.memoryCalls.Add(1)
 		return completedTextResponse(fmt.Sprintf("[%q]", s.memoryFact))
-	case strings.Contains(prompt, "mining an Agent conversation"):
+	case strings.HasPrefix(prompt, "Decide whether an agent conversation shows a reusable skill"):
 		s.miningCalls.Add(1)
 		return completedTextResponse(s.skillDocument)
-	case strings.HasPrefix(prompt, "You are compacting the earlier portion of a long agent"):
+	case strings.HasPrefix(prompt, "Summarize the earlier part of an agent conversation"):
 		return completedTextResponse(longContextCompactionSummary)
 	default:
 		return completedTextResponse("Workspace verification")

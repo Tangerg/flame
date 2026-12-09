@@ -52,7 +52,7 @@ func (e *enterer) enter(ctx context.Context, _ enterArgs) (string, error) {
 		return "", err
 	}
 	if !changed {
-		return "The session is already in Plan mode. Continue investigating or update the Plan with set_plan.", nil
+		return "The session is already in Plan mode. Keep investigating, and write the plan with set_plan.", nil
 	}
-	return "Plan mode entered for this session. Write, command, and network tools are now blocked. Investigate with read-only tools and maintain the proposed Plan with set_plan.", nil
+	return "Plan mode is on. Tools that write files, run commands or use the network are blocked. Investigate with read-only tools, write the plan with set_plan, then ask for approval with exit_plan_mode.", nil
 }

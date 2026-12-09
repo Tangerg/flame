@@ -110,7 +110,7 @@ type rejectionScript struct {
 	readHistory     func(context.Context) ([]chat.Message, error)
 }
 
-const planRefusalText = "plan mode is active (read-only): shell is not permitted. Continue investigating with read-only tools or request Plan approval before making changes."
+const planRefusalText = "Plan mode is read-only, so shell is not allowed. Keep investigating with read-only tools, or ask for approval with exit_plan_mode."
 
 func (s *rejectionScript) Call(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 	if len(request.Tools) == 0 {

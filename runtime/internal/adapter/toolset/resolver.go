@@ -386,7 +386,11 @@ func (r *Resolver) resolveSkillTools(ctx context.Context, cwd string, retained *
 		return fmt.Errorf("toolset: resolve skill tools: %w", err)
 	}
 	for index, skillTool := range skillTools {
-		skillTools[index] = withDefiniteOutcome(skillTool)
+		described, err := describeSkillTool(skillTool)
+		if err != nil {
+			return err
+		}
+		skillTools[index] = withDefiniteOutcome(described)
 	}
 	tools.installations = dependencies
 	tools.deferTools(skillTools...)

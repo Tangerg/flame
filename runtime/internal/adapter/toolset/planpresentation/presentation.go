@@ -1,29 +1,17 @@
 package planpresentation
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/session/plan"
 )
 
+// Render spells each status as the model writes it in set_plan.
 func Render(steps []plan.Step) string {
-	var text strings.Builder
-	for _, step := range steps {
-		text.WriteString(statusMark(step.Status))
-		text.WriteByte(' ')
-		text.WriteString(step.Description)
-		text.WriteByte('\n')
+	lines := make([]string, len(steps))
+	for index, step := range steps {
+		lines[index] = fmt.Sprintf("%d. [%s] %s", index+1, step.Status, step.Description)
 	}
-	return text.String()
-}
-
-func statusMark(status plan.Status) string {
-	switch status {
-	case plan.StatusCompleted:
-		return "[x]"
-	case plan.StatusInProgress:
-		return "[~]"
-	default:
-		return "[ ]"
-	}
+	return strings.Join(lines, "\n")
 }

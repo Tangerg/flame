@@ -171,7 +171,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	}
 	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: session.ID}}, "")
 	encoded, err := json.Marshal(items)
-	if err != nil || strings.Contains(string(encoded), "Retrieved document excerpts") || strings.Contains(string(encoded), "Runtime reference material") {
+	if err != nil || strings.Contains(string(encoded), "Retrieved document excerpts") || strings.Contains(string(encoded), "[Reference material from") {
 		t.Fatalf("context contribution became authored history: %s, %v", encoded, err)
 	}
 	beforeRead := kb.embeddings.Load()
@@ -324,7 +324,7 @@ func (p *knowledgeProvider) recordTurn(input knowledgeChatRequest) (bool, error)
 		if message.Role == "user" && task == "" {
 			task = content
 		}
-		if message.Role == "user" && strings.Contains(content, "Runtime reference material") {
+		if message.Role == "user" && strings.Contains(content, "[Reference material from") {
 			p.mu.Lock()
 			p.referenced[task] += content
 			p.mu.Unlock()

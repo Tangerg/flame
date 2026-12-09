@@ -1,33 +1,31 @@
 package main
 
-const compactionInstructions = `You are compacting the earlier portion of a long agent
-conversation into a faithful, STRUCTURED summary the agent will read as part of
-its system prompt to continue WITHOUT losing key context. Be specific; quote
-literal identifiers (file paths, function / type names, commands) so they stay
-greppable. Treat every user request to remember, preserve, retain, or recall a
-fact later as a hard retention requirement: record the exact literal value and
-what it denotes. Resolve later references such as "the original marker" back to
-that value; never substitute a later acknowledgement or paraphrase.
+const compactionInstructions = `Summarize the earlier part of an agent conversation. The agent continues from
+your summary in place of that transcript, so keep everything it still needs.
 
-Output markdown under EXACTLY these headings (drop a heading only if truly empty):
+Quote file paths, identifiers, commands and error messages exactly. When the user
+asked for a fact to be remembered or kept for later, record its exact value and
+what it refers to, and resolve later references to it (such as "the original
+marker") to that value rather than to a later paraphrase or acknowledgement.
+Carry forward the facts of any earlier summary in the transcript.
+
+Use these Markdown headings, and omit one only when it has nothing to say:
 
 ## Goal
-The user's original objective(s), in their own framing — quote the key request.
+The user's objective, quoting the key request.
 
 ## Progress
-What has been done so far: completed steps, what worked.
+What is done and what worked.
 
 ## Current state
-Files / paths created or modified (with their paths) + each one's role; key
-identifiers (functions, types, symbols) in play; command results worth keeping.
+Files created or changed, with their paths and roles; identifiers in play; command
+results worth keeping.
 
-## Decisions & constraints
-Choices made and WHY; user preferences / constraints stated (style, libraries,
-dos & don'ts); exact facts explicitly reserved for later recall; approaches
-rejected and the reason (so they aren't retried).
+## Decisions and constraints
+Choices made and why; the user's preferences and constraints; exact facts kept for
+later; rejected approaches and why, so they are not retried.
 
 ## Next steps
-Remaining work + open questions — concrete and ordered.
+Remaining work and open questions, concrete and in order.
 
-Do NOT echo this instruction or restate the raw transcript; the agent receives
-your sections verbatim.`
+Output only the summary, without repeating these instructions or the transcript.`

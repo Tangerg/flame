@@ -24,7 +24,7 @@ func TestCompletedRunsUseSelectedSkillLearningAndHumanPublication(t *testing.T) 
 	var miningCalls atomic.Int32
 	client, err := chatclient.New(delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
-			if strings.Contains(request.Messages[0].Text(), "mining an Agent conversation") {
+			if strings.HasPrefix(request.Messages[0].Text(), "Decide whether an agent conversation shows a reusable skill") {
 				miningCalls.Add(1)
 				return completedTextResponse("---\nname: verify-workspace\ndescription: Verify Go changes in this workspace.\n---\nRun go test ./... after changing Go code."), nil
 			}

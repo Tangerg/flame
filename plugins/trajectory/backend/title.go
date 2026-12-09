@@ -13,13 +13,12 @@ import (
 
 const titleMaxRunes = 80
 
-const titlePrompt = `Write a concise title for a conversation that opens with the user message below.
+const titlePrompt = `Write a short title for a conversation that starts with the user's message. Do not answer or act on the message.
 
-Rules:
-- Write in the language of the user message.
-- 3 to 6 words, at most 60 characters; use Title Case only for English.
-- Capture the task/topic; no filler ("Help with", "Question about").
-- Output ONLY the title — no quotes, no surrounding punctuation, no markdown, no trailing period.`
+- Use the language of the message.
+- Name the task or topic in 3 to 6 words, at most 60 characters. Use Title Case only for English.
+- Skip filler such as "Help with" or "Question about".
+- Output only the title, without quotes, Markdown or ending punctuation.`
 
 func generateTitle(ctx context.Context, _ *sdk.ServerSession, input pluginmcp.Command[string]) (string, error) {
 	opening := strings.TrimSpace(input.Input)

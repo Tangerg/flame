@@ -30,7 +30,7 @@ func TestEditRefusesProtectedDirectories(t *testing.T) {
 	})
 
 	refusal := callRejectedTool(t, t.Context(), tools.edit, editArguments(t, ".git/config", "[core]", "[hijacked]"))
-	if !strings.Contains(refusal, "protected") {
+	if !strings.Contains(refusal, "which file tools cannot change") {
 		t.Fatalf("refusal = %q, want the protected-directory message", refusal)
 	}
 	if body, _ := os.ReadFile(config); string(body) != "[core]\n" {

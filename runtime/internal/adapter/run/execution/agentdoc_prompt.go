@@ -9,7 +9,7 @@ import (
 
 const agentDocPromptMaxBytes = 32 * 1024
 
-const agentDocPromptHeader = "## Project context (from AGENTS.md cascade)"
+const agentDocPromptHeader = "## Instructions from AGENTS.md"
 
 type agentDocumentsPrompt struct {
 	text    string

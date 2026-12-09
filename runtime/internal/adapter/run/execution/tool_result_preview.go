@@ -7,22 +7,20 @@ import (
 )
 
 func renderToolResultPreview(body, id string, previewBytes int) string {
-	marker := fmt.Sprintf(
-		"\n\n…[%d bytes offloaded to keep the context small — retrieve omitted bytes with %s: {\"result_id\":\"%s\"}; page with offset_bytes and limit_bytes.]…\n\n",
-		len(body), toolResultReaderName, id,
-	)
-	return toolResultPreview(body, marker, previewBytes)
+	return toolResultPreview(body, id, 0, previewBytes)
 }
 
+// offsetBytes places a block inside the stored result, so the marker's offset
+// points read_tool_result at the omitted bytes themselves.
 func renderToolResultRangePreview(body, id string, offsetBytes, previewBytes int) string {
-	marker := fmt.Sprintf(
-		"\n\n…[This content block spans %d bytes at blob offset %d. Retrieve with %s: {\"result_id\":\"%s\",\"offset_bytes\":%d}; page with limit_bytes within this block's range.]…\n\n",
-		len(body), offsetBytes, toolResultReaderName, id, offsetBytes,
-	)
-	return toolResultPreview(body, marker, previewBytes)
+	return toolResultPreview(body, id, offsetBytes, previewBytes)
 }
 
-func toolResultPreview(body, marker string, previewBytes int) string {
+func toolResultPreview(body, id string, offsetBytes, previewBytes int) string {
 	head, tailStart := modeladapter.HeadTailCut(body, previewBytes)
+	marker := fmt.Sprintf(
+		"\n\n…[%d bytes omitted. Read them with %s {\"result_id\":\"%s\",\"offset_bytes\":%d}.]…\n\n",
+		tailStart-head, toolResultReaderName, id, offsetBytes+head,
+	)
 	return body[:head] + marker + body[tailStart:]
 }

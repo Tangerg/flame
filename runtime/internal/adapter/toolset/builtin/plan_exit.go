@@ -99,7 +99,7 @@ func (e *exiter) request(ctx context.Context, args exitArgs) (runs.Interrupt, er
 
 func (e *exiter) render(ctx context.Context, args exitArgs, resolution run.InterruptResolution) (string, error) {
 	if selectedChoice(resolution.Question().Answers()) != approveLabel {
-		return "Plan not approved. The session remains in Plan mode; revise the Plan or continue investigating.", nil
+		return "The user rejected the plan. The session stays in Plan mode: revise the plan with set_plan or keep investigating.", nil
 	}
 	sessionID := executionctx.SessionID(ctx)
 	if sessionID.IsZero() {
@@ -112,7 +112,7 @@ func (e *exiter) render(ctx context.Context, args exitArgs, resolution run.Inter
 	if !changed {
 		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: the approved version or Plan mode is no longer current", builtincontract.ExitPlanMode))
 	}
-	return fmt.Sprintf("Plan approved. Plan mode exited; the session follows the default permission mode %s. Execute the Plan.", modeName(restored)), nil
+	return fmt.Sprintf("The user approved the plan and Plan mode is off; approval mode is %s again. Carry out the plan.", modeName(restored)), nil
 }
 
 func selectedChoice(answers [][]string) string {

@@ -1,9 +1,13 @@
 package main
 
+const goalRunGuidance = "You are working on this Goal autonomously; do not stop to wait for the user. Take the next concrete step. " +
+	"Call report_goal_outcome with outcome \"completed\" only when the whole objective is achieved and verified, " +
+	"or with outcome \"blocked\" and a concrete reason when only the user or an outside change can unblock it. " +
+	"Otherwise keep working; the Goal continues in a new turn automatically."
+
 func runInstructions(objective string, continuing bool) string {
-	prefix := objective
 	if continuing {
-		prefix = "Continue toward the goal: " + objective
+		return "Continue toward the Goal: " + objective + "\n\n" + goalRunGuidance
 	}
-	return prefix + "\n\n(You are running autonomously toward this Goal — you do not need to wait for the user. Take one concrete next step. Call report_goal_outcome(outcome=\"completed\") only when the entire objective is achieved and verified, or report_goal_outcome(outcome=\"blocked\", reason=\"...\") if progress genuinely requires the user or an external state change. Otherwise keep working; the Goal loop will provide the next Run.)"
+	return objective + "\n\n" + goalRunGuidance
 }

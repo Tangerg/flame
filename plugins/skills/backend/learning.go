@@ -97,7 +97,7 @@ func reviseSkill(ctx context.Context, inputs remoteInputs, name, transcript stri
 	if current.Name != name {
 		return "", "", false, errors.New("skill learning: source belongs to another skill")
 	}
-	input := "CURRENT SKILL.md\n---\nname: " + current.Name + "\ndescription: " + current.Description + "\n\n" + current.Instructions + "\n\nCONVERSATION\n---\n" + transcript
+	input := "Current SKILL.md:\n---\nname: " + current.Name + "\ndescription: " + current.Description + "\n---\n" + current.Instructions + "\n\nConversation:\n" + transcript
 	document, err = inputs.Complete(ctx, skillRevisePrompt, input)
 	return document, read.Revision, true, err
 }
