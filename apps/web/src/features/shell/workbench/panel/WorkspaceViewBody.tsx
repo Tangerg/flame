@@ -2,6 +2,7 @@ import {
   Suspense,
   useCallback,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   type ComponentType,
   type ReactNode,
@@ -11,11 +12,11 @@ import {
 import * as stylex from "@stylexjs/stylex";
 import { useScrollReach } from "@/ui/atoms/use-scroll-reach";
 import { FailureDetails, SkeletonList } from "@/ui/index";
-import { Button, EmptyState, handoffFocus, useFieldVisibility } from "@flame/ui";
+import { Button, EmptyState, handoffFocus, useContentVisible, useFieldVisibility } from "@flame/ui";
 import { type MessageKey, useT } from "@/lib/i18n/index";
 import { PluginBoundary } from "@/extensions/host/PluginBoundary";
 import { readingColumn } from "@/features/chat/public/message/rendering";
-import { useRuntime } from "@/features/connection/public/runtime";
+import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
 import {
   runtimeTokenProblem,
   useRuntimeServiceStatus,
@@ -27,6 +28,10 @@ import { type InstalledViewIssue, useEnableViewPlugin } from "@/features/plugins
 import { PLUGINS_PANE } from "@/features/settings/public/paneIDs";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
 import { useWorkspace } from "@/features/workspace/public/workspace";
+import {
+  restoreWorkspaceViewFocus,
+  workspaceViewAttribute,
+} from "@/features/workspace/public/viewReloadFocus";
 import { color, edge, layout, type } from "@flame/ui/tokens.stylex";
 interface Props {
   viewId: string;
@@ -201,6 +206,11 @@ export function WorkspaceViewBody({
   const t = useT();
   const scroll = useScrollReach().props;
   const element = useRef<HTMLDivElement>(null);
+  const visible = useContentVisible();
+  const store = useRuntimeGeneration()?.storeNamespace;
+  useLayoutEffect(() => {
+    if (visible && store && element.current) restoreWorkspaceViewFocus(element.current, viewId, store);
+  }, [visible, store, viewId]);
   useFieldVisibility(element);
   const scrollRef = scroll.ref;
   const attach = useCallback(
@@ -226,6 +236,7 @@ export function WorkspaceViewBody({
       tabIndex={presentation === "dock" ? 0 : (scroll.tabIndex ?? -1)}
       data-focus-inset=""
       data-slot="workspace-view-body"
+      {...{ [workspaceViewAttribute]: viewId }}
       {...stylex.props(styles.viewport, insetFocusEdge && styles.insetFocusEdge)}
     >
       {Body ? (

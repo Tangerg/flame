@@ -60,6 +60,7 @@ import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useComposer } from "@/features/composer/public/composer";
 import { resolvedWorkspaceCwd, useActiveSessionWorkspace } from "@/features/agent/public/session";
 import { useWorkspaceListFiles } from "@/features/workspace/public/queries";
+import { workspaceViewOwnsInitialFocus } from "@/features/workspace/public/viewReloadFocus";
 import {
   useSlashCommandSuggestions,
   COMPOSER_KEY_BINDING,
@@ -779,7 +780,10 @@ export function ComposerEditor({ inputRef, ...commands }: EditorProps) {
         onError: (error) => {
           throw error;
         },
-        editorState: () => $restoreContent(initial),
+        editorState: () => {
+          $restoreContent(initial);
+          if (workspaceViewOwnsInitialFocus()) $setSelection(null);
+        },
       }}
     >
       <div {...stylex.props(styles.host)}>

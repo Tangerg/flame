@@ -791,7 +791,9 @@ again. This address belongs to the tab in its Session and Runtime store and is
 discarded when the tab closes. An unavailable plugin panel keeps the tab and
 its address. After re-enabling a plugin, reload the window if Frame reports
 that its previous module has retired. The tab still addresses the original
-material. A withdrawn panel or unavailable release with an identified
+material. Reloading from a material returns focus to that panel once the same
+Runtime store and address are presented. The retained draft stays available
+in Composer. A withdrawn panel or unavailable release with an identified
 installation opens that plugin's row in Settings. A missing installation
 opens the plugin list. Closing the material remains available in both cases.
 

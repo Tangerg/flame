@@ -37,6 +37,7 @@ import {
 } from "@flame/component-sdk";
 import { useOptionalWorkspace, type WorkspaceAccess } from "@/features/workspace/public/workspace";
 import { WorkspaceFolderContext } from "@/features/workspace/public/fileBrowser";
+import { rememberWorkspaceViewReload } from "@/features/workspace/public/viewReloadFocus";
 import {
   captureWorkspaceFiles,
   observeWorkspaceDiffReads,
@@ -67,7 +68,7 @@ import {
 } from "@flame/runtime-client/wire";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
-import { useRuntime } from "@/features/connection/public/runtime";
+import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
 import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 import { useSubmitCapturedAgentInput } from "@/features/agent/public/input";
 import {
@@ -171,22 +172,22 @@ function ComponentRecovery({
   const t = useT();
   const density = usePanelHostDensity();
   const visible = useContentVisible();
+  const runtimeStore = useRuntimeGeneration()?.storeNamespace;
   const [pending, setPending] = useState(false);
   const [reloadError, setReloadError] = useState<string>();
-  const retry = async () => {
+  const retry = async (origin: HTMLElement) => {
     if (!reload || pending) return;
+    const cancelFocusReturn = rememberWorkspaceViewReload(origin, runtimeStore);
     setPending(true);
     try {
       await reload();
     } catch (error) {
+      cancelFocusReturn?.();
       setReloadError(failureDiagnostics("installed component reload", error));
     } finally {
       setPending(false);
     }
   };
-  const action = reload
-    ? { label: t("packages.module.reload"), onClick: () => void retry(), pending }
-    : undefined;
   const reloadRequired = failure.kind === "reload_required";
   const reloadWarning = reloadRequired && !reloadError;
   const diagnostics = [failure.kind === "render" ? failure.diagnostics : undefined, reloadError]
@@ -194,7 +195,7 @@ function ComponentRecovery({
     .join("\n\n");
   return (
     <div
-      data-slot={reloadRequired && visible && action ? "installed-component-reload" : undefined}
+      data-slot={reloadRequired && visible && reload ? "installed-component-reload" : undefined}
       {...stylex.props(
         recoveryStyles.notice,
         density === "compact" && recoveryStyles.compact,
@@ -219,9 +220,14 @@ function ComponentRecovery({
             )}
           </Alert.Description>
         </Alert.Content>
-        {action && (
-          <Button size="sm" variant="tertiary" isPending={action.pending} onClick={action.onClick}>
-            {action.label}
+        {reload && (
+          <Button
+            size="sm"
+            variant="tertiary"
+            isPending={pending}
+            onClick={(event) => void retry(event.currentTarget)}
+          >
+            {t("packages.module.reload")}
           </Button>
         )}
       </Alert>
