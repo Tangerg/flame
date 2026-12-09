@@ -1,6 +1,7 @@
 export { ToolCard } from "@/features/chat/tools/ui/ToolCard";
 export { ToolGroup, ToolGroupRows } from "@/features/chat/tools/ui/ToolGroup";
-export { ToolActivityStatus, ToolActivitySummary } from "@/features/chat/tools/ui/ToolActivitySummary";
+export { ToolActivitySummary } from "@/features/chat/tools/ui/ToolActivitySummary";
+export { ToolStatusMarks } from "@/features/chat/tools/ui/ToolRowParts";
 export {
   useStandaloneToolResult,
   InlineToolResult,

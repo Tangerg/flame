@@ -1,4 +1,5 @@
 import { parseJSON } from "@frame/sdk/json";
+import { parsePatchFiles } from "@pierre/diffs";
 import { type Translate } from "@/lib/i18n/index";
 import { en } from "@/lib/i18n/locales/en";
 import { type ToolCall } from "@/features/agent/public/sessionView";
@@ -86,9 +87,30 @@ export function toolIntent(t: Translate, tool: ToolCall): ToolIntent {
     tool.fn === tool.name ? undefined : { kind: tool.fnKind ?? "machine", value: tool.fn };
   const label = described ? { kind: "prose" as const, value: tool.fn } : verb;
   const parsed = parseToolArgs(tool.args);
+  const failedPatch =
+    builtinToolName(tool) === "apply_patch" && (tool.status === "err" || tool.status === "denied");
   const detail =
-    command ?? (described ? undefined : argument) ?? (parsed ? toolDetail(parsed) : undefined);
+    command ??
+    (described ? undefined : argument) ??
+    (parsed ? toolDetail(parsed) : undefined) ??
+    (failedPatch ? patchRequestDetail(t, parsed?.patch) : undefined);
   return detail && detail.value === label.value ? { label } : { label, detail };
+}
+
+function patchRequestDetail(t: Translate, patch: unknown): ToolDetail | undefined {
+  if (typeof patch !== "string" || patch === "") return undefined;
+  // Interpret the requested targets for display without promoting them to recorded changes.
+  let files;
+  try {
+    files = parsePatchFiles(patch, { disableLineMatching: true, throwOnError: true })
+      .flatMap((section) => section.files);
+  } catch {
+    // The rejected patch and its error are still available in the original tool record.
+    return undefined;
+  }
+  if (files.length > 1) return { kind: "prose", value: t("tool.meta.files", { count: files.length }) };
+  const path = files[0]?.name;
+  return path ? { kind: "path", value: path } : undefined;
 }
 
 export function toolMetaItems(t: Translate, tool: ToolCall): ToolMetaItem[] {

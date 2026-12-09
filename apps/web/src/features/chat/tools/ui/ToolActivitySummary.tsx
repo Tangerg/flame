@@ -37,7 +37,7 @@ export function ToolActivitySummary({
   );
 }
 
-export function ToolActivityStatus({ status }: { status: ToolActivityCounts }) {
+function ToolActivityStatus({ status }: { status: ToolActivityCounts }) {
   const t = useT();
   return (
     <span {...stylex.props(styles.flow, type.uiXs, vocab.figures)}>

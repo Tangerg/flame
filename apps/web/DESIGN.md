@@ -534,8 +534,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   open the original tool record. The review action beside a file reads its
   current working-tree diff. The files heading opens the workspace comparison,
   which can include other changes.
-  Commands use their recorded purpose when available and open their original
-  invocation and outcome.
+  Commands use their recorded purpose when available. A failed or refused
+  operation shows its action, recorded target when available, and individual
+  status on the same line. These rows open the original invocation and outcome.
 - Start parallel task lives in the shared session menu. It shows the confirmed
   directory before creating a fork or starting a session in an existing
   worktree. A new worktree can carry the reviewed patch and completed history.

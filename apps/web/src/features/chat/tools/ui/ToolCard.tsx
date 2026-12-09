@@ -115,7 +115,7 @@ export function ToolCard({
             {approvalLabel && <span {...stylex.props(tc.approval)}>{approvalLabel}</span>}
             <ToolMeta items={model.metaItems} />
             {(model.status !== "denied" || decision !== "deny") && (
-              <ToolStatusMarks model={model} />
+              <ToolStatusMarks status={model.status} />
             )}
           </>
         }

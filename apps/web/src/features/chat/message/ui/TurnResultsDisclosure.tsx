@@ -27,8 +27,8 @@ import { AgentActivityDisclosure, ToolText } from "@/ui/agent/index";
 import { PathLabel } from "@/ui/atoms/path-label";
 import {
   InlineToolResult,
-  ToolActivityStatus,
   ToolActivitySummary,
+  ToolStatusMarks,
 } from "@/features/chat/public/tools/rendering";
 import { type TurnResults } from "@/features/chat/message/application/turnResults";
 
@@ -36,6 +36,8 @@ const styles = stylex.create({
   disclosure: { marginBlockStart: space.s3 },
   sections: { display: "grid", gap: space.s3 },
   status: { flexShrink: 0, alignSelf: "center" },
+  activityTitle: { display: "flex", alignItems: "baseline", gap: space.s2, minInlineSize: 0 },
+  activityAction: { maxInlineSize: "50%" },
   fileRow: { display: "flex", alignItems: "center", gap: space.s2, minInlineSize: 0 },
   reviewFile: {
     display: "inline-flex",
@@ -169,33 +171,32 @@ function TurnResultsDetails({
         <PanelSection title={t("agent.turnResults.activity")}>
           <RecordGroup variant="list">
             {results.activity.map((tool) => {
-              const intent = toolIntent(t, tool);
-              const primary =
-                tool.command && tool.fnKind === "prose"
-                  ? intent.label
-                  : (intent.detail ?? intent.label);
+              const { label, detail } = toolIntent(t, tool);
+              const subject = tool.command && tool.fnKind === "prose" ? undefined : detail;
               const exit = toolMetaItems(t, tool).find(({ id }) => id === "exit");
-              const activity = toolActivityStatus([tool]);
-              const status = exit ? (
-                <span
-                  {...stylex.props(
-                    vocab.hold,
-                    exit.tone === "danger" ? toneInk.danger : vocab.muted,
-                    typeStep.uiXs,
-                  )}
-                >
-                  {exit.label}
-                </span>
-              ) : activity ? (
-                <ToolActivityStatus status={activity} />
-              ) : null;
               return (
                 <RecordButton
                   key={tool.id}
                   onClick={({ currentTarget }) => reveal(tool, currentTarget)}
                 >
-                  <RecordSummary size="sm" title={<ToolText value={primary} />} />
-                  {status && <span {...stylex.props(styles.status)}>{status}</span>}
+                  <RecordSummary
+                    size="sm"
+                    title={
+                      <span {...stylex.props(styles.activityTitle)}>
+                        <ToolText value={label} styles={subject && styles.activityAction} />
+                        {subject && <ToolText value={subject} styles={vocab.muted} />}
+                      </span>
+                    }
+                  />
+                  {(exit || tool.status !== "ok") && (
+                    <span {...stylex.props(styles.status, vocab.hold)}>
+                      {exit ? (
+                        <span {...stylex.props(toneInk.danger, typeStep.uiXs)}>{exit.label}</span>
+                      ) : (
+                        <ToolStatusMarks status={tool.status} />
+                      )}
+                    </span>
+                  )}
                 </RecordButton>
               );
             })}

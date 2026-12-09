@@ -57,9 +57,9 @@ export function useExpandedToolPath(detail: ToolDetail | undefined, expanded: bo
   return { pathRef, expandedPath: clipped ? path : undefined };
 }
 
-export function ToolStatusMarks({ model }: { model: ToolCardModel }) {
+export function ToolStatusMarks({ status }: { status: ToolCall["status"] }) {
   const t = useT();
-  switch (model.status) {
+  switch (status) {
     case "running":
       return <StatusDot tone="running" />;
     case "err":

@@ -119,7 +119,7 @@ function MemberSummary({
           {headline.label}
         </span>
       )}
-      <ToolStatusMarks model={model} />
+      <ToolStatusMarks status={model.status} />
     </>
   );
 }
