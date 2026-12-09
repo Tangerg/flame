@@ -1052,8 +1052,9 @@ The last reply of a finished turn can disclose its recorded outputs, file
 changes, and command outcomes. The line uses the same edge and disclosure as
 other transcript activity. Deliverables open the saved revision, file and
 command records lead to the original invocation, and the workspace review
-action reads the current worktree. The Runtime's exit receipts and unresolved
-effects supply the evidence for the turn.
+action reads the current worktree. Opening a source in the visible
+conversation keeps the adjacent Dock and its reader in place. The Runtime's
+exit receipts and unresolved effects supply the evidence for the turn.
 
 Every invocation takes the neutral tone whatever its safety class or outcome. The
 material result earns a surface only once the row is opened; colouring the
