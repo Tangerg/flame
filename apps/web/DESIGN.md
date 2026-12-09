@@ -558,7 +558,9 @@ directory starts at the filename's edge and stays on one line, keeping its last
 components visible when clipped. Clipped names and directories reveal the full
 path on hover or keyboard focus. Line and read status stay below the directory.
 Reading mode and contextual actions share a control row that wraps within the
-pane. Opening a file from the tree moves focus to its return action. Returning
+pane. Markdown starts at the control row’s leading edge in both the Dock and
+the main pane. File tree hover, selection and focus share the directory’s row
+inset. Opening a file from the tree moves focus to its return action. Returning
 restores the tree cursor. Selection changes preserve focus already placed in
 another region. Copy feedback appears only after the clipboard accepts the
 current path and resets when that path changes.

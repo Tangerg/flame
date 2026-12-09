@@ -12,6 +12,7 @@ import {
   DocumentBody,
   ImageNotice,
   Panel,
+  PanelHost,
   ScrollRegion,
   TaskListItem,
   remarkCallouts,
@@ -180,16 +181,18 @@ export function Markdown({ context, locale }: PluginComponentProps) {
   const t = useTranslator(CATALOGS, locale);
   const components = useMemo(() => markdownComponents(t), [t]);
   return (
-    <Panel label={t("panel.label")}>
-      <DocumentBody>
-        <ReactMarkdown
-          remarkPlugins={remarkPlugins}
-          components={components}
-          urlTransform={(url) => url}
-        >
-          {file.content}
-        </ReactMarkdown>
-      </DocumentBody>
-    </Panel>
+    <PanelHost density="compact">
+      <Panel label={t("panel.label")} style={{ marginInline: 0 }}>
+        <DocumentBody>
+          <ReactMarkdown
+            remarkPlugins={remarkPlugins}
+            components={components}
+            urlTransform={(url) => url}
+          >
+            {file.content}
+          </ReactMarkdown>
+        </DocumentBody>
+      </Panel>
+    </PanelHost>
   );
 }

@@ -69,13 +69,16 @@ const styles = {
     paddingBlock: layout.compactGutter,
   },
   row: {
+    marginInline: layout.controlGap,
+    borderRadius: radius.row,
+  },
+  rowContent: {
     display: "grid",
     gridTemplateColumns: "var(--icon-xs) var(--icon-sm) minmax(0, 1fr)",
     alignContent: "center",
     alignItems: "center",
     gap: space.s1_5,
     minHeight: "2rem",
-    marginInline: `calc(${layout.compactGutter} - ${space.s3})`,
     paddingBlock: space.s1,
     fontSize: fontSize.uiSm,
     color: color.foreground,
@@ -164,7 +167,8 @@ function useDirectory(path: string, enabled: boolean) {
 
 type Directory = ReturnType<typeof useDirectory>;
 
-function treeRowInsets(inset: string, level = 1): CSSProperties {
+function treeRowInsets(level: number): CSSProperties {
+  const inset = `calc(${layout.compactGutter} - ${layout.controlGap})`;
   return {
     paddingInlineStart: `calc(${inset} + ${level - 1} * (var(--icon-xs) + ${space.s1_5}))`,
     paddingInlineEnd: inset,
@@ -179,7 +183,9 @@ function DirectoryStatusRow({
   children: ReactNode;
 }) {
   return (
-    <div style={{ ...styles.row, ...treeRowInsets(space.s3, level) }}>
+    <div
+      style={{ ...styles.row, ...styles.rowContent, ...treeRowInsets(level) }}
+    >
       <div style={styles.feedback}>{children}</div>
     </div>
   );
@@ -351,7 +357,7 @@ function Item({
       data-focus-inset=""
       hasChildItems={folder}
       style={({ isHovered }) => ({
-        borderRadius: radius.row,
+        ...styles.row,
         backgroundColor: current
           ? isHovered
             ? surface.selectedHover
@@ -401,7 +407,7 @@ function Item({
         {({ isExpanded, level }) => (
           <div
             aria-busy={folder && directory.isFetching ? true : undefined}
-            style={{ ...styles.row, ...treeRowInsets(space.s3, level) }}
+            style={{ ...styles.rowContent, ...treeRowInsets(level) }}
           >
             {folder ? (
               <TreeButton slot="chevron" style={styles.firstLine}>
@@ -695,7 +701,10 @@ function TreeViewport() {
             renderEmptyState={() =>
               directory.isError ||
               directory.last?.coverage.budgetExhausted ? null : (
-                <div role="status" style={treeRowInsets(layout.compactGutter)}>
+                <div
+                  role="status"
+                  style={{ paddingInline: layout.compactGutter }}
+                >
                   {t(
                     directory.last && !directory.hasNextPage
                       ? "empty"
