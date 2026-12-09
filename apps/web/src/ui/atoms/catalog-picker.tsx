@@ -20,6 +20,7 @@ import {
   MENU_SURFACE,
   Popover,
   SearchField,
+  Tooltip,
   type OverlayPlacement,
 } from "@flame/ui";
 import { clsx } from "clsx";
@@ -61,9 +62,11 @@ const styles = stylex.create({
     width: "300px",
   },
   rankedPopup: {
+    "--menu-item-radius": `max(0px, calc(${radius.floatingPanel} - ${space.s2}))`,
     width: "336px",
     maxHeight: "min(320px, var(--available-height))",
     borderRadius: radius.floatingPanel,
+    padding: space.s2,
   },
   rankedBody: {
     display: { default: "flex", ":is([hidden])": "none" },
@@ -617,6 +620,7 @@ export function RankedCatalogPicker({
       id={item.id}
       textValue={item.label}
       focusMode="child"
+      allowsArrowNavigation
       {...stylex.props(styles.rankedItem)}
     >
       <button
@@ -636,23 +640,25 @@ export function RankedCatalogPicker({
         <CatalogChoiceContents item={item} groupLabel={groupLabel} />
       </button>
       {item.detailsLabel && (
-        <Button
-          aria-label={item.detailsLabel}
-          title={item.detailsLabel}
-          variant="ghost"
-          isIconOnly
-          size="sm"
-          {...stylex.props(styles.modelDetailsAction)}
-          onClick={(event) => {
-            const content = renderDetails(item);
-            if (!content) return;
-            if (!searching) setHeldHeight(popupRef.current?.offsetHeight);
-            detailOrigin.current = event.currentTarget;
-            setDetails(content);
-          }}
-        >
-          <Icon name="info" size="sm" />
-        </Button>
+        <Tooltip>
+          <Button
+            aria-label={item.detailsLabel}
+            variant="ghost"
+            isIconOnly
+            size="sm"
+            {...stylex.props(styles.modelDetailsAction)}
+            onClick={(event) => {
+              const content = renderDetails(item);
+              if (!content) return;
+              if (!searching) setHeldHeight(popupRef.current?.offsetHeight);
+              detailOrigin.current = event.currentTarget;
+              setDetails(content);
+            }}
+          >
+            <Icon name="info" size="sm" />
+          </Button>
+          <Tooltip.Content>{item.detailsLabel}</Tooltip.Content>
+        </Tooltip>
       )}
     </GridListItem>
   );
@@ -711,6 +717,7 @@ export function RankedCatalogPicker({
             id={listId}
             aria-label={label}
             disallowTypeAhead
+            keyboardNavigationBehavior="tab"
             {...stylex.props(styles.list, styles.groupedList)}
             renderEmptyState={() =>
               emptyLabel == null ? null : (

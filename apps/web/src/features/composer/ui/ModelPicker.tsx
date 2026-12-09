@@ -199,7 +199,7 @@ export function ModelPicker() {
           <Button
             variant={emptyCatalog ? "tertiary" : "ghost"}
             size="sm"
-            {...stylex.props(!emptyCatalog && styles.configureAction)}
+            {...stylex.props(styles.configureAction)}
             onClick={() =>
               openWorkspaceSettingsPane(
                 workspace,
