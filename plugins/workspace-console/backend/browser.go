@@ -14,6 +14,7 @@ import (
 )
 
 type browser struct {
+	ctx           context.Context
 	chrome        *chromium
 	tab           proto.TargetSessionID
 	width, height int
@@ -40,7 +41,7 @@ func openBrowser(ctx context.Context, data, executable string, first packet) (_ 
 	if err != nil {
 		return nil, err
 	}
-	b := &browser{chrome: chrome, tab: attached.SessionID}
+	b := &browser{ctx: ctx, chrome: chrome, tab: attached.SessionID}
 	err = (proto.BrowserSetDownloadBehavior{Behavior: proto.BrowserSetDownloadBehaviorBehaviorDeny}).Call(root)
 	if err != nil {
 		return nil, err
@@ -86,8 +87,11 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 	defer cancel()
 	page := b.page(ctx)
 	switch p.Type {
-	case "frame":
-		return b.frame(page)
+	case "watch":
+		if p.Enabled {
+			return event{}, (proto.PageStartScreencast{Format: proto.PageStartScreencastFormatJpeg, Quality: new(70)}).Call(page)
+		}
+		return event{}, (proto.PageStopScreencast{}).Call(page)
 	case "resize":
 		return event{}, b.resize(page, p)
 	case "navigate":
@@ -118,7 +122,32 @@ func (b *browser) input(ctx context.Context, p packet) (event, error) {
 	return event{}, nil
 }
 
-func (b *browser) frame(page debugger) (event, error) {
+// Chrome pushes a frame only when the page repaints, so an idle page costs nothing.
+func (b *browser) stream(emit func(event) error) {
+	for frame := range b.chrome.frames {
+		if b.present(frame, emit) != nil {
+			return
+		}
+	}
+}
+
+// Every frame is acknowledged, even one that cannot be described: Chrome stops
+// the screencast while frames stay unacknowledged.
+func (b *browser) present(frame screencastFrame, emit func(event) error) error {
+	ctx, cancel := context.WithTimeout(b.ctx, 5*time.Second)
+	defer cancel()
+	page := b.page(ctx)
+	shown, err := describeFrame(page, frame)
+	if err != nil {
+		shown = problem(err)
+	}
+	if err := emit(shown); err != nil {
+		return err
+	}
+	return (proto.PageScreencastFrameAck{SessionID: frame.SessionID}).Call(page)
+}
+
+func describeFrame(page debugger, frame screencastFrame) (event, error) {
 	history, err := (proto.PageGetNavigationHistory{}).Call(page)
 	if err != nil {
 		return event{}, err
@@ -127,15 +156,10 @@ func (b *browser) frame(page debugger) (event, error) {
 		return event{}, errors.New("browser has no current page")
 	}
 	current := history.Entries[history.CurrentIndex]
-	image, err := (proto.PageCaptureScreenshot{
-		Format: proto.PageCaptureScreenshotFormatJpeg, Quality: new(70), FromSurface: true, OptimizeForSpeed: true,
-	}).Call(page)
-	if err != nil {
-		return event{}, err
-	}
 	return event{
-		Type: "frame", Data: image.Data, URL: current.URL, Title: current.Title,
-		Width: b.width, Height: b.height, Back: history.CurrentIndex > 0, Forward: history.CurrentIndex+1 < len(history.Entries),
+		Type: "frame", Data: frame.Data, URL: current.URL, Title: current.Title,
+		Width: int(frame.Metadata.DeviceWidth), Height: int(frame.Metadata.DeviceHeight),
+		Back: history.CurrentIndex > 0, Forward: history.CurrentIndex+1 < len(history.Entries),
 	}, nil
 }
 

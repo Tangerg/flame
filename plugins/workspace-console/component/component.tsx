@@ -294,7 +294,6 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   const address = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [frame, setFrame] = useState<Frame>();
-  const waiting = useRef(false);
   const labels = {
     unavailable: t("unavailable"),
     stalled: t("stalled"),
@@ -306,8 +305,6 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
     "browser",
     (message) => {
       if (message.type === "frame") setFrame(message);
-      if (message.type === "frame" || message.type === "error")
-        waiting.current = false;
     },
     labels,
   );
@@ -317,19 +314,15 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
   useEffect(() => {
     const element = viewport.current;
     if (!ready || !element || !visible) return;
-    const update = () => {
-      if (!waiting.current && send({ type: "frame" })) waiting.current = true;
-    };
     const resize = new ResizeObserver(() => {
       const size = viewportSize(element);
       if (size) send({ type: "resize", ...size });
     });
     resize.observe(element);
-    update();
-    const clock = setInterval(update, 180);
+    send({ type: "watch", enabled: true });
     return () => {
       resize.disconnect();
-      clearInterval(clock);
+      send({ type: "watch", enabled: false });
     };
   }, [ready, visible, send]);
 
@@ -368,7 +361,6 @@ function BrowserPane({ context, locale }: PluginComponentProps) {
               if (!size) return;
               setFrame(undefined);
               setDraft(null);
-              waiting.current = false;
               open(size);
             }}
           >

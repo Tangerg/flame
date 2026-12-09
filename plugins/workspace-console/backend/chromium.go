@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -55,7 +56,24 @@ type chromium struct {
 	reader, input *os.File
 	directory     string
 	client        *cdp.Client
+	frames        chan screencastFrame
 }
+
+// Data stays Chrome's base64 text so a frame reaches the view without being
+// decoded and encoded again.
+type screencastFrame struct {
+	Data     string `json:"data"`
+	Metadata struct {
+		DeviceWidth  float64 `json:"deviceWidth"`
+		DeviceHeight float64 `json:"deviceHeight"`
+	} `json:"metadata"`
+	SessionID int `json:"sessionId"`
+}
+
+// Chrome holds back further frames until a few are acknowledged, so the buffer
+// never fills. The consumer acknowledges them: a call made from the event loop
+// would wait for a response that only the event loop can deliver.
+const screencastFramesInFlight = 4
 
 func chromeExecutable(configured string) (string, error) {
 	if configured != "" {
@@ -116,9 +134,20 @@ func startChromium(ctx context.Context, data, configured string) (_ *chromium, e
 		return nil, errors.Join(fmt.Errorf("start Chrome: %w", err), reader.Close(), input.Close())
 	}
 	client := cdp.New().Start(&chromePipe{reader: bufio.NewReader(reader), writer: input})
-	process := &chromium{cmd: cmd, reader: reader, input: input, directory: directory, client: client, exited: make(chan struct{})}
+	process := &chromium{
+		cmd: cmd, reader: reader, input: input, directory: directory, client: client,
+		exited: make(chan struct{}), frames: make(chan screencastFrame, screencastFramesInFlight),
+	}
 	go func() {
-		for range client.Event() {
+		defer close(process.frames)
+		for e := range client.Event() {
+			var frame screencastFrame
+			if e.Method == "Page.screencastFrame" && json.Unmarshal(e.Params, &frame) == nil {
+				select {
+				case process.frames <- frame:
+				default:
+				}
+			}
 		}
 	}()
 	go func() {

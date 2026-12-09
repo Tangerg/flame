@@ -45,6 +45,7 @@ type ticket struct {
 }
 
 type surface interface {
+	stream(emit func(event) error)
 	input(context.Context, packet) (event, error)
 	observe(context.Context) (observation, error)
 	close() error
@@ -279,27 +280,22 @@ func (c *console) serve(w http.ResponseWriter, r *http.Request) {
 		_ = emit(problem(err))
 		return
 	}
+	// Closing the surface ends its stream, so it precedes the join.
+	var streaming sync.WaitGroup
 	defer func() {
+		cancel()
 		if err := v.surface.close(); err != nil {
 			fmt.Fprintln(os.Stderr, "workspace console: release surface:", err)
 		}
+		streaming.Wait()
 	}()
 	if err := emit(event{Type: "ready"}); err != nil {
 		return
 	}
-	if terminal, ok := v.surface.(*terminal); ok {
-		reading := make(chan struct{})
-		go func() {
-			defer close(reading)
-			terminal.stream(emit)
-			cancel()
-		}()
-		defer func() {
-			cancel()
-			_ = terminal.close()
-			<-reading
-		}()
-	}
+	streaming.Go(func() {
+		v.surface.stream(emit)
+		cancel()
+	})
 	for ctx.Err() == nil {
 		var message packet
 		if err := wsjson.Read(ctx, conn, &message); err != nil {

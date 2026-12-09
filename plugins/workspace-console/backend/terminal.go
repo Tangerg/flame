@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -77,7 +78,7 @@ func (t *terminal) stream(emit func(event) error) {
 				t.recent = t.recent[:copy(t.recent, t.recent[len(t.recent)-terminalHistory:])]
 			}
 			t.mu.Unlock()
-			if emit(event{Type: "output", Data: data[:n]}) != nil {
+			if emit(event{Type: "output", Data: base64.StdEncoding.EncodeToString(data[:n])}) != nil {
 				return
 			}
 		}

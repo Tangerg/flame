@@ -17,7 +17,7 @@ type packet struct {
 
 type event struct {
 	Type      string `json:"type"`
-	Data      []byte `json:"data,omitempty"`
+	Data      string `json:"data,omitempty"`
 	Message   string `json:"message,omitempty"`
 	Reference string `json:"reference,omitempty"`
 	URL       string `json:"url,omitempty"`

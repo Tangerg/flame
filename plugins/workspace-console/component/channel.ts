@@ -43,8 +43,8 @@ type Input =
       dy: number;
       modifiers: number;
     }
-  | { type: "share"; enabled: boolean }
-  | { type: "frame" | "reload" | "back" | "forward" };
+  | { type: "share" | "watch"; enabled: boolean }
+  | { type: "reload" | "back" | "forward" };
 
 type ChannelState = {
   phase: "connecting" | "ready" | "closed";
