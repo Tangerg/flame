@@ -73,3 +73,25 @@ Scope should return tool errors that lead with the reason and, for an unloaded
 tool, name the loader. Recheck a rejected `edit`, a missing skill, an unloaded
 tool and an invalid argument after that Scope release, and drop the Flame
 descriptions the new Scope copy makes unnecessary.
+
+## Scope tool schema compilation
+
+`tool.Definition.Validate` compiles the tool's JSON Schema each time it runs,
+and `chat.Request` validation and `tool.Definition` JSON encoding and decoding
+each call it. A CPU profile of Runtime's long-run compaction tests (2026-12-10)
+spent 6.7% of samples in `tool.Definition.compile`, all of it recompiling
+schemas that had not changed.
+
+Scope should compile a definition's schema once, when the definition is
+constructed or decoded, and reuse it. Re-profile
+`TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall` after the
+Scope release that changes this.
+
+## Scope history projection
+
+`interaction.HistoryProjection` walks the complete Run log for every
+`SettledResults`, `ToolTranscript` and `DelegateAttributions` read. Runtime
+reads settled results after each tool settlement, so one long Run does work
+quadratic in its log length. The same profile spent 8.5% of samples in these
+walks. Scope already caches decoded dispatches; it should also extend the
+projection from the last projected entry instead of refolding the log.
