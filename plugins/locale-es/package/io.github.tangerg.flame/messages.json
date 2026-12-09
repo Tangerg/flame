@@ -623,6 +623,7 @@
   "taskOverview.handoff.request": "Solicitud inicial",
   "taskOverview.handoff.reply": "Respuesta del agente",
   "taskOverview.awaiting": "Pendiente de tu respuesta",
+  "taskOverview.pendingRefreshing": "Comprobando las solicitudes pendientes…",
   "taskOverview.childFailure": "{{task}} · Ver resultado",
   "taskOverview.plan": "Objetivo y plan",
   "taskOverview.results": "Resultados",

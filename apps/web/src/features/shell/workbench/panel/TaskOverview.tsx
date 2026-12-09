@@ -118,7 +118,8 @@ export function TaskOverviewAction({ onReturn }: { onReturn?: () => void }) {
     session && unreadChildFailures(session, childFailureReads).length,
   );
   const waiting = useCurrentRootMaterial().status === "waiting";
-  const attention = waiting || hasChildFailure;
+  const { isCurrent } = usePendingRunInputs();
+  const attention = (waiting && isCurrent) || hasChildFailure;
   const open = dock.open && dock.activeViewId === TASK_OVERVIEW_ID;
   const title = t("taskOverview.title");
   const label = attention ? `${title} · ${t("workIndex.section.pending")}` : title;
@@ -157,7 +158,7 @@ export function TaskOverview() {
   const inputs = usePendingRunInputs();
   const available = useRuntimeCommandsAvailable();
   const inputFailure = available ? inputs.error : null;
-  const pendingInputs = inputs.isError
+  const pendingInputs = inputFailure
     ? []
     : (inputs.data?.filter(({ sessionId }) => sessionId === session?.id) ?? []);
   const root = useCurrentRootMaterial();
@@ -221,7 +222,7 @@ export function TaskOverview() {
               goal: goal?.objective,
               plan,
               pending: [...requests, ...failures].map(({ title }) => title),
-              pendingUnavailable: !inputs.data || inputs.isError,
+              pendingUnavailable: !inputs.isCurrent,
               cached: !available,
               outputs: outputs.map(({ tool, renderer }) => ({
                 tool,
@@ -268,12 +269,20 @@ export function TaskOverview() {
     folder?.path ||
     latestFinishedRun ||
     context;
+  const readStatus = !available
+    ? t(hasEvidence ? "taskOverview.handoff.cached" : "runtime.connection.unavailable")
+    : session && !inputs.isCurrent && !inputFailure
+      ? t("taskOverview.pendingRefreshing")
+      : undefined;
 
   return (
     <Panel
       label={t("taskOverview.title")}
       className={stylex.props(styles.summary).className}
     >
+      <Metadata role="status" aria-atomic="true" className={readStatus ? undefined : "sr-only"}>
+        {readStatus}
+      </Metadata>
       {session && (pendingInputs.length > 0 || childFailures.length > 0 || inputFailure) && (
         <PanelSection
           title={t(
@@ -286,6 +295,7 @@ export function TaskOverview() {
             {requests.map(({ input, title }) => (
               <RecordButton
                 key={input.itemId}
+                disabled={!inputs.isCurrent}
                 onClick={({ currentTarget }) =>
                   openInterrupt?.(input, currentTarget)
                 }
@@ -472,7 +482,9 @@ export function TaskOverview() {
           </RecordBody>
         </PanelSection>
       )}
-      {!hasEvidence && <p {...stylex.props(styles.text, vocab.muted)}>{t("taskOverview.empty")}</p>}
+      {!hasEvidence && !readStatus && (
+        <p {...stylex.props(styles.text, vocab.muted)}>{t("taskOverview.empty")}</p>
+      )}
       {canCopy && (
         <div>
           <Button

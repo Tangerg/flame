@@ -621,6 +621,7 @@
   "taskOverview.handoff.request": "本輪指令",
   "taskOverview.handoff.reply": "Agent 回覆",
   "taskOverview.awaiting": "待我處理",
+  "taskOverview.pendingRefreshing": "正在核對待處理請求…",
   "taskOverview.childFailure": "{{task}} · 查看結果",
   "taskOverview.plan": "目標與計畫",
   "taskOverview.results": "產出",

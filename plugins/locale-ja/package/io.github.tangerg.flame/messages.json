@@ -603,6 +603,7 @@
   "taskOverview.handoff.request": "最初の指示",
   "taskOverview.handoff.reply": "エージェントの返信",
   "taskOverview.awaiting": "対応が必要な項目",
+  "taskOverview.pendingRefreshing": "対応待ちのリクエストを確認中…",
   "taskOverview.childFailure": "{{task}} · 結果を表示",
   "taskOverview.plan": "目標と計画",
   "taskOverview.results": "成果物",

@@ -603,6 +603,7 @@
   "taskOverview.handoff.request": "첫 요청",
   "taskOverview.handoff.reply": "에이전트 답변",
   "taskOverview.awaiting": "내 확인이 필요한 항목",
+  "taskOverview.pendingRefreshing": "대기 중인 요청을 확인하는 중…",
   "taskOverview.childFailure": "{{task}} · 결과 보기",
   "taskOverview.plan": "목표 및 계획",
   "taskOverview.results": "결과물",

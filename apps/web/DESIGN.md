@@ -522,9 +522,13 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   row shows the folder name and working location. Expand it to inspect the full
   path, Runtime address and Git checkout. A missing folder remains visible.
   The Finder action opens the captured directory for a connected local Runtime.
+  After connection loss the overview labels the last loaded information.
+  Pending requests remain readable there and return to the attention list once
+  the current connection confirms them.
 - **Copy handoff summary** follows the overview content and captures a
   timestamped text snapshot of the latest run, current plan and pending
-  requests. The snapshot identifies when the loaded history may omit earlier
+  requests. It marks pending requests as unconfirmed until their read matches
+  the current connection. The snapshot identifies when the loaded history may omit earlier
   messages from that run. Transcript
   links open the exact messages and tool results in the connected Runtime.
   The overview offers earlier history beside its sources and outputs

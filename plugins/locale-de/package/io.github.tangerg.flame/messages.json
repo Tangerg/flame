@@ -613,6 +613,7 @@
   "taskOverview.handoff.request": "Erste Anweisung",
   "taskOverview.handoff.reply": "Antwort des Agenten",
   "taskOverview.awaiting": "Ihre Rückmeldung ist nötig",
+  "taskOverview.pendingRefreshing": "Ausstehende Anfragen werden geprüft…",
   "taskOverview.childFailure": "{{task}} · Ergebnis ansehen",
   "taskOverview.plan": "Ziel und Plan",
   "taskOverview.results": "Ergebnisse",

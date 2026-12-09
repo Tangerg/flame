@@ -675,6 +675,7 @@ export const en = {
   "taskOverview.handoff.request": "Opening request",
   "taskOverview.handoff.reply": "Agent reply",
   "taskOverview.awaiting": "Needs your input",
+  "taskOverview.pendingRefreshing": "Checking pending requests…",
   "taskOverview.childFailure": "{{task}} · View result",
   "taskOverview.plan": "Goal and plan",
   "taskOverview.results": "Outputs",

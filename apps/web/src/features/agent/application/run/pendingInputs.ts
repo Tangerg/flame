@@ -1,5 +1,7 @@
 import type { ToolInvocation } from "@flame/runtime-client/wire";
 import { createDataQuery } from "@/extensions/dataQuery";
+import { useRuntimeGeneration } from "@/features/connection/public/runtime";
+import type { RuntimeConnectionGeneration } from "@/features/connection/public/services";
 
 export type PendingRunInput = {
   readonly sessionId: string;
@@ -12,5 +14,20 @@ export type PendingRunInput = {
 
 export const PENDING_RUN_INPUTS_KEY = "agent.pendingRunInputs";
 
-export const usePendingRunInputs =
-  createDataQuery<readonly PendingRunInput[]>(PENDING_RUN_INPUTS_KEY);
+export interface PendingRunInputRead {
+  readonly generation: RuntimeConnectionGeneration;
+  readonly items: readonly PendingRunInput[];
+}
+
+const usePendingRunInputRead = createDataQuery<PendingRunInputRead>(PENDING_RUN_INPUTS_KEY);
+
+export function usePendingRunInputs() {
+  const generation = useRuntimeGeneration();
+  const { data, error, isError, refetch } = usePendingRunInputRead();
+  return {
+    data: data?.items,
+    error,
+    refetch,
+    isCurrent: !isError && generation !== null && data?.generation === generation,
+  };
+}
