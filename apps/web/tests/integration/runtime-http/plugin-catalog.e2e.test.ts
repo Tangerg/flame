@@ -1,5 +1,5 @@
 import { QueryObserver } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ContributionScope } from "@/extensions/contributionScope";
 import { usePluginErrorStore } from "@/extensions/errors";
 import { createRuntimeConnectionProjection } from "@/features/connection/adapters/runtimeConnectionProjection";
@@ -29,13 +29,16 @@ describe("Go Runtime ↔ HTTP ↔ Web: installed package catalogs", () => {
     packages: ["memory", "project-background", "trajectory"],
   });
 
+  beforeEach(() => sessionStorage.clear());
+
   function createCatalog(client: () => FlameClient) {
     const workspace = createWorkspace(
       createMemoryNavigator(),
       { kind: "web", openPath: async () => false, revealPath: async () => false },
       () => false,
     );
-    const appearance = createAppearanceStore(() => localStorage);
+    // Node's localStorage requires a file, while this fixture needs only per-test storage.
+    const appearance = createAppearanceStore(() => sessionStorage);
     const namespace = fixture.negotiated.limits.idempotency.namespace;
     const installed = createInstalledPlugins(
       {
