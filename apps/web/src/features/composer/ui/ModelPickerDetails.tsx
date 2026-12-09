@@ -1,38 +1,15 @@
 import * as stylex from "@stylexjs/stylex";
-import { useRef, useState, type RefObject } from "react";
-import { CircleInfo } from "@flame/icons/react";
-import { Popover, Button, Tooltip, Icon } from "@flame/ui";
-import { color, space, type, weight } from "@flame/ui/tokens.stylex";
+import { color, space, type } from "@flame/ui/tokens.stylex";
 import { type SelectableModel } from "@/features/providers/public/queries";
 import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
 import { fmtTokens } from "@/lib/format";
-import {
-  activeLocale,
-  localeToBcp47,
-  type MessageKey,
-  type Translate,
-  useT,
-} from "@/lib/i18n/index";
+import { activeLocale, localeToBcp47, type MessageKey, type Translate } from "@/lib/i18n/index";
 
 const styles = stylex.create({
-  panel: {
-    width: "280px",
-    maxWidth: "var(--available-width)",
-    maxHeight: "min(320px, var(--available-height))",
-    overflowY: "auto",
-    overscrollBehavior: "contain",
-    padding: space.s3,
-  },
-  name: {
-    margin: 0,
-    fontWeight: weight.medium,
-    overflowWrap: "anywhere",
-  },
   facts: {
     display: "grid",
     gap: space.s1_5,
     margin: 0,
-    marginBlockStart: space.s2,
     padding: 0,
     listStyle: "none",
     color: color.muted,
@@ -108,51 +85,19 @@ function modelDetails(model: SelectableModel, list: Intl.ListFormat, t: Translat
   ].filter((fact) => fact !== null);
 }
 
-export function ModelPickerDetails({
-  anchor,
-  model,
-}: {
-  anchor: RefObject<HTMLDivElement | null>;
-  model: SelectableModel;
-}) {
-  const t = useT();
-  const content = useRef<HTMLDivElement>(null);
-  const [openedModel, setOpenedModel] = useState<SelectableModel | null>(null);
-  const current = openedModel ?? model;
+export function modelPickerDetails(model: SelectableModel, t: Translate) {
   const list = new Intl.ListFormat(localeToBcp47(activeLocale()));
-  const facts = modelDetails(current, list, t);
-  if (facts.length === 0) return null;
-
-  return (
-    <Popover
-      open={openedModel !== null}
-      onOpenChange={(open) => setOpenedModel(open ? model : null)}
-    >
-      <Button
-        aria-label={t("composer.model.details", { model: model.label })}
-        variant="ghost"
-        isIconOnly
-        size="sm"
-      >
-        <Icon glyph={CircleInfo} size="xs" />
-      </Button>
-      <Popover.Content
-        placement="right bottom"
-        ref={content}
-        anchor={anchor}
-        aria-label={t("composer.model.details", { model: current.label })}
-        initialFocus={content}
-        className={stylex.props(styles.panel).className}
-      >
-        <Popover.Dialog>
-          <p {...stylex.props(styles.name, type.uiSm)}>{current.label}</p>
-          <ul {...stylex.props(styles.facts, type.uiSm)}>
-            {facts.map((fact) => (
-              <li key={fact}>{fact}</li>
-            ))}
-          </ul>
-        </Popover.Dialog>
-      </Popover.Content>
-    </Popover>
-  );
+  const facts = modelDetails(model, list, t);
+  if (!facts.length) return undefined;
+  return {
+    title: model.label,
+    actionLabel: t("composer.model.details", { model: model.label }),
+    body: (
+      <ul {...stylex.props(styles.facts, type.uiSm)}>
+        {facts.map((fact) => (
+          <li key={fact}>{fact}</li>
+        ))}
+      </ul>
+    ),
+  };
 }

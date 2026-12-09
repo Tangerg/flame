@@ -3,7 +3,7 @@ import { tupleKey } from "@/lib/tupleKey";
 import { useMemo } from "react";
 import { activeLocale, localeToBcp47, type Translate, useT } from "@/lib/i18n/index";
 import { Icon, ProviderIcon, RankedCatalogPicker, type CatalogPickerGroup } from "@/ui/index";
-import { Button, FormActions, Alert } from "@flame/ui";
+import { Button, FormActions, Alert, Tooltip } from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
@@ -15,7 +15,7 @@ import { AgentComposerChip } from "@/ui/agent/index";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
 import { useComposer } from "@/features/composer/public/composer";
 import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
-import { modelInputSummary, ModelPickerDetails } from "@/features/composer/ui/ModelPickerDetails";
+import { modelInputSummary, modelPickerDetails } from "@/features/composer/ui/ModelPickerDetails";
 type Selection = NonNullable<ReturnType<typeof useSelectedModelSelection>>;
 
 function modelItemId(model: SelectableModel): string {
@@ -108,6 +108,20 @@ export function ModelPicker() {
   const switchLabel = t("composer.switchModel");
   const resolvingLabel = selection !== undefined && !selected && isPending;
   const label = selected?.label ?? (resolvingLabel ? undefined : selection?.modelId) ?? switchLabel;
+  const refreshLabel = t(readFailed ? "common.retry" : "composer.models.refresh");
+  const refreshButton = (
+    <Button
+      aria-label={refreshLabel}
+      onClick={() => void refetch()}
+      variant={readFailed ? "tertiary" : "ghost"}
+      isIconOnly={!readFailed}
+      size="sm"
+      isPending={isFetching}
+    >
+      <Icon name="loop" size="sm" />
+      {readFailed && refreshLabel}
+    </Button>
+  );
 
   return (
     <RankedCatalogPicker
@@ -115,10 +129,11 @@ export function ModelPicker() {
       onOpenChange={popup.onOpenChange}
       finalFocus={popup.finalFocus}
       groups={groups}
-      renderPreviewAction={(item) => {
+      renderDetails={(item) => {
         const model = modelsByItemId.get(item.id);
-        return model ? <ModelPickerDetails anchor={popup.popupRef} model={model} /> : null;
+        return model ? modelPickerDetails(model, t) : undefined;
       }}
+      backLabel={t("composer.model.details.back")}
       label={switchLabel}
       placeholder={t("composer.model.search.placeholder")}
       emptyLabel={
@@ -184,15 +199,14 @@ export function ModelPicker() {
             </Button>
           }
         >
-          <Button
-            onClick={() => void refetch()}
-            variant={readFailed ? "tertiary" : "ghost"}
-            size="sm"
-            isPending={isFetching}
-          >
-            <Icon name="loop" size="sm" />
-            {t(readFailed ? "common.retry" : "composer.models.refresh")}
-          </Button>
+          {readFailed ? (
+            refreshButton
+          ) : (
+            <Tooltip>
+              {refreshButton}
+              <Tooltip.Content>{refreshLabel}</Tooltip.Content>
+            </Tooltip>
+          )}
         </FormActions>
       }
       clearLabel={t("common.clearSearch")}

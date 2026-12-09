@@ -166,6 +166,7 @@
   "composer.model.search.placeholder": "Modelle suchen…",
   "composer.model.search.empty": "Keine Modelle gefunden",
   "composer.model.details": "Details zu {{model}}",
+  "composer.model.details.back": "Zurück zur Modellauswahl",
   "composer.model.contextWindow": "{{tokens}} Kontext",
   "composer.model.maxInput": "Maximale Eingabe: {{tokens}}",
   "composer.model.maxOutput": "Maximale Ausgabe: {{tokens}}",

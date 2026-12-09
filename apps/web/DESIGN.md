@@ -821,8 +821,9 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   The current model has a check and is identified to assistive technology.
   The summary below the results shows the context size and input types of the
   highlighted model, or the current model before navigation. It updates for
-  pointer and keyboard navigation. Its details button opens the model's limits
-  and capabilities beside the picker.
+  pointer and keyboard navigation. The details button shows limits and
+  capabilities in the same panel. Returning restores the query and search
+  focus. The search field stays in place as a query narrows the results.
   Provider settings and catalog refresh keep their places in the picker while
   filtering. Clearing a query is an action on the search field. The provider
   settings page uses the same names as the picker and shows credential
