@@ -576,6 +576,8 @@ beside it with an independent scroll position and a quiet show or hide control.
 Selecting a file from the adjacent tree updates the reader in place and keeps
 keyboard focus in the tree. With less room the reader uses the Files view as a
 separate step. Both layouts keep the same expanded folders and selected path.
+The reader keeps its scrollport when moving between the Dock and the main pane.
+The visible passage stays in view as the text wraps to fit the new width.
 Each Session has one reusable file preview. Pin file in its Dock tab menu keeps
 that file in the same tab and gives the next file a new preview. A plain open
 of a pinned path selects its original tab and resumes its range, reading mode

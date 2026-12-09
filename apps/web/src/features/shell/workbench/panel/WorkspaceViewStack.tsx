@@ -31,13 +31,18 @@ import { paneStyles } from "@/features/shell/workbench/panel/ConversationPane";
 // Reserve the reader's usable width after the tree and gutter are allocated.
 const FILE_SPLIT_MIN_WIDTH = 656;
 const styles = stylex.create({
-  split: {
+  stack: {
     display: "grid",
-    gridTemplateColumns: "clamp(11rem, 23%, 15rem) minmax(0, 1fr)",
+    gridTemplateColumns: "minmax(0, 1fr)",
     gridTemplateRows: "minmax(0, 1fr)",
-    gap: layout.compactGutter,
   },
-  column: { position: "relative", inset: "auto", minWidth: 0, minHeight: 0 },
+  split: {
+    gridTemplateColumns: "clamp(11rem, 23%, 15rem) minmax(0, 1fr)",
+    columnGap: layout.compactGutter,
+  },
+  // WebKit resets the reader's scroll offset if the overlay switches to in-flow layout.
+  treeColumn: { gridColumn: "1 / 2", gridRow: "1 / 2" },
+  readerColumn: { gridColumn: "2 / 3", gridRow: "1 / 2" },
   empty: { padding: layout.compactGutter },
 });
 
@@ -100,8 +105,10 @@ export function WorkspaceViewStack({
   const browser = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const browserRegion = useId();
-  const [fitsFileSplit, setFitsFileSplit] = useState(false);
+  const [splitFit, setSplitFit] = useState<{ presentation: typeof presentation; fits: boolean }>();
   const [browserCollapsed, setBrowserCollapsed] = useState(false);
+  // A full-pane measurement must not squeeze the reader into two columns during a Dock handoff.
+  const fitsFileSplit = splitFit?.presentation === presentation && splitFit.fits;
   const split = readingFile && fitsFileSplit && !browserCollapsed;
 
   useLayoutEffect(() => {
@@ -113,13 +120,17 @@ export function WorkspaceViewStack({
       if (!fits && (browser.current?.contains(focused) || focused === trigger.current)) {
         presentationRef.current?.focus({ preventScroll: true });
       }
-      setFitsFileSplit(fits);
+      setSplitFit((previous) =>
+        previous?.presentation === presentation && previous.fits === fits
+          ? previous
+          : { presentation, fits },
+      );
     };
-    measure();
+    // A layout effect can still see the outgoing pane's width during the handoff.
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [readingFile, presentationRef]);
+  }, [presentation, presentationRef, readingFile]);
 
   const fileBrowser: FileBrowserControls | null =
     readingFile && browserViewId
@@ -153,7 +164,10 @@ export function WorkspaceViewStack({
     <div
       ref={stack}
       data-file-split={split ? "" : undefined}
-      className={clsx("agent-workspace-surface", stylex.props(sh.anchor, split && styles.split).className)}
+      className={clsx(
+        "agent-workspace-surface",
+        stylex.props(sh.anchor, styles.stack, split && styles.split).className,
+      )}
     >
       <Activity mode={presentedViewId === WORKSPACE_DOCK_CATALOG ? "visible" : "hidden"}>
         <div
@@ -187,7 +201,11 @@ export function WorkspaceViewStack({
             aria-hidden={!visible || undefined}
             {...dockViewMarker(addressable ? viewId : undefined)}
             {...(companion ? { [fileBrowserCompanionAttribute]: "" } : {})}
-            {...stylex.props(sh.overlay, column && styles.column, !visible && paneStyles.inactiveView)}
+            {...stylex.props(
+              sh.overlay,
+              column && (companion ? styles.treeColumn : styles.readerColumn),
+              !visible && paneStyles.inactiveView,
+            )}
           >
             <ContentVisibility visible={visible} fallbackFocus={presentationRef}>
               <PanelHost density={main && !companion ? "page" : "compact"}>
