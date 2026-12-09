@@ -31,6 +31,9 @@ type connector struct {
 	client   *acp.Client
 	links    map[agentTarget]*agentLink
 	joined   sync.WaitGroup
+	// changed holds at most one pending announcement; one notice covers every
+	// change committed before the session view rereads.
+	changed chan struct{}
 }
 
 type agentTarget struct {
@@ -71,7 +74,10 @@ func openConnector(ctx context.Context, data string, profiles map[string]agentPr
 		return nil, err
 	}
 	life, stop := context.WithCancel(ctx)
-	c := &connector{ctx: life, stop: stop, db: db, machine: machine, profiles: profiles, links: make(map[agentTarget]*agentLink)}
+	c := &connector{
+		ctx: life, stop: stop, db: db, machine: machine, profiles: profiles,
+		links: make(map[agentTarget]*agentLink), changed: make(chan struct{}, 1),
+	}
 	c.client, err = acp.NewClient(&acp.ClientConfig{
 		Info:          &acp.Implementation{Name: "Flame", Version: "1"},
 		SessionUpdate: c.onUpdate, RequestPermission: c.onPermission,
@@ -151,11 +157,19 @@ func (c *connector) connect(ctx context.Context, target agentTarget, program age
 			slog.WarnContext(c.ctx, "ACP connection ended", "agent", program.ID, "error", err)
 		}
 		link.closed.Store(true)
+		c.announce()
 	})
 	return link, nil
 }
 
 func (c *connector) goLive(action func()) { c.joined.Go(action) }
+
+func (c *connector) announce() {
+	select {
+	case c.changed <- struct{}{}:
+	default:
+	}
+}
 
 func physicalWorkspace(path string) (string, error) {
 	if !filepath.IsAbs(path) || len(path) > 4096 {

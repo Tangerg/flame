@@ -40,7 +40,8 @@ workspace you supply. The view displays the native ID, machine, working
 directory and agent version. The connector negotiates ACP v1 over stdio
 on the first action. It uses `session/load` for replay when advertised and
 `session/resume` to reopen an agent that offers resume alone. It keeps prompt, permission and
-cancellation records in private plugin storage. Only a terminal stop reason
+cancellation records in private plugin storage and announces each committed
+change, so the view rereads the Session instead of polling. Only a terminal stop reason
 from the original prompt confirms cancellation. If the process is lost, the
 original permission and requested cancellation stay visible as unconfirmed.
 Reconnect selects the same stored native Session. The user may explicitly

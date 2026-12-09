@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   bindOperations,
   failureText,
+  watchRuntimeTopics,
   type PluginComponentProps,
 } from "@flame/component-sdk";
 import {
@@ -148,29 +149,43 @@ export function ACPSessions({ context, locale }: PluginComponentProps) {
   );
   useEffect(() => {
     if (!id) return;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    const read = async () => {
-      try {
-        const result = await context.track((signal) =>
-          ops.query(get, { id }, AbortSignal.any([signal, controller.signal])),
+    const subscription = new AbortController();
+    const watching = AbortSignal.any([context.signal, subscription.signal]);
+    let reader: AbortController | undefined;
+    const read = () => {
+      reader?.abort();
+      const current = (reader = new AbortController());
+      const reading = AbortSignal.any([watching, current.signal]);
+      void context
+        .track((signal) =>
+          ops.query(get, { id }, AbortSignal.any([signal, reading])),
+        )
+        .then(
+          (result) => {
+            if (reading.aborted) return;
+            setCurrent(result);
+            setReadError("");
+          },
+          (cause) => {
+            if (!reading.aborted) setReadError(failureText(cause) ?? t.error);
+          },
         );
-        if (!controller.signal.aborted) {
-          setCurrent(result);
-          setReadError("");
-        }
-      } catch (cause) {
-        if (!controller.signal.aborted)
-          setReadError(failureText(cause) ?? t.error);
-      } finally {
-        if (!controller.signal.aborted)
-          timer = setTimeout(() => void read(), 1000);
-      }
     };
-    void read();
+    void context
+      .track(() =>
+        watchRuntimeTopics(
+          context.runtime,
+          { topics: ["plugins.dataChanged"] },
+          watching,
+          read,
+        ),
+      )
+      .catch((cause) => {
+        if (!watching.aborted) setReadError(failureText(cause) ?? t.error);
+      });
     return () => {
-      controller.abort();
-      clearTimeout(timer);
+      subscription.abort();
+      reader?.abort();
     };
   }, [context, id, ops, t.error]);
 

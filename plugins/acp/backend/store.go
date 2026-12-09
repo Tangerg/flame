@@ -85,7 +85,7 @@ func (c *connector) saveHistory(ctx context.Context, value nativeSession) error 
 }
 
 func (c *connector) change(ctx context.Context, id string, apply func(*nativeSession)) error {
-	return c.db.RunInTx(ctx, func(tx context.Context) error {
+	err := c.db.RunInTx(ctx, func(tx context.Context) error {
 		value, err := c.stored(tx, id)
 		if err != nil {
 			return err
@@ -93,6 +93,10 @@ func (c *connector) change(ctx context.Context, id string, apply func(*nativeSes
 		apply(&value)
 		return c.saveHistory(tx, value)
 	})
+	if err == nil {
+		c.announce()
+	}
+	return err
 }
 
 type refusal struct{ text string }

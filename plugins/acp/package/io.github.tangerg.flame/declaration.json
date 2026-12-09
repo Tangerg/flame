@@ -23,6 +23,7 @@
       "id": "native-sessions",
       "server": "acp",
       "export": "native-sessions",
+      "background": true,
       "contract": "io.github.tangerg.flame/contracts/capability.generated.json"
     }
   ],

@@ -57,6 +57,7 @@ func newServer(c *connector) (*sdk.Server, error) {
 		registerLocal(backend, c, methods.Cancel, c.cancel),
 		registerLocal(backend, c, methods.Permission, c.answer),
 		backend.BindCapability(contract.Export, capability),
+		backend.OnSetup(c.setup),
 	)
 	if err != nil {
 		return nil, err
