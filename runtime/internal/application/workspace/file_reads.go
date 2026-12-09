@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"regexp"
@@ -81,8 +82,9 @@ type DirectoryListPlan struct {
 }
 
 type DirectoryPosition struct {
-	Offset   int
-	Revision string
+	Name      string
+	Directory bool
+	Revision  string
 }
 
 type DirectoryPage struct {
@@ -159,7 +161,7 @@ func (c GrepCoverage) Complete() bool { return c.SkippedFiles == 0 && c.Remainin
 
 const (
 	defaultFileListPageLimit = 1000
-	directoryPageNamespace   = "workspace.directory"
+	directoryPageNamespace   = "workspace.directory-by-name"
 )
 
 const (
@@ -191,22 +193,25 @@ func (f *Files) listDirectory(ctx context.Context, root, path string, input File
 	}
 	plan := DirectoryListPlan{Path: path, IncludeIgnored: input.IncludeIgnored, Limit: size}
 	if len(anchor) > 0 {
-		if len(anchor) != 2 || anchor[1] == "" {
+		if len(anchor) != 3 || anchor[2] == "" {
 			return FilePage{}, ErrPageCursor
 		}
-		offset, err := strconv.Atoi(anchor[0])
-		if err != nil || offset <= 0 {
+		directory, kindErr := strconv.ParseBool(anchor[0])
+		name, nameErr := base64.RawURLEncoding.DecodeString(anchor[1])
+		if kindErr != nil || nameErr != nil || len(name) == 0 {
 			return FilePage{}, ErrPageCursor
 		}
-		plan.After = &DirectoryPosition{Offset: offset, Revision: anchor[1]}
+		plan.After = &DirectoryPosition{Name: string(name), Directory: directory, Revision: anchor[2]}
 	}
 	page, err := f.files.ListDirectory(ctx, root, plan)
 	if err != nil {
 		return FilePage{}, err
 	}
 	next := ""
-	if page.Next != nil {
-		next, err = pagination.Encode(directoryPageNamespace, filters, []string{strconv.Itoa(page.Next.Offset), page.Next.Revision})
+	if position := page.Next; position != nil {
+		// A consumed name can contain filesystem bytes that JSON strings cannot represent.
+		name := base64.RawURLEncoding.EncodeToString([]byte(position.Name))
+		next, err = pagination.Encode(directoryPageNamespace, filters, []string{strconv.FormatBool(position.Directory), name, position.Revision})
 		if err != nil {
 			return FilePage{}, fmt.Errorf("%w: %w", ErrPageCursor, err)
 		}

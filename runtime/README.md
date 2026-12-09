@@ -66,6 +66,9 @@ and routing. Browser and Desktop share the [Web product](../apps/web/README.md).
 | Direct protocol caller | [Operation index](contract/API_REFERENCE.md), [OpenRPC](contract/openrpc.json), [wire schema](contract/schema.json) |
 | Plugin author | [Go plugin SDK](../sdk/go/plugin/README.md), [first-party and independent authoring](../plugins/README.md) |
 
+Directory pages put folders first and order each group by case-insensitive
+name, using the exact name to resolve ties. A continuation is bound to the
+opened directory and its revision and resumes after the last inspected entry.
 Workspace file catalog pages order recursive and glob matches by relative path.
 Name queries rank matching regular files and support an empty query for file
 suggestions. A page's coverage counts the entries inspected for that page. The

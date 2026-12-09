@@ -1,12 +1,15 @@
 package workspace
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path"
+	"slices"
+	"strings"
 
 	workspaceapp "github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/infra/git"
@@ -42,20 +45,12 @@ func (b FileBrowser) ListDirectory(ctx context.Context, root string, plan worksp
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, fmt.Errorf("identify directory page: %w", err)
 	}
-	position := workspaceapp.DirectoryPosition{
-		Revision: fmt.Sprintf("%s:%d:%d:%d", id, info.ModTime().UnixNano(), info.Size(), info.Mode()),
-	}
-	if plan.After != nil {
-		if plan.After.Revision != position.Revision {
-			return workspaceapp.DirectoryPage{}, workspaceapp.ErrPageCursor
-		}
-		position.Offset = plan.After.Offset
+	revision := fmt.Sprintf("%s:%d:%d:%d", id, info.ModTime().UnixNano(), info.Size(), info.Mode())
+	if plan.After != nil && plan.After.Revision != revision {
+		return workspaceapp.DirectoryPage{}, workspaceapp.ErrPageCursor
 	}
 	scope.handle = handle
-	if err := seekDirectory(ctx, directory, position.Offset); err != nil {
-		return workspaceapp.DirectoryPage{}, err
-	}
-	result, err := scope.readPage(ctx, b.Git, directory, plan, position)
+	result, err := scope.readPage(ctx, b.Git, directory, plan, revision)
 	if err != nil {
 		return workspaceapp.DirectoryPage{}, err
 	}
@@ -69,81 +64,107 @@ func (b FileBrowser) ListDirectory(ctx context.Context, root string, plan worksp
 }
 
 const (
-	minimumDirectoryRead = 64
+	directoryReadBatch   = 64
 	minimumDirectoryScan = 256
 	directoryScanPerItem = 4
 )
 
-func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, directory *os.File, plan workspaceapp.DirectoryListPlan, position workspaceapp.DirectoryPosition) (workspaceapp.DirectoryPage, error) {
-	var result workspaceapp.DirectoryPage
+func (scope fileSelection) readPage(ctx context.Context, backend git.Workspace, directory *os.File, plan workspaceapp.DirectoryListPlan, revision string) (workspaceapp.DirectoryPage, error) {
 	budget := max(minimumDirectoryScan, plan.Limit*directoryScanPerItem)
-	var unread bool
-	for result.ScannedEntries < budget && len(result.Entries) < plan.Limit {
+	children, err := orderedDirectoryWindow(ctx, directory, plan.After, budget+1)
+	if err != nil {
+		return workspaceapp.DirectoryPage{}, err
+	}
+	var result workspaceapp.DirectoryPage
+	limit := min(budget, len(children))
+	for result.ScannedEntries < limit && len(result.Entries) < plan.Limit {
 		if err := context.Cause(ctx); err != nil {
 			return workspaceapp.DirectoryPage{}, err
 		}
-		readSize := max(minimumDirectoryRead, plan.Limit-len(result.Entries))
-		children, readErr := directory.ReadDir(min(readSize, budget-result.ScannedEntries))
-		if readErr != nil && !errors.Is(readErr, io.EOF) {
-			return workspaceapp.DirectoryPage{}, fmt.Errorf("read directory page: %w", readErr)
-		}
-		before := result.ScannedEntries
-		if err := scope.appendDirectoryEntries(ctx, backend, children, plan, &result); err != nil {
+		start := result.ScannedEntries
+		batch := max(directoryReadBatch, plan.Limit-len(result.Entries))
+		if err := scope.appendDirectoryEntries(ctx, backend, children[start:min(start+batch, limit)], plan, &result); err != nil {
 			return workspaceapp.DirectoryPage{}, err
-		}
-		if result.ScannedEntries-before < len(children) {
-			unread = true
-			break
-		}
-		if errors.Is(readErr, io.EOF) {
-			return result, nil
 		}
 	}
 	if err := context.Cause(ctx); err != nil {
 		return workspaceapp.DirectoryPage{}, err
 	}
-	if !unread {
-		_, err := directory.ReadDir(1)
-		switch {
-		case err == nil:
-		case errors.Is(err, io.EOF):
-			return result, nil
-		default:
-			return workspaceapp.DirectoryPage{}, fmt.Errorf("check directory continuation: %w", err)
+	if result.ScannedEntries < len(children) {
+		last := children[result.ScannedEntries-1]
+		result.Next = &workspaceapp.DirectoryPosition{
+			Name: last.name, Directory: last.directory, Revision: revision,
 		}
+		result.BudgetExhausted = result.ScannedEntries == budget
 	}
-	// The next page reopens at the first unprocessed directory entry.
-	position.Offset += result.ScannedEntries
-	result.Next = &position
-	result.BudgetExhausted = result.ScannedEntries >= budget
 	return result, nil
 }
 
-func seekDirectory(ctx context.Context, directory *os.File, offset int) error {
-	for remaining := offset; remaining > 0; {
-		if err := context.Cause(ctx); err != nil {
-			return err
-		}
-		entries, err := directory.ReadDir(min(remaining, minimumDirectoryScan))
-		remaining -= len(entries)
-		if errors.Is(err, io.EOF) {
-			return workspaceapp.ErrPageCursor
-		}
-		if err != nil {
-			return fmt.Errorf("seek directory page: %w", err)
-		}
-	}
-	return nil
+type directoryChild struct {
+	name       string
+	foldedName string
+	directory  bool
 }
 
-func (s fileSelection) appendDirectoryEntries(ctx context.Context, backend git.Workspace, children []os.DirEntry, plan workspaceapp.DirectoryListPlan, result *workspaceapp.DirectoryPage) error {
+func newDirectoryChild(name string, directory bool) directoryChild {
+	return directoryChild{name: name, foldedName: strings.ToLower(name), directory: directory}
+}
+
+func compareDirectoryChildren(left, right directoryChild) int {
+	if left.directory != right.directory {
+		if left.directory {
+			return -1
+		}
+		return 1
+	}
+	if order := cmp.Compare(left.foldedName, right.foldedName); order != 0 {
+		return order
+	}
+	return cmp.Compare(left.name, right.name)
+}
+
+func orderedDirectoryWindow(ctx context.Context, directory *os.File, position *workspaceapp.DirectoryPosition, size int) ([]directoryChild, error) {
+	var after directoryChild
+	if position != nil {
+		after = newDirectoryChild(position.Name, position.Directory)
+	}
+	// The filesystem has its own iteration order. Keep only the next ordered
+	// window and a continuation sentinel, even in very large directories.
+	var window []directoryChild
+	for {
+		if err := context.Cause(ctx); err != nil {
+			return nil, err
+		}
+		entries, err := directory.ReadDir(directoryReadBatch)
+		if err != nil && !errors.Is(err, io.EOF) {
+			return nil, fmt.Errorf("read directory page: %w", err)
+		}
+		for _, entry := range entries {
+			child := newDirectoryChild(entry.Name(), entry.IsDir())
+			if position == nil || compareDirectoryChildren(child, after) > 0 {
+				window = append(window, child)
+			}
+		}
+		if len(window) >= size*2 {
+			slices.SortFunc(window, compareDirectoryChildren)
+			clear(window[size:])
+			window = window[:size]
+		}
+		if errors.Is(err, io.EOF) {
+			slices.SortFunc(window, compareDirectoryChildren)
+			return window[:min(size, len(window))], nil
+		}
+	}
+}
+
+func (s fileSelection) appendDirectoryEntries(ctx context.Context, backend git.Workspace, children []directoryChild, plan workspaceapp.DirectoryListPlan, result *workspaceapp.DirectoryPage) error {
 	directory := s.selectedPath()
 	var ignored map[string]bool
 	repository := false
 	if !plan.IncludeIgnored && len(children) > 0 {
 		names := make([]string, len(children))
 		for index, child := range children {
-			names[index] = child.Name()
+			names[index] = child.name
 		}
 		var err error
 		ignored, err = backend.IgnoredChildren(ctx, directory, names)
@@ -159,20 +180,20 @@ func (s fileSelection) appendDirectoryEntries(ctx context.Context, backend git.W
 		if len(result.Entries) == plan.Limit {
 			break
 		}
-		name := child.Name()
+		name := child.name
 		result.ScannedEntries++
 		var excluded bool
 		switch {
 		case name == git.MetadataDirectory:
 			excluded = true
-		case ignored[name] && child.IsDir():
+		case ignored[name] && child.directory:
 			tracked, err := backend.HasTrackedFiles(ctx, directory, name)
 			if err != nil {
 				return err
 			}
 			excluded = !tracked
 		default:
-			excluded = ignored[name] || (!repository && !plan.IncludeIgnored && child.IsDir() && backstopExclude[name])
+			excluded = ignored[name] || (!repository && !plan.IncludeIgnored && child.directory && backstopExclude[name])
 		}
 		if excluded {
 			result.ExcludedEntries++

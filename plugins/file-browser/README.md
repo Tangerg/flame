@@ -5,6 +5,8 @@ captured workspace directory, pagination, working-tree changes and file actions.
 Runtime authorizes the files it lists. The workbench opens the raw preview and
 owns native reveal, navigation and focus.
 
+The tree follows Runtime directory order. Later pages extend the visible list
+without inserting earlier names above it.
 Right opens a focused folder on its first visit. Down moves to its first
 available child, and Left folds the folder again. A branch shows its loading
 or empty result, read error or manual continuation beneath the folder.

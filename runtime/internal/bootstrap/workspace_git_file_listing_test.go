@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -12,6 +13,58 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
+
+func TestWorkspaceDirectoryPagesKeepNameOrder(t *testing.T) {
+	workspace := t.TempDir()
+	const count, limit = 850, 100
+	wanted := []string{"guide", "spec"}
+	for _, folder := range wanted {
+		if err := os.Mkdir(filepath.Join(workspace, folder), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 1; i <= count; i++ {
+		prefix := "report"
+		if i == 2 {
+			prefix = "REPORT"
+		}
+		wanted = append(wanted, fmt.Sprintf("%s-%03d.md", prefix, i))
+	}
+	for _, name := range slices.Backward(wanted[2:]) {
+		if err := os.WriteFile(filepath.Join(workspace, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := testRuntimeConfig(t)
+	cfg.defaultWorkspacePath = workspace
+	r := poMCPOpen(t, cfg)
+	ctx := protocolLifecycleContext(t.Context())
+	request := protocol.ListFilesRequest{
+		Workspace:      protocol.WorkspaceRef{Path: workspace},
+		IncludeIgnored: true,
+		PageQuery:      protocol.PageQuery{Limit: new(limit)},
+	}
+	pageIndex := 0
+	for expected := range slices.Chunk(wanted, limit) {
+		pageIndex++
+		page, err := r.api.ListWorkspaceFiles(ctx, request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Data) != len(expected) {
+			t.Fatalf("page %d has %d entries, want %d", pageIndex, len(page.Data), len(expected))
+		}
+		for index, entry := range page.Data {
+			if entry.Name != expected[index] {
+				t.Fatalf("page %d entry %d is %q, want %q", pageIndex, index, entry.Name, expected[index])
+			}
+		}
+		request.Cursor = page.NextCursor
+	}
+	if request.Cursor != "" {
+		t.Fatal("a continuation followed the final directory entry")
+	}
+}
 
 func TestWorkspaceDirectoryCursorRejectsReplacedDirectory(t *testing.T) {
 	workspace := t.TempDir()

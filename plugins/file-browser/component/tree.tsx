@@ -151,16 +151,9 @@ function useDirectory(path: string, enabled: boolean) {
   const { files } = useTree();
   const visible = useContentVisible();
   const directory = files.useDirectory(path, enabled && visible);
-  const entries = new Map<string, DirectoryEntry>();
-  for (const page of directory.pages ?? [])
-    for (const entry of page.data) entries.set(entry.path, entry);
   return {
     ...directory,
-    entries: [...entries.values()].sort(
-      (left, right) =>
-        Number(right.type === "dir") - Number(left.type === "dir") ||
-        left.name.localeCompare(right.name),
-    ),
+    entries: directory.pages?.flatMap((page) => page.data) ?? [],
     last: directory.pages?.at(-1),
   };
 }
