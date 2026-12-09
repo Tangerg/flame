@@ -130,9 +130,8 @@ export function createDataQuery<T>(key: string): () => UseQueryResult<T> {
     });
 }
 
-interface ParameterizedQueryOptions<P, T> {
+interface ParameterizedQueryOptions<P> {
   staleTime?: number;
-  refetchInterval?: (data: T | undefined) => number | false;
   // Keep the prior value across a key change the predicate deems continuous (a
   // widened window of the same file), so the view holds its content and scroll
   // instead of flashing a loading state.
@@ -188,16 +187,14 @@ export function useCachedParameterizedData<P, T>(
 
 export function createParameterizedDataQuery<P, T>(
   key: string,
-  options?: ParameterizedQueryOptions<P, T>,
+  options?: ParameterizedQueryOptions<P>,
 ): (params: P | undefined, subscribed?: boolean) => UseQueryResult<T> {
-  const interval = options?.refetchInterval;
   const keep = options?.keepWhenContinuous;
   const useData = (query: ReturnType<typeof parameterizedQuery<P, T>>, subscribed: boolean) =>
     useQuery({
       ...query,
       subscribed,
       staleTime: options?.staleTime ?? query.staleTime,
-      refetchInterval: interval ? (query) => interval(query.state.data) : undefined,
     });
   if (!keep)
     return (params, subscribed = true) =>
