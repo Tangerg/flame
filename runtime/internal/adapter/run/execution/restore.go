@@ -88,8 +88,7 @@ func (i *interactionSession) restoreContinuationProjection(
 	i.state.waitingCheckpoint = continuation.Checkpoint.Clone()
 	i.state.delegateCalls = delegateCalls
 	i.state.delegateChildren = delegateChildren
-	i.state.pendingSteers = checkpoint.pendingSteers
-	i.state.pendingResumeInputs = checkpoint.pendingResumeInputs
+	i.state.pendingInputs = checkpoint.pendingInputs
 	i.state.toolMetadata = checkpoint.toolMetadata
 	return nil
 }

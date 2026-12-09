@@ -144,8 +144,8 @@ Workspace paths name locations on the serving Runtime's filesystem.
 - Steer reserves a user Item in the addressed active Segment. The matching
   committed Item proves that a model boundary applied the input. The Session
   snapshot exposes pending inputs through `unappliedSteerInputs`.
-  Resume creates its Item at acceptance. The root model request determines the
-  order in which Steer and Resume inputs enter the durable model conversation.
+  Resume creates its Item at acceptance. Steer and Resume inputs share the root
+  model mailbox and enter the durable model conversation in acceptance order.
 - `runs.getAcceptance` reads the original receipt and its disposition. A missing
   receipt leaves the outcome unknown. Retired material retains its original
   identifiers without admitting new execution.

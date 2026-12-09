@@ -36,8 +36,7 @@ func (i *interactionSession) captureCheckpointPayload(
 	tree scoperun.Log,
 ) ([]byte, error) {
 	i.state.mu.Lock()
-	pendingSteers := maps.Clone(i.state.pendingSteers)
-	pendingResumeInputs := slices.Clone(i.state.pendingResumeInputs)
+	pendingInputs := maps.Clone(i.state.pendingInputs)
 	metadata := make([]toolCallCaptureWire, 0, len(i.state.toolMetadata))
 	for _, value := range i.state.toolMetadata {
 		if value.Receipt != nil || value.presentation == nil {
@@ -90,13 +89,9 @@ func (i *interactionSession) captureCheckpointPayload(
 	if err != nil {
 		return nil, fmt.Errorf("execution: encode Interaction model contexts: %w", err)
 	}
-	wire.PendingSteers, err = encodeInteractionPendingSteers(pendingSteers)
+	wire.PendingInputs, err = encodeInteractionPendingInputs(pendingInputs)
 	if err != nil {
-		return nil, fmt.Errorf("execution: encode pending Interaction steers: %w", err)
-	}
-	wire.PendingResumeInputs, err = encodeInteractionResumeInputs(pendingResumeInputs)
-	if err != nil {
-		return nil, fmt.Errorf("execution: encode pending Resume inputs: %w", err)
+		return nil, fmt.Errorf("execution: encode pending Interaction inputs: %w", err)
 	}
 	return wire.encode()
 }

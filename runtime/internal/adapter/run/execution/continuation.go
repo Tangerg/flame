@@ -39,6 +39,11 @@ func (i *InteractionExecutor) BeginContinuation(
 			return err
 		}
 	}
+	if input != nil {
+		if err := session.queueResumeInput(ctx, *input); err != nil {
+			return err
+		}
+	}
 	if err := session.deliverContinuationAnswers(ctx, release.answers); err != nil {
 		return err
 	}
@@ -47,7 +52,7 @@ func (i *InteractionExecutor) BeginContinuation(
 			return err
 		}
 	}
-	session.releaseContinuation(input)
+	session.releaseContinuation()
 	if restore {
 		session.startWorkers()
 	}

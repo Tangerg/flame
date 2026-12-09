@@ -290,7 +290,11 @@ type PlanUpdated struct {
 	State plan.State
 }
 
+// AppliedUserInput is root user input queued in the root model mailbox. The
+// mailbox order is the order in which inputs enter the model conversation.
 type AppliedUserInput interface {
+	ItemID() identity.ItemID
+	Input() []transcript.ContentBlock
 	appliedUserInput()
 }
 

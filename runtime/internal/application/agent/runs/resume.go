@@ -170,7 +170,7 @@ func (c *Coordinator) openResumedSegment(
 	}
 	var input []transcript.ContentBlock
 	if prepared.input != nil {
-		input = prepared.input.Content()
+		input = prepared.input.Input()
 	}
 	events, err := c.segments.openSegment(ctx, segmentSpec{
 		RunID:        cmd.RunID,

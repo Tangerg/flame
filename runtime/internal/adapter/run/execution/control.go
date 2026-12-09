@@ -109,12 +109,12 @@ func (i *interactionSession) submitSteer(
 	return prepared.ItemID(), nil
 }
 
-func steerSignal(prepared runs.PreparedSteer) (scoperun.SignalID, scoperun.Signal, error) {
-	signalID, err := steerSignalID(prepared.ItemID())
+func steerSignal(input runs.AppliedUserInput) (scoperun.SignalID, scoperun.Signal, error) {
+	signalID, err := steerSignalID(input.ItemID())
 	if err != nil {
 		return scoperun.SignalID{}, scoperun.Signal{}, fmt.Errorf("execution: construct Interaction steer identity: %w", err)
 	}
-	message, err := runs.MaterializeUserMessage(prepared.Input())
+	message, err := runs.MaterializeUserMessage(input.Input())
 	if err != nil {
 		return scoperun.SignalID{}, scoperun.Signal{}, err
 	}
@@ -127,10 +127,12 @@ func steerSignal(prepared runs.PreparedSteer) (scoperun.SignalID, scoperun.Signa
 
 func (i *interactionSession) deliverSteer(ctx context.Context, process *scoperun.Handle[scoperun.Payload], signalID scoperun.SignalID, signal scoperun.Signal, prepared runs.PreparedSteer) error {
 	i.state.mu.Lock()
-	prior, present := i.state.pendingSteers[signalID]
+	prior, present := i.state.pendingInputs[signalID]
 	i.state.mu.Unlock()
-	if present && !prior.Equal(prepared) {
-		return runs.ErrCommandKeyConflict
+	if present {
+		if steer, ok := prior.(runs.PreparedSteer); !ok || !steer.Equal(prepared) {
+			return runs.ErrCommandKeyConflict
+		}
 	}
 	committed, err := i.committedTree(ctx, process.ID().Root())
 	if err != nil {
@@ -145,7 +147,7 @@ func (i *interactionSession) deliverSteer(ctx context.Context, process *scoperun
 	}
 	if !present {
 		i.state.mu.Lock()
-		i.state.pendingSteers[signalID] = prepared
+		i.state.pendingInputs[signalID] = prepared
 		i.state.mu.Unlock()
 	}
 	accepted, deliverErr := process.DeliverSignals(
@@ -157,7 +159,7 @@ func (i *interactionSession) deliverSteer(ctx context.Context, process *scoperun
 		// until a committed model request attributes it or the session is released.
 		if !present && !errors.Is(deliverErr, context.Canceled) &&
 			!errors.Is(deliverErr, context.DeadlineExceeded) {
-			i.removePendingSteer(signalID)
+			i.removePendingInput(signalID)
 		}
 		return fmt.Errorf("execution: deliver Interaction steer Signal: %w", deliverErr)
 	}
@@ -177,10 +179,37 @@ func (i *interactionSession) deliverSteer(ctx context.Context, process *scoperun
 	return nil
 }
 
-func (i *interactionSession) removePendingSteer(signalID scoperun.SignalID) {
+func (i *interactionSession) removePendingInput(signalID scoperun.SignalID) {
 	i.state.mu.Lock()
-	delete(i.state.pendingSteers, signalID)
+	delete(i.state.pendingInputs, signalID)
 	i.state.mu.Unlock()
+}
+
+func (i *interactionSession) hasPendingInputs() bool {
+	i.state.mu.Lock()
+	defer i.state.mu.Unlock()
+	return len(i.state.pendingInputs) != 0
+}
+
+// Resume input joins the root mailbox before any answer settles a wait, so
+// Scope orders it with Steer inputs by admission and applies it after the
+// settled Tool results.
+func (i *interactionSession) queueResumeInput(ctx context.Context, input runs.ResumeInput) error {
+	signalID, signal, err := steerSignal(input)
+	if err != nil {
+		return err
+	}
+	process, found := i.engine.Process(i.rootID)
+	if !found {
+		return fmt.Errorf("%w: root Interaction Process is unavailable", runs.ErrExecutorStateLost)
+	}
+	i.state.mu.Lock()
+	i.state.pendingInputs[signalID] = input
+	i.state.mu.Unlock()
+	if _, err := process.DeliverSignals(runExecutionContext(ctx, i.scope, i.start), signal); err != nil {
+		return fmt.Errorf("execution: deliver Resume input Signal: %w", err)
+	}
+	return nil
 }
 
 func (i *interactionSession) commitAppliedInputs(
@@ -188,88 +217,53 @@ func (i *interactionSession) commitAppliedInputs(
 	member runs.ExecutorMember,
 	messages []corechat.Message,
 ) error {
-	applied, err := i.captureAppliedInputs(messages)
-	if err != nil || len(applied.fact.Inputs) == 0 {
+	applied, signals, err := i.captureAppliedInputs(messages)
+	if err != nil || len(applied.Inputs) == 0 {
 		return err
 	}
-	if err := i.commitFact(ctx, member, applied.fact); err != nil {
+	if err := i.commitFact(ctx, member, applied); err != nil {
 		return fmt.Errorf("execution: commit applied Interaction inputs: %w", err)
 	}
 	i.state.mu.Lock()
-	for signal := range applied.steers {
-		delete(i.state.pendingSteers, signal)
+	for _, signal := range signals {
+		delete(i.state.pendingInputs, signal)
 	}
-	i.state.pendingResumeInputs = slices.Delete(i.state.pendingResumeInputs, 0, applied.resumeCount)
 	i.state.mu.Unlock()
 	return nil
 }
 
-type appliedInputs struct {
-	fact        runs.UserInputsApplied
-	steers      map[scoperun.SignalID]struct{}
-	resumeCount int
-}
-
-func (i *interactionSession) captureAppliedInputs(messages []corechat.Message) (appliedInputs, error) {
+// The model request carries Scope's mailbox order, so applied inputs follow
+// the request rather than any order of their own.
+func (i *interactionSession) captureAppliedInputs(messages []corechat.Message) (runs.UserInputsApplied, []scoperun.SignalID, error) {
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
-	if len(i.state.pendingSteers) == 0 && len(i.state.pendingResumeInputs) == 0 {
-		return appliedInputs{}, nil
+	var applied runs.UserInputsApplied
+	var signals []scoperun.SignalID
+	if len(i.state.pendingInputs) == 0 {
+		return applied, nil, nil
 	}
-	applied := appliedInputs{
-		steers:      make(map[scoperun.SignalID]struct{}),
-		resumeCount: len(i.state.pendingResumeInputs),
-	}
-	if err := applied.appendSteers(messages, i.state.pendingSteers); err != nil {
-		return appliedInputs{}, err
-	}
-	for _, input := range i.state.pendingResumeInputs {
-		applied.fact.Inputs = append(applied.fact.Inputs, input)
-	}
-	return applied, nil
-}
-
-func (a *appliedInputs) appendSteers(messages []corechat.Message, pending map[scoperun.SignalID]runs.PreparedSteer) error {
 	for _, message := range messages {
 		signal, found, err := message.Metadata.Decode[scoperun.SignalID](steerMetadataKey)
 		if err != nil {
-			return err
+			return runs.UserInputsApplied{}, nil, err
 		}
 		if !found {
 			continue
 		}
 		if !signal.Valid() {
-			return errors.New("execution: context contains an invalid steer identity")
+			return runs.UserInputsApplied{}, nil, errors.New("execution: context contains an invalid steer identity")
 		}
-		steer, queued := pending[signal]
+		input, queued := i.state.pendingInputs[signal]
 		if !queued {
 			continue
 		}
-		if _, duplicate := a.steers[signal]; duplicate {
-			return fmt.Errorf("execution: model request repeats pending steer Signal %s", signal)
+		if slices.Contains(signals, signal) {
+			return runs.UserInputsApplied{}, nil, fmt.Errorf("execution: model request repeats pending input Signal %s", signal)
 		}
-		a.steers[signal] = struct{}{}
-		a.fact.Inputs = append(a.fact.Inputs, steer)
+		signals = append(signals, signal)
+		applied.Inputs = append(applied.Inputs, input)
 	}
-	return nil
-}
-
-func (i *interactionSession) pendingResumeMessages(processID scoperun.ProcessID) ([]corechat.Message, error) {
-	if processID != i.rootID {
-		return nil, nil
-	}
-	i.state.mu.Lock()
-	inputs := slices.Clone(i.state.pendingResumeInputs)
-	i.state.mu.Unlock()
-	messages := make([]corechat.Message, 0, len(inputs))
-	for _, input := range inputs {
-		message, err := input.ModelMessage()
-		if err != nil {
-			return nil, fmt.Errorf("execution: materialize accepted Resume input %q: %w", input.ItemID(), err)
-		}
-		messages = append(messages, message)
-	}
-	return messages, nil
+	return applied, signals, nil
 }
 
 func materializeSteerSignal(id scoperun.SignalID, message corechat.Message) (scoperun.Signal, error) {

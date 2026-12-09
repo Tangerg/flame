@@ -114,11 +114,8 @@ func isInteractionWaitingBoundary(status scoperun.Status) bool {
 	return status == scoperun.StatusWaiting || status == scoperun.StatusPaused
 }
 
-func (i *interactionSession) releaseContinuation(input *runs.ResumeInput) {
+func (i *interactionSession) releaseContinuation() {
 	i.state.mu.Lock()
-	if input != nil {
-		i.state.pendingResumeInputs = append(i.state.pendingResumeInputs, *input)
-	}
 	i.state.continueExecution()
 	i.state.mu.Unlock()
 	i.lifetime.wakeState()

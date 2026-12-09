@@ -133,7 +133,7 @@ func (s stagedSubtreeCancellation) Settle(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	s.session.releaseContinuation(nil)
+	s.session.releaseContinuation()
 	s.session.startWorkers()
 	return s.session.resumePausedProcesses(ctx, paused)
 }

@@ -32,7 +32,7 @@ func sameSignal(left, right scoperun.Signal) bool {
 
 func (i *interactionSession) admittedSteers(root scoperun.ProcessID, records []scoperun.Record) ([]runs.CommandAcceptance, error) {
 	i.state.mu.Lock()
-	pending := maps.Clone(i.state.pendingSteers)
+	pending := maps.Clone(i.state.pendingInputs)
 	i.state.mu.Unlock()
 	var accepted []runs.CommandAcceptance
 	for _, record := range records {
@@ -40,7 +40,7 @@ func (i *interactionSession) admittedSteers(root scoperun.ProcessID, records []s
 		if !ok || admission.Process != root {
 			continue
 		}
-		steer, found := pending[admission.Signal.ID]
+		steer, found := pending[admission.Signal.ID].(runs.PreparedSteer)
 		if !found {
 			continue
 		}

@@ -151,8 +151,7 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 	}
 	session.material.restoreCalibrations(checkpoint.contextByProcess)
 	session.state.toolMetadata = checkpoint.toolMetadata
-	session.state.pendingSteers = checkpoint.pendingSteers
-	session.state.pendingResumeInputs = checkpoint.pendingResumeInputs
+	session.state.pendingInputs = checkpoint.pendingInputs
 	session.state.restoreTree = checkpoint.tree
 	session.state.holdBoundary(interactionBoundaryRecovery)
 	if err := i.publishInteraction(ctx, session); err != nil {

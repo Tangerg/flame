@@ -60,16 +60,15 @@ type interactionSession struct {
 }
 
 type interactionState struct {
-	restoreTree         scoperun.Log
-	toolMetadata        map[string]toolCallMetadata
-	mu                  sync.Mutex
-	pendingSteers       map[scoperun.SignalID]runs.PreparedSteer
-	pendingResumeInputs []runs.ResumeInput
-	process             *scoperun.Handle[scoperun.Payload]
-	observer            context.Context
-	phase               interactionPhase
-	workersStarted      bool
-	boundary            interactionBoundary
+	restoreTree    scoperun.Log
+	toolMetadata   map[string]toolCallMetadata
+	mu             sync.Mutex
+	pendingInputs  map[scoperun.SignalID]runs.AppliedUserInput
+	process        *scoperun.Handle[scoperun.Payload]
+	observer       context.Context
+	phase          interactionPhase
+	workersStarted bool
+	boundary       interactionBoundary
 	// The two gates are released on different goroutines, so one cannot stand in for
 	// the other.
 	boundaryGate      chan struct{}
@@ -137,7 +136,7 @@ func (i *InteractionExecutor) newSession(
 		ref:             ref, scope: rootExecutionScope(start), lifetime: newInteractionLifetime(i.lifetime),
 		rootID: interactionStartID(start.SessionID, start.RunID).Root(),
 		state: interactionState{
-			pendingSteers:    make(map[scoperun.SignalID]runs.PreparedSteer),
+			pendingInputs:    make(map[scoperun.SignalID]runs.AppliedUserInput),
 			delegateCalls:    make(map[delegateCallIdentity]*managedDelegateCall),
 			delegateChildren: make(map[scoperun.ProcessID]*managedDelegateCall),
 		},

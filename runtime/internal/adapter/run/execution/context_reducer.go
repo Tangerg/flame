@@ -93,11 +93,11 @@ func (i *interactionModelContextReducer) PrepareContext(
 	if err := i.validateContextSources(ctx, request); err != nil {
 		return nil, err
 	}
-	calling, contextView, candidate, hasResumeInputs, err := i.prepareContextView(ctx, invocation, request)
+	calling, contextView, candidate, err := i.prepareContextView(ctx, invocation, request)
 	if err != nil {
 		return nil, err
 	}
-	return i.compactContext(calling, preparation, invocation, contextView, candidate, hasResumeInputs)
+	return i.compactContext(calling, preparation, invocation, contextView, candidate)
 }
 
 func (i *interactionModelContextReducer) validateContextSources(ctx context.Context, request *corechat.Request) error {
@@ -126,44 +126,38 @@ func (i *interactionModelContextReducer) validateContextSources(ctx context.Cont
 	return nil
 }
 
-func (i *interactionModelContextReducer) prepareContextView(ctx context.Context, invocation modelCallSource, request *corechat.Request) (context.Context, modelRequestContext, []corechat.Message, bool, error) {
-	resumeMessages, err := i.session.pendingResumeMessages(invocation.process)
-	if err != nil {
-		return nil, modelRequestContext{}, nil, false, err
-	}
+func (i *interactionModelContextReducer) prepareContextView(ctx context.Context, invocation modelCallSource, request *corechat.Request) (context.Context, modelRequestContext, []corechat.Message, error) {
 	tail, err := i.tail(ctx)
 	if err != nil {
-		return nil, modelRequestContext{}, nil, false, err
+		return nil, modelRequestContext{}, nil, err
 	}
 	identity, err := modelInvocationID(invocation)
 	if err != nil {
-		return nil, modelRequestContext{}, nil, false, err
+		return nil, modelRequestContext{}, nil, err
 	}
 	calling := i.session.modelCallContext(ctx, i.session.executorMember(invocation.process), "")
 	calling, err = pluginmcp.WithInvocation(calling, framecall.Invocation{ID: identity.String(), Origin: extension.Automatic, Parent: effectInvocationParent(invocation.effect), Target: framecall.Target{Scope: extension.ScopeCall, Reference: identity.String()}})
 	if err != nil {
-		return nil, modelRequestContext{}, nil, false, err
+		return nil, modelRequestContext{}, nil, err
 	}
 	var material []corechat.Message
 	if len(i.session.modelContexts) > 0 {
-		candidate := request.Clone()
-		candidate.Messages = append(candidate.Messages, cloneChatMessages(resumeMessages)...)
-		userMessage, err := originalUserMessage(candidate.Messages)
+		userMessage, err := originalUserMessage(request.Messages)
 		if err != nil {
-			return nil, modelRequestContext{}, nil, false, err
+			return nil, modelRequestContext{}, nil, err
 		}
-		material, err = i.session.callComposition.PrepareContext(calling, i.session.modelContexts, i.start.ModelSelection, model.Interaction, candidate, userMessage, tail)
+		material, err = i.session.callComposition.PrepareContext(calling, i.session.modelContexts, i.start.ModelSelection, model.Interaction, request.Clone(), userMessage, tail)
 		if err != nil {
-			return nil, modelRequestContext{}, nil, false, err
+			return nil, modelRequestContext{}, nil, err
 		}
 	}
 	instructions := request.Messages[:len(i.instructions)]
-	candidate := append(slices.Clip(request.Messages[len(instructions):]), resumeMessages...)
+	candidate := slices.Clip(request.Messages[len(instructions):])
 	contextView := modelRequestContext{request: request, instructions: instructions, tail: append(cloneChatMessages(tail), cloneChatMessages(material)...)}
-	return calling, contextView, candidate, len(resumeMessages) != 0, nil
+	return calling, contextView, candidate, nil
 }
 
-func (i *interactionModelContextReducer) compactContext(calling context.Context, preparation interaction.ContextInvocation, invocation modelCallSource, contextView modelRequestContext, candidate []corechat.Message, hasResumeInputs bool) ([]corechat.Message, error) {
+func (i *interactionModelContextReducer) compactContext(calling context.Context, preparation interaction.ContextInvocation, invocation modelCallSource, contextView modelRequestContext, candidate []corechat.Message) ([]corechat.Message, error) {
 	preCompact := func(ctx context.Context) (bool, error) {
 		return i.session.compactionHook.BeforeCompaction(ctx, i.start.SessionID, i.start.WorkspaceCWD)
 	}
@@ -194,7 +188,7 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 			input.Counter = nil
 		}
 	}
-	compaction, err := invocationCompaction(invocation, input, hasResumeInputs)
+	compaction, err := invocationCompaction(invocation, input, i.session.hasPendingInputs())
 	if err != nil {
 		return nil, err
 	}

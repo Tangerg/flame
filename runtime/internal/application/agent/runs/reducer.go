@@ -213,21 +213,15 @@ func (r *reducer) applyUserInputs(applied UserInputsApplied) (factReduction, err
 	var events []reduction
 	messages := make([]corechat.Message, len(applied.Inputs))
 	for index, input := range applied.Inputs {
-		var content []transcript.ContentBlock
-		switch value := input.(type) {
-		case PreparedSteer:
-			content = value.input
-			item, err := transcript.NewUserMessage(r.itemIdentity(value.ItemID(), r.now()), transcript.UserInputSteer, content)
+		// Resume created its Item at acceptance; a Steer Item appears when applied.
+		if steer, ok := input.(PreparedSteer); ok {
+			item, err := transcript.NewUserMessage(r.itemIdentity(steer.itemID, r.now()), transcript.UserInputSteer, steer.input)
 			if err != nil {
 				return factReduction{}, fmt.Errorf("%w: applied steer Item: %w", errExecutorContract, err)
 			}
 			events = append(events, r.insertItem(item))
-		case ResumeInput:
-			content = value.content
-		default:
-			return factReduction{}, fmt.Errorf("%w: unsupported applied input %T", errExecutorContract, input)
 		}
-		message, err := MaterializeUserMessage(content)
+		message, err := MaterializeUserMessage(input.Input())
 		if err != nil {
 			return factReduction{}, fmt.Errorf("%w: applied user input %d: %w", errExecutorContract, index, err)
 		}
