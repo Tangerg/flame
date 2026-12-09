@@ -38,15 +38,19 @@ func mutate[P, R any](ctx context.Context, c *connector, method *frame.Method, i
 	var zero R
 	var input P
 	prepared, original, err := pluginstorage.AdmitCommand(ctx, c.store.db, method.Name(), id, admitted, func(ctx context.Context) error {
-		if err := method.ValidateInput(admitted); err != nil {
+		wireInput, err := pluginsdk.WireInput[P](admitted)
+		if err != nil {
 			return err
 		}
-		if err := admitted.Decode(&input); err != nil {
+		if err := method.ValidateInput(wireInput); err != nil {
+			return err
+		}
+		if err := wireInput.Decode(&input); err != nil {
 			return err
 		}
 		// Invalidation joins admission so a lost acknowledgement cannot preserve a
 		// pre-write cache.
-		_, err := c.store.db.Executor(ctx).ExecContext(ctx, `DELETE FROM responses`)
+		_, err = c.store.db.Executor(ctx).ExecContext(ctx, `DELETE FROM responses`)
 		return err
 	})
 	if err != nil {
@@ -82,7 +86,7 @@ type toolReceiptReader func(context.Context, pluginmcp.ReceiptRequest) (pluginsd
 
 func registerWrite[P, R any](backend *pluginmcp.Backend, tools *[]tool.Tool, receipts map[string]toolReceiptReader, c *connector, method *pluginmcp.Method[P, R], name, description string, call func(context.Context, P) (R, error)) error {
 	contract := method.Definition()
-	model, err := tool.NewFunc(tool.FuncConfig{Name: name, Description: description}, func(ctx context.Context, _ P) (R, error) {
+	model, err := pluginsdk.NewTool(tool.FuncConfig{Name: name, Description: description}, func(ctx context.Context, _ P) (R, error) {
 		var zero R
 		id, err := pluginsdk.ToolCommandID(ctx)
 		if err != nil {

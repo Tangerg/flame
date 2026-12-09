@@ -9,6 +9,7 @@ import (
 	"github.com/Tangerg/flame/plugins/sandbox/internal/sandbox"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/wire"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -57,8 +58,9 @@ func (r *runner) limits() wire.Limits {
 
 func (r *runner) execute(ctx context.Context, method, id string, original framevalue.JSON) (sandbox.Result, error) {
 	var input wire.ExecuteInput
-	prepared, reply, err := pluginstorage.AdmitCommand(ctx, r.db, method, id, original, func(context.Context) error {
-		return original.Decode(&input)
+	prepared, reply, err := pluginstorage.AdmitCommand(ctx, r.db, method, id, original, func(context.Context) (err error) {
+		input, err = pluginsdk.DecodeInput[wire.ExecuteInput](original)
+		return err
 	})
 	if err != nil {
 		return sandbox.Result{}, err

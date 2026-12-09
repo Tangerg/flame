@@ -10,12 +10,12 @@ type Agents struct {
 }
 
 type SendRequest struct {
-	Agent   string `json:"agent" jsonschema_description:"Name of the agent to message, as listed by a2a_list_agents."`
-	Message string `json:"message" jsonschema_description:"Text to send, up to 64 KiB. Include all the context the agent needs, because it cannot see this conversation."`
+	Agent   string `json:"agent" jsonschema_description:"Agent name from a2a_list_agents."`
+	Message string `json:"message" jsonschema_description:"Text to send, up to 64 KiB."`
 }
 
 type TaskRequest struct {
-	RequestID string `json:"requestId" jsonschema_description:"The requestId returned by a2a_send_message, copied exactly."`
+	RequestID string `json:"requestId" jsonschema_description:"Request ID returned by a2a_send_message for the task."`
 }
 
 type Result struct {

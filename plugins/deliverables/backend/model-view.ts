@@ -19,7 +19,7 @@ export const selection = {
     .max(LIMITS.inputBytes)
     .optional()
     .describe(
-      "Where to continue: the nextOffset from the previous call. Defaults to 0 and requires path.",
+      "Where to continue: next_offset from the previous call. Defaults to 0; requires path.",
     ),
   limit: z
     .number()
@@ -28,7 +28,7 @@ export const selection = {
     .max(MODEL_LIMITS.maximumTextCharacters)
     .optional()
     .describe(
-      "How many entries (default 20, at most 32) or characters (default 2048, at most 4096) to return; fewer may come back with a nextOffset. Requires path.",
+      "How many entries (default 20, at most 32) or characters (default 2048, at most 4096) to return; fewer may come back with next_offset. Requires path.",
     ),
 };
 
@@ -45,6 +45,27 @@ function record(value: unknown): value is Record<string, unknown> {
     !Array.isArray(value) &&
     !isJSONNumber(value)
   );
+}
+
+export function snakeCase(name: string): string {
+  return name
+    .replace(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/gu, "_")
+    .toLowerCase();
+}
+
+// Model results spell every key in snake_case, so a path the model passes
+// names keys of the renamed view.
+export function snakeKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(snakeKeys);
+  if (!record(value)) return value;
+  const result: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    const name = snakeCase(key);
+    if (Object.hasOwn(result, name))
+      throw new Error(`deliverables: model keys collide as ${name}`);
+    result[name] = snakeKeys(entry);
+  }
+  return result;
 }
 
 function kind(value: unknown): string {
@@ -140,7 +161,7 @@ function textPage(
       total: characters.length,
       text: characters.slice(offset, end).join(""),
       complete: offset === 0 && end === characters.length,
-      ...(end < characters.length ? { nextOffset: end } : {}),
+      ...(end < characters.length ? { next_offset: end } : {}),
     };
     if (size(result) <= MODEL_LIMITS.projectionBytes) return result;
     end -= 1;
@@ -191,7 +212,7 @@ function collectionPage(
       offset === 0 &&
       next === keys.length &&
       entries.every((entry) => !entry.omitted),
-    ...(next < keys.length ? { nextOffset: next } : {}),
+    ...(next < keys.length ? { next_offset: next } : {}),
   });
   for (const key of keys.slice(offset, offset + limit)) {
     const value = Array.isArray(source) ? source[Number(key)] : source[key];

@@ -107,7 +107,7 @@ func inlineComment(input contractwire.InlineComment) (inlineCommentWire, error) 
 		return inlineCommentWire{}, invalidInput("inline comment requires a nonblank body and positive line with LEFT or RIGHT side")
 	}
 	if (input.StartLine == nil) != (input.StartSide == nil) {
-		return inlineCommentWire{}, invalidInput("a comment range requires both startLine and startSide")
+		return inlineCommentWire{}, invalidInput("a comment range requires both a start line and a start side")
 	}
 	if input.StartLine != nil && (*input.StartLine <= 0 || !input.StartSide.Valid() || *input.StartSide == input.Side && *input.StartLine >= input.Line) {
 		return inlineCommentWire{}, invalidInput("inline comment range is invalid")

@@ -25,23 +25,21 @@ const (
 	cancelTaskTool  = "cancel_task"
 )
 
-const serverInstructions = "Send messages to configured remote agents and track the tasks they run."
+const serverInstructions = "Message remote agents and track the tasks they run."
 
 const (
-	listAgentsDescription = "List the remote agents you can message, with their descriptions.\n\n" +
-		"Use it to find the agent name for a2a_send_message. The user sets up these agents in the plugin's settings, and listing them does not contact them."
+	listAgentsDescription = "List the remote agents you can message.\n\n" +
+		"The user configures these agents in settings. Listing does not contact them."
 
-	sendMessageDescription = "Send a text message to a remote agent and return its reply or the task it starts.\n\n" +
-		"The agent cannot see this conversation, and each call starts a new conversation with it, so put everything it needs in one message. You cannot answer a follow-up question on an earlier task.\n\n" +
-		"The agent usually returns a task before the work is done. When the result has a taskId, follow it with a2a_get_task and stop it with a2a_cancel_task, passing the returned requestId. The agent's full response is in valueJson.\n\n" +
-		"If the call fails, the agent may still have received the message; sending it again can start a duplicate task."
+	sendMessageDescription = "Send a text message to a remote agent.\n\n" +
+		"The agent sees only this message, and every call starts a new conversation with it, so include all the context it needs. You cannot answer its follow-up questions.\n\n" +
+		"The result holds the agent's reply in value_json, or the task it started. Track a task with a2a_get_task and stop it with a2a_cancel_task, passing the returned request_id. If the call fails, the message may still have arrived; sending it again can start a duplicate task."
 
-	getTaskDescription = "Get the current state and results of a task started with a2a_send_message.\n\n" +
-		"Pass the requestId that a2a_send_message returned; this works only when that result had a taskId. The state field shows progress, and valueJson holds the task with the agent's latest status message and any results. Check again later until state is TASK_STATE_COMPLETED, TASK_STATE_FAILED, TASK_STATE_CANCELED or TASK_STATE_REJECTED.\n\n" +
-		"TASK_STATE_INPUT_REQUIRED and TASK_STATE_AUTH_REQUIRED mean the agent is waiting for something these tools cannot send; tell the user. This only reads the task and never sends the message again."
+	getTaskDescription = "Get the state and results of a task started by a2a_send_message.\n\n" +
+		"value_json holds the task with the agent's latest message and results. Check again later until state is TASK_STATE_COMPLETED, TASK_STATE_FAILED, TASK_STATE_CANCELED or TASK_STATE_REJECTED. TASK_STATE_INPUT_REQUIRED or TASK_STATE_AUTH_REQUIRED means the agent needs something these tools cannot send; tell the user."
 
-	cancelTaskDescription = "Ask a remote agent to stop a task started with a2a_send_message.\n\n" +
-		"Pass the requestId that a2a_send_message returned. The returned state shows whether the task was canceled; the agent may finish or refuse instead. If the call fails, check the task with a2a_get_task before trying again."
+	cancelTaskDescription = "Ask a remote agent to stop a task started by a2a_send_message.\n\n" +
+		"The returned state shows whether the task stopped; the agent may finish or refuse instead. If the call fails, check the task with a2a_get_task before retrying."
 )
 
 const capabilityExport = "remote-agents"
@@ -76,11 +74,11 @@ func newServer(connector *connector) (*sdk.Server, error) {
 }
 
 func (c *connector) tools(contracts rpc.Contracts) ([]tool.Tool, error) {
-	agents, err := tool.NewFunc(tool.FuncConfig{Name: listAgentsTool, Description: listAgentsDescription}, c.list)
+	agents, err := pluginsdk.NewTool(tool.FuncConfig{Name: listAgentsTool, Description: listAgentsDescription}, c.list)
 	if err != nil {
 		return nil, err
 	}
-	status, err := tool.NewFunc(tool.FuncConfig{Name: getTaskTool, Description: getTaskDescription}, c.statusTool)
+	status, err := pluginsdk.NewTool(tool.FuncConfig{Name: getTaskTool, Description: getTaskDescription}, c.statusTool)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +152,7 @@ func (c *connector) registerMethods(backend *pluginmcp.Backend, contracts rpc.Co
 }
 
 func commandTool[P any](name, description, method string, execute func(context.Context, string, string, framevalue.JSON) (wire.Result, error)) (tool.Tool, error) {
-	return tool.NewFunc(tool.FuncConfig{Name: name, Description: description}, func(ctx context.Context, _ P) (wire.Result, error) {
+	return pluginsdk.NewTool(tool.FuncConfig{Name: name, Description: description}, func(ctx context.Context, _ P) (wire.Result, error) {
 		id, err := pluginsdk.ToolCommandID(ctx)
 		if err != nil {
 			return wire.Result{}, err

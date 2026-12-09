@@ -49,3 +49,16 @@ state the actual limits.
 Scope should derive these descriptions and enums from the configured request
 policy and provider capabilities. Recheck the captured `web_request` and
 `web_search` schemas after that Scope release.
+
+## Scope MCP tool titles
+
+Installed Tools declare an MCP `title`, such as deliverables' "Create a
+document", but Scope drops it on both sides. `tool.Definition` has no title,
+so a Go server's `RegisterTools` cannot publish one, and `DiscoverTools`
+keeps only the name, description, schemas and annotations of a remote Tool.
+The transcript therefore labels a plugin call by its model name, such as
+`deliverables_create`.
+
+Scope should carry the MCP title in `tool.Definition` and through discovery.
+Then Runtime can record it with the Tool reference and the transcript can show
+it. Do not list a server's Tools a second time to recover the title.

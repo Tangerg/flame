@@ -112,13 +112,13 @@ function skillPageRows(page: SkillPage, rows: Row[]): Row[] {
 }
 
 const WEB_PAGE_MEMBERS = new Set([
-  "snapshotId",
+  "snapshot_id",
   "url",
   "format",
   "content",
   "offset",
-  "totalRunes",
-  "nextOffset",
+  "total_runes",
+  "next_offset",
 ]);
 const WEB_PAGE_FORMATS = new Set(["markdown", "html", "text"]);
 
@@ -146,8 +146,15 @@ function continuesSnapshot(
 }
 
 function webPage(page: Record<string, unknown>) {
-  const { snapshotId, url, format, content, offset, totalRunes, nextOffset } =
-    page;
+  const {
+    snapshot_id: snapshotId,
+    url,
+    format,
+    content,
+    offset,
+    total_runes: totalRunes,
+    next_offset: nextOffset,
+  } = page;
   if (
     Object.keys(page).some((key) => !WEB_PAGE_MEMBERS.has(key)) ||
     typeof snapshotId !== "string" ||
@@ -301,10 +308,10 @@ const webDocument: Renderer = (source, _tool, t) => {
   const page = webPage(parsed(source));
   if (!page) return resultRows(source, t);
   const position = {
-    snapshotId: page.snapshotId,
+    snapshot_id: page.snapshotId,
     offset: page.offset,
-    totalRunes: page.totalRunes,
-    ...(page.nextOffset === undefined ? {} : { nextOffset: page.nextOffset }),
+    total_runes: page.totalRunes,
+    ...(page.nextOffset === undefined ? {} : { next_offset: page.nextOffset }),
   };
   return {
     kind: "rows",

@@ -11,7 +11,7 @@ import (
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
-const serverInstructions = "Look up definitions, references, symbols and diagnostics in workspace code through language servers."
+const serverInstructions = "Navigate workspace code with language servers: definitions, references, symbols and diagnostics."
 
 func newServer(analysis *analyzer.Analyzer, formatting formatter) (*sdk.Server, error) {
 	if analysis == nil {

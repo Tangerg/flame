@@ -173,8 +173,14 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	var modelRead wire.DocumentRead
-	if err := json.Unmarshal(encodedRead, &modelRead); err != nil || modelRead != read || calls.Load() != beforeRead {
+	var modelRead struct {
+		Document  knowledge.Header `json:"document"`
+		Text      string           `json:"text"`
+		Page      int              `json:"page"`
+		Pages     int              `json:"pages"`
+		PageLines int              `json:"page_lines"`
+	}
+	if err := json.Unmarshal(encodedRead, &modelRead, json.RejectUnknownMembers(true)); err != nil || wire.DocumentRead(modelRead) != read || calls.Load() != beforeRead {
 		t.Fatalf("model and typed reads diverged or performed embedding: %+v calls=%d %v", modelRead, calls.Load(), err)
 	}
 	contextContract, err := pluginsdk.ModelContextContract()

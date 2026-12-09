@@ -585,7 +585,7 @@ it(
       const input = {
         title: `Native ${format}`,
         format,
-        contentJSON: formats.find((entry) => entry.format === format)
+        content_json: formats.find((entry) => entry.format === format)
           .exampleJSON,
         provenance,
       };
@@ -1138,7 +1138,7 @@ it(
       id,
       revision: created.id,
       note: "Review the chart title and speaker notes.",
-      operationsJSON: JSON.stringify({
+      operations_json: JSON.stringify({
         operations: [
           { run: chart.text[0], text: "Regional revenue rose" },
           {
@@ -1522,21 +1522,21 @@ it(
       id,
       revision: created.id,
       note: "Raise the plan to 150.",
-      operationsJSON: edit(cell.expect),
+      operations_json: edit(cell.expect),
     });
     expect(suggested.isError, JSON.stringify(suggested)).not.toBe(true);
     const stale = await backend.tool("suggest", {
       id,
       revision: created.id,
       note: "",
-      operationsJSON: edit("not the cell's precondition"),
+      operations_json: edit("not the cell's precondition"),
     });
     expect(stale.isError).toBe(true);
     const unstaged = await backend.tool("suggest", {
       id,
       revision: created.id,
       note: "",
-      operationsJSON: JSON.stringify({
+      operations_json: JSON.stringify({
         operations: [{ type: "recalculate" }],
       }),
     });
@@ -1657,7 +1657,7 @@ it(
       id,
       revision,
       note: "Remove the first paragraph.",
-      operationsJSON: JSON.stringify({
+      operations_json: JSON.stringify({
         operations: [
           { type: "deleteBlock", id: removed.id, expect: removed.expect },
         ],
@@ -1724,7 +1724,7 @@ it(
       id,
       revision,
       note: "Revise the title and the figure.",
-      operationsJSON: operationsJSON(editBody, editHeader),
+      operations_json: operationsJSON(editBody, editHeader),
     });
     expect(hidden.isError, JSON.stringify(hidden)).toBe(true);
     expect(hidden.structuredContent.failure.code).toBe("invalid_suggestion");
@@ -1732,7 +1732,7 @@ it(
       id,
       revision,
       note: "Revise the figure.",
-      operationsJSON: operationsJSON(editBody),
+      operations_json: operationsJSON(editBody),
     });
     expect(visible.isError, JSON.stringify(visible)).not.toBe(true);
     expect(

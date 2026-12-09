@@ -284,6 +284,13 @@ only a valid original response supplies a known outcome. A private backend must
 implement this lookup against its own receipt store and commit known refusals as
 well as successes. Unknown storage/commit failures do not become stored refusals.
 
+`NewTool` builds a model Tool from typed wire input and result. The model sees
+both in snake_case, matching built-in Tools; the camelCase wire types stay the
+published contract. Map keys and opaque values keep their spelling. A Tool that
+records its arguments keeps the model's exact JSON, so receipt digests match,
+and decodes it with `DecodeInput` or translates it with `WireInput`.
+`NewJSONToolReceipt` projects a recorded result exactly as the Tool returned it.
+
 `RegisterTools` reuses Scope's frozen Tool schemas and execution. `InvocationID`
 reads Runtime's logical Tool call identity from MCP metadata, never from model
 arguments or transport IDs. `ToolCommandID` qualifies that identity for receipt

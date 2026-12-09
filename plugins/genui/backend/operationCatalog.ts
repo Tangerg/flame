@@ -48,7 +48,7 @@ export class OperationCatalog {
       .flatMap(({ installation, contribution }) => {
         const contract = pluginContract(contribution.contract);
         const identity = {
-          installationId: installation.id,
+          installation_id: installation.id,
           name: installation.selected.name,
           contribution: contribution.id,
           reference: contract.reference,
@@ -109,12 +109,12 @@ export class OperationCatalog {
         value.name === name,
     );
     return {
-      installationId: installation.id,
+      installation_id: installation.id,
       contribution: contribution.id,
       reference: contract.reference,
       // Keep exact schema numbers in the owner's JSON codec. This is a selected
       // method projection; the accepted document captures the complete original contract.
-      methodJSON: stringifyJSON(method),
+      method_json: stringifyJSON(method),
     };
   }
 

@@ -42,11 +42,17 @@ func TestSandboxInstalledNativeToolAndTypedCommandsKeepCoreRunOwnership(t *testi
 						t.Error(err)
 					}
 					toolResult.Store(string(encoded))
-					var result testsupport.SandboxResult
+					var result struct {
+						Status   string `json:"status"`
+						ExitCode *int   `json:"exit_code"`
+						Stdout   struct {
+							Content string `json:"content"`
+						} `json:"stdout"`
+					}
 					if err := json.Unmarshal(part.ToolResult.Output.Details, &result); err != nil {
 						t.Error(err)
 					}
-					if !part.ToolResult.IsError && result.Status == "completed" && generatedInteger(t, result.ExitCode) == 0 && result.Stdout.Content == "native-model-result" {
+					if !part.ToolResult.IsError && result.Status == "completed" && result.ExitCode != nil && *result.ExitCode == 0 && result.Stdout.Content == "native-model-result" {
 						observed.Store(true)
 					}
 					return completedTextResponse("sandbox completed"), nil
@@ -56,7 +62,7 @@ func TestSandboxInstalledNativeToolAndTypedCommandsKeepCoreRunOwnership(t *testi
 		call := chat.ToolCall{ID: "discover-sandbox", Name: "search_tools", Arguments: `{"query":"select:` + target + `"}`}
 		for _, definition := range request.Tools {
 			if definition.Name == target {
-				call = chat.ToolCall{ID: "execute-native", Name: target, Arguments: `{"script":"printf native-model-result","timeoutMillis":3000}`}
+				call = chat.ToolCall{ID: "execute-native", Name: target, Arguments: `{"script":"printf native-model-result","timeout_millis":3000}`}
 			}
 		}
 		message := chat.NewAssistantMessage(chat.NewToolCallPart(call))

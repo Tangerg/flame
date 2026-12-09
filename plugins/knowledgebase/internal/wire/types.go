@@ -84,9 +84,9 @@ type ReadSelection struct {
 // published contract.
 type ToolReadInput struct {
 	ID       string                 `json:"id" jsonschema:"minLength=1" jsonschema_description:"Document id from knowledgebase_list_documents or knowledgebase_search."`
-	Revision int64                  `json:"revision,omitzero" jsonschema:"minimum=1" jsonschema_description:"Document revision to read, such as one cited in a search result or research claim. Defaults to the current revision."`
-	Page     int                    `json:"page,omitzero" jsonschema:"minimum=1" jsonschema_description:"Page to read in full, numbered from 1. Omit both page and range to get the overview."`
-	Range    *knowledge.SourceRange `json:"range,omitzero" jsonschema_description:"Lines of one page to read, as page, firstLine and lastLine (inclusive, numbered from 1), plus firstColumn and lastColumn to select characters on a single line. Use instead of page."`
+	Revision int64                  `json:"revision,omitzero" jsonschema:"minimum=1" jsonschema_description:"Document revision, such as one cited by a search result or claim. Defaults to the current revision."`
+	Page     int                    `json:"page,omitzero" jsonschema:"minimum=1" jsonschema_description:"Page to read in full. Omit page and range for the overview."`
+	Range    *knowledge.SourceRange `json:"range,omitzero" jsonschema_description:"Lines of one page, from first_line to last_line inclusive. On a single line, first_column and last_column select characters. Use instead of page."`
 }
 
 func (ToolReadInput) JSONSchemaConstraints() jsonschema.Constraints {
@@ -131,7 +131,7 @@ func (SearchInput) JSONSchemaConstraints() jsonschema.Constraints {
 
 type ToolSearchInput struct {
 	Query string `json:"query" jsonschema:"minLength=1" jsonschema_description:"What to look for, in natural language."`
-	Limit int    `json:"limit" jsonschema:"minimum=1" jsonschema_description:"Maximum number of passages to return, from 1 to 8."`
+	Limit int    `json:"limit" jsonschema:"minimum=1" jsonschema_description:"Maximum passages to return, from 1 to 8."`
 }
 
 func (ToolSearchInput) JSONSchemaConstraints() jsonschema.Constraints {

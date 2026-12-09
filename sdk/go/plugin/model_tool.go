@@ -1,0 +1,433 @@
+package plugin
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
+	"fmt"
+	"strings"
+	"unicode"
+
+	framevalue "github.com/Tangerg/frame/sdk/go/value"
+	"github.com/Tangerg/scope/core/tool"
+	"github.com/Tangerg/scope/jsonschema"
+)
+
+// NewTool builds a model Tool over wire types. Published Flame JSON is
+// camelCase while every Tool the model reads is snake_case, so the wire types
+// stay the single owner of each field and only their names are projected.
+// The projection follows the wire schema: map keys and opaque values keep
+// their spelling.
+func NewTool[P, R any](config tool.FuncConfig, function func(context.Context, P) (R, error)) (tool.Tool, error) {
+	wire, err := tool.NewFunc(config, function)
+	if err != nil {
+		return nil, err
+	}
+	signature, err := tool.NewSignature[P, R]()
+	if err != nil {
+		return nil, err
+	}
+	definition := wire.Definition()
+	input, err := newProjection(definition.InputSchema)
+	if err != nil {
+		return nil, fmt.Errorf("plugin: Tool %q input: %w", config.Name, err)
+	}
+	if definition.InputSchema, err = modelSchema(definition.InputSchema); err != nil {
+		return nil, fmt.Errorf("plugin: Tool %q input: %w", config.Name, err)
+	}
+	var output *projection
+	if len(definition.OutputSchema) > 0 {
+		if output, err = newProjection(definition.OutputSchema); err != nil {
+			return nil, fmt.Errorf("plugin: Tool %q output: %w", config.Name, err)
+		}
+		if definition.OutputSchema, err = modelSchema(definition.OutputSchema); err != nil {
+			return nil, fmt.Errorf("plugin: Tool %q output: %w", config.Name, err)
+		}
+	}
+	if err := definition.Validate(); err != nil {
+		return nil, fmt.Errorf("plugin: Tool %q: %w", config.Name, err)
+	}
+	return modelTool[P, R]{
+		definition: definition,
+		input:      input,
+		output:     output,
+		validate:   wire.InputValidator(),
+		signature:  signature,
+		function:   function,
+	}, nil
+}
+
+// WireInput translates admitted model Tool arguments into P's wire JSON and
+// leaves a wire request unchanged. A write Tool stores the admitted arguments,
+// because Runtime identifies its receipt by their digest, and decodes the
+// wire JSON.
+func WireInput[P any](admitted framevalue.JSON) (framevalue.JSON, error) {
+	schema, err := jsonschema.For[P]()
+	if err != nil {
+		return framevalue.JSON{}, err
+	}
+	input, err := newProjection(schema.JSON())
+	if err != nil {
+		return framevalue.JSON{}, err
+	}
+	wire, err := input.toWire(admitted.Bytes())
+	if err != nil {
+		return framevalue.JSON{}, err
+	}
+	return framevalue.ParseJSON(wire)
+}
+
+// DecodeInput decodes admitted model Tool arguments, or the wire request of a
+// human command, into P.
+func DecodeInput[P any](input framevalue.JSON) (P, error) {
+	var value P
+	wire, err := WireInput[P](input)
+	if err != nil {
+		return value, err
+	}
+	err = wire.Decode(&value)
+	return value, err
+}
+
+type modelTool[P, R any] struct {
+	definition tool.Definition
+	input      *projection
+	output     *projection
+	validate   func([]byte) error
+	signature  tool.Signature[P, R]
+	function   func(context.Context, P) (R, error)
+}
+
+func (t modelTool[P, R]) Definition() tool.Definition { return t.definition.Clone() }
+
+func (t modelTool[P, R]) InputValidator() func([]byte) error {
+	return func(arguments []byte) error {
+		wire, err := t.input.toWire(arguments)
+		if err != nil {
+			return err
+		}
+		if t.validate == nil {
+			return nil
+		}
+		return t.validate(wire)
+	}
+}
+
+func (t modelTool[P, R]) Call(ctx context.Context, invocation tool.Invocation) (tool.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return tool.Result{}, err
+	}
+	wire, err := t.input.toWire(invocation.Arguments())
+	if err != nil {
+		return tool.Result{}, err
+	}
+	var input P
+	if err := jsonv2.Unmarshal(wire, &input, jsonv2.RejectUnknownMembers(true)); err != nil {
+		return tool.Result{}, fmt.Errorf("plugin: decode Tool arguments: %w", err)
+	}
+	value, err := t.function(ctx, input)
+	if err != nil {
+		return tool.Result{}, err
+	}
+	output, err := t.signature.Encode(value)
+	if err != nil {
+		return tool.Result{}, fmt.Errorf("plugin: encode Tool result: %w", err)
+	}
+	if output, err = t.output.modelOutput(output); err != nil {
+		return tool.Result{}, err
+	}
+	return tool.Result{Output: output}, nil
+}
+
+func modelJSONOutput[R any](result R) (tool.Output, error) {
+	encoded, err := jsonv2.Marshal(result)
+	if err != nil {
+		return tool.Output{}, err
+	}
+	schema, err := jsonschema.For[R]()
+	if err != nil {
+		return tool.Output{}, err
+	}
+	output, err := newProjection(schema.JSON())
+	if err != nil {
+		return tool.Output{}, err
+	}
+	if encoded, err = output.toModel(encoded); err != nil {
+		return tool.Output{}, err
+	}
+	return tool.NewJSONOutput(encoded)
+}
+
+func (p *projection) modelOutput(output tool.Output) (tool.Output, error) {
+	if p == nil || len(output.Details) == 0 {
+		return output, nil
+	}
+	details, err := p.toModel(output.Details)
+	if err != nil {
+		return tool.Output{}, err
+	}
+	return tool.NewJSONOutput(details)
+}
+
+func snakeCase(name string) string {
+	runes := []rune(name)
+	var b strings.Builder
+	for index, r := range runes {
+		if unicode.IsUpper(r) {
+			previous := index > 0 && !unicode.IsUpper(runes[index-1])
+			acronymEnd := index > 0 && index+1 < len(runes) && unicode.IsUpper(runes[index-1]) && unicode.IsLower(runes[index+1])
+			if previous || acronymEnd {
+				b.WriteByte('_')
+			}
+			r = unicode.ToLower(r)
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func modelSchema(raw json.RawMessage) (json.RawMessage, error) {
+	var out bytes.Buffer
+	encoder := jsontext.NewEncoder(&out)
+	if err := writeModelSchema(encoder, jsontext.Value(raw)); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(out.Bytes(), []byte("\n")), nil
+}
+
+func writeModelSchema(encoder *jsontext.Encoder, schema jsontext.Value) error {
+	return eachMember(encoder, schema, func(keyword string, child jsontext.Value) error {
+		if err := encoder.WriteToken(jsontext.String(keyword)); err != nil {
+			return err
+		}
+		switch keyword {
+		case "properties":
+			seen := make(map[string]bool)
+			return eachMember(encoder, child, func(name string, property jsontext.Value) error {
+				snake := snakeCase(name)
+				if seen[snake] {
+					return fmt.Errorf("properties collide as %q", snake)
+				}
+				seen[snake] = true
+				if err := encoder.WriteToken(jsontext.String(snake)); err != nil {
+					return err
+				}
+				return writeModelSchema(encoder, property)
+			})
+		case "$defs":
+			return eachMember(encoder, child, func(name string, definition jsontext.Value) error {
+				if err := encoder.WriteToken(jsontext.String(name)); err != nil {
+					return err
+				}
+				return writeModelSchema(encoder, definition)
+			})
+		case "required":
+			return eachElement(encoder, child, func(_ int, name jsontext.Value) error {
+				var field string
+				if jsonv2.Unmarshal(name, &field) != nil {
+					return encoder.WriteValue(name)
+				}
+				return encoder.WriteToken(jsontext.String(snakeCase(field)))
+			})
+		case "additionalProperties", "items", "not":
+			return writeModelSchema(encoder, child)
+		case "allOf", "anyOf", "oneOf", "prefixItems":
+			return eachElement(encoder, child, func(_ int, branch jsontext.Value) error {
+				return writeModelSchema(encoder, branch)
+			})
+		}
+		return encoder.WriteValue(child)
+	})
+}
+
+// eachMember copies an object, letting write emit each member; any other
+// value is copied unchanged.
+func eachMember(encoder *jsontext.Encoder, value jsontext.Value, write func(string, jsontext.Value) error) error {
+	if value.Kind() != '{' {
+		return encoder.WriteValue(value)
+	}
+	decoder := jsontext.NewDecoder(bytes.NewReader(value))
+	if _, err := decoder.ReadToken(); err != nil {
+		return err
+	}
+	if err := encoder.WriteToken(jsontext.BeginObject); err != nil {
+		return err
+	}
+	for decoder.PeekKind() != '}' {
+		token, err := decoder.ReadToken()
+		if err != nil {
+			return err
+		}
+		name := token.String()
+		child, err := decoder.ReadValue()
+		if err != nil {
+			return err
+		}
+		if err := write(name, child.Clone()); err != nil {
+			return err
+		}
+	}
+	return encoder.WriteToken(jsontext.EndObject)
+}
+
+// eachElement copies an array, letting write emit each element; any other
+// value is copied unchanged.
+func eachElement(encoder *jsontext.Encoder, value jsontext.Value, write func(int, jsontext.Value) error) error {
+	if value.Kind() != '[' {
+		return encoder.WriteValue(value)
+	}
+	decoder := jsontext.NewDecoder(bytes.NewReader(value))
+	if _, err := decoder.ReadToken(); err != nil {
+		return err
+	}
+	if err := encoder.WriteToken(jsontext.BeginArray); err != nil {
+		return err
+	}
+	for index := 0; decoder.PeekKind() != ']'; index++ {
+		child, err := decoder.ReadValue()
+		if err != nil {
+			return err
+		}
+		if err := write(index, child.Clone()); err != nil {
+			return err
+		}
+	}
+	return encoder.WriteToken(jsontext.EndArray)
+}
+
+// projection renames the declared members of values that match its wire
+// schema. A value's members come from its schema, its $ref target and its
+// allOf, anyOf and oneOf branches.
+type projection struct {
+	root        map[string]any
+	definitions map[string]any
+}
+
+type schemaSet []map[string]any
+
+func newProjection(raw json.RawMessage) (*projection, error) {
+	var root map[string]any
+	if err := jsonv2.Unmarshal(raw, &root); err != nil {
+		return nil, err
+	}
+	definitions, _ := root["$defs"].(map[string]any)
+	return &projection{root: root, definitions: definitions}, nil
+}
+
+func (p *projection) toModel(value []byte) ([]byte, error) {
+	return p.translate(value, func(set schemaSet, name string) (string, schemaSet) {
+		if child, declared := set.property(name); declared {
+			return snakeCase(name), p.expand(child...)
+		}
+		return name, p.expand(set.additional()...)
+	})
+}
+
+func (p *projection) toWire(value []byte) ([]byte, error) {
+	return p.translate(value, func(set schemaSet, name string) (string, schemaSet) {
+		for _, schema := range set {
+			properties, _ := schema["properties"].(map[string]any)
+			for wire := range properties {
+				if snakeCase(wire) == name {
+					child, _ := set.property(wire)
+					return wire, p.expand(child...)
+				}
+			}
+		}
+		return name, p.expand(set.additional()...)
+	})
+}
+
+func (p *projection) translate(value []byte, member func(schemaSet, string) (string, schemaSet)) ([]byte, error) {
+	var out bytes.Buffer
+	encoder := jsontext.NewEncoder(&out)
+	if err := p.write(encoder, jsontext.Value(value), p.expand(p.root), member); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(out.Bytes(), []byte("\n")), nil
+}
+
+func (p *projection) write(encoder *jsontext.Encoder, value jsontext.Value, set schemaSet, member func(schemaSet, string) (string, schemaSet)) error {
+	switch value.Kind() {
+	case '{':
+		return eachMember(encoder, value, func(name string, child jsontext.Value) error {
+			renamed, childSet := member(set, name)
+			if err := encoder.WriteToken(jsontext.String(renamed)); err != nil {
+				return err
+			}
+			return p.write(encoder, child, childSet, member)
+		})
+	case '[':
+		return eachElement(encoder, value, func(index int, child jsontext.Value) error {
+			return p.write(encoder, child, p.expand(set.items(index)...), member)
+		})
+	}
+	return encoder.WriteValue(value)
+}
+
+func (p *projection) expand(nodes ...any) schemaSet {
+	var set schemaSet
+	visited := make(map[string]bool)
+	var add func(any)
+	add = func(node any) {
+		schema, ok := node.(map[string]any)
+		if !ok {
+			return
+		}
+		set = append(set, schema)
+		if ref, ok := schema["$ref"].(string); ok {
+			name, local := strings.CutPrefix(ref, "#/$defs/")
+			if local && !visited[name] {
+				visited[name] = true
+				add(p.definitions[name])
+			}
+		}
+		for _, key := range []string{"allOf", "anyOf", "oneOf"} {
+			branches, _ := schema[key].([]any)
+			for _, branch := range branches {
+				add(branch)
+			}
+		}
+	}
+	for _, node := range nodes {
+		add(node)
+	}
+	return set
+}
+
+func (s schemaSet) property(name string) ([]any, bool) {
+	var children []any
+	for _, schema := range s {
+		properties, _ := schema["properties"].(map[string]any)
+		if child, found := properties[name]; found {
+			children = append(children, child)
+		}
+	}
+	return children, len(children) > 0
+}
+
+func (s schemaSet) additional() []any {
+	var children []any
+	for _, schema := range s {
+		if child, found := schema["additionalProperties"]; found {
+			children = append(children, child)
+		}
+	}
+	return children
+}
+
+func (s schemaSet) items(index int) []any {
+	var children []any
+	for _, schema := range s {
+		if prefix, ok := schema["prefixItems"].([]any); ok && index < len(prefix) {
+			children = append(children, prefix[index])
+			continue
+		}
+		if child, found := schema["items"]; found {
+			children = append(children, child)
+		}
+	}
+	return children
+}

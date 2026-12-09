@@ -151,10 +151,17 @@ directory shows each server's name, the first line of its MCP
   must type them.
 - Describe every parameter in one or two sentences that start with a
   capital letter, end with a period, and state the default when omitted.
+- Keep copy precise and short. Say each fact once, in the place the model
+  needs it.
 - Leave out implementation vocabulary: receipts, recovery, captures,
   digests, Frame, Runtime internals, vendor names, and byte budgets the
   model cannot act on. Say what the model should do instead.
-- Keep one parameter casing per server. Built-in tools use snake_case.
+- Spell Tool arguments and result keys in snake_case, as built-in tools do,
+  and use those names in descriptions. Published contracts keep camelCase:
+  Go servers register Tools with `pluginsdk.NewTool`, which projects the
+  wire types; TypeScript servers rename keys at the Tool handler. A payload
+  the model writes verbatim, such as the document in `content_json`, keeps
+  its own vocabulary.
 - Write model-facing Tool descriptions at Tool registration. A method
   contract description serves human and plugin callers.
 

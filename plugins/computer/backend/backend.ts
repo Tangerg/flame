@@ -107,7 +107,7 @@ export function createBackend(
       title: "Read computer-control instructions",
       description:
         "Read the instructions and session details that computer_js and computer_reset require.\n\n" +
-        "Call this before your first computer_js or computer_reset call and follow the returned instructions; they describe the JavaScript APIs for desktop apps, the browser and screenshots, and the js and js_reset argument schemas. Pass sessionId, workerId and surfaceDigest to those tools exactly as returned here.\n\n" +
+        "Call this before your first computer_js or computer_reset call and follow the returned instructions; they describe the JavaScript APIs for desktop apps, the browser and screenshots, and the js and js_reset argument schemas. Pass session_id, worker_id and surface_digest to those tools exactly as returned.\n\n" +
         "Read it again after computer_reset, when a call reports that the session or worker changed, or when the full instructions are no longer in the conversation; a summary of them is not enough.\n\n" +
         "The user must first open a time-limited control session in the Computer use view; this tool cannot open one or grant access. The controlled computer is the machine Flame runs on, which may not be the device the user is chatting from.",
       inputSchema: z.toJSONSchema(schemas.empty) as { type: "object" },
@@ -122,20 +122,34 @@ export function createBackend(
       const surface = control.context();
       return {
         structuredContent: surface,
-        content: [{ type: "text", text: canonicalJSON(surface) }],
+        content: [
+          {
+            type: "text",
+            text: canonicalJSON({
+              session_id: surface.sessionId,
+              worker_id: surface.workerId,
+              surface_digest: surface.surfaceDigest,
+              expires_at: surface.expiresAt,
+              instructions: surface.instructions,
+              tools_json: surface.toolsJSON,
+              server_json: surface.serverJSON,
+              host: surface.host,
+            }),
+          },
+        ],
       };
     },
   );
   const execute = schemas.execute.omit({ tool: true });
   const identity = {
-    sessionId: execute.shape.sessionId.describe(
-      "The sessionId returned by computer_context.",
+    session_id: execute.shape.sessionId.describe(
+      "The session_id returned by computer_context.",
     ),
-    workerId: execute.shape.workerId.describe(
-      "The workerId returned by computer_context. It changes after computer_reset.",
+    worker_id: execute.shape.workerId.describe(
+      "The worker_id returned by computer_context. It changes after computer_reset.",
     ),
-    surfaceDigest: execute.shape.surfaceDigest.describe(
-      "The surfaceDigest returned by computer_context.",
+    surface_digest: execute.shape.surfaceDigest.describe(
+      "The surface_digest returned by computer_context.",
     ),
   };
   for (const { name, tool, title, description, argumentsJSON } of [
@@ -145,7 +159,7 @@ export function createBackend(
       title: "Run JavaScript on the controlled computer",
       description:
         "Run JavaScript that operates desktop apps and the browser on the controlled computer.\n\n" +
-        'Read computer_context first and follow its instructions; they list the available APIs and the js arguments. Put those arguments in argumentsJSON as one JSON object, such as `{"code": "..."}` plus any title or timeout field the schema declares, and pass sessionId, workerId and surfaceDigest exactly as computer_context returned them.\n\n' +
+        'Read computer_context first and follow its instructions; they list the available APIs and the js arguments. Put those arguments in arguments_json as one JSON object, such as `{"code": "..."}` plus any title or timeout field the schema declares, and pass session_id, worker_id and surface_digest exactly as computer_context returned them.\n\n' +
         "Make one call at a time; a call made while another is running is refused. Variables and references persist between calls until computer_reset or the end of the session. The result contains the script's text output and any screenshots or other media it returns.\n\n" +
         "Actions take real effect on that computer. When an app or site needs permission, the call waits for the user to answer in the Computer use view. If a call ends without a result, its actions may still have happened: check the current state, for example with a screenshot, before repeating them.",
       argumentsJSON:
@@ -158,14 +172,14 @@ export function createBackend(
       description:
         "Discard the JavaScript variables and references that computer_js keeps between calls.\n\n" +
         "Use it when that state is broken or no longer needed. It does not undo anything done on the computer, and it is not a way to retry a call that ended without a result.\n\n" +
-        "Pass sessionId, workerId and surfaceDigest as computer_context returned them. The workerId changes afterwards, so read computer_context again before the next computer_js call.",
+        "Pass session_id, worker_id and surface_digest as computer_context returned them. The worker_id changes afterwards, so read computer_context again before the next computer_js call.",
       argumentsJSON:
         "The js_reset arguments as a JSON object string that matches the schema in computer_context; `{}` when it declares none.",
     },
   ] as const) {
-    const input = execute.extend({
+    const input = z.strictObject({
       ...identity,
-      argumentsJSON: execute.shape.argumentsJSON.describe(argumentsJSON),
+      arguments_json: execute.shape.argumentsJSON.describe(argumentsJSON),
     });
     backend.tool(
       {
@@ -180,8 +194,16 @@ export function createBackend(
           openWorldHint: true,
         },
       },
-      (context, value) =>
-        control.tool(context, name, { ...input.parse(value), tool }),
+      (context, value) => {
+        const parsed = input.parse(value);
+        return control.tool(context, name, {
+          sessionId: parsed.session_id,
+          workerId: parsed.worker_id,
+          surfaceDigest: parsed.surface_digest,
+          tool,
+          argumentsJSON: parsed.arguments_json,
+        });
+      },
     );
   }
   return backend;

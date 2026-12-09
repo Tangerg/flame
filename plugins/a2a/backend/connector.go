@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
@@ -140,8 +141,8 @@ func (c *connector) refuseSend(ctx context.Context, method, id string, input fra
 const maxMessageBytes = 64 << 10
 
 func (c *connector) admitSend(input framevalue.JSON) (wire.SendRequest, agent, error) {
-	var request wire.SendRequest
-	if err := input.Decode(&request); err != nil {
+	request, err := pluginsdk.DecodeInput[wire.SendRequest](input)
+	if err != nil {
 		return wire.SendRequest{}, agent{}, invalidRequest()
 	}
 	if len(request.Message) > maxMessageBytes || strings.TrimSpace(request.Message) == "" {
@@ -182,8 +183,8 @@ func (c *connector) cancel(ctx context.Context, method, id string, input frameva
 	if !prepared.NewlyAdmitted() {
 		return wire.Result{}, pluginstorage.ErrCommandUnconfirmed
 	}
-	var request wire.TaskRequest
-	if err := input.Decode(&request); err != nil {
+	request, err := pluginsdk.DecodeInput[wire.TaskRequest](input)
+	if err != nil {
 		return complete(ctx, prepared, wire.Result{}, invalidRequest())
 	}
 	binding, selected, err := c.binding(ctx, request.RequestID)
@@ -285,3 +286,4 @@ func complete(ctx context.Context, prepared *pluginstorage.PreparedCommand, resu
 func invalidRequest() error {
 	return &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "a2a: invalid request"}
 }
+

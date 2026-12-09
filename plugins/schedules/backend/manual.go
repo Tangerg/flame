@@ -12,6 +12,7 @@ import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/identity"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
@@ -41,8 +42,8 @@ type admittedCommand struct {
 }
 
 func captureManual(ctx context.Context, db framesqlite.Database, store store, command admittedCommand) (result schedule.RunReference, err error) {
-	var input wire.ItemInput
-	if err := command.admitted.Decode(&input); err != nil {
+	input, err := pluginsdk.DecodeInput[wire.ItemInput](command.admitted)
+	if err != nil {
 		return result, err
 	}
 	invocation, err := pluginmcp.InvocationFromContext(ctx)

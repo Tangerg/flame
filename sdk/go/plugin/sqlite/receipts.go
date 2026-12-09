@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	"github.com/Tangerg/frame/sdk/go"
@@ -77,9 +78,10 @@ func Command[P, R any](ctx context.Context, db framesqlite.Database, method, id 
 			return err
 		}
 		// The retained request is the only input authority; a separate typed argument
-		// would allow effects that disagree with their receipt.
-		var input P
-		if err := admitted.Decode(&input); err != nil {
+		// would allow effects that disagree with their receipt. A model Tool retains
+		// its snake_case arguments, which decode through the wire projection.
+		input, err := pluginsdk.DecodeInput[P](admitted)
+		if err != nil {
 			return err
 		}
 		reply, err = executeCommandPlan(ctx, db, classify, func(ctx context.Context) (CommandPlan[R], error) {

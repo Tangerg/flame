@@ -19,12 +19,15 @@ import { Archive } from "./archive";
 
 import {
   commandProjection,
+  modelInput,
   modelTools,
   queryProjection,
   toolResult,
   viewPage,
+  wireInput,
   type ModelTool,
 } from "./model";
+import { snakeKeys } from "./model-view";
 import { Application, decodeInput, type Operation } from "./application";
 import { salesReader } from "./sales";
 import { Engine } from "./engine";
@@ -121,12 +124,13 @@ export function createBackend(
     const tool = tools[operation];
     if (!tool)
       throw new Error(`deliverables: model method ${operation} has no Tool`);
+    const modelSchema = modelInput(tool.input);
     backend.tool(
       {
         name: tool.name,
         title: tool.title,
         description: tool.description,
-        inputSchema: z.toJSONSchema(tool.input) as { type: "object" },
+        inputSchema: z.toJSONSchema(modelSchema) as { type: "object" },
         annotations: {
           readOnlyHint: method.descriptor.kind === "query",
           destructiveHint: ["remove", "discard"].includes(operation),
@@ -136,7 +140,10 @@ export function createBackend(
       },
       async (context, value) => {
         const decoded = {
-          ...(decodeInput(tool.input, value) as Record<string, unknown>),
+          ...wireInput(
+            tool.input,
+            decodeInput(modelSchema, value) as Record<string, unknown>,
+          ),
           ...(projectScoped.has(operation) ? runProject(context) : {}),
         };
         try {
@@ -175,7 +182,9 @@ export function createBackend(
       name: viewPage.name,
       title: viewPage.title,
       description: viewPage.description,
-      inputSchema: z.toJSONSchema(viewPage.input) as { type: "object" },
+      inputSchema: z.toJSONSchema(modelInput(viewPage.input)) as {
+        type: "object";
+      },
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -184,10 +193,14 @@ export function createBackend(
     },
     (context, value) => {
       context.signal.throwIfAborted();
-      const result = application.page(viewPage.input.parse(value).assetId);
+      const input = wireInput(
+        viewPage.input,
+        modelInput(viewPage.input).parse(value),
+      );
+      const result = application.page(viewPage.input.parse(input).assetId);
       return {
         content: [
-          { type: "text", text: canonicalJSON(result.metadata) },
+          { type: "text", text: canonicalJSON(snakeKeys(result.metadata)) },
           { type: "image", data: result.base64, mimeType: ASSET_MIME.png },
         ],
         structuredContent: result.metadata,

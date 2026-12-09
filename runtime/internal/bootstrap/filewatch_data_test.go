@@ -62,9 +62,12 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 			model.create = tool.ModelName
 		case "edit":
 			model.edit = tool.ModelName
-		case "slides":
+		case "read_slides":
 			model.slides = tool.ModelName
 		}
+	}
+	if model.create == "" || model.edit == "" || model.slides == "" {
+		t.Fatalf("deliverables lacks a tool the data model calls: %+v", *model)
 	}
 	call := func(installation *protocol.PluginInstallation, contribution, method string, input any, key string, output any) {
 		t.Helper()
@@ -518,7 +521,7 @@ func (m *filewatchDataModel) call(_ context.Context, request *chat.Request) (*ch
 	if err != nil {
 		return nil, err
 	}
-	args, err := json.Marshal(map[string]any{"title": title, "format": "pptx", "contentJSON": string(content), "provenance": provenance})
+	args, err := json.Marshal(map[string]any{"title": title, "format": "pptx", "content_json": string(content), "provenance": provenance})
 	if err != nil {
 		return nil, err
 	}
@@ -533,7 +536,7 @@ func (m *filewatchDataModel) updateChart(request *chat.Request, results map[stri
 	var original struct {
 		Value struct {
 			ID         string `json:"id"`
-			DocumentID string `json:"documentId"`
+			DocumentID string `json:"document_id"`
 			SHA256     string `json:"sha256"`
 		} `json:"value"`
 	}
@@ -545,7 +548,7 @@ func (m *filewatchDataModel) updateChart(request *chat.Request, results map[stri
 	target := original.Value
 	inspected := results["inspect-d1"]
 	if inspected == nil {
-		args, err := json.Marshal(map[string]any{"id": target.DocumentID, "revision": target.ID, "sourceSha256": target.SHA256, "path": []string{"slides", "0"}})
+		args, err := json.Marshal(map[string]any{"id": target.DocumentID, "revision": target.ID, "source_sha256": target.SHA256, "path": []string{"slides", "0"}})
 		if err != nil {
 			return nil, err
 		}
@@ -592,7 +595,7 @@ func (m *filewatchDataModel) updateChart(request *chat.Request, results map[stri
 	if err != nil {
 		return nil, err
 	}
-	args, err := json.Marshal(map[string]any{"id": target.DocumentID, "expectedRevision": target.ID, "operationsJSON": string(ops), "provenance": provenance})
+	args, err := json.Marshal(map[string]any{"id": target.DocumentID, "expected_revision": target.ID, "operations_json": string(ops), "provenance": provenance})
 	if err != nil {
 		return nil, err
 	}

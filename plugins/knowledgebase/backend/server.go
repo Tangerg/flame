@@ -32,21 +32,19 @@ const serverInstructions = "Search and read the user's imported documents and re
 
 const (
 	searchDescription = "Search the user's imported documents for passages relevant to a question.\n\n" +
-		"Covers the shared library and the current Project's documents. Each result gives the passage text, its document id and revision, the page, line and column where it starts, and a similarity score. A match is not proof that the passage answers the question, so read around it with knowledgebase_read_document before relying on it. Use knowledgebase_list_documents to see which documents exist."
+		"Covers the shared library and the current Project. Each match gives the passage, its document id and revision, where it starts and a similarity score. A match may not answer the question; read around it with knowledgebase_read_document before relying on it."
 
-	listDocumentsDescription = "List the documents in the knowledge base with their ids and revisions.\n\n" +
-		"Covers the shared library and the current Project's documents. Each entry gives the title, source and revision, and for a PDF the pages that still lack readable text. Use knowledgebase_search to find passages by topic and knowledgebase_read_document to open a document."
+	listDocumentsDescription = "List the documents in the knowledge base.\n\n" +
+		"Covers the shared library and the current Project. Each entry gives the id, title, source and revision, and for a PDF the pages without readable text."
 
-	readDocumentDescription = "Read a document's overview, one page, or a range of lines.\n\n" +
-		"Pass the id from knowledgebase_list_documents or knowledgebase_search. With only an id, the result is an overview with the page count and any PDF pages without readable text. Set page to read a whole page, or range to read selected lines of one page; the result gives the page's line count. Pages, lines and columns are numbered from 1.\n\n" +
-		"A selection longer than 16,384 characters is refused; read a long page in line ranges instead. Use knowledgebase_read_table to read a fixed-layout table as cells."
+	readDocumentDescription = "Read a document's overview, a page, or lines of a page.\n\n" +
+		"With only id, the result is an overview with the page count and any PDF pages without readable text. Set page for a whole page or range for some of its lines. Pages, lines and columns start at 1. Selections over 16,384 characters are refused; read long pages in line ranges. Read fixed-layout tables with knowledgebase_read_table."
 
 	readTableDescription = "Read a fixed-layout table in a document as rows of cells.\n\n" +
-		"First read the page with knowledgebase_read_document to find the header line and the lines that hold the rows, then pass the same document id and revision. Each cell gives its column positions on its source line. Rows whose columns do not line up with the header, and ranges without text, are listed as gaps with their locations.\n\n" +
-		"A table can span up to 256 lines and 16 columns. Check values read from scanned pages against the original page before citing them."
+		"First find the header and row lines with knowledgebase_read_document, then pass the same id and revision. Each cell gives its columns on its source line; rows that do not align with the header and ranges without text are reported as gaps. A table spans at most 256 lines and 16 columns. Check values from scanned pages against the page before citing them."
 
-	readResearchDescription = "Read a reviewed research work with its method, accepted claims and evidence.\n\n" +
-		"Use it when the user points to reviewed research in the current Project, to reuse its method or check its conclusions. The result gives the research method, each accepted claim with its reason and cited passages, and a state of current or recheck. Recheck means a cited source or the reviewed report has changed since review; verify claims and passages marked for recheck again before relying on them. When a cited source is no longer available, the title and method are left out."
+	readResearchDescription = "Read a reviewed research work: its method, accepted claims and cited evidence.\n\n" +
+		"Use it when the user points to reviewed research in the current Project. state is current or recheck; recheck means a cited source or the report changed after review, so verify the marked claims and passages before relying on them. If a cited source is gone, the title and method are omitted."
 )
 
 const modelContextPassages = 4
@@ -161,7 +159,7 @@ func newServer(library *library) (*sdk.Server, error) {
 
 // The model reads only the documents of the Project its Run captured.
 func knowledgeTools(library *library) ([]tool.Tool, error) {
-	search, err := tool.NewFunc(tool.FuncConfig{Name: searchTool, Description: searchDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolSearchInput) ([]knowledge.Match, error) {
+	search, err := pluginsdk.NewTool(tool.FuncConfig{Name: searchTool, Description: searchDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolSearchInput) ([]knowledge.Match, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return nil, err
@@ -171,7 +169,7 @@ func knowledgeTools(library *library) ([]tool.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	list, err := tool.NewFunc(tool.FuncConfig{Name: listDocumentsTool, Description: listDocumentsDescription, Effect: tool.EffectSafe}, func(ctx context.Context, _ struct{}) ([]knowledge.Summary, error) {
+	list, err := pluginsdk.NewTool(tool.FuncConfig{Name: listDocumentsTool, Description: listDocumentsDescription, Effect: tool.EffectSafe}, func(ctx context.Context, _ struct{}) ([]knowledge.Summary, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return nil, err
@@ -181,7 +179,7 @@ func knowledgeTools(library *library) ([]tool.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	read, err := tool.NewFunc(tool.FuncConfig{Name: readDocumentTool, Description: readDocumentDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolReadInput) (wire.DocumentRead, error) {
+	read, err := pluginsdk.NewTool(tool.FuncConfig{Name: readDocumentTool, Description: readDocumentDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolReadInput) (wire.DocumentRead, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return wire.DocumentRead{}, err
@@ -191,7 +189,7 @@ func knowledgeTools(library *library) ([]tool.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	table, err := tool.NewFunc(tool.FuncConfig{Name: readTableTool, Description: readTableDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolTableInput) (wire.TableRead, error) {
+	table, err := pluginsdk.NewTool(tool.FuncConfig{Name: readTableTool, Description: readTableDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolTableInput) (wire.TableRead, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return wire.TableRead{}, err
@@ -201,7 +199,7 @@ func knowledgeTools(library *library) ([]tool.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	work, err := tool.NewFunc(tool.FuncConfig{Name: readResearchTool, Description: readResearchDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolWorkInput) (wire.WorkView, error) {
+	work, err := pluginsdk.NewTool(tool.FuncConfig{Name: readResearchTool, Description: readResearchDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolWorkInput) (wire.WorkView, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return wire.WorkView{}, err

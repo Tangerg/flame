@@ -30,8 +30,8 @@ func (Filter) JSONSchemaEnum() []string {
 type ListInput struct {
 	Repository string `json:"repository" jsonschema:"minLength=3,maxLength=256" jsonschema_description:"Repository as owner/name."`
 	State      Filter `json:"state" jsonschema_description:"State to list: open, closed or all."`
-	Page       int64  `json:"page" jsonschema:"minimum=1" jsonschema_description:"Page to read, starting at 1. Pass the nextPage of the previous result to continue."`
-	Limit      int    `json:"limit" jsonschema:"minimum=1,maximum=100" jsonschema_description:"Maximum number of results on the page, from 1 to 100."`
+	Page       int64  `json:"page" jsonschema:"minimum=1" jsonschema_description:"Page to read, from 1. The previous result gives the next page."`
+	Limit      int    `json:"limit" jsonschema:"minimum=1,maximum=100" jsonschema_description:"Maximum results per page, from 1 to 100."`
 }
 
 type IssueInput struct {

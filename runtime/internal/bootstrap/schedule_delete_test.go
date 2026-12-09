@@ -160,7 +160,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 		Instructions: "Reviewed recurring work", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), "create-schedule")
 	revision := generatedInteger(t, saved.Revision)
-	arguments <- fmt.Sprintf(`{"id":%q,"expectedRevision":%d}`, saved.Id, revision)
+	arguments <- fmt.Sprintf(`{"id":%q,"expected_revision":%d}`, saved.Id, revision)
 	close(arguments)
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{}, "session").(*protocol.Session)
 	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{

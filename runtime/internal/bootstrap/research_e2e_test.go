@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/flame/sdk/go/extension"
+	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 	"github.com/Tangerg/flame/sdk/go/runoutcome"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -195,7 +196,12 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	}
 	acceptedView := study.call(testsupport.KnowledgebaseReadWorkV1Method,
 		map[string]any{"project": study.project, "id": work.Id, "revision": 1}, "")
-	if result, err := framevalue.ParseJSON([]byte(readThroughSession(study.project, "reuse-saved-method"))); err != nil ||
+	retrieved, err := framevalue.ParseJSON([]byte(readThroughSession(study.project, "reuse-saved-method")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The model reads the same Work with snake_case keys.
+	if result, err := pluginsdk.WireInput[testsupport.KnowledgebaseWorkView](retrieved); err != nil ||
 		acceptedView.Failure != nil || result.String() != acceptedView.Output {
 		t.Fatalf("the model Tool and research view read different Work: %+v, %s, %v", acceptedView, result.String(), err)
 	}

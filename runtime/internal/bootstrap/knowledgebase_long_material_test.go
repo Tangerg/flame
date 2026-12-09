@@ -21,7 +21,7 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	const clause = "最终验收期限为九十天。"
 	const refusedClause = "供应商撤回了最后一页。"
 	kb := &knowledgeProvider{
-		t: t, toolArguments: `{"id":"long-material","revision":1,"range":{"page":2,"firstLine":123,"lastLine":123}}`,
+		t: t, toolArguments: `{"id":"long-material","revision":1,"range":{"page":2,"first_line":123,"last_line":123}}`,
 		referenced: map[string]string{}, retrieved: map[string]string{},
 	}
 	var mu sync.Mutex

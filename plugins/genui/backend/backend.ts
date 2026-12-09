@@ -37,19 +37,17 @@ const presentInput = z.extend(requestSchema, {
   ),
   operations: z
     .array(
-      z.extend(operationSchema, {
+      z.strictObject({
         id: operation.id.check(
           z.describe(
             "The name action events use to call this method; its state and output appear at /data/operations/<id>. Must be unique and not followup or resetDraft.",
           ),
         ),
-        installationId: operation.installationId.check(
-          z.describe(
-            "The installationId genui_catalog returned for the method.",
-          ),
+        installation_id: operation.installationId.check(
+          z.describe("The installation_id genui_catalog returned."),
         ),
         contribution: operation.contribution.check(
-          z.describe("The contribution genui_catalog returned for the method."),
+          z.describe("The contribution genui_catalog returned."),
         ),
         method: operation.method.check(
           z.describe("The method name genui_catalog returned."),
@@ -68,6 +66,21 @@ const presentInput = z.extend(requestSchema, {
       ),
     ),
 });
+
+// The model names an operation's installation in snake_case; the accepted
+// document keeps the wire spelling.
+function wireRequest(input: unknown): unknown {
+  const { operations, ...request } = input as {
+    operations: Array<{ installation_id: string }>;
+  };
+  return {
+    ...request,
+    operations: operations.map(({ installation_id, ...operation }) => ({
+      ...operation,
+      installationId: installation_id,
+    })),
+  };
+}
 
 export function createBackend(): Backend {
   const backend = new Backend({
@@ -103,7 +116,7 @@ export function createBackend(): Backend {
       context.signal.throwIfAborted();
       let presentation: Presentation;
       try {
-        const request = PresentationRequest.parse(input);
+        const request = PresentationRequest.parse(wireRequest(input));
         const operations = request.operations();
         const contributions = operations.length
           ? new OperationCatalog(
@@ -133,7 +146,7 @@ export function createBackend(): Backend {
       description:
         "Read the components genui_present supports, or the plugin operations an interface can call.\n\n" +
         `Call it with kind \`catalog\` before your first genui_present call. It returns the A2UI ${A2UI_VERSION} message schema and the Flame catalog: its components, functions and rules.\n\n` +
-        `Call it with kind \`operations\` to list the plugin methods that interface actions can call, ${PAGE_SIZE} per page; pass the returned nextOffset as offset for the next page. Filter by installationId, and by contribution within it. Add method together with installationId and contribution to read that method's input and output schemas instead of the list. Copy installationId, contribution and method exactly into genui_present's operations.\n\n` +
+        `Call it with kind \`operations\` to list the plugin methods that interface actions can call, ${PAGE_SIZE} per page; pass the returned next_offset as offset for the next page. Filter by installation_id, and by contribution within it. Add method with installation_id and contribution to read that method's input and output schemas instead. Copy installation_id, contribution and method exactly into genui_present's operations.\n\n` +
         "This only reads; it never runs an operation or grants permission.",
       inputSchema: {
         type: "object",
@@ -144,7 +157,7 @@ export function createBackend(): Backend {
             description:
               "What to read: `catalog` for the message schema and components, or `operations` for plugin methods that interfaces can call.",
           },
-          installationId: {
+          installation_id: {
             type: "string",
             minLength: 1,
             description:
@@ -154,19 +167,19 @@ export function createBackend(): Backend {
             type: "string",
             minLength: 1,
             description:
-              "With kind `operations`, list only the methods of this contribution. Requires installationId.",
+              "With kind `operations`, list only the methods of this contribution. Requires installation_id.",
           },
           method: {
             type: "string",
             minLength: 1,
             description:
-              "With kind `operations`, return this method's input and output schemas instead of a list. Requires installationId and contribution.",
+              "With kind `operations`, return this method's input and output schemas instead of a list. Requires installation_id and contribution.",
           },
           offset: {
             type: "integer",
             minimum: 0,
             description:
-              "With kind `operations`, the index of the first method to list. Defaults to 0; pass the previous page's nextOffset to continue.",
+              "With kind `operations`, the index of the first method to list. Defaults to 0; pass the previous page's next_offset to continue.",
           },
         },
         required: ["kind"],
@@ -180,9 +193,15 @@ export function createBackend(): Backend {
       },
     },
     async (context, input) => {
-      const { kind, installationId, contribution, method, offset } = input as {
+      const {
+        kind,
+        installation_id: installationId,
+        contribution,
+        method,
+        offset,
+      } = input as {
         kind: "catalog" | "operations";
-        installationId?: string;
+        installation_id?: string;
         contribution?: string;
         method?: string;
         offset?: number;
@@ -192,7 +211,7 @@ export function createBackend(): Backend {
         const end = start + PAGE_SIZE;
         return {
           entries: entries.slice(start, end),
-          ...(end < entries.length ? { nextOffset: end } : {}),
+          ...(end < entries.length ? { next_offset: end } : {}),
         };
       };
       let catalog: Record<string, unknown>;
@@ -221,7 +240,7 @@ export function createBackend(): Backend {
         )
           throw new Refusal(
             "invalid_catalog_request",
-            "Method discovery requires installationId and contribution; offset only pages an index.",
+            "Method discovery requires installation_id and contribution; offset only pages an index.",
           );
         const operations = new OperationCatalog(
           (await (await runtime(context)).plugins.list(context.signal)).data,

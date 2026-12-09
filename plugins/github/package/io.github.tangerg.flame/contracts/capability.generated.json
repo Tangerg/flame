@@ -605,7 +605,7 @@
                     "pattern": "^[0-9a-fA-F]{40}$"
                   }
                 ],
-                "description": "Commit SHA the comment applies to, normally the pull request's head SHA.",
+                "description": "Commit SHA the comment applies to, normally the head SHA.",
                 "minLength": 1,
                 "type": "string"
               },
@@ -701,7 +701,7 @@
                     ]
                   }
                 ],
-                "description": "Side of the diff for startLine. Required with startLine.",
+                "description": "Diff side of the start line. Required with the start line.",
                 "type": "string"
               }
             },
@@ -727,7 +727,7 @@
                 "pattern": "^[0-9a-fA-F]{40}$"
               }
             ],
-            "description": "Commit SHA the comment applies to, normally the pull request's head SHA.",
+            "description": "Commit SHA the comment applies to, normally the head SHA.",
             "minLength": 1,
             "type": "string"
           },
@@ -1011,7 +1011,7 @@
                 "type": "string"
               },
               "draft": {
-                "description": "Open the pull request as a draft. Defaults to false.",
+                "description": "Open as a draft. Defaults to false.",
                 "type": "boolean"
               },
               "head": {
@@ -1021,12 +1021,12 @@
                 "type": "string"
               },
               "headRepository": {
-                "description": "Repository that holds the head branch. Needed only when it is a different repository owned by the same organization.",
+                "description": "Repository holding the head branch, when it is another repository of the same organization.",
                 "minLength": 1,
                 "type": "string"
               },
               "maintainerCanModify": {
-                "description": "Whether maintainers of the base repository may push to the head branch. Omit to use GitHub's default.",
+                "description": "Whether base repository maintainers may push to the head branch. Omit for GitHub's default.",
                 "type": "boolean"
               },
               "repository": {
@@ -1076,7 +1076,7 @@
             "type": "string"
           },
           "draft": {
-            "description": "Open the pull request as a draft. Defaults to false.",
+            "description": "Open as a draft. Defaults to false.",
             "type": "boolean"
           },
           "head": {
@@ -1086,12 +1086,12 @@
             "type": "string"
           },
           "headRepository": {
-            "description": "Repository that holds the head branch. Needed only when it is a different repository owned by the same organization.",
+            "description": "Repository holding the head branch, when it is another repository of the same organization.",
             "minLength": 1,
             "type": "string"
           },
           "maintainerCanModify": {
-            "description": "Whether maintainers of the base repository may push to the head branch. Omit to use GitHub's default.",
+            "description": "Whether base repository maintainers may push to the head branch. Omit for GitHub's default.",
             "type": "boolean"
           },
           "repository": {
@@ -1371,7 +1371,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "ID of the comment, as returned when listing comments.",
+                "description": "Comment ID from listing comments.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -1399,7 +1399,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "ID of the comment, as returned when listing comments.",
+            "description": "Comment ID from listing comments.",
             "minimum": 1,
             "type": "integer"
           },
@@ -1475,7 +1475,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "ID of the comment, as returned when listing comments.",
+                "description": "Comment ID from listing comments.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -1503,7 +1503,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "ID of the comment, as returned when listing comments.",
+            "description": "Comment ID from listing comments.",
             "minimum": 1,
             "type": "integer"
           },
@@ -2551,7 +2551,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "ID of the check run, as returned when listing a commit's check runs.",
+                "description": "Check run ID from listing a commit's check runs.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -2562,7 +2562,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Maximum number of results on the page, from 1 to 100.",
+                "description": "Maximum results per page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -2574,7 +2574,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+                "description": "Page to read, from 1. The previous result gives the next page.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -2604,7 +2604,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "ID of the check run, as returned when listing a commit's check runs.",
+            "description": "Check run ID from listing a commit's check runs.",
             "minimum": 1,
             "type": "integer"
           },
@@ -2615,7 +2615,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Maximum number of results on the page, from 1 to 100.",
+            "description": "Maximum results per page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -2627,7 +2627,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+            "description": "Page to read, from 1. The previous result gives the next page.",
             "minimum": 1,
             "type": "integer"
           },
@@ -2779,7 +2779,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Maximum number of results on the page, from 1 to 100.",
+                "description": "Maximum results per page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -2791,12 +2791,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+                "description": "Page to read, from 1. The previous result gives the next page.",
                 "minimum": 1,
                 "type": "integer"
               },
               "ref": {
-                "description": "Commit SHA, branch or tag to list results for. Use a pull request's head SHA to see results for that revision.",
+                "description": "Commit SHA, branch or tag. Use a pull request's head SHA for its latest revision.",
                 "maxLength": 1024,
                 "minLength": 1,
                 "type": "string"
@@ -2827,7 +2827,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Maximum number of results on the page, from 1 to 100.",
+            "description": "Maximum results per page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -2839,12 +2839,12 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+            "description": "Page to read, from 1. The previous result gives the next page.",
             "minimum": 1,
             "type": "integer"
           },
           "ref": {
-            "description": "Commit SHA, branch or tag to list results for. Use a pull request's head SHA to see results for that revision.",
+            "description": "Commit SHA, branch or tag. Use a pull request's head SHA for its latest revision.",
             "maxLength": 1024,
             "minLength": 1,
             "type": "string"
@@ -3001,7 +3001,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Maximum number of results on the page, from 1 to 100.",
+                "description": "Maximum results per page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -3013,12 +3013,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+                "description": "Page to read, from 1. The previous result gives the next page.",
                 "minimum": 1,
                 "type": "integer"
               },
               "ref": {
-                "description": "Commit SHA, branch or tag to list results for. Use a pull request's head SHA to see results for that revision.",
+                "description": "Commit SHA, branch or tag. Use a pull request's head SHA for its latest revision.",
                 "maxLength": 1024,
                 "minLength": 1,
                 "type": "string"
@@ -3049,7 +3049,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Maximum number of results on the page, from 1 to 100.",
+            "description": "Maximum results per page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -3061,12 +3061,12 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+            "description": "Page to read, from 1. The previous result gives the next page.",
             "minimum": 1,
             "type": "integer"
           },
           "ref": {
-            "description": "Commit SHA, branch or tag to list results for. Use a pull request's head SHA to see results for that revision.",
+            "description": "Commit SHA, branch or tag. Use a pull request's head SHA for its latest revision.",
             "maxLength": 1024,
             "minLength": 1,
             "type": "string"
@@ -3198,7 +3198,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Maximum number of results on the page, from 1 to 100.",
+                "description": "Maximum results per page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -3221,7 +3221,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+                "description": "Page to read, from 1. The previous result gives the next page.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -3251,7 +3251,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Maximum number of results on the page, from 1 to 100.",
+            "description": "Maximum results per page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -3274,7 +3274,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+            "description": "Page to read, from 1. The previous result gives the next page.",
             "minimum": 1,
             "type": "integer"
           },
@@ -3403,7 +3403,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Maximum number of results on the page, from 1 to 100.",
+                "description": "Maximum results per page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -3415,7 +3415,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+                "description": "Page to read, from 1. The previous result gives the next page.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -3458,7 +3458,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Maximum number of results on the page, from 1 to 100.",
+            "description": "Maximum results per page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -3470,7 +3470,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+            "description": "Page to read, from 1. The previous result gives the next page.",
             "minimum": 1,
             "type": "integer"
           },
@@ -3661,7 +3661,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Maximum number of results on the page, from 1 to 100.",
+                "description": "Maximum results per page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -3684,7 +3684,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+                "description": "Page to read, from 1. The previous result gives the next page.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -3714,7 +3714,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Maximum number of results on the page, from 1 to 100.",
+            "description": "Maximum results per page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -3737,7 +3737,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+            "description": "Page to read, from 1. The previous result gives the next page.",
             "minimum": 1,
             "type": "integer"
           },
@@ -3935,7 +3935,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Maximum number of results on the page, from 1 to 100.",
+                "description": "Maximum results per page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -3958,7 +3958,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+                "description": "Page to read, from 1. The previous result gives the next page.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -3988,7 +3988,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Maximum number of results on the page, from 1 to 100.",
+            "description": "Maximum results per page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -4011,7 +4011,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+            "description": "Page to read, from 1. The previous result gives the next page.",
             "minimum": 1,
             "type": "integer"
           },
@@ -4163,7 +4163,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Maximum number of results on the page, from 1 to 100.",
+                "description": "Maximum results per page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -4186,7 +4186,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+                "description": "Page to read, from 1. The previous result gives the next page.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -4216,7 +4216,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Maximum number of results on the page, from 1 to 100.",
+            "description": "Maximum results per page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -4239,7 +4239,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+            "description": "Page to read, from 1. The previous result gives the next page.",
             "minimum": 1,
             "type": "integer"
           },
@@ -4382,7 +4382,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Maximum number of results on the page, from 1 to 100.",
+                "description": "Maximum results per page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -4394,7 +4394,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+                "description": "Page to read, from 1. The previous result gives the next page.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -4449,7 +4449,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Maximum number of results on the page, from 1 to 100.",
+            "description": "Maximum results per page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -4461,7 +4461,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
+            "description": "Page to read, from 1. The previous result gives the next page.",
             "minimum": 1,
             "type": "integer"
           },
@@ -4712,7 +4712,7 @@
                     "pattern": "^[0-9a-fA-F]{40}$"
                   }
                 ],
-                "description": "Head SHA of the pull request you checked. The merge is refused if the head has changed.",
+                "description": "Head SHA you checked. The merge is refused if the head changed.",
                 "minLength": 1,
                 "type": "string"
               },
@@ -4726,7 +4726,7 @@
                     ]
                   }
                 ],
-                "description": "How to merge: merge adds a merge commit, squash combines the commits into one and rebase replays them onto the base branch.",
+                "description": "merge adds a merge commit, squash combines the commits into one, and rebase replays them onto the base branch.",
                 "type": "string"
               },
               "number": {
@@ -4785,7 +4785,7 @@
                 "pattern": "^[0-9a-fA-F]{40}$"
               }
             ],
-            "description": "Head SHA of the pull request you checked. The merge is refused if the head has changed.",
+            "description": "Head SHA you checked. The merge is refused if the head changed.",
             "minLength": 1,
             "type": "string"
           },
@@ -4799,7 +4799,7 @@
                 ]
               }
             ],
-            "description": "How to merge: merge adds a merge commit, squash combines the commits into one and rebase replays them onto the base branch.",
+            "description": "merge adds a merge commit, squash combines the commits into one, and rebase replays them onto the base branch.",
             "type": "string"
           },
           "number": {
@@ -4958,7 +4958,7 @@
                 "type": "string"
               },
               "revision": {
-                "description": "Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision.",
+                "description": "Revision id from versions in an earlier result. Omit for the latest inspected revision.",
                 "maxLength": 129,
                 "type": "string"
               }
@@ -5614,7 +5614,7 @@
                 "type": "string"
               },
               "revision": {
-                "description": "Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision.",
+                "description": "Revision id from versions in an earlier result. Omit for the latest inspected revision.",
                 "maxLength": 129,
                 "type": "string"
               }
@@ -5647,7 +5647,7 @@
             "type": "string"
           },
           "revision": {
-            "description": "Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision.",
+            "description": "Revision id from versions in an earlier result. Omit for the latest inspected revision.",
             "maxLength": 129,
             "type": "string"
           }
@@ -6292,7 +6292,7 @@
                 "type": "string"
               },
               "revision": {
-                "description": "Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision.",
+                "description": "Revision id from versions in an earlier result. Omit for the latest inspected revision.",
                 "maxLength": 129,
                 "type": "string"
               }
@@ -6387,7 +6387,7 @@
                 "type": "string"
               },
               "revision": {
-                "description": "Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision.",
+                "description": "Revision id from versions in an earlier result. Omit for the latest inspected revision.",
                 "maxLength": 129,
                 "type": "string"
               }
@@ -6498,7 +6498,7 @@
                     ]
                   }
                 ],
-                "description": "Side of the diff for startLine. Required with startLine.",
+                "description": "Diff side of the start line. Required with the start line.",
                 "type": "string"
               }
             },
@@ -6539,7 +6539,7 @@
                     "pattern": "^[0-9a-fA-F]{40}$"
                   }
                 ],
-                "description": "Head SHA of the pull request you reviewed. The review is refused if the pull request has newer commits.",
+                "description": "Head SHA you reviewed. The review is refused if newer commits exist.",
                 "minLength": 1,
                 "type": "string"
               },
@@ -6612,7 +6612,7 @@
                 "pattern": "^[0-9a-fA-F]{40}$"
               }
             ],
-            "description": "Head SHA of the pull request you reviewed. The review is refused if the pull request has newer commits.",
+            "description": "Head SHA you reviewed. The review is refused if newer commits exist.",
             "minLength": 1,
             "type": "string"
           },
@@ -7342,7 +7342,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "ID of the comment, as returned when listing comments.",
+                "description": "Comment ID from listing comments.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -7385,7 +7385,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "ID of the comment, as returned when listing comments.",
+            "description": "Comment ID from listing comments.",
             "minimum": 1,
             "type": "integer"
           },
@@ -7509,14 +7509,14 @@
             ],
             "properties": {
               "assignees": {
-                "description": "Replacement assignee usernames; an empty list removes all assignees. Omit to keep the current assignees.",
+                "description": "Replacement usernames; an empty list removes all. Omit to keep the current ones.",
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
               },
               "body": {
-                "description": "New description in Markdown; an empty string clears it. Omit to keep the current one.",
+                "description": "New description in Markdown; an empty string clears it. Omit to keep it.",
                 "type": "string"
               },
               "duplicateIssueId": {
@@ -7526,12 +7526,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "ID, not number, of the issue this one duplicates. Required when stateReason is duplicate.",
+                "description": "ID, not number, of the duplicated issue. Required when the state reason is duplicate.",
                 "minimum": 1,
                 "type": "integer"
               },
               "labels": {
-                "description": "Replacement label names; an empty list removes all labels. Omit to keep the current labels.",
+                "description": "Replacement label names; an empty list removes all. Omit to keep the current ones.",
                 "items": {
                   "type": "string"
                 },
@@ -7577,7 +7577,7 @@
                     ]
                   }
                 ],
-                "description": "Reason for the state change: completed, not_planned or duplicate when closing, reopened when reopening. Requires state.",
+                "description": "completed, not_planned or duplicate when closing; reopened when reopening. Requires state.",
                 "type": "string"
               },
               "title": {
@@ -7609,14 +7609,14 @@
         ],
         "properties": {
           "assignees": {
-            "description": "Replacement assignee usernames; an empty list removes all assignees. Omit to keep the current assignees.",
+            "description": "Replacement usernames; an empty list removes all. Omit to keep the current ones.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "body": {
-            "description": "New description in Markdown; an empty string clears it. Omit to keep the current one.",
+            "description": "New description in Markdown; an empty string clears it. Omit to keep it.",
             "type": "string"
           },
           "duplicateIssueId": {
@@ -7626,12 +7626,12 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "ID, not number, of the issue this one duplicates. Required when stateReason is duplicate.",
+            "description": "ID, not number, of the duplicated issue. Required when the state reason is duplicate.",
             "minimum": 1,
             "type": "integer"
           },
           "labels": {
-            "description": "Replacement label names; an empty list removes all labels. Omit to keep the current labels.",
+            "description": "Replacement label names; an empty list removes all. Omit to keep the current ones.",
             "items": {
               "type": "string"
             },
@@ -7677,7 +7677,7 @@
                 ]
               }
             ],
-            "description": "Reason for the state change: completed, not_planned or duplicate when closing, reopened when reopening. Requires state.",
+            "description": "completed, not_planned or duplicate when closing; reopened when reopening. Requires state.",
             "type": "string"
           },
           "title": {
@@ -7904,7 +7904,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "ID of the comment, as returned when listing comments.",
+                "description": "Comment ID from listing comments.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -7947,7 +7947,7 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "ID of the comment, as returned when listing comments.",
+            "description": "Comment ID from listing comments.",
             "minimum": 1,
             "type": "integer"
           },
@@ -8309,7 +8309,7 @@
                 "type": "string"
               },
               "revision": {
-                "description": "Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision.",
+                "description": "Revision id from versions in an earlier result. Omit for the latest inspected revision.",
                 "maxLength": 129,
                 "type": "string"
               }
@@ -8362,7 +8362,7 @@
             "type": "string"
           },
           "revision": {
-            "description": "Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision.",
+            "description": "Revision id from versions in an earlier result. Omit for the latest inspected revision.",
             "maxLength": 129,
             "type": "string"
           }

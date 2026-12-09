@@ -283,8 +283,8 @@ function toolDetail(args: Record<string, unknown>): ToolDetail | undefined {
     if (value != null) return { kind, value: String(value) };
   }
   // Keep the requested position first without interpreting another owner's units.
-  const { offset, snapshotId } = args;
+  const { offset, snapshot_id: snapshotId } = args;
   if (typeof snapshotId !== "string" || snapshotId === "") return undefined;
   if (typeof offset !== "number" || !Number.isSafeInteger(offset)) return undefined;
-  return { kind: "machine", value: JSON.stringify({ offset, snapshotId }) };
+  return { kind: "machine", value: JSON.stringify({ offset, snapshot_id: snapshotId }) };
 }

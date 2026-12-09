@@ -8,13 +8,13 @@ import (
 )
 
 type Patch struct {
-	ProjectID      *string          `json:"projectId,omitzero" jsonschema_description:"Project whose sessions the schedule starts. An empty string starts sessions outside any Project."`
-	Title          *string          `json:"title,omitzero" jsonschema_description:"Short name shown in the schedule list. An empty string clears it."`
+	ProjectID      *string          `json:"projectId,omitzero" jsonschema_description:"Project the sessions start in. An empty string starts them outside any Project."`
+	Title          *string          `json:"title,omitzero" jsonschema_description:"Short name for the schedule list. An empty string clears it."`
 	Instructions   *string          `json:"instructions,omitzero" jsonschema_description:"Complete, self-contained instructions for each scheduled session."`
-	CWD            *string          `json:"cwd,omitzero" jsonschema_description:"Existing directory each scheduled session works in. An empty string uses the default workspace."`
-	ModelSelection flamemodel.Patch `json:"modelSelection,omitzero" jsonschema_description:"Model for scheduled sessions. Set provider and model together, or both to empty strings for the default model."`
-	Cron           *string          `json:"cron,omitzero" jsonschema_description:"Five-field cron expression (minute hour day-of-month month day-of-week) read in timeZone."`
-	TimeZone       *string          `json:"timeZone,omitzero" jsonschema_description:"IANA time zone the cron expression is read in, such as Asia/Shanghai."`
+	CWD            *string          `json:"cwd,omitzero" jsonschema_description:"Existing working directory for the sessions. An empty string uses the default workspace."`
+	ModelSelection flamemodel.Patch `json:"modelSelection,omitzero" jsonschema_description:"Model for the sessions. Set provider and model together, or both to empty strings for the default model."`
+	Cron           *string          `json:"cron,omitzero" jsonschema_description:"Five-field cron expression: minute hour day-of-month month day-of-week."`
+	TimeZone       *string          `json:"timeZone,omitzero" jsonschema_description:"IANA time zone for the cron expression, such as Asia/Shanghai."`
 	Enabled        *bool            `json:"enabled,omitzero" jsonschema_description:"False pauses the schedule; true resumes it."`
 }
 

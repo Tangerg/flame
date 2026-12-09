@@ -13,9 +13,9 @@ type TableInput struct {
 
 type ToolTableInput struct {
 	ID       string                `json:"id" jsonschema:"minLength=1,maxLength=128" jsonschema_description:"Document id from knowledgebase_list_documents or knowledgebase_search."`
-	Revision int64                 `json:"revision" jsonschema:"minimum=1" jsonschema_description:"Document revision the line numbers were read from."`
-	Header   knowledge.PageLine    `json:"header" jsonschema_description:"Page and line of the table's header row, numbered from 1."`
-	Ranges   []knowledge.LineRange `json:"ranges" jsonschema:"minItems=1,maxItems=100" jsonschema_description:"Lines holding the table rows, each as page, firstLine and lastLine, numbered from 1 and inclusive. List them in page order without overlap."`
+	Revision int64                 `json:"revision" jsonschema:"minimum=1" jsonschema_description:"Document revision the line numbers come from."`
+	Header   knowledge.PageLine    `json:"header" jsonschema_description:"Page and line of the header row."`
+	Ranges   []knowledge.LineRange `json:"ranges" jsonschema:"minItems=1,maxItems=100" jsonschema_description:"Line ranges holding the rows, inclusive, in page order without overlap."`
 }
 
 type TableRead struct {

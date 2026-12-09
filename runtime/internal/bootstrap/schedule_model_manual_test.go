@@ -97,7 +97,13 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 			time.Sleep(10 * time.Millisecond)
 		}
 	} else {
-		if err := json.Unmarshal([]byte(script.receipt.Load().(string)), &accepted, json.RejectUnknownMembers(true)); err != nil || accepted.RunId == "" || accepted.SessionId == "" {
+		var received struct {
+			RunID     string `json:"run_id"`
+			SessionID string `json:"session_id"`
+		}
+		err := json.Unmarshal([]byte(script.receipt.Load().(string)), &received, json.RejectUnknownMembers(true))
+		accepted.RunId, accepted.SessionId = received.RunID, received.SessionID
+		if err != nil || accepted.RunId == "" || accepted.SessionId == "" {
 			root := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.Value.(*protocol.StartRunResponse).RunID}, "").(*protocol.RunRef)
 			encoded, _ := json.Marshal(root)
 			t.Fatalf("model did not receive original Run acceptance: %+v, %v; issued=%t exchanges=%d run=%s", accepted, err, script.issued.Load(), script.exchanges.Load(), encoded)

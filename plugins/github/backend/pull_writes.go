@@ -112,7 +112,7 @@ func (c *connector) mergePull(ctx context.Context, input contractwire.MergePullI
 		return contractwire.MergeResult{}, invalidInput("an exact inspected head SHA is required for merge")
 	}
 	if input.MergeMethod != contractwire.Merge && input.MergeMethod != contractwire.Squash && input.MergeMethod != contractwire.Rebase {
-		return contractwire.MergeResult{}, invalidInput("mergeMethod must be merge, squash or rebase")
+		return contractwire.MergeResult{}, invalidInput("merge method must be merge, squash or rebase")
 	}
 	payload := struct {
 		SHA     string                   `json:"sha"`

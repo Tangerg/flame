@@ -20,7 +20,7 @@
               "minimum": -9223372036854775808
             }
           ],
-          "description": "Maximum number of characters to return, up to 8192.",
+          "description": "Maximum characters to return, up to 8192.",
           "minimum": 1,
           "type": "integer"
         },
@@ -31,12 +31,12 @@
               "minimum": -9223372036854775808
             }
           ],
-          "description": "Character offset to start reading from. Use 0 for the beginning or the nextOffset from the previous result.",
+          "description": "Character offset to start at: 0, or next_offset from the previous result.",
           "minimum": 0,
           "type": "integer"
         },
         "snapshotId": {
-          "description": "The snapshotId returned by web_fetch, copied exactly.",
+          "description": "Snapshot ID returned by web_fetch.",
           "maxLength": 64,
           "minLength": 64,
           "type": "string"

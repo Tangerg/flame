@@ -61,7 +61,7 @@ func validateIssueStateChange(state *contractwire.State, reason *contractwire.St
 		case !known:
 			return invalidInput("unknown issue state reason")
 		case state == nil:
-			return invalidInput("stateReason requires an explicit state change")
+			return invalidInput("a state reason requires an explicit state change")
 		case *state != implied:
 			return invalidInput(fmt.Sprintf("state reason %s requires %s state", *reason, implied))
 		}

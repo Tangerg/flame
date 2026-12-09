@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -48,12 +47,9 @@ func NewFailedToolReceipt(failure *tool.Failure) (ToolReceipt, error) {
 	return receipt, nil
 }
 
+// NewJSONToolReceipt projects result exactly as a NewTool call returns it.
 func NewJSONToolReceipt[R any](result R) (ToolReceipt, error) {
-	encoded, err := json.Marshal(result)
-	if err != nil {
-		return ToolReceipt{}, err
-	}
-	output, err := tool.NewJSONOutput(encoded)
+	output, err := modelJSONOutput(result)
 	if err != nil {
 		return ToolReceipt{}, err
 	}

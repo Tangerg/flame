@@ -111,7 +111,7 @@ it(
             operations: [
               {
                 id: "",
-                installationId: "fixture-installation",
+                installation_id: "fixture-installation",
                 contribution: "fixture",
                 method: "inspect",
               },
@@ -218,7 +218,7 @@ it(
       const scalarData = structuredClone(request);
       scalarData.operations.push({
         id: "preview",
-        installationId: "fixture-installation",
+        installation_id: "fixture-installation",
         contribution: "fixture",
         method: "inspect",
       });

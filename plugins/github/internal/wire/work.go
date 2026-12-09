@@ -4,7 +4,7 @@ import "github.com/Tangerg/flame/sdk/go/instant"
 
 type ReviewWorkInput struct {
 	IssueInput
-	Revision string `json:"revision,omitempty" jsonschema:"maxLength=129" jsonschema_description:"Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision."`
+	Revision string `json:"revision,omitempty" jsonschema:"maxLength=129" jsonschema_description:"Revision id from versions in an earlier result. Omit for the latest inspected revision."`
 }
 
 type ProjectReviewTarget struct {

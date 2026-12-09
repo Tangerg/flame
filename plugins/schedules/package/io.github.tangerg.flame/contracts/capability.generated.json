@@ -293,7 +293,7 @@
                     "minimum": 0
                   }
                 ],
-                "description": "Revision from schedules_list. The call is refused if the schedule changed since.",
+                "description": "Schedule revision. The call is refused if the schedule changed since.",
                 "type": "integer"
               },
               "id": {
@@ -318,7 +318,7 @@
                 "minimum": 0
               }
             ],
-            "description": "Revision from schedules_list. The call is refused if the schedule changed since.",
+            "description": "Schedule revision. The call is refused if the schedule changed since.",
             "type": "integer"
           },
           "id": {
@@ -391,6 +391,7 @@
             "additionalProperties": false,
             "properties": {
               "cursor": {
+                "description": "Next cursor from the previous page. Omit for the first page.",
                 "type": "string"
               },
               "limit": {
@@ -400,10 +401,11 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Maximum schedules per page, up to 100. Defaults to 100.",
                 "type": "integer"
               },
               "projectId": {
-                "description": "Only list schedules that start sessions in this Project. Omit to list every schedule.",
+                "description": "Project whose schedules to list. Omit to list all.",
                 "type": "string"
               }
             },
@@ -414,6 +416,7 @@
         "additionalProperties": false,
         "properties": {
           "cursor": {
+            "description": "Next cursor from the previous page. Omit for the first page.",
             "type": "string"
           },
           "limit": {
@@ -423,10 +426,11 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Maximum schedules per page, up to 100. Defaults to 100.",
             "type": "integer"
           },
           "projectId": {
-            "description": "Only list schedules that start sessions in this Project. Omit to list every schedule.",
+            "description": "Project whose schedules to list. Omit to list all.",
             "type": "string"
           }
         },
@@ -663,11 +667,11 @@
             "additionalProperties": false,
             "properties": {
               "cron": {
-                "description": "Five-field cron expression (minute hour day-of-month month day-of-week) read in timeZone.",
+                "description": "Five-field cron expression: minute hour day-of-month month day-of-week.",
                 "type": "string"
               },
               "cwd": {
-                "description": "Existing directory each scheduled session works in. An empty string uses the default workspace.",
+                "description": "Existing working directory for the sessions. An empty string uses the default workspace.",
                 "type": "string"
               },
               "enabled": {
@@ -681,7 +685,7 @@
                     "minimum": 0
                   }
                 ],
-                "description": "Revision from schedules_list. The call is refused if the schedule changed since.",
+                "description": "Schedule revision. The call is refused if the schedule changed since.",
                 "type": "integer"
               },
               "id": {
@@ -694,18 +698,18 @@
               },
               "modelSelection": {
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.UGF0Y2g",
-                "description": "Model for scheduled sessions. Set provider and model together, or both to empty strings for the default model."
+                "description": "Model for the sessions. Set provider and model together, or both to empty strings for the default model."
               },
               "projectId": {
-                "description": "Project whose sessions the schedule starts. An empty string starts sessions outside any Project.",
+                "description": "Project the sessions start in. An empty string starts them outside any Project.",
                 "type": "string"
               },
               "timeZone": {
-                "description": "IANA time zone the cron expression is read in, such as Asia/Shanghai.",
+                "description": "IANA time zone for the cron expression, such as Asia/Shanghai.",
                 "type": "string"
               },
               "title": {
-                "description": "Short name shown in the schedule list. An empty string clears it.",
+                "description": "Short name for the schedule list. An empty string clears it.",
                 "type": "string"
               }
             },
@@ -735,11 +739,11 @@
         "additionalProperties": false,
         "properties": {
           "cron": {
-            "description": "Five-field cron expression (minute hour day-of-month month day-of-week) read in timeZone.",
+            "description": "Five-field cron expression: minute hour day-of-month month day-of-week.",
             "type": "string"
           },
           "cwd": {
-            "description": "Existing directory each scheduled session works in. An empty string uses the default workspace.",
+            "description": "Existing working directory for the sessions. An empty string uses the default workspace.",
             "type": "string"
           },
           "enabled": {
@@ -753,7 +757,7 @@
                 "minimum": 0
               }
             ],
-            "description": "Revision from schedules_list. The call is refused if the schedule changed since.",
+            "description": "Schedule revision. The call is refused if the schedule changed since.",
             "type": "integer"
           },
           "id": {
@@ -766,18 +770,18 @@
           },
           "modelSelection": {
             "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.UGF0Y2g",
-            "description": "Model for scheduled sessions. Set provider and model together, or both to empty strings for the default model."
+            "description": "Model for the sessions. Set provider and model together, or both to empty strings for the default model."
           },
           "projectId": {
-            "description": "Project whose sessions the schedule starts. An empty string starts sessions outside any Project.",
+            "description": "Project the sessions start in. An empty string starts them outside any Project.",
             "type": "string"
           },
           "timeZone": {
-            "description": "IANA time zone the cron expression is read in, such as Asia/Shanghai.",
+            "description": "IANA time zone for the cron expression, such as Asia/Shanghai.",
             "type": "string"
           },
           "title": {
-            "description": "Short name shown in the schedule list. An empty string clears it.",
+            "description": "Short name for the schedule list. An empty string clears it.",
             "type": "string"
           }
         },

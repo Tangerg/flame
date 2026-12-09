@@ -2,7 +2,6 @@ package wire
 
 import (
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
-	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
 const (
@@ -14,8 +13,9 @@ const (
 )
 
 type ListInput struct {
-	protocol.PageQuery
-	ProjectID string `json:"projectId,omitempty" jsonschema_description:"Only list schedules that start sessions in this Project. Omit to list every schedule."`
+	Limit     *int   `json:"limit,omitzero" jsonschema_description:"Maximum schedules per page, up to 100. Defaults to 100."`
+	Cursor    string `json:"cursor,omitempty" jsonschema_description:"Next cursor from the previous page. Omit for the first page."`
+	ProjectID string `json:"projectId,omitempty" jsonschema_description:"Project whose schedules to list. Omit to list all."`
 }
 
 type Page struct {
@@ -29,7 +29,7 @@ type ItemInput struct {
 
 type DeleteInput struct {
 	ID               string `json:"id" jsonschema_description:"Schedule id from schedules_list."`
-	ExpectedRevision uint64 `json:"expectedRevision" jsonschema_description:"Revision from schedules_list. The call is refused if the schedule changed since."`
+	ExpectedRevision uint64 `json:"expectedRevision" jsonschema_description:"Schedule revision. The call is refused if the schedule changed since."`
 }
 
 type DeleteResult struct {

@@ -20,9 +20,8 @@ import (
 
 const serverInstructions = "Read the sales analysis results the user calculated in this project."
 
-const readSalesResultDescription = "Read a sales analysis result by ID, with its monthly and total amounts and whether it is still current.\n\n" +
-	"The user imports sales data and runs calculations in a project's Sales analysis view; this tool only reads finished results of the current project. Get the ID from the resultId of a delivery reference the user shares.\n\n" +
-	"Amounts are in USD cents. current is false once the dataset has a newer revision or a newer calculation exists for the same revision."
+const readSalesResultDescription = "Read a calculated sales result: its monthly and total amounts and whether it is current.\n\n" +
+	"The user imports data and runs calculations in the project's Sales analysis view; this tool reads finished results only. Amounts are in USD cents. current is false once the dataset or its calculation has a newer version."
 
 func classify(err error) (string, bool) {
 	switch {
@@ -109,8 +108,8 @@ func serve(ctx context.Context, data string) (err error) {
 	); err != nil {
 		return err
 	}
-	readResult, err := tool.NewFunc(tool.FuncConfig{Name: "read_sales_result", Description: readSalesResultDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input struct {
-		ResultID string `json:"resultId" jsonschema:"minLength=1,maxLength=128" jsonschema_description:"ID of the sales result, such as the resultId in a delivery reference the user shared."`
+	readResult, err := pluginsdk.NewTool(tool.FuncConfig{Name: "read_sales_result", Description: readSalesResultDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input struct {
+		ResultID string `json:"result_id" jsonschema:"minLength=1,maxLength=128" jsonschema_description:"Sales result ID from a delivery reference the user shared."`
 	}) (wire.ResultView, error) {
 		owner, err := pluginsdk.ToolContextFromContext(ctx)
 		if err != nil {

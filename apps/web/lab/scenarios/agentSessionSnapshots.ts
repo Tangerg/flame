@@ -406,14 +406,14 @@ const WEB_FETCH_CALL = settledTool(
 const WEB_BROWSE_MIDDLE_CALL = settledTool(
   "item_remote_web_browse_middle",
   "web_read_page",
-  { snapshotId: WEB_PAGE_FIRST.snapshotId, offset: 8192, limit: 128 },
+  { snapshot_id: WEB_PAGE_FIRST.snapshot_id, offset: 8192, limit: 128 },
   JSON.stringify(WEB_PAGE_MIDDLE),
 );
 
 const WEB_BROWSE_FINAL_CALL = settledTool(
   "item_remote_web_browse_final",
   "web_read_page",
-  { snapshotId: WEB_PAGE_FIRST.snapshotId, offset: 8320, limit: 8192 },
+  { snapshot_id: WEB_PAGE_FIRST.snapshot_id, offset: 8320, limit: 8192 },
   JSON.stringify(WEB_PAGE_FINAL),
 );
 
@@ -446,12 +446,12 @@ const SCHEDULES_CALL = settledTool(
         cron: "0 3 * * *",
         instructions: "Run the conformance gates and post the digest.",
         revision: 4,
-        timeZone: "UTC",
+        time_zone: "UTC",
         cwd: "",
-        modelSelection: { provider: "", model: "", reasoningEffort: "" },
-        createdAt: "2026-07-01T10:15:21.634Z",
-        nextRunAt: "2026-08-01T03:00:00Z",
-        latestRun: { sessionId: SESSION_ID, runId: "run_20260731", firedAt: "2026-07-31T03:00:00Z" },
+        model_selection: { provider: "", model: "", reasoning_effort: "" },
+        created_at: "2026-07-01T10:15:21.634Z",
+        next_run_at: "2026-08-01T03:00:00Z",
+        latest_run: { session_id: SESSION_ID, run_id: "run_20260731", fired_at: "2026-07-31T03:00:00Z" },
       },
       {
         id: "sch_weekly",
@@ -459,14 +459,14 @@ const SCHEDULES_CALL = settledTool(
         cron: "0 9 * * 1",
         instructions: "Check for released framework versions.",
         revision: 2,
-        timeZone: "UTC",
+        time_zone: "UTC",
         cwd: "",
-        modelSelection: { provider: "", model: "", reasoningEffort: "" },
-        createdAt: "2026-06-01T09:00:13.217Z",
-        latestRun: { sessionId: SESSION_ID, runId: "run_20260727", firedAt: "2026-07-27T09:00:00Z" },
+        model_selection: { provider: "", model: "", reasoning_effort: "" },
+        created_at: "2026-06-01T09:00:13.217Z",
+        latest_run: { session_id: SESSION_ID, run_id: "run_20260727", fired_at: "2026-07-27T09:00:00Z" },
       },
     ],
-    nextCursor: "",
+    next_cursor: "",
   }),
 );
 
