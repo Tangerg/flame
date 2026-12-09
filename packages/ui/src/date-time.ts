@@ -43,7 +43,7 @@ function parse(input: string | number | Date | undefined | null): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-type ClockPrecision = "minute" | "second";
+type ClockPrecision = "minute" | "second" | "millisecond";
 
 export function formatClock(
   locale: string,
@@ -52,16 +52,12 @@ export function formatClock(
 ): string {
   const d = parse(input);
   if (!d) return "";
-  return precision === "second"
-    ? dateTimeFormat(locale, "hms", {
-        hour: "numeric",
-        minute: "2-digit",
-        second: "2-digit",
-      }).format(d)
-    : dateTimeFormat(locale, "hm", {
-        hour: "numeric",
-        minute: "2-digit",
-      }).format(d);
+  return dateTimeFormat(locale, precision, {
+    hour: "numeric",
+    minute: "2-digit",
+    second: precision === "minute" ? undefined : "2-digit",
+    fractionalSecondDigits: precision === "millisecond" ? 3 : undefined,
+  }).format(d);
 }
 
 export function dayKey(

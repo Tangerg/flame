@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useLayoutEffect, useRef } from "react";
-import { formatClock, formatDay, isConcealed, Tooltip } from "@flame/ui";
+import { formatClock, formatDay, isConcealed, Tooltip, vocab } from "@flame/ui";
 import { AgentRow } from "@/ui/agent/index";
 import { StatusDot } from "@/ui/atoms/status-dot";
 import { useLocale, useT, type Translate } from "@/lib/i18n/index";
@@ -11,6 +11,18 @@ import { sessionIsRunning, sessionIsWaiting } from "@/features/navigation/public
 import { color, leading, space, type as typeStep, weight } from "@flame/ui/tokens.stylex";
 const sr = stylex.create({
   host: { position: "relative", userSelect: "none" },
+  labeledTitle: {
+    display: "flex",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    minInlineSize: 0,
+    gap: space.s1_5,
+  },
+  qualifier: {
+    maxInlineSize: "min(38%, 14ch)",
+    flexShrink: 0,
+    fontVariantNumeric: "tabular-nums",
+  },
   status: { color: color.muted },
   preview: { display: "grid", gap: space.s1, lineHeight: leading.body },
   previewTitle: { fontWeight: weight.medium },
@@ -19,6 +31,7 @@ const sr = stylex.create({
 
 interface Props {
   session: WorkSession;
+  qualifier?: string;
   active: boolean;
   indented?: boolean;
   onSelect: (id: string) => void;
@@ -33,7 +46,7 @@ function sessionAttention(t: Translate, session: WorkSession): string | undefine
   return undefined;
 }
 
-export function SessionRow({ session, active, indented = false, onSelect }: Props) {
+export function SessionRow({ session, qualifier, active, indented = false, onSelect }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -78,6 +91,7 @@ export function SessionRow({ session, active, indented = false, onSelect }: Prop
             aria-describedby={description}
             aria-label={[
               title,
+              qualifier,
               session.favorite ? t("session.status.pinned") : undefined,
               attentionLabel || (running ? t("session.status.running") : undefined),
             ]
@@ -120,7 +134,19 @@ export function SessionRow({ session, active, indented = false, onSelect }: Prop
               )
             }
           >
-            {title}
+            {qualifier ? (
+              <span {...stylex.props(sr.labeledTitle)}>
+                <bdi dir="auto" {...stylex.props(vocab.truncate)}>
+                  {title}
+                </bdi>
+                <span
+                  dir="rtl"
+                  {...stylex.props(sr.qualifier, sr.metadata, typeStep.uiXs, vocab.truncate)}
+                >
+                  <bdi dir="auto">{qualifier}</bdi>
+                </span>
+              </span>
+            ) : title}
           </AgentRow>
           <span id={description} hidden>
             {[project, session.workspacePath, time].filter(Boolean).join(" — ")}

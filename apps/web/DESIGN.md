@@ -447,6 +447,10 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   identity. A collapsed project or folder reports how many Sessions need
   attention.
   Navigation labels keep their beginning in view and truncate at the end.
+  Repeated Session titles in the same list carry one inline qualifier. Use a
+  distinct Project or working folder when available, or the last activity
+  time. The qualifier shares the title line and leaves the status and action
+  slots available.
   A Session row displays the full title, Project, working path and last activity
   on hover or keyboard focus. A clipped Project title shows its full text in
   the same interaction.

@@ -1,9 +1,11 @@
 import * as stylex from "@stylexjs/stylex";
 import { useId, useState } from "react";
 import { Icon, TextButton } from "@/ui/index";
-import { vocab } from "@flame/ui";
+import { formatClock, formatDay, vocab } from "@flame/ui";
+import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { SessionRow } from "@/features/sidebar/ui/SessionRow";
-import { useT } from "@/lib/i18n/index";
+import { useLocale, useT, type Translate } from "@/lib/i18n/index";
+import { sessionDisplayTitle } from "@/features/agent/public/session";
 import { type WorkIndexActions } from "@/features/navigation/public/workIndex";
 import { type WorkSession } from "@/features/navigation/public/workIndex";
 import { space } from "@flame/ui/tokens.stylex";
@@ -15,10 +17,66 @@ const sl = stylex.create({
     paddingBlock: space.s1,
     textAlign: "start",
   },
-  moreNested: { paddingLeft: "var(--nested-row-indent)" },
+  moreNested: { paddingInlineStart: "var(--nested-row-indent)" },
 });
 
 const VISIBLE_CAP = 5;
+
+function distinctFolderLabels(sessions: readonly WorkSession[]): string[] | undefined {
+  const paths = sessions.map((session) => session.workspacePath);
+  const labels = workspaceLabels(paths);
+  if (paths.length < 2 || labels.size !== paths.length || paths.some((path) => !path)) {
+    return undefined;
+  }
+  const parts = paths.map((path) => (labels.get(path) ?? path).split("/"));
+  // Leave out shared directory names when the title already ties these rows together.
+  while (parts.every((path) => path.length > 1 && path.at(-1) === parts[0]?.at(-1))) {
+    for (const path of parts) path.pop();
+  }
+  return parts.map((path) => path.join("/"));
+}
+
+function activityLabels(sessions: readonly WorkSession[], locale: string): string[] {
+  const days = sessions.map((session) => formatDay(locale, session.time));
+  const sameDay = new Set(days).size === 1;
+  const labelsAt = (precision: "second" | "millisecond") =>
+    sessions.map((session, index) => {
+      const clock = formatClock(locale, session.time, precision);
+      return sameDay ? clock : `${days[index]} ${clock}`.trim();
+    });
+  const seconds = labelsAt("second");
+  return new Set(seconds).size === sessions.length ? seconds : labelsAt("millisecond");
+}
+
+function repeatedTitleQualifiers(
+  sessions: readonly WorkSession[],
+  t: Translate,
+  locale: string,
+): ReadonlyMap<string, string> {
+  const byTitle = new Map<string, WorkSession[]>();
+  for (const session of sessions) {
+    const title = sessionDisplayTitle(t, session.title);
+    const matches = byTitle.get(title);
+    if (matches) matches.push(session);
+    else byTitle.set(title, [session]);
+  }
+
+  const qualifiers = new Map<string, string>();
+  for (const matches of byTitle.values()) {
+    if (matches.length < 2) continue;
+    const projects = matches.map((session) => session.projectName ?? "");
+    const distinctProjects = projects.every(Boolean) && new Set(projects).size === matches.length
+      ? projects
+      : undefined;
+    const folders = distinctProjects ? undefined : distinctFolderLabels(matches);
+    const labels = distinctProjects ?? folders ?? activityLabels(matches, locale);
+    matches.forEach((session, index) => {
+      const label = labels[index];
+      if (label) qualifiers.set(session.id, label);
+    });
+  }
+  return qualifiers;
+}
 
 export function SessionList({
   sessions,
@@ -32,6 +90,7 @@ export function SessionList({
   indented?: boolean;
 }) {
   const t = useT();
+  const locale = useLocale();
   const olderId = useId();
   const [showAll, setShowAll] = useState(false);
   const recent = sessions.slice(0, VISIBLE_CAP);
@@ -39,10 +98,12 @@ export function SessionList({
   const activeOlder = older.filter((session) => session.id === activeSessionId);
   const extraCount = older.length - activeOlder.length;
   const visibleOlder = showAll ? older : activeOlder;
+  const qualifiers = repeatedTitleQualifiers(sessions, t, locale);
   const renderRow = (session: WorkSession) => (
     <SessionRow
       key={session.id}
       session={session}
+      qualifier={qualifiers.get(session.id)}
       active={session.id === activeSessionId}
       indented={indented}
       onSelect={actions.selectSession}
