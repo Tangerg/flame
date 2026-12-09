@@ -777,6 +777,9 @@ without giving up their room, so the centered Composer does not move under typin
   middle click. The × is not in the tab order — a focusable sibling inside a
   `tablist` is an unallowed child, and Delete on the focused tab is the ARIA
   practice for a closable tab.
+  Keyboard focus outlines the whole tab, including the space reserved for its
+  actions. The reorder control describes its keys and announces the panel's
+  display title and resulting position.
 
 An open workspace view has one mounted instance per exact Session and view ID.
 Dock tabs, the main view, the full-width source of an open Settings visit and

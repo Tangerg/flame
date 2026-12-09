@@ -206,6 +206,9 @@ export function DockHeader({
             return result && tab ? t("dock.tabs.moved", { title: tab.title, ...result }) : null;
           },
           handleLabel: (title) => t("dock.tabs.reorder", { title }),
+          instructions: t("dock.tabs.reorderInstructions"),
+          liftedLabel: (title) => t("dock.tabs.lifted", { title }),
+          unchangedLabel: (title) => t("dock.tabs.positionKept", { title }),
           moveLeftLabel: t("dock.tabs.moveLeft"),
           moveRightLabel: t("dock.tabs.moveRight"),
         }}

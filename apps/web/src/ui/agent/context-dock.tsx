@@ -1,3 +1,4 @@
+import { Accessibility } from "@dnd-kit/dom";
 import { DragDropProvider, KeyboardSensor, PointerSensor } from "@dnd-kit/react";
 import { Separator as ResizeHandle } from "react-resizable-panels";
 import { isSortableOperation, useSortable } from "@dnd-kit/react/sortable";
@@ -29,6 +30,7 @@ function SortableTabRow({
   disabled,
   dragging,
   reorderLabel,
+  reorderInstructions,
   onClose,
 }: {
   tab: AgentDockTab;
@@ -36,6 +38,7 @@ function SortableTabRow({
   disabled: boolean;
   dragging: boolean;
   reorderLabel: string;
+  reorderInstructions?: string;
   onClose(source: HTMLElement): void;
 }) {
   const { ref, handleRef, isDragging } = useSortable({ id: tab.id, index, disabled });
@@ -64,6 +67,8 @@ function SortableTabRow({
           ref={handleRef}
           data-dock-sort-handle=""
           aria-label={reorderLabel}
+          aria-description={reorderInstructions}
+          aria-pressed={isDragging}
           tabIndex={showHandle ? 0 : -1}
           variant="ghost"
           isIconOnly
@@ -118,6 +123,9 @@ interface AgentDockTabsProps {
   reorder?: {
     onMove: (id: string, toIndex: number) => string | null;
     handleLabel: (title: string) => string;
+    instructions: string;
+    liftedLabel: (title: string) => string;
+    unchangedLabel: (title: string) => string;
     moveLeftLabel: string;
     moveRightLabel: string;
   };
@@ -146,6 +154,8 @@ const styles = stylex.create({
     flexShrink: 0,
     alignItems: "center",
     borderRadius: "var(--dock-tab-radius)",
+    outline: { ":has(> [role=tab]:focus-visible)": "var(--focus-ring)" },
+    outlineOffset: "var(--focus-inset-offset)",
     color: {
       default: color.muted,
       ":hover": color.foreground,
@@ -284,7 +294,7 @@ function DockTab({
             aria-label={fileLabel ? tab.title : undefined}
             aria-description={tab.description}
             data-dock-tab-id={tab.id}
-            data-focus-inset=""
+            data-chrome-focus=""
             onKeyDown={(event) => {
               if (event.key !== "Delete" && event.key !== "Backspace") return;
               if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
@@ -403,9 +413,11 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
     };
   }, [tabStructure]);
   const move = (id: string, index: number) => {
-    if (!active.current || !reorder || !tabs.some((tab) => tab.id === id)) return;
+    if (!active.current || !reorder || !tabs.some((tab) => tab.id === id)) return false;
     const message = reorder.onMove(id, index);
-    if (message) setAnnouncement(message);
+    if (message === null) return false;
+    setAnnouncement(message);
+    return true;
   };
   const close = (tab: AgentDockTab, source: HTMLElement) => {
     const index = tabs.findIndex((item) => item.id === tab.id);
@@ -458,15 +470,20 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
       <DragDropProvider
         key={visible ? "active" : "hidden"}
         sensors={dockSortSensors}
-        onDragStart={({ operation }) =>
-          setDraggingId(operation.source ? String(operation.source.id) : null)
-        }
+        plugins={(defaults) => defaults.filter((plugin) => plugin !== Accessibility)}
+        onDragStart={({ operation }) => {
+          const tab = tabs.find(({ id }) => id === operation.source?.id);
+          setDraggingId(tab?.id ?? null);
+          if (tab && reorder) setAnnouncement(reorder.liftedLabel(tab.title));
+        }}
         onDragEnd={(event) => {
           setDraggingId(null);
-          if (event.canceled || !active.current || !isSortableOperation(event.operation)) return;
-          const source = event.operation.source;
-          if (source && event.operation.target && tabs.some((tab) => tab.id === source.id))
-            move(String(source.id), source.index);
+          if (!active.current || !reorder || !isSortableOperation(event.operation)) return;
+          const { source, target } = event.operation;
+          if (!source) return;
+          const tab = tabs.find(({ id }) => id === source.id);
+          if (tab && (event.canceled || !target || !move(tab.id, source.index)))
+            setAnnouncement(reorder.unchangedLabel(tab.title));
         }}
       >
         <TabsPrimitive.List
@@ -489,6 +506,7 @@ export function AgentDockTabs({ tabs, ariaLabel, fallbackFocus, reorder }: Agent
                 disabled={!visible || !reorder || tabs.length < 2}
                 dragging={draggingId !== null}
                 reorderLabel={reorder?.handleLabel(tab.title) ?? tab.title}
+                reorderInstructions={reorder?.instructions}
                 onClose={(source) => close(tab, source)}
               />
               <ContextMenu.Popover aria-label={tab.title} data-dock-tab-menu={tab.id}>
