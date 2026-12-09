@@ -34,7 +34,6 @@ const styles = stylex.create({
   hideWhenEmpty: { display: { default: null, ":empty": "none" } },
   searchBox: { flexShrink: 0 },
   searchGroup: {
-    height: "max(var(--control-height-md), var(--control-target-min))",
     borderRadius: radius.menu,
   },
   searchIcon: { marginInlineStart: space.s2 },

@@ -28,11 +28,11 @@ export function ViewHeader({
     <header data-slot="workspace-view-header" {...stylex.props(vs.contentHeader)}>
       {hasIdentity && (
         <div {...stylex.props(vs.headerIdentity, typeStep.uiSm)}>
+          {icon !== undefined && <span {...stylex.props(vs.headerIcon)}>{icon}</span>}
+          {identity !== undefined && <span {...stylex.props(vs.headerName)}>{identity}</span>}
           {navigation !== undefined && (
             <div {...stylex.props(vs.headerNavigation)}>{navigation}</div>
           )}
-          {icon !== undefined && <span {...stylex.props(vs.headerIcon)}>{icon}</span>}
-          {identity !== undefined && <span {...stylex.props(vs.headerName)}>{identity}</span>}
           {sub !== undefined && (
             <span {...stylex.props(vs.headerMetadata, vocab.muted, typeStep.uiXs)}>{sub}</span>
           )}

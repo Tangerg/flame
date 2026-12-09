@@ -675,6 +675,8 @@ The tab strip and directory share the leading text edge with the compact
 panels. A return control sits with the trailing controls so it cannot shift
 that edge. Directory search, compact panel controls and the file tree start
 at the same inset below the top of the work surface.
+The file reader keeps its identity on that leading edge and places its layout
+control at the trailing edge.
 
 Subagent detail keeps the selected task's identity, status, way back and stop
 action above its scrolling narrative. Overview counts belong to the list. The

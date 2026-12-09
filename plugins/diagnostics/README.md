@@ -21,8 +21,9 @@ recorded body, including blank lines and stack indentation. Histogram sample cou
 are dimensionless; measured sums, percentiles and averages retain their unit, as do
 dimensional counter values. Raw evidence keeps every original field.
 
-Only the span `error` status and metric kind (`histogram`, `counter`) badges use
-localized display words. `ok` and OpenTelemetry's `unset` (no status was set) are a
+Collapsed rows pair the observation name with trailing timing and status text.
+Only the span `error` status and metric kind (`histogram`, `counter`) use
+localized status words. `ok` and OpenTelemetry's `unset` (no status was set) are a
 span's ordinary ends, so a span names its status only when it failed; likewise it
 names its kind only when it is not the default `internal`. Open span kinds,
 provider-defined log severities,

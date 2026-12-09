@@ -34,7 +34,8 @@ const styles = stylex.create({
       },
       position: "relative",
       display: "inline-flex",
-      height: "2.25rem",
+      height:
+        "max(var(--control-target-min, 0px), var(--control-height-md, 2.25rem))",
       alignItems: "center",
       overflow: "hidden",
       borderStyle: "solid",

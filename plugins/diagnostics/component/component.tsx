@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import * as token from "@flame/ui/tokens.stylex";
 import {
   failureText,
   type PluginComponentProps,
@@ -31,7 +32,6 @@ import {
   Button,
   Tooltip,
   Icon,
-  Chip,
   ListRow,
 } from "@flame/ui";
 import { en } from "./locales/en";
@@ -48,7 +48,22 @@ const CATALOGS = { en, zh, "zh-TW": zhTW, ja, ko, es, fr, de };
 type Signal = "spans" | "metrics" | "logs";
 type Observation = SpanRow | MetricRow | LogRow;
 
-function title(
+const summaryMetadata: CSSProperties = {
+  display: "inline-flex",
+  flexWrap: "wrap",
+  justifyContent: "flex-end",
+  alignItems: "baseline",
+  columnGap: token.space.s2,
+  rowGap: token.space.s0_5,
+  marginInlineStart: "auto",
+  minWidth: 0,
+  color: token.color.muted,
+  fontSize: token.fontSize.uiSm,
+  fontWeight: token.weight.regular,
+  fontVariantNumeric: "tabular-nums",
+};
+
+function observationSummary(
   row: Observation,
   t: Translate,
   clock: Intl.DateTimeFormat,
@@ -58,24 +73,27 @@ function title(
     return (
       <RecordSummary
         title={row.name}
-        // Internal is OpenTelemetry's default kind and OK/unset a span's ordinary ends;
-        // only other kinds and an error are named.
-        description={
-          row.kind === "internal"
-            ? t("duration.ms", { ms: measure.format(row.durationMillis) })
-            : t("span.meta", {
-                ms: measure.format(row.durationMillis),
-                kind: row.kind,
-              })
-        }
         status={
-          row.status === "error" && (
-            <Chip color="danger">{t("span.status.error")}</Chip>
-          )
+          <span style={summaryMetadata}>
+            {row.status === "error" && (
+              <span style={{ color: token.color.dangerSoftForeground }}>
+                {t("span.status.error")}
+              </span>
+            )}
+            <bdi>
+              {row.kind === "internal"
+                ? t("duration.ms", { ms: measure.format(row.durationMillis) })
+                : t("span.meta", {
+                    ms: measure.format(row.durationMillis),
+                    kind: row.kind,
+                  })}
+            </bdi>
+          </span>
         }
       />
     );
-  if ("severity" in row)
+  if ("severity" in row) {
+    const time = new Date(row.timeMs);
     return (
       <RecordSummary
         title={
@@ -84,19 +102,20 @@ function title(
             .find((line) => line.trim())
             ?.trim() ?? row.severity
         }
-        description={
-          <time dateTime={new Date(row.timeMs).toISOString()}>
-            {clock.format(new Date(row.timeMs))}
-          </time>
+        status={
+          <span style={summaryMetadata}>
+            <bdi>{row.severity}</bdi>
+            <time dateTime={time.toISOString()}>{clock.format(time)}</time>
+          </span>
         }
-        status={<Chip>{row.severity}</Chip>}
       />
     );
+  }
   return (
     <RecordSummary
       title={row.name}
       description={row.description || undefined}
-      status={<Chip>{t(`metric.kind.${row.kind}`)}</Chip>}
+      status={<span style={summaryMetadata}>{t(`metric.kind.${row.kind}`)}</span>}
     />
   );
 }
@@ -147,11 +166,13 @@ function DiagnosticsReport({
       aria-label={t("observations.title")}
     >
       {rows.map((row) => (
-        <ListRow key={`${signal}:${row.id}`}>
+        <ListRow key={`${signal}:${row.id}`} style={{ paddingBlock: token.space.s1 }}>
           <Disclosure>
             <Disclosure.Heading>
-              <Disclosure.Trigger>
-                {title(row, t, clock, measure)}
+              <Disclosure.Trigger
+                style={{ minBlockSize: "max(var(--control-height-sm), var(--control-target-min))" }}
+              >
+                {observationSummary(row, t, clock, measure)}
                 <Disclosure.Indicator />
               </Disclosure.Trigger>
             </Disclosure.Heading>

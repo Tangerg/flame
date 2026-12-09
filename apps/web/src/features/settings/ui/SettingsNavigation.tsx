@@ -106,7 +106,6 @@ const styles = stylex.create({
   railInset: { paddingInline: "var(--density-navigation-gutter)" },
   header: { paddingBlock: `${space.s4} ${space.s2}` },
   searchField: {
-    height: "max(var(--control-height-md), var(--control-target-min))",
     borderRadius: "var(--settings-rail-radius)",
   },
   searchIcon: { marginInlineStart: space.s2 },
