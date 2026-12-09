@@ -469,6 +469,8 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   A selected session expands its group when it first appears in the index.
   The list's Show more control stays after the recent sessions. The additional
   rows follow it in tab order, and the current session remains visible on collapse.
+  When activity reorders a session that remains visible, its open menu and
+  keyboard focus stay with that session.
 - The sidebar, folder picker, and Session search use the shortest distinct
   directory suffix from the loaded catalog. The sidebar and picker lead with
   the folder name and show the qualifying directory on the same line when

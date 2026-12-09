@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Icon, TextButton } from "@/ui/index";
 import { formatClock, formatDay, vocab } from "@flame/ui";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
@@ -91,7 +91,6 @@ export function SessionList({
 }) {
   const t = useT();
   const locale = useLocale();
-  const olderId = useId();
   const [showAll, setShowAll] = useState(false);
   const recent = sessions.slice(0, VISIBLE_CAP);
   const older = sessions.slice(VISIBLE_CAP);
@@ -110,26 +109,21 @@ export function SessionList({
     />
   );
 
-  return (
-    <div {...stylex.props(vocab.column)}>
-      {recent.map(renderRow)}
-      {extraCount > 0 && (
-        <TextButton
-          type="button"
-          aria-controls={olderId}
-          aria-expanded={showAll}
-          onClick={() => setShowAll((open) => !open)}
-          shape="row"
-          size="xs"
-          className={stylex.props(sl.more, indented && sl.moreNested).className}
-        >
-          {showAll ? t("workIndex.showLess") : t("workIndex.showMore", { count: extraCount })}
-          <Icon name={showAll ? "chevron-up" : "chevron-down"} size="xs" />
-        </TextButton>
-      )}
-      <div id={olderId} hidden={visibleOlder.length === 0}>
-        {visibleOlder.map(renderRow)}
-      </div>
-    </div>
+  const disclosure = extraCount > 0 && (
+    <TextButton
+      key="show-more"
+      type="button"
+      aria-expanded={showAll}
+      onClick={() => setShowAll((open) => !open)}
+      shape="row"
+      size="xs"
+      className={stylex.props(sl.more, indented && sl.moreNested).className}
+    >
+      {showAll ? t("workIndex.showLess") : t("workIndex.showMore", { count: extraCount })}
+      <Icon name={showAll ? "chevron-up" : "chevron-down"} size="xs" />
+    </TextButton>
   );
+  // Keep the row and its menu mounted when live activity moves it past Show more.
+  const rows = [...recent.map(renderRow), disclosure, ...visibleOlder.map(renderRow)];
+  return <div {...stylex.props(vocab.column)}>{rows}</div>;
 }

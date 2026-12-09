@@ -190,8 +190,10 @@ export function SessionActionsMenu({
       </Menu.Item>
     </>
   );
+  // The menu follows its Session as activity reorders the list. A submenu
+  // moving under a stationary pointer must not replace keyboard focus.
   const more = (
-    <Dropdown>
+    <Dropdown highlightItemOnHover={false}>
       <Button
         ref={triggerRef}
         data-focus-inset=""
