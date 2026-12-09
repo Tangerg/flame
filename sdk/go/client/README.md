@@ -51,10 +51,10 @@ identities fails observation before delivery. Keyed Start and Resume
 redelivery returns the original acknowledgement with a nil event iterator.
 Use `SubscribeRun` to open another observation of that Segment.
 
-`WatchRuntimeTopics` calls back each time its subscription opens and again for
-each change on the watched topics or a resync, so a background worker reacts to
-committed Runtime changes instead of polling. A failed subscription reopens with
-backoff until the context ends.
+`WatchRuntimeTopics` reports a resync of the watched topics each time its
+subscription opens and then each change on those topics, so a background worker
+reacts to committed Runtime changes instead of polling. A failed subscription
+reopens with backoff until the context ends.
 
 Backend implementations use `sdk/go/plugin`. Add this client only when
 they need a Runtime callback; the backend SDK does not depend on the client.

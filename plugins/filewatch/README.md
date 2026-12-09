@@ -78,7 +78,9 @@ prune only the oldest confirmed historical rows. Pending rows are never removed.
 `events` returns compact headers; `event` reads one full immutable capture so large
 instruction/path archives do not exceed the callback's response frame budget.
 Capacity exhaustion stops observation explicitly; pending reconciliation continues.
-The one-second wake checks configuration and pending intent, not the filesystem.
+Runtime plugin-data notices make the watcher re-read its configuration, and Run
+changes resume pending intents. Only a failed read or admission retries on a
+backoff clock; a read failure reopens the current configuration once it reads again.
 Accepted intents continue reconciliation even after the rule is disabled. An
 unavailable model or refused Run opening stays pending with `dispatchError` rather
 than changing its selection or inventing success. Uninstalling a package removes

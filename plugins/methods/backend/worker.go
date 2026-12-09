@@ -63,7 +63,7 @@ func (c *connector) runWorker(ctx context.Context, host *runtimeclient.Client, c
 		default:
 		}
 	}
-	go host.WatchRuntimeTopics(ctx, []protocol.RuntimeTopic{protocol.TopicRunsChanged, protocol.TopicProjectsChanged}, signal, func(err error) {
+	go host.WatchRuntimeTopics(ctx, []protocol.RuntimeTopic{protocol.TopicRunsChanged, protocol.TopicProjectsChanged}, func(protocol.RuntimeEvent) { signal() }, func(err error) {
 		slog.WarnContext(ctx, "methods: watch Runtime changes", "error", err)
 	})
 	dirty := true

@@ -120,23 +120,62 @@ func (w *watcher) dispatchStatus(err error) bool {
 	return previous != w.status.DispatchError
 }
 
+func (w *watcher) dispatchFailing() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.status.DispatchError != ""
+}
+
 func (w *watcher) invocation() framecall.Invocation {
 	return framecall.Invocation{ID: uuid.NewString(), Origin: extension.Automatic, Target: w.target}
 }
 
+const maxRetry = 30 * time.Second
+
+// Configuration changes arrive as plugin data notices and dispatch progress as
+// Run changes. Only a failed read or admission retries on a clock, because
+// nothing announces that its cause cleared.
 func (w *watcher) run(ctx context.Context) {
 	loop := &observationLoop{watcher: w}
 	defer w.observationStatus(0, filewatch.Inactive, nil)
 	defer func() { loop.stream.close() }()
+	configured, progressed := make(chan struct{}, 1), make(chan struct{}, 1)
+	signal := func(changed chan struct{}) {
+		select {
+		case changed <- struct{}{}:
+		default:
+		}
+	}
+	go w.host.client.WatchRuntimeTopics(ctx, []protocol.RuntimeTopic{protocol.TopicPluginDataChanged, protocol.TopicRunsChanged}, func(event protocol.RuntimeEvent) {
+		if event.Type != protocol.RuntimeRunsChanged {
+			signal(configured)
+		}
+		if event.Type != protocol.RuntimePluginDataChanged {
+			signal(progressed)
+		}
+	}, func(err error) {
+		slog.WarnContext(ctx, "filewatch: watch Runtime changes", "error", err)
+	})
 	loop.refresh(ctx)
 	w.reconcile(ctx)
-	timer := time.NewTicker(time.Second)
-	defer timer.Stop()
+	failures := 0
+	var retry <-chan time.Time
 	for {
+		if !loop.stale && !w.dispatchFailing() {
+			retry, failures = nil, 0
+		} else if retry == nil {
+			retry = time.After(min(time.Second<<min(failures, 5), maxRetry))
+			failures++
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-timer.C:
+		case <-configured:
+			loop.refresh(ctx)
+		case <-progressed:
+			w.reconcile(ctx)
+		case <-retry:
+			retry = nil
 			loop.refresh(ctx)
 			w.reconcile(ctx)
 		case notice, open := <-loop.notices:
@@ -155,6 +194,9 @@ type observationLoop struct {
 	current    filewatch.Configuration
 	generation string
 	cursor     filewatch.Cursor
+	// stale means a failed read closed the stream, so the current revision
+	// must be reopened rather than recognized as already watched.
+	stale bool
 }
 
 func (l *observationLoop) fail(ctx context.Context, err error) {
@@ -171,12 +213,14 @@ func (l *observationLoop) closeStream() {
 func (l *observationLoop) refresh(ctx context.Context) {
 	configuration, err := l.watcher.store.configuration(ctx)
 	if err != nil {
+		l.stale = true
 		l.fail(ctx, err)
 		return
 	}
-	if configuration.Revision() == l.current.Revision() {
+	if !l.stale && configuration.Revision() == l.current.Revision() {
 		return
 	}
+	l.stale = false
 	l.closeStream()
 	l.current = configuration
 	trigger, enabled := l.current.Trigger()

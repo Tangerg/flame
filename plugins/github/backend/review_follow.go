@@ -64,7 +64,7 @@ func (c *connector) reviewBackground(lifetime context.Context, interval time.Dur
 			var progress <-chan struct{}
 			if c.issuePolicy != nil && client != nil {
 				changed := make(chan struct{}, 1)
-				go client.WatchRuntimeTopics(ctx, []protocol.RuntimeTopic{protocol.TopicRunsChanged, protocol.TopicProjectsChanged}, func() {
+				go client.WatchRuntimeTopics(ctx, []protocol.RuntimeTopic{protocol.TopicRunsChanged, protocol.TopicProjectsChanged}, func(protocol.RuntimeEvent) {
 					select {
 					case changed <- struct{}{}:
 					default:
