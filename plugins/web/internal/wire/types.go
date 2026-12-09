@@ -21,9 +21,9 @@ type SearchResult struct {
 }
 
 type BrowseInput struct {
-	SnapshotID string `json:"snapshotId" jsonschema:"minLength=64,maxLength=64"`
-	Offset     int64  `json:"offset" jsonschema:"minimum=0"`
-	Limit      int64  `json:"limit" jsonschema:"minimum=1"`
+	SnapshotID string `json:"snapshotId" jsonschema:"minLength=64,maxLength=64" jsonschema_description:"The snapshotId returned by web_fetch, copied exactly."`
+	Offset     int64  `json:"offset" jsonschema:"minimum=0" jsonschema_description:"Character offset to start reading from. Use 0 for the beginning or the nextOffset from the previous result."`
+	Limit      int64  `json:"limit" jsonschema:"minimum=1" jsonschema_description:"Maximum number of characters to return, up to 8192."`
 }
 
 func (BrowseInput) JSONSchemaConstraints() jsonschema.Constraints {

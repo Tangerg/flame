@@ -83,9 +83,9 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "knowledgebase"}
 	for _, tool := range r.poMCPTools(server, func(tools []protocol.MCPTool) bool {
-		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "read_knowledge_document" })
+		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "read_document" })
 	}) {
-		if tool.Name == "read_knowledge_document" {
+		if tool.Name == "read_document" {
 			kb.toolName.Store(tool.ModelName)
 		}
 	}

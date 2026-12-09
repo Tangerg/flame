@@ -202,7 +202,7 @@ describe("Go Runtime ↔ HTTP ↔ Web Projects", () => {
     );
     await fixture.awaitMCPTools(
       { origin: { type: "installation", installationId: installation.id }, name: "github" },
-      (tools) => tools.some((tool) => tool.name === "review_work"),
+      (tools) => tools.some((tool) => tool.name === "get_review_work"),
     );
     const route = {
       installationId: installation.id,

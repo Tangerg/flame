@@ -14,7 +14,7 @@ import (
 )
 
 func scheduleToolsReady(tools []protocol.MCPTool) bool {
-	return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "list_schedules" })
+	return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "list" })
 }
 
 func scheduleQuery(r *poMCPRuntime, query protocol.PageQuery) protocol.CallPluginRequest {

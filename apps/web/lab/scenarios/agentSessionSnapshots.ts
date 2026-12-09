@@ -61,12 +61,12 @@ const SAFETY_CLASS: Record<string, "safe" | "write" | "exec" | "network"> = {
   codeintel_lsp: "exec",
   inspect_workspace: "safe",
   read_shell_output: "safe",
-  list_schedules: "exec",
+  schedules_list: "exec",
   list_skills: "safe",
   load_skill: "safe",
   read_skill_resource: "safe",
   propose_skill: "safe",
-  memory_search_memory: "safe",
+  memory_search: "safe",
   search_tools: "safe",
   read_tool_result: "safe",
   ask_user: "safe",
@@ -78,10 +78,10 @@ const SAFETY_CLASS: Record<string, "safe" | "write" | "exec" | "network"> = {
   apply_patch: "write",
   shell: "exec",
   stop_shell: "exec",
-  web_web_search: "exec",
-  web_web_fetch: "exec",
-  web_web_browse: "exec",
-  web_http_request: "exec",
+  web_search: "exec",
+  web_fetch: "exec",
+  web_read_page: "exec",
+  web_request: "exec",
 };
 
 function safetyClassOf(name: string): "safe" | "write" | "exec" | "network" {
@@ -343,7 +343,7 @@ const GLOB_CALL = settledTool(
 
 const MEMORY_CALL = settledTool(
   "item_search_memory",
-  "memory_search_memory",
+  "memory_search",
   { query: "compaction cutpoint" },
   [
     "1. The compaction cutpoint is chosen by the Runtime, never by the client.",
@@ -357,14 +357,14 @@ const TOOL_SEARCH_CALL = settledTool(
   { query: "schedule" },
   [
     "Not loaded:",
-    "  [flame] create_schedule, list_schedules, delete_schedule",
+    "  [schedules] schedules_create, schedules_list, schedules_delete",
     "  [mcp:github] create_issue",
   ].join("\n"),
 );
 
 const WEB_SEARCH_CALL = settledTool(
   "item_remote_web_search",
-  "web_web_search",
+  "web_search",
   { query: "sqlite wal checkpoint starvation" },
   JSON.stringify({
     query: "sqlite wal checkpoint starvation",
@@ -398,28 +398,28 @@ const WEB_PAGE_FINAL = capturedWebPage(2);
 
 const WEB_FETCH_CALL = settledTool(
   "item_remote_web_fetch",
-  "web_web_fetch",
+  "web_fetch",
   { url: WEB_PAGE_FIRST.url, format: "markdown" },
   JSON.stringify(WEB_PAGE_FIRST),
 );
 
 const WEB_BROWSE_MIDDLE_CALL = settledTool(
   "item_remote_web_browse_middle",
-  "web_web_browse",
+  "web_read_page",
   { snapshotId: WEB_PAGE_FIRST.snapshotId, offset: 8192, limit: 128 },
   JSON.stringify(WEB_PAGE_MIDDLE),
 );
 
 const WEB_BROWSE_FINAL_CALL = settledTool(
   "item_remote_web_browse_final",
-  "web_web_browse",
+  "web_read_page",
   { snapshotId: WEB_PAGE_FIRST.snapshotId, offset: 8320, limit: 8192 },
   JSON.stringify(WEB_PAGE_FINAL),
 );
 
 const HTTP_CALL = settledTool(
   "item_remote_http",
-  "web_http_request",
+  "web_request",
   { method: "GET", url: "http://127.0.0.1:17171/v2/health/ready" },
   JSON.stringify({
     status: 200,
@@ -436,7 +436,7 @@ const HTTP_CALL = settledTool(
 
 const SCHEDULES_CALL = settledTool(
   "item_remote_schedules",
-  "list_schedules",
+  "schedules_list",
   {},
   JSON.stringify({
     rows: [
@@ -2264,7 +2264,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
       NARRATIVE_COMPACTION,
       narrativeTool(
         "item_n_search",
-        "web_web_search",
+        "web_search",
         { query: "stripe idempotency key retry" },
         {
           results: [
@@ -2462,7 +2462,7 @@ export const RUNTIME_AGENT_SESSION_SNAPSHOTS: Readonly<
         finishedAt: "2026-07-31T08:00:00.069Z",
         durationMillis: 38,
         tool: {
-          name: "genui_ui_present",
+          name: "genui_present",
           arguments: GENUI_REPORT,
           result: GENUI_REPORT,
         },

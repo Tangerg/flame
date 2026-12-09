@@ -10,7 +10,7 @@ export const selection = {
     .max(32)
     .optional()
     .describe(
-      "Exact property names or decimal array indexes in the documented inspection view. Use [] to inspect its root. Omit for a summary.",
+      "Property names or array indexes selecting part of the full view; [] selects all of it. Omit for the summary.",
     ),
   offset: z
     .number()
@@ -19,7 +19,7 @@ export const selection = {
     .max(LIMITS.inputBytes)
     .optional()
     .describe(
-      "Continue the selected collection or string at its returned nextOffset.",
+      "Where to continue: the nextOffset from the previous call. Defaults to 0 and requires path.",
     ),
   limit: z
     .number()
@@ -28,7 +28,7 @@ export const selection = {
     .max(MODEL_LIMITS.maximumTextCharacters)
     .optional()
     .describe(
-      "At most 32 collection entries or 4096 Unicode code points. The byte budget can return fewer entries with nextOffset.",
+      "How many entries (default 20, at most 32) or characters (default 2048, at most 4096) to return; fewer may come back with a nextOffset. Requires path.",
     ),
 };
 

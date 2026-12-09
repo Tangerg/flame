@@ -37,8 +37,8 @@ const mcpFixtureSource = fileURLToPath(new URL("./mcp-ping.mjs", import.meta.url
 export const managedSkillName = "runtime-http-e2e";
 
 const managedPackageTools = [
-  ["memory", "search_memory"],
-  ["schedules", "list_schedules"],
+  ["memory", "search"],
+  ["schedules", "list"],
 ] as const;
 type ManagedPackage = (typeof managedPackageTools)[number][0];
 

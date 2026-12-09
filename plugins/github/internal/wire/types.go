@@ -28,21 +28,21 @@ func (Filter) JSONSchemaEnum() []string {
 }
 
 type ListInput struct {
-	Repository string `json:"repository" jsonschema:"minLength=3,maxLength=256"`
-	State      Filter `json:"state"`
-	Page       int64  `json:"page" jsonschema:"minimum=1"`
-	Limit      int    `json:"limit" jsonschema:"minimum=1,maximum=100"`
+	Repository string `json:"repository" jsonschema:"minLength=3,maxLength=256" jsonschema_description:"Repository as owner/name."`
+	State      Filter `json:"state" jsonschema_description:"State to list: open, closed or all."`
+	Page       int64  `json:"page" jsonschema:"minimum=1" jsonschema_description:"Page to read, starting at 1. Pass the nextPage of the previous result to continue."`
+	Limit      int    `json:"limit" jsonschema:"minimum=1,maximum=100" jsonschema_description:"Maximum number of results on the page, from 1 to 100."`
 }
 
 type IssueInput struct {
-	Repository string `json:"repository" jsonschema:"minLength=3,maxLength=256"`
-	Number     int64  `json:"number" jsonschema:"minimum=1"`
+	Repository string `json:"repository" jsonschema:"minLength=3,maxLength=256" jsonschema_description:"Repository as owner/name."`
+	Number     int64  `json:"number" jsonschema:"minimum=1" jsonschema_description:"Issue or pull request number."`
 }
 
 type FileInput struct {
-	Repository string  `json:"repository" jsonschema:"minLength=3,maxLength=256"`
-	Path       string  `json:"path" jsonschema:"minLength=1,maxLength=4096"`
-	Ref        *string `json:"ref,omitzero" jsonschema:"minLength=1,maxLength=1024"`
+	Repository string  `json:"repository" jsonschema:"minLength=3,maxLength=256" jsonschema_description:"Repository as owner/name."`
+	Path       string  `json:"path" jsonschema:"minLength=1,maxLength=4096" jsonschema_description:"File path from the repository root, without a leading slash."`
+	Ref        *string `json:"ref,omitzero" jsonschema:"minLength=1,maxLength=1024" jsonschema_description:"Branch, tag or commit SHA to read. Defaults to the repository's default branch."`
 }
 
 type Issue struct {

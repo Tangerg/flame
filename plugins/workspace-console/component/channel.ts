@@ -170,8 +170,8 @@ export function useConsoleChannel(
                   if (value.reference) {
                     const tool =
                       surface === "terminal"
-                        ? "terminal_output"
-                        : "browser_page";
+                        ? "read_terminal"
+                        : "read_browser_page";
                     const accepted = context.composer?.addReference({
                       label: labels.share,
                       text:

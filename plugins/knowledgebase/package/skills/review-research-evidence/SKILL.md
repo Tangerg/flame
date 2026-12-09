@@ -5,16 +5,16 @@ description: Verify a Project question against original sources and reuse a revi
 
 Establish the question, relevant definitions and dates, permitted sources,
 deadline, and what evidence would resolve it. If the user selects reviewed work,
-call `read_research_work` with its ID and revision in the current Project
+call `knowledgebase_read_research` with its ID and revision in the current Project
 Session. Use the returned method version and inspect the retained claims before
 reusing it. For work needing recheck, revisit the affected evidence. Stop relying
 on a claim whose source is unavailable.
 
-Use `read_knowledge_document` with the material ID and revision to get the page
+Use `knowledgebase_read_document` with the material ID and revision to get the page
 count and any PDF extraction gaps. Request a page or an exact line range to
 inspect the source. Search results give the starting page, line and column of
 each excerpt. Record the portions actually inspected and any unreadable or
-unexamined portions. For a fixed-layout table, use `read_knowledge_table` to
+unexamined portions. For a fixed-layout table, use `knowledgebase_read_table` to
 locate the actual cells before citing them. For each proposed claim, include the strongest
 supporting and conflicting passages with their revision and selection. Check
 whether apparently independent sources have a common origin. Check whether a

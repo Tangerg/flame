@@ -69,7 +69,7 @@ func TestWebInstalledSecretsBelongToInstallationAndModelReadsHaveDefiniteRefusal
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "web"}
 	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 4 })
 	for _, tool := range tools {
-		if tool.Name == "web_search" {
+		if tool.Name == "search" {
 			name.Store(tool.ModelName)
 		}
 	}

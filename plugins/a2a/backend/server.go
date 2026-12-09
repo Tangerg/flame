@@ -19,10 +19,29 @@ import (
 )
 
 const (
-	agentsTool = "a2a_agents"
-	statusTool = "a2a_status"
-	sendTool   = "a2a_send"
-	cancelTool = "a2a_cancel"
+	listAgentsTool  = "list_agents"
+	sendMessageTool = "send_message"
+	getTaskTool     = "get_task"
+	cancelTaskTool  = "cancel_task"
+)
+
+const serverInstructions = "Send messages to configured remote agents and track the tasks they run."
+
+const (
+	listAgentsDescription = "List the remote agents you can message, with their descriptions.\n\n" +
+		"Use it to find the agent name for a2a_send_message. The user sets up these agents in the plugin's settings, and listing them does not contact them."
+
+	sendMessageDescription = "Send a text message to a remote agent and return its reply or the task it starts.\n\n" +
+		"The agent cannot see this conversation, and each call starts a new conversation with it, so put everything it needs in one message. You cannot answer a follow-up question on an earlier task.\n\n" +
+		"The agent usually returns a task before the work is done. When the result has a taskId, follow it with a2a_get_task and stop it with a2a_cancel_task, passing the returned requestId. The agent's full response is in valueJson.\n\n" +
+		"If the call fails, the agent may still have received the message; sending it again can start a duplicate task."
+
+	getTaskDescription = "Get the current state and results of a task started with a2a_send_message.\n\n" +
+		"Pass the requestId that a2a_send_message returned; this works only when that result had a taskId. The state field shows progress, and valueJson holds the task with the agent's latest status message and any results. Check again later until state is TASK_STATE_COMPLETED, TASK_STATE_FAILED, TASK_STATE_CANCELED or TASK_STATE_REJECTED.\n\n" +
+		"TASK_STATE_INPUT_REQUIRED and TASK_STATE_AUTH_REQUIRED mean the agent is waiting for something these tools cannot send; tell the user. This only reads the task and never sends the message again."
+
+	cancelTaskDescription = "Ask a remote agent to stop a task started with a2a_send_message.\n\n" +
+		"Pass the requestId that a2a_send_message returned. The returned state shows whether the task was canceled; the agent may finish or refuse instead. If the call fails, check the task with a2a_get_task before trying again."
 )
 
 const capabilityExport = "remote-agents"
@@ -35,7 +54,7 @@ func newServer(connector *connector) (*sdk.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.a2a", Version: "1.0.0"}, nil)
+	server := sdk.NewServer(&sdk.Implementation{Name: "flame.a2a", Version: "1.0.0"}, &sdk.ServerOptions{Instructions: serverInstructions})
 	backend, err := pluginmcp.NewBackend(server)
 	if err != nil {
 		return nil, err
@@ -57,19 +76,19 @@ func newServer(connector *connector) (*sdk.Server, error) {
 }
 
 func (c *connector) tools(contracts rpc.Contracts) ([]tool.Tool, error) {
-	agents, err := tool.NewFunc(tool.FuncConfig{Name: agentsTool, Description: contracts.Agents.Descriptor().Description}, c.list)
+	agents, err := tool.NewFunc(tool.FuncConfig{Name: listAgentsTool, Description: listAgentsDescription}, c.list)
 	if err != nil {
 		return nil, err
 	}
-	status, err := tool.NewFunc(tool.FuncConfig{Name: statusTool, Description: contracts.Status.Descriptor().Description}, c.statusTool)
+	status, err := tool.NewFunc(tool.FuncConfig{Name: getTaskTool, Description: getTaskDescription}, c.statusTool)
 	if err != nil {
 		return nil, err
 	}
-	send, err := commandTool[wire.SendRequest](sendTool, contracts.Send.Descriptor(), c.send)
+	send, err := commandTool[wire.SendRequest](sendMessageTool, sendMessageDescription, contracts.Send.Name(), c.send)
 	if err != nil {
 		return nil, err
 	}
-	cancel, err := commandTool[wire.TaskRequest](cancelTool, contracts.Cancel.Descriptor(), c.cancel)
+	cancel, err := commandTool[wire.TaskRequest](cancelTaskTool, cancelTaskDescription, contracts.Cancel.Name(), c.cancel)
 	if err != nil {
 		return nil, err
 	}
@@ -121,9 +140,9 @@ func (c *connector) registerMethods(backend *pluginmcp.Backend, contracts rpc.Co
 		receipts.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[pluginmcp.ReceiptRequest]) (pluginsdk.ToolReceipt, error) {
 			input := command.Input
 			switch input.Method {
-			case sendTool:
+			case sendMessageTool:
 				input.Method = contracts.Send.Name()
-			case cancelTool:
+			case cancelTaskTool:
 				input.Method = contracts.Cancel.Name()
 			default:
 				return pluginsdk.ToolReceipt{}, nil
@@ -134,8 +153,8 @@ func (c *connector) registerMethods(backend *pluginmcp.Backend, contracts rpc.Co
 	)
 }
 
-func commandTool[P any](name string, method frame.MethodDescriptor, execute func(context.Context, string, string, framevalue.JSON) (wire.Result, error)) (tool.Tool, error) {
-	return tool.NewFunc(tool.FuncConfig{Name: name, Description: method.Description}, func(ctx context.Context, _ P) (wire.Result, error) {
+func commandTool[P any](name, description, method string, execute func(context.Context, string, string, framevalue.JSON) (wire.Result, error)) (tool.Tool, error) {
+	return tool.NewFunc(tool.FuncConfig{Name: name, Description: description}, func(ctx context.Context, _ P) (wire.Result, error) {
 		id, err := pluginsdk.ToolCommandID(ctx)
 		if err != nil {
 			return wire.Result{}, err
@@ -144,7 +163,7 @@ func commandTool[P any](name string, method frame.MethodDescriptor, execute func
 		if err != nil {
 			return wire.Result{}, err
 		}
-		result, err := execute(ctx, method.Name, id, input)
+		result, err := execute(ctx, method, id, input)
 		return result, pluginsdk.RefusedToolFailure(err)
 	})
 }

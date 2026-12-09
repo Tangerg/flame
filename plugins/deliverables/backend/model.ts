@@ -6,7 +6,11 @@ import {
   type Assessment,
   type Revision,
 } from "../contracts/capability";
-import { formatCatalogSchema, inspectionSchema } from "../contracts/content";
+import {
+  STAGED_OPERATIONS,
+  formatCatalogSchema,
+  inspectionSchema,
+} from "../contracts/content";
 import {
   documentLayoutSchema,
   slideLayoutSchema,
@@ -19,66 +23,437 @@ import type { Reply } from "./archive";
 import { project, selectedPath, selection, size } from "./model-view";
 import { refusal } from "./refusal";
 
-// A model never names a Project; the Run's captured one scopes these calls.
-export const modelInputs = {
-  list: schemas.page,
-  create: schemas.create.omit({ project: true }),
-  import: schemas.import.omit({ project: true }),
-  catalog: z.strictObject({
-    format: schemas.format.optional(),
-    section: z
-      .enum(["overview", "create", "edit", "example", "engines", "limits"])
-      .optional(),
-    ...selection,
-  }),
-  read: schemas.readInput.extend({
-    ...selection,
-    sourceSha256: schemas.asset.shape.sha256
-      .optional()
-      .describe(
-        "For an inspection path, supply the sourceSha256 returned with the selected revision; a mismatch is refused.",
-      ),
-  }),
-  assessment: schemas.assessmentInput.extend(selection),
-  slides: schemas.readInput.extend({
-    ...selection,
-    sourceSha256: schemas.asset.shape.sha256
-      .optional()
-      .describe(
-        "For a layout path, supply the sourceSha256 returned with the selected revision; a mismatch is refused.",
-      ),
-  }),
-  sheets: schemas.readInput.extend({
-    ...selection,
-    sourceSha256: schemas.asset.shape.sha256
-      .optional()
-      .describe(
-        "For a sheet path, supply the sourceSha256 returned with the selected revision; a mismatch is refused.",
-      ),
-  }),
-  blocks: schemas.readInput.extend({
-    ...selection,
-    sourceSha256: schemas.asset.shape.sha256
-      .optional()
-      .describe(
-        "For a block path, supply the sourceSha256 returned with the selected revision; a mismatch is refused.",
-      ),
-  }),
+export type ModelTool = {
+  name: string;
+  title: string;
+  description: string;
+  input: z.ZodType;
 };
 
-export const modelDescriptions: Partial<Record<Operation, string>> = {
-  catalog:
-    "Read a short format/engine/limit overview first. Select format and section=create, edit or example for one exact authoring contract. section=engines or limits reads those facts. Large values support path/offset/limit; omitted entries remain retained, never inferred.",
-  read: 'Read a native revision summary with its exact revision and sourceSha256. To inspect original content, supply both returned identities and path (for example ["inspection","items"] or ["revision","provenance"]). Paths address document, revision, inspection, processing and assessments. Document head and the append-ordered assessment list are current projections; native inspection and revision content are immutable. Append an entry\'s key to inspect it; continue at nextOffset with the same revision and hash. Text positions count Unicode code points. Retained inspection truncation is reported separately from projection paging.',
-  slides:
-    'Read a PPTX revision\'s slide outline with its exact revision and sourceSha256. To inspect slides, supply both identities and a path such as ["slides","0","elements"] or ["slides","0","notes"]. Elements carry ids for setFrame/deleteElement/setChartData, frames in EMUs (914400 per inch), text runs with replaceText ids, and chart data with workbook "none", "chart" (editable) or "mixed" (refused). Copy current values into expect exactly.',
-  sheets:
-    'Read an XLSX revision\'s sheet outline with its exact revision and sourceSha256. To inspect cells, supply both identities and a path such as ["sheets","0","cells"] or ["sheets","0","locked"]. A cell carries its ref, the exact setCell expect, its shown value (a formula\'s calculated result, blank until recalculation) and, when one exists, the setCell input that reproduces it. Address a cell for setCell as "<sheet id>!<ref>" and copy expect exactly; an absent cell\'s expect is "".',
-  blocks:
-    'Read a DOCX revision\'s body outline (block counts and headings with their block index) with its exact revision and sourceSha256. To inspect blocks, supply both identities and a path such as ["blocks"] or ["blocks","12"]. A paragraph carries its block id, expect, style ("" when none), list and alignment facts and its text runs with replaceText ids; tables carry cell text. Copy a block\'s expect exactly into insertParagraph (after), deleteBlock or setParagraphStyle, and a run\'s text into replaceText expect.',
-  assessment:
-    'Read an exact render/review summary. Use path=["report","pages"], ["report","checks"], ["report","extractedText"], ["report","notes"] or ["assets"] for original evidence. Append an entry\'s key to inspect it and continue at nextOffset. The page tool returns a real PNG for visual review.',
-};
+const documentId = schemas.header.shape.id.describe(
+  "The document id, from deliverables_list or a result's documentId.",
+);
+const expectedRevision = schemas.expected.shape.expectedRevision.describe(
+  "The document's current revision id. The call is refused if a newer revision has been saved since.",
+);
+const before = schemas.page.shape.before.describe(
+  "The next value from the previous page. Omit to start with the newest.",
+);
+const limit = schemas.page.shape.limit.describe(
+  "How many entries to return, from 1 to 32.",
+);
+const title = schemas.create.shape.title.describe(
+  "The document title, up to 180 characters.",
+);
+const operationsJSON = schemas.edit.shape.operationsJSON.describe(
+  'The operations as a JSON string such as {"operations":[...]}, matching the format\'s edit schema from deliverables_read_catalog.',
+);
+const provenance = schemas.provenance
+  .extend({
+    sources: schemas.provenance.shape.sources.describe(
+      'The sources the content is based on, each with title, uri and note; use "" for a missing uri or note.',
+    ),
+    assumptions: schemas.provenance.shape.assumptions.describe(
+      "Assumptions the content relies on. May be empty.",
+    ),
+    units: schemas.provenance.shape.units.describe(
+      'The units of any figures, such as "USD million", or "".',
+    ),
+    reproduction: schemas.provenance.shape.reproduction.describe(
+      'How to reproduce the figures, or "".',
+    ),
+  })
+  .describe(
+    "Where the content came from. It is recorded with the revision but not verified.",
+  );
+const revisionView = schemas.readInput.extend({
+  id: documentId,
+  revision: schemas.readInput.shape.revision.describe(
+    "The revision id to read. Defaults to the current revision; required with path.",
+  ),
+  sourceSha256: schemas.asset.shape.sha256
+    .optional()
+    .describe(
+      "The sourceSha256 returned with that revision. Required with path; a mismatch is refused.",
+    ),
+  ...selection,
+});
+const nextPage = "Pass the returned next as before to get the following page.";
+const stagedEdits = Object.entries(STAGED_OPERATIONS)
+  .map(
+    ([format, operations]) =>
+      `${format.toUpperCase()} ${operations.join(", ")}`,
+  )
+  .join("; ");
+
+// A model never names a Project; the Run's captured one scopes list, create,
+// import and copy.
+export const modelTools = {
+  catalog: {
+    name: "read_catalog",
+    title: "Read the format catalog",
+    description: [
+      "Read the supported formats and the JSON schemas for creating and editing them.",
+      "Call this before deliverables_create, deliverables_edit or deliverables_suggest to get the exact shape of contentJSON or operationsJSON. The default overview lists what each format supports and cannot do, whether rendering is available, and size limits. Pass format with section `create`, `edit` or `example` to read that format's content schema, edit schema or a complete content example. Sections `engines` and `limits` take no format. PDFs can be imported and edited but not created.",
+      "Large sections come back in pages: add path to open part of a section, append an entry's key to go deeper, and continue at the returned nextOffset.",
+    ].join("\n\n"),
+    input: z.strictObject({
+      format: schemas.format
+        .optional()
+        .describe(
+          "The format to read. Required for sections create, edit and example; omit it for engines and limits.",
+        ),
+      section: z
+        .enum(["overview", "create", "edit", "example", "engines", "limits"])
+        .optional()
+        .describe("The part of the catalog to read. Defaults to overview."),
+      ...selection,
+      path: selection.path.describe(
+        "Property names or array indexes selecting part of the section. Defaults to the whole section; pass [] to page through it with offset.",
+      ),
+    }),
+  },
+  list: {
+    name: "list",
+    title: "List documents",
+    description: [
+      "List documents, spreadsheets, slide decks and PDFs, newest first.",
+      `In a project, only documents created or imported in that project are listed. Each entry has the document id, title, format and current revision id (head). ${nextPage}`,
+      "Use deliverables_read to open a document.",
+    ].join("\n\n"),
+    input: schemas.page.extend({ before, limit }),
+  },
+  read: {
+    name: "read",
+    title: "Read a document",
+    description: [
+      "Read a document revision's summary, then page through its content, checks and provenance.",
+      'Without path it returns the document, the revision (the current one unless you pass revision) with its sourceSha256, and counts of inspection items, checks, renders and reviews. To see more, call again with that revision, its sourceSha256 and a path into the view: document, revision, inspection, processing or assessments, such as ["inspection","items"], ["inspection","checks"] or ["revision","provenance"]. Append an entry\'s key to the path to open it, and continue at the returned nextOffset. Text offsets count Unicode code points.',
+      "Inspection items carry text runs, slides, sheets, pages and form fields with the ids edits use. For editable structure with edit preconditions, use deliverables_read_slides, deliverables_read_sheets or deliverables_read_blocks. To open a render or review listed under assessments, use deliverables_read_assessment.",
+    ].join("\n\n"),
+    input: revisionView,
+  },
+  slides: {
+    name: "read_slides",
+    title: "Read presentation slides",
+    description: [
+      "Read a PPTX revision's slides, elements and text with the ids slide edits need.",
+      'Without path it returns the slide size, the layouts insertSlide accepts, and one entry per slide with its element and note counts. Then call again with the returned revision, its sourceSha256 and a path such as ["slides","0","elements"] or ["slides","0","notes"]. Each element has its id, kind, frame in EMUs (914400 per inch), text runs with the ids replaceText needs, and chart data; a chart whose workbook is `mixed` cannot take setChartData.',
+      "Copy current values into an operation's expect exactly, then send the operations with deliverables_edit or deliverables_suggest. For XLSX use deliverables_read_sheets, and for DOCX use deliverables_read_blocks.",
+    ].join("\n\n"),
+    input: revisionView,
+  },
+  sheets: {
+    name: "read_sheets",
+    title: "Read workbook sheets",
+    description: [
+      "Read an XLSX revision's sheets and cells with the values setCell edits need.",
+      'Without path it returns each sheet\'s id, name, size and cell counts. Then call again with the returned revision, its sourceSha256 and a path such as ["sheets","0","cells"] or ["sheets","0","locked"]. Each cell has its ref, its exact expect, the value it shows (a formula\'s result stays blank until deliverables_recalculate runs) and, when one exists, the setCell value that reproduces it. Locked ranges in merges, tables and shared formulas refuse setCell.',
+      'Address a cell in setCell as "<sheet id>!<ref>" and copy its expect exactly; an empty cell\'s expect is "". A sheet id is also the sheetPart for CSV export with deliverables_export. For PPTX use deliverables_read_slides, and for DOCX use deliverables_read_blocks.',
+    ].join("\n\n"),
+    input: revisionView,
+  },
+  blocks: {
+    name: "read_blocks",
+    title: "Read document blocks",
+    description: [
+      "Read a DOCX revision's paragraphs and tables with the ids block edits need.",
+      'Without path it returns block, paragraph and table counts and each heading with its block index. Then call again with the returned revision, its sourceSha256 and a path such as ["blocks"] or ["blocks","12"]. A paragraph has its block id, expect, style ("" when none), list and alignment, and text runs with the ids replaceText needs; a table has its cell text.',
+      "Copy a block's expect exactly into insertParagraph (with after), deleteBlock or setParagraphStyle, and a run's text into replaceText's expect. Block ids are positions in that revision. Text in headers, footers and text boxes is in the inspection items of deliverables_read. For PPTX use deliverables_read_slides, and for XLSX use deliverables_read_sheets.",
+    ].join("\n\n"),
+    input: revisionView,
+  },
+  assessment: {
+    name: "read_assessment",
+    title: "Read a render or review",
+    description: [
+      "Read the report of a render or review of a document revision.",
+      'Without path it returns a summary: for a render, the page count and the number of error, warning and info checks; for a review, its verdict, pages and reviewer. Use path ["report","pages"] for each page\'s image assetId, ["report","checks"], ["report","extractedText"], ["report","notes"] for a review\'s notes, or ["assets"] for every file. Append an entry\'s key to open it, and continue at the returned nextOffset.',
+      "To look at a page, pass its assetId to deliverables_view_page.",
+    ].join("\n\n"),
+    input: schemas.assessmentInput.extend({
+      id: documentId,
+      revision: schemas.assessmentInput.shape.revision.describe(
+        "The revision the render or review belongs to.",
+      ),
+      assessmentId: schemas.assessmentInput.shape.assessmentId.describe(
+        "The id returned by deliverables_render or deliverables_review, or listed under assessments by deliverables_read.",
+      ),
+      ...selection,
+    }),
+  },
+  history: {
+    name: "list_revisions",
+    title: "List document revisions",
+    description: [
+      "List a document's revisions, newest first.",
+      `Each entry has the revision id, its parent, when and how it was made (create, import, copy, edit, recalculate or restore) and its size. Renders and reviews belong to one revision and do not carry over to later ones. ${nextPage}`,
+      "Use deliverables_read with a revision to inspect it, and deliverables_restore to make an earlier one current again.",
+    ].join("\n\n"),
+    input: schemas.historyInput.extend({ id: documentId, before, limit }),
+  },
+  create: {
+    name: "create",
+    title: "Create a document",
+    description: [
+      "Create a DOCX, XLSX or PPTX file from structured content.",
+      "First read the format's content schema with deliverables_read_catalog (section `create`, or `example` for a complete sample), then pass the content as contentJSON. The file is saved in the current project as the document's first revision.",
+      "Formula results are not computed on creation; run deliverables_recalculate before relying on them. Check the layout with deliverables_render. To start from an existing file instead, use deliverables_copy or deliverables_import.",
+    ].join("\n\n"),
+    input: schemas.create.omit({ project: true }).extend({
+      title,
+      format: schemas.create.shape.format.describe(
+        "The file format to create.",
+      ),
+      contentJSON: schemas.create.shape.contentJSON.describe(
+        "The content as a JSON string matching the format's create schema from deliverables_read_catalog.",
+      ),
+      provenance,
+    }),
+  },
+  edit: {
+    name: "edit",
+    title: "Edit a document",
+    description: [
+      "Apply edit operations to a document's current revision, saving a new revision.",
+      "Read the format's edit schema with deliverables_read_catalog (section `edit`), and the ids and expect values with deliverables_read_slides, deliverables_read_sheets or deliverables_read_blocks, or deliverables_read for PDFs. All operations apply together or not at all, and parts of the file you do not touch stay as they are.",
+      "The new revision starts without renders or reviews. In an XLSX, edits clear formula results until deliverables_recalculate runs. To propose changes for the user to adopt instead, use deliverables_suggest.",
+    ].join("\n\n"),
+    input: schemas.edit.extend({
+      id: documentId,
+      expectedRevision,
+      operationsJSON,
+      provenance: provenance
+        .optional()
+        .describe(
+          "Replaces the provenance recorded for the new revision. Defaults to the current revision's provenance.",
+        ),
+    }),
+  },
+  uploads: {
+    name: "list_uploads",
+    title: "List uploaded files",
+    description: [
+      "List files uploaded for import and how much of each has arrived.",
+      "The user uploads files in the Deliverables view. An upload is complete when received equals size; then pass its id as uploadId to deliverables_import.",
+    ].join("\n\n"),
+    input: schemas.empty,
+  },
+  import: {
+    name: "import",
+    title: "Import an uploaded file",
+    description: [
+      "Import a completed upload as a new document, keeping the original file.",
+      "Find the upload with deliverables_list_uploads; it must be complete. The file is saved unchanged in the current project as the document's first revision, and the upload is used up. Files with macros, encryption, active content or other unsupported features are refused rather than altered.",
+      "Imported PDFs can have pages rotated or reordered and form fields filled with deliverables_edit.",
+    ].join("\n\n"),
+    input: schemas.import.omit({ project: true }).extend({
+      title,
+      format: schemas.import.shape.format.describe(
+        "The uploaded file's format. It must match the file's contents.",
+      ),
+      uploadId: schemas.import.shape.uploadId.describe(
+        "The id of a complete upload from deliverables_list_uploads.",
+      ),
+      provenance,
+    }),
+  },
+  render: {
+    name: "render",
+    title: "Render a document",
+    description: [
+      "Render a document revision to a PDF with one image per page.",
+      "Use this to see the actual layout before a review or a PDF export. It needs a configured rendering engine (section `engines` of deliverables_read_catalog) and can take a while. The result has the render id, page count and check counts; read pages and checks with deliverables_read_assessment and look at a page with deliverables_view_page.",
+      "A successful render does not mean the layout is right; record what you saw with deliverables_review. Each revision needs its own render.",
+    ].join("\n\n"),
+    input: schemas.selected.extend({
+      id: documentId,
+      revision: schemas.selected.shape.revision.describe(
+        "The revision id to render.",
+      ),
+    }),
+  },
+  recalculate: {
+    name: "recalculate",
+    title: "Recalculate a workbook",
+    description: [
+      "Recalculate an XLSX workbook's formulas, saving the results as a new revision.",
+      "Run this after creating or editing a workbook whose formula results you need, such as before a CSV export. It needs a configured rendering engine. Recalculation can change some formatting; the previous revision is kept. Read the results and any formula errors with deliverables_read_sheets.",
+    ].join("\n\n"),
+    input: schemas.expected.extend({ id: documentId, expectedRevision }),
+  },
+  restore: {
+    name: "restore",
+    title: "Restore an earlier revision",
+    description: [
+      "Make an earlier revision current again by saving its content as a new revision.",
+      "Find revisions with deliverables_list_revisions. Every revision in between stays in history. The call is refused if the earlier revision's content is already current. The new revision starts without renders or reviews.",
+    ].join("\n\n"),
+    input: schemas.restore.extend({
+      id: documentId,
+      expectedRevision,
+      revision: schemas.restore.shape.revision.describe(
+        "The earlier revision id whose content to restore.",
+      ),
+    }),
+  },
+  copy: {
+    name: "copy",
+    title: "Copy a document",
+    description: [
+      "Start a new document from a revision of an existing one, such as a template.",
+      "The new document's first revision has the same file content, including masters, layouts, themes, styles and sample text, and keeps the source's provenance. It is saved in the current project, and later changes to the source do not affect it. Change the copy with deliverables_edit.",
+    ].join("\n\n"),
+    input: schemas.copy.omit({ project: true }).extend({
+      id: schemas.copy.shape.id.describe("The document id to copy from."),
+      revision: schemas.copy.shape.revision.describe(
+        "The revision id to copy.",
+      ),
+      title: schemas.copy.shape.title.describe(
+        "The new document's title, up to 180 characters.",
+      ),
+    }),
+  },
+  review: {
+    name: "review",
+    title: "Record a visual review",
+    description: [
+      "Record your visual review of rendered pages, with a verdict and notes.",
+      "First render the revision with deliverables_render and look at its pages with deliverables_view_page. The review is attributed to you and attached to that revision; it does not change the document and is not an approval to publish.",
+    ].join("\n\n"),
+    input: schemas.review.extend({
+      id: documentId,
+      revision: schemas.review.shape.revision.describe(
+        "The revision the render belongs to.",
+      ),
+      renderId: schemas.review.shape.renderId.describe(
+        "The render id returned by deliverables_render.",
+      ),
+      pages: schemas.review.shape.pages.describe(
+        "The page numbers you looked at, each once, all within the render.",
+      ),
+      verdict: schemas.review.shape.verdict.describe(
+        "Use accepted when the pages look right and changes_requested otherwise.",
+      ),
+      notes: schemas.review.shape.notes.describe(
+        "What you checked and what needs to change.",
+      ),
+    }),
+  },
+  export: {
+    name: "export",
+    title: "Export a document",
+    description: [
+      "Prepare a revision as a file: the native file, a PDF, one sheet as CSV, or a ZIP bundle.",
+      "`native` returns the DOCX, XLSX, PPTX or PDF file itself. `pdf` returns the PDF from this revision's latest render, so run deliverables_render first; a PDF document returns itself. `csv` exports the XLSX sheet named by sheetPart and needs calculated formula results without errors; values that look like formulas are escaped. `bundle` is a ZIP with the native file, the latest render and a manifest of the revision's checks, renders and reviews.",
+      "The result is the file's asset id, filename, size and SHA-256. Exporting does not send, publish or save the file anywhere.",
+    ].join("\n\n"),
+    input: schemas.export.extend({
+      id: documentId,
+      revision: schemas.export.shape.revision.describe(
+        "The revision id to export.",
+      ),
+      kind: schemas.export.shape.kind.describe("What to produce."),
+      sheetPart: schemas.export.shape.sheetPart.describe(
+        "For csv, the sheet id from deliverables_read_sheets. Omit it for other kinds.",
+      ),
+    }),
+  },
+  threads: {
+    name: "list_threads",
+    title: "List comment threads",
+    description: [
+      "List a document's comment threads and their messages, newest first.",
+      `Each thread shows where it was made (the revision, object id and the text quoted then), whether it is open or resolved, and its messages. A thread keeps its quote after the object changes or is removed. Answer with deliverables_reply. ${nextPage}`,
+    ].join("\n\n"),
+    input: schemas.threadsInput.extend({
+      id: documentId,
+      status: schemas.threadsInput.shape.status.describe(
+        "Only list threads with this status. Defaults to both.",
+      ),
+      before,
+      limit,
+    }),
+  },
+  reply: {
+    name: "reply",
+    title: "Reply to a comment thread",
+    description: [
+      "Reply to a comment thread on a document.",
+      "Find threads with deliverables_list_threads. Pass revision to point to the revision that addresses the comment. Replying never resolves a thread; the user who commented decides that.",
+    ].join("\n\n"),
+    input: schemas.reply.extend({
+      id: documentId,
+      thread: schemas.reply.shape.thread.describe(
+        "The thread id from deliverables_list_threads.",
+      ),
+      body: schemas.reply.shape.body.describe(
+        "The reply text, up to 2000 characters.",
+      ),
+      revision: schemas.reply.shape.revision.describe(
+        "A revision of this document that addresses the comment. Omit it when there is none.",
+      ),
+    }),
+  },
+  suggestions: {
+    name: "list_suggestions",
+    title: "List suggested edits",
+    description: [
+      "List a document's suggested edits and whether each was adopted, newest first.",
+      `Each suggestion shows the revision it was made against, its note and operations, and its status: pending, adopted or dismissed. Make new suggestions with deliverables_suggest. ${nextPage}`,
+    ].join("\n\n"),
+    input: schemas.suggestionsInput.extend({
+      id: documentId,
+      status: schemas.suggestionsInput.shape.status.describe(
+        "Only list suggestions with this status. Defaults to all.",
+      ),
+      before,
+      limit,
+    }),
+  },
+  suggest: {
+    name: "suggest",
+    title: "Suggest edits",
+    description: [
+      "Propose edits for the user to review and adopt in the document editor.",
+      "Nothing changes until the user adopts the suggestion into their draft and saves it. Use deliverables_edit to change the document directly.",
+      `Only these operations can be suggested: ${stagedEdits}. PDFs cannot take suggestions. Take ids and expect values from deliverables_read_slides, deliverables_read_sheets or deliverables_read_blocks for the same revision you pass here.`,
+    ].join("\n\n"),
+    input: schemas.suggest.extend({
+      id: documentId,
+      revision: schemas.suggest.shape.revision.describe(
+        "The revision id the operations were read from.",
+      ),
+      note: schemas.suggest.shape.note.describe(
+        "A short explanation for the user, up to 2000 characters. May be empty.",
+      ),
+      operationsJSON,
+    }),
+  },
+  remove: {
+    name: "remove",
+    title: "Remove a document",
+    description: [
+      "Permanently remove a document with all its revisions, renders, comments and files.",
+      "This cannot be undone. Only remove a document when the user asks for it.",
+    ].join("\n\n"),
+    input: schemas.expected.extend({ id: documentId, expectedRevision }),
+  },
+} satisfies Partial<Record<Operation, ModelTool>>;
+
+export const viewPage = {
+  name: "view_page",
+  title: "View a rendered page",
+  description: [
+    "View one rendered page as an image.",
+    'Get page assetIds from deliverables_read_assessment with path ["report","pages"] after deliverables_render. Judge layout from the image itself; extracted text does not show it. Viewing a page does not record a review; use deliverables_review for that.',
+  ].join("\n\n"),
+  input: z.strictObject({
+    assetId: schemas.asset.shape.id.describe(
+      "The page image's assetId from a render report.",
+    ),
+  }),
+} satisfies ModelTool;
 
 function revisionSummary(value: Revision) {
   return {
@@ -158,7 +533,7 @@ type CatalogFormat = ReturnType<
 >["formats"][number];
 
 type CatalogSection = NonNullable<
-  ReturnType<typeof modelInputs.catalog.parse>["section"]
+  ReturnType<typeof modelTools.catalog.input.parse>["section"]
 >;
 
 // The overview may narrow to one format; engine and limit views never select
@@ -212,7 +587,7 @@ async function catalogProjection(
   input: Record<string, unknown>,
   signal: AbortSignal,
 ): Promise<QueryProjection> {
-  const request = modelInputs.catalog.parse(input);
+  const request = modelTools.catalog.input.parse(input);
   const retained = schemas.catalog.parse(
     await application.query("catalog", {}, signal),
   );
@@ -244,7 +619,7 @@ async function documentProjection(
   input: Record<string, unknown>,
   signal: AbortSignal,
 ): Promise<QueryProjection> {
-  const request = modelInputs.read.parse(input);
+  const request = modelTools.read.input.parse(input);
   selectedPath(request);
   if (
     request.path !== undefined &&
@@ -320,7 +695,7 @@ async function assessmentProjection(
   input: Record<string, unknown>,
   signal: AbortSignal,
 ): Promise<QueryProjection> {
-  const request = modelInputs.assessment.parse(input);
+  const request = modelTools.assessment.input.parse(input);
   selectedPath(request);
   const retained = schemas.assessment.parse(
     await application.query(
@@ -364,7 +739,7 @@ async function layoutProjection<T>(
   schema: z.ZodType<T>,
   outline: (layout: T) => Record<string, unknown>,
 ): Promise<QueryProjection> {
-  const request = modelInputs[operation].parse(input);
+  const request = modelTools[operation].input.parse(input);
   selectedPath(request);
   if (
     request.path !== undefined &&
@@ -510,7 +885,7 @@ export function toolResult(reply: Reply, modelValue?: unknown) {
       projected: true,
       originalRetained: true,
       view: project(model),
-      read: "Use read or assessment with the exact native identities and an explicit path to inspect retained evidence.",
+      read: "Use deliverables_read or deliverables_read_assessment with the revision, its sourceSha256 and a path to page through the full result.",
     };
   const text = canonicalJSON(model);
   if (Buffer.byteLength(text) > MODEL_LIMITS.textBytes)

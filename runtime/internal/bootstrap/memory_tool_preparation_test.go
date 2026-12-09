@@ -19,12 +19,12 @@ import (
 )
 
 func TestManagedMemoryToolUsesCapturedWorkspaceWithoutAnEmbeddingRole(t *testing.T) {
-	for _, operation := range []string{memorycontract.SearchToolName, "add_memory"} {
+	for _, operation := range []string{memorycontract.SearchToolName, "add"} {
 		t.Run(operation, func(t *testing.T) {
 			name := "memory_" + operation
 			const fact = "prepared memory workspace fact"
 			arguments := `{"query":"prepared memory"}`
-			if operation == "add_memory" {
+			if operation == "add" {
 				arguments = `{"scope":"project","content":"` + fact + `"}`
 			}
 			var observed atomic.Bool

@@ -161,7 +161,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		t.Fatalf("accepted work lacks exact page lines and native revision: %+v", accepted)
 	}
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: study.knowledgebase.ID}, Name: "knowledgebase"}
-	workTool := func(tool protocol.MCPTool) bool { return tool.Name == "read_research_work" }
+	workTool := func(tool protocol.MCPTool) bool { return tool.Name == "read_research" }
 	tools := study.runtime.poMCPTools(server, func(tools []protocol.MCPTool) bool {
 		return slices.ContainsFunc(tools, workTool)
 	})

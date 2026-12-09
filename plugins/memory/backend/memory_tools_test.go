@@ -108,12 +108,12 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 	project := t.TempDir()
 	path := filepath.Join(t.TempDir(), "memory.db")
 	_, session, closeBackend := connectMemoryBackend(t, path)
-	add, addInput := callMemoryModelTool(t, session, project, "add", "add_memory", addMemoryArgs{Scope: agentmemory.ScopeProject, Content: "original memory marker"})
+	add, addInput := callMemoryModelTool(t, session, project, "add", addMemoryTool, addMemoryArgs{Scope: agentmemory.ScopeProject, Content: "original memory marker"})
 	original := memoryToolValue[memoryView](t, add)
 	if original.ID == "" || original.Revision != 1 || original.Status != agentmemory.StatusActive {
 		t.Fatalf("added item: %+v", original)
 	}
-	update, updateInput := callMemoryModelTool(t, session, project, "update", "update_memory", updateMemoryArgs{Item: memoryItemArgs{Scope: original.Scope, ID: original.ID, ExpectedRevision: original.Revision}, Content: new("corrected memory marker"), Pinned: new(true)})
+	update, updateInput := callMemoryModelTool(t, session, project, "update", updateMemoryTool, updateMemoryArgs{Item: memoryItemArgs{Scope: original.Scope, ID: original.ID, ExpectedRevision: original.Revision}, Content: new("corrected memory marker"), Pinned: new(true)})
 	updated := memoryToolValue[memoryView](t, update)
 	if updated.ID != original.ID || updated.Revision != original.Revision+1 || !updated.Pinned {
 		t.Fatalf("updated item: %+v", updated)
@@ -122,21 +122,21 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	stale, staleInput := callMemoryModelTool(t, session, project, "stale", "update_memory", updateMemoryArgs{Item: memoryItemArgs{Scope: original.Scope, ID: original.ID, ExpectedRevision: updated.Revision}, Content: new("stale replacement")})
+	stale, staleInput := callMemoryModelTool(t, session, project, "stale", updateMemoryTool, updateMemoryArgs{Item: memoryItemArgs{Scope: original.Scope, ID: original.ID, ExpectedRevision: updated.Revision}, Content: new("stale replacement")})
 	if !stale.IsError {
 		t.Fatal("stale model correction overwrote the human edit")
 	}
-	listed, _ := callMemoryModelTool(t, session, project, "list", "list_memories", listMemoryArgs{Scope: agentmemory.ScopeProject})
+	listed, _ := callMemoryModelTool(t, session, project, "list", listMemoriesTool, listMemoryArgs{Scope: agentmemory.ScopeProject})
 	page := memoryToolValue[memoryPage](t, listed)
 	if len(page.Memories) != 1 || page.Memories[0].Revision != human.Revision || page.Memories[0].Content != human.Content {
 		t.Fatalf("model and human reads disagree: %+v", page)
 	}
-	search, _ := callMemoryModelTool(t, session, project, "search", "search_memory", agentMemorySearchRequest{Query: "marker"})
+	search, _ := callMemoryModelTool(t, session, project, "search", rpc.ModelCallerPolicy().SearchToolName, agentMemorySearchRequest{Query: "marker"})
 	found := memoryToolValue[memoryResults](t, search)
 	if len(found.Memories) != 1 || found.Memories[0].ID != original.ID || found.Memories[0].Revision != human.Revision {
 		t.Fatalf("search omitted the editable identity or used a different workspace key: %+v", found)
 	}
-	remove, removeInput := callMemoryModelTool(t, session, project, "delete", "delete_memory", memoryItemArgs{Scope: original.Scope, ID: original.ID, ExpectedRevision: human.Revision})
+	remove, removeInput := callMemoryModelTool(t, session, project, "delete", deleteMemoryTool, memoryItemArgs{Scope: original.Scope, ID: original.ID, ExpectedRevision: human.Revision})
 	memoryToolValue[rpc.Ack](t, remove)
 	remaining, _ := callMemoryModelTool(t, session, project, "after-delete", listMemoriesTool, listMemoryArgs{Scope: original.Scope})
 	if page := memoryToolValue[memoryPage](t, remaining); len(page.Memories) != 0 || page.NextCursor != "" {
@@ -148,7 +148,7 @@ func TestMemoryToolsShareTheOwnerAndRecoverOriginalResultsAfterRestart(t *testin
 		output     *tool.Output
 		failed     bool
 	}
-	proofs := []proof{{id: "add", method: "add_memory", input: addInput}, {id: "update", method: "update_memory", input: updateInput}, {id: "delete", method: "delete_memory", input: removeInput}, {id: "stale", method: "update_memory", input: staleInput, failed: true}}
+	proofs := []proof{{id: "add", method: addMemoryTool, input: addInput}, {id: "update", method: updateMemoryTool, input: updateInput}, {id: "delete", method: deleteMemoryTool, input: removeInput}, {id: "stale", method: updateMemoryTool, input: staleInput, failed: true}}
 	for index := range proofs {
 		p := &proofs[index]
 		p.output, err = pluginsdk.ReadToolReceipt(t.Context(), session, p.id, p.method, p.input)
@@ -195,7 +195,7 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 	if published, err := store.Reconcile(t.Context(), publication); err != nil || !published {
 		t.Fatalf("publish proposals: %v, %v", published, err)
 	}
-	listed, _ := callMemoryModelTool(t, session, project, "proposals", "list_memories", listMemoryArgs{Scope: agentmemory.ScopeProject})
+	listed, _ := callMemoryModelTool(t, session, project, "proposals", listMemoriesTool, listMemoryArgs{Scope: agentmemory.ScopeProject})
 	page := memoryToolValue[memoryPage](t, listed)
 	if len(page.Memories) != 2 {
 		t.Fatalf("pending proposals are not manageable: %+v", page)
@@ -229,7 +229,7 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 		if strings.Contains(item.Content, "reject") {
 			decision = agentmemory.ReviewReject
 		}
-		result, admitted := callMemoryModelTool(t, session, project, item.ID, "review_memory", reviewMemoryArgs{Item: memoryItemArgs{Scope: item.Scope, ID: item.ID, ExpectedRevision: item.Revision}, Decision: decision})
+		result, admitted := callMemoryModelTool(t, session, project, item.ID, reviewMemoryTool, reviewMemoryArgs{Item: memoryItemArgs{Scope: item.Scope, ID: item.ID, ExpectedRevision: item.Revision}, Decision: decision})
 		memoryToolValue[rpc.Ack](t, result)
 		id, err := agentmemory.ParseItemID(item.ID)
 		if err != nil {
@@ -240,7 +240,7 @@ func TestMemoryToolsReviewProposalsAndFenceTheCapturedProject(t *testing.T) {
 		if err != nil || !found || stored.Status() != status || stored.Revision() != item.Revision+1 {
 			t.Fatalf("review did not reach the owner: %+v, %v", stored, err)
 		}
-		if output, err := pluginsdk.ReadToolReceipt(t.Context(), session, item.ID, "review_memory", admitted); err != nil || output == nil {
+		if output, err := pluginsdk.ReadToolReceipt(t.Context(), session, item.ID, reviewMemoryTool, admitted); err != nil || output == nil {
 			t.Fatalf("review receipt is unavailable: %+v, %v", output, err)
 		}
 	}

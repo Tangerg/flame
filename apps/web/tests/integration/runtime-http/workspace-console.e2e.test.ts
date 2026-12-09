@@ -90,7 +90,7 @@ describe("Workspace Console through the installed package", () => {
       name: "workspace_console",
     } as const;
     await fixture.awaitMCPTools(server, (tools) => tools.length === 2);
-    for (const name of ["terminal_output", "browser_page"]) {
+    for (const name of ["read_terminal", "read_browser_page"]) {
       await fixture.client.approval.setRule({
         tool: { type: "mcp", server, name },
         scope: "global",
@@ -160,8 +160,8 @@ describe("Workspace Console through the installed package", () => {
     });
     const name =
       surface === "terminal"
-        ? "workspace_console_terminal_output"
-        : "workspace_console_browser_page";
+        ? "workspace_console_read_terminal"
+        : "workspace_console_read_browser_page";
     const events = await collectRunEvents(originalOpeningEvents(opened));
     const receipt = events.find(
       ({ event }) =>

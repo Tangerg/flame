@@ -80,9 +80,9 @@ func settleWriteReply[R any](ctx context.Context, command *pluginstorage.Prepare
 
 type toolReceiptReader func(context.Context, pluginmcp.ReceiptRequest) (pluginsdk.ToolReceipt, error)
 
-func registerWrite[P, R any](backend *pluginmcp.Backend, tools *[]tool.Tool, receipts map[string]toolReceiptReader, c *connector, method *pluginmcp.Method[P, R], name string, call func(context.Context, P) (R, error)) error {
+func registerWrite[P, R any](backend *pluginmcp.Backend, tools *[]tool.Tool, receipts map[string]toolReceiptReader, c *connector, method *pluginmcp.Method[P, R], name, description string, call func(context.Context, P) (R, error)) error {
 	contract := method.Definition()
-	model, err := tool.NewFunc(tool.FuncConfig{Name: name, Description: method.Descriptor().Description}, func(ctx context.Context, _ P) (R, error) {
+	model, err := tool.NewFunc(tool.FuncConfig{Name: name, Description: description}, func(ctx context.Context, _ P) (R, error) {
 		var zero R
 		id, err := pluginsdk.ToolCommandID(ctx)
 		if err != nil {

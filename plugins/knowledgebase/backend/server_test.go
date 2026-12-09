@@ -136,7 +136,7 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 	if err := toolMeta.Set(pluginmcp.ToolContextMetadataKey, pluginsdk.ToolContext{CWD: t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
-	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "search_knowledge", Arguments: toolQuery, Meta: toolMeta})
+	result, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: searchTool, Arguments: toolQuery, Meta: toolMeta})
 	if err != nil || result.IsError {
 		t.Fatalf("model retrieval = %+v, %v", result, err)
 	}
@@ -165,7 +165,7 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 	if err := readMeta.Set(pluginmcp.ToolContextMetadataKey, pluginsdk.ToolContext{CWD: t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
-	readResult, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "read_knowledge_document", Arguments: location, Meta: readMeta})
+	readResult, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: readDocumentTool, Arguments: location, Meta: readMeta})
 	if err != nil || readResult.IsError {
 		t.Fatalf("model original read without an embedding callback: %+v %v", readResult, err)
 	}
@@ -301,7 +301,7 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 	} else if refusal, ok := errors.AsType[*framecall.Refusal](err); !ok || refusal.Code != "embedding_space_changed" {
 		t.Fatalf("changed space refusal = %v", err)
 	}
-	result, err = session.CallTool(t.Context(), &sdk.CallToolParams{Name: "search_knowledge", Arguments: toolQuery, Meta: toolMeta})
+	result, err = session.CallTool(t.Context(), &sdk.CallToolParams{Name: searchTool, Arguments: toolQuery, Meta: toolMeta})
 	if err != nil || !result.IsError {
 		t.Fatalf("Tool space mismatch lost its known refusal: %+v, %v", result, err)
 	}

@@ -144,7 +144,7 @@ func (s *projectMemoryScript) Call(_ context.Context, request *chat.Request) (*c
 	if strings.HasPrefix(task, "retrieve ") {
 		return completedTextResponse("recall observed"), nil
 	}
-	call := chat.ToolCall{ID: "call", Name: "memory_add_memory", Arguments: `{"scope":"project","content":"` + s.projectFact + `"}`}
+	call := chat.ToolCall{ID: "call", Name: "memory_add", Arguments: `{"scope":"project","content":"` + s.projectFact + `"}`}
 	if strings.Contains(task, "search") {
 		call = chat.ToolCall{ID: "call", Name: "memory_" + memorycontract.SearchToolName, Arguments: `{"query":"payments vendor shortlist directory release checklist"}`}
 	}
@@ -163,7 +163,7 @@ func (s *projectMemoryScript) settle(name string, result *chat.ToolResult) (*cha
 	if err != nil || result.IsError {
 		return nil, fmt.Errorf("%s failed: %s: %v", name, encoded, err)
 	}
-	if name != "memory_add_memory" {
+	if name != "memory_add" {
 		s.mu.Lock()
 		s.searched = string(encoded)
 		s.mu.Unlock()

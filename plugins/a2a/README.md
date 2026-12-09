@@ -27,12 +27,13 @@ an admitted gateway endpoint. No parent process credentials are inherited.
 HTTP+JSON requests carry the gateway query from the selected endpoint.
 The connector reserves `historyLength` for A2A task status requests.
 
-`a2a_agents`, `a2a_send`, `a2a_status` and `a2a_cancel` share the same owners as
-the `remote-agents` contribution. Send and cancel use durable command receipts.
-The send receipt retains the original remote response, and any task binding is
-committed atomically with it. Status and cancel accept the original `requestId`;
-they use its saved endpoint, task ID and context ID, even after restart or an
-Agent Card change. A changed installation agent authority refuses that binding.
+The `list_agents`, `send_message`, `get_task` and `cancel_task` MCP tools, which
+the model calls as `a2a_list_agents`, `a2a_send_message`, `a2a_get_task` and
+`a2a_cancel_task`, share the same owners as the `remote-agents` contribution.
+Send and cancel use durable command receipts. The send receipt retains the
+original remote response, and any task binding is committed atomically with it.
+Status and cancel accept the original `requestId`; they use its saved endpoint,
+task ID and context ID, even after restart or an Agent Card change. A changed installation agent authority refuses that binding.
 Remote task status remains a remote fact; the connector does not advance a
 second local task state machine.
 

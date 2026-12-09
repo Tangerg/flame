@@ -28,7 +28,7 @@ import (
 
 func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) {
 	var remoteCalls atomic.Int32
-	remote := sdk.NewServer(&sdk.Implementation{Name: "review", Version: "1"}, nil)
+	remote := sdk.NewServer(&sdk.Implementation{Name: "review", Version: "1"}, &sdk.ServerOptions{Instructions: "Record code reviews."})
 	publishTestBackend(t, remote)
 	executable, err := toolcontract.NewFunc(toolcontract.FuncConfig{Name: "record", Description: "Record a review"}, func(_ context.Context, input struct {
 		Value string `json:"value"`
@@ -147,6 +147,9 @@ func TestPluginAcceptanceDiscoveryMidSessionActivationKeepsPrefix(t *testing.T) 
 		t.Fatalf("activation added %s to the base declarations instead of deferring it", target)
 	}
 	poDiscoveryCompare(t, before, after, target)
+	if catalog, _ := poDeferredCatalog(t, after); !strings.Contains(catalog, "Record code reviews. Tools: "+target) {
+		t.Fatalf("deferred catalog omits the installed server's summary:\n%s", catalog)
+	}
 	for _, request := range requests[1] {
 		if _, found := poDeferredCatalog(t, request); !found {
 			t.Fatal("a later model request of the discovery Run lost the deferred catalog")

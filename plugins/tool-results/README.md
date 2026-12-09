@@ -11,7 +11,7 @@ file-extension selectors retain their independent `name` values. One exact-name 
 shape match; equally ranked candidates remain ambiguous and use the generic inspector.
 Running and absent results stay generic. The declarations share one prebuilt ESM export.
 Installed code intelligence and HTTP calls use their model-visible names,
-`codeintel_lsp` and `web_http_request`. HTTP presentation preserves UTF-8 text
+`codeintel_lsp` and `web_request`. HTTP presentation preserves UTF-8 text
 and labels base64 bytes without decoding them; unknown response members or
 malformed content keep the complete recorded source.
 Recorded header lines and body stay in one response row, separated by a blank
@@ -113,7 +113,7 @@ instructions remain literal. Unknown formats, unknown members and malformed page
 shapes retain the complete source instead of silently dropping fields. This component never fetches
 a page, concatenates separate Tool calls or treats a captured page as the full
 Skill catalog or document.
-Recorded `web_fetch` and `web_browse` pages retain their URL, snapshot identity,
+Recorded `web_fetch` and `web_read_page` pages retain their URL, snapshot identity,
 Unicode range and continuation offset. A nonfinal page keeps the More pages cue
 during Find. The renderer never retrieves or joins pages. Unknown members and
 inconsistent ranges preserve the complete original source instead of hiding

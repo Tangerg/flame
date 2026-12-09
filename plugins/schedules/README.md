@@ -132,10 +132,11 @@ enabled: `go test ./...`, `go vet ./...`, and `go build ./...`.
 
 ## Model management
 
-The installed tools expose `list_schedules`, `create_schedule`, `update_schedule`,
-`delete_schedule` and `run_schedule`. List/create/update return the current domain
-revision. Updates require that observed `expectedRevision` and enter the same
-Coordinator/Domain edit as typed operations. Omitted fields are retained; explicit
+The installed tools reach the model as `schedules_list`, `schedules_create`,
+`schedules_update`, `schedules_delete` and `schedules_run`. List/create/update
+return the current domain revision. Updates require that observed
+`expectedRevision` and enter the same Coordinator/Domain edit as typed
+operations. Omitted fields are retained; explicit
 empty title/workspace or `enabled: false` are real patches. Pausing stops future
 cron claims without deleting identity or rewriting captured/accepted work. A
 changed or deleted definition returns a revision conflict before the edit resolves
@@ -166,11 +167,11 @@ losing the original due occurrence.
 
 Every schedule stores the IANA time zone its cron is read in, so `0 9 * * *`
 fires at nine in that zone whatever the host later becomes. The workbench sends
-the person's browser zone; `create_schedule` without `time_zone` uses the
+the person's browser zone; `schedules_create` without `timeZone` uses the
 host's zone and fails when the host cannot name one. A `CRON_TZ=` prefix is
 refused because the zone is its own field.
 
-`run_schedule` takes the same `id` input as the public manual operation; use the
+`schedules_run` takes the same `id` input as the public manual operation; use the
 exact `id` from a list result. It returns accepted `sessionId`/`runId`,
 which do not claim execution has completed. Creation, edits, deletion and manual
 Runs retain original raw inputs and private receipts. Outcome queries do not

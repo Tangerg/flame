@@ -18,6 +18,12 @@ import (
 	"github.com/Tangerg/scope/core/tool"
 )
 
+const serverInstructions = "Read the sales analysis results the user calculated in this project."
+
+const readSalesResultDescription = "Read a sales analysis result by ID, with its monthly and total amounts and whether it is still current.\n\n" +
+	"The user imports sales data and runs calculations in a project's Sales analysis view; this tool only reads finished results of the current project. Get the ID from the resultId of a delivery reference the user shares.\n\n" +
+	"Amounts are in USD cents. current is false once the dataset has a newer revision or a newer calculation exists for the same revision."
+
 func classify(err error) (string, bool) {
 	switch {
 	case errors.Is(err, errCSV):
@@ -74,7 +80,7 @@ func serve(ctx context.Context, data string) (err error) {
 	if err != nil {
 		return err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.analysis", Version: "1.0.0"}, nil)
+	server := sdk.NewServer(&sdk.Implementation{Name: "flame.analysis", Version: "1.0.0"}, &sdk.ServerOptions{Instructions: serverInstructions})
 	backend, err := pluginmcp.NewBackend(server)
 	if err != nil {
 		return err
@@ -103,8 +109,8 @@ func serve(ctx context.Context, data string) (err error) {
 	); err != nil {
 		return err
 	}
-	readResult, err := tool.NewFunc(tool.FuncConfig{Name: "read_sales_result", Description: read.Descriptor().Description, Effect: tool.EffectSafe}, func(ctx context.Context, input struct {
-		ResultID string `json:"resultId" jsonschema:"minLength=1,maxLength=128"`
+	readResult, err := tool.NewFunc(tool.FuncConfig{Name: "read_sales_result", Description: readSalesResultDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input struct {
+		ResultID string `json:"resultId" jsonschema:"minLength=1,maxLength=128" jsonschema_description:"ID of the sales result, such as the resultId in a delivery reference the user shared."`
 	}) (wire.ResultView, error) {
 		owner, err := pluginsdk.ToolContextFromContext(ctx)
 		if err != nil {

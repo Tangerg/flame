@@ -131,6 +131,33 @@ target when applicable. Publish the archive before its entry. Optional
 [CLI package commands](../apps/cli/README.md#runtime-plugin-commands) to search,
 acquire, stage, select, or opt into following a catalog.
 
+## Writing tools for the model
+
+An installed Tool should read like a built-in one. The model sees
+`<server>_<tool>` and finds deferred tools through `search_tools`, whose
+directory shows each server's name, the first line of its MCP
+`instructions`, and its tool names.
+
+- Name a Tool `<verb>[_<object>]` without repeating the server name:
+  `web` + `search` becomes `web_search`, not `web_web_search`.
+- Give every server one `instructions` line that says what its tools are
+  for, such as "Search the web, read pages, and call HTTP APIs."
+- Open the description with one imperative sentence that fits on one line;
+  `search_tools` shows only that line. Follow it with paragraphs for when to
+  use the Tool, which sibling to use instead, prerequisites, side effects,
+  and limits. Separate paragraphs with a blank line and do not hard-wrap.
+- Refer to other Tools by the full name the model calls, such as
+  `memory_search`. Write literal values in backticks only when the model
+  must type them.
+- Describe every parameter in one or two sentences that start with a
+  capital letter, end with a period, and state the default when omitted.
+- Leave out implementation vocabulary: receipts, recovery, captures,
+  digests, Frame, Runtime internals, vendor names, and byte budgets the
+  model cannot act on. Say what the model should do instead.
+- Keep one parameter casing per server. Built-in tools use snake_case.
+- Write model-facing Tool descriptions at Tool registration. A method
+  contract description serves human and plugin callers.
+
 ## Publishing plugin contracts
 
 An existing consumer owns its exact descriptor. Bind the published contract

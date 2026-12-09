@@ -105,7 +105,7 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 }
 
 func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
-	const name = "schedules_delete_schedule"
+	const name = "schedules_delete"
 	arguments := make(chan string, 1)
 	observed := make(chan testsupport.SchedulesDeleteResult, 1)
 	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {

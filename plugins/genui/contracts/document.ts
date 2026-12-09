@@ -57,7 +57,7 @@ export const limits = {
 const routeText = z
   .string()
   .check(z.minLength(1), z.maxLength(limits.routeLength));
-const operationSchema = z.strictObject({
+export const operationSchema = z.strictObject({
   id: routeText,
   installationId: routeText,
   contribution: routeText,
@@ -81,7 +81,7 @@ export type CapturedContribution = z.infer<
   typeof capturedContributions
 >[number];
 
-// Keep A2UI's protocol discoverable through ui_catalog so each tool listing
+// Keep A2UI's protocol discoverable through genui_catalog so each tool listing
 // can carry the small envelope while the official parser owns message shape.
 const messageSchema = z.pipe(
   z.looseObject({ version: z.literal(A2UI_VERSION) }),
@@ -397,7 +397,7 @@ export class Presentation {
   text(): string {
     return (
       this.#document.title +
-      `\nInteractive A2UI ${A2UI_VERSION} interface. The accepted protocol messages and captured operation bindings are retained in the structured tool result.`
+      "\nShown to the user as an interactive interface. The structured result holds its messages and operations."
     );
   }
 }

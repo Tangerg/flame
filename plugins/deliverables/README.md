@@ -162,12 +162,16 @@ schema-based input, resumable imports, revision history, local edit forms, actua
 page previews, attributed reviews and download controls. Semantic document
 operations are available as model tools. Binary staging and transport
 (`upload`, `append`, `discard`, `download`) remain typed host/UI operations;
-models can inspect staging metadata with `uploads` and import an already complete,
+models can inspect staging metadata with `list_uploads` and import an already complete,
 verified upload by identity. Models export immutable asset metadata instead of
-moving a file through base64 tool messages. The additional read-only `page` tool
+moving a file through base64 tool messages. The additional read-only `view_page` tool
 returns an actual retained PNG so a model can examine the render it is reviewing.
 Every method declaration explicitly selects its `model` or `host` audience;
 adding a new method cannot silently expose a new transfer operation to the model.
+`backend/model.ts` names, titles and describes each model Tool and its input.
+A Tool whose method name is a noun takes a `<verb>_<object>` name, such as
+`read_slides` for `slides` or `list_revisions` for `history`. A model method
+without a Tool there stops the backend at startup.
 
 ### Live editors
 
@@ -225,7 +229,7 @@ thread from a different revision opens that exact revision and block. A cell,
 slide or element can be shown in the current revision while its identity is
 present there. If it is gone, the thread opens the original location and retains
 its quote. People open, reply to, resolve
-and reopen threads; the model reads them with `threads` and answers with
+and reopen threads; the model reads them with `list_threads` and answers with
 `reply`, optionally naming the revision that addresses the comment, and never
 resolves one. "Hand to Agent" carries a thread's identity and its first
 comment. Each message records its author's original invocation, not a name.
@@ -303,6 +307,8 @@ precondition and, when one exists, the input that reproduces it. Formula results
 are blank until recalculation. `blocks` projects a DOCX body: paragraphs with
 style, list and alignment facts and their text runs, table cell text, and every
 block's identity and precondition hash. Both are derived per read like `slides`.
+The model reads these projections with `read_slides`, `read_sheets` and
+`read_blocks`.
 
 Element edits name the exact source revision. `setFrame` and `setChartData`
 carry the value they replace as `expect`, so a stale value is refused instead
@@ -317,7 +323,7 @@ the edit is refused so Office's "Edit Data" cannot revert the chart. Duplicating
 a slide copies its notes and charts; deleting one removes only the parts that
 deletion disconnected and refuses slides that custom shows or links still use.
 
-`catalog` returns a short format, engine and limit overview. Request
+`read_catalog` returns a short format, engine and limit overview. Request
 `{"format":"docx","section":"edit"}` for one original edit schema, or choose
 `create` or `example`; `engines` and `limits` read those exact sections. The model
 does not receive every native authoring schema on each discovery call.
@@ -334,7 +340,7 @@ continuation to a different native source. The document header remains the
 aggregate's current projection; its `head` can advance. Assessment headers are
 append-ordered current records for the pinned native revision, not a frozen
 historical list. Their original identities select immutable reports.
-`assessment` similarly defaults to an
+`read_assessment` similarly defaults to an
 exact report summary; `["report","pages"]`, `["report","checks"]`,
 `["report","extractedText"]`, `["report","notes"]` and `["assets"]` select
 its original evidence where applicable. A rendered report still reports its

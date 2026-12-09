@@ -19,7 +19,7 @@ import {
   quoteReviewRequest,
 } from "../contracts/fixture";
 
-const presentationTool = "ui_present";
+const presentationTool = "present";
 const backendTestTimeout = 60_000;
 
 it(
@@ -44,7 +44,7 @@ it(
         }),
       );
       const catalogRequest = {
-        name: "ui_catalog",
+        name: "catalog",
         arguments: { kind: "catalog" },
       };
       await expect(client.callTool(catalogRequest)).rejects.toThrow(

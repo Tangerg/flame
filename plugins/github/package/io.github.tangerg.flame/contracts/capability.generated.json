@@ -80,10 +80,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -137,6 +139,7 @@
             ],
             "properties": {
               "body": {
+                "description": "Comment text in Markdown.",
                 "minLength": 1,
                 "type": "string"
               },
@@ -147,10 +150,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -177,6 +182,7 @@
         ],
         "properties": {
           "body": {
+            "description": "Comment text in Markdown.",
             "minLength": 1,
             "type": "string"
           },
@@ -187,10 +193,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -309,26 +317,31 @@
             ],
             "properties": {
               "assignees": {
+                "description": "GitHub usernames to assign. Omit for none.",
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
               },
               "body": {
+                "description": "Issue description in Markdown. Omit to leave it empty.",
                 "type": "string"
               },
               "labels": {
+                "description": "Label names to add. Omit for none.",
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
               },
               "title": {
+                "description": "Issue title.",
                 "minLength": 1,
                 "type": "string"
               }
@@ -356,26 +369,31 @@
         ],
         "properties": {
           "assignees": {
+            "description": "GitHub usernames to assign. Omit for none.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "body": {
+            "description": "Issue description in Markdown. Omit to leave it empty.",
             "type": "string"
           },
           "labels": {
+            "description": "Label names to add. Omit for none.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
           },
           "title": {
+            "description": "Issue title.",
             "minLength": 1,
             "type": "string"
           }
@@ -578,7 +596,8 @@
             "additionalProperties": false,
             "properties": {
               "comment": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SW5saW5lQ29tbWVudA"
+                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SW5saW5lQ29tbWVudA",
+                "description": "Where the comment goes and what it says."
               },
               "commitId": {
                 "allOf": [
@@ -586,6 +605,7 @@
                     "pattern": "^[0-9a-fA-F]{40}$"
                   }
                 ],
+                "description": "Commit SHA the comment applies to, normally the pull request's head SHA.",
                 "minLength": 1,
                 "type": "string"
               },
@@ -596,10 +616,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -626,6 +648,7 @@
             ],
             "properties": {
               "body": {
+                "description": "Comment text in Markdown.",
                 "minLength": 1,
                 "type": "string"
               },
@@ -636,10 +659,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Line the comment applies to, or the last line of a range, numbered as in the file on the chosen side.",
                 "minimum": 1,
                 "type": "integer"
               },
               "path": {
+                "description": "Path of a changed file, from the repository root.",
                 "maxLength": 4096,
                 "minLength": 1,
                 "type": "string"
@@ -653,6 +678,7 @@
                     ]
                   }
                 ],
+                "description": "Side of the diff: RIGHT for added or unchanged lines in the new file, LEFT for removed lines in the old file.",
                 "type": "string"
               },
               "startLine": {
@@ -662,6 +688,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "First line of a multi-line comment. Omit for a single line.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -674,6 +701,7 @@
                     ]
                   }
                 ],
+                "description": "Side of the diff for startLine. Required with startLine.",
                 "type": "string"
               }
             },
@@ -690,7 +718,8 @@
         "additionalProperties": false,
         "properties": {
           "comment": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SW5saW5lQ29tbWVudA"
+            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SW5saW5lQ29tbWVudA",
+            "description": "Where the comment goes and what it says."
           },
           "commitId": {
             "allOf": [
@@ -698,6 +727,7 @@
                 "pattern": "^[0-9a-fA-F]{40}$"
               }
             ],
+            "description": "Commit SHA the comment applies to, normally the pull request's head SHA.",
             "minLength": 1,
             "type": "string"
           },
@@ -708,10 +738,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -969,35 +1001,42 @@
             ],
             "properties": {
               "base": {
+                "description": "Branch to merge the changes into, such as main.",
                 "maxLength": 1024,
                 "minLength": 1,
                 "type": "string"
               },
               "body": {
+                "description": "Pull request description in Markdown. Omit to leave it empty.",
                 "type": "string"
               },
               "draft": {
+                "description": "Open the pull request as a draft. Defaults to false.",
                 "type": "boolean"
               },
               "head": {
-                "description": "Existing source branch, qualified as owner:branch for a fork.",
+                "description": "Branch with the changes. Write owner:branch for a branch in a fork.",
                 "maxLength": 1024,
                 "minLength": 1,
                 "type": "string"
               },
               "headRepository": {
+                "description": "Repository that holds the head branch. Needed only when it is a different repository owned by the same organization.",
                 "minLength": 1,
                 "type": "string"
               },
               "maintainerCanModify": {
+                "description": "Whether maintainers of the base repository may push to the head branch. Omit to use GitHub's default.",
                 "type": "boolean"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
               },
               "title": {
+                "description": "Pull request title.",
                 "minLength": 1,
                 "type": "string"
               }
@@ -1027,35 +1066,42 @@
         ],
         "properties": {
           "base": {
+            "description": "Branch to merge the changes into, such as main.",
             "maxLength": 1024,
             "minLength": 1,
             "type": "string"
           },
           "body": {
+            "description": "Pull request description in Markdown. Omit to leave it empty.",
             "type": "string"
           },
           "draft": {
+            "description": "Open the pull request as a draft. Defaults to false.",
             "type": "boolean"
           },
           "head": {
-            "description": "Existing source branch, qualified as owner:branch for a fork.",
+            "description": "Branch with the changes. Write owner:branch for a branch in a fork.",
             "maxLength": 1024,
             "minLength": 1,
             "type": "string"
           },
           "headRepository": {
+            "description": "Repository that holds the head branch. Needed only when it is a different repository owned by the same organization.",
             "minLength": 1,
             "type": "string"
           },
           "maintainerCanModify": {
+            "description": "Whether maintainers of the base repository may push to the head branch. Omit to use GitHub's default.",
             "type": "boolean"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
           },
           "title": {
+            "description": "Pull request title.",
             "minLength": 1,
             "type": "string"
           }
@@ -1325,10 +1371,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "ID of the comment, as returned when listing comments.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -1351,10 +1399,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "ID of the comment, as returned when listing comments.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -1425,10 +1475,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "ID of the comment, as returned when listing comments.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -1451,10 +1503,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "ID of the comment, as returned when listing comments.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -1525,10 +1579,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -1551,10 +1607,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -1764,10 +1822,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -1790,10 +1850,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -2242,6 +2304,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -2255,6 +2318,7 @@
                 "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWVEZWxpdmVyeVJlY2VpcHQ"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -2487,6 +2551,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "ID of the check run, as returned when listing a commit's check runs.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -2497,6 +2562,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Maximum number of results on the page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -2508,10 +2574,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -2536,6 +2604,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "ID of the check run, as returned when listing a commit's check runs.",
             "minimum": 1,
             "type": "integer"
           },
@@ -2546,6 +2615,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Maximum number of results on the page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -2557,10 +2627,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -2707,6 +2779,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Maximum number of results on the page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -2718,16 +2791,18 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
                 "minimum": 1,
                 "type": "integer"
               },
               "ref": {
-                "description": "Use the exact pull request head SHA to inspect checks for that revision.",
+                "description": "Commit SHA, branch or tag to list results for. Use a pull request's head SHA to see results for that revision.",
                 "maxLength": 1024,
                 "minLength": 1,
                 "type": "string"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -2752,6 +2827,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Maximum number of results on the page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -2763,16 +2839,18 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
             "minimum": 1,
             "type": "integer"
           },
           "ref": {
-            "description": "Use the exact pull request head SHA to inspect checks for that revision.",
+            "description": "Commit SHA, branch or tag to list results for. Use a pull request's head SHA to see results for that revision.",
             "maxLength": 1024,
             "minLength": 1,
             "type": "string"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -2923,6 +3001,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Maximum number of results on the page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -2934,16 +3013,18 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
                 "minimum": 1,
                 "type": "integer"
               },
               "ref": {
-                "description": "Use the exact pull request head SHA to inspect checks for that revision.",
+                "description": "Commit SHA, branch or tag to list results for. Use a pull request's head SHA to see results for that revision.",
                 "maxLength": 1024,
                 "minLength": 1,
                 "type": "string"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -2968,6 +3049,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Maximum number of results on the page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -2979,16 +3061,18 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
             "minimum": 1,
             "type": "integer"
           },
           "ref": {
-            "description": "Use the exact pull request head SHA to inspect checks for that revision.",
+            "description": "Commit SHA, branch or tag to list results for. Use a pull request's head SHA to see results for that revision.",
             "maxLength": 1024,
             "minLength": 1,
             "type": "string"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -3114,6 +3198,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Maximum number of results on the page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -3125,6 +3210,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -3135,10 +3221,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -3163,6 +3251,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Maximum number of results on the page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -3174,6 +3263,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
@@ -3184,10 +3274,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -3311,6 +3403,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Maximum number of results on the page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -3322,10 +3415,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -3340,6 +3435,7 @@
                     ]
                   }
                 ],
+                "description": "State to list: open, closed or all.",
                 "type": "string"
               }
             },
@@ -3362,6 +3458,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Maximum number of results on the page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -3373,10 +3470,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -3391,6 +3490,7 @@
                 ]
               }
             ],
+            "description": "State to list: open, closed or all.",
             "type": "string"
           }
         },
@@ -3561,6 +3661,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Maximum number of results on the page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -3572,6 +3673,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -3582,10 +3684,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -3610,6 +3714,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Maximum number of results on the page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -3621,6 +3726,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
@@ -3631,10 +3737,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -3827,6 +3935,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Maximum number of results on the page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -3838,6 +3947,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -3848,10 +3958,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -3876,6 +3988,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Maximum number of results on the page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -3887,6 +4000,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
@@ -3897,10 +4011,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -4047,6 +4163,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Maximum number of results on the page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -4058,6 +4175,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -4068,10 +4186,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -4096,6 +4216,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Maximum number of results on the page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -4107,6 +4228,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
@@ -4117,10 +4239,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -4240,11 +4364,13 @@
             "additionalProperties": false,
             "properties": {
               "base": {
+                "description": "Only list pull requests into this base branch.",
                 "maxLength": 1024,
                 "minLength": 1,
                 "type": "string"
               },
               "head": {
+                "description": "Only list pull requests from this head branch, written as owner:branch.",
                 "maxLength": 1024,
                 "minLength": 1,
                 "type": "string"
@@ -4256,6 +4382,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Maximum number of results on the page, from 1 to 100.",
                 "maximum": 100,
                 "minimum": 1,
                 "type": "integer"
@@ -4267,10 +4394,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -4285,6 +4414,7 @@
                     ]
                   }
                 ],
+                "description": "State to list: open, closed or all.",
                 "type": "string"
               }
             },
@@ -4301,11 +4431,13 @@
         "additionalProperties": false,
         "properties": {
           "base": {
+            "description": "Only list pull requests into this base branch.",
             "maxLength": 1024,
             "minLength": 1,
             "type": "string"
           },
           "head": {
+            "description": "Only list pull requests from this head branch, written as owner:branch.",
             "maxLength": 1024,
             "minLength": 1,
             "type": "string"
@@ -4317,6 +4449,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Maximum number of results on the page, from 1 to 100.",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
@@ -4328,10 +4461,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Page to read, starting at 1. Pass the nextPage of the previous result to continue.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -4346,6 +4481,7 @@
                 ]
               }
             ],
+            "description": "State to list: open, closed or all.",
             "type": "string"
           }
         },
@@ -4563,9 +4699,11 @@
             ],
             "properties": {
               "commitMessage": {
+                "description": "Message of the merge or squash commit. Omit to use GitHub's default.",
                 "type": "string"
               },
               "commitTitle": {
+                "description": "Title of the merge or squash commit. Omit to use GitHub's default.",
                 "type": "string"
               },
               "headSha": {
@@ -4574,7 +4712,7 @@
                     "pattern": "^[0-9a-fA-F]{40}$"
                   }
                 ],
-                "description": "Exact inspected head SHA. GitHub atomically refuses a different current head.",
+                "description": "Head SHA of the pull request you checked. The merge is refused if the head has changed.",
                 "minLength": 1,
                 "type": "string"
               },
@@ -4588,6 +4726,7 @@
                     ]
                   }
                 ],
+                "description": "How to merge: merge adds a merge commit, squash combines the commits into one and rebase replays them onto the base branch.",
                 "type": "string"
               },
               "number": {
@@ -4597,10 +4736,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -4631,9 +4772,11 @@
         ],
         "properties": {
           "commitMessage": {
+            "description": "Message of the merge or squash commit. Omit to use GitHub's default.",
             "type": "string"
           },
           "commitTitle": {
+            "description": "Title of the merge or squash commit. Omit to use GitHub's default.",
             "type": "string"
           },
           "headSha": {
@@ -4642,7 +4785,7 @@
                 "pattern": "^[0-9a-fA-F]{40}$"
               }
             ],
-            "description": "Exact inspected head SHA. GitHub atomically refuses a different current head.",
+            "description": "Head SHA of the pull request you checked. The merge is refused if the head has changed.",
             "minLength": 1,
             "type": "string"
           },
@@ -4656,6 +4799,7 @@
                 ]
               }
             ],
+            "description": "How to merge: merge adds a merge commit, squash combines the commits into one and rebase replays them onto the base branch.",
             "type": "string"
           },
           "number": {
@@ -4665,10 +4809,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -4801,15 +4947,18 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
               },
               "revision": {
+                "description": "Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision.",
                 "maxLength": 129,
                 "type": "string"
               }
@@ -4987,16 +5136,19 @@
             "additionalProperties": false,
             "properties": {
               "path": {
+                "description": "File path from the repository root, without a leading slash.",
                 "maxLength": 4096,
                 "minLength": 1,
                 "type": "string"
               },
               "ref": {
+                "description": "Branch, tag or commit SHA to read. Defaults to the repository's default branch.",
                 "maxLength": 1024,
                 "minLength": 1,
                 "type": "string"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -5013,16 +5165,19 @@
         "additionalProperties": false,
         "properties": {
           "path": {
+            "description": "File path from the repository root, without a leading slash.",
             "maxLength": 4096,
             "minLength": 1,
             "type": "string"
           },
           "ref": {
+            "description": "Branch, tag or commit SHA to read. Defaults to the repository's default branch.",
             "maxLength": 1024,
             "minLength": 1,
             "type": "string"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -5114,6 +5269,7 @@
             ],
             "properties": {
               "body": {
+                "description": "Reply text in Markdown.",
                 "minLength": 1,
                 "type": "string"
               },
@@ -5124,6 +5280,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "ID of the first comment in the thread to reply to.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -5134,10 +5291,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -5165,6 +5324,7 @@
         ],
         "properties": {
           "body": {
+            "description": "Reply text in Markdown.",
             "minLength": 1,
             "type": "string"
           },
@@ -5175,6 +5335,7 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "ID of the first comment in the thread to reply to.",
             "minimum": 1,
             "type": "integer"
           },
@@ -5185,10 +5346,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -5440,15 +5603,18 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
               },
               "revision": {
+                "description": "Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision.",
                 "maxLength": 129,
                 "type": "string"
               }
@@ -5470,15 +5636,18 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
           },
           "revision": {
+            "description": "Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision.",
             "maxLength": 129,
             "type": "string"
           }
@@ -5886,10 +6055,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -6015,10 +6186,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -6108,15 +6281,18 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
               },
               "revision": {
+                "description": "Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision.",
                 "maxLength": 129,
                 "type": "string"
               }
@@ -6200,15 +6376,18 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
               },
               "revision": {
+                "description": "Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision.",
                 "maxLength": 129,
                 "type": "string"
               }
@@ -6266,6 +6445,7 @@
             ],
             "properties": {
               "body": {
+                "description": "Comment text in Markdown.",
                 "minLength": 1,
                 "type": "string"
               },
@@ -6276,10 +6456,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Line the comment applies to, or the last line of a range, numbered as in the file on the chosen side.",
                 "minimum": 1,
                 "type": "integer"
               },
               "path": {
+                "description": "Path of a changed file, from the repository root.",
                 "maxLength": 4096,
                 "minLength": 1,
                 "type": "string"
@@ -6293,6 +6475,7 @@
                     ]
                   }
                 ],
+                "description": "Side of the diff: RIGHT for added or unchanged lines in the new file, LEFT for removed lines in the old file.",
                 "type": "string"
               },
               "startLine": {
@@ -6302,6 +6485,7 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "First line of a multi-line comment. Omit for a single line.",
                 "minimum": 1,
                 "type": "integer"
               },
@@ -6314,6 +6498,7 @@
                     ]
                   }
                 ],
+                "description": "Side of the diff for startLine. Required with startLine.",
                 "type": "string"
               }
             },
@@ -6338,9 +6523,11 @@
             ],
             "properties": {
               "body": {
+                "description": "Review summary in Markdown. Required for REQUEST_CHANGES and COMMENT.",
                 "type": "string"
               },
               "comments": {
+                "description": "Inline comments to publish with the review. Omit for none.",
                 "items": {
                   "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SW5saW5lQ29tbWVudA"
                 },
@@ -6352,7 +6539,7 @@
                     "pattern": "^[0-9a-fA-F]{40}$"
                   }
                 ],
-                "description": "Exact inspected commit SHA to review; never defaults to a newer head.",
+                "description": "Head SHA of the pull request you reviewed. The review is refused if the pull request has newer commits.",
                 "minLength": 1,
                 "type": "string"
               },
@@ -6366,6 +6553,7 @@
                     ]
                   }
                 ],
+                "description": "Review decision: APPROVE, REQUEST_CHANGES or COMMENT.",
                 "type": "string"
               },
               "number": {
@@ -6375,10 +6563,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -6406,9 +6596,11 @@
         ],
         "properties": {
           "body": {
+            "description": "Review summary in Markdown. Required for REQUEST_CHANGES and COMMENT.",
             "type": "string"
           },
           "comments": {
+            "description": "Inline comments to publish with the review. Omit for none.",
             "items": {
               "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SW5saW5lQ29tbWVudA"
             },
@@ -6420,7 +6612,7 @@
                 "pattern": "^[0-9a-fA-F]{40}$"
               }
             ],
-            "description": "Exact inspected commit SHA to review; never defaults to a newer head.",
+            "description": "Head SHA of the pull request you reviewed. The review is refused if the pull request has newer commits.",
             "minLength": 1,
             "type": "string"
           },
@@ -6434,6 +6626,7 @@
                 ]
               }
             ],
+            "description": "Review decision: APPROVE, REQUEST_CHANGES or COMMENT.",
             "type": "string"
           },
           "number": {
@@ -6443,10 +6636,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -7136,6 +7331,7 @@
             ],
             "properties": {
               "body": {
+                "description": "New comment text in Markdown. It replaces the current text.",
                 "minLength": 1,
                 "type": "string"
               },
@@ -7146,10 +7342,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "ID of the comment, as returned when listing comments.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -7176,6 +7374,7 @@
         ],
         "properties": {
           "body": {
+            "description": "New comment text in Markdown. It replaces the current text.",
             "minLength": 1,
             "type": "string"
           },
@@ -7186,10 +7385,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "ID of the comment, as returned when listing comments.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -7308,13 +7509,14 @@
             ],
             "properties": {
               "assignees": {
-                "description": "Replaces the assignee set; [] clears it. Omit to preserve it.",
+                "description": "Replacement assignee usernames; an empty list removes all assignees. Omit to keep the current assignees.",
                 "items": {
                   "type": "string"
                 },
                 "type": "array"
               },
               "body": {
+                "description": "New description in Markdown; an empty string clears it. Omit to keep the current one.",
                 "type": "string"
               },
               "duplicateIssueId": {
@@ -7324,12 +7526,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
-                "description": "Global id returned by get_issue for the canonical duplicate, not its issue number.",
+                "description": "ID, not number, of the issue this one duplicates. Required when stateReason is duplicate.",
                 "minimum": 1,
                 "type": "integer"
               },
               "labels": {
-                "description": "Replaces the label set; [] clears it. Omit to preserve it.",
+                "description": "Replacement label names; an empty list removes all labels. Omit to keep the current labels.",
                 "items": {
                   "type": "string"
                 },
@@ -7342,10 +7544,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -7359,6 +7563,7 @@
                     ]
                   }
                 ],
+                "description": "New state, open or closed. Omit to keep the current state.",
                 "type": "string"
               },
               "stateReason": {
@@ -7372,9 +7577,11 @@
                     ]
                   }
                 ],
+                "description": "Reason for the state change: completed, not_planned or duplicate when closing, reopened when reopening. Requires state.",
                 "type": "string"
               },
               "title": {
+                "description": "New title. Omit to keep the current one.",
                 "minLength": 1,
                 "type": "string"
               }
@@ -7402,13 +7609,14 @@
         ],
         "properties": {
           "assignees": {
-            "description": "Replaces the assignee set; [] clears it. Omit to preserve it.",
+            "description": "Replacement assignee usernames; an empty list removes all assignees. Omit to keep the current assignees.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "body": {
+            "description": "New description in Markdown; an empty string clears it. Omit to keep the current one.",
             "type": "string"
           },
           "duplicateIssueId": {
@@ -7418,12 +7626,12 @@
                 "minimum": -9223372036854775808
               }
             ],
-            "description": "Global id returned by get_issue for the canonical duplicate, not its issue number.",
+            "description": "ID, not number, of the issue this one duplicates. Required when stateReason is duplicate.",
             "minimum": 1,
             "type": "integer"
           },
           "labels": {
-            "description": "Replaces the label set; [] clears it. Omit to preserve it.",
+            "description": "Replacement label names; an empty list removes all labels. Omit to keep the current labels.",
             "items": {
               "type": "string"
             },
@@ -7436,10 +7644,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -7453,6 +7663,7 @@
                 ]
               }
             ],
+            "description": "New state, open or closed. Omit to keep the current state.",
             "type": "string"
           },
           "stateReason": {
@@ -7466,9 +7677,11 @@
                 ]
               }
             ],
+            "description": "Reason for the state change: completed, not_planned or duplicate when closing, reopened when reopening. Requires state.",
             "type": "string"
           },
           "title": {
+            "description": "New title. Omit to keep the current one.",
             "minLength": 1,
             "type": "string"
           }
@@ -7680,6 +7893,7 @@
             ],
             "properties": {
               "body": {
+                "description": "New comment text in Markdown. It replaces the current text.",
                 "minLength": 1,
                 "type": "string"
               },
@@ -7690,10 +7904,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "ID of the comment, as returned when listing comments.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -7720,6 +7936,7 @@
         ],
         "properties": {
           "body": {
+            "description": "New comment text in Markdown. It replaces the current text.",
             "minLength": 1,
             "type": "string"
           },
@@ -7730,10 +7947,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "ID of the comment, as returned when listing comments.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
@@ -8079,15 +8298,18 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
               },
               "revision": {
+                "description": "Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision.",
                 "maxLength": 129,
                 "type": "string"
               }
@@ -8129,15 +8351,18 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"
           },
           "revision": {
+            "description": "Revision id from versions in an earlier result, written as baseSha:headSha. Omit for the latest inspected revision.",
             "maxLength": 129,
             "type": "string"
           }
@@ -8546,10 +8771,12 @@
                     "minimum": -9223372036854775808
                   }
                 ],
+                "description": "Issue or pull request number.",
                 "minimum": 1,
                 "type": "integer"
               },
               "repository": {
+                "description": "Repository as owner/name.",
                 "maxLength": 256,
                 "minLength": 3,
                 "type": "string"
@@ -8675,10 +8902,12 @@
                 "minimum": -9223372036854775808
               }
             ],
+            "description": "Issue or pull request number.",
             "minimum": 1,
             "type": "integer"
           },
           "repository": {
+            "description": "Repository as owner/name.",
             "maxLength": 256,
             "minLength": 3,
             "type": "string"

@@ -82,7 +82,8 @@ func (r *requests) perform(ctx context.Context, id string, input framevalue.JSON
 	if r.binding == nil {
 		return response, &framecall.Refusal{Code: refusalHTTPUnconfigured, Message: "web: configure http-allowed-hosts before making HTTP requests"}
 	}
-	invocation, err := r.binding.Contract().Prepare((chat.ToolCall{ID: id, Name: requestTool, Arguments: input.String()}).Request(), tool.Admission{})
+	contract := r.binding.Contract()
+	invocation, err := contract.Prepare((chat.ToolCall{ID: id, Name: contract.Name(), Arguments: input.String()}).Request(), tool.Admission{})
 	if err != nil {
 		return response, &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "web: invalid HTTP request"}
 	}

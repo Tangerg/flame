@@ -54,7 +54,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
 	tools := r.poMCPTools(server, scheduleToolsReady)
 	for _, tool := range tools {
-		if tool.Name == "run_schedule" {
+		if tool.Name == "run" {
 			script.modelName = tool.ModelName
 		}
 	}
@@ -152,7 +152,7 @@ func verifyScheduledRunTitle(r *poMCPRuntime, scheduled *protocol.Session, initi
 	}
 }
 
-// manualRunScript discovers the installed run_schedule tool, calls it once for
+// manualRunScript discovers the installed schedules_run tool, calls it once for
 // the captured schedule and keeps the model-visible receipt it returned.
 type manualRunScript struct {
 	t                     *testing.T

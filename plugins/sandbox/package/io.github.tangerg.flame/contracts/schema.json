@@ -17,6 +17,7 @@
       ],
       "properties": {
         "script": {
+          "description": "Shell script to run with /bin/sh. It starts in the empty sandbox directory.",
           "minLength": 1,
           "type": "string"
         },
@@ -27,6 +28,7 @@
               "minimum": -9223372036854775808
             }
           ],
+          "description": "Time limit in milliseconds, up to 30000. The script is stopped when it runs out and the status is timed_out.",
           "minimum": 1,
           "type": "integer"
         }

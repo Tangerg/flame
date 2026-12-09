@@ -52,9 +52,9 @@ func TestCodeModeMatchesDirectReadsAcrossWorkspaceAndKnowledgeBase(t *testing.T)
 	kb := poMCPActivate(r, filepath.Join(firstPartyPackages, "knowledgebase"))
 	read := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: kb.ID}, Name: "knowledgebase"}
 	for _, tool := range r.poMCPTools(read, func(tools []protocol.MCPTool) bool {
-		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "read_knowledge_document" })
+		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "read_document" })
 	}) {
-		if tool.Name == "read_knowledge_document" {
+		if tool.Name == "read_document" {
 			provider.readName = tool.ModelName
 		}
 	}

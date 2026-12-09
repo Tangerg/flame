@@ -881,7 +881,7 @@ it(
     ).rejects.toMatchObject({ code: "invalid_native" });
     expect(await sheets()).toEqual([current]);
 
-    const outline = await backend.tool("sheets", { id });
+    const outline = await backend.tool("read_sheets", { id });
     expect(outline.isError, JSON.stringify(outline)).not.toBe(true);
     expect(JSON.parse(outline.content[0].text).value).toMatchObject({
       revision: byAgent.id,
@@ -1022,7 +1022,7 @@ it(
     ).rejects.toMatchObject({ code: "invalid_native" });
     expect(await blocks()).toEqual(current);
 
-    const outline = await backend.tool("blocks", { id });
+    const outline = await backend.tool("read_blocks", { id });
     expect(outline.isError, JSON.stringify(outline)).not.toBe(true);
     expect(JSON.parse(outline.content[0].text).value).toMatchObject({
       revision: byAgent.id,
@@ -1287,7 +1287,7 @@ it(
       edit(removed.id, [{ type: "deleteSlide", id: copy.id }], "delete-last"),
     ).rejects.toMatchObject({ code: "invalid_native" });
 
-    const outline = await backend.tool("slides", { id });
+    const outline = await backend.tool("read_slides", { id });
     expect(outline.isError, JSON.stringify(outline)).not.toBe(true);
     expect(JSON.parse(outline.content[0].text).value).toMatchObject({
       revision: removed.id,

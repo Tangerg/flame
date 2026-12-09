@@ -21,9 +21,32 @@ import (
 )
 
 const (
-	searchKnowledgeTool = "search_knowledge"
-	listDocumentsTool   = "list_knowledge_documents"
-	readDocumentTool    = "read_knowledge_document"
+	searchTool        = "search"
+	listDocumentsTool = "list_documents"
+	readDocumentTool  = "read_document"
+	readTableTool     = "read_table"
+	readResearchTool  = "read_research"
+)
+
+const serverInstructions = "Search and read the user's imported documents and reviewed research."
+
+const (
+	searchDescription = "Search the user's imported documents for passages relevant to a question.\n\n" +
+		"Covers the shared library and the current Project's documents. Each result gives the passage text, its document id and revision, the page, line and column where it starts, and a similarity score. A match is not proof that the passage answers the question, so read around it with knowledgebase_read_document before relying on it. Use knowledgebase_list_documents to see which documents exist."
+
+	listDocumentsDescription = "List the documents in the knowledge base with their ids and revisions.\n\n" +
+		"Covers the shared library and the current Project's documents. Each entry gives the title, source and revision, and for a PDF the pages that still lack readable text. Use knowledgebase_search to find passages by topic and knowledgebase_read_document to open a document."
+
+	readDocumentDescription = "Read a document's overview, one page, or a range of lines.\n\n" +
+		"Pass the id from knowledgebase_list_documents or knowledgebase_search. With only an id, the result is an overview with the page count and any PDF pages without readable text. Set page to read a whole page, or range to read selected lines of one page; the result gives the page's line count. Pages, lines and columns are numbered from 1.\n\n" +
+		"A selection longer than 16,384 characters is refused; read a long page in line ranges instead. Use knowledgebase_read_table to read a fixed-layout table as cells."
+
+	readTableDescription = "Read a fixed-layout table in a document as rows of cells.\n\n" +
+		"First read the page with knowledgebase_read_document to find the header line and the lines that hold the rows, then pass the same document id and revision. Each cell gives its column positions on its source line. Rows whose columns do not line up with the header, and ranges without text, are listed as gaps with their locations.\n\n" +
+		"A table can span up to 256 lines and 16 columns. Check values read from scanned pages against the original page before citing them."
+
+	readResearchDescription = "Read a reviewed research work with its method, accepted claims and evidence.\n\n" +
+		"Use it when the user points to reviewed research in the current Project, to reuse its method or check its conclusions. The result gives the research method, each accepted claim with its reason and cited passages, and a state of current or recheck. Recheck means a cited source or the reviewed report has changed since review; verify claims and passages marked for recheck again before relying on them. When a cited source is no longer available, the title and method are left out."
 )
 
 const modelContextPassages = 4
@@ -44,12 +67,12 @@ func newServer(library *library) (*sdk.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.knowledgebase", Version: "1.0.0"}, nil)
+	server := sdk.NewServer(&sdk.Implementation{Name: "flame.knowledgebase", Version: "1.0.0"}, &sdk.ServerOptions{Instructions: serverInstructions})
 	backend, err := pluginmcp.NewBackend(server)
 	if err != nil {
 		return nil, err
 	}
-	tools, err := knowledgeTools(library, contracts)
+	tools, err := knowledgeTools(library)
 	if err != nil {
 		return nil, err
 	}
@@ -137,8 +160,8 @@ func newServer(library *library) (*sdk.Server, error) {
 }
 
 // The model reads only the documents of the Project its Run captured.
-func knowledgeTools(library *library, contracts rpc.Contracts) ([]tool.Tool, error) {
-	search, err := tool.NewFunc(tool.FuncConfig{Name: searchKnowledgeTool, Description: contracts.Search.Descriptor().Description, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolSearchInput) ([]knowledge.Match, error) {
+func knowledgeTools(library *library) ([]tool.Tool, error) {
+	search, err := tool.NewFunc(tool.FuncConfig{Name: searchTool, Description: searchDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolSearchInput) ([]knowledge.Match, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return nil, err
@@ -148,7 +171,7 @@ func knowledgeTools(library *library, contracts rpc.Contracts) ([]tool.Tool, err
 	if err != nil {
 		return nil, err
 	}
-	list, err := tool.NewFunc(tool.FuncConfig{Name: listDocumentsTool, Description: contracts.List.Descriptor().Description, Effect: tool.EffectSafe}, func(ctx context.Context, _ struct{}) ([]knowledge.Summary, error) {
+	list, err := tool.NewFunc(tool.FuncConfig{Name: listDocumentsTool, Description: listDocumentsDescription, Effect: tool.EffectSafe}, func(ctx context.Context, _ struct{}) ([]knowledge.Summary, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return nil, err
@@ -158,7 +181,7 @@ func knowledgeTools(library *library, contracts rpc.Contracts) ([]tool.Tool, err
 	if err != nil {
 		return nil, err
 	}
-	read, err := tool.NewFunc(tool.FuncConfig{Name: readDocumentTool, Description: contracts.Read.Descriptor().Description, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolReadInput) (wire.DocumentRead, error) {
+	read, err := tool.NewFunc(tool.FuncConfig{Name: readDocumentTool, Description: readDocumentDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolReadInput) (wire.DocumentRead, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return wire.DocumentRead{}, err
@@ -168,22 +191,22 @@ func knowledgeTools(library *library, contracts rpc.Contracts) ([]tool.Tool, err
 	if err != nil {
 		return nil, err
 	}
-	table, err := tool.NewFunc(tool.FuncConfig{Name: "read_knowledge_table", Description: contracts.ReadTable.Descriptor().Description, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolTableInput) (wire.TableRead, error) {
+	table, err := tool.NewFunc(tool.FuncConfig{Name: readTableTool, Description: readTableDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolTableInput) (wire.TableRead, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return wire.TableRead{}, err
 		}
-		return modelResult(library.readTable(ctx, wire.TableInput{Project: project, ToolTableInput: input}))
+		return modelResult(library.readTable(ctx, wire.TableInput{Project: project, ID: input.ID, Revision: input.Revision, TableSelection: knowledge.TableSelection{Header: input.Header, Ranges: input.Ranges}}))
 	})
 	if err != nil {
 		return nil, err
 	}
-	work, err := tool.NewFunc(tool.FuncConfig{Name: "read_research_work", Description: contracts.ReadWork.Descriptor().Description, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.WorkSelection) (wire.WorkView, error) {
+	work, err := tool.NewFunc(tool.FuncConfig{Name: readResearchTool, Description: readResearchDescription, Effect: tool.EffectSafe}, func(ctx context.Context, input wire.ToolWorkInput) (wire.WorkView, error) {
 		project, err := runProject(ctx)
 		if err != nil {
 			return wire.WorkView{}, err
 		}
-		return modelResult(library.readWork(ctx, wire.WorkRead{Project: project, WorkSelection: input}))
+		return modelResult(library.readWork(ctx, wire.WorkRead{Project: project, WorkSelection: wire.WorkSelection(input)}))
 	})
 	if err != nil {
 		return nil, err

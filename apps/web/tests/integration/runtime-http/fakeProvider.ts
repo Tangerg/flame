@@ -126,7 +126,7 @@ const SCRIPT: readonly ScriptRule[] = [
     when: (turn) => turn.toolResults < 2 && /E2E_DOCK_SHARE (terminal|browser) [A-Z2-7]+/.test(turn.transcript),
     reply: (turn) => {
       const match = /E2E_DOCK_SHARE (terminal|browser) ([A-Z2-7]+)/.exec(turn.transcript)!;
-      const tool = match[1] === "terminal" ? "terminal_output" : "browser_page";
+      const tool = match[1] === "terminal" ? "read_terminal" : "read_browser_page";
       const name = "workspace_console_" + tool;
       return turn.toolResults === 0
         ? call("search_tools", { query: "select:" + name })

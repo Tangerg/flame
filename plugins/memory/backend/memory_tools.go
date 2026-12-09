@@ -23,11 +23,33 @@ import (
 )
 
 const (
-	addMemoryTool    = "add_memory"
-	listMemoriesTool = "list_memories"
-	updateMemoryTool = "update_memory"
-	deleteMemoryTool = "delete_memory"
-	reviewMemoryTool = "review_memory"
+	addMemoryTool    = "add"
+	listMemoriesTool = "list"
+	updateMemoryTool = "update"
+	deleteMemoryTool = "delete"
+	reviewMemoryTool = "review"
+)
+
+const (
+	listMemoriesDescription = "List saved memories in one scope, including ones waiting for review.\n\n" +
+		"Memories waiting for review come first, then pinned ones, then the most recently updated. Each memory includes the id, scope and revision that memory_update, memory_delete and memory_review need. Use memory_search to find memories about a topic.\n\n" +
+		"When next_cursor is present, pass it as cursor to get the next page. The capacity field is the most memories one scope can hold."
+
+	addMemoryDescription = "Save a fact or preference the user explicitly asks you to remember.\n\n" +
+		"Save one self-contained statement per call, written so it makes sense without this conversation. Do not save secrets, guesses, or anything the user did not ask you to remember.\n\n" +
+		"The memory is active immediately and can be recalled in later sessions. Text that already exists in the same scope is refused; use memory_update to change an existing memory."
+
+	updateMemoryDescription = "Change the text of a saved memory or pin it, when the user asks.\n\n" +
+		"Pass the memory's id, scope and revision from memory_search or memory_list, and only the fields to change; omitted fields keep their current values. A pinned memory is included in every session, while other memories are recalled only when relevant.\n\n" +
+		"If the revision changed, read the memory again with memory_list before deciding on a new change."
+
+	deleteMemoryDescription = "Delete a saved memory permanently, when the user asks you to forget it.\n\n" +
+		"Pass the memory's id, scope and revision from memory_search or memory_list. If the revision changed, read the memory again before deciding whether to delete it.\n\n" +
+		"Deleting a memory does not change past conversations, and automatic memory may suggest the same fact again for review later."
+
+	reviewMemoryDescription = "Approve or reject a memory that was saved automatically and is waiting for review.\n\n" +
+		"Use it only when the user makes the decision. memory_list shows these memories with status pending; pass the id, scope and revision from there. Approving makes the memory active. Rejecting discards it and keeps the same fact from being suggested again soon.\n\n" +
+		"If the revision changed, read the memory again before deciding on a new change."
 )
 
 type memoryView struct {
@@ -62,9 +84,9 @@ func memorySearchResults(items []agentmemory.Item) memoryResults {
 }
 
 type listMemoryArgs struct {
-	Scope  agentmemory.Scope `json:"scope" jsonschema_description:"Project memory visible in the current workspace, or user memory shared across workspaces."`
-	Cursor string            `json:"cursor,omitzero" jsonschema_description:"Opaque next_cursor returned by list_memories; omit for the first page."`
-	Limit  *int              `json:"limit,omitzero" jsonschema:"minimum=1"`
+	Scope  agentmemory.Scope `json:"scope" jsonschema_description:"Which memories to list: project for the current project, or user for preferences shared across projects."`
+	Cursor string            `json:"cursor,omitzero" jsonschema_description:"The next_cursor from the previous memory_list result, copied exactly. Omit to start from the first page."`
+	Limit  *int              `json:"limit,omitzero" jsonschema:"minimum=1" jsonschema_description:"Maximum number of memories per page. Defaults to 100, which is also the maximum."`
 }
 
 func (listMemoryArgs) JSONSchemaConstraints() jsonschema.Constraints {
@@ -78,14 +100,14 @@ type memoryPage struct {
 }
 
 type addMemoryArgs struct {
-	Scope   agentmemory.Scope `json:"scope" jsonschema_description:"Use project for a fact about the current workspace, or user for a user preference shared across workspaces."`
-	Content string            `json:"content" jsonschema:"minLength=1"`
+	Scope   agentmemory.Scope `json:"scope" jsonschema_description:"Where to save it: project for a fact about the current project, or user for a preference shared across projects."`
+	Content string            `json:"content" jsonschema:"minLength=1" jsonschema_description:"The fact or preference to remember, as one self-contained statement."`
 }
 
 type memoryItemArgs struct {
-	Scope            agentmemory.Scope `json:"scope"`
-	ID               string            `json:"id" jsonschema:"minLength=1"`
-	ExpectedRevision uint64            `json:"expected_revision" jsonschema:"minimum=1" jsonschema_description:"Exact revision returned by search_memory or list_memories. Reread after a revision conflict; never guess the current revision."`
+	Scope            agentmemory.Scope `json:"scope" jsonschema_description:"The memory's scope as returned with it: project or user."`
+	ID               string            `json:"id" jsonschema:"minLength=1" jsonschema_description:"The memory's id, copied exactly from memory_search or memory_list."`
+	ExpectedRevision uint64            `json:"expected_revision" jsonschema:"minimum=1" jsonschema_description:"The memory's revision from memory_search or memory_list. The change is refused if the memory has changed since."`
 }
 
 func (memoryItemArgs) JSONSchemaConstraints() jsonschema.Constraints {
@@ -93,14 +115,14 @@ func (memoryItemArgs) JSONSchemaConstraints() jsonschema.Constraints {
 }
 
 type updateMemoryArgs struct {
-	Item    memoryItemArgs `json:"item"`
-	Content *string        `json:"content,omitzero" jsonschema:"minLength=1"`
-	Pinned  *bool          `json:"pinned,omitzero"`
+	Item    memoryItemArgs `json:"item" jsonschema_description:"The memory to change, identified by its id, scope and revision."`
+	Content *string        `json:"content,omitzero" jsonschema:"minLength=1" jsonschema_description:"New text for the memory. Omit to keep the current text."`
+	Pinned  *bool          `json:"pinned,omitzero" jsonschema_description:"True to pin the memory, false to unpin it. Omit to keep the current setting."`
 }
 
 type reviewMemoryArgs struct {
-	Item     memoryItemArgs             `json:"item"`
-	Decision agentmemory.ReviewDecision `json:"decision"`
+	Item     memoryItemArgs             `json:"item" jsonschema_description:"The pending memory, identified by its id, scope and revision from memory_list."`
+	Decision agentmemory.ReviewDecision `json:"decision" jsonschema_description:"Use approve to make the memory active or reject to discard it."`
 }
 
 type memoryTools struct {
@@ -113,23 +135,23 @@ func buildMemoryTools(coordinator *coordination.Coordinator, db framesqlite.Data
 		return nil, errors.New("memory: coordinator and database are required")
 	}
 	t := memoryTools{coordinator: coordinator, db: db}
-	list, err := tool.NewFunc[listMemoryArgs, memoryPage](tool.FuncConfig{Name: listMemoriesTool, Effect: tool.EffectSafe, Description: "List active and pending memories with their exact ids, scopes and revisions. Choose project for the current workspace or user for shared user memory. Follow next_cursor to continue."}, t.list)
+	list, err := tool.NewFunc[listMemoryArgs, memoryPage](tool.FuncConfig{Name: listMemoriesTool, Effect: tool.EffectSafe, Description: listMemoriesDescription}, t.list)
 	if err != nil {
 		return nil, err
 	}
-	add, err := tool.NewFunc[addMemoryArgs, memoryView](tool.FuncConfig{Name: addMemoryTool, Description: "Store one durable fact the user explicitly asks to remember. Use project for this workspace or user for a cross-project user preference. Do not store secrets or speculative inferences. Explicitly authored memory becomes active immediately."}, t.add)
+	add, err := tool.NewFunc[addMemoryArgs, memoryView](tool.FuncConfig{Name: addMemoryTool, Description: addMemoryDescription}, t.add)
 	if err != nil {
 		return nil, err
 	}
-	update, err := tool.NewFunc[updateMemoryArgs, memoryView](tool.FuncConfig{Name: updateMemoryTool, Description: "Correct or pin an existing visible memory when the user asks. Supply its exact id, scope and observed revision from search_memory or list_memories. Omit fields to retain them. A revision conflict requires rereading the item before deciding on a new change."}, t.update)
+	update, err := tool.NewFunc[updateMemoryArgs, memoryView](tool.FuncConfig{Name: updateMemoryTool, Description: updateMemoryDescription}, t.update)
 	if err != nil {
 		return nil, err
 	}
-	remove, err := tool.NewFunc[memoryItemArgs, rpc.Ack](tool.FuncConfig{Name: deleteMemoryTool, Description: "Permanently delete a visible memory the user asks to remove, using its exact id, scope and observed revision. Automatic extraction may propose the fact again for review; deletion does not erase conversation history."}, t.remove)
+	remove, err := tool.NewFunc[memoryItemArgs, rpc.Ack](tool.FuncConfig{Name: deleteMemoryTool, Description: deleteMemoryDescription}, t.remove)
 	if err != nil {
 		return nil, err
 	}
-	review, err := tool.NewFunc[reviewMemoryArgs, rpc.Ack](tool.FuncConfig{Name: reviewMemoryTool, Description: "Approve or reject a pending automatically extracted memory when the user makes that review decision. Use its exact id, scope and observed revision from list_memories. Rejection suppresses the same proposal while it remains in recent rejection history."}, t.review)
+	review, err := tool.NewFunc[reviewMemoryArgs, rpc.Ack](tool.FuncConfig{Name: reviewMemoryTool, Description: reviewMemoryDescription}, t.review)
 	if err != nil {
 		return nil, err
 	}

@@ -19,9 +19,13 @@ const (
 	agentMemorySearchMaxLimit     = 20
 )
 
+const agentMemorySearchDescription = "Search saved memories for facts, decisions and preferences relevant to a question.\n\n" +
+	"Memories are notes kept across sessions: facts and conventions for the current project, and preferences the user shares across projects. Search when earlier decisions, conventions or preferences may matter and they are not already in the conversation. Use memory_list to page through every memory, including ones waiting for review. Use grep to search source code.\n\n" +
+	"Results are ranked by relevance. Each memory includes the id, scope and revision that memory_update and memory_delete need."
+
 type agentMemorySearchRequest struct {
-	Query string `json:"query" jsonschema:"minLength=1" jsonschema_description:"Natural-language topic, decision, convention, or user preference to recall from curated memory visible in the current project context."`
-	Limit *int   `json:"limit,omitzero" jsonschema:"minimum=1" jsonschema_description:"Maximum memories to return. Defaults to 8."`
+	Query string `json:"query" jsonschema:"minLength=1" jsonschema_description:"What to recall in natural language, such as a topic, decision, convention or preference."`
+	Limit *int   `json:"limit,omitzero" jsonschema:"minimum=1" jsonschema_description:"Maximum number of memories to return, up to 20. Defaults to 8."`
 }
 
 func (a agentMemorySearchRequest) normalized() (query string, limit int, err error) {
@@ -46,10 +50,7 @@ func newAgentMemorySearch(search toolSearch) (toolcontract.Tool, error) {
 
 func agentMemorySearchDefinition() toolcontract.FuncConfig {
 	return toolcontract.FuncConfig{
-		Name: rpc.ModelCallerPolicy().SearchToolName, Effect: toolcontract.EffectSafe,
-		Description: "Search curated long-term memory for the current project, including durable decisions, " +
-			"conventions, and user preferences from earlier work. Use it when needed context is not already in " +
-			"the prompt. Results include exact ids, scopes and revisions for a subsequent user-requested correction or removal. Use grep for source code.",
+		Name: rpc.ModelCallerPolicy().SearchToolName, Effect: toolcontract.EffectSafe, Description: agentMemorySearchDescription,
 	}
 }
 

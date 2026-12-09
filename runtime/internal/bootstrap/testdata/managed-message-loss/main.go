@@ -53,7 +53,7 @@ const (
 
 const (
 	callToolMethod     = "tools/call"
-	createScheduleTool = "create_schedule"
+	createScheduleTool = "create"
 )
 
 var errUsage = errors.New("message probe requires a file, backend, method, tool and fault mode")

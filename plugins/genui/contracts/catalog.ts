@@ -91,7 +91,7 @@ const BarChartApi = {
       categoryField: rowField,
       valueField: rowField,
       rows: DynamicValueSchema.describe(
-        "An ordered array of records or a binding to retained result rows.",
+        "An ordered array of records, or a binding to the result rows of a query or command.",
       ),
     })
     .strict(),
@@ -109,7 +109,7 @@ const evidenceLocation = z
   })
   .strict()
   .refine((source) => source.firstLine <= source.lastLine, "The source line range is reversed.")
-  .describe("An exact retained Knowledgebase range. operation names a captured flame.knowledgebase/read.v2 query.");
+  .describe("A Knowledgebase line range to cite. operation names a flame.knowledgebase/read.v2 query declared in this interface's operations.");
 export type EvidenceLocation = z.infer<typeof evidenceLocation>;
 
 const EvidenceApi = {
@@ -150,8 +150,8 @@ export function createCatalog<T extends ComponentApi>(
     instructions:
       "Flame trusted controls. Bind editable values only below /draft. " +
       `Read operation results below ${OPERATION_RESULTS_PATH}. Actions use explicit event context; ` +
-      "followup requires {message, payload}; resetDraft restores the captured initial draft. " +
-      "Use strings for exact identifiers and quantities. DataTable and BarChart can bind to retained query or command result rows. " +
+      "followup requires {message, payload}; resetDraft restores the initial draft. " +
+      "Use strings for exact identifiers and quantities. DataTable and BarChart can bind to the result rows of a query or command. " +
       "Select nested values with row-relative paths such as calculation/unitPrice.",
   });
 }

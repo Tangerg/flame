@@ -1,5 +1,5 @@
 {
-  "searchToolName": "search_memory",
+  "searchToolName": "search",
   "maxModelInputBytes": 524288,
   "maxModelOutputTokens": 2048,
   "maxModelCalls": 2,

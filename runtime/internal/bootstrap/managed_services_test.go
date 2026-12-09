@@ -30,7 +30,7 @@ import (
 )
 
 func TestScheduleModelToolCommitsToBackendAndInvalidatesHumanReads(t *testing.T) {
-	const name = "schedules_create_schedule"
+	const name = "schedules_create"
 	model := delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
 		if len(request.Tools) == 0 {
 			return completedTextResponse("schedule"), nil

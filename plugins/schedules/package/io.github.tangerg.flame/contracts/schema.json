@@ -139,9 +139,11 @@
               "minimum": 0
             }
           ],
+          "description": "Revision from schedules_list. The call is refused if the schedule changed since.",
           "type": "integer"
         },
         "id": {
+          "description": "Schedule id from schedules_list.",
           "type": "string"
         }
       },
@@ -221,6 +223,7 @@
       "additionalProperties": false,
       "properties": {
         "id": {
+          "description": "Schedule id from schedules_list.",
           "type": "string"
         }
       },
@@ -245,6 +248,7 @@
           "type": "integer"
         },
         "projectId": {
+          "description": "Only list schedules that start sessions in this Project. Omit to list every schedule.",
           "type": "string"
         }
       },
@@ -418,12 +422,15 @@
       "additionalProperties": false,
       "properties": {
         "cron": {
+          "description": "Five-field cron expression (minute hour day-of-month month day-of-week) read in timeZone.",
           "type": "string"
         },
         "cwd": {
+          "description": "Existing directory each scheduled session works in. An empty string uses the default workspace.",
           "type": "string"
         },
         "enabled": {
+          "description": "False pauses the schedule; true resumes it.",
           "type": "boolean"
         },
         "expectedRevision": {
@@ -433,24 +440,31 @@
               "minimum": 0
             }
           ],
+          "description": "Revision from schedules_list. The call is refused if the schedule changed since.",
           "type": "integer"
         },
         "id": {
+          "description": "Schedule id from schedules_list.",
           "type": "string"
         },
         "instructions": {
+          "description": "Complete, self-contained instructions for each scheduled session.",
           "type": "string"
         },
         "modelSelection": {
-          "$ref": "#/$defs/Patch"
+          "$ref": "#/$defs/Patch",
+          "description": "Model for scheduled sessions. Set provider and model together, or both to empty strings for the default model."
         },
         "projectId": {
+          "description": "Project whose sessions the schedule starts. An empty string starts sessions outside any Project.",
           "type": "string"
         },
         "timeZone": {
+          "description": "IANA time zone the cron expression is read in, such as Asia/Shanghai.",
           "type": "string"
         },
         "title": {
+          "description": "Short name shown in the schedule list. An empty string clears it.",
           "type": "string"
         }
       },

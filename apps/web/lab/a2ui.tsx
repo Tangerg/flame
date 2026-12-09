@@ -58,8 +58,8 @@ function Document() {
       toolResult: {
         runId: "original-run",
         id: "original-item",
-        name: "ui_present",
-        fn: "ui_present",
+        name: "genui_present",
+        fn: "genui_present",
         args: "{}",
         status: "ok",
         result,

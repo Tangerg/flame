@@ -23,8 +23,8 @@ Each Session has one terminal and one browser surface.
 
 Choose **Share with AI** in either open view to create an opaque live reference
 and add it to the current Composer draft. Send the draft with the task. The
-Agent tool `workspace_console_terminal_output` reads a bounded output tail;
-`workspace_console_browser_page` reads the current page's URL, title and
+Agent tool `workspace_console_read_terminal` reads a bounded output tail;
+`workspace_console_read_browser_page` reads the current page's URL, title and
 visible text. Each tool checks the share, captured Project and physical workspace.
 Stop sharing or close the view to revoke the original reference. Any content
 already returned to a Run remains subject to its ordinary history policy. These

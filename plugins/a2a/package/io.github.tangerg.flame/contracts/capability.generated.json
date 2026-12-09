@@ -70,6 +70,7 @@
             "additionalProperties": false,
             "properties": {
               "requestId": {
+                "description": "The requestId returned by a2a_send_message, copied exactly.",
                 "type": "string"
               }
             },
@@ -83,6 +84,7 @@
         "additionalProperties": false,
         "properties": {
           "requestId": {
+            "description": "The requestId returned by a2a_send_message, copied exactly.",
             "type": "string"
           }
         },
@@ -180,9 +182,11 @@
             "additionalProperties": false,
             "properties": {
               "agent": {
+                "description": "Name of the agent to message, as listed by a2a_list_agents.",
                 "type": "string"
               },
               "message": {
+                "description": "Text to send, up to 64 KiB. Include all the context the agent needs, because it cannot see this conversation.",
                 "type": "string"
               }
             },
@@ -197,9 +201,11 @@
         "additionalProperties": false,
         "properties": {
           "agent": {
+            "description": "Name of the agent to message, as listed by a2a_list_agents.",
             "type": "string"
           },
           "message": {
+            "description": "Text to send, up to 64 KiB. Include all the context the agent needs, because it cannot see this conversation.",
             "type": "string"
           }
         },
@@ -298,6 +304,7 @@
             "additionalProperties": false,
             "properties": {
               "requestId": {
+                "description": "The requestId returned by a2a_send_message, copied exactly.",
                 "type": "string"
               }
             },
@@ -311,6 +318,7 @@
         "additionalProperties": false,
         "properties": {
           "requestId": {
+            "description": "The requestId returned by a2a_send_message, copied exactly.",
             "type": "string"
           }
         },

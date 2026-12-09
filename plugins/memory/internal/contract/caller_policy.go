@@ -30,7 +30,7 @@ func ModelCallerPolicy() CallerPolicy {
 	texts := agentmemory.MaxVisiblePerTarget * memoryTargets
 	input := int64(texts)*(int64(agentmemory.MaxContentCharacters)*jsonEscapedBytesPerCodePoint+jsonStringFramingBytes) + jsonArrayFramingBytes
 	return CallerPolicy{
-		SearchToolName:     "search_memory",
+		SearchToolName:     "search",
 		MaxModelInputBytes: coordination.MaximumModelInputBytes, MaxModelOutputTokens: coordination.MaximumModelOutputTokens,
 		MaxModelCalls: coordination.MaximumModelCalls, MaxEmbeddingTexts: texts, MaxEmbeddingInputBytes: input,
 		MaxCallbackInputBytes: input + 64*1024, MaxCallbackOutputBytes: 64 * 1024 * 1024,

@@ -33,7 +33,7 @@ const scheduleCrashKey = "schedule-crash-start"
 
 func scheduleCrashModel(t *testing.T, home string) chat.Model {
 	return delegateRestartModel{chat.ModelFunc(func(_ context.Context, request *chat.Request) (*chat.Response, error) {
-		const name = "schedules_create_schedule"
+		const name = "schedules_create"
 		for _, message := range request.Messages {
 			for _, part := range message.Parts {
 				if part.ToolResult != nil && part.ToolResult.Name == name {
@@ -50,7 +50,7 @@ func scheduleCrashModel(t *testing.T, home string) chat.Model {
 				}
 			}
 		}
-		call := chat.ToolCall{ID: "discover", Name: "search_tools", Arguments: `{"query":"select:schedules_create_schedule"}`}
+		call := chat.ToolCall{ID: "discover", Name: "search_tools", Arguments: `{"query":"select:schedules_create"}`}
 		for _, definition := range request.Tools {
 			if definition.Name == name {
 				call = chat.ToolCall{ID: "original_create", Name: name, Arguments: `{"title":"original title","instructions":"inspect the original progress","cron":"0 0 1 1 *"}`}
@@ -180,7 +180,7 @@ func scheduleResolutionCommitted(ctx context.Context, stores *persistence.Bundle
 		return false, err
 	}
 	for _, item := range items {
-		if call, ok := item.ToolCall(); ok && call.Invocation.Name == "schedules_create_schedule" && item.Status() == transcript.ItemCompleted {
+		if call, ok := item.ToolCall(); ok && call.Invocation.Name == "schedules_create" && item.Status() == transcript.ItemCompleted {
 			return true, nil
 		}
 	}

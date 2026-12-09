@@ -384,7 +384,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
     rows: sourceRows(source, tool.range?.start ?? 1),
   }),
   "ask-user": proseRenderer("caption.answer"),
-  "search-memory": proseRenderer("caption.memories"),
+  "memory-search": proseRenderer("caption.memories"),
   "load-skill": skillDocumentRenderer("caption.instructions", proseRows),
   "read-skill-resource": skillDocumentRenderer("caption.result", (body) =>
     sourceRows(body),
@@ -398,7 +398,7 @@ const RENDERERS: Readonly<Record<string, Renderer>> = {
   "delegate-task": sourceRenderer,
   "http-request": httpRequest,
   "web-fetch": webDocument,
-  "web-browse": webDocument,
+  "web-read-page": webDocument,
   "web-search": webSearch,
   "run-script": (source, _tool, t) =>
     scriptContent(parsed(source, parseJSON), source, t),

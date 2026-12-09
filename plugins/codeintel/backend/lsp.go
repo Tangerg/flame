@@ -13,11 +13,11 @@ import (
 )
 
 type lspInput struct {
-	Operation LSPOperation `json:"operation" jsonschema_description:"Language-server query to run."`
-	Path      string       `json:"path,omitempty" jsonschema_description:"File path, absolute or relative to the workspace root. Required except for workspace-wide symbol searches."`
-	Line      *int         `json:"line,omitzero" jsonschema:"minimum=1" jsonschema_description:"1-based line of the symbol. Required for position operations and omitted otherwise."`
-	Character *int         `json:"character,omitzero" jsonschema:"minimum=1" jsonschema_description:"1-based UTF-16 code-unit offset of the symbol within its line; a supplementary Unicode character occupies two units. Required for position operations and omitted otherwise."`
-	Query     string       `json:"query,omitempty" jsonschema_description:"Symbol name or substring to search for. Required for workspace-wide symbol searches."`
+	Operation LSPOperation `json:"operation" jsonschema_description:"What to look up. The tool description lists the parameters each operation takes."`
+	Path      string       `json:"path,omitempty" jsonschema_description:"File path, absolute or relative to the workspace root. Required for every operation except workspace_symbols."`
+	Line      *int         `json:"line,omitzero" jsonschema:"minimum=1" jsonschema_description:"Line of the symbol, starting at 1. Required for definition, references, implementation, hover, incoming_calls and outgoing_calls; omit it otherwise."`
+	Character *int         `json:"character,omitzero" jsonschema:"minimum=1" jsonschema_description:"Column of the symbol in its line, starting at 1 and counted in UTF-16 code units. Required whenever line is; omit it otherwise."`
+	Query     string       `json:"query,omitempty" jsonschema_description:"Symbol name, or part of one, to search for. Required for workspace_symbols; omit it otherwise."`
 }
 
 type lspPosition struct {
@@ -116,12 +116,10 @@ func (l lspInput) position() (lspPosition, bool, error) {
 	}
 }
 
-var lspDesc = fmt.Sprintf("Query the language server (LSP) about code at a position or across the workspace. "+
-	"Use %s, %s, %s, %s, %s, or %s with path + 1-based line + 1-based UTF-16 character offset; "+
-	"%s or %s with path; %s with query. "+
-	"%s returns the current compile errors and warnings for one file.",
-	LSPDefinition, LSPReferences, LSPImplementation, LSPHover, LSPIncomingCalls, LSPOutgoingCalls,
-	LSPDocumentSymbols, LSPDiagnostics, LSPWorkspaceSymbols, LSPDiagnostics)
+const lspDescription = "Query a language server for definitions, references, implementations, hover info, calls, symbols or diagnostics.\n\n" +
+	"Point at a symbol with path, line and character for `definition`, `references`, `implementation`, `hover`, `incoming_calls` (its callers) and `outgoing_calls` (what it calls). `document_symbols` lists the symbols in path and `diagnostics` returns its current errors and warnings; both take only path. `workspace_symbols` takes only query and searches symbol names across the workspace.\n\n" +
+	"Lines and characters start at 1, and results give locations as path:line:character in the same numbering. character counts UTF-16 code units, so an emoji or another character outside the Basic Multilingual Plane counts as two.\n\n" +
+	"Go and TypeScript files are supported by default; other files report that no language server is available. Use grep for plain-text search."
 
 type lspRunner struct {
 	analyzer *analyzer.Analyzer
@@ -130,7 +128,7 @@ type lspRunner struct {
 func newQuery(ci *analyzer.Analyzer) (toolcontract.Tool, error) {
 	t := &lspRunner{analyzer: ci}
 	return toolcontract.NewFunc[lspInput, string](
-		toolcontract.FuncConfig{Name: "lsp", Description: lspDesc, Effect: toolcontract.EffectSafe},
+		toolcontract.FuncConfig{Name: "lsp", Description: lspDescription, Effect: toolcontract.EffectSafe},
 		func(ctx context.Context, input lspInput) (string, error) {
 			result, err := t.query(ctx, input)
 			return result, pluginsdk.DefiniteToolFailure(err)

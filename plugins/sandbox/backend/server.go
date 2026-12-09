@@ -15,7 +15,14 @@ import (
 	"github.com/Tangerg/scope/core/tool"
 )
 
-const executeTool = "sandbox_execute"
+const executeTool = "execute"
+
+const serverInstructions = "Run throwaway shell scripts in an isolated directory without network access."
+
+const executeDescription = "Run a shell script in a new, empty sandbox directory without network access.\n\n" +
+	"Use it to try out commands or code that should not touch the user's files or reach the network, such as an untrusted snippet or a quick experiment. To work in the user's workspace, use shell instead.\n\n" +
+	"Each call starts in a fresh empty directory that is deleted when the script ends, so nothing carries over between calls; create any files the script needs within it. The script runs with /bin/sh, can write only inside that directory and can run system programs, but the user's home directory is hidden. Only PATH and LANG are kept from the user's environment, and HOME and TMPDIR point to the sandbox directory.\n\n" +
+	"The result has the exit code, stdout and stderr, and status timed_out if the script was stopped at timeoutMillis. Long output is truncated, and output that is not valid UTF-8 is returned as base64."
 
 func newServer(runner *runner) (*sdk.Server, error) {
 	if runner == nil {
@@ -25,12 +32,12 @@ func newServer(runner *runner) (*sdk.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	server := sdk.NewServer(&sdk.Implementation{Name: "flame.sandbox", Version: "1.0.0"}, nil)
+	server := sdk.NewServer(&sdk.Implementation{Name: "flame.sandbox", Version: "1.0.0"}, &sdk.ServerOptions{Instructions: serverInstructions})
 	backend, err := pluginmcp.NewBackend(server)
 	if err != nil {
 		return nil, err
 	}
-	execute, err := tool.NewFunc(tool.FuncConfig{Name: executeTool, Description: contracts.Execute.Descriptor().Description}, func(ctx context.Context, _ wire.ExecuteInput) (sandbox.Result, error) {
+	execute, err := tool.NewFunc(tool.FuncConfig{Name: executeTool, Description: executeDescription}, func(ctx context.Context, _ wire.ExecuteInput) (sandbox.Result, error) {
 		id, err := pluginsdk.ToolCommandID(ctx)
 		if err != nil {
 			return sandbox.Result{}, err

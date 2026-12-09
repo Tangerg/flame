@@ -45,6 +45,11 @@ type WorkRead struct {
 	WorkSelection
 }
 
+type ToolWorkInput struct {
+	ID       string `json:"id" jsonschema:"minLength=1,maxLength=128" jsonschema_description:"Id of the reviewed research work, as given by the user."`
+	Revision int64  `json:"revision,omitempty" jsonschema:"minimum=0" jsonschema_description:"Revision of the work to read. Defaults to the latest revision."`
+}
+
 type WorkReceipt struct {
 	ID            string `json:"id"`
 	Revision      int64  `json:"revision"`

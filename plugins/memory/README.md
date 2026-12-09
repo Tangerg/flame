@@ -54,10 +54,10 @@ server and export with the exact [public consumer contract](../../sdk/go/plugin/
 selects one installation/contribution for new calls. Runtime connects human `plugins.call` operations, Run context reads and
 source-qualified Memory Tools to that exact generation. Closing a component cannot stop this process.
 
-`search_memory` returns content with its exact item ID, scope and revision.
-`list_memories` pages through active and pending items in the current project or
-the shared user scope. `add_memory`, `update_memory`, `delete_memory` and
-`review_memory` enter the same application and domain owners as human commands.
+`memory_search` returns content with its exact item ID, scope and revision.
+`memory_list` pages through active and pending items in the current project or
+the shared user scope. `memory_add`, `memory_update`, `memory_delete` and
+`memory_review` enter the same application and domain owners as human commands.
 Writes require the user's corresponding intent. Update and review compose an
 `item` object containing scope, ID and observed revision with their change fields;
 delete consumes that same item object directly. The item contract alone owns its

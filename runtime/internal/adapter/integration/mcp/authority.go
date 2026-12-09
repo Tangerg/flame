@@ -33,6 +33,7 @@ func (t authorizedTool) Definition() toolcontract.Definition  { return t.source.
 func (t authorizedTool) ToolRef() tool.Ref                    { return t.source.ToolRef() }
 func (t authorizedTool) MCPSource() mcpserver.Source          { return t.source.MCPSource() }
 func (t authorizedTool) SourceFingerprint() framevalue.Digest { return t.source.SourceFingerprint() }
+func (t authorizedTool) ServerSummary() string                { return t.source.ServerSummary() }
 
 func (t authorizedTool) InstallationActivation() (plugin.Activation, error) {
 	return t.source.InstallationActivation()

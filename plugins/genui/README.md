@@ -11,13 +11,13 @@ schemas. A2UI parses the messages and validates their graph before acceptance.
 
 ## Discovery and presentation
 
-`ui_catalog` with `kind: "catalog"` returns the official protocol schema and the
+`genui_catalog` with `kind: "catalog"` returns the official protocol schema and the
 complete trusted catalog. Its identity is `https://flame.app/a2ui/catalog/v1`.
 The catalog supports Text, Row, Column, List, Card, Divider, Button,
 TextField, CheckBox, Tabs, Dialog, Slider, DataTable, BarChart and Evidence.
 Dynamic functions are restricted to the registered basic functions.
 
-`ui_present` accepts `{title, messages, operations}`. Messages must use version
+`genui_present` accepts `{title, messages, operations}`. Messages must use version
 `1.0`. Each initial `createSurface` names the trusted catalog and sets
 `sendDataModel: false`. Component graphs and bindings are validated strictly by
 the official processor before the result is accepted. Admission bounds message
@@ -73,7 +73,7 @@ a recognized review keep their exact route and input in the first view.
 
 ### Analysis and source review
 
-Discover the selected `sales-analysis` contribution with `ui_catalog`. Capture
+Discover the selected `sales-analysis` contribution with `genui_catalog`. Capture
 `flame.analysis/read-sales-result.v1` as a query and bind `DataTable.rows` and
 `BarChart.rows` to `/data/operations/<read id>/data/result/months`. Use the
 published `month` and `scenarioMargin` fields. Label monetary values in USD cents.

@@ -19,12 +19,13 @@ import { Archive } from "./archive";
 
 import {
   commandProjection,
-  modelDescriptions,
-  modelInputs,
+  modelTools,
   queryProjection,
   toolResult,
+  viewPage,
+  type ModelTool,
 } from "./model";
-import { Application, decodeInput } from "./application";
+import { Application, decodeInput, type Operation } from "./application";
 import { salesReader } from "./sales";
 import { Engine } from "./engine";
 import { Formats } from "./format-process";
@@ -58,7 +59,10 @@ export function createBackend(
   const backend = new Backend({
     name: manifest.name,
     version: manifest.version,
+    instructions:
+      "Create, edit, review and export documents, spreadsheets, slide decks and PDFs.",
   });
+  const tools: Partial<Record<Operation, ModelTool>> = modelTools;
   const contract = new Capability(descriptor);
   let archive: Archive;
   let application: Application;
@@ -114,17 +118,15 @@ export function createBackend(
       },
     );
     if (audience === "host") continue;
-    const modelInput =
-      operation in modelInputs
-        ? modelInputs[operation as keyof typeof modelInputs]
-        : input;
+    const tool = tools[operation];
+    if (!tool)
+      throw new Error(`deliverables: model method ${operation} has no Tool`);
     backend.tool(
       {
-        name: operation,
-        title: `Deliverables: ${operation}`,
-        description:
-          modelDescriptions[operation] ?? method.descriptor.description!,
-        inputSchema: z.toJSONSchema(modelInput) as { type: "object" },
+        name: tool.name,
+        title: tool.title,
+        description: tool.description,
+        inputSchema: z.toJSONSchema(tool.input) as { type: "object" },
         annotations: {
           readOnlyHint: method.descriptor.kind === "query",
           destructiveHint: ["remove", "discard"].includes(operation),
@@ -134,7 +136,7 @@ export function createBackend(
       },
       async (context, value) => {
         const decoded = {
-          ...(decodeInput(modelInput, value) as Record<string, unknown>),
+          ...(decodeInput(tool.input, value) as Record<string, unknown>),
           ...(projectScoped.has(operation) ? runProject(context) : {}),
         };
         try {
@@ -168,14 +170,12 @@ export function createBackend(
       },
     );
   }
-  const pageInput = z.strictObject({ assetId: schemas.asset.shape.id });
   backend.tool(
     {
-      name: "page",
-      title: "Inspect an actual rendered page",
-      description:
-        "Read one actual retained PNG page from a render assessment as an image. Use its exact asset ID to perform visual review; do not infer layout quality from extracted text. This does not record a review or publish a file.",
-      inputSchema: z.toJSONSchema(pageInput) as { type: "object" },
+      name: viewPage.name,
+      title: viewPage.title,
+      description: viewPage.description,
+      inputSchema: z.toJSONSchema(viewPage.input) as { type: "object" },
       annotations: {
         readOnlyHint: true,
         destructiveHint: false,
@@ -184,7 +184,7 @@ export function createBackend(
     },
     (context, value) => {
       context.signal.throwIfAborted();
-      const result = application.page(pageInput.parse(value).assetId);
+      const result = application.page(viewPage.input.parse(value).assetId);
       return {
         content: [
           { type: "text", text: canonicalJSON(result.metadata) },

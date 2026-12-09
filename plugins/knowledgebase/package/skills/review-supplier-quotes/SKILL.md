@@ -4,8 +4,8 @@ description: Compare supplier prices on a common basis and review the exact sour
 ---
 
 Use the Project of the current Session. Read the retained pages with
-`read_knowledge_document` and inspect the fixed-layout cells with
-`read_knowledge_table`. In Project research, ask the user to verify any OCR
+`knowledgebase_read_document` and inspect the fixed-layout cells with
+`knowledgebase_read_table`. In Project research, ask the user to verify any OCR
 price or unclear term against its original document. Keep the material ID,
 revision, page, line and inclusive columns for each selected price. Confirm the
 common currency and unit, each offer's conversion rate and quantity in that
@@ -13,9 +13,9 @@ unit, and the applicable tax rate and inclusion. Capture a separate
 `termsSource` citation from the same material revision for the quoted terms that
 inform those choices. Use confirmed terms and decimal strings.
 
-Use `ui_catalog` to discover the installed `knowledgebase-operations`
+Use `genui_catalog` to discover the installed `knowledgebase-operations`
 contribution and its exact `flame.knowledgebase/compare-quotes.v2` query. In
-`ui_present`, declare the captured query with id `compare`. Give the user a
+`genui_present`, declare the captured query with id `compare`. Give the user a
 button whose `compare` event context contains the original Project, the
 selected Analysis installation, the common basis and the offers with their
 exact citations and terms. Let the button run the query on request.

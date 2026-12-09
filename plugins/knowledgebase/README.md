@@ -54,7 +54,7 @@ installed contribution's exact release and contract.
 - `flame.knowledgebase/read-table.v1` projects a fixed-layout table from the
   exact material `id`, `revision`, inspected `header` page and line, and ordered
   `ranges`. Each populated cell has exact inclusive, one-based Unicode code-point
-  columns on its source line. `read_knowledge_table` uses the same query and the
+  columns on its source line. `knowledgebase_read_table` uses the same query and the
   Run's captured Project.
 - `flame.knowledgebase/reindex.v1` accepts `id` and `expectedRevision`, rebuilds the
   index from that exact stored revision and advances the document revision. A
@@ -74,13 +74,13 @@ Another Project's document is reported as not found. Runtime owns the Project it
 so archiving one changes no document. Model Tools and the context contribution read
 within the calling Run's captured Project and never accept one from model arguments.
 
-`search_knowledge` calls the exact same retrieval use case as the typed query,
+`knowledgebase_search` calls the exact same retrieval use case as the typed query,
 including its host callback and explicit space-mismatch refusal.
-`list_knowledge_documents` reads the same private headers. Tools cannot change the
-corpus. `read_knowledge_document` uses the same overview and source selections.
+`knowledgebase_list_documents` reads the same private headers. Tools cannot change the
+corpus. `knowledgebase_read_document` uses the same overview and source selections.
 For a selection exceeding the Tool's read limit, request a narrower range. Use
 the accepted claim's citations to see which parts of a retrieved material were
-verified. `read_research_work` reads the accepted method,
+verified. `knowledgebase_read_research` reads the accepted method,
 claim revisions and native evidence for a Work ID and optional revision in
 the calling Run's Project. It uses the same recheck and withdrawal rules as
 the research view. Import, reindex and delete remain explicit durable commands.

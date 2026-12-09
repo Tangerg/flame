@@ -6,28 +6,28 @@ import (
 
 type PullListInput struct {
 	ListInput
-	Base *string `json:"base,omitzero" jsonschema:"minLength=1,maxLength=1024"`
-	Head *string `json:"head,omitzero" jsonschema:"minLength=1,maxLength=1024"`
+	Base *string `json:"base,omitzero" jsonschema:"minLength=1,maxLength=1024" jsonschema_description:"Only list pull requests into this base branch."`
+	Head *string `json:"head,omitzero" jsonschema:"minLength=1,maxLength=1024" jsonschema_description:"Only list pull requests from this head branch, written as owner:branch."`
 }
 
 type ThreadInput struct {
 	IssueInput
-	Page  int64 `json:"page" jsonschema:"minimum=1"`
-	Limit int   `json:"limit" jsonschema:"minimum=1,maximum=100"`
+	Page  int64 `json:"page" jsonschema:"minimum=1" jsonschema_description:"Page to read, starting at 1. Pass the nextPage of the previous result to continue."`
+	Limit int   `json:"limit" jsonschema:"minimum=1,maximum=100" jsonschema_description:"Maximum number of results on the page, from 1 to 100."`
 }
 
 type CommitInput struct {
-	Repository string `json:"repository" jsonschema:"minLength=3,maxLength=256"`
-	Ref        string `json:"ref" jsonschema:"minLength=1,maxLength=1024" jsonschema_description:"Use the exact pull request head SHA to inspect checks for that revision."`
-	Page       int64  `json:"page" jsonschema:"minimum=1"`
-	Limit      int    `json:"limit" jsonschema:"minimum=1,maximum=100"`
+	Repository string `json:"repository" jsonschema:"minLength=3,maxLength=256" jsonschema_description:"Repository as owner/name."`
+	Ref        string `json:"ref" jsonschema:"minLength=1,maxLength=1024" jsonschema_description:"Commit SHA, branch or tag to list results for. Use a pull request's head SHA to see results for that revision."`
+	Page       int64  `json:"page" jsonschema:"minimum=1" jsonschema_description:"Page to read, starting at 1. Pass the nextPage of the previous result to continue."`
+	Limit      int    `json:"limit" jsonschema:"minimum=1,maximum=100" jsonschema_description:"Maximum number of results on the page, from 1 to 100."`
 }
 
 type CheckInput struct {
-	Repository string `json:"repository" jsonschema:"minLength=3,maxLength=256"`
-	CheckRunID int64  `json:"checkRunId" jsonschema:"minimum=1"`
-	Page       int64  `json:"page" jsonschema:"minimum=1"`
-	Limit      int    `json:"limit" jsonschema:"minimum=1,maximum=100"`
+	Repository string `json:"repository" jsonschema:"minLength=3,maxLength=256" jsonschema_description:"Repository as owner/name."`
+	CheckRunID int64  `json:"checkRunId" jsonschema:"minimum=1" jsonschema_description:"ID of the check run, as returned when listing a commit's check runs."`
+	Page       int64  `json:"page" jsonschema:"minimum=1" jsonschema_description:"Page to read, starting at 1. Pass the nextPage of the previous result to continue."`
+	Limit      int    `json:"limit" jsonschema:"minimum=1,maximum=100" jsonschema_description:"Maximum number of results on the page, from 1 to 100."`
 }
 
 type Branch struct {

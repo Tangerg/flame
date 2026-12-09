@@ -155,7 +155,7 @@ func TestScheduleCreateRecoversAcrossSIGKILLCuts(t *testing.T) {
 				originalTool, originalSource = created.item.ID(), created.invocation.Source
 				server, remote, ok := originalSource.MCP()
 				_, installed := server.Origin().Installation()
-				if !ok || !installed || remote.String() != "create_schedule" {
+				if !ok || !installed || remote.String() != "create" {
 					t.Fatalf("original Tool lost its installed source: %v", originalSource)
 				}
 				if created.item.Status() != transcript.ItemRunning {
@@ -473,7 +473,7 @@ func readScheduleOwner(t *testing.T, packages, dataDirectory string, original sd
 		t.Fatalf("original backend creation: %+v, %v", page, err)
 	}
 	listed, err := session.CallTool(t.Context(), &sdk.CallToolParams{
-		Name: "list_schedules", Arguments: protocol.PageQuery{Limit: new(1)}, Meta: original.Meta,
+		Name: "list", Arguments: protocol.PageQuery{Limit: new(1)}, Meta: original.Meta,
 	})
 	if err != nil || listed.IsError {
 		t.Fatalf("list one schedule through the installed tool: %+v, %v", listed, err)
@@ -518,11 +518,11 @@ type createToolItem struct {
 	invocation transcript.ToolInvocation
 }
 
-// createToolItems lists the transcript's create_schedule Tool Items in order.
+// createToolItems lists the transcript's schedules_create Tool Items in order.
 func createToolItems(items []transcript.Item) []createToolItem {
 	var created []createToolItem
 	for _, item := range items {
-		if call, ok := item.ToolCall(); ok && call.Invocation.Name == "schedules_create_schedule" {
+		if call, ok := item.ToolCall(); ok && call.Invocation.Name == "schedules_create" {
 			created = append(created, createToolItem{item: item, invocation: call.Invocation})
 		}
 	}
@@ -533,7 +533,7 @@ type createIntent struct {
 	id, continuationOf scoperun.EffectID
 }
 
-// createIntents lists the create_schedule effect intents the root process
+// createIntents lists the schedules_create effect intents the root process
 // stepped, in log order.
 func createIntents(t *testing.T, tree scoperun.Log, root scoperun.ProcessID) []createIntent {
 	t.Helper()
@@ -548,7 +548,7 @@ func createIntents(t *testing.T, tree scoperun.Log, root scoperun.ProcessID) []c
 			if err != nil {
 				t.Fatal(err)
 			}
-			if tool && call.Call.Name == "schedules_create_schedule" {
+			if tool && call.Call.Name == "schedules_create" {
 				intents = append(intents, createIntent{id: intent.ID, continuationOf: call.ContinuationOf})
 			}
 		}

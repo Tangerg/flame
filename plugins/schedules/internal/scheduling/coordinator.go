@@ -37,8 +37,8 @@ type Dependencies struct {
 }
 
 type UpdateCommand struct {
-	ID               string `json:"id"`
-	ExpectedRevision uint64 `json:"expectedRevision"`
+	ID               string `json:"id" jsonschema_description:"Schedule id from schedules_list."`
+	ExpectedRevision uint64 `json:"expectedRevision" jsonschema_description:"Revision from schedules_list. The call is refused if the schedule changed since."`
 	schedule.Patch
 }
 

@@ -38,7 +38,7 @@ func TestToolComponentUsesSelectedImmutableBytes(t *testing.T) {
 			}
 			shaped = true
 		}
-		if value.ID == "web-browse" && value.Selector != nil && value.Selector.Type == extension.RendererToolName && value.Selector.Name == "web_web_browse" {
+		if value.ID == "web-read-page" && value.Selector != nil && value.Selector.Type == extension.RendererToolName && value.Selector.Name == "web_read_page" {
 			webBrowse = true
 		}
 		if value.ID == "grep" {
@@ -99,7 +99,7 @@ func TestInlineToolResultPresentationSurvivesRestart(t *testing.T) {
 		}
 		component := release.Components[0]
 		if !component.InlineResult || component.Selector == nil ||
-			component.Selector.Type != extension.RendererToolName || component.Selector.Name != "genui_ui_present" ||
+			component.Selector.Type != extension.RendererToolName || component.Selector.Name != "genui_present" ||
 			component.Scope != extension.ComponentScopeToolResult || component.Placement != extension.ComponentPlacementToolResultRenderer {
 			t.Fatalf("GenUI presentation: %+v", component)
 		}

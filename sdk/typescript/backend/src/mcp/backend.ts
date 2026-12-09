@@ -85,8 +85,10 @@ export class Backend {
   #setupResult?: Promise<ActivationResource | void>;
   #start?: Promise<void>;
 
-  constructor(info: { name: string; version: string }) {
-    this.#server = new Server(info, { capabilities: { tools: {} } });
+  // Runtime shows the first line of instructions as this server's summary in
+  // the model's deferred-tools directory.
+  constructor({ instructions, ...info }: { name: string; version: string; instructions?: string }) {
+    this.#server = new Server(info, { capabilities: { tools: {} }, instructions });
     this.#lifetime.cleanup(() => this.#server.close(), "mcp-transport");
     this.#lifetime.observeExit((outcome) => {
       if (outcome.status === "released") {

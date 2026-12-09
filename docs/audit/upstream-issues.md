@@ -21,3 +21,31 @@ non-repeating keydown and preserves the guard for repeats.
 Remove the transform when the selected release handles that press itself.
 Verify in the packaged macOS app by recording Command+K, canceling its
 reassignment, and immediately pressing Command+K to open session search.
+
+## Scope model tool schemas
+
+Scope `jsonschema` derives each Go tool schema with the root type repeated
+under `$defs` as an encoded `go_…` name, and every `int64` field adds an
+`allOf` range overlay. Measured on the 18 direct built-in tools (2026-12-09),
+these parts were 13,340 of 24,394 schema characters, about 56%. Every model
+request carries them, and the encoded names give the model nothing to read.
+
+Scope should emit the compact model schema: an inline root, `$defs` only for
+shared or recursive types under readable names, and integer bounds as plain
+`minimum`/`maximum`. Flame does not rewrite Scope schemas. Re-measure the
+direct tool declarations after the Scope release that changes this.
+
+## Scope web tool inputs
+
+The `web_request` and `web_search` inputs are Scope types (`httpreq.Request`,
+`web.SearchRequest`), so their parameter descriptions come from Scope. The
+`method` description and enum list POST, PUT, PATCH and DELETE although the
+Flame web plugin admits only GET and HEAD, `headers` mentions configured
+default headers that do not exist, `timeout_ms` omits the 30-second default,
+`max_results` says "typically 5-10" for a default of 5, and `recency` offers
+`hour`, which the search provider refuses. The plugin's Tool descriptions
+state the actual limits.
+
+Scope should derive these descriptions and enums from the configured request
+policy and provider capabilities. Recheck the captured `web_request` and
+`web_search` schemas after that Scope release.

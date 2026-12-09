@@ -16,7 +16,8 @@ const titleMaxRunes = 80
 const titlePrompt = `Write a concise title for a conversation that opens with the user message below.
 
 Rules:
-- 3 to 6 words, Title Case, at most 60 characters.
+- Write in the language of the user message.
+- 3 to 6 words, at most 60 characters; use Title Case only for English.
 - Capture the task/topic; no filler ("Help with", "Question about").
 - Output ONLY the title — no quotes, no surrounding punctuation, no markdown, no trailing period.`
 

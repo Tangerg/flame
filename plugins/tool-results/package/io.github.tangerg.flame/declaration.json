@@ -75,7 +75,7 @@
     },
     {
       "id": "lsp",
-      "title": "Lsp",
+      "title": "Language Server",
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
@@ -164,19 +164,19 @@
       "placement": "toolResultRenderer",
       "selector": {
         "type": "toolName",
-        "name": "web_web_search"
+        "name": "web_search"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "RecordedResult"
     },
     {
       "id": "http-request",
-      "title": "Http Request",
+      "title": "HTTP Request",
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
         "type": "toolName",
-        "name": "web_http_request"
+        "name": "web_request"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "RecordedResult"
@@ -188,31 +188,31 @@
       "placement": "toolResultRenderer",
       "selector": {
         "type": "toolName",
-        "name": "web_web_fetch"
+        "name": "web_fetch"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "RecordedResult"
     },
     {
-      "id": "web-browse",
-      "title": "Web Browse",
+      "id": "web-read-page",
+      "title": "Read Web Page",
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
         "type": "toolName",
-        "name": "web_web_browse"
+        "name": "web_read_page"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "RecordedResult"
     },
     {
-      "id": "search-memory",
-      "title": "Search Memory",
+      "id": "memory-search",
+      "title": "Memory Search",
       "scope": "toolResult",
       "placement": "toolResultRenderer",
       "selector": {
         "type": "toolName",
-        "name": "memory_search_memory"
+        "name": "memory_search"
       },
       "entry": "io.github.tangerg.flame/components/component.js",
       "export": "RecordedResult"

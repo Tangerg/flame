@@ -112,11 +112,11 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	}
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "knowledgebase"}
 	tools := r.poMCPTools(server, func(tools []protocol.MCPTool) bool {
-		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "search_knowledge" }) &&
-			slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "read_knowledge_document" })
+		return slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "search" }) &&
+			slices.ContainsFunc(tools, func(tool protocol.MCPTool) bool { return tool.Name == "read_document" })
 	})
 	for _, tool := range tools {
-		if tool.Name == "search_knowledge" {
+		if tool.Name == "search" {
 			kb.toolName.Store(tool.ModelName)
 		}
 	}
