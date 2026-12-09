@@ -92,7 +92,7 @@ func presentTrajectoryExport(result sessions.TrajectoryExport) (protocol.Session
 		Annotations:      make([]protocol.SessionAnnotation, 0, len(result.Evidence.Annotations)),
 		Limitations: []string{
 			"This document contains all retained records from one idle Session snapshot, including child Runs; it is not a transition log or an execution checkpoint.",
-			"Model and Tool attempts deleted or never recorded by earlier versions cannot be reconstructed; missing records and usage do not mean zero calls or zero consumption.",
+			"Deleted Model and Tool attempts cannot be reconstructed; missing records and usage do not mean zero calls or zero consumption.",
 			"Messages are the retained conversation after compaction. Model endpoints include recorded Session-associated Scope requests and known responses; raw provider HTTP bodies and calls without a Session association are not included.",
 			"Annotations retain the original provider, release and observation in this database snapshot. User-supplied references may outlive their targets.",
 			"Run completion and model-call completion describe execution outcomes, not answer quality or successful task evaluation.",

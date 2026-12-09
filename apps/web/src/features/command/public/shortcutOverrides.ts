@@ -67,7 +67,7 @@ function shortcutOwners(
   fixed: readonly ShortcutSpec[],
   overrides: Overrides,
 ): Map<string, ShortcutOwner> {
-  // Preserve dispatch order for overlaps left by older preferences or contributed defaults.
+  // Preserve dispatch order where contributed defaults overlap.
   const owners = new Map<string, ShortcutOwner>();
   for (const command of commands) {
     const combo = requestedCombo(command, overrides);

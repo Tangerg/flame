@@ -19,15 +19,15 @@ import {
 const sessionPersistSchema = z.object({
   lastSessionId: z.string(),
   openSessionIds: z.array(z.string()),
-  hiddenSessions: z.record(z.string(), z.iso.datetime({ offset: true }).nullable()).default({}),
+  hiddenSessions: z.record(z.string(), z.iso.datetime({ offset: true }).nullable()),
   readOutcomes: z.record(z.string(), z.object({
     runId: z.string(),
     finishedAt: z.string(),
-  })).nullable().default(null),
+  })).nullable(),
   readChildFailures: z.record(z.string(), z.object({
     rootRunId: z.string(),
     runIds: z.array(z.string()),
-  })).nullable().default(null),
+  })).nullable(),
 });
 
 interface AgentSessionState {
