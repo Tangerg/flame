@@ -30,6 +30,7 @@ type Session struct {
 	ProjectID       string                `json:"projectId,omitempty"`
 	CreatedAt       time.Time             `json:"createdAt,omitzero"`
 	UpdatedAt       time.Time             `json:"updatedAt,omitzero"`
+	LastActivityAt  time.Time             `json:"lastActivityAt,omitzero"`
 	Favorite        bool                  `json:"favorite,omitzero"`
 	Isolated        bool                  `json:"isolated,omitzero"`
 	Revision        uint64                `json:"revision"`

@@ -184,12 +184,17 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: runs", () => {
       type: "segment.finished",
       run: { status: "finished", outcome: { type: "completed" } },
     });
-    await expect(fixture.client.runs.get(runId)).resolves.toMatchObject({
+    const finished = await fixture.client.runs.get(runId);
+    expect(finished).toMatchObject({
       id: runId,
       sessionId: session.id,
       status: "finished",
       outcome: { type: "completed" },
     });
+    const summary = await fixture.client.sessions.get(asSessionId(session.id));
+    expect(summary.lastActivityAt).toBe(finished.finishedAt);
+    expect(summary.updatedAt).toBe(session.updatedAt);
+    expect(summary.revision).toBe(session.revision);
     await expect(
       fixture.client.items.list({ scope: { type: "session", sessionId: session.id } }),
     ).resolves.toMatchObject({

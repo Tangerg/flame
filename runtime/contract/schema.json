@@ -12846,6 +12846,10 @@
         "isolated": {
           "type": "boolean"
         },
+        "lastActivityAt": {
+          "type": "string",
+          "format": "date-time"
+        },
         "lastRootOutcome": {
           "$ref": "#/$defs/SessionRootOutcome"
         },

@@ -420,8 +420,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   the actions scope of the same palette. Text search belongs to the active reader.
   Tools & plugins opens the Plugins settings pane.
   Projects, Folders, Recent, and Pinned are sections of the same index. Recent
-  follows Runtime activity across Projects and folders. Pinned reads the
-  existing pin. Idle Sessions can be hidden from daily sections on this client.
+  follows committed Session changes and root Run activity across Projects and
+  folders. Pinned reads the existing pin. Idle Sessions can be hidden from daily
+  sections on this client.
   The collapsed Hidden section and typed search still open them, and their
   Session menu can move them back. A new Run also brings a hidden Session back.
   History, materials, and pending reviews keep their existing lifecycles. The

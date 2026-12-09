@@ -305,7 +305,11 @@ func (p *protocolLifecycleFixture) requireCatalogStatus(api *delivery.Handler, s
 	if len(page.Data) != 1 || page.Data[0].ID != p.sessionID || page.Data[0].Status != status {
 		p.t.Fatalf("sessions.list for %s = %+v; want status %s", p.sessionID, page.Data, status)
 	}
-	return page.Data[0]
+	session := page.Data[0]
+	if !session.LastActivityAt.After(session.UpdatedAt) {
+		p.t.Fatalf("Session activity %v must include the committed Run after the metadata update %v", session.LastActivityAt, session.UpdatedAt)
+	}
+	return session
 }
 
 func (p *protocolLifecycleFixture) domainFailureDiagnostic(runID string) string {

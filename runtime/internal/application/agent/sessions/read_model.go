@@ -31,11 +31,12 @@ type View struct {
 	Model           string
 	ReasoningEffort string
 	RunOverview
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Favorite  bool
-	Isolated  bool
-	Revision  uint64
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	LastActivityAt time.Time
+	Favorite       bool
+	Isolated       bool
+	Revision       uint64
 }
 
 type RootOutcome struct {
@@ -51,9 +52,10 @@ type ChildFailure struct {
 }
 
 type RunOverview struct {
-	Activity        Activity
-	LastRootOutcome *RootOutcome
-	ChildFailures   []ChildFailure
+	Activity               Activity
+	LatestRootRunUpdatedAt time.Time
+	LastRootOutcome        *RootOutcome
+	ChildFailures          []ChildFailure
 }
 
 type CatalogEntry struct {
@@ -186,6 +188,10 @@ func (c *Coordinator) inspectWorkspace(path string) (workspaceapp.DirectoryInspe
 func sessionView(entry CatalogEntry, inspection workspaceapp.DirectoryInspection) View {
 	value := entry.Session
 	selection := value.Selection()
+	lastActivityAt := value.UpdatedAt()
+	if entry.LatestRootRunUpdatedAt.After(lastActivityAt) {
+		lastActivityAt = entry.LatestRootRunUpdatedAt
+	}
 	return View{
 		ID:              value.ID(),
 		Title:           value.Title(),
@@ -196,6 +202,7 @@ func sessionView(entry CatalogEntry, inspection workspaceapp.DirectoryInspection
 		ReasoningEffort: selection.ReasoningEffort(),
 		RunOverview:     entry.RunOverview,
 		CreatedAt:       value.CreatedAt(), UpdatedAt: value.UpdatedAt(),
-		Favorite: value.Favorite(), Isolated: value.Isolated(), Revision: value.Revision(),
+		LastActivityAt: lastActivityAt,
+		Favorite:       value.Favorite(), Isolated: value.Isolated(), Revision: value.Revision(),
 	}
 }

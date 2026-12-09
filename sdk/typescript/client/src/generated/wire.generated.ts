@@ -2317,6 +2317,7 @@ export interface Session {
   favorite?: boolean;
   id: string;
   isolated?: boolean;
+  lastActivityAt?: string;
   lastRootOutcome?: SessionRootOutcome;
   model: string;
   projectId?: string;

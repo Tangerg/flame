@@ -51,6 +51,6 @@ export function toAgentSessionSummary(session: Session): AgentSessionSummary {
     },
     ...(session.projectId ? { projectId: session.projectId } : {}),
     ...(session.favorite !== undefined ? { favorite: session.favorite } : {}),
-    time: session.updatedAt,
+    time: session.lastActivityAt ?? session.updatedAt,
   };
 }

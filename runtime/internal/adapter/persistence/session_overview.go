@@ -59,17 +59,16 @@ func (s *SessionStore) readRunOverviews(ctx context.Context, entries []sessions.
 			 ORDER BY root.created_at DESC, root.run_id DESC LIMIT 1
 		  ) FROM selected
 		)
-		SELECT DISTINCT session_id, state, '', '', 0 AS finished_at, '', ''
+		SELECT DISTINCT session_id, state, '', '', 0 AS finished_at, '', '', 0
 		  FROM runs
 		 WHERE `+nonTerminalRunPredicate+` AND session_id IN (SELECT session_id FROM selected)
 		UNION ALL
-		SELECT latest.session_id, latest.state, latest.run_id, latest.outcome, latest.finished_at, '', ''
+		SELECT latest.session_id, latest.state, latest.run_id, latest.outcome, latest.finished_at, '', '', latest.updated_at
 		  FROM latest_roots JOIN runs AS latest ON latest.run_id = latest_roots.run_id
-		 WHERE latest.state = '`+string(run.Finished)+`'
 		UNION ALL
 		SELECT child.session_id, child.state, child.run_id, child.outcome, child.finished_at, child.root_run_id,
 			CASE WHEN json_type(launch.payload, '$.tool.arguments.summary') = 'text'
-			     THEN json_extract(launch.payload, '$.tool.arguments.summary') ELSE '' END
+			     THEN json_extract(launch.payload, '$.tool.arguments.summary') ELSE '' END, 0
 		  FROM latest_roots JOIN runs AS child ON child.root_run_id = latest_roots.run_id AND child.session_id = latest_roots.session_id
 		  LEFT JOIN history_items AS launch ON launch.item_id = child.spawned_by_item_id
 		 WHERE child.root_run_id != '' AND child.outcome IN (?, ?, ?)
@@ -83,8 +82,8 @@ func (s *SessionStore) readRunOverviews(ctx context.Context, entries []sessions.
 		var rawState, taskLabel string
 		var result sessions.RootOutcome
 		var rootRunID identity.RunID
-		var finishedAt int64
-		if err := rows.Scan(&sessionID, &rawState, &result.RunID, &result.Type, &finishedAt, &rootRunID, &taskLabel); err != nil {
+		var finishedAt, rootUpdatedAt int64
+		if err := rows.Scan(&sessionID, &rawState, &result.RunID, &result.Type, &finishedAt, &rootRunID, &taskLabel, &rootUpdatedAt); err != nil {
 			return fmt.Errorf("sqlite: scan Session Run overview: %w", err)
 		}
 		state, err := parseRunState(rawState)
@@ -92,6 +91,9 @@ func (s *SessionStore) readRunOverviews(ctx context.Context, entries []sessions.
 			return err
 		}
 		overview := byID[sessionID]
+		if !result.RunID.IsZero() && rootRunID.IsZero() {
+			overview.LatestRootRunUpdatedAt = time.Unix(0, rootUpdatedAt).UTC()
+		}
 		switch state {
 		case run.Running:
 			overview.Activity = sessions.ActivityRunning

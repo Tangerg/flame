@@ -321,6 +321,7 @@ func presentSession(view sessions.View) protocol.Session {
 		ChildFailures:   failures,
 		CreatedAt:       view.CreatedAt,
 		UpdatedAt:       view.UpdatedAt,
+		LastActivityAt:  view.LastActivityAt,
 		Favorite:        view.Favorite,
 		Isolated:        view.Isolated,
 		Revision:        view.Revision,

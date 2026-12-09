@@ -75,7 +75,8 @@ and the `sha256` of the full source. Line ranges limit only the returned text.
 
 The Session read model reports `lastRootOutcome` when its latest root Run has
 settled. The reference includes the Run identity and finish time. The Session
-status continues to report activity across the Run tree.
+status reports activity across the Run tree. `lastActivityAt` includes the
+latest root Run's committed update time and Session metadata changes.
 The same read model lists failed child Runs from the latest tree with their
 delegation labels. The bounded Session snapshot retains those receipts so a link
 can open the failure when its messages precede the loaded transcript. Fork and

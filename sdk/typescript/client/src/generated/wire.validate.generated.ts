@@ -4661,6 +4661,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     favorite: flag(),
     id: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     isolated: flag(),
+    lastActivityAt: text(),
     lastRootOutcome: ref(() => CHECKS.SessionRootOutcome),
     model: allOf([text(), minLength(1), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
     projectId: allOf([text(), maxLength(256), pattern("^[^\\p{C}\\p{Z}]*$")]),
