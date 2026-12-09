@@ -32,9 +32,14 @@ const styles = stylex.create({
   },
 });
 
+export interface OpenDockPanel {
+  label: string;
+  filePath?: string;
+}
+
 function useDockCatalogGroups(
   groups: ContextDockDestinationGroup[],
-  openPanels: ReadonlyMap<string, string>,
+  openPanels: ReadonlyMap<string, OpenDockPanel>,
   currentViewId?: string,
 ): CatalogPickerGroup[] {
   const t = useT();
@@ -59,10 +64,10 @@ function useDockCatalogGroups(
     return items.length ? [{ id: group.id, label, items }] : [];
   });
   if (!openPanels.size) return catalog;
-  const alreadyOpen = Array.from(openPanels, ([id, label]) => ({
+  const alreadyOpen = Array.from(openPanels, ([id, { label, filePath }]) => ({
     id,
     label,
-    keywords: openKeywords.get(id) ?? [id],
+    keywords: [...(openKeywords.get(id) ?? [id]), ...(filePath ? [filePath] : [])],
     active: id === currentViewId,
   }));
   return [{ id: "open", label: t("contextDock.group.open"), items: alreadyOpen }, ...catalog];
@@ -91,7 +96,7 @@ export function WorkspaceViewPicker({
 }: {
   triggerRef: RefObject<HTMLButtonElement | null>;
   groups: ContextDockDestinationGroup[];
-  openPanels: ReadonlyMap<string, string>;
+  openPanels: ReadonlyMap<string, OpenDockPanel>;
   activeViewId: string;
   onSelect: (viewId: string, origin?: HTMLElement) => void;
 }) {
@@ -140,7 +145,7 @@ export function DockCatalogPage({
   searchRef,
 }: {
   groups: ContextDockDestinationGroup[];
-  openPanels: ReadonlyMap<string, string>;
+  openPanels: ReadonlyMap<string, OpenDockPanel>;
   searchRef: RefObject<HTMLInputElement | null>;
 }) {
   const workspaceAccess = useWorkspace();
@@ -170,7 +175,7 @@ export function DockHeader({
   activeViewId: string;
   tabs: AgentDockTab[];
   groups: ContextDockDestinationGroup[];
-  openPanels: ReadonlyMap<string, string>;
+  openPanels: ReadonlyMap<string, OpenDockPanel>;
   fallbackFocus: () => HTMLElement | null;
   returnAction?: { label: string; onReturn: () => void };
 }) {

@@ -58,6 +58,7 @@ export type WorkspaceViewTitle = Pick<WorkspaceViewSpec, "title" | "localizedTit
 export interface WorkspaceViewDisplayTitle {
   label: string;
   unqualified?: string;
+  qualifier?: string;
 }
 
 export function workspaceViewTitle(view: WorkspaceViewTitle, locale: string): Label {
@@ -86,7 +87,7 @@ export function describeWorkspaceViews(
     const displaySource = sources.every((name) => name.startsWith("Flame "))
       ? source.slice("Flame ".length)
       : source;
-    return { label: `${label} · ${displaySource}`, unqualified: label };
+    return { label: `${label} · ${displaySource}`, unqualified: label, qualifier: displaySource };
   };
 }
 

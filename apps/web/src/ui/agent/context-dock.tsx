@@ -98,6 +98,7 @@ function SortableTabRow({
 export interface AgentDockTab {
   id: string;
   title: string;
+  fileLabel?: { name: string; directory: string; path: string };
   badge?: ReactNode;
   description?: string;
   pin?: { label: string; action: () => void };
@@ -177,6 +178,9 @@ const styles = stylex.create({
     color: "inherit",
   },
   labelClosable: { paddingInlineStart: "var(--dock-tab-inset)", paddingInlineEnd: space.s1 },
+  qualifiedFile: { maxWidth: "calc(var(--spacing) * 48)", gap: space.s1 },
+  fileName: { flexShrink: 0, maxWidth: "60%" },
+  fileDirectory: { minWidth: 0, color: color.muted, fontWeight: weight.regular },
   tabAction: {
     "--control-height-sm": "var(--control-height-xs)",
     borderRadius: "max(0px, calc(var(--dock-tab-radius) - var(--dock-tab-action-inset)))",
@@ -255,6 +259,7 @@ function DockTab({
   onClose(source: HTMLElement): void;
   dragging: boolean;
 }) {
+  const { fileLabel } = tab;
   const label = useRef<HTMLSpanElement>(null);
   const [truncated, setTruncated] = useState(false);
   useLayoutEffect(() => {
@@ -271,11 +276,12 @@ function DockTab({
     };
   }, [tab.title]);
   return (
-    <Tooltip disabled={!truncated || dragging}>
+    <Tooltip disabled={dragging || (!fileLabel && !truncated)}>
       <ContextMenu.Trigger
         render={
           <TabsPrimitive.Tab
             value={tab.id}
+            aria-label={fileLabel ? tab.title : undefined}
             aria-description={tab.description}
             data-dock-tab-id={tab.id}
             data-focus-inset=""
@@ -285,18 +291,27 @@ function DockTab({
               event.preventDefault();
               onClose(event.currentTarget);
             }}
-            {...stylex.props(styles.label, type.uiMd, styles.labelClosable)}
+            {...stylex.props(styles.label, type.uiMd, styles.labelClosable, fileLabel && styles.qualifiedFile)}
           >
-            <span ref={label} {...stylex.props(vocab.truncate)}>
-              {tab.title}
+            <span ref={label} {...stylex.props(vocab.truncate, fileLabel && styles.fileName)}>
+              {fileLabel?.name ?? tab.title}
             </span>
+            {fileLabel && (
+              <bdi dir="ltr" {...stylex.props(styles.fileDirectory, vocab.truncate)}>
+                {fileLabel.directory}
+              </bdi>
+            )}
             {tab.badge != null && (
               <span {...stylex.props(styles.badge, type.ui2xs)}>{tab.badge}</span>
             )}
           </TabsPrimitive.Tab>
         }
       />
-      <Tooltip.Content>{tab.title}</Tooltip.Content>
+      <Tooltip.Content>
+        {fileLabel
+          ? <bdi dir="ltr" {...stylex.props(vocab.wrapText)}>{fileLabel.path}</bdi>
+          : tab.title}
+      </Tooltip.Content>
     </Tooltip>
   );
 }

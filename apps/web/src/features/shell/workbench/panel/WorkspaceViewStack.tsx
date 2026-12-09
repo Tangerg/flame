@@ -25,7 +25,7 @@ import {
   CATALOG_VIEW_TITLE,
   type InspectionFocus,
 } from "@/features/shell/workbench/panel/workspacePresentation";
-import { DockCatalogPage } from "@/features/shell/workbench/panel/DockHeader";
+import { DockCatalogPage, type OpenDockPanel } from "@/features/shell/workbench/panel/DockHeader";
 import { paneStyles } from "@/features/shell/workbench/panel/ConversationPane";
 
 // Reserve the reader's usable width after the tree and gutter are allocated.
@@ -80,7 +80,7 @@ export function WorkspaceViewStack({
   fileViewIds: ReadonlySet<string>;
   viewTitle: (id: string) => string;
   issues: ReadonlyMap<string, InstalledViewIssue>;
-  openPanels: ReadonlyMap<string, string>;
+  openPanels: ReadonlyMap<string, OpenDockPanel>;
   folderVisit: WorkspaceFolderVisit | "expired" | null;
 }) {
   const t = useT();

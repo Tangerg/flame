@@ -1,6 +1,8 @@
 import { useState, useSyncExternalStore } from "react";
+import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useAgent } from "@/features/agent/public/agent";
 import { labelText, useLocale, useT } from "@/lib/i18n/index";
+import { splitFilePath } from "@/lib/path";
 import {
   type WorkspaceViewDisplayTitle,
   type WorkspaceViewSpec,
@@ -17,6 +19,16 @@ interface RememberedTitles {
   store: string;
   session: string;
   titles: ViewTitles;
+}
+
+export function workspaceFileViewTitles(paths: Iterable<string>): ViewTitles {
+  const titles = new Map<string, WorkspaceViewTitle>();
+  for (const [path, suffix] of workspaceLabels(paths)) {
+    const { name, directory } = splitFilePath(path);
+    const sourceTitle = splitFilePath(suffix).directory || splitFilePath(directory).name || ".";
+    titles.set(path, { title: { text: name }, sourceTitle });
+  }
+  return titles;
 }
 
 export function retainOpenViewTitles(

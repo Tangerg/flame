@@ -42,19 +42,25 @@ import {
   WORKSPACE_SETTINGS_VIEW,
 } from "@/features/workspace/public/navigation";
 import { contextDockDestinationGroups } from "@/features/workspace/public/contextDockCatalog";
-import { WORKSPACE_VIEW, type WorkspaceViewSpec } from "@/features/workspace/public/views";
+import {
+  WORKSPACE_VIEW,
+  type WorkspaceViewDisplayTitle,
+  type WorkspaceViewSpec,
+} from "@/features/workspace/public/views";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { useDockLayout } from "@/features/workspace/public/sidebarDrawer";
 import { shellStyles as sh } from "@/features/shell/workbench/shellStyles";
 import { useT } from "@/lib/i18n/index";
-import { splitFilePath } from "@/lib/path";
 import { iconGlyph } from "@/ui/icons/index";
 import {
   CONVERSATION_READING_MIN_PX,
   fitDockAllocation,
 } from "@/features/shell/workbench/panel/shellGeometry";
 import { useInspectionFocus } from "@/features/shell/workbench/panel/useInspectionFocus";
-import { useWorkspaceViewTitles } from "@/features/shell/workbench/panel/useWorkspaceViewTitles";
+import {
+  useWorkspaceViewTitles,
+  workspaceFileViewTitles,
+} from "@/features/shell/workbench/panel/useWorkspaceViewTitles";
 import {
   CATALOG_VIEW_TITLE,
   applyComposerReadingLimit,
@@ -67,7 +73,11 @@ import {
   FullPaneHeader,
   paneStyles,
 } from "@/features/shell/workbench/panel/ConversationPane";
-import { DockHeader, WorkspaceViewPicker } from "@/features/shell/workbench/panel/DockHeader";
+import {
+  DockHeader,
+  type OpenDockPanel,
+  WorkspaceViewPicker,
+} from "@/features/shell/workbench/panel/DockHeader";
 import { WorkspaceViewStack } from "@/features/shell/workbench/panel/WorkspaceViewStack";
 import { TaskOverviewAction } from "@/features/shell/workbench/panel/TaskOverview";
 import { WorkspaceViewBody } from "@/features/shell/workbench/panel/WorkspaceViewBody";
@@ -160,7 +170,7 @@ function useDockTabs(
   viewIds: readonly string[],
   viewsById: ReadonlyMap<string, WorkspaceViewSpec>,
   fileReaders: ReturnType<typeof useWorkspaceDock>["fileReaders"],
-  viewTitle: (id: string) => string,
+  viewTitle: (id: string) => WorkspaceViewDisplayTitle,
   activeViewId: string | null,
 ) {
   const t = useT();
@@ -168,12 +178,15 @@ function useDockTabs(
   const navigation = workspaceAccess.navigation;
   return viewIds.map((id) => {
     const view = viewsById.get(id);
-    const title = viewTitle(id);
+    const { label: title, unqualified, qualifier } = viewTitle(id);
     const Badge = view?.badge;
     const file = fileReaders.get(id);
     return {
       id,
       title,
+      fileLabel: file && unqualified && qualifier
+        ? { name: unqualified, directory: qualifier, path: file.viewer.intent.path }
+        : undefined,
       badge: file?.pinned ? <Icon glyph={iconGlyph("pin")} size="xs" /> : Badge ? <Badge /> : undefined,
       description: file?.pinned ? t("dock.tabs.pinnedFile") : undefined,
       pin: file && !file.pinned
@@ -237,9 +250,11 @@ export function ChatPanel({ ref }: Props) {
   const viewsById = new Map(views.map((view) => [view.id, view]));
   const fileView = viewsById.get("file");
   if (fileView) {
+    const titles = workspaceFileViewTitles(
+      Array.from(dock.fileReaders.values(), ({ viewer }) => viewer.intent.path),
+    );
     for (const [id, { viewer }] of dock.fileReaders) {
-      const { name, directory } = splitFilePath(viewer.intent.path);
-      viewsById.set(id, { ...fileView, id, title: { text: name }, sourceTitle: directory || "." });
+      viewsById.set(id, { ...fileView, id, ...titles.get(viewer.intent.path) });
     }
   }
   const materialViewId = workspaceMainViewId ?? dock.activeViewId;
@@ -322,17 +337,29 @@ export function ChatPanel({ ref }: Props) {
   const { phase } = useRuntimeServiceStatus();
   const isViewLoading = (id: string) =>
     issues.get(id)?.kind === "checking" && phase !== "reconnecting" && phase !== "unavailable";
-  const panelTitle = (id: string) =>
+  const describePanel = (id: string): WorkspaceViewDisplayTitle =>
     id === WORKSPACE_DOCK_CATALOG
-      ? t(CATALOG_VIEW_TITLE)
-      : (viewTitle(id) ??
-        t(isViewLoading(id) ? "packages.module.loading" : "workspace.view.unavailable.title"));
+      ? { label: t(CATALOG_VIEW_TITLE) }
+      : (displayTitle(id) ?? {
+        label: t(isViewLoading(id) ? "packages.module.loading" : "workspace.view.unavailable.title"),
+      });
+  const panelTitle = (id: string) => describePanel(id).label;
 
-  const openPanels = new Map<string, string>();
+  const openPanels = new Map<string, OpenDockPanel>();
   for (const id of openViewIds) {
-    if (id !== WORKSPACE_DOCK_CATALOG) openPanels.set(id, panelTitle(id));
+    if (id === WORKSPACE_DOCK_CATALOG) continue;
+    openPanels.set(id, {
+      label: panelTitle(id),
+      filePath: dock.fileReaders.get(id)?.viewer.intent.path,
+    });
   }
-  const dockTabs = useDockTabs(ownedDockViewIds, viewsById, dock.fileReaders, panelTitle, dock.activeViewId);
+  const dockTabs = useDockTabs(
+    ownedDockViewIds,
+    viewsById,
+    dock.fileReaders,
+    describePanel,
+    dock.activeViewId,
+  );
   const panelSizes =
     panelLayout === "dock" && dockAvailable
       ? { conversation: PANEL_SIZES.closed.conversation, dock: { minSize: dockAllocation } }
