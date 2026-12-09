@@ -6,7 +6,8 @@ import { useT } from "@/lib/i18n/index";
 import { isUnsupportedMethod } from "@/lib/rpcErrors";
 import { ModeSection } from "@/features/approvals/ui/ModeSection";
 import { RulesSection } from "@/features/approvals/ui/RulesSection";
-import { runtimeName, useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
+import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
+import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 import { useRuntimeServiceStatus } from "@/features/connection/public/serviceStatus";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
 import { tupleKey } from "@/lib/tupleKey";
@@ -30,7 +31,7 @@ export function ApprovalsPane() {
     <RuntimeApprovalsPane
       key={tupleKey(generation.endpoint, generation.storeNamespace, generation.processGeneration)}
       generation={generation}
-      label={runtimeName(runtime, generation) ?? generation.endpoint}
+      label={runtimeLocationLabel(runtime, generation, t)}
     />
   );
 }

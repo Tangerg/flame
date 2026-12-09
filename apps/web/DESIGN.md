@@ -781,6 +781,12 @@ it uses the same short edge mark as the conversation and Dock readers.
 Closing Settings returns focus to its opener. When a compact reflow hides that
 opener, an interrupted Composer resumes at the retained selection in the same draft.
 
+Behavior settings describe their effect on this client's conversations. The
+connection status shows the current Runtime above the address and registration
+form. Its details expose the complete address. Connection controls use the
+form's leading edge. Model and approval scope use the same local, verified
+remote, or address label as the conversation's working environment.
+
 ### Spacing rhythm
 
 Flame is a **product UI**, not a marketing site. Spacing comes from the `space` steps in

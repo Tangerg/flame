@@ -76,6 +76,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
     capabilities: projection.capabilities,
     status: projection.status,
     connection: stream,
+    localWorkspaceAvailable: () => false,
     endpoint: createRuntimeEndpoint({
       read: () => configuration.read(),
       defaultTarget: () => configuration.defaultTarget(),
@@ -107,7 +108,7 @@ export function createVisualClient(runtimeClient: () => FlameClient, messages: N
     },
     stream,
   );
-  const workspace = createWorkspace(navigation, host, () => false);
+  const workspace = createWorkspace(navigation, host, runtime.localWorkspaceAvailable);
   const projects = createProjects(runtimeClient, workspace.access);
   workspace.dock.activate(VISUAL_RUNTIME_GENERATION.storeNamespace);
   const directory = createWorkingDirectoryPicker(

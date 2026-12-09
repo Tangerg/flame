@@ -10,6 +10,7 @@ export interface RuntimeAccess {
   readonly status: RuntimeServiceStatusPort;
   readonly endpoint: RuntimeEndpoint;
   readonly connection: Pick<RuntimeStream, "connectionGeneration" | "subscribeConnection">;
+  readonly localWorkspaceAvailable: () => boolean;
 }
 const RuntimeContext = createContext<RuntimeAccess | null>(null);
 export function RuntimeProvider({
@@ -30,11 +31,4 @@ export function useRuntime(): RuntimeAccess {
 export function useRuntimeGeneration(): RuntimeConnectionGeneration | null {
   const { connection } = useRuntime();
   return useSyncExternalStore(connection.subscribeConnection, connection.connectionGeneration);
-}
-
-export function runtimeName(runtime: RuntimeAccess, generation: RuntimeConnectionGeneration): string | undefined {
-  const profile = runtime.endpoint.trustedRuntime();
-  return profile?.endpoint === generation.endpoint && profile.store === generation.storeNamespace
-    ? profile.name
-    : undefined;
 }

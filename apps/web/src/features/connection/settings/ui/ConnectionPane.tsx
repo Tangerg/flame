@@ -5,6 +5,7 @@ import {
   Button,
   FormActions,
   FormField,
+  FormGroup,
   FormRow,
   isConcealed,
   isImeKey,
@@ -17,6 +18,8 @@ import {
 } from "@flame/ui";
 import { useT, type Translate, type MessageKey } from "@/lib/i18n/index";
 import { useRuntime, type RuntimeEndpointRejection } from "@/features/connection/public/endpoint";
+import { useRuntimeGeneration } from "@/features/connection/public/runtime";
+import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 import {
   CONNECTION_FIELDS,
   SettingsFieldFocus,
@@ -111,14 +114,14 @@ function ConnectionError({ reason }: { reason: RuntimeEndpointRejection }) {
 function RuntimeServiceStatus({
   service,
   endpoint,
-  showAddress,
+  label,
   tokenProblem,
   refreshing,
   onRefresh,
 }: {
   service: ReturnType<typeof useRuntimeServiceStatus>;
   endpoint: string;
-  showAddress: boolean;
+  label: string;
   tokenProblem: ReturnType<typeof runtimeTokenProblem>;
   refreshing: boolean;
   onRefresh(): void;
@@ -135,21 +138,14 @@ function RuntimeServiceStatus({
   );
   return (
     <div {...stylex.props(ss.split)}>
-      <div {...stylex.props(ss.lineWide)}>
-        <div {...stylex.props(vocab.line, vocab.min, typeStep.uiMd)}>
+      <div {...stylex.props(ss.lineWrap)}>
+        <bdi {...stylex.props(cp.value, typeStep.uiMd)}>{label}</bdi>
+        <div {...stylex.props(vocab.line, vocab.muted, typeStep.uiSm)}>
           <StatusDot tone={STATUS_TONE[phase]} />
           <span id="runtime-connection-status" aria-live="polite">
             {t(status)}
           </span>
         </div>
-        {showAddress && (
-          <div {...stylex.props(ss.lineWrap, typeStep.uiSm)}>
-            <span {...stylex.props(vocab.muted)}>{addressLabel}</span>
-            <bdi dir="ltr" {...stylex.props(cp.value, vocab.muted, face.mono)}>
-              {endpoint}
-            </bdi>
-          </div>
-        )}
       </div>
       <div {...stylex.props(ss.lineWrap)}>
         <Popover>
@@ -243,6 +239,11 @@ export function ConnectionPane() {
   } = runtime.endpoint;
   const t = useT();
   const appliedEndpoint = currentRuntimeEndpoint();
+  const generation = useRuntimeGeneration();
+  const appliedLabel =
+    generation?.endpoint === appliedEndpoint
+      ? runtimeLocationLabel(runtime, generation, t)
+      : appliedEndpoint;
   const defaultEndpoint = defaultRuntimeEndpoint();
   const usingDefaultConnection = usesDefaultRuntimeConnection();
   const profile = trustedRuntime();
@@ -264,6 +265,7 @@ export function ConnectionPane() {
   useLayoutEffect(() => {
     if (openRegistration) setMode("registered");
   }, [openRegistration]);
+  const modeField = useSettingsField<HTMLButtonElement>(CONNECTION_FIELDS.mode);
   const urlField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.url);
   const tokenField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.token);
   const remoteNameField = useSettingsField<HTMLInputElement>(CONNECTION_FIELDS.remoteName);
@@ -377,11 +379,13 @@ export function ConnectionPane() {
         <RuntimeServiceStatus
           service={service}
           endpoint={appliedEndpoint}
-          showAddress={!editingCurrentEndpoint}
+          label={appliedLabel}
           tokenProblem={tokenProblem}
           refreshing={refreshing}
           onRefresh={() => void refresh()}
         />
+      </PanelSection>
+      <PanelSection title={t("settings.connection.configure")}>
         <form
           method="post"
           {...stylex.props(cp.form)}
@@ -393,13 +397,11 @@ export function ConnectionPane() {
             void submit(event.currentTarget.ownerDocument.activeElement);
           }}
         >
-          <div {...stylex.props(ss.split)}>
-            <span {...stylex.props(vocab.muted, typeStep.uiSm)}>
-              {t("settings.connection.mode")}
-            </span>
+          <FormGroup label={modeField.label}>
             <ToggleButtonGroup
               disabled={registering}
-              aria-label={t("settings.connection.mode")}
+              isDetached
+              className={stylex.props(ss.segmented).className}
               disallowEmptySelection
               value={[registration ? "registered" : "direct"]}
               onValueChange={([value]) => {
@@ -408,10 +410,14 @@ export function ConnectionPane() {
                 setFailure(null);
               }}
             >
-              <ToggleButton value="direct">{t("settings.connection.direct")}</ToggleButton>
-              <ToggleButton value="registered">{t("settings.connection.remoteTitle")}</ToggleButton>
+              <ToggleButton value="direct" ref={registration ? undefined : modeField.ref}>
+                {t("settings.connection.direct")}
+              </ToggleButton>
+              <ToggleButton value="registered" ref={registration ? modeField.ref : undefined}>
+                {t("settings.connection.registerRemote")}
+              </ToggleButton>
             </ToggleButtonGroup>
-          </div>
+          </FormGroup>
           <FormField label={urlField.label}>
             <Input
               ref={urlField.ref}

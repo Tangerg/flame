@@ -17,6 +17,7 @@ export default definePlugin({
     registerSettingsPane(ctx.contributions, {
       id: BEHAVIOR_PANE,
       label: "settings.pane.behavior",
+      description: "settings.behavior.scope",
       searchFields: [
         BEHAVIOR_FIELDS.activitySteps,
         {

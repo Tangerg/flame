@@ -32,6 +32,7 @@ export const APPROVAL_FIELDS = {
 } as const;
 
 export const CONNECTION_FIELDS = {
+  mode: "settings.connection.mode",
   url: "settings.connection.url",
   token: "settings.connection.token",
   remoteName: "settings.connection.remoteName",

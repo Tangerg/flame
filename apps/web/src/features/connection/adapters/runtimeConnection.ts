@@ -78,6 +78,10 @@ export function createRuntimeConnection(
     status: projection.status,
     endpoint,
     connection: projection.stream,
+    localWorkspaceAvailable: () => {
+      const local = hostBootstrap?.localFilesystemEndpoint;
+      return local != null && local.replace(/\/+$/, "") === target().endpoint.replace(/\/+$/, "");
+    },
   };
   let shared: {
     signature: string;
@@ -207,10 +211,6 @@ export function createRuntimeConnection(
     },
     useStoreNamespace: projection.useStoreNamespace,
     bootstrap,
-    localWorkspaceAvailable: () => {
-      const local = hostBootstrap?.localFilesystemEndpoint;
-      return local != null && local.replace(/\/+$/, "") === target().endpoint.replace(/\/+$/, "");
-    },
     async initialize() {
       assertOpen();
       hostBootstrap = null;

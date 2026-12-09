@@ -67,7 +67,8 @@ import {
 } from "@flame/runtime-client/wire";
 import { type ContributionScope } from "@/extensions/definePlugin";
 import { type RuntimeConnectionGeneration } from "@/features/connection/public/services";
-import { runtimeName, useRuntime } from "@/features/connection/public/runtime";
+import { useRuntime } from "@/features/connection/public/runtime";
+import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 import { useSubmitCapturedAgentInput } from "@/features/agent/public/input";
 import {
   type ComposerAccess,
@@ -347,7 +348,6 @@ class ComponentInstance {
           ? observeWorkspaceDiffReads(runtime, workspace.ref.path, signal)
           : runtime,
       component,
-      runtimeLabel: this.sources.runtimeLabel,
       sessionId: this.sources.sessionTarget?.id ?? this.sources.sessionId,
       sessionTarget: this.sources.sessionTarget
         ? Object.freeze({ ...this.sources.sessionTarget })
@@ -543,8 +543,20 @@ function RenderingInstance({
   fallback,
   reload,
   locale,
-}: InstalledComponentProps & { instance: ComponentInstance; locale: string }) {
-  const context = useSyncExternalStore(instance.subscribe, instance.getSnapshot);
+  runtimeLabel,
+}: InstalledComponentProps & {
+  instance: ComponentInstance;
+  locale: string;
+  runtimeLabel: string | undefined;
+}) {
+  const captured = useSyncExternalStore(instance.subscribe, instance.getSnapshot);
+  // A translated label shares the captured operations and their cancellation signal.
+  const context = useMemo(
+    () => (captured && runtimeLabel !== undefined
+      ? Object.freeze({ ...captured, runtimeLabel })
+      : captured),
+    [captured, runtimeLabel],
+  );
   return context ? (
     <Entry context={context} locale={locale} input={input} contribution={contribution}>
       {children}
@@ -570,10 +582,10 @@ export function RenderingComponent(
       | "captureFocusReturn"
       | "notificationAccess"
       | "subscribeRootRunSettlements"
-      | "runtimeLabel"
     >,
 ) {
   const locale = useLocale();
+  const t = useT();
   const runtimeAccess = useRuntime();
   const {
     openExistingAgentSession: openSession,
@@ -609,13 +621,12 @@ export function RenderingComponent(
   } = props;
   const runtimeLabel =
     placement === "settingsPane"
-      ? (runtimeName(runtimeAccess, props.generation) ?? props.generation.endpoint)
+      ? runtimeLocationLabel(runtimeAccess, props.generation, t)
       : undefined;
   const instance = useMemo(
     () =>
       new ComponentInstance({
         runtime,
-        runtimeLabel,
         binding,
         lifetime,
         resources,
@@ -647,7 +658,6 @@ export function RenderingComponent(
       views,
       workspaceAccess,
       runtime,
-      runtimeLabel,
       binding,
       lifetime,
       resources,
@@ -683,7 +693,12 @@ export function RenderingComponent(
       reload={props.reload}
     >
       <Suspense fallback={props.fallback ?? <ComponentLoading />}>
-        <RenderingInstance {...props} instance={instance} locale={locale} />
+        <RenderingInstance
+          {...props}
+          instance={instance}
+          locale={locale}
+          runtimeLabel={runtimeLabel}
+        />
       </Suspense>
     </ComponentBoundary>
   );
@@ -718,7 +733,6 @@ type ComponentSources = Pick<
   | "saveFile"
   | "placement"
 > & {
-  runtimeLabel?: string;
   workspace?: WorkspaceContext;
   folderVisitId?: string;
   workspaceAccess: WorkspaceAccess | null;

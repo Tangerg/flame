@@ -18,6 +18,7 @@ export function openWebSession(
     capabilities: connection.capabilities,
     status: connection.status,
     connection: connection.stream,
+    localWorkspaceAvailable: () => false,
     endpoint: createRuntimeEndpoint({
       read: target,
       defaultTarget: target,

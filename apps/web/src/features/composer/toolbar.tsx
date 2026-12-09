@@ -31,11 +31,8 @@ import { focusComposer } from "@/features/composer/public/focus";
 import { ModelPicker } from "@/features/composer/ui/ModelPicker";
 import { ReasoningEffortPill } from "@/features/composer/ui/ReasoningEffortPill";
 import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
-import {
-  runtimeName,
-  useRuntime,
-  useRuntimeGeneration,
-} from "@/features/connection/public/runtime";
+import { useRuntime, useRuntimeGeneration } from "@/features/connection/public/runtime";
+import { runtimeLocationLabel } from "@/features/connection/public/runtimeLocation";
 
 const addMenu = stylex.create({
   line: {
@@ -247,7 +244,7 @@ function ApprovalModePill() {
   if (!generation || isError || approval === undefined) return null;
   const { mode, modes } = approval;
   const scope = t("approvals.mode.scope", {
-    runtime: runtimeName(runtime, generation) ?? generation.endpoint,
+    runtime: runtimeLocationLabel(runtime, generation, t),
   });
   const sessionMode = sessionApproval.isSuccess ? sessionApproval.data.mode : undefined;
   const sessionModeLabel =

@@ -94,12 +94,12 @@ function startClient(messages: NotificationFeed, render: (content: ReactNode) =>
   const workspace = createWorkspace(
     navigation.navigator,
     host,
-    connection.localWorkspaceAvailable,
+    connection.access.localWorkspaceAvailable,
   );
   const projects = createProjects(connection.client, workspace.access);
   const directory = createWorkingDirectoryPicker(
     () => host.chooseWorkingDirectory(),
-    connection.localWorkspaceAvailable,
+    connection.access.localWorkspaceAvailable,
     connection.access.endpoint.currentRuntimeEndpoint,
   );
   const notifications = createNotifications(

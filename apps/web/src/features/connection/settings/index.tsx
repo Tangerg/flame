@@ -17,8 +17,12 @@ export default definePlugin({
     registerSettingsPane(ctx.contributions, {
       id: CONNECTION_PANE,
       label: "settings.pane.connection",
-      keywords: ["settings.connection.title", "settings.connection.remoteTitle"],
-      searchFields: Object.values(CONNECTION_FIELDS),
+      keywords: ["settings.connection.title"],
+      searchFields: Object.values(CONNECTION_FIELDS).map((key) =>
+        key === CONNECTION_FIELDS.mode
+          ? { key, keywords: ["settings.connection.direct", "settings.connection.registerRemote"] }
+          : key,
+      ),
       group: "general",
       order: 5,
       component: ConnectionPane,
