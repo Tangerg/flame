@@ -38,9 +38,6 @@ const styles = stylex.create({
     borderRadius: radius.menu,
   },
   searchIcon: { marginInlineStart: space.s2 },
-  plainSearchInput: {
-    paddingInlineStart: `calc(${space.s2} - var(--field-border-width, var(--border-width)))`,
-  },
 
   row: { cursor: "default", userSelect: "none" },
   rowText: { minWidth: 0 },
@@ -51,21 +48,21 @@ const styles = stylex.create({
   mark: { color: color.accentSoftForeground },
 
   popup: {
+    "--layout-menu-inset": space.s1_5,
+    "--menu-item-radius": `max(0px, calc(${radius.floatingPanel} - ${layout.menuInset}))`,
     display: "flex",
     maxWidth: "var(--available-width)",
     flexDirection: "column",
     overflow: "hidden",
+    borderRadius: radius.floatingPanel,
   },
   stackedPopup: {
     maxHeight: "min(38rem, var(--available-height))",
     width: "300px",
   },
   rankedPopup: {
-    "--layout-menu-inset": space.s2,
-    "--menu-item-radius": `max(0px, calc(${radius.floatingPanel} - ${layout.menuInset}))`,
     width: "336px",
     maxHeight: "min(320px, var(--available-height))",
-    borderRadius: radius.floatingPanel,
   },
   rankedBody: {
     display: { default: "flex", ":is([hidden])": "none" },
@@ -93,6 +90,7 @@ const styles = stylex.create({
     flexDirection: "column",
     gap: space.s1_5,
   },
+  rankedList: { gap: space.s0_5 },
   group: {
     display: "flex",
     flexDirection: "column",
@@ -125,12 +123,12 @@ const styles = stylex.create({
   },
   modelDetailsAction: {
     color: color.muted,
-    marginInlineEnd: space.s1,
     paddingInline: space.s2,
   },
   optionWarning: { display: "block", color: color.muted },
   footer: {
     "--ghost-hang": 0,
+    "--button-radius": radius.menu,
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
@@ -138,8 +136,7 @@ const styles = stylex.create({
     gap: space.s2,
     flexShrink: 0,
     minInlineSize: 0,
-    paddingInline: space.s1,
-    paddingBlock: `${space.s1} ${space.s2}`,
+    paddingBlock: `${space.s1} ${space.s0_5}`,
   },
   detailHeader: {
     display: "flex",
@@ -155,7 +152,7 @@ const styles = stylex.create({
     overflowY: "auto",
     overscrollBehavior: "contain",
     paddingInline: space.s2,
-    paddingBlock: space.s1,
+    paddingBlock: `${space.s1} ${space.s2}`,
   },
   feedback: { display: "grid", gap: space.s1, paddingInline: space.s1 },
   rowCurrent: {
@@ -256,7 +253,6 @@ function CatalogSearchField({
   clearLabel,
   value,
   input,
-  showIcon = true,
   onClear,
   onValueChange,
 }: {
@@ -264,7 +260,6 @@ function CatalogSearchField({
   clearLabel: string;
   value: string;
   input: ComponentProps<typeof SearchField.Input>;
-  showIcon?: boolean;
   onClear?: () => void;
   onValueChange?: (value: string) => void;
 }) {
@@ -277,15 +272,11 @@ function CatalogSearchField({
       {...stylex.props(styles.searchBox)}
     >
       <SearchField.Group {...stylex.props(styles.searchGroup)}>
-        {showIcon && <SearchField.SearchIcon {...stylex.props(styles.searchIcon)} />}
+        <SearchField.SearchIcon {...stylex.props(styles.searchIcon)} />
         <SearchField.Input
           {...input}
           aria-label={placeholder}
           placeholder={placeholder}
-          className={clsx(
-            input.className,
-            stylex.props(!showIcon && styles.plainSearchInput).className,
-          )}
         />
         <SearchField.ClearButton aria-label={clearLabel} />
       </SearchField.Group>
@@ -564,8 +555,6 @@ export function RankedCatalogPicker({
   const [heldHeight, setHeldHeight] = useState<number>();
   const [details, setDetails] = useState<CatalogPickerDetails>();
   const showingDetails = details !== undefined;
-  const showSearchIcon =
-    !groups.length || groups.some((group) => group.items.some((item) => item.leading));
 
   const updateQuery = (value: string) => {
     if (!searching && value.trim() && groups.length > 0) {
@@ -704,7 +693,6 @@ export function RankedCatalogPicker({
             value={query}
             placeholder={placeholder}
             clearLabel={clearLabel}
-            showIcon={showSearchIcon}
             onValueChange={updateQuery}
             input={{
               ref: searchRef,
@@ -719,7 +707,7 @@ export function RankedCatalogPicker({
             aria-label={label}
             disallowTypeAhead
             keyboardNavigationBehavior="tab"
-            {...stylex.props(styles.list, styles.groupedList)}
+            {...stylex.props(styles.list, styles.groupedList, styles.rankedList)}
             renderEmptyState={() =>
               emptyLabel == null ? null : (
                 <div {...stylex.props(styles.empty, type.uiSm)}>{emptyLabel}</div>

@@ -1,20 +1,30 @@
 import * as stylex from "@stylexjs/stylex";
 import { providerDisplayName } from "@flame/ui/provider-labels";
-import { color, space, type } from "@flame/ui/tokens.stylex";
+import { color, face, space, type } from "@flame/ui/tokens.stylex";
 import { type SelectableModel } from "@/features/providers/public/queries";
 import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
 import { fmtTokens } from "@/lib/format";
 import { activeLocale, localeToBcp47, type MessageKey, type Translate } from "@/lib/i18n/index";
 
 const styles = stylex.create({
+  content: { display: "grid", gap: space.s3, overflowWrap: "anywhere" },
+  identity: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: space.s3,
+    rowGap: space.s0_5,
+    margin: 0,
+  },
+  modelId: { color: color.muted, userSelect: "text" },
   facts: {
     display: "grid",
-    gap: space.s1_5,
+    gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 8rem), 1fr))",
+    gap: `${space.s1_5} ${space.s3}`,
     margin: 0,
     padding: 0,
     listStyle: "none",
     color: color.muted,
-    overflowWrap: "anywhere",
   },
 });
 
@@ -84,16 +94,27 @@ function modelDetails(model: SelectableModel, list: Intl.ListFormat, t: Translat
 
 export function modelPickerDetails(model: SelectableModel, t: Translate) {
   const list = new Intl.ListFormat(localeToBcp47(activeLocale()));
+  const facts = modelDetails(model, list, t);
   return {
     title: model.label,
     body: (
-      <ul {...stylex.props(styles.facts, type.uiSm)}>
-        <li>{providerDisplayName(model.provider)}</li>
-        {model.id !== model.label && <li>{model.id}</li>}
-        {modelDetails(model, list, t).map((fact) => (
-          <li key={fact}>{fact}</li>
-        ))}
-      </ul>
+      <div {...stylex.props(styles.content, type.uiSm)}>
+        <p {...stylex.props(styles.identity)}>
+          <bdi>{providerDisplayName(model.provider)}</bdi>
+          {model.id !== model.label && (
+            <code dir="ltr" {...stylex.props(face.mono, type.uiXs, styles.modelId)}>
+              {model.id}
+            </code>
+          )}
+        </p>
+        {facts.length > 0 && (
+          <ul {...stylex.props(styles.facts)}>
+            {facts.map((fact) => (
+              <li key={fact}>{fact}</li>
+            ))}
+          </ul>
+        )}
+      </div>
     ),
   };
 }

@@ -65,7 +65,8 @@ export const surface = stylex.defineVars({
   mediaField: "var(--color-media-preview)",
 });
 
-export const radius = stylex.defineVars({
+// Nested controls may resolve a smaller radius within their own surface.
+export const radius = stylex.defineConsts({
   step2xs: "var(--shape-2xs)",
   xs: "var(--shape-xs)",
   card: "var(--surface-card-radius)",

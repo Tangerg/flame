@@ -20,7 +20,7 @@ import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPo
 import { modelPickerDetails } from "@/features/composer/ui/ModelPickerDetails";
 
 const styles = stylex.create({
-  configureAction: { paddingInline: space.s1 },
+  configureAction: { paddingInline: space.s2 },
 });
 
 type Selection = NonNullable<ReturnType<typeof useSelectedModelSelection>>;

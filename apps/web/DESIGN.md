@@ -335,8 +335,8 @@ navigation and editor together below the title. In a compact detail view, the
 same title bar carries the category, the return to Settings navigation, and the
 window close command. A fill change marks the edge
 between them, and a raised selection marks the current category. Settings
-starts the editor at the content gutter beside the navigation and limits its
-measure so labels, fields and actions stay close on wide windows.
+starts the editor near the search baseline at the content gutter and limits
+its measure so labels, fields and actions stay close on wide windows.
 Search results lead with the matched setting and show its location at
 the trailing edge. A search can combine the name of a setting with its page or
 group. Visible choices such as Typewriter and Compact match the field that
@@ -983,8 +983,10 @@ shape ladder; resizing a field does not choose another radius. Card padding,
 page gutters and grouping use the shared layout tokens. Where two visible
 perimeters share an even inset, the inner radius subtracts the padding and any
 outer border width from the outer radius. Popup rows and search fields take the
-panel radius minus the shared menu inset. The panel radius is capped at the
-inset plus half the shortest menu row's height so the row can keep that curve.
+panel radius minus the shared menu inset. The model and Dock catalogs use six
+pixels at default density so the search focus ring fits inside that edge.
+Option popups cap the panel radius at the inset plus half the shortest menu
+row's height so the row can keep that curve.
 The Dock directory keeps the same curve on its search field and option rows
 when shown inline. Dock tabs cap their radius at half the tab height. Their
 corner actions take the tab radius minus the even inset.

@@ -13,8 +13,9 @@ import {
   useWorkspaceSettingsPaneTarget,
 } from "@/features/workspace/public/navigation";
 import { useSettingsPanes } from "@/features/settings/public/panes";
-import { layout } from "@flame/ui/tokens.stylex";
+import { layout, space } from "@flame/ui/tokens.stylex";
 const sp = stylex.create({
+  frame: { maxWidth: "48rem", marginInlineStart: 0, "--layout-page-block": space.s5 },
   body: { display: "flex", flexDirection: "column", gap: layout.sectionGap, minWidth: 0 },
 });
 
@@ -206,7 +207,7 @@ function SettingsPaneFrame({
     <HeadingLevel value={1}>
       <Panel
         label={title}
-        style={{ maxWidth: "48rem", marginInlineStart: 0 }}
+        className={stylex.props(sp.frame).className}
         header={<PanelHeader title={title} description={description} />}
       >
         <div {...stylex.props(sp.body)}>{children}</div>
