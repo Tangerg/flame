@@ -85,9 +85,10 @@ vertical movement, while Pierre owns horizontal panning within a file.
 The localized wrap action beside the layout selector uses the shared page-wide
 code preference in unified and split layouts. A text patch with only metadata,
 such as a rename, is also copyable.
-The file reader shows the accepted comparison beside its details control. The overview
-shows the requested mode in its Comparison control and keeps the accepted mode
-next to it when a different comparison remains on screen. Comparison details
+The file reader groups the accepted comparison and short baseline in the
+leading details control. The overview shows the requested mode in its Comparison
+control and keeps the accepted mode next to it when a different comparison
+remains on screen. Comparison details
 holds the workspace path, the real baseline and the read time. Read time records
 when the client accepted the response. During a pending or failed request,
 the accepted comparison and details stay with the content they describe.

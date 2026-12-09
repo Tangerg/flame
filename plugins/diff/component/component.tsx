@@ -542,7 +542,7 @@ function DiffPane({
             aria-atomic="true"
             className={showAcceptedScope ? undefined : "sr-only"}
           >
-            {showingReader ? undefined : acceptedStatus}
+            {acceptedStatus}
           </Metadata>
           {showingReader ? (
             <DiffReaderToolbar

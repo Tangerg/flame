@@ -215,15 +215,6 @@ export function DockHeader({
           {returnAction && (
             <ReturnButton label={returnAction.label} onReturn={returnAction.onReturn} />
           )}
-          {!showingCatalog && (
-            <WorkspaceViewPicker
-              triggerRef={pickerRef}
-              groups={groups}
-              openPanels={openPanels}
-              activeViewId={activeViewId}
-              onSelect={openWorkspaceViewInDock.bind(null, workspaceAccess)}
-            />
-          )}
           <Tooltip>
             <Button
               aria-label={t("dock.action.expand")}
@@ -237,6 +228,15 @@ export function DockHeader({
             <Tooltip.Content>{t("dock.action.expand")}</Tooltip.Content>
           </Tooltip>
         </>
+      )}
+      {!showingCatalog && (
+        <WorkspaceViewPicker
+          triggerRef={pickerRef}
+          groups={groups}
+          openPanels={openPanels}
+          activeViewId={activeViewId}
+          onSelect={openWorkspaceViewInDock.bind(null, workspaceAccess)}
+        />
       )}
     </AgentSurfaceHeader>
   );

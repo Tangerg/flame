@@ -642,19 +642,29 @@ export function DiffDetails({
           ),
           commit: baseline.commit,
         };
+  const shortBaseline = baselineArgs
+    ? t("baseline.label", { ...baselineArgs, commit: baselineArgs.commit.slice(0, 8) })
+    : t("baseline.emptyTree");
   return (
     <Disclosure>
       <Disclosure.Heading>
-        <Disclosure.Trigger>
-          {baselineArgs
-            ? t("baseline.label", {
-                ...baselineArgs,
-                commit: baselineArgs.commit.slice(0, 8),
-              })
-            : t("baseline.emptyTree")}
+        <Disclosure.Trigger style={{ flex: "0 1 auto" }}>
+          {acceptedStatus ? (
+            <span
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "baseline",
+                minInlineSize: 0,
+                columnGap: token.space.s2,
+              }}
+            >
+              <span>{acceptedStatus}</span>
+              <span style={{ color: token.color.muted }}>{shortBaseline}</span>
+            </span>
+          ) : shortBaseline}
           <Disclosure.Indicator />
         </Disclosure.Trigger>
-        {acceptedStatus && <Metadata role="status">{acceptedStatus}</Metadata>}
       </Disclosure.Heading>
       <Disclosure.Content>
         <Disclosure.Body>
