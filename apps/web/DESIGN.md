@@ -339,7 +339,8 @@ starts the editor at the content gutter beside the navigation and limits its
 measure so labels, fields and actions stay close on wide windows.
 Search results lead with the matched setting and show its location at
 the trailing edge. A search can combine the name of a setting with its page or
-group. When a Chinese or Japanese query gives no literal matches, use the
+group. Visible choices such as Typewriter and Compact match the field that
+contains them. When a Chinese or Japanese query gives no literal matches, use the
 interface language's word boundaries to find settings written without spaces.
 Arrow keys highlight a result from the search field, and Enter opens it
 and focuses the matched control when present. The opened result uses the same

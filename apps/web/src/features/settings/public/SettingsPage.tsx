@@ -43,13 +43,13 @@ function searchEntryId({ paneId, field }: SettingResult): string {
 
 function matchesSearchTerms(
   queryTerms: readonly string[],
-  labels: readonly string[],
+  names: readonly string[],
   context: string,
 ) {
-  const matchesLabel = (term: string) => labels.some((label) => label.includes(term));
+  const matchesName = (term: string) => names.some((name) => name.includes(term));
   return (
-    queryTerms.some(matchesLabel) &&
-    queryTerms.every((term) => matchesLabel(term) || context.includes(term))
+    queryTerms.some(matchesName) &&
+    queryTerms.every((term) => matchesName(term) || context.includes(term))
   );
 }
 
@@ -73,7 +73,13 @@ export function SettingsPage() {
       .map((p) => ({
         id: p.id,
         label: labelText(p.label, t),
-        fields: (p.searchFields ?? []).map((key) => ({ key, label: t(key) })),
+        fields: (p.searchFields ?? []).map((field) => {
+          const key = typeof field === "string" ? field : field.key;
+          const label = t(key);
+          const keywords =
+            typeof field === "string" ? [] : field.keywords.map((keyword) => t(keyword));
+          return { key, label, terms: [label, ...keywords].map((term) => term.toLocaleLowerCase()) };
+        }),
         terms: [
           labelText(p.label, t),
           ...(p.description ? [t(p.description)] : []),
@@ -101,9 +107,7 @@ export function SettingsPage() {
         const paneName = item.label.toLocaleLowerCase();
         const fieldContext = `${groupName} ${paneName}`;
         const matches: SettingResult[] = item.fields
-          .filter(({ label }) =>
-            matchesSearchTerms(terms, [label.toLocaleLowerCase()], fieldContext),
-          )
+          .filter((field) => matchesSearchTerms(terms, field.terms, fieldContext))
           .map(({ key, label }) => ({
             paneId: item.id,
             label,

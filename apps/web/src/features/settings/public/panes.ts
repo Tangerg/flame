@@ -4,6 +4,9 @@ import { presentationTitle } from "@/lib/i18n/presentationTitle";
 import { type ComponentType } from "react";
 import { defineExtensionPoint } from "@/extensions/contracts";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
+
+type SettingsSearchField = MessageKey | { key: MessageKey; keywords: readonly MessageKey[] };
+
 export interface SettingsPaneSpec {
   id: string;
   material?: string;
@@ -14,7 +17,7 @@ export interface SettingsPaneSpec {
   order?: number;
   group?: string;
   keywords?: readonly Label[];
-  searchFields?: readonly MessageKey[];
+  searchFields?: readonly SettingsSearchField[];
   component: ComponentType;
 }
 

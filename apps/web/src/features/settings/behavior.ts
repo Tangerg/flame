@@ -3,6 +3,7 @@ import { definePlugin } from "@/extensions/definePlugin";
 import { registerSettingsPane } from "@/features/settings/public/registerSettingsPane";
 import { BEHAVIOR_FIELDS } from "@/features/settings/public/fieldFocus";
 import { BEHAVIOR_PANE } from "@/features/settings/public/paneIDs";
+import { STREAM_REVEALS } from "@/features/theme/public/appearance";
 
 const BehaviorPane = lazy(() =>
   import(/* @flame-lazy:settings */ "@/features/settings/ui/BehaviorPane").then(
@@ -16,8 +17,13 @@ export default definePlugin({
     registerSettingsPane(ctx.contributions, {
       id: BEHAVIOR_PANE,
       label: "settings.pane.behavior",
-      keywords: ["settings.streamReveal.smooth", "settings.streamReveal.typewriter"],
-      searchFields: Object.values(BEHAVIOR_FIELDS),
+      searchFields: [
+        BEHAVIOR_FIELDS.activitySteps,
+        {
+          key: BEHAVIOR_FIELDS.streamReveal,
+          keywords: STREAM_REVEALS.map((mode) => `settings.streamReveal.${mode}` as const),
+        },
+      ],
       group: "general",
       order: 1,
       component: BehaviorPane,
