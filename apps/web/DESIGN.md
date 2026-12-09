@@ -523,7 +523,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   active work before the environment. Change rows open their contributed
   review view. Source rows open captured references and images. The environment
   row shows the folder name and working location. Expand it to inspect the full
-  path, Runtime address and Git checkout. A missing folder remains visible.
+  path, Runtime address and Git checkout. Context usage pairs its label and
+  value on one line when they fit, with the token counts beside the percentage.
+  A missing folder remains visible.
   The Finder action opens the captured directory for a connected local Runtime.
   After connection loss the overview labels the last loaded information.
   Pending requests remain readable there and return to the attention list once
@@ -539,7 +541,7 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - Turn results summarize the recorded files and tool issues beneath the reply.
   Expanding them brings the results into view. File rows lead with the name
   and add the shortest distinguishing directory for duplicate names. They
-  open the original tool record. The review action beside a file reads its
+  open the original tool record. The labeled diff icon beside a file reads its
   current working-tree diff. The files heading opens the workspace comparison,
   which can include other changes.
   Commands use their recorded purpose when available. A failed or refused
@@ -1081,6 +1083,7 @@ identity glyph would turn a failure or a refusal back into a status card, which 
 the thing this shape exists to avoid.
 
 Tool groups, narrative waves and turn results use the same summary rhythm.
+Process lines use the same gap to neighbouring prose as two prose blocks.
 Operation counts and folded status read together beside the disclosure mark,
 wrapping only when the available measure needs it. The open rows show their
 own status and evidence. Each settled call counts

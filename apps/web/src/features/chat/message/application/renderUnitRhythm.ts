@@ -23,8 +23,8 @@ function unitVoice(unit: MessageRenderUnit): UnitVoice {
 type UnitSeam = "tight" | "close" | "apart" | "wide";
 
 const SEAM: Record<UnitVoice, Record<UnitVoice, UnitSeam>> = {
-  process: { process: "tight", prose: "wide", panel: "apart" },
-  prose: { process: "wide", prose: "close", panel: "apart" },
+  process: { process: "tight", prose: "close", panel: "apart" },
+  prose: { process: "close", prose: "close", panel: "apart" },
   panel: { process: "apart", prose: "wide", panel: "close" },
 };
 

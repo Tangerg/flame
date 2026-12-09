@@ -1,16 +1,18 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import {
+  Button,
   ButtonPrimitive,
   Link,
   PanelSection,
   RecordButton,
   RecordGroup,
   RecordSummary,
+  Tooltip,
   toneInk,
   vocab,
 } from "@flame/ui";
-import { rowInset, space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { radius, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useT } from "@/lib/i18n/index";
 import { useWorkspace } from "@/features/workspace/public/workspace";
@@ -25,6 +27,7 @@ import {
 import { type ToolCall } from "@/features/agent/public/sessionView";
 import { AgentActivityDisclosure, ToolText } from "@/ui/agent/index";
 import { PathLabel } from "@/ui/atoms/path-label";
+import { Icon } from "@/ui/icons/index";
 import {
   InlineToolResult,
   ToolActivitySummary,
@@ -34,17 +37,22 @@ import { type TurnResults } from "@/features/chat/message/application/turnResult
 
 const styles = stylex.create({
   disclosure: { marginBlockStart: space.s3 },
-  sections: { display: "grid", gap: space.s3 },
+  sections: {
+    display: "grid",
+    gap: space.s4,
+    "--layout-content-gap": space.s2,
+    "--layout-row-padding": space.s1_5,
+  },
   status: { flexShrink: 0, alignSelf: "center" },
   activityTitle: { display: "flex", alignItems: "baseline", gap: space.s2, minInlineSize: 0 },
   activityAction: { maxInlineSize: "50%" },
-  fileRow: { display: "flex", alignItems: "center", gap: space.s2, minInlineSize: 0 },
-  reviewFile: {
-    display: "inline-flex",
+  fileRow: { display: "flex", alignItems: "center", gap: space.s1, minInlineSize: 0 },
+  fileSource: {
     alignItems: "center",
     minBlockSize: "max(var(--control-height-sm), var(--control-target-min))",
-    marginInlineEnd: rowInset.inline,
+    borderRadius: radius.row,
   },
+  reviewFile: { flexShrink: 0, marginInlineEnd: space.s1_5 },
 });
 
 export function TurnResultsDisclosure({
@@ -144,6 +152,7 @@ function TurnResultsDetails({
                   title={path}
                   aria-label={`${path} · ${t("reference.openSource")}`}
                   onClick={({ currentTarget }) => reveal(tool, currentTarget)}
+                  styles={styles.fileSource}
                 >
                   <RecordSummary
                     size="sm"
@@ -151,16 +160,21 @@ function TurnResultsDetails({
                   />
                 </RecordButton>
                 {diffView && !path.startsWith("/") && (
-                  <Link
-                    aria-label={`${path} · ${reviewFile}`}
-                    onClick={({ currentTarget }) =>
-                      openWorkspaceViewAtPath(workspace, diffView.id, path, currentTarget)
-                    }
-                    {...stylex.props(styles.reviewFile, typeStep.uiSm, vocab.hold)}
-                    render={<ButtonPrimitive />}
-                  >
-                    {reviewFile}
-                  </Link>
+                  <Tooltip>
+                    <Button
+                      aria-label={`${path} · ${reviewFile}`}
+                      onClick={({ currentTarget }) =>
+                        openWorkspaceViewAtPath(workspace, diffView.id, path, currentTarget)
+                      }
+                      className={stylex.props(styles.reviewFile).className}
+                      variant="ghost"
+                      size="sm"
+                      isIconOnly
+                    >
+                      <Icon name="file-diff" size="sm" />
+                    </Button>
+                    <Tooltip.Content>{reviewFile}</Tooltip.Content>
+                  </Tooltip>
                 )}
               </div>
             ))}

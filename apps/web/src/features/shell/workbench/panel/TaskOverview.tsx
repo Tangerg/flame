@@ -6,7 +6,6 @@ import {
   Metadata,
   Panel,
   PanelSection,
-  RecordBody,
   RecordButton,
   RecordGroup,
   RecordSummary,
@@ -85,6 +84,7 @@ function sourceRow({ id, block, imageNumber }: TaskSource) {
 const styles = stylex.create({
   summary: {
     "--layout-section-gap": space.s4,
+    "--layout-content-gap": space.s2,
     "--layout-row-padding": space.s2,
     "--disclosure-row-padding": space.s1,
   },
@@ -98,6 +98,16 @@ const styles = stylex.create({
     alignItems: "baseline",
     columnGap: space.s2,
   },
+  usage: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    columnGap: space.s3,
+    rowGap: space.s1,
+    margin: 0,
+  },
+  usageValue: { margin: 0, minInlineSize: 0, overflowWrap: "anywhere" },
   step: {
     display: "flex",
     alignItems: "baseline",
@@ -471,16 +481,19 @@ export function TaskOverview() {
         </PanelSection>
       )}
       {context && (
-        <PanelSection title={t("taskOverview.context")}>
-          <RecordBody>
+        <dl {...stylex.props(styles.usage, typeStep.uiSm)}>
+          <dt {...stylex.props(vocab.muted)}>{t("taskOverview.context")}</dt>
+          <dd {...stylex.props(styles.usageValue, vocab.figures)}>
             <bdi>{context.percent}%</bdi>
-            {" · "}
-            {t("context.usage.tooltip", {
-              used: fmtTokens(context.usedTokens),
-              window: fmtTokens(context.windowTokens),
-            })}
-          </RecordBody>
-        </PanelSection>
+            <span {...stylex.props(vocab.muted)}>
+              {" · "}
+              {t("context.usage.tooltip", {
+                used: fmtTokens(context.usedTokens),
+                window: fmtTokens(context.windowTokens),
+              })}
+            </span>
+          </dd>
+        </dl>
       )}
       {!hasEvidence && !readStatus && (
         <p {...stylex.props(styles.text, vocab.muted)}>{t("taskOverview.empty")}</p>
@@ -493,6 +506,7 @@ export function TaskOverview() {
             onClick={copyHandoff}
             {...stylex.props(styles.leadingAction)}
           >
+            <Icon name="copy" size="sm" />
             {copyLabel}
           </Button>
         </div>
