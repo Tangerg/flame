@@ -10,7 +10,7 @@ const styles = stylex.create({
   distinguishingDirectory: { flexShrink: 0, maxInlineSize: "100%", textAlign: "left" },
 });
 
-export function FolderLabel({ suffix }: { suffix: string }) {
+export function PathLabel({ suffix }: { suffix: string }) {
   const { name, directory } = splitFilePath(suffix);
   // The first directory is what made this suffix distinct. Give it room before
   // the shared path, keeping the end of a long directory name visible.
@@ -20,7 +20,10 @@ export function FolderLabel({ suffix }: { suffix: string }) {
 
   return (
     <span {...stylex.props(styles.line)}>
-      <bdi dir="auto" {...stylex.props(vocab.truncate, directory ? styles.qualifiedName : undefined)}>
+      <bdi
+        dir="auto"
+        {...stylex.props(vocab.truncate, directory ? styles.qualifiedName : undefined)}
+      >
         {name}
       </bdi>
       {directory && (

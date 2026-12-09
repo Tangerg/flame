@@ -3,7 +3,7 @@ import { useId } from "react";
 import { AgentRow } from "@/ui/agent/index";
 import { Icon } from "@/ui/index";
 import { StatusDot } from "@/ui/atoms/status-dot";
-import { FolderLabel } from "@/ui/atoms/folder-label";
+import { PathLabel } from "@/ui/atoms/path-label";
 import { Tooltip, Button } from "@flame/ui";
 import { useT } from "@/lib/i18n/index";
 import { type WorkFolder } from "@/features/navigation/public/workIndex";
@@ -96,7 +96,7 @@ export function FolderRow({
       }
     >
       <span {...stylex.props(pr.line)}>
-        <FolderLabel suffix={folder.name} />
+        <PathLabel suffix={folder.name} />
         {showPath && (
           <span id={pathId} dir="ltr" hidden>
             {folder.id}

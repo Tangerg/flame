@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { reveal } from "@/ui/atoms/reveal";
 import { type ComponentProps, type ComponentPropsWithoutRef, type ReactNode } from "react";
-import { Children, useId, useRef, useState } from "react";
+import { Children, useId, useLayoutEffect, useRef, useState } from "react";
 import { clsx } from "clsx";
 import {
   color,
@@ -203,6 +203,7 @@ type AgentActivityDisclosureProps = Omit<ComponentPropsWithoutRef<"div">, "child
     children?: ReactNode;
     contentInset?: "rows";
     contentClassName?: string;
+    revealOnOpen?: boolean;
   };
 
 export function AgentActivityDisclosure({
@@ -227,6 +228,7 @@ export function AgentActivityDisclosure({
   className,
   contentInset,
   contentClassName,
+  revealOnOpen,
   ...props
 }: AgentActivityDisclosureProps) {
   const skin = SHELL_SKINS[shell];
@@ -346,6 +348,7 @@ export function AgentActivityDisclosure({
           shell={shell}
           contentInset={contentInset}
           contentClassName={contentClassName}
+          revealOnOpen={revealOnOpen}
         >
           {children}
         </ActivityPanel>
@@ -407,6 +410,7 @@ function ActivityPanel({
   shell,
   contentInset,
   contentClassName,
+  revealOnOpen,
   children,
 }: {
   open: boolean;
@@ -414,10 +418,27 @@ function ActivityPanel({
   shell: ActivityShell;
   contentInset?: "rows";
   contentClassName?: string;
+  revealOnOpen?: boolean;
   children: ReactNode;
 }) {
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (!open || !revealOnOpen || !element) return;
+
+    // A scroll request during the opening transition can be clamped to the old height.
+    const observer = new ResizeObserver(() => {
+      if (!element.clientHeight || element.scrollHeight > element.clientHeight + 1) return;
+      observer.disconnect();
+      element.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [open, revealOnOpen]);
+
   return (
     <Collapsible.Panel
+      ref={panel}
       keepMounted
       hidden={false}
       inert={!open}

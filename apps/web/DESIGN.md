@@ -528,6 +528,13 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   links open the exact messages and tool results in the connected Runtime.
   The overview offers earlier history beside its sources and outputs
   while more messages are available.
+- Turn results summarize the recorded files and tool issues beneath the reply.
+  Expanding them brings the results into view. File rows lead with the name
+  and add the shortest distinguishing directory for duplicate names. They
+  open the original tool record. The separate workspace review action in the
+  files heading opens the live comparison, which can include other changes.
+  Commands use their recorded purpose when available and open their original
+  invocation and outcome.
 - Start parallel task lives in the shared session menu. It shows the confirmed
   directory before creating a fork or starting a session in an existing
   worktree. A new worktree can carry the reviewed patch and completed history.

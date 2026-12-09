@@ -17,7 +17,7 @@ import {
   type WorkspaceFolderSummary,
 } from "@/features/workspace/public/queries";
 import { Icon } from "@/ui/index";
-import { FolderLabel } from "@/ui/atoms/folder-label";
+import { PathLabel } from "@/ui/atoms/path-label";
 import { Button, vocab, Dropdown } from "@flame/ui";
 import { space, type } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
@@ -87,7 +87,7 @@ function FolderMenuContent({
             >
               <Icon name="folder" size="sm" className={stylex.props(vocab.muted).className} />
               <span {...stylex.props(pl.choice)}>
-                <FolderLabel suffix={folder.name} />
+                <PathLabel suffix={folder.name} />
                 {folder.cwdMissing && (
                   <span {...stylex.props(pl.unavailable, vocab.truncate, type.uiXs)}>
                     {t("folder.row.missing")}
