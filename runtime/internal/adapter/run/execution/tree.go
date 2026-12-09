@@ -90,9 +90,9 @@ func (i *interactionSession) captureHumanInputBarrier(
 	if root == nil {
 		return scoperun.Log{}, nil, false, runs.ErrExecutorNotLive
 	}
-	inspection, readable := i.inspectInputWait(ctx)
-	if !readable {
-		return scoperun.Log{}, nil, false, nil
+	inspection, declared, err := i.inspectInputWait(ctx)
+	if err != nil || !declared {
+		return scoperun.Log{}, nil, false, err
 	}
 	if !hasWaitingBarrier(inspection, root.ID()) {
 		return scoperun.Log{}, nil, false, nil
@@ -116,13 +116,13 @@ func hasWaitingBarrier(inspection scoperun.TreeInspection, root scoperun.Process
 	return found && member.Status == scoperun.StatusWaiting && externallyAddressedWait(inspection)
 }
 
-func (i *interactionSession) inspectInputWait(ctx context.Context) (scoperun.TreeInspection, bool) {
+func (i *interactionSession) inspectInputWait(ctx context.Context) (scoperun.TreeInspection, bool, error) {
 	history, err := i.committedTree(ctx, i.rootID)
 	if err != nil || !hasWaitDeclaration(history) {
-		return scoperun.TreeInspection{}, false
+		return scoperun.TreeInspection{}, false, err
 	}
 	inspection, err := i.logCache.inspect(history)
-	return inspection, err == nil
+	return inspection, err == nil, err
 }
 
 // Absence of a declaration rules out an input wait without replaying every

@@ -2,7 +2,6 @@ package execution
 
 import (
 	"errors"
-	"time"
 
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
@@ -22,42 +21,32 @@ func (i *interactionSession) stopReconciliation() {
 	i.lifetime.reconcilers.Wait()
 }
 
+// The reconcilers read only committed tree state, the boundary and in-flight
+// cancellations; every change to those wakes them, so they never poll.
 func (i *interactionSession) reconcileUnknownEffects() {
-	ticker := time.NewTicker(i.unknownPollInterval)
-	defer ticker.Stop()
-	for {
+	for !i.reportUnknownEffects() {
 		select {
 		case <-i.lifetime.unknownWake:
-		case <-ticker.C:
 		case <-i.lifetime.reconciling.Done():
-			return
-		}
-		if i.reportUnknownEffects() {
 			return
 		}
 	}
 }
 
 func (i *interactionSession) reconcileExecutionState() {
-	ticker := time.NewTicker(i.statePollInterval)
-	defer ticker.Stop()
 	for {
-		select {
-		case <-i.lifetime.stateWake:
-		case <-ticker.C:
-		case <-i.lifetime.reconciling.Done():
-			return
-		}
 		progressed, err := i.reconcileCompletedDelegateChildren(i.lifetime.reconciling)
 		if err != nil {
 			i.reportProjectionFailure(err)
 			return
 		}
-		if progressed {
+		if progressed || i.publishWaitingBoundary() {
 			continue
 		}
-		if i.publishWaitingBoundary() {
-			continue
+		select {
+		case <-i.lifetime.stateWake:
+		case <-i.lifetime.reconciling.Done():
+			return
 		}
 	}
 }
@@ -68,7 +57,11 @@ func (i *interactionSession) reportUnknownEffects() bool {
 		return true
 	}
 	ids, err := i.unknownEffectIDs(ctx)
-	if err != nil || len(ids) == 0 {
+	if err != nil {
+		i.reportProjectionFailure(err)
+		return true
+	}
+	if len(ids) == 0 {
 		return false
 	}
 	resumeDispatch := i.state.holdReceiptInvestigation()

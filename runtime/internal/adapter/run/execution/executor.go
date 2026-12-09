@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"iter"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/executionctx"
 	"github.com/Tangerg/flame/runtime/internal/adapter/integration/mcp"
@@ -34,8 +33,6 @@ const (
 	delegatedDefinitionDescription   = "Run one isolated delegated Flame interaction."
 	interactionEventBuffer           = 64
 	interactionReleaseReason         = "runtime released execution resources"
-	defaultUnknownEffectPollInterval = time.Second
-	defaultInteractionStatePoll      = 250 * time.Millisecond
 )
 
 type InteractionChatResolver interface {
@@ -59,31 +56,29 @@ type originalToolResults interface {
 }
 
 type InteractionExecutorConfig struct {
-	Admission                 framehost.Admission
-	ValidatePluginSources     func(context.Context, []plugin.Activation, []plugin.Dependency) error
-	Lifetime                  context.Context
-	ExecutionTrees            executionJournal
-	OriginalToolResults       originalToolResults
-	BuildID                   string
-	ChatResolver              InteractionChatResolver
-	ModelEvidence             interactionModelEvidence
-	CallComposition           interactionCallComposition
-	StreamModelResponses      bool
-	DeltaBufferCapacity       *int
-	MaxConcurrentToolCalls    *int
-	ToolResolver              interactionToolResolver
-	RestoreUserTools          func(context.Context, []mcp.UserToolBinding) (map[domaintool.Ref]toolcontract.Tool, error)
-	ToolInterpreter           interactionToolInterpreter
-	ToolPresenter             interactionToolPresenter
-	ToolAuthorizer            interactionToolAuthorizer
-	ToolHooks                 interactionToolHooks
-	Maintenance               RunMaintenance
-	ModelContextCompactor     ModelContextCompactor
-	ModelContextState         interactionModelContextState
-	CompactionHook            compactionHook
-	ToolResultOffloadBytes    *int
-	UnknownEffectPollInterval *time.Duration
-	StatePollInterval         *time.Duration
+	Admission              framehost.Admission
+	ValidatePluginSources  func(context.Context, []plugin.Activation, []plugin.Dependency) error
+	Lifetime               context.Context
+	ExecutionTrees         executionJournal
+	OriginalToolResults    originalToolResults
+	BuildID                string
+	ChatResolver           InteractionChatResolver
+	ModelEvidence          interactionModelEvidence
+	CallComposition        interactionCallComposition
+	StreamModelResponses   bool
+	DeltaBufferCapacity    *int
+	MaxConcurrentToolCalls *int
+	ToolResolver           interactionToolResolver
+	RestoreUserTools       func(context.Context, []mcp.UserToolBinding) (map[domaintool.Ref]toolcontract.Tool, error)
+	ToolInterpreter        interactionToolInterpreter
+	ToolPresenter          interactionToolPresenter
+	ToolAuthorizer         interactionToolAuthorizer
+	ToolHooks              interactionToolHooks
+	Maintenance            RunMaintenance
+	ModelContextCompactor  ModelContextCompactor
+	ModelContextState      interactionModelContextState
+	CompactionHook         compactionHook
+	ToolResultOffloadBytes *int
 }
 
 type InteractionExecutor struct {

@@ -3,7 +3,6 @@ package execution
 import (
 	"errors"
 	"math"
-	"time"
 
 	"github.com/samber/lo"
 )
@@ -14,11 +13,9 @@ const (
 )
 
 type interactionExecutionPolicy struct {
-	deltaBufferCapacity       int
-	maxConcurrentToolCalls    int
-	unknownEffectPollInterval time.Duration
-	statePollInterval         time.Duration
-	toolResultOffload         toolResultOffloadPolicy
+	deltaBufferCapacity    int
+	maxConcurrentToolCalls int
+	toolResultOffload      toolResultOffloadPolicy
 }
 
 func newInteractionExecutionPolicy(config InteractionExecutorConfig) (interactionExecutionPolicy, error) {
@@ -38,23 +35,13 @@ func newInteractionExecutionPolicy(config InteractionExecutorConfig) (interactio
 			"execution: Interaction policy: maximum concurrent Tool calls exceeds the Framework tree limit range",
 		)
 	}
-	unknownPoll := lo.FromPtrOr(config.UnknownEffectPollInterval, defaultUnknownEffectPollInterval)
-	if unknownPoll <= 0 {
-		return interactionExecutionPolicy{}, errors.New("execution: interaction policy: unknown-Effect poll interval must be positive")
-	}
-	statePoll := lo.FromPtrOr(config.StatePollInterval, defaultInteractionStatePoll)
-	if statePoll <= 0 {
-		return interactionExecutionPolicy{}, errors.New("execution: interaction policy: state poll interval must be positive")
-	}
 	toolResultOffload, err := newToolResultOffloadPolicy(config.ToolResultOffloadBytes)
 	if err != nil {
 		return interactionExecutionPolicy{}, err
 	}
 	return interactionExecutionPolicy{
-		deltaBufferCapacity:       deltaBuffer,
-		maxConcurrentToolCalls:    toolConcurrency,
-		unknownEffectPollInterval: unknownPoll,
-		statePollInterval:         statePoll,
-		toolResultOffload:         toolResultOffload,
+		deltaBufferCapacity:    deltaBuffer,
+		maxConcurrentToolCalls: toolConcurrency,
+		toolResultOffload:      toolResultOffload,
 	}, nil
 }

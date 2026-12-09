@@ -40,8 +40,6 @@ type interactionSession struct {
 	steerAdmissions        *keylock.Set
 	childProjection        interactionChildProjection
 	material               requestMaterial
-	unknownPollInterval    time.Duration
-	statePollInterval      time.Duration
 	maintenance            RunMaintenance
 	compactionHook         compactionHook
 	buildID                runs.BuildID
@@ -143,15 +141,13 @@ func (i *InteractionExecutor) newSession(
 			delegateCalls:    make(map[delegateCallIdentity]*managedDelegateCall),
 			delegateChildren: make(map[scoperun.ProcessID]*managedDelegateCall),
 		},
-		modelFailures:       newInteractionModelFailures(),
-		modelEvidence:       config.ModelEvidence,
-		callComposition:     config.CallComposition,
-		material:            newRequestMaterial(),
-		unknownPollInterval: i.policy.unknownEffectPollInterval,
-		statePollInterval:   i.policy.statePollInterval,
-		maintenance:         config.Maintenance,
-		compactionHook:      config.CompactionHook,
-		buildID:             i.buildID, start: start,
+		modelFailures:   newInteractionModelFailures(),
+		modelEvidence:   config.ModelEvidence,
+		callComposition: config.CallComposition,
+		material:        newRequestMaterial(),
+		maintenance:     config.Maintenance,
+		compactionHook:  config.CompactionHook,
+		buildID:         i.buildID, start: start,
 	}
 }
 

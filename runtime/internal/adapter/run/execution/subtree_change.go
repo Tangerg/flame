@@ -285,6 +285,7 @@ func (i *interactionSession) acceptSubtreeContinuation(change *interactionWaitin
 	}
 	i.state.subtreeChange = nil
 	i.state.continueExecution()
+	i.lifetime.wakeState()
 	return nil
 }
 

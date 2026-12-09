@@ -121,6 +121,7 @@ func (i *interactionSession) releaseContinuation(input *runs.ResumeInput) {
 	}
 	i.state.continueExecution()
 	i.state.mu.Unlock()
+	i.lifetime.wakeState()
 }
 
 func (i *interactionState) holdBoundary(boundary interactionBoundary) {
