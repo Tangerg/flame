@@ -120,28 +120,14 @@ test("desktop staging retains the embedded Web distribution when preparation fai
   }
 });
 
-test("module artifacts use pinned dependency graphs and frozen tool source", async () => {
-  const repository = await mkdtemp(join(tmpdir(), "flame-candidate-closure-"));
+test("module artifacts publish the Go SDK from the exported revision", async () => {
+  const repository = await mkdtemp(join(tmpdir(), "flame-sdk-artifact-"));
   const git = (...args) =>
     execFileSync("git", args, { cwd: repository, encoding: "utf8" }).trim();
   const write = async (path, source) => {
     const target = join(repository, path);
     await mkdir(join(target, ".."), { recursive: true });
     await writeFile(target, source);
-  };
-  const commit = (message) => {
-    git("add", "--all");
-    git(
-      "-c",
-      "user.name=Candidate Test",
-      "-c",
-      "user.email=candidate@example.invalid",
-      "commit",
-      "-q",
-      "-m",
-      message,
-    );
-    return git("rev-parse", "HEAD");
   };
   try {
     git("init", "-q");
@@ -150,21 +136,16 @@ test("module artifacts use pinned dependency graphs and frozen tool source", asy
         cwd: join(root, "tooling"),
       }),
     );
-    await write(
-      "go.work",
-      `go ${tooling.Go}\nuse (\n ./a\n ./b\n ./tooling\n)\n`,
-    );
-    await write(
-      "a/go.mod",
-      `module example.com/a\ngo ${tooling.Go}\nrequire example.com/b v1.0.0\n`,
-    );
-    await write("a/a.go", "package a\n");
-    await write("b/go.mod", `module example.com/b\ngo ${tooling.Go}\n`);
-    await write("b/b.go", 'package b\nconst Value = "first"\n');
+    const selected = tooling.Require.filter(({ Path }) =>
+      ["golang.org/x/mod", "golang.org/x/sys"].includes(Path),
+    ).map(({ Path, Version }) => `require ${Path} ${Version}\n`);
+    await write("go.work", `go ${tooling.Go}\nuse (\n ./sdk/go\n ./tooling\n)\n`);
+    const sdkManifest = `module github.com/Tangerg/flame/sdk/go\ngo ${tooling.Go}\n`;
+    await write("sdk/go/go.mod", sdkManifest);
+    await write("sdk/go/sdk.go", "package sdk\nconst Value = \"exported\"\n");
     await write(
       "tooling/go.mod",
-      (await readFile(join(root, "tooling/go.mod"), "utf8")) +
-        "\nrequire example.com/a v1.0.0\n",
+      `module github.com/Tangerg/flame/tooling\ngo ${tooling.Go}\n${selected.join("")}`,
     );
     await cp(join(root, "tooling/go.sum"), join(repository, "tooling/go.sum"));
     await cp(
@@ -172,68 +153,42 @@ test("module artifacts use pinned dependency graphs and frozen tool source", asy
       join(repository, "tooling/moduleproxy"),
       { recursive: true },
     );
-    const first = commit("first immutable module sources");
-    await write(
-      "a/go.mod",
-      `module example.com/a\ngo ${tooling.Go}\nrequire example.com/b v1.1.0\n`,
+    git("add", "--all");
+    git(
+      "-c",
+      "user.name=Export Test",
+      "-c",
+      "user.email=export@example.invalid",
+      "commit",
+      "-q",
+      "-m",
+      "exported source",
     );
-    await write("b/b.go", 'package b\nconst Value = "second"\n');
-    const second = commit("later working graph");
-    const pin = (revision, directory) => ({
-      tree: git("rev-parse", revision + ":" + directory),
-      time: "2026-11-01T00:00:00Z",
-    });
-    const firstB = pin(first, "b");
-    const secondB = pin(second, "b");
-    await write(
-      "module-candidates.json",
-      JSON.stringify({
-        "example.com/a": { "v1.0.0": pin(first, "a") },
-        "example.com/b": { "v1.0.0": firstB, "v1.1.0": secondB },
-      }),
-    );
-    const coordination = commit("freeze candidate coordination");
+    const revision = git("rev-parse", "HEAD");
+    await write("sdk/go/sdk.go", "package sdk\nconst Value = \"mutable\"\n");
     await write(
       "tooling/moduleproxy/main.go",
       "this mutable checkout must never be compiled\n",
     );
-    await write("b/go.mod", "this mutable manifest must never be read\n");
-    const artifacts = await moduleArtifacts({
+    const { sdk } = await moduleArtifacts({
       repository,
-      revision: coordination,
+      revision,
       output: join(repository, "proxy"),
       offline: true,
     });
-    assert.deepEqual(Object.keys(artifacts.modules).sort(), [
-      "example.com/a@v1.0.0",
-      "example.com/b@v1.0.0",
-      "example.com/b@v1.1.0",
-    ]);
-    assert.equal(artifacts.modules["example.com/b@v1.0.0"].tree, firstB.tree);
-    assert.equal(artifacts.modules["example.com/b@v1.1.0"].tree, secondB.tree);
-    for (const version of ["v1.0.0", "v1.1.0"]) {
-      const artifact = artifacts.modules[`example.com/b@${version}`];
-      assert.match(
-        git("show", `${artifact.tree}:go.mod`),
-        /module example.com\/b/,
-      );
-      const info = JSON.parse(
-        await readFile(
-          join(repository, `proxy/example.com/b/@v/${version}.info`),
-          "utf8",
-        ),
-      );
-      assert.deepEqual(info, {
-        Version: version,
-        Time: firstB.time,
-      });
-    }
+    assert.equal(sdk.revision, revision);
+    assert.match(sdk.version, new RegExp(`^v0\\.0\\.0-\\d{14}-${revision.slice(0, 12)}$`));
+    const published = join(
+      repository,
+      "proxy/github.com/!tangerg/flame/sdk/go/@v",
+      sdk.version,
+    );
+    assert.equal(await readFile(published + ".mod", "utf8"), sdkManifest);
     assert.match(
-      await readFile(
-        join(repository, "proxy/example.com/a/@v/v1.0.0.mod"),
-        "utf8",
-      ),
-      /example.com\/b v1\.0\.0/,
+      execFileSync("unzip", ["-p", published + ".zip", `github.com/Tangerg/flame/sdk/go@${sdk.version}/sdk.go`], {
+        encoding: "utf8",
+      }),
+      /"exported"/,
     );
   } finally {
     await rm(repository, { recursive: true, force: true });

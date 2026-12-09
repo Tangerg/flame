@@ -4,24 +4,18 @@ import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { localGoEnvironment, proxyEnvironment } from "../go-modules.mjs";
 
-const sdkPath = "github.com/Tangerg/flame/sdk/go";
-const runtimePath = "github.com/Tangerg/flame/runtime";
-const pluginsPath = "github.com/Tangerg/flame/plugins";
-const toolingPath = "github.com/Tangerg/flame/tooling";
-const contractGenerator = `${sdkPath}/cmd/flame-sdk`;
+const pluginsDirectory = "plugins";
+const contractGenerator = "github.com/Tangerg/flame/sdk/go/cmd/flame-sdk";
+// Each tool builds from its module directory at the exported revision, where
+// checkout replacements resolve to the same source.
+const developmentTools = [
+  { module: "sdk/go", command: "./cmd/flame-sdk" },
+  { module: "runtime", command: "./cmd/pluginpack" },
+];
 function readModuleFile(repository, revision, path) {
   return execFileSync("git", ["show", `${revision}:${path}`], {
     cwd: repository,
   });
-}
-export function authorSDK(artifacts) {
-  const version = artifacts.members[pluginsPath]?.requires[sdkPath];
-  const artifact = artifacts.modules[`${sdkPath}@${version}`];
-  if (!artifact)
-    throw new Error(
-      "the frozen plugins module must select a prepared Go SDK artifact",
-    );
-  return artifact;
 }
 function environment(artifacts, offline) {
   return proxyEnvironment(artifacts.proxy, {
@@ -39,13 +33,6 @@ export async function prepareDevelopmentTools({
   artifacts,
   offline,
 }) {
-  const sdk = authorSDK(artifacts);
-  const runtimeVersion = artifacts.members[toolingPath]?.requires[runtimePath];
-  const runtime = artifacts.modules[`${runtimePath}@${runtimeVersion}`];
-  if (!runtime)
-    throw new Error(
-      "the frozen tooling module must select a prepared Runtime author tool artifact",
-    );
   const destination = join(output, "tools");
   await mkdir(destination);
   const env = {
@@ -54,28 +41,23 @@ export async function prepareDevelopmentTools({
     GOOS: "",
     GOARCH: "",
   };
-  const build = await mkdtemp(join(tmpdir(), "flame-author-tools-"));
+  const source = await mkdtemp(join(tmpdir(), "flame-author-tools-"));
   try {
-    const run = (args) =>
-      execFileSync("go", args, { cwd: build, env, stdio: "inherit" });
-    for (const [module, command] of [
-      [sdk, contractGenerator],
-      [runtime, `${runtime.path}/cmd/pluginpack`],
-    ]) {
-      // A versioned go install ignores the selected module's go.sum.
-      await writeFile(
-        join(build, "go.mod"),
-        `module flame.invalid/author-tools\n\ngo ${module.go}\n\nrequire ${module.path} ${module.version}\n`,
-      );
-      await writeFile(
-        join(build, "go.sum"),
-        readModuleFile(repository, module.tree, "go.sum"),
-      );
-      run(["mod", "download", module.path]);
-      run(["install", "-mod=readonly", "-trimpath", command]);
-    }
+    const archive = join(source, "source.tar");
+    execFileSync(
+      "git",
+      ["archive", "--format=tar", "-o", archive, artifacts.revision, "runtime", "sdk/go", "packages/local-runtime"],
+      { cwd: repository },
+    );
+    execFileSync("tar", ["-xf", archive, "-C", source]);
+    for (const { module, command } of developmentTools)
+      execFileSync("go", ["install", "-mod=readonly", "-trimpath", command], {
+        cwd: join(source, module),
+        env,
+        stdio: "inherit",
+      });
   } finally {
-    await rm(build, { recursive: true, force: true });
+    await rm(source, { recursive: true, force: true });
   }
 }
 export async function prepareGoKit({
@@ -90,24 +72,30 @@ export async function prepareGoKit({
   for (const tool of tools)
     if (!allowed.has(tool))
       throw new Error(`author tool is not public: ${tool}`);
-  const member = artifacts.members[pluginsPath];
-  if (!member) throw new Error("the frozen plugins module is required");
   for (const filename of ["go.mod", "go.sum"])
     await writeFile(
       join(output, filename),
       readModuleFile(
         repository,
         artifacts.revision,
-        posix.join(member.directory, filename),
+        posix.join(pluginsDirectory, filename),
       ),
     );
   const env = environment(artifacts, offline);
   const run = (args, selected = env) =>
     execFileSync("go", args, { cwd: output, env: selected, stdio: "inherit" });
+  const { sdk } = artifacts;
+  const replaced = JSON.parse(
+    execFileSync("go", ["mod", "edit", "-json"], { cwd: output, env }),
+  ).Replace ?? [];
+  if (replaced.some(({ Old }) => Old.Path !== sdk.path))
+    throw new Error("Go author exports consume only the Go SDK from this checkout");
   run([
     "mod",
     "edit",
     `-module=${modulePath}`,
+    `-dropreplace=${sdk.path}`,
+    `-require=${sdk.path}@${sdk.version}`,
     ...tools.map((tool) => `-tool=${tool}`),
   ]);
   run(["mod", "tidy"]);

@@ -4,8 +4,8 @@ go 1.27.4
 
 require (
 	github.com/Tangerg/acp v0.5.0
-	github.com/Tangerg/flame/packages/local-runtime v0.1.23-dev.20261207.t7a274f278a25
-	github.com/Tangerg/flame/sdk/go v0.1.180-dev.20261208.t2a609c6f2ace
+	github.com/Tangerg/flame/packages/local-runtime v0.0.0
+	github.com/Tangerg/flame/sdk/go v0.0.0
 	github.com/Tangerg/frame v0.11.0
 	github.com/Tangerg/oolong/extensions/highlight v0.28.0
 	github.com/Tangerg/oolong/extensions/latex v0.31.0
@@ -83,3 +83,7 @@ require (
 	tuios.dev/plot v0.2.3-0.20261130094042-3c9169ea5843 // indirect
 	tuios.dev/sketch v0.4.1-0.20261130094054-daf6adf5b5fe // indirect
 )
+
+replace github.com/Tangerg/flame/packages/local-runtime => ../../packages/local-runtime
+
+replace github.com/Tangerg/flame/sdk/go => ../../sdk/go

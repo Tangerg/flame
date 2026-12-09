@@ -15,11 +15,8 @@ import { stageDevelopmentNode } from "./node-companion.mjs";
 import { root, run } from "./repository.mjs";
 import {
   goWorkspaceMembers,
-  localGoEnvironment,
-  moduleArtifacts,
   prepareGoDependencies,
   productBuildEnvironment,
-  proxyEnvironment,
   workspaceGoEnvironment,
 } from "./go-modules.mjs";
 import {
@@ -194,12 +191,7 @@ export async function generate(repository = root) {
   const { generatePresentation } = await import("./presentation.mjs");
   await generatePresentation(repository);
   const workspace = join(repository, "go.work");
-  const env = {
-    ...proxyEnvironment(undefined, {
-      goEnvironment: workspaceGoEnvironment(workspace),
-    }),
-    GOWORK: workspace,
-  };
+  const env = { ...workspaceGoEnvironment(workspace), GOWORK: workspace };
   await generateRuntimeContract(repository, env);
   const { projectDeclarationProtocols } =
     await import("./plugin-declarations.mjs");
@@ -405,10 +397,7 @@ async function goMembers(native) {
   const macOS = native
     ? (await import("../apps/desktop/build/product.mjs")).desktopProduct.macOS
     : undefined;
-  const env = {
-    ...proxyEnvironment(),
-    GOWORK: "off",
-  };
+  const env = { ...workspaceGoEnvironment(), GOWORK: "off" };
   for (const { directory, manifest } of goWorkspaceMembers()) {
     const requiresNative =
       manifest.Require?.some(
@@ -481,12 +470,8 @@ async function setup() {
     .trim();
   if (actual !== `go${expected}`)
     throw new Error(`Go ${expected} is required; found ${actual}`);
-  const artifacts = await moduleArtifacts();
-  const env = proxyEnvironment(artifacts.proxy, {
-    goEnvironment: localGoEnvironment(artifacts.toolchainRoot),
-  });
   run("npm", ["ci"], root);
-  await prepareGoDependencies(root, env);
+  await prepareGoDependencies(root, workspaceGoEnvironment());
   await buildShared();
   const target = hostTarget();
   await stageDevelopmentNode({

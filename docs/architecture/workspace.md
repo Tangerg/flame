@@ -24,16 +24,16 @@ dependency rules using the packages selected by the Go toolchain.
 Root npm workspaces own one lock. Exported author projects select their own
 dependencies and locks. `sdk/typescript` keeps the Runtime client and the
 component and backend authoring packages together. Each package has independent
-exports and installs by its npm name. `module-candidates.json` maps an already
-selected module version to immutable source; each dependent `go.mod` alone
-selects its version.
-The coordinator freezes its own source and recursively reads dependencies from
-those pinned module commits, then writes standard Go module artifacts. It never
-uses a mutable checkout to replace a published candidate.
+exports and installs by its npm name.
+
+Each in-repo Go dependency is required at `v0.0.0` and replaced with its
+checkout directory, so a module built on its own (`GOWORK=off`) and the
+workspace use the same source. `tooling/check-boundaries.mjs` rejects any other
+replacement. Only an author export assigns the SDK a version, derived from the
+exported commit.
 
 A Flame distribution builds its CLI, standalone Runtime, Desktop companions and
-first-party plugins against the same go.work graph. Independent consumers and
-the independent-module checks use the immutable versions in their go.mod files.
+first-party plugins against the same go.work graph.
 
 Runtime owns durable product behavior. `runtime/internal/delivery` registers each
 operation's name, Go name, shape, kind, capability and failure policy once.

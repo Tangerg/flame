@@ -49,22 +49,19 @@ directly. Raw JSON sample copies are generated from Runtime-owned bytes.
 
 ## Current-source author export
 
-Freeze a reviewed commit after selecting a fresh candidate version in dependent
-manifests. `tooling/moduleproxy` uses official `x/mod/zip` rules to publish immutable
-`.mod`, `.info` and `.zip` artifacts. Every module is archived from its own immutable source directory; root coordination
-files are not shipped inside the public SDK. Candidate versions cannot
-be reused for changed source, and any release tag must identify that frozen source.
-`make setup` populates the task-local file proxy from the checked-out commit.
-For each first-party version required by a workspace or frozen dependency, record
-its module directory tree ID and UTC publication time in `module-candidates.json`.
-Obtain the ID with `git rev-parse <commit>:<module-directory>`. The file proxy
-builds from that exact tree and checks existing bytes and metadata on republication.
-Keep the pins reachable from this revision's manifests. To reproduce an earlier
-export, check out its coordination commit and use the tooling and pins from it.
-The discovery list exposes tagged versions in their original spelling. A pinned
-pseudo-version resolves through its exact artifact path.
-Each open discovery file retains the complete list published when it was opened.
-Publishers serialize each module's discovery scan and list replacement.
+In-repo Go modules replace each other with their checkout directories, so every
+build uses the current source and no version is selected ahead of an export.
+An export reads one commit. `tooling/moduleproxy` publishes that commit's
+`sdk/go` directory as the pseudo-version `v0.0.0-<commit time>-<commit>` with
+official `x/mod/zip` rules, writing immutable `.mod`, `.info` and `.zip`
+artifacts to the task-local file proxy. The same commit always yields the same
+version and bytes, and republication checks the existing artifacts. Root
+coordination files are not shipped inside the public SDK. Any release tag must
+identify the exported commit. The discovery list exposes tagged versions in
+their original spelling; a pseudo-version resolves through its exact artifact
+path. Each open discovery file retains the complete list published when it was
+opened, and publishers serialize each module's discovery scan and list
+replacement.
 
 ```sh
 node tooling/plugins/build-author-kit.mjs \
@@ -84,7 +81,8 @@ are rewritten. Public consumer contracts retain their publisher's namespace and
 exact schemas. Its Go manifest declares actual generator tools and includes their
 vendor dependencies. The standard SDK module retains its identity and manifest.
 Go author exports start from `plugins/go.mod` and `plugins/go.sum` in the same
-frozen commit as their source. `go mod tidy` keeps the dependencies used by the
+commit as their source and require the SDK at the exported pseudo-version
+instead of the checkout. `go mod tidy` keeps the dependencies used by the
 exported plugin and its declared tools. The author uses the same
 `backend/component/package` layout and explicit builder.
 Contract-definition tools stay with the publisher. Memory author exports bind the
@@ -94,11 +92,11 @@ capability identity. Build scripts convert file URLs with Node's `fileURLToPath`
 author directories may contain spaces, Unicode and URL-reserved characters.
 
 `--offline` resolves Go artifacts from the prepared file proxy and verified Go
-cache with `GONOPROXY=none`, local toolchain and candidate-only `GONOSUMDB`. Missing
+cache with `GONOPROXY=none`, local toolchain and Flame-only `GONOSUMDB`. Missing
 materials fail. `make check-author` additionally denies external network and checkout
 reads, empties build/module caches and runs test/generate/build using vendor.
-The Providers author check compares exported Go dependency versions with the
-frozen plugins module and exercises the backend over loopback.
+The Providers author check compares exported third-party Go dependency versions
+with the plugins module and exercises the backend over loopback.
 Go tests may use loopback HTTP for SDK callback fixtures. A sandbox probe verifies
 that local callbacks work while external connections and checkout reads stay denied;
 generation, builds and managed JavaScript checks retain the complete network denial.
@@ -111,10 +109,8 @@ includes a test script and its Node companion. The generated JavaScript ZIP
 remains portable. The independent check denies Go execution through the author
 PATH as well as network and checkout reads while regenerating, checking, testing
 and packaging that project.
-The generator uses the Go SDK selected by the frozen plugins manifest. The
-release builder uses the Runtime selected by the frozen tooling manifest. Each
-executable builds against its selected module's dependency graph and committed
-checksums. The binary records the selected module version.
+Both tools build from the exported commit's `sdk/go` and `runtime` module
+directories with their committed checksums, never from the mutable checkout.
 The release builder publishes the final ZIP name once all bytes have been
 written. Use a new archive path on a volume that supports hard links.
 The check includes a Memory author directory with spaces and Unicode, then installs

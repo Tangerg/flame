@@ -16,11 +16,7 @@ import {
 import { moduleArtifacts } from "../go-modules.mjs";
 import { root, run } from "../repository.mjs";
 import { linkDependencies } from "../npm-workspaces.mjs";
-import {
-  prepareGoKit,
-  prepareDevelopmentTools,
-  authorSDK,
-} from "./build-go-kit.mjs";
+import { prepareGoKit, prepareDevelopmentTools } from "./build-go-kit.mjs";
 import { validateDestination, readBuildPlan } from "./build.mjs";
 import { authorDependencies } from "./author-dependencies.mjs";
 import { authorReadme } from "./author-readme.mjs";
@@ -318,7 +314,7 @@ try {
       revision,
       scripts,
       native: plan.native
-        ? { modulePath, sdk: authorSDK(artifacts) }
+        ? { modulePath, sdk: artifacts.sdk }
         : undefined,
     }),
   );

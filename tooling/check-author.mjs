@@ -12,10 +12,10 @@ import { delimiter, join } from "node:path";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { root, run } from "./repository.mjs";
-import { proxyEnvironment } from "./go-modules.mjs";
+import { workspaceGoEnvironment } from "./go-modules.mjs";
 import { stageNode } from "./node-companion.mjs";
 import { buildShared } from "./npm-workspaces.mjs";
-const goEnv = { ...proxyEnvironment(), GOWORK: "off" };
+const goEnv = { ...workspaceGoEnvironment(), GOWORK: "off" };
 const scratch = await mkdtemp(join(tmpdir(), "flame-author-check-"));
 const sandbox = "/usr/bin/sandbox-exec";
 const loopbackProbe = `
@@ -122,14 +122,15 @@ try {
   // Expose the permitted Node executable without shadowing the selected npm.
   await symlink(node, join(authorBin, "node"));
   await buildShared();
-  const requirements = (directory) =>
-    JSON.parse(run("go", ["mod", "edit", "-json"], directory, goEnv, true))
-      .Require ?? [];
+  const manifest = (directory) =>
+    JSON.parse(run("go", ["mod", "edit", "-json"], directory, goEnv, true));
+  const plugins = manifest(join(root, "plugins"));
+  // Checkout modules resolve to the version the export minted for them.
+  const checkout = new Set((plugins.Replace ?? []).map(({ Old }) => Old.Path));
   const pluginVersions = new Map(
-    requirements(join(root, "plugins")).map(({ Path, Version }) => [
-      Path,
-      Version,
-    ]),
+    (plugins.Require ?? [])
+      .filter(({ Path }) => !checkout.has(Path))
+      .map(({ Path, Version }) => [Path, Version]),
   );
   for (const name of [
     "memory",
@@ -176,7 +177,7 @@ try {
       (allow network-inbound (local ip "localhost:*"))
       (allow network-outbound (remote ip "localhost:*"))`;
     if (!managed) {
-      for (const { Path, Version } of requirements(project)) {
+      for (const { Path, Version } of manifest(project).Require ?? []) {
         const pinned = pluginVersions.get(Path);
         if (pinned && Version !== pinned)
           throw new Error(

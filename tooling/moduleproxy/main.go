@@ -24,7 +24,7 @@ const (
 	versionInfoSuffix = ".info"
 )
 
-// The proxy builds before any candidate module exists, so it owns its published modes instead of importing them.
+// The proxy builds from tooling alone, so it owns its published modes instead of importing them.
 const (
 	publishedDirectoryMode = 0o755
 	publishedFileMode      = 0o644
@@ -48,7 +48,7 @@ func run() error {
 	flag.StringVar(&p.timestamp, "time", "", "RFC3339 publication time of the module version")
 	flag.StringVar(&p.output, "output", "", "file proxy directory")
 	flag.StringVar(&p.modulePath, "module", "", "module path")
-	flag.StringVar(&p.version, "version", "", "immutable candidate version")
+	flag.StringVar(&p.version, "version", "", "immutable module version")
 	flag.Parse()
 	if p.repository == "" || p.tree == "" || p.timestamp == "" || p.output == "" || p.modulePath == "" || p.version == "" {
 		return errors.New("module proxy: repository, tree, time, output, module and version are required")

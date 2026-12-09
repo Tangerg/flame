@@ -65,5 +65,4 @@ executable carries its companion plugins directory as required by this module's
 lookup contract.
 
 Develop through root `go.work`; root setup/check discovers this member.
-Independent source distribution selects its immutable candidate module version
-before freezing source; product modules consume it through that pinned version.
+Product modules replace it with this checkout directory.

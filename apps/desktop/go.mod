@@ -3,8 +3,8 @@ module github.com/Tangerg/flame/apps/desktop
 go 1.27.4
 
 require (
-	github.com/Tangerg/flame/packages/local-runtime v0.1.23-dev.20261207.t7a274f278a25
-	github.com/Tangerg/flame/sdk/go v0.1.180-dev.20261208.t2a609c6f2ace
+	github.com/Tangerg/flame/packages/local-runtime v0.0.0
+	github.com/Tangerg/flame/sdk/go v0.0.0
 	github.com/Tangerg/scope/httpguard v0.68.0
 	github.com/wailsapp/wails/v3 v3.1.0
 	golang.org/x/sys v0.50.0
@@ -33,3 +33,7 @@ require (
 	golang.org/x/term v0.48.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 )
+
+replace github.com/Tangerg/flame/packages/local-runtime => ../../packages/local-runtime
+
+replace github.com/Tangerg/flame/sdk/go => ../../sdk/go

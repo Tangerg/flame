@@ -48,9 +48,28 @@ const directories = new Map(
   ]),
 );
 for (const { directory, manifest } of members) {
-  if (manifest.Replace?.length)
-    throw new Error(`${directory} uses a local dependency replacement`);
   const owner = relative(root, directory);
+  // In-repo modules build from this checkout; nothing else is replaced.
+  const required = new Set(
+    (manifest.Require ?? [])
+      .map(({ Path }) => Path)
+      .filter((path) => directories.has(path)),
+  );
+  const replaced = new Set();
+  for (const { Old, New } of manifest.Replace ?? []) {
+    const target = directories.get(Old.Path);
+    if (
+      !target ||
+      Old.Version ||
+      New.Version ||
+      join(root, owner, New.Path) !== join(root, target)
+    )
+      throw new Error(`${owner} replaces ${Old.Path} with something other than its checkout directory`);
+    replaced.add(Old.Path);
+  }
+  for (const path of required)
+    if (!replaced.has(path))
+      throw new Error(`${owner} must replace ${path} with its checkout directory`);
   const allowed = allowedModules.get(owner);
   if (!allowed)
     throw new Error(`declare the workspace dependency boundary for ${owner}`);

@@ -63,37 +63,40 @@ export async function prepareGoDependencies(repository, env) {
       await cp(join(directory, "go.mod"), join(prepared, "go.mod"));
       if (existsSync(join(directory, "go.sum")))
         await cp(join(directory, "go.sum"), join(prepared, "go.sum"));
-      // Downloads may add checksums; the frozen module source must not change.
-      run("go", ["mod", "download", "all"], prepared, {
-        ...env,
-        GOWORK: "off",
-      });
+      // Downloads may add checksums; the checked-out manifests must not change.
+      // The member stays the module root so its checkout replacements resolve.
+      run(
+        "go",
+        ["mod", "download", `-modfile=${join(prepared, "go.mod")}`, "all"],
+        directory,
+        { ...env, GOWORK: "off" },
+      );
     }
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }
 }
+
+const sdkModule = "github.com/Tangerg/flame/sdk/go";
+const sdkDirectory = "sdk/go";
+
+// Author exports consume the Go SDK as a standard module. Its pseudo-version
+// names the exported commit, so one version always carries the same bytes.
 export async function moduleArtifacts({
   repository = root,
   revision = "HEAD",
   output = moduleProxyDirectory(repository),
   offline = false,
 } = {}) {
-  const frozen = run(
-    "git",
-    ["rev-parse", `${revision}^{commit}`],
-    repository,
-    process.env,
-    true,
-  )
-    .toString()
-    .trim();
-  const readFrozen = (commit, path) =>
-    run("git", ["show", `${commit}:${path}`], repository, process.env, true);
+  const git = (...args) =>
+    run("git", args, repository, process.env, true).toString().trim();
+  const frozen = git("rev-parse", `${revision}^{commit}`);
+  const readFrozen = (path) =>
+    run("git", ["show", `${frozen}:${path}`], repository, process.env, true);
   const bootstrap = await mkdtemp(join(tmpdir(), "flame-proxy-tool-"));
   try {
     const frozenWork = join(bootstrap, "source.work");
-    await writeFile(frozenWork, readFrozen(frozen, "go.work"));
+    await writeFile(frozenWork, readFrozen("go.work"));
     const toolEnv = {
       ...workspaceGoEnvironment(frozenWork, {
         ...process.env,
@@ -103,36 +106,14 @@ export async function moduleArtifacts({
       GOWORK: "off",
     };
     let manifestSequence = 0;
-    const manifestAt = async (commit, path) => {
+    const manifestAt = async (path) => {
       const file = join(bootstrap, `manifest-${manifestSequence++}.mod`);
-      await writeFile(file, readFrozen(commit, path));
+      await writeFile(file, readFrozen(path));
       return JSON.parse(
         run("go", ["mod", "edit", "-json", file], bootstrap, toolEnv, true),
       );
     };
-    const workspace = JSON.parse(
-      run(
-        "go",
-        ["work", "edit", "-json", frozenWork],
-        bootstrap,
-        toolEnv,
-        true,
-      ),
-    );
-    const members = new Map();
-    for (const entry of workspace.Use) {
-      const directory = relative(
-        repository,
-        resolve(repository, entry.DiskPath),
-      ).replaceAll("\\", "/");
-      if (!directory || directory.startsWith("../"))
-        throw new Error(
-          "module proxy: members must be repository subdirectories",
-        );
-      const manifest = await manifestAt(frozen, `${directory}/go.mod`);
-      members.set(manifest.Module.Path, { directory, manifest });
-    }
-    const tooling = await manifestAt(frozen, "tooling/go.mod");
+    const tooling = await manifestAt("tooling/go.mod");
     const bootstrapRequires = ["golang.org/x/mod", "golang.org/x/sys"].map(
       (path) => {
         const version = tooling.Require?.find(
@@ -149,25 +130,19 @@ export async function moduleArtifacts({
       join(bootstrap, "go.mod"),
       `module flame.invalid/module-proxy\n\ngo ${tooling.Go}\n\nrequire (\n${bootstrapRequires.join("\n")}\n)\n`,
     );
-    await writeFile(
-      join(bootstrap, "go.sum"),
-      readFrozen(frozen, "tooling/go.sum"),
-    );
-    const files = run(
-      "git",
-      ["ls-tree", "-r", "--name-only", frozen, "--", "tooling/moduleproxy"],
-      repository,
-      process.env,
-      true,
-    )
-      .toString()
-      .trim()
-      .split("\n");
-    for (const file of files) {
+    await writeFile(join(bootstrap, "go.sum"), readFrozen("tooling/go.sum"));
+    for (const file of git(
+      "ls-tree",
+      "-r",
+      "--name-only",
+      frozen,
+      "--",
+      "tooling/moduleproxy",
+    ).split("\n")) {
       if (!file) continue;
       const target = join(bootstrap, relative("tooling/moduleproxy", file));
       await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, readFrozen(frozen, file));
+      await writeFile(target, readFrozen(file));
     }
     const tool = join(bootstrap, "module-proxy");
     run(
@@ -176,90 +151,39 @@ export async function moduleArtifacts({
       bootstrap,
       toolEnv,
     );
-    const candidates = JSON.parse(readFrozen(frozen, "module-candidates.json"));
-    const own = (path) => members.has(path);
-    const requested = [...members.values()].flatMap(({ manifest }) =>
-      (manifest.Require ?? [])
-        .filter((dependency) => own(dependency.Path))
-        .map((dependency) => ({
-          path: dependency.Path,
-          version: dependency.Version,
-        })),
-    );
-    const artifacts = {};
-    const visiting = new Set();
-    const prepare = async ({ path, version }) => {
-      const key = `${path}@${version}`;
-      if (artifacts[key]) return;
-      if (visiting.has(key))
-        throw new Error(`module proxy: candidate dependency cycle at ${key}`);
-      const pin = candidates[path]?.[version];
-      if (!pin)
-        throw new Error(
-          `module proxy: ${key} has no pinned source in module-candidates.json`,
-        );
-      if (
-        typeof pin.tree !== "string" ||
-        !/^[0-9a-f]{40}$/.test(pin.tree) ||
-        typeof pin.time !== "string"
-      )
-        throw new Error(`module proxy: invalid tree pin for ${key}`);
-      visiting.add(key);
-      const manifest = await manifestAt(pin.tree, "go.mod");
-      if (manifest.Module.Path !== path)
-        throw new Error(`module proxy: source module does not match ${key}`);
-      for (const dependency of manifest.Require ?? []) {
-        if (own(dependency.Path))
-          await prepare({ path: dependency.Path, version: dependency.Version });
-        else if (dependency.Path === "github.com/Tangerg/flame")
-          throw new Error(
-            `module proxy: ${key} still requires the retired root module`,
-          );
-      }
-      run(
-        tool,
-        [
-          "--repository",
-          repository,
-          "--tree",
-          pin.tree,
-          "--time",
-          pin.time,
-          "--output",
-          output,
-          "--module",
-          path,
-          "--version",
-          version,
-        ],
+    const manifest = await manifestAt(`${sdkDirectory}/go.mod`);
+    if (manifest.Module.Path !== sdkModule)
+      throw new Error(`module proxy: ${sdkDirectory} must declare ${sdkModule}`);
+    if (manifest.Replace?.length)
+      throw new Error("module proxy: the Go SDK must not replace dependencies");
+    const committed = new Date(Number(git("show", "-s", "--format=%ct", frozen)) * 1000);
+    const time = committed.toISOString().replace(/\.\d{3}Z$/, "Z");
+    const version = `v0.0.0-${time.replaceAll(/\D/g, "")}-${frozen.slice(0, 12)}`;
+    const tree = git("rev-parse", `${frozen}:${sdkDirectory}`);
+    run(
+      tool,
+      [
+        "--repository",
         repository,
-        toolEnv,
-      );
-      artifacts[key] = {
-        path,
+        "--tree",
+        tree,
+        "--time",
+        time,
+        "--output",
+        output,
+        "--module",
+        sdkModule,
+        "--version",
         version,
-        tree: pin.tree,
-        go: manifest.Go,
-      };
-      visiting.delete(key);
-    };
-    for (const target of requested) await prepare(target);
+      ],
+      repository,
+      toolEnv,
+    );
     return {
       proxy: output,
       revision: frozen,
       toolchainRoot: toolEnv.GOROOT,
-      modules: artifacts,
-      members: Object.fromEntries(
-        [...members].map(([path, { directory, manifest }]) => [
-          path,
-          {
-            directory,
-            requires: Object.fromEntries(
-              (manifest.Require ?? []).map((item) => [item.Path, item.Version]),
-            ),
-          },
-        ]),
-      ),
+      sdk: { path: sdkModule, version, tree, go: manifest.Go, revision: frozen },
     };
   } finally {
     await rm(bootstrap, { recursive: true, force: true });
@@ -267,7 +191,7 @@ export async function moduleArtifacts({
 }
 
 export function proxyEnvironment(
-  proxy = moduleProxyDirectory(root),
+  proxy,
   {
     goEnvironment = workspaceGoEnvironment(),
     offline = false,
@@ -290,10 +214,8 @@ export function proxyEnvironment(
   };
 }
 
-// All binaries in one product distribution resolve the same Runtime and plugin contracts.
+// All binaries in one product distribution share the workspace build list.
 export function productBuildEnvironment() {
-  return {
-    ...proxyEnvironment(),
-    GOWORK: join(root, "go.work"),
-  };
+  const workspace = join(root, "go.work");
+  return { ...workspaceGoEnvironment(workspace), GOWORK: workspace };
 }

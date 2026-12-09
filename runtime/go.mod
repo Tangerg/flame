@@ -43,8 +43,8 @@ require (
 )
 
 require (
-	github.com/Tangerg/flame/packages/local-runtime v0.1.23-dev.20261207.t7a274f278a25
-	github.com/Tangerg/flame/sdk/go v0.1.180-dev.20261208.t2a609c6f2ace
+	github.com/Tangerg/flame/packages/local-runtime v0.0.0
+	github.com/Tangerg/flame/sdk/go v0.0.0
 	github.com/Tangerg/frame v0.11.0
 	github.com/Tangerg/go-sdk v1.9.1-scope.1.0.20261207193639-e15fd6d43cb1
 	github.com/Tangerg/scope/agent v0.68.0
@@ -79,3 +79,7 @@ require (
 	golang.org/x/text v0.44.0
 	modernc.org/sqlite v1.64.0
 )
+
+replace github.com/Tangerg/flame/packages/local-runtime => ../packages/local-runtime
+
+replace github.com/Tangerg/flame/sdk/go => ../sdk/go

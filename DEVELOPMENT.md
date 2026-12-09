@@ -50,7 +50,7 @@ Run from the repository root:
 
 | Command                                 | Responsibility                                                                                                                        |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `make setup`                            | Check the toolchain, prepare immutable candidate modules, install root npm dependencies and shared assets                             |
+| `make setup`                            | Check the toolchain, download Go module dependencies, install root npm dependencies and shared assets                                 |
 | `make generate`                         | Invoke SDK, publisher, Host, consumer and Native generators in dependency order                                                       |
 | `make check`                            | Generated artifact consistency, independent Go member builds and product/distribution tests                                           |
 | `make check-native`                     | Verify the signed macOS package and test/build Desktop                                                                               |
@@ -81,10 +81,10 @@ Each Go member runs test/build with `GOWORK=off` and read-only manifests, so
 workspace substitution cannot hide missing dependencies. Package tests run
 serially; process-backed fixtures own their compiler and backend concurrency,
 and terminal output checks retain the library's delivery deadlines.
-Cross-module development
-and generation use the workspace. Independent distribution verification uses
-the frozen standard module artifacts described in
-[consumer reference](docs/reference/consumers.md).
+In-repo modules replace
+each other with their checkout directories, so that check builds the same
+source as the workspace. Author exports version the SDK from the exported
+commit as described in the [consumer reference](docs/reference/consumers.md).
 The Runtime distribution carries the Node companion, first-party plugins, native helpers and Web assets. The CLI distribution contains the standalone client. Their distributions and the signed Desktop app are
 each assembled in a staging directory before publication.
 

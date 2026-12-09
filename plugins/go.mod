@@ -73,7 +73,7 @@ require (
 
 require (
 	github.com/Tangerg/acp v0.5.0
-	github.com/Tangerg/flame/sdk/go v0.1.180-dev.20261208.t2a609c6f2ace
+	github.com/Tangerg/flame/sdk/go v0.0.0
 	github.com/Tangerg/frame v0.11.0
 	github.com/Tangerg/go-sdk v1.9.1-scope.1.0.20261207193639-e15fd6d43cb1
 	github.com/Tangerg/scope/a2a v0.68.0
@@ -119,3 +119,5 @@ require (
 	golang.org/x/sys v0.50.0
 	modernc.org/quickjs v0.28.0
 )
+
+replace github.com/Tangerg/flame/sdk/go => ../sdk/go
