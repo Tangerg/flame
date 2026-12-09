@@ -58,7 +58,7 @@ func (e *exiter) request(ctx context.Context, args exitArgs) (runs.Interrupt, er
 		return nil, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.ExitPlanMode, err))
 	}
 	if mode != approval.ModePlan {
-		return nil, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: current session is not in Plan mode", builtincontract.ExitPlanMode))
+		return nil, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: the session is not in Plan mode", builtincontract.ExitPlanMode))
 	}
 	state, err := e.plan.State(ctx, sessionID)
 	if err != nil {
@@ -66,12 +66,12 @@ func (e *exiter) request(ctx context.Context, args exitArgs) (runs.Interrupt, er
 	}
 	steps := state.Steps()
 	if len(steps) == 0 {
-		return nil, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: current Plan is empty; call set_plan before requesting approval", builtincontract.ExitPlanMode))
+		return nil, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: the plan is empty; write it with set_plan first", builtincontract.ExitPlanMode))
 	}
 
 	committed, ok := state.State()
 	if !ok || committed.Revision() != args.Revision {
-		return nil, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: proposed revision is no longer current", builtincontract.ExitPlanMode))
+		return nil, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: revision %d is not the current plan; pass the revision your last set_plan call returned", builtincontract.ExitPlanMode, args.Revision))
 	}
 	prompt, err := e.plan.Review(ctx, committed)
 	if err != nil {
@@ -110,7 +110,7 @@ func (e *exiter) render(ctx context.Context, args exitArgs, resolution run.Inter
 		return "", err
 	}
 	if !changed {
-		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: the approved version or Plan mode is no longer current", builtincontract.ExitPlanMode))
+		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: the plan or Plan mode changed before the approval took effect", builtincontract.ExitPlanMode))
 	}
 	return fmt.Sprintf("The user approved the plan and Plan mode is off; approval mode is %s again. Carry out the plan.", modeName(restored)), nil
 }

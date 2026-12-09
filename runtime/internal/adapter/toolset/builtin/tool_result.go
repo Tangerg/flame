@@ -59,14 +59,14 @@ func (t *toolResultReader) read(ctx context.Context, a toolResultReadArgs) (stri
 	}
 	id, err := transcript.ParseToolResultID(a.ResultID)
 	if err != nil {
-		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: result_id must be the uppercase base32 value from an offloaded-result marker: %w", builtincontract.ReadToolResult, err))
+		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: copy result_id exactly from the marker: %w", builtincontract.ReadToolResult, err))
 	}
 	body, found, err := t.store.Fetch(ctx, sessionID, id)
 	if err != nil {
 		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.ReadToolResult, err))
 	}
 	if !found {
-		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: no stored tool result with result_id %s", builtincontract.ReadToolResult, a.ResultID))
+		return "", pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: no tool result has result_id %s", builtincontract.ReadToolResult, a.ResultID))
 	}
 
 	start := min(a.OffsetBytes, len(body))

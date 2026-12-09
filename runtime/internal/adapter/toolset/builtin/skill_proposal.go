@@ -14,15 +14,15 @@ import (
 	"github.com/samber/lo"
 )
 
-const proposalDescription = "Propose saving a reusable workflow as a Skill that future sessions can load.\n\n" +
+const proposalDescription = "Propose saving a reusable workflow as a skill that future sessions can load.\n\n" +
 	"Use it only when the user explicitly asks to save or create a reusable workflow, not just because one seems useful. Do not use it for one-off facts, task progress, temporary fixes or secrets. " +
-	"The proposal waits for the user's review; it does not activate or run the Skill."
+	"The proposal waits for the user's review; it does not activate or run the skill."
 
 type proposalArgs struct {
 	Name         string       `json:"name" jsonschema:"required,minLength=1,maxLength=64,pattern=^[a-z0-9]+(-[a-z0-9]+)*$" jsonschema_description:"Lowercase hyphenated name for the workflow, such as review-go-api. Name the workflow, not the current task."`
-	Description  string       `json:"description" jsonschema:"required,minLength=1,maxLength=1024" jsonschema_description:"One or two sentences on what the Skill does and when to use it."`
+	Description  string       `json:"description" jsonschema:"required,minLength=1,maxLength=1024" jsonschema_description:"One or two sentences on what the skill does and when to use it."`
 	Instructions string       `json:"instructions" jsonschema:"required,minLength=1,maxLength=1048576" jsonschema_description:"Complete, self-contained instructions for an agent to follow in future work. Leave out this task's progress, temporary context and secrets."`
-	Scope        skills.Scope `json:"scope" jsonschema:"required,enum=repository,enum=user" jsonschema_description:"repository makes the Skill available in this repository only; user makes it available in all of the user's workspaces."`
+	Scope        skills.Scope `json:"scope" jsonschema:"required,enum=repository,enum=user" jsonschema_description:"repository for this repository only, or user for all of the user's workspaces."`
 }
 
 type proposalStatus string

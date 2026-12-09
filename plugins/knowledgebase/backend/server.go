@@ -32,10 +32,10 @@ const serverInstructions = "Search and read the user's imported documents and re
 
 const (
 	searchDescription = "Search the user's imported documents for passages relevant to a question.\n\n" +
-		"Covers the shared library and the current Project. Each match gives the passage, its document id and revision, where it starts and a similarity score. A match may not answer the question; read around it with knowledgebase_read_document before relying on it."
+		"Covers the shared library and the current project. Each match gives the passage, its document id and revision, where it starts and a similarity score. A match may not answer the question; read around it with knowledgebase_read_document before relying on it."
 
 	listDocumentsDescription = "List the documents in the knowledge base.\n\n" +
-		"Covers the shared library and the current Project. Each entry gives the id, title, source and revision, and for a PDF the pages without readable text."
+		"Covers the shared library and the current project. Each entry gives the id, title, source and revision, and for a PDF the pages without readable text."
 
 	readDocumentDescription = "Read a document's overview, a page, or lines of a page.\n\n" +
 		"With only id, the result is an overview with the page count and any PDF pages without readable text. Set page for a whole page or range for some of its lines. Pages, lines and columns start at 1. Selections over 16,384 characters are refused; read long pages in line ranges. Read fixed-layout tables with knowledgebase_read_table."
@@ -44,7 +44,7 @@ const (
 		"First find the header and row lines with knowledgebase_read_document, then pass the same id and revision. Each cell gives its columns on its source line; rows that do not align with the header and ranges without text are reported as gaps. A table spans at most 256 lines and 16 columns. Check values from scanned pages against the page before citing them."
 
 	readResearchDescription = "Read a reviewed research work: its method, accepted claims and cited evidence.\n\n" +
-		"Use it when the user points to reviewed research in the current Project. state is current or recheck; recheck means a cited source or the report changed after review, so verify the marked claims and passages before relying on them. If a cited source is gone, the title and method are omitted."
+		"Use it when the user points to reviewed research in the current project. state is current or recheck; recheck means a cited source or the report changed after review, so verify the marked claims and passages before relying on them. If a cited source is gone, the title and method are omitted."
 )
 
 const modelContextPassages = 4
@@ -256,6 +256,6 @@ func (l *library) contribute(ctx context.Context, input pluginsdk.ModelContextRe
 	if err != nil {
 		return pluginsdk.ModelContextResult{}, err
 	}
-	material := content.Block{Kind: content.Text, Text: "Retrieved document excerpts follow as JSON with each source's document.id, document.revision and start position.\n" + string(encoded)}
+	material := content.Block{Kind: content.Text, Text: "Passages from the user's documents that may help with this message, as JSON with each passage's document id, revision and start position. Read around a passage with knowledgebase_read_document before relying on it.\n" + string(encoded)}
 	return pluginsdk.ModelContextResult{Content: []content.Block{material}}, nil
 }

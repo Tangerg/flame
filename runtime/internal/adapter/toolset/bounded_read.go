@@ -34,7 +34,7 @@ func newRuntimeReadTool(reader fs.Reader) (toolcontract.Tool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("toolset: construct read tool: %w", err)
 	}
-	return describedTool{Tool: tool, description: readDescription}, nil
+	return describe(tool, readCopy)
 }
 
 // Only wrap a tool that mutates nothing: an unclassified failure leaves the Host

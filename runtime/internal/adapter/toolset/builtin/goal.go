@@ -21,16 +21,16 @@ import (
 	"github.com/samber/lo"
 )
 
-const createDescription = "Start an autonomous Goal that keeps working on an objective across many turns until it is done.\n\n" +
-	"Use this only when the user explicitly asks for work to continue on its own, such as \"keep going until all tests pass\". For an ordinary request, do the work now and track it with set_plan instead. " +
-	"The Goal starts after this turn ends and keeps starting new turns until it reports an outcome or the user stops it. Put the user's desired end state in objective."
+const createDescription = "Start an autonomous goal that keeps working on an objective over many turns until it is done.\n\n" +
+	"Use it only when the user explicitly asks for work to continue on its own, such as \"keep going until all tests pass\"; for an ordinary request, do the work now and track it with set_plan. " +
+	"The goal starts after this turn ends and keeps starting new turns until it reports an outcome or the user stops it."
 
-const getDescription = "Get this session's autonomous Goal with its objective, status, stop reason, usage and timestamps.\n\n" +
-	"Returns goal=null when the session has no Goal. Check it before create_goal when you are not sure whether one exists."
+const getDescription = "Get this session's goal: its objective, status, stop reason, usage and timestamps.\n\n" +
+	"Returns goal=null when there is none. Check it before create_goal when you are not sure one exists."
 
-var reportDescription = fmt.Sprintf("Report that the autonomous Goal you are working on is finished or blocked.\n\n"+
-	"Report `%s` only when the whole objective is achieved and verified. Report `%s` only when progress needs the user's input or an outside change, and give a concrete reason. "+
-	"Do not report a plan, a partial result or an intention as completion, and do not report just because this turn is ending: until an outcome is reported, the Goal continues in a new turn automatically.",
+var reportDescription = fmt.Sprintf("Report that the goal you are working on is completed or blocked.\n\n"+
+	"Report `%s` only when the whole objective is achieved and verified. Report `%s` only when progress needs the user's input or an outside change, and say what. "+
+	"Do not report a plan, a partial result or an intention as completed, or report just because this turn is ending: until an outcome is reported, the goal continues in a new turn.",
 	goals.OutcomeCompleted, goals.OutcomeBlocked)
 
 type createArgs struct {
@@ -120,10 +120,10 @@ func NewReport(reporter GoalOutcomeReporter) (toolcontract.Tool, error) {
 func (c *creator) create(ctx context.Context, args createArgs) (goalResult, error) {
 	sessionID := executionctx.SessionID(ctx)
 	if sessionID.IsZero() {
-		return goalResult{Message: "No active session; a Goal must belong to a session."}, nil
+		return goalResult{Message: "There is no active session to start a goal in."}, nil
 	}
 	if strings.TrimSpace(args.Objective) == "" {
-		return goalResult{Message: "Provide a non-empty autonomous objective."}, nil
+		return goalResult{Message: "The objective is empty. Describe the end state to reach."}, nil
 	}
 	capabilities := executionctx.RunCapabilities(ctx)
 	// Nobody chose a model for this Goal, so its Runs follow the Session's
@@ -135,13 +135,13 @@ func (c *creator) create(ctx context.Context, args createArgs) (goalResult, erro
 	if err != nil {
 		switch {
 		case errors.Is(err, goals.ErrGoalActive):
-			return goalResult{Message: "An active Goal already exists for this session. Inspect it with get_goal before deciding what to do."}, nil
+			return goalResult{Message: "This session already has an active goal. Check it with get_goal."}, nil
 		case errors.Is(err, goals.ErrNoSession):
-			return goalResult{Message: "The current session no longer exists; no Goal was created."}, nil
+			return goalResult{Message: "The session no longer exists, so no goal was created."}, nil
 		case errors.Is(err, goals.ErrClosed):
-			return goalResult{Message: "The service is shutting down; no Goal was created."}, nil
+			return goalResult{Message: "Flame is shutting down, so no goal was created."}, nil
 		case errors.Is(err, goals.ErrGoalConflict):
-			return goalResult{Message: "The Goal changed concurrently. Inspect the current state with get_goal before retrying."}, nil
+			return goalResult{Message: "The goal changed at the same time. Check it with get_goal before trying again."}, nil
 		default:
 			return goalResult{}, err
 		}
@@ -149,21 +149,21 @@ func (c *creator) create(ctx context.Context, args createArgs) (goalResult, erro
 	view := viewOf(g)
 	return goalResult{
 		Goal:    &view,
-		Message: "Goal created. Its autonomous loop will begin after the current Run releases the session.",
+		Message: "Goal created. It starts working after this turn ends.",
 	}, nil
 }
 
 func (g *getter) get(ctx context.Context, _ getArgs) (goalResult, error) {
 	sessionID := executionctx.SessionID(ctx)
 	if sessionID.IsZero() {
-		return goalResult{Message: "No active session; there is no session Goal to inspect."}, nil
+		return goalResult{Message: "There is no active session, so there is no goal."}, nil
 	}
 	current, ok, err := g.goals.Current(ctx, sessionID)
 	if err != nil {
 		return goalResult{}, pluginsdk.DefiniteToolFailure(fmt.Errorf("%s: %w", builtincontract.GetGoal, err))
 	}
 	if !ok {
-		return goalResult{Message: "No Goal exists for this session."}, nil
+		return goalResult{Message: "This session has no goal."}, nil
 	}
 	view := viewOf(current)
 	return goalResult{Goal: &view}, nil
@@ -172,11 +172,11 @@ func (g *getter) get(ctx context.Context, _ getArgs) (goalResult, error) {
 func (o *outcomeReporter) report(ctx context.Context, args reportArgs) (string, error) {
 	sessionID := executionctx.SessionID(ctx)
 	if sessionID.IsZero() {
-		return "No active session; cannot report a Goal outcome.", nil
+		return "There is no active session, so no outcome was reported.", nil
 	}
 	incarnationID, goalRun := executionctx.GoalIncarnationID(ctx)
 	if !goalRun {
-		return "This Run is not pursuing a Goal; no outcome was reported.", nil
+		return "This turn is not working on a goal, so no outcome was reported.", nil
 	}
 	reason := ""
 	if args.Reason != nil {
@@ -194,21 +194,21 @@ func (o *outcomeReporter) report(ctx context.Context, args reportArgs) (string, 
 	switch result {
 	case goals.ReportApplied:
 		if args.Outcome == goals.OutcomeCompleted {
-			return "Goal outcome reported as completed. The autonomous loop will stop after this Run.", nil
+			return "Reported the goal as completed. It stops after this turn.", nil
 		}
-		return "Goal outcome reported as blocked. The loop will stop and surface the reason to the user.", nil
+		return "Reported the goal as blocked. It stops after this turn and shows the user your reason.", nil
 	case goals.ReportNoActiveGoal:
-		return "No active Goal exists for this session; no outcome was reported.", nil
+		return "This session has no active goal, so no outcome was reported.", nil
 	case goals.ReportSuperseded:
-		return "This Run belongs to a superseded Goal; no outcome was reported.", nil
+		return "This turn belongs to a goal that was replaced, so no outcome was reported.", nil
 	case goals.ReportConflict:
-		return "The Goal changed concurrently; inspect it with get_goal before reporting an outcome.", nil
+		return "The goal changed at the same time. Check it with get_goal before reporting again.", nil
 	case goals.ReportReasonRequired:
-		return "Provide a concrete reason when reporting a blocked Goal.", nil
+		return "Give a reason when reporting blocked.", nil
 	case goals.ReportReasonForbidden:
-		return "Omit reason when reporting a completed Goal.", nil
+		return "Omit reason when reporting completed.", nil
 	case goals.ReportInvalidOutcome:
-		return "Invalid Goal outcome; use completed or blocked.", nil
+		return "Use completed or blocked as the outcome.", nil
 	default:
 		return "", errors.New("goal tool report result has no presentation")
 	}

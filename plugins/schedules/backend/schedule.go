@@ -44,7 +44,7 @@ const (
 )
 
 type createScheduleArgs struct {
-	ProjectID       string `json:"project_id,omitempty" jsonschema_description:"Project the sessions start in, as project_id from schedules_list. Omit to start them outside any Project."`
+	ProjectID       string `json:"project_id,omitempty" jsonschema_description:"Project the sessions start in, as project_id from schedules_list. Omit to start them outside any project."`
 	Title           string `json:"title,omitempty" jsonschema_description:"Short name for the schedule list."`
 	Instructions    string `json:"instructions" jsonschema:"minLength=1" jsonschema_description:"Complete, self-contained instructions for each session."`
 	CWD             string `json:"cwd,omitempty" jsonschema_description:"Existing working directory for the sessions. Omit for the default workspace."`

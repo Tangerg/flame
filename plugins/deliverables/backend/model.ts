@@ -17,7 +17,7 @@ import {
   workbookLayoutSchema,
 } from "../contracts/layouts";
 import { renderReportSchema, reviewReportSchema } from "../contracts/evidence";
-import { MODEL_LIMITS } from "../contracts/limits";
+import { LIMITS, MODEL_LIMITS } from "../contracts/limits";
 import type { Application, Operation } from "./application";
 import type { Reply } from "./archive";
 import {
@@ -77,11 +77,19 @@ const title = schemas.create.shape.title.describe(
 const operationsJSON = schemas.edit.shape.operationsJSON.describe(
   'The operations as a JSON string such as {"operations":[...]}, matching the format\'s edit schema from deliverables_read_catalog.',
 );
+const source = schemas.provenance.shape.sources.element;
 const provenance = schemas.provenance
   .extend({
-    sources: schemas.provenance.shape.sources.describe(
-      'The sources the content is based on, each with title, uri and note; use "" for a missing uri or note.',
-    ),
+    sources: z
+      .array(
+        source.extend({
+          title: source.shape.title.describe("The source's title."),
+          uri: source.shape.uri.describe('Link to the source, or "".'),
+          note: source.shape.note.describe('What the source supports, or "".'),
+        }),
+      )
+      .max(LIMITS.provenanceSources)
+      .describe("The sources the content is based on. May be empty."),
     assumptions: schemas.provenance.shape.assumptions.describe(
       "Assumptions the content relies on. May be empty.",
     ),

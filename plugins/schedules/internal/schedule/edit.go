@@ -8,12 +8,12 @@ import (
 )
 
 type Patch struct {
-	ProjectID      *string          `json:"projectId,omitzero" jsonschema_description:"Project the sessions start in. An empty string starts them outside any Project."`
+	ProjectID      *string          `json:"projectId,omitzero" jsonschema_description:"Project the sessions start in, as project_id from schedules_list. An empty string starts them outside any project."`
 	Title          *string          `json:"title,omitzero" jsonschema_description:"Short name for the schedule list. An empty string clears it."`
-	Instructions   *string          `json:"instructions,omitzero" jsonschema_description:"Complete, self-contained instructions for each scheduled session."`
+	Instructions   *string          `json:"instructions,omitzero" jsonschema_description:"Complete, self-contained instructions for each session."`
 	CWD            *string          `json:"cwd,omitzero" jsonschema_description:"Existing working directory for the sessions. An empty string uses the default workspace."`
 	ModelSelection flamemodel.Patch `json:"modelSelection,omitzero" jsonschema_description:"Model for the sessions. Set provider and model together, or both to empty strings for the default model."`
-	Cron           *string          `json:"cron,omitzero" jsonschema_description:"Five-field cron expression: minute hour day-of-month month day-of-week."`
+	Cron           *string          `json:"cron,omitzero" jsonschema_description:"Five-field cron expression read in time_zone, such as 0 9 * * 1-5 for 9:00 on weekdays."`
 	TimeZone       *string          `json:"timeZone,omitzero" jsonschema_description:"IANA time zone for the cron expression, such as Asia/Shanghai."`
 	Enabled        *bool            `json:"enabled,omitzero" jsonschema_description:"False pauses the schedule; true resumes it."`
 }

@@ -14,8 +14,8 @@ const (
 
 type ListInput struct {
 	Limit     *int   `json:"limit,omitzero" jsonschema_description:"Maximum schedules per page, up to 100. Defaults to 100."`
-	Cursor    string `json:"cursor,omitempty" jsonschema_description:"Next cursor from the previous page. Omit for the first page."`
-	ProjectID string `json:"projectId,omitempty" jsonschema_description:"Project whose schedules to list. Omit to list all."`
+	Cursor    string `json:"cursor,omitempty" jsonschema_description:"next_cursor from the previous page. Omit for the first page."`
+	ProjectID string `json:"projectId,omitempty" jsonschema_description:"Only list the schedules of this project. Omit to list all."`
 }
 
 type Page struct {

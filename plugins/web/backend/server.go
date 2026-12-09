@@ -51,7 +51,7 @@ const serverInstructions = "Search the web, read pages, and call HTTP APIs."
 
 const (
 	searchDescription = "Search the web for pages, with their titles, URLs and snippets.\n\n" +
-		"Use it for current information or to find sources, then read a result with web_fetch. Returns up to max_results results (default 5). Recency `hour` is not supported; use `day`."
+		"Use it for current information or to find sources, then read a result with web_fetch."
 
 	fetchDescription = "Fetch a web page by URL as markdown.\n\n" +
 		"Use it for a URL the user gave you or a web_search result. The page must be publicly reachable; call HTTP APIs with web_request.\n\n" +
@@ -63,8 +63,32 @@ const (
 	requestDescription = "Send an HTTP GET or HEAD request to an allowed host and return the status, headers and body.\n\n" +
 		"Use it for web APIs and raw responses; read pages as text with web_fetch.\n\n" +
 		"Only hosts the user allowed in the web plugin settings are reachable. Other hosts, private or local addresses and other methods are refused; ask the user to allow a host instead of retrying.\n\n" +
-		"A UTF-8 body is returned as text and any other body as base64, as encoding says. Long bodies are cut off and marked truncated. Requests time out after 30 seconds unless timeout_ms is set."
+		"A UTF-8 body is returned as text and any other body as base64, as encoding says. Long bodies are cut off and marked truncated."
 )
+
+// The model sees only what this plugin admits: Scope's request and search
+// inputs also describe methods, bodies and a recency the plugin refuses.
+type searchArgs struct {
+	Query          string   `json:"query" jsonschema:"minLength=1" jsonschema_description:"What to search for. Include the year when you need recent information."`
+	MaxResults     int      `json:"max_results,omitzero" jsonschema:"minimum=1,maximum=20" jsonschema_description:"Most results to return, up to 20. Defaults to 5."`
+	AllowedDomains []string `json:"allowed_domains,omitempty" jsonschema_description:"Only return results from these domains, such as go.dev. Cannot be combined with blocked_domains."`
+	BlockedDomains []string `json:"blocked_domains,omitempty" jsonschema_description:"Leave out results from these domains. Cannot be combined with allowed_domains."`
+	Recency        string   `json:"recency,omitempty" jsonschema:"enum=day,enum=week,enum=month,enum=year" jsonschema_description:"Only return results from the last day, week, month or year."`
+}
+
+func (a searchArgs) request() web.SearchRequest {
+	return web.SearchRequest{
+		Query: a.Query, MaxResults: a.MaxResults, AllowedDomains: a.AllowedDomains, BlockedDomains: a.BlockedDomains, Recency: web.Recency(a.Recency),
+	}
+}
+
+type requestArgs struct {
+	URL       string            `json:"url" jsonschema:"minLength=1" jsonschema_description:"Absolute http(s) URL on a host the user allowed."`
+	Method    string            `json:"method,omitempty" jsonschema:"enum=GET,enum=HEAD" jsonschema_description:"GET (default) or HEAD."`
+	Headers   map[string]string `json:"headers,omitempty" jsonschema_description:"Request headers, such as Accept. Host cannot be set."`
+	Query     map[string]string `json:"query,omitempty" jsonschema_description:"Query parameters to add to the URL. A name already in the URL's query is refused."`
+	TimeoutMS int               `json:"timeout_ms,omitzero" jsonschema:"minimum=1,maximum=120000" jsonschema_description:"Time limit in milliseconds, up to 120000. Defaults to 30000."`
+}
 
 func newServer(research *research, requests *requests) (*sdk.Server, error) {
 	if research == nil || requests == nil {
@@ -96,7 +120,9 @@ func newServer(research *research, requests *requests) (*sdk.Server, error) {
 }
 
 func webTools(contracts rpc.Contracts, research *research, requests *requests) ([]tool.Tool, error) {
-	search, err := readTool(searchTool, searchDescription, research.searchWeb)
+	search, err := readTool(searchTool, searchDescription, func(ctx context.Context, args searchArgs) (wire.SearchResponse, error) {
+		return research.searchWeb(ctx, args.request())
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +134,7 @@ func webTools(contracts rpc.Contracts, research *research, requests *requests) (
 	if err != nil {
 		return nil, err
 	}
-	request, err := pluginsdk.NewTool(tool.FuncConfig{Name: requestTool, Description: requestDescription}, func(ctx context.Context, _ httpreq.Request) (wire.HTTPResponse, error) {
+	request, err := pluginsdk.NewTool(tool.FuncConfig{Name: requestTool, Description: requestDescription}, func(ctx context.Context, _ requestArgs) (wire.HTTPResponse, error) {
 		id, err := pluginsdk.ToolCommandID(ctx)
 		if err != nil {
 			return wire.HTTPResponse{}, err

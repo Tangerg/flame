@@ -171,7 +171,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	}
 	items := r.must(delivery.ItemsList, protocol.ListItemsRequest{Scope: protocol.ItemListScope{Type: protocol.ItemScopeSession, SessionID: session.ID}}, "")
 	encoded, err := json.Marshal(items)
-	if err != nil || strings.Contains(string(encoded), "Retrieved document excerpts") || strings.Contains(string(encoded), "[Reference material from") {
+	if err != nil || strings.Contains(string(encoded), "Passages from the user's documents") || strings.Contains(string(encoded), "[Reference material from") {
 		t.Fatalf("context contribution became authored history: %s, %v", encoded, err)
 	}
 	beforeRead := kb.embeddings.Load()

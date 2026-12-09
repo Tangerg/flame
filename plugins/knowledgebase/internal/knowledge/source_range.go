@@ -8,8 +8,8 @@ import (
 const pageBreak = '\f'
 
 type PageLine struct {
-	Page int `json:"page" jsonschema:"minimum=1"`
-	Line int `json:"line" jsonschema:"minimum=1"`
+	Page int `json:"page" jsonschema:"minimum=1" jsonschema_description:"Page number, from 1."`
+	Line int `json:"line" jsonschema:"minimum=1" jsonschema_description:"Line number on the page, from 1."`
 }
 
 type SourcePosition struct {
@@ -33,9 +33,9 @@ func (p *SourcePosition) advance(text string) {
 }
 
 type LineRange struct {
-	Page      int `json:"page" jsonschema:"minimum=1"`
-	FirstLine int `json:"firstLine" jsonschema:"minimum=1"`
-	LastLine  int `json:"lastLine" jsonschema:"minimum=1"`
+	Page      int `json:"page" jsonschema:"minimum=1" jsonschema_description:"Page number, from 1."`
+	FirstLine int `json:"firstLine" jsonschema:"minimum=1" jsonschema_description:"First line, from 1."`
+	LastLine  int `json:"lastLine" jsonschema:"minimum=1" jsonschema_description:"Last line, inclusive."`
 }
 
 func (r LineRange) lines(pages []string) ([]string, bool) {
@@ -51,8 +51,8 @@ func (r LineRange) lines(pages []string) ([]string, bool) {
 
 type SourceRange struct {
 	LineRange
-	FirstColumn int `json:"firstColumn,omitzero" jsonschema:"minimum=1"`
-	LastColumn  int `json:"lastColumn,omitzero" jsonschema:"minimum=1"`
+	FirstColumn int `json:"firstColumn,omitzero" jsonschema:"minimum=1" jsonschema_description:"First character, from 1, when the range is one line."`
+	LastColumn  int `json:"lastColumn,omitzero" jsonschema:"minimum=1" jsonschema_description:"Last character, inclusive, when the range is one line."`
 }
 
 // A whole line and a column selection can identify the same field despite their padding.

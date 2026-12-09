@@ -159,7 +159,7 @@ func (l *library) readForModel(ctx context.Context, project string, input wire.T
 	const maxModelReadRunes = 16 * 1024
 	result, err := l.read(ctx, wire.ReadInput{Project: project, ReadSelection: wire.ReadSelection(input)})
 	if err == nil && utf8.RuneCountInString(result.Text) > maxModelReadRunes {
-		return wire.DocumentRead{}, fmt.Errorf("%w: page %d has %d lines; request a range of up to %d Unicode code points", errReadLimit, result.Page, result.PageLines, maxModelReadRunes)
+		return wire.DocumentRead{}, fmt.Errorf("%w: page %d has %d lines; select a line range of at most %d characters", errReadLimit, result.Page, result.PageLines, maxModelReadRunes)
 	}
 	return result, err
 }

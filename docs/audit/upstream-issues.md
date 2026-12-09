@@ -35,21 +35,6 @@ shared or recursive types under readable names, and integer bounds as plain
 `minimum`/`maximum`. Flame does not rewrite Scope schemas. Re-measure the
 direct tool declarations after the Scope release that changes this.
 
-## Scope web tool inputs
-
-The `web_request` and `web_search` inputs are Scope types (`httpreq.Request`,
-`web.SearchRequest`), so their parameter descriptions come from Scope. The
-`method` description and enum list POST, PUT, PATCH and DELETE although the
-Flame web plugin admits only GET and HEAD, `headers` mentions configured
-default headers that do not exist, `timeout_ms` omits the 30-second default,
-`max_results` says "typically 5-10" for a default of 5, and `recency` offers
-`hour`, which the search provider refuses. The plugin's Tool descriptions
-state the actual limits.
-
-Scope should derive these descriptions and enums from the configured request
-policy and provider capabilities. Recheck the captured `web_request` and
-`web_search` schemas after that Scope release.
-
 ## Scope MCP tool titles
 
 Installed Tools declare an MCP `title`, such as deliverables' "Create a
@@ -63,25 +48,28 @@ Scope should carry the MCP title in `tool.Definition` and through discovery.
 Then Runtime can record it with the Tool reference and the transcript can show
 it. Do not list a server's Tools a second time to recover the title.
 
-## Scope file and skill tool copy
+## Scope file and skill tool errors
 
-Flame replaces the tool descriptions of Scope's `read`, `edit`, `apply_patch`,
-`list_skills`, `load_skill` and `read_skill_resource` with its own, in the
-[toolset adapter](../../runtime/internal/adapter/toolset/scope_descriptions.go),
-because only Flame knows its limits, workspace and sibling tools. The
-parameter descriptions and error text still come from Scope v0.68.0:
+Flame writes the descriptions of Scope's `read`, `edit`, `apply_patch`,
+`list_skills`, `load_skill` and `read_skill_resource`, and of the parameters
+whose Scope text misleads the model, in the
+[toolset adapter](../../runtime/internal/adapter/toolset/scope_descriptions.go).
+The web plugin declares its own `web_search` and `web_request` inputs for the
+same reason. Errors still come from Scope v0.68.0 and start with package
+prefixes, such as
+`fs.edit: fs: mutation rejected without changes: old_string not found in README.md`
+or `skills: skill not found: file does not exist`, ahead of the reason the
+model needs.
 
-- The skill tools' `cursor` says "Echo next_cursor"; "pass next_cursor as
-  cursor" is what the model has to do.
-- `edit` `new_string` warns about NUL bytes, and `old_string` explains that
-  read output has no line-number prefix. Neither helps the model choose text.
-- `apply_patch` `patch` repeats the tool description and mentions the process
-  umask, which the model cannot affect.
-- Errors start with package prefixes such as
-  `fs.edit: fs: mutation rejected without changes:`, ahead of the reason the
-  model needs.
+The agent's own refusals have the same shape. Calling a deferred tool before
+loading it returns `tool batch was not executed: tool "load_skill" is not
+available`, without saying that `search_tools` loads it, and an invalid
+argument returns the validator's trace, such as `jsonschema: instance
+validation failed: jsonschema validation failed with
+'urn:scope:json-schema#' - at '/result_id': 'nope' does not match pattern
+'^[A-Z2-7]+$'`.
 
-Scope should keep parameter descriptions to the value the model supplies and
-return tool errors that lead with the reason. Recheck the captured definitions
-and a rejected `edit` after that Scope release, and drop Flame's overrides that
-the new copy makes unnecessary.
+Scope should return tool errors that lead with the reason and, for an unloaded
+tool, name the loader. Recheck a rejected `edit`, a missing skill, an unloaded
+tool and an invalid argument after that Scope release, and drop the Flame
+descriptions the new Scope copy makes unnecessary.

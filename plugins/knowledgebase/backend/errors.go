@@ -11,10 +11,10 @@ import (
 
 var errHumanRequired = errors.New("knowledge base: a person must submit this change")
 var errReadSelection = errors.New("knowledge base: select either a page or an exact range within one page")
-var errReadLimit = errors.New("knowledge base: source selection exceeds the Tool's read limit")
+var errReadLimit = errors.New("knowledge base: the selection is too long for one read")
 
-var errInvalidProject = errors.New("knowledge base: provide a valid Project ID")
-var errInvalidSearch = fmt.Errorf("knowledge base: enter a nonblank query of at most %d characters and request 1 to %d results", knowledge.MaxQueryRunes, knowledge.MaxResults)
+var errInvalidProject = errors.New("knowledge base: invalid project id")
+var errInvalidSearch = fmt.Errorf("knowledge base: the query must be 1 to %d characters, not blank, with 1 to %d results", knowledge.MaxQueryRunes, knowledge.MaxResults)
 
 func requireProject(project string) error {
 	if _, err := identity.ParseProject(project); err != nil {

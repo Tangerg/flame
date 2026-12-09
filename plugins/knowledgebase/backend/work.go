@@ -28,7 +28,7 @@ const workSchema = `CREATE TABLE IF NOT EXISTS research_work (
 	FOREIGN KEY(project, method_version) REFERENCES research_methods(project, version),
 	PRIMARY KEY (project, id, revision))`
 
-var errWorkInvalid = errors.New("knowledge base: research work requires a title, a method, current claims and an exact Project deliverable revision")
+var errWorkInvalid = errors.New("knowledge base: research work requires a title, a method, current claims and an exact project deliverable revision")
 
 type workVersion struct {
 	Claims   []wire.ClaimRef  `json:"claims"`

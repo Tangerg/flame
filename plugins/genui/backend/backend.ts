@@ -26,6 +26,7 @@ const PAGE_SIZE = 20;
 
 // Model-facing field descriptions; requestSchema still owns validation.
 const operation = operationSchema.shape;
+const target = operation.target.def.innerType.shape;
 const presentInput = z.extend(requestSchema, {
   title: requestSchema.shape.title.check(
     z.describe("A short title shown above the interface."),
@@ -52,11 +53,22 @@ const presentInput = z.extend(requestSchema, {
         method: operation.method.check(
           z.describe("The method name genui_catalog returned."),
         ),
-        target: operation.target.check(
-          z.describe(
-            "What the method acts on, as {scope, reference}. Omit it when the method's target is installation; otherwise give that target scope and the id of the object.",
+        target: z
+          .optional(
+            z.strictObject({
+              scope: target.scope.check(
+                z.describe("The method's target, as genui_catalog lists it."),
+              ),
+              reference: target.reference.check(
+                z.describe("The id of the object the method acts on."),
+              ),
+            }),
+          )
+          .check(
+            z.describe(
+              "What the method acts on. Omit it when genui_catalog lists the method's target as installation.",
+            ),
           ),
-        ),
       }),
     )
     .check(

@@ -42,10 +42,19 @@ func openCWDTools(cwd string, files workspace.FileBrowser, ci CodeIntelligence, 
 		return cwdTools{}, fmt.Errorf("toolset: construct edit tool: %w", err)
 	}
 
+	describedApplyPatch, err := describe(applyPatchTool, applyPatchCopy)
+	if err != nil {
+		return cwdTools{}, err
+	}
+	describedEdit, err := describe(editTool, editCopy)
+	if err != nil {
+		return cwdTools{}, err
+	}
+
 	// Guard order matters, innermost to outermost: format, diagnostics,
 	// read/staleness, per-path lock, path guard.
-	applyPatch := guardedMutation(describedTool{Tool: applyPatchTool, description: applyPatchDescription}, ci, tracker, locker, root, fsExec)
-	edit := guardedMutation(describedTool{Tool: editTool, description: editDescription}, ci, tracker, locker, root, fsExec)
+	applyPatch := guardedMutation(describedApplyPatch, ci, tracker, locker, root, fsExec)
+	edit := guardedMutation(describedEdit, ci, tracker, locker, root, fsExec)
 
 	families := cwdTools{
 		readSearch: []toolcontract.Tool{
