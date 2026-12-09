@@ -166,6 +166,7 @@
   "composer.model.search.placeholder": "モデルを検索…",
   "composer.model.search.empty": "一致するモデルはありません",
   "composer.model.details": "{{model}} の詳細",
+  "composer.model.details.action": "詳細",
   "composer.model.details.back": "モデル一覧に戻る",
   "composer.model.contextWindow": "コンテキスト {{tokens}}",
   "composer.model.maxInput": "最大入力 {{tokens}}",

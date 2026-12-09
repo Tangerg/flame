@@ -845,16 +845,16 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   when filtering. Search matches words in any order across model names, IDs,
   and providers, and puts an exact model name or ID before partial matches.
   The current model has a check and is identified to assistive technology.
-  Each model has a separate details button and a selection button. Details
-  are reachable by Tab from the model button. Up and Down move between model
+  Each model row has a labeled Details button beside the model choice. It is
+  reachable by Tab from the model button. Up and Down move between model
   rows. Details show the provider, model ID, limits, and supported inputs and
   outputs in the same panel. Back and Escape preserve the query and return
   focus to the details button. The search field stays in place as a query
   narrows the results. Clearing a query is an action on the search field.
-  The provider setup label aligns with the model names in a footer with room
-  around both actions, including their focus rings. The provider
-  settings page uses the same names as the picker and shows credential
-  information in the provider's form.
+  The provider setup label aligns with the model names. The footer keeps its
+  actions and focus rings inside the popup inset and leaves extra space below
+  the controls. Provider settings use the same names as the picker and show
+  credential information in the provider's form.
   Reasoning effort appears beside the model when it offers at least two levels.
   Toolbar menus open next to their own trigger, below when space permits
   and above when needed. Choosing a model or reasoning effort returns to the

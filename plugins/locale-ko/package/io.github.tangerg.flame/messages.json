@@ -166,6 +166,7 @@
   "composer.model.search.placeholder": "모델 검색…",
   "composer.model.search.empty": "일치하는 모델이 없습니다",
   "composer.model.details": "{{model}} 세부 정보",
+  "composer.model.details.action": "세부 정보",
   "composer.model.details.back": "모델 목록으로 돌아가기",
   "composer.model.contextWindow": "컨텍스트 {{tokens}}",
   "composer.model.maxInput": "최대 입력 {{tokens}}",

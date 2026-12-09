@@ -148,6 +148,7 @@ export function ModelPicker() {
         const model = modelsByItemId.get(item.id);
         return model ? modelPickerDetails(model, t) : undefined;
       }}
+      detailsText={t("composer.model.details.action")}
       backLabel={t("composer.model.details.back")}
       label={switchLabel}
       placeholder={t("composer.model.search.placeholder")}

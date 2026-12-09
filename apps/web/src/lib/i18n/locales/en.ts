@@ -182,6 +182,7 @@ export const en = {
   "composer.model.search.placeholder": "Search models…",
   "composer.model.search.empty": "No models found",
   "composer.model.details": "Details for {{model}}",
+  "composer.model.details.action": "Details",
   "composer.model.details.back": "Back to models",
   "composer.model.contextWindow": "{{tokens}} context",
   "composer.model.maxInput": "{{tokens}} max input",

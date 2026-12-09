@@ -166,6 +166,7 @@
   "composer.model.search.placeholder": "搜索模型…",
   "composer.model.search.empty": "没有匹配的模型",
   "composer.model.details": "查看 {{model}} 的详情",
+  "composer.model.details.action": "详情",
   "composer.model.details.back": "返回模型列表",
   "composer.model.contextWindow": "上下文 {{tokens}}",
   "composer.model.maxInput": "最大输入 {{tokens}}",

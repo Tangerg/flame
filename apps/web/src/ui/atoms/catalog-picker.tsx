@@ -20,7 +20,6 @@ import {
   MENU_SURFACE,
   Popover,
   SearchField,
-  Tooltip,
   type OverlayPlacement,
 } from "@flame/ui";
 import { clsx } from "clsx";
@@ -62,11 +61,11 @@ const styles = stylex.create({
     width: "300px",
   },
   rankedPopup: {
-    "--menu-item-radius": `max(0px, calc(${radius.floatingPanel} - ${space.s2}))`,
+    "--layout-menu-inset": space.s2,
+    "--menu-item-radius": `max(0px, calc(${radius.floatingPanel} - ${layout.menuInset}))`,
     width: "336px",
     maxHeight: "min(320px, var(--available-height))",
     borderRadius: radius.floatingPanel,
-    padding: space.s2,
   },
   rankedBody: {
     display: { default: "flex", ":is([hidden])": "none" },
@@ -124,11 +123,14 @@ const styles = stylex.create({
       ':is([aria-current="true"])': surface.selected,
     },
   },
-  modelDetailsAction: { color: color.muted, marginInlineEnd: space.s1 },
+  modelDetailsAction: {
+    color: color.muted,
+    marginInlineEnd: space.s1,
+    paddingInline: space.s2,
+  },
   optionWarning: { display: "block", color: color.muted },
   footer: {
     "--ghost-hang": 0,
-    "--button-radius": `max(0px, calc(${radius.menu} - ${space.s1}))`,
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
@@ -136,7 +138,8 @@ const styles = stylex.create({
     gap: space.s2,
     flexShrink: 0,
     minInlineSize: 0,
-    padding: space.s1,
+    paddingInline: space.s1,
+    paddingBlock: `${space.s1} ${space.s2}`,
   },
   detailHeader: {
     display: "flex",
@@ -526,6 +529,7 @@ export function RankedCatalogPicker({
   finalFocus,
   groups,
   renderDetails,
+  detailsText,
   backLabel,
   feedback,
   actions,
@@ -544,6 +548,7 @@ export function RankedCatalogPicker({
     onOpenChange?: (open: boolean) => void;
     groups: CatalogPickerGroup[];
     renderDetails: (item: CatalogPickerItem) => CatalogPickerDetails | undefined;
+    detailsText: string;
     backLabel: string;
     feedback?: ReactNode;
     actions?: ReactNode;
@@ -640,25 +645,21 @@ export function RankedCatalogPicker({
         <CatalogChoiceContents item={item} groupLabel={groupLabel} />
       </button>
       {item.detailsLabel && (
-        <Tooltip>
-          <Button
-            aria-label={item.detailsLabel}
-            variant="ghost"
-            isIconOnly
-            size="sm"
-            {...stylex.props(styles.modelDetailsAction)}
-            onClick={(event) => {
-              const content = renderDetails(item);
-              if (!content) return;
-              if (!searching) setHeldHeight(popupRef.current?.offsetHeight);
-              detailOrigin.current = event.currentTarget;
-              setDetails(content);
-            }}
-          >
-            <Icon name="info" size="sm" />
-          </Button>
-          <Tooltip.Content>{item.detailsLabel}</Tooltip.Content>
-        </Tooltip>
+        <Button
+          aria-label={item.detailsLabel}
+          variant="ghost"
+          size="sm"
+          {...stylex.props(styles.modelDetailsAction, type.uiXs)}
+          onClick={(event) => {
+            const content = renderDetails(item);
+            if (!content) return;
+            if (!searching) setHeldHeight(popupRef.current?.offsetHeight);
+            detailOrigin.current = event.currentTarget;
+            setDetails(content);
+          }}
+        >
+          {detailsText}
+        </Button>
       )}
     </GridListItem>
   );
