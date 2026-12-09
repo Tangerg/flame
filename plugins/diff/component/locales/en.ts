@@ -87,6 +87,8 @@ export const en: Record<string, string> = {
   "review.again": "Review again",
   "review.updated": "This file changed since you marked it viewed.",
   "review.remaining": "{{remaining}} of {{total}} previewable files left to view",
+  "review.onlyPending": "Unviewed only",
+  "review.nonePending": "No previewable files left to view",
   "review.count": "Review feedback ({{count}})",
   "review.comment": "Comment",
   "review.chooseLines": "Specify lines",

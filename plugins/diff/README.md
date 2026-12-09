@@ -29,6 +29,10 @@ The reader and summary share viewed versions for the admitted release and
 Runtime. The Workspace diff catalogue entry opens a side preview with an
 explicit full-width control. Branch changes remain available when the working
 tree is clean.
+The file overview can show only pending previewable files. The path search
+still applies, and changes to a viewed patch put that file back in the list.
+Marking the open file viewed keeps its reader in place. The file arrows
+step among the remaining matches.
 A file-specific entry passes its normalized path to Runtime instead of searching
 a workspace-wide slice. Its independent Files command requests the workspace
 overview, retaining the current comparison. Web requests only `format: "visual"`.

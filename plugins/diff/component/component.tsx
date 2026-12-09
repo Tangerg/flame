@@ -88,6 +88,7 @@ interface DiffBookmark {
   focusPath: string;
   query: Query;
   filter: string;
+  onlyPending: boolean;
   layout: DiffLayout;
   selection: Selection;
   overviewTop: number;
@@ -172,6 +173,7 @@ function DiffPane({
     [locale],
   );
   const [filter, setFilter] = useState(bookmark?.filter ?? "");
+  const [onlyPending, setOnlyPending] = useState(bookmark?.onlyPending ?? false);
   const [layout, setLayout] = useState<DiffLayout>(
     bookmark?.layout ?? "unified",
   );
@@ -350,10 +352,13 @@ function DiffPane({
     !showingReader &&
     accepted !== undefined &&
     accepted.query.mode !== query.mode;
+  const pendingReview =
+    onlyPending && progress?.states.size ? progress.states : undefined;
   const { matching, navigationFiles, index } = fileNavigation(
     files,
     filter,
     file?.path,
+    pendingReview,
   );
   const positionVersion =
     accepted &&
@@ -453,6 +458,7 @@ function DiffPane({
         focusPath: workspace.focusPath,
         query,
         filter,
+        onlyPending,
         layout,
         selection,
         overviewTop: overviewScroll.current,
@@ -549,7 +555,9 @@ function DiffPane({
                     t={t}
                     files={navigationFiles}
                     index={index}
-                    filtered={Boolean(filter) && navigationFiles === matching}
+                    filtered={
+                      Boolean(filter || pendingReview) && navigationFiles === matching
+                    }
                     changes={fileChanges}
                     onOpen={openFile}
                   />
@@ -625,6 +633,11 @@ function DiffPane({
                 currentPath={selection.path}
                 listRef={list}
                 progress={progress}
+                onlyPending={Boolean(pendingReview)}
+                onOnlyPendingChange={(value) => {
+                  setOnlyPending(value);
+                  if (bodyViewport.current) bodyViewport.current.scrollTop = 0;
+                }}
                 copyAction={showingReader ? null : copyAction}
                 onSelect={(path) => openFile(path)}
               />

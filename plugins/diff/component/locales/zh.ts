@@ -79,6 +79,8 @@ export const zh: Record<string, string> = {
   "review.again": "待重新查看",
   "review.updated": "此文件在标为已查看后有更新。",
   "review.remaining": "待查看 {{remaining}} / {{total}} 个可预览文件",
+  "review.onlyPending": "仅待查看",
+  "review.nonePending": "列表里的可预览文件都已查看",
   "review.count": "审阅意见（{{count}}）",
   "review.comment": "批注",
   "review.chooseLines": "指定行号",

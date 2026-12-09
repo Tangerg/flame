@@ -30,6 +30,7 @@ export type FileVersion = { baseline: DiffBaseline; patch: string };
 export type ViewedFiles = Partial<
   Record<DiffMode, ReadonlyMap<string, FileVersion>>
 >;
+type ReviewState = "pending" | "viewed" | "changed";
 
 export function matchesFileVersion(
   comparison: ReturnType<typeof parseVisualDiff>,
@@ -49,7 +50,7 @@ export function reviewProgress(
   accepted: NonNullable<Read["accepted"]>,
   viewed: ReadonlyMap<string, FileVersion> | undefined,
 ) {
-  const states = new Map<string, "pending" | "viewed" | "changed">();
+  const states = new Map<string, ReviewState>();
   let remaining = 0;
   for (const file of accepted.diff.visual.manifest) {
     if (file.binary || !accepted.rendered.has(file.path)) continue;
@@ -124,26 +125,34 @@ export function presentDiff(read: Read, selection: Selection, query: Query) {
   };
 }
 
-// The reader steps through the filtered files while the open file matches the
-// filter, and through all files otherwise, so filtering never strands it.
 export function fileNavigation(
   files: DiffFile[],
   filter: string,
   openPath: string | undefined,
+  pendingReview?: ReadonlyMap<string, ReviewState>,
 ) {
   const needle = filter.toLocaleLowerCase();
-  const matching = files.filter((item) =>
-    `${item.path} ${item.previousPath ?? ""}`
-      .toLocaleLowerCase()
-      .includes(needle),
-  );
-  const navigationFiles = matching.some((item) => item.path === openPath)
+  const matches = (item: DiffFile) => {
+    const state = pendingReview?.get(item.path);
+    return (
+      (!pendingReview || state === "pending" || state === "changed") &&
+      `${item.path} ${item.previousPath ?? ""}`
+        .toLocaleLowerCase()
+        .includes(needle)
+    );
+  };
+  const matching = files.filter(matches);
+  const isOpen = (item: DiffFile) => item.path === openPath;
+  // A newly viewed file still anchors navigation between the remaining files.
+  const navigationFiles = matching.some(isOpen)
     ? matching
-    : files;
+    : pendingReview
+      ? files.filter((item) => isOpen(item) || matches(item))
+      : files;
   return {
     matching,
     navigationFiles,
-    index: navigationFiles.findIndex((item) => item.path === openPath),
+    index: navigationFiles.findIndex(isOpen),
   };
 }
 

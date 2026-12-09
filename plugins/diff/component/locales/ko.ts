@@ -83,6 +83,8 @@ export const ko: Record<string, string> = {
   "review.again": "다시 확인",
   "review.updated": "확인한 뒤 이 파일이 변경되었습니다.",
   "review.remaining": "미리 볼 수 있는 파일 {{total}}개 중 {{remaining}}개 미확인",
+  "review.onlyPending": "미확인만 표시",
+  "review.nonePending": "미리 볼 수 있는 파일을 모두 확인했습니다",
   "review.count": "검토 의견 ({{count}}개)",
   "review.comment": "의견",
   "review.chooseLines": "줄 지정",

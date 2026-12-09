@@ -92,6 +92,8 @@ export const de: Record<string, string> = {
   "review.again": "Erneut prüfen",
   "review.updated": "Diese Datei wurde geändert, nachdem du sie als gesehen markiert hast.",
   "review.remaining": "Noch {{remaining}} von {{total}} Dateien mit Vorschau anzusehen",
+  "review.onlyPending": "Nur ungesehene Dateien",
+  "review.nonePending": "Alle Dateien mit Vorschau wurden angesehen",
   "review.count": "Review-Feedback ({{count}})",
   "review.comment": "Kommentar",
   "review.chooseLines": "Zeilen angeben",

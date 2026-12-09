@@ -96,6 +96,8 @@ export const fr: Record<string, string> = {
   "review.again": "À revoir",
   "review.updated": "Ce fichier a changé depuis que vous l’avez marqué comme vu.",
   "review.remaining": "{{remaining}} fichiers à voir sur {{total}} fichiers prévisualisables",
+  "review.onlyPending": "À voir uniquement",
+  "review.nonePending": "Aucun fichier prévisualisable restant à voir",
   "review.count": "Commentaires de révision ({{count}})",
   "review.comment": "Commentaire",
   "review.chooseLines": "Indiquer les lignes",

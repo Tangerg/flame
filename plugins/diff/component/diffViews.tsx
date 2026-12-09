@@ -37,6 +37,7 @@ import {
   Popover,
   Select,
   Toolbar,
+  ToggleButton,
   useContentVisible,
   type DiffFileSummary,
   type DiffLineRange,
@@ -142,6 +143,8 @@ export function DiffOverview({
   currentPath,
   listRef,
   progress,
+  onlyPending,
+  onOnlyPendingChange,
   copyAction,
   onSelect,
 }: {
@@ -153,6 +156,8 @@ export function DiffOverview({
   currentPath: string | null;
   listRef: RefObject<HTMLElement | null>;
   progress: ReturnType<typeof reviewProgress> | undefined;
+  onlyPending: boolean;
+  onOnlyPendingChange: (pressed: boolean) => void;
   copyAction: ReactNode;
   onSelect: (path: string) => void;
 }) {
@@ -166,6 +171,11 @@ export function DiffOverview({
       : undefined;
   const textFiles = files.filter((item) => !item.binary);
   const reviewTotal = progress?.states.size ?? 0;
+  const reviewSummary =
+    progress && reviewTotal > 0
+      ? t("review.remaining", { remaining: progress.remaining, total: reviewTotal })
+      : undefined;
+  const summary = [matchSummary, reviewSummary].filter(Boolean).join(" · ");
   // A total is stated only when every text file reports that count.
   const total = (key: "added" | "removed") =>
     textFiles.every((item) => item[key] !== undefined)
@@ -174,25 +184,20 @@ export function DiffOverview({
   return (
     <PanelSection
       title={comparisonTotal}
-      description={
-        (matchSummary || reviewTotal > 0) && (
-          <>
-            {matchSummary && <span aria-hidden="true">{matchSummary}</span>}
-            {progress && reviewTotal > 0 && (
-              <span role="status">
-                {matchSummary && " · "}
-                {t("review.remaining", {
-                  remaining: progress.remaining,
-                  total: reviewTotal,
-                })}
-              </span>
-            )}
-          </>
-        )
-      }
+      description={summary || undefined}
       actions={
         textFiles.length > 0 ? (
           <>
+            {reviewSummary && (
+              <ToggleButton
+                size="sm"
+                variant="ghost"
+                pressed={onlyPending}
+                onPressedChange={onOnlyPendingChange}
+              >
+                {t("review.onlyPending")}
+              </ToggleButton>
+            )}
             <DiffStat
               title={t("stat.title")}
               added={total("added")}
@@ -209,9 +214,16 @@ export function DiffOverview({
         className={hasMatches ? "sr-only" : undefined}
       >
         {hasMatches ? (
-          (matchSummary ?? comparisonTotal)
+          (summary || comparisonTotal)
         ) : (
-          <EmptyState size="compact" title={t("nomatch.title")} />
+          <EmptyState
+            size="compact"
+            title={t(
+              onlyPending && progress?.remaining === 0
+                ? "review.nonePending"
+                : "nomatch.title",
+            )}
+          />
         )}
       </div>
       <DiffFileList

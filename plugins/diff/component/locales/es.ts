@@ -95,6 +95,8 @@ export const es: Record<string, string> = {
   "review.again": "Volver a revisar",
   "review.updated": "Este archivo cambió después de marcarlo como visto.",
   "review.remaining": "{{remaining}} de {{total}} archivos con vista previa por revisar",
+  "review.onlyPending": "Solo pendientes",
+  "review.nonePending": "No quedan archivos con vista previa por revisar",
   "review.count": "Comentarios de revisión ({{count}})",
   "review.comment": "Comentario",
   "review.chooseLines": "Indicar líneas",

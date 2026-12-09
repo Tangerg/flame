@@ -82,6 +82,8 @@ export const ja: Record<string, string> = {
   "review.again": "要再確認",
   "review.updated": "確認済みにした後にこのファイルが変更されました。",
   "review.remaining": "プレビュー可能な {{total}} 件のうち未確認は {{remaining}} 件",
+  "review.onlyPending": "未確認のみ",
+  "review.nonePending": "プレビュー可能なファイルはすべて確認済みです",
   "review.count": "レビューコメント（{{count}} 件）",
   "review.comment": "コメント",
   "review.chooseLines": "行を指定",

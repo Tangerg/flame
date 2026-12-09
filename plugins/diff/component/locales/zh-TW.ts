@@ -79,6 +79,8 @@ export const zhTW: Record<string, string> = {
   "review.again": "待重新查看",
   "review.updated": "此檔案在標為已查看後有更新。",
   "review.remaining": "待查看 {{remaining}} / {{total}} 個可預覽檔案",
+  "review.onlyPending": "只顯示待查看",
+  "review.nonePending": "清單中的可預覽檔案都已查看",
   "review.count": "審閱意見（{{count}}）",
   "review.comment": "批註",
   "review.chooseLines": "指定行號",
