@@ -1,23 +1,32 @@
 import * as stylex from "@stylexjs/stylex";
 import {
   type ComponentProps,
+  type KeyboardEvent,
   type ReactElement,
   type ReactNode,
   type Ref,
   type RefObject,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { Button, MENU_SURFACE, SearchField, type OverlayPlacement } from "@flame/ui";
+import {
+  Button,
+  floatingRow,
+  guardComboboxEnter,
+  isImeKey,
+  MENU_SURFACE,
+  Popover,
+  SearchField,
+  type OverlayPlacement,
+} from "@flame/ui";
 import { clsx } from "clsx";
 import { color, layout, radius, space, surface, type, weight } from "@flame/ui/tokens.stylex";
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
+import { GridList, GridListHeader, GridListItem, GridListSection } from "react-aria-components";
 import { Icon } from "@/ui/icons/index";
-import { Popover } from "@flame/ui";
-import { floatingRow } from "@flame/ui";
-import { guardComboboxEnter } from "@flame/ui";
 import { searchWithWordSegmentation } from "@/lib/i18n/searchWords";
 
 const styles = stylex.create({
@@ -29,6 +38,9 @@ const styles = stylex.create({
     borderRadius: radius.menu,
   },
   searchIcon: { marginInlineStart: space.s2 },
+  plainSearchInput: {
+    paddingInlineStart: `calc(${space.s2} - var(--field-border-width, var(--border-width)))`,
+  },
 
   row: { cursor: "default", userSelect: "none" },
   rowText: { minWidth: 0 },
@@ -51,11 +63,13 @@ const styles = stylex.create({
   rankedPopup: {
     width: "336px",
     maxHeight: "min(320px, var(--available-height))",
+    borderRadius: radius.floatingPanel,
   },
   rankedBody: {
     display: { default: "flex", ":is([hidden])": "none" },
     flex: 1,
     flexDirection: "column",
+    gap: space.s1,
     minHeight: 0,
   },
   empty: {
@@ -93,22 +107,33 @@ const styles = stylex.create({
     fontWeight: weight.medium,
     userSelect: "none",
   },
-  footer: { flexShrink: 0, minWidth: 0, padding: space.s1 },
-  optionPreview: {
+  rankedItem: {
+    "--button-radius": radius.menu,
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    alignItems: "center",
+    columnGap: space.s1,
+  },
+  modelChoice: {
+    fontFamily: "inherit",
+    backgroundColor: {
+      "@media (hover: hover)": { ":hover": surface.default },
+      ':is([aria-current="true"])': surface.selected,
+    },
+  },
+  modelDetailsAction: { color: color.muted, marginInlineEnd: space.s1 },
+  optionWarning: { display: "block", color: color.muted },
+  footer: {
+    "--ghost-hang": 0,
+    "--button-radius": `max(0px, calc(${radius.menu} - ${space.s1}))`,
     display: "flex",
     alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
     gap: space.s2,
     flexShrink: 0,
-    minBlockSize: "var(--control-height-xs)",
     minInlineSize: 0,
-    marginBlockStart: space.s1,
-    paddingInline: space.s2,
-  },
-  optionSummary: {
-    flex: "1 1 auto",
-    minInlineSize: 0,
-    color: color.muted,
-    overflowWrap: "anywhere",
+    padding: space.s1,
   },
   detailHeader: {
     display: "flex",
@@ -143,18 +168,18 @@ interface CatalogPickerItem {
   keywords?: readonly string[];
   active?: boolean;
   caption?: string;
-  summary?: string;
+  warning?: string;
+  detailsLabel?: string;
 }
 
 export interface CatalogPickerGroup {
   id: string;
-  label: string;
+  label?: string;
   items: CatalogPickerItem[];
 }
 
 interface CatalogPickerDetails {
   title: string;
-  actionLabel: string;
   body: ReactNode;
 }
 
@@ -220,6 +245,48 @@ function catalogTrigger(trigger: ReactElement | undefined, label: string, classN
   );
 }
 
+function CatalogSearchField({
+  placeholder,
+  clearLabel,
+  value,
+  input,
+  showIcon = true,
+  onClear,
+  onValueChange,
+}: {
+  placeholder: string;
+  clearLabel: string;
+  value: string;
+  input: ComponentProps<typeof SearchField.Input>;
+  showIcon?: boolean;
+  onClear?: () => void;
+  onValueChange?: (value: string) => void;
+}) {
+  return (
+    <SearchField
+      variant="secondary"
+      value={value}
+      onClear={onClear}
+      onValueChange={onValueChange}
+      {...stylex.props(styles.searchBox)}
+    >
+      <SearchField.Group {...stylex.props(styles.searchGroup)}>
+        {showIcon && <SearchField.SearchIcon {...stylex.props(styles.searchIcon)} />}
+        <SearchField.Input
+          {...input}
+          aria-label={placeholder}
+          placeholder={placeholder}
+          className={clsx(
+            input.className,
+            stylex.props(!showIcon && styles.plainSearchInput).className,
+          )}
+        />
+        <SearchField.ClearButton aria-label={clearLabel} />
+      </SearchField.Group>
+    </SearchField>
+  );
+}
+
 function CatalogSearch({
   placeholder,
   clearLabel,
@@ -238,39 +305,28 @@ function CatalogSearch({
       ref={ref}
       onKeyDown={(event) => guardComboboxEnter(event, listRef.current)}
       render={({ defaultValue: _defaultValue, ...input }) => (
-        <SearchField
-          variant="secondary"
+        <CatalogSearchField
+          placeholder={placeholder}
+          clearLabel={clearLabel}
           value={"value" in input && typeof input.value === "string" ? input.value : ""}
           onClear={onClear}
-          {...stylex.props(styles.searchBox)}
-        >
-          <SearchField.Group {...stylex.props(styles.searchGroup)}>
-            <SearchField.SearchIcon {...stylex.props(styles.searchIcon)} />
-            <SearchField.Input {...input} aria-label={placeholder} placeholder={placeholder} />
-            <SearchField.ClearButton aria-label={clearLabel} />
-          </SearchField.Group>
-        </SearchField>
+          input={input}
+        />
       )}
     />
   );
 }
 
-function CatalogRow(item: CatalogPickerItem, groupLabel?: string) {
+function CatalogChoiceContents({
+  item,
+  groupLabel,
+}: {
+  item: CatalogPickerItem;
+  groupLabel?: string;
+}) {
   const caption = item.caption === groupLabel ? undefined : item.caption;
   return (
-    <ComboboxPrimitive.Item
-      key={item.id}
-      value={item}
-      title={item.label}
-      aria-description={item.summary}
-      aria-current={item.active || undefined}
-      data-current={item.active ? "" : undefined}
-      {...stylex.props(
-        floatingRow(item.leading ? "pick" : "pickPlain", "md"),
-        styles.row,
-        item.active && styles.rowCurrent,
-      )}
-    >
+    <>
       {item.leading}
       <span {...stylex.props(styles.rowText)}>
         <span {...stylex.props(styles.rowLine, caption ? styles.captionedLine : undefined)}>
@@ -279,8 +335,33 @@ function CatalogRow(item: CatalogPickerItem, groupLabel?: string) {
             <span {...stylex.props(styles.caption, styles.fitRowText, type.uiXs)}>{caption}</span>
           )}
         </span>
+        {item.warning && (
+          <span aria-hidden="true" {...stylex.props(styles.optionWarning, type.uiXs)}>
+            {item.warning}
+          </span>
+        )}
       </span>
       {item.active ? <Icon name="check" size="xs" {...stylex.props(styles.mark)} /> : <span />}
+    </>
+  );
+}
+
+function CatalogRow(item: CatalogPickerItem, groupLabel?: string) {
+  return (
+    <ComboboxPrimitive.Item
+      key={item.id}
+      value={item}
+      title={item.label}
+      aria-description={item.warning}
+      aria-current={item.active || undefined}
+      data-current={item.active ? "" : undefined}
+      {...stylex.props(
+        floatingRow(item.leading ? "pick" : "pickPlain", "md"),
+        styles.row,
+        item.active && styles.rowCurrent,
+      )}
+    >
+      <CatalogChoiceContents item={item} groupLabel={groupLabel} />
     </ComboboxPrimitive.Item>
   );
 }
@@ -288,9 +369,11 @@ function CatalogRow(item: CatalogPickerItem, groupLabel?: string) {
 function CatalogGroup({ group }: { group: CatalogPickerGroup }) {
   return (
     <ComboboxPrimitive.Group items={group.items} {...stylex.props(styles.group)}>
-      <ComboboxPrimitive.GroupLabel {...stylex.props(styles.groupLabel, type.uiXs)}>
-        {group.label}
-      </ComboboxPrimitive.GroupLabel>
+      {group.label && (
+        <ComboboxPrimitive.GroupLabel {...stylex.props(styles.groupLabel, type.uiXs)}>
+          {group.label}
+        </ComboboxPrimitive.GroupLabel>
+      )}
       <ComboboxPrimitive.Collection>
         {(item: CatalogPickerItem) => CatalogRow(item, group.label)}
       </ComboboxPrimitive.Collection>
@@ -442,7 +525,7 @@ export function RankedCatalogPicker({
   renderDetails,
   backLabel,
   feedback,
-  footer,
+  actions,
   label,
   placeholder,
   emptyLabel,
@@ -460,39 +543,64 @@ export function RankedCatalogPicker({
     renderDetails: (item: CatalogPickerItem) => CatalogPickerDetails | undefined;
     backLabel: string;
     feedback?: ReactNode;
-    footer?: ReactNode;
+    actions?: ReactNode;
   }) {
   const [open, setOpen] = useState(false);
   const { query, setQuery, searching, items } = useCatalogSearch(groups);
+  const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const detailBackRef = useRef<HTMLButtonElement>(null);
+  const detailOrigin = useRef<HTMLButtonElement | null>(null);
   const wasShowingDetails = useRef(false);
-  const [highlightedId, setHighlightedId] = useState<string>();
   const [heldHeight, setHeldHeight] = useState<number>();
   const [details, setDetails] = useState<CatalogPickerDetails>();
-  const options = items.flatMap((item) => ("items" in item ? item.items : [item]));
-  const preview =
-    options.find((item) => item.id === highlightedId) ??
-    (searching ? options[0] : options.find((item) => item.active));
-  const previewDetails = preview && renderDetails(preview);
   const showingDetails = details !== undefined;
+  const showSearchIcon =
+    !groups.length || groups.some((group) => group.items.some((item) => item.leading));
 
   const updateQuery = (value: string) => {
     if (!searching && value.trim() && groups.length > 0) {
       setHeldHeight(popupRef.current?.offsetHeight);
     }
-    setHighlightedId(undefined);
     setQuery(value);
   };
-  const clearSearch = () => {
-    searchRef.current?.focus();
-    updateQuery("");
+  const choose = (item: CatalogPickerItem) => {
+    onSelect(item);
+    setOpen(false);
+  };
+  const navigateFromSearch = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (
+      isImeKey(event.nativeEvent) ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.shiftKey
+    )
+      return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const choices = listRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[data-slot="catalog-choice"]',
+      );
+      const choice = event.key === "ArrowDown" ? choices?.[0] : choices?.[choices.length - 1];
+      if (choice) {
+        event.preventDefault();
+        choice.focus();
+      }
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      const first = items[0];
+      if (!event.repeat && searching && first && !("items" in first)) choose(first);
+    }
   };
   useLayoutEffect(() => {
     if (open && showingDetails) detailBackRef.current?.focus({ preventScroll: true });
-    if (open && !showingDetails && wasShowingDetails.current)
-      searchRef.current?.focus({ preventScroll: true });
+    if (open && !showingDetails && wasShowingDetails.current) {
+      const target = detailOrigin.current?.isConnected ? detailOrigin.current : searchRef.current;
+      target?.focus({ preventScroll: true });
+    }
     wasShowingDetails.current = open && showingDetails;
   }, [open, showingDetails]);
   useEffect(() => {
@@ -503,14 +611,64 @@ export function RankedCatalogPicker({
     return () => cancelAnimationFrame(frame);
   }, [open, searching, groups]);
 
+  const renderModelItem = (item: CatalogPickerItem, groupLabel?: string) => (
+    <GridListItem
+      key={item.id}
+      id={item.id}
+      textValue={item.label}
+      focusMode="child"
+      {...stylex.props(styles.rankedItem)}
+    >
+      <button
+        type="button"
+        data-slot="catalog-choice"
+        data-current={item.active ? "" : undefined}
+        data-focus-inset=""
+        title={item.label}
+        aria-current={item.active || undefined}
+        aria-description={item.warning}
+        onClick={() => choose(item)}
+        {...stylex.props(
+          floatingRow(item.leading ? "pick" : "pickPlain", "md"),
+          styles.modelChoice,
+        )}
+      >
+        <CatalogChoiceContents item={item} groupLabel={groupLabel} />
+      </button>
+      {item.detailsLabel && (
+        <Button
+          aria-label={item.detailsLabel}
+          title={item.detailsLabel}
+          variant="ghost"
+          isIconOnly
+          size="sm"
+          {...stylex.props(styles.modelDetailsAction)}
+          onClick={(event) => {
+            const content = renderDetails(item);
+            if (!content) return;
+            if (!searching) setHeldHeight(popupRef.current?.offsetHeight);
+            detailOrigin.current = event.currentTarget;
+            setDetails(content);
+          }}
+        >
+          <Icon name="info" size="sm" />
+        </Button>
+      )}
+    </GridListItem>
+  );
+
   return (
     <Popover
       open={open}
-      onOpenChange={(nextOpen) => {
+      onOpenChange={(nextOpen, event) => {
+        if (!nextOpen && event.reason === "escape-key" && showingDetails) {
+          event.cancel();
+          setDetails(undefined);
+          return;
+        }
         setOpen(nextOpen);
         onOpenChange?.(nextOpen);
         setQuery("");
-        setHighlightedId(undefined);
         setHeldHeight(undefined);
         setDetails(undefined);
       }}
@@ -535,62 +693,45 @@ export function RankedCatalogPicker({
         )}
       >
         <div hidden={showingDetails} {...stylex.props(styles.rankedBody)}>
-          <ComboboxPrimitive.Root<CatalogPickerItem>
-            items={items}
-            filter={null}
-            value={null}
-            inputValue={query}
-            onInputValueChange={updateQuery}
-            onItemHighlighted={(item, { reason }) => {
-              if (item && reason !== "none") setHighlightedId(item.id);
+          <CatalogSearchField
+            value={query}
+            placeholder={placeholder}
+            clearLabel={clearLabel}
+            showIcon={showSearchIcon}
+            onValueChange={updateQuery}
+            input={{
+              ref: searchRef,
+              "aria-controls": listId,
+              onKeyDown: navigateFromSearch,
             }}
-            onValueChange={(item) => {
-              if (!item) return;
-              onSelect(item);
-              setOpen(false);
-            }}
-            itemToStringLabel={(item) => item.label}
-            autoHighlight
-            inline
-            open
+          />
+          <div {...stylex.props(styles.feedback, styles.hideWhenEmpty)}>{feedback}</div>
+          <GridList
+            ref={listRef}
+            id={listId}
+            aria-label={label}
+            disallowTypeAhead
+            {...stylex.props(styles.list, styles.groupedList)}
+            renderEmptyState={() =>
+              emptyLabel == null ? null : (
+                <div {...stylex.props(styles.empty, type.uiSm)}>{emptyLabel}</div>
+              )
+            }
           >
-            <div {...stylex.props(styles.content)}>
-              <CatalogSearch
-                ref={searchRef}
-                listRef={listRef}
-                placeholder={placeholder}
-                clearLabel={clearLabel}
-                onClear={clearSearch}
-              />
-              <div {...stylex.props(styles.feedback, styles.hideWhenEmpty)}>{feedback}</div>
-              <CatalogResults
-                label={label}
-                emptyLabel={emptyLabel}
-                searching={searching}
-                listRef={listRef}
-              />
-            </div>
-            {(previewDetails || options.some((item) => item.summary)) && (
-              <div {...stylex.props(styles.optionPreview)}>
-                <span {...stylex.props(styles.optionSummary, type.uiXs)}>{preview?.summary}</span>
-                {previewDetails && (
-                  <Button
-                    aria-label={previewDetails.actionLabel}
-                    variant="ghost"
-                    isIconOnly
-                    size="sm"
-                    onClick={() => {
-                      if (!searching) setHeldHeight(popupRef.current?.offsetHeight);
-                      setDetails(previewDetails);
-                    }}
-                  >
-                    <Icon name="info" size="xs" />
-                  </Button>
-                )}
-              </div>
-            )}
-            {footer && <div {...stylex.props(styles.footer)}>{footer}</div>}
-          </ComboboxPrimitive.Root>
+            {items.flatMap((item) => {
+              if (!("items" in item)) return renderModelItem(item);
+              if (!item.label) return item.items.map((model) => renderModelItem(model));
+              return (
+                <GridListSection key={item.id} id={item.id} {...stylex.props(styles.group)}>
+                  <GridListHeader {...stylex.props(styles.groupLabel, type.uiXs)}>
+                    {item.label}
+                  </GridListHeader>
+                  {item.items.map((model) => renderModelItem(model, item.label))}
+                </GridListSection>
+              );
+            })}
+          </GridList>
+          {actions && <div {...stylex.props(styles.footer)}>{actions}</div>}
         </div>
         {details && (
           <>

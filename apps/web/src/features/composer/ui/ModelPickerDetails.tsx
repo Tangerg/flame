@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { providerDisplayName } from "@flame/ui/provider-labels";
 import { color, space, type } from "@flame/ui/tokens.stylex";
 import { type SelectableModel } from "@/features/providers/public/queries";
 import { reasoningEffortLabel } from "@/features/providers/public/reasoningEffort";
@@ -48,10 +49,6 @@ function modelInputFacts(model: SelectableModel, list: Intl.ListFormat, t: Trans
   return facts;
 }
 
-export function modelInputSummary(model: SelectableModel, list: Intl.ListFormat, t: Translate) {
-  return modelInputFacts(model, list, t).join(" · ");
-}
-
 function modelDetails(model: SelectableModel, list: Intl.ListFormat, t: Translate) {
   const tokenLimits = model.tokenLimits;
   return [
@@ -87,14 +84,13 @@ function modelDetails(model: SelectableModel, list: Intl.ListFormat, t: Translat
 
 export function modelPickerDetails(model: SelectableModel, t: Translate) {
   const list = new Intl.ListFormat(localeToBcp47(activeLocale()));
-  const facts = modelDetails(model, list, t);
-  if (!facts.length) return undefined;
   return {
     title: model.label,
-    actionLabel: t("composer.model.details", { model: model.label }),
     body: (
       <ul {...stylex.props(styles.facts, type.uiSm)}>
-        {facts.map((fact) => (
+        <li>{providerDisplayName(model.provider)}</li>
+        {model.id !== model.label && <li>{model.id}</li>}
+        {modelDetails(model, list, t).map((fact) => (
           <li key={fact}>{fact}</li>
         ))}
       </ul>

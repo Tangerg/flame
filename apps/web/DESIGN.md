@@ -814,18 +814,18 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   The model catalog supplies display names and capabilities. While it loads, the
   trigger stays available with its action label. An unlisted model keeps its
   recorded ID, and opening the picker explains its absence from the catalog.
-  The picker lists recent choices and provider groups in one column, with
-  each model shown once. Its search field and rows keep the same horizontal
-  inset when filtering. Search matches words in any order across model names,
-  IDs, and providers, and puts an exact model name or ID before partial matches.
+  The picker lists each model once. A single provider uses one list without
+  repeated provider labels or icons. With multiple providers, recent choices
+  appear before provider groups. The search field and rows keep their inset
+  when filtering. Search matches words in any order across model names, IDs,
+  and providers, and puts an exact model name or ID before partial matches.
   The current model has a check and is identified to assistive technology.
-  The summary below the results shows the context size and input types of the
-  highlighted model, or the current model before navigation. It updates for
-  pointer and keyboard navigation. The details button shows limits and
-  capabilities in the same panel. Returning restores the query and search
-  focus. The search field stays in place as a query narrows the results.
-  Provider settings and catalog refresh keep their places in the picker while
-  filtering. Clearing a query is an action on the search field. The provider
+  Each model has a separate details button and a selection button. Details
+  show the provider, model ID, limits, and supported inputs and outputs in
+  the same panel. Back and Escape preserve the query and return focus to the
+  details button. The search field stays in place as a query narrows the
+  results. Clearing a query is an action on the search field. Provider setup
+  and catalog refresh share an inset row beneath the list. The provider
   settings page uses the same names as the picker and shows credential
   information in the provider's form.
   Reasoning effort appears beside the model when it offers at least two levels.
@@ -840,8 +840,8 @@ Flame is a **product UI**, not a marketing site. Spacing comes from the `space` 
   Reference a file begins at the retained editor selection and uses the same
   caret-anchored suggestions as typing `@`. Undo starts with the loaded draft,
   including an empty draft.
-  With images in the draft, the model picker explains a highlighted model's
-  incompatibility below the list. If the delivery model explicitly excludes
+  With images in the draft, a model that cannot accept images has a note in
+  its row. If the delivery model explicitly excludes
   images, the Composer explains how to proceed at the point of sending and
   holds the draft through keyboard and button submission. Steering uses the
   running model's capabilities. Each image's view and remove actions name

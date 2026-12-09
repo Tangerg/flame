@@ -1,10 +1,12 @@
 import { failureText } from "@/lib/rpcErrors";
 import { tupleKey } from "@/lib/tupleKey";
+import * as stylex from "@stylexjs/stylex";
 import { useMemo } from "react";
-import { activeLocale, localeToBcp47, type Translate, useT } from "@/lib/i18n/index";
+import { type Translate, useT } from "@/lib/i18n/index";
 import { Icon, ProviderIcon, RankedCatalogPicker, type CatalogPickerGroup } from "@/ui/index";
-import { Button, FormActions, Alert, Tooltip } from "@flame/ui";
+import { Alert, Button, Tooltip } from "@flame/ui";
 import { providerDisplayName } from "@flame/ui/provider-labels";
+import { space } from "@flame/ui/tokens.stylex";
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { openWorkspaceSettingsPane } from "@/features/workspace/public/navigation";
 import { useSettingsPaneForIntent } from "@/features/settings/public/intent";
@@ -15,7 +17,12 @@ import { AgentComposerChip } from "@/ui/agent/index";
 import { useSelectedModelSelection } from "@/features/composer/public/selectedModel";
 import { useComposer } from "@/features/composer/public/composer";
 import { useComposerChoicePopup } from "@/features/composer/ui/composerToolbarPopup";
-import { modelInputSummary, modelPickerDetails } from "@/features/composer/ui/ModelPickerDetails";
+import { modelPickerDetails } from "@/features/composer/ui/ModelPickerDetails";
+
+const styles = stylex.create({
+  configureAction: { paddingInline: space.s1 },
+});
+
 type Selection = NonNullable<ReturnType<typeof useSelectedModelSelection>>;
 
 function modelItemId(model: SelectableModel): string {
@@ -30,19 +37,18 @@ function modelGroups(
   t: Translate,
 ): CatalogPickerGroup[] {
   const showProvider = new Set(Array.from(models.values(), (model) => model.provider)).size > 1;
-  const list = new Intl.ListFormat(localeToBcp47(activeLocale()));
   const modelItem = (id: string, model: SelectableModel) => {
     const providerName = providerDisplayName(model.provider);
-    const imageWarning =
-      carriesImages && model.rejectsInput("image")
-        ? t("composer.attachImage.unsupported")
-        : undefined;
     return {
       id,
       label: model.label,
+      detailsLabel: t("composer.model.details", { model: model.label }),
       caption: showProvider ? providerName : undefined,
-      summary: imageWarning ?? (modelInputSummary(model, list, t) || undefined),
-      leading: <ProviderIcon provider={model.provider} size="md" />,
+      warning:
+        carriesImages && model.rejectsInput("image")
+          ? t("composer.attachImage.unsupported")
+          : undefined,
+      leading: showProvider ? <ProviderIcon provider={model.provider} size="md" /> : undefined,
       keywords: [model.provider, model.id, providerName],
       active: model.provider === selection?.provider && model.id === selection.modelId,
     };
@@ -53,6 +59,14 @@ function modelGroups(
     const model = models.get(id);
     return model ? [modelItem(id, model)] : [];
   });
+  if (!showProvider) {
+    if (!models.size) return [];
+    const remaining = [...models].flatMap(([id, model]) =>
+      recentIds.has(id) ? [] : [modelItem(id, model)],
+    );
+    return [{ id: "models", items: [...recentItems, ...remaining] }];
+  }
+
   const providers = new Map<string, CatalogPickerGroup>();
   for (const [id, model] of models) {
     if (recentIds.has(id)) continue;
@@ -109,6 +123,7 @@ export function ModelPicker() {
   const resolvingLabel = selection !== undefined && !selected && isPending;
   const label = selected?.label ?? (resolvingLabel ? undefined : selection?.modelId) ?? switchLabel;
   const refreshLabel = t(readFailed ? "common.retry" : "composer.models.refresh");
+  const configureLabel = t("providers.setup.action");
   const refreshButton = (
     <Button
       aria-label={refreshLabel}
@@ -179,26 +194,22 @@ export function ModelPicker() {
           )}
         </>
       }
-      footer={
-        <FormActions
-          label={switchLabel}
-          auxiliaryAction={
-            <Button
-              onClick={() =>
-                openWorkspaceSettingsPane(
-                  workspace,
-                  providersPane,
-                  popup.triggerRef.current ?? undefined,
-                )
-              }
-              variant={emptyCatalog ? "tertiary" : "ghost"}
-              size="sm"
-            >
-              <Icon name="settings" size="sm" />
-              {t("providers.setup.action")}
-            </Button>
-          }
-        >
+      actions={
+        <>
+          <Button
+            variant={emptyCatalog ? "tertiary" : "ghost"}
+            size="sm"
+            {...stylex.props(!emptyCatalog && styles.configureAction)}
+            onClick={() =>
+              openWorkspaceSettingsPane(
+                workspace,
+                providersPane,
+                popup.triggerRef.current ?? undefined,
+              )
+            }
+          >
+            {configureLabel}
+          </Button>
           {readFailed ? (
             refreshButton
           ) : (
@@ -207,7 +218,7 @@ export function ModelPicker() {
               <Tooltip.Content>{refreshLabel}</Tooltip.Content>
             </Tooltip>
           )}
-        </FormActions>
+        </>
       }
       clearLabel={t("common.clearSearch")}
       onSelect={(item) => {
