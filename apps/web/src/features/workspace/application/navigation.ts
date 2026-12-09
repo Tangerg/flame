@@ -207,7 +207,7 @@ export function openWorkspaceViewAtPath(
   origin?: HTMLElement,
 ): void {
   workspace.navigation.focusFile(path);
-  workspace.navigation.openView(viewId, { origin });
+  workspace.navigation.openView(viewId, { origin, target: null });
 }
 
 export function openWorkspaceFile(

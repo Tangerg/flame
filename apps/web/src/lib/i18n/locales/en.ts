@@ -681,6 +681,7 @@ export const en = {
   "agent.turnResults.title": "Turn results",
   "agent.turnResults.files": "Recorded file changes",
   "agent.turnResults.review": "Review current workspace changes",
+  "agent.turnResults.reviewFile": "Review current diff",
   "agent.turnResults.activity": "Commands and issues",
   "taskOverview.running": "Work in progress",
   "taskOverview.context": "Context usage",

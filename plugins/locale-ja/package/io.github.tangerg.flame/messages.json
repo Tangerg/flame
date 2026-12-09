@@ -609,6 +609,7 @@
   "agent.turnResults.title": "今回の結果",
   "agent.turnResults.files": "記録されたファイルの変更",
   "agent.turnResults.review": "現在の作業領域の変更をレビュー",
+  "agent.turnResults.reviewFile": "現在の差分を確認",
   "agent.turnResults.activity": "コマンドと問題",
   "taskOverview.running": "実行中の作業",
   "taskOverview.context": "コンテキスト使用量",

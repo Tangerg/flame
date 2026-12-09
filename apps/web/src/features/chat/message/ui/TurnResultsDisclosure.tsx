@@ -10,7 +10,7 @@ import {
   toneInk,
   vocab,
 } from "@flame/ui";
-import { space, type as typeStep } from "@flame/ui/tokens.stylex";
+import { rowInset, space, type as typeStep } from "@flame/ui/tokens.stylex";
 import { workspaceLabels } from "@flame/ui/workspace-labels";
 import { useT } from "@/lib/i18n/index";
 import { useWorkspace } from "@/features/workspace/public/workspace";
@@ -36,6 +36,13 @@ const styles = stylex.create({
   disclosure: { marginBlockStart: space.s3 },
   sections: { display: "grid", gap: space.s3 },
   status: { flexShrink: 0, alignSelf: "center" },
+  fileRow: { display: "flex", alignItems: "center", gap: space.s2, minInlineSize: 0 },
+  reviewFile: {
+    display: "inline-flex",
+    alignItems: "center",
+    minBlockSize: "max(var(--control-height-sm), var(--control-target-min))",
+    marginInlineEnd: rowInset.inline,
+  },
 });
 
 export function TurnResultsDisclosure({
@@ -87,6 +94,7 @@ function TurnResultsDetails({
   const openSource = useOpenReferenceSource();
   const diffViews = useWorkspaceViews().filter(({ material }) => material === "diff");
   const diffView = diffViews.length === 1 ? diffViews[0] : undefined;
+  const reviewFile = t("agent.turnResults.reviewFile");
   // A root prefix preserves literal backslashes in POSIX file names.
   const fileLabels = workspaceLabels(Array.from(results.files.keys(), (path) => `/${path}`));
   const reveal = (tool: ToolCall, origin: HTMLElement) => {
@@ -129,17 +137,30 @@ function TurnResultsDetails({
         >
           <RecordGroup variant="list">
             {Array.from(results.files, ([path, tool]) => (
-              <RecordButton
-                key={path}
-                title={path}
-                aria-label={`${path} · ${t("reference.openSource")}`}
-                onClick={({ currentTarget }) => reveal(tool, currentTarget)}
-              >
-                <RecordSummary
-                  size="sm"
-                  title={<PathLabel suffix={fileLabels.get(`/${path}`) ?? path} />}
-                />
-              </RecordButton>
+              <div key={path} {...stylex.props(styles.fileRow)}>
+                <RecordButton
+                  title={path}
+                  aria-label={`${path} · ${t("reference.openSource")}`}
+                  onClick={({ currentTarget }) => reveal(tool, currentTarget)}
+                >
+                  <RecordSummary
+                    size="sm"
+                    title={<PathLabel suffix={fileLabels.get(`/${path}`) ?? path} />}
+                  />
+                </RecordButton>
+                {diffView && (
+                  <Link
+                    aria-label={`${path} · ${reviewFile}`}
+                    onClick={({ currentTarget }) =>
+                      openWorkspaceViewAtPath(workspace, diffView.id, path, currentTarget)
+                    }
+                    {...stylex.props(styles.reviewFile, typeStep.uiSm, vocab.hold)}
+                    render={<ButtonPrimitive />}
+                  >
+                    {reviewFile}
+                  </Link>
+                )}
+              </div>
             ))}
           </RecordGroup>
         </PanelSection>

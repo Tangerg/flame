@@ -531,8 +531,9 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
 - Turn results summarize the recorded files and tool issues beneath the reply.
   Expanding them brings the results into view. File rows lead with the name
   and add the shortest distinguishing directory for duplicate names. They
-  open the original tool record. The separate workspace review action in the
-  files heading opens the live comparison, which can include other changes.
+  open the original tool record. The review action beside a file reads its
+  current working-tree diff. The files heading opens the workspace comparison,
+  which can include other changes.
   Commands use their recorded purpose when available and open their original
   invocation and outcome.
 - Start parallel task lives in the shared session menu. It shows the confirmed

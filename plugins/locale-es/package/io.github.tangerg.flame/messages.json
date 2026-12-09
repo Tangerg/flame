@@ -629,6 +629,7 @@
   "agent.turnResults.title": "Resultados de este turno",
   "agent.turnResults.files": "Cambios de archivos registrados",
   "agent.turnResults.review": "Revisar los cambios actuales del espacio de trabajo",
+  "agent.turnResults.reviewFile": "Revisar la diferencia actual",
   "agent.turnResults.activity": "Comandos e incidencias",
   "taskOverview.running": "Trabajo en curso",
   "taskOverview.context": "Uso del contexto",

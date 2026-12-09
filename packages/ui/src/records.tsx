@@ -143,6 +143,8 @@ const styles = stylex.create({
   summaryGlyph: { flexShrink: 0, color: color.muted },
   summaryCopy: { display: "grid", gap: space.s1, flex: 1, minWidth: 0 },
   summaryTitle: {
+    flexGrow: { ":only-child": 1 },
+    minInlineSize: 0,
     color: color.foreground,
     fontWeight: weight.medium,
     overflowWrap: "anywhere",

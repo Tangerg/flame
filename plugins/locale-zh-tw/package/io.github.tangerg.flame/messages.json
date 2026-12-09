@@ -627,6 +627,7 @@
   "agent.turnResults.title": "本輪結果",
   "agent.turnResults.files": "已記錄的檔案變更",
   "agent.turnResults.review": "審閱目前工作區變更",
+  "agent.turnResults.reviewFile": "審閱目前差異",
   "agent.turnResults.activity": "命令與問題",
   "taskOverview.running": "執行中的工作",
   "taskOverview.context": "上下文用量",
