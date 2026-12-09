@@ -82,14 +82,6 @@ func (r RecoveryCommit) RecoveredSessionIDs() iter.Seq[identity.SessionID] {
 	}
 }
 
-func (r RecoveryCommit) lostRunCount() int {
-	count := 0
-	for tree := range r.LostTrees() {
-		count += len(tree.runs)
-	}
-	return count
-}
-
 func (r RecoveryCommit) ModelInvocations() []ModelInvocationRecovery {
 	return cloneRecoveryModels(r.modelInvocations)
 }

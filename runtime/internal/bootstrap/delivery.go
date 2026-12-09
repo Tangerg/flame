@@ -2,8 +2,6 @@ package bootstrap
 
 import (
 	"context"
-	"errors"
-	"log/slog"
 	"net/http"
 	"sync"
 	"time"
@@ -14,7 +12,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	runtimehttp "github.com/Tangerg/flame/runtime/internal/delivery/http"
-	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
@@ -107,20 +104,11 @@ func (h *runtimeApplication) startWorkers(ctx context.Context) <-chan struct{} {
 }
 
 func (h *runtimeApplication) runRecovery(ctx context.Context) {
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
-	for {
-		if err := h.recoverUncertainExecutions(ctx); err == nil {
-			break
-		} else if ctx.Err() == nil && !errors.Is(err, errStartupRunRecoveryPending) {
-			slog.ErrorContext(ctx, "runtime: original startup recovery is pending", telemetry.Error(err))
+	h.workers.recovery.RunWorker(ctx, func(ctx context.Context) error {
+		if err := h.recoverUncertainExecutions(ctx); err != nil {
+			return err
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
-	h.workers.resumeMaintenance(ctx)
-	h.workers.recovery.RunWorker(ctx)
+		h.workers.resumeMaintenance(ctx)
+		return nil
+	})
 }

@@ -18,6 +18,7 @@ import (
 	mcpapp "github.com/Tangerg/flame/runtime/internal/application/integration/mcp"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/models"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
+	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
@@ -358,10 +359,18 @@ func assembleBootRecovery(cfg assemblyConfig, execution executionComposition, ca
 		return nil, nil, fmt.Errorf("runtime: boot recovery: %w", err)
 	}
 
-	ownershipRecovery, err := ownership.NewRecovery(bootRecovery, goalDriver)
+	ownershipRecovery, err := ownership.NewRecovery(bootRecovery, goalDriver, admissionGate)
 	if err != nil {
 		return nil, nil, fmt.Errorf("runtime: ownership recovery: %w", err)
 	}
+	// Parked and pending executions depend on their original sources, so a
+	// source change may settle or lose them.
+	policy.invalidations.follow(func(notice invalidation.Notice) {
+		switch notice.Resource {
+		case invalidation.MCP, invalidation.Plugins, invalidation.Models, invalidation.Resync:
+			ownershipRecovery.Wake()
+		}
+	})
 	return recoveryPersistence, ownershipRecovery, nil
 }
 

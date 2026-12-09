@@ -126,6 +126,7 @@ func (s *segmentPump) settleMaintenanceFence() {
 		entry.owner.stop()
 	}
 	if !boundary.closed() {
+		s.segments.admission.ReportUnsettled()
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(s.ownerCtx), runCleanupTimeout)

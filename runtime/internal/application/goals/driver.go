@@ -57,6 +57,7 @@ type Driver struct {
 	tasks          *taskgroup.Group
 	now            func() time.Time
 	newIncarnation func() (goalref.IncarnationID, error)
+	unsettled      chan struct{}
 
 	mutations *SessionMutations
 }
@@ -100,9 +101,13 @@ func NewDriver(
 		tasks:          &taskgroup.Group{},
 		now:            time.Now,
 		newIncarnation: func() (goalref.IncarnationID, error) { return goalref.ParseIncarnation(uuid.NewString()) },
+		unsettled:      make(chan struct{}, 1),
 		mutations:      mutations,
 	}, nil
 }
+
+// Unsettled is signaled when a drive fails and leaves its Goal for Reconcile.
+func (d *Driver) Unsettled() <-chan struct{} { return d.unsettled }
 
 type StartCommand struct {
 	SessionID    identity.SessionID

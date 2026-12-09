@@ -191,15 +191,18 @@ func TestInstalledToolProposalIsApprovedExecutedAndRetainedWithoutTransformRepla
 				}
 				r = reopenPluginRuntime(t, r, &cfg)
 				r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 3 })
-				if test.loss == failedContributor || test.loss == mismatchedContributor {
-					waitCallContributorState(t, r, contributor.ID, protocol.MCPServerFailed)
-					if err := r.application.workers.recovery.ReconcileStartup(t.Context()); err != nil {
-						t.Fatal(err)
-					}
-				}
 				if test.loss != keptContributor {
 					lost := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
-					if lost.Status != protocol.RunStatusFinished || lost.Outcome == nil || lost.Outcome.Type != runoutcome.Lost {
+					if lost.Status != protocol.RunStatusFinished {
+						// A contributor still connecting at startup fails later; recovery learns it from the source change.
+						waitForRunOutcomeAfter(t, t.Context(), r.api, started.RunID, runoutcome.Lost, func() {
+							workerCtx, cancel := context.WithCancel(t.Context())
+							joins := r.application.startWorkers(workerCtx)
+							t.Cleanup(func() { cancel(); <-joins })
+						})
+						lost = r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: started.RunID}, "").(*protocol.RunRef)
+					}
+					if lost.Outcome == nil || lost.Outcome.Type != runoutcome.Lost {
 						t.Fatalf("unavailable captured contributor blocked or silently changed waiting recovery: %+v", lost)
 					}
 				} else {

@@ -18,10 +18,15 @@ type Gate struct {
 	treeMutations     map[string]treeMutationKind
 	workspaceBindings map[*workspaceBinding]struct{}
 	changed           chan struct{}
-	resolveTree       func(string) (string, error)
-	treesOverlap      func(string, string) (bool, error)
-	settleRetirement  func(context.Context, identity.SessionID) error
-	rollbackPending   func(context.Context, identity.SessionID) (bool, error)
+	// recoveryDeferred holds Sessions recovery skipped because another owner
+	// held them or a workspace rollback fenced them; their next release by a
+	// non-recovery owner makes recovery due.
+	recoveryDeferred map[identity.SessionID]struct{}
+	recoveryDue      chan struct{}
+	resolveTree      func(string) (string, error)
+	treesOverlap     func(string, string) (bool, error)
+	settleRetirement func(context.Context, identity.SessionID) error
+	rollbackPending  func(context.Context, identity.SessionID) (bool, error)
 }
 
 type GateConfig struct {
@@ -56,7 +61,18 @@ func NewGate(cfg GateConfig) (*Gate, error) {
 		treeMutations:     make(map[string]treeMutationKind),
 		workspaceBindings: make(map[*workspaceBinding]struct{}),
 		changed:           make(chan struct{}),
+		recoveryDeferred:  make(map[identity.SessionID]struct{}),
+		recoveryDue:       make(chan struct{}, 1),
 	}, nil
+}
+
+// ReportUnsettled makes ownership recovery due: an owner gave up its Session
+// without settling its Run.
+func (g *Gate) ReportUnsettled() {
+	select {
+	case g.recoveryDue <- struct{}{}:
+	default:
+	}
 }
 
 type reservedRun struct {
@@ -123,8 +139,9 @@ func (r RunAdmission) Release() {
 	g := r.lease.gate
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if _, exists := g.pending[r.lease]; exists {
+	if run, exists := g.pending[r.lease]; exists {
 		delete(g.pending, r.lease)
+		g.releaseSessionLocked(run.sessionID)
 		g.notifyLocked()
 	}
 }
@@ -160,11 +177,26 @@ func (g *Gate) acquireForegroundSession(ctx context.Context, sessionID identity.
 func (g *Gate) AcquireRecoverySession(ctx context.Context, sessionID identity.SessionID) (release func(), ok bool, err error) {
 	g.mu.Lock()
 	release, ok, err = g.acquireSessionLocked(sessionID, sessionRecovery)
+	if err == nil && !ok {
+		g.recoveryDeferred[sessionID] = struct{}{}
+	}
 	g.mu.Unlock()
 	if err != nil || !ok {
 		return nil, false, err
 	}
-	return g.checkRollbackFence(ctx, sessionID, release)
+	pending, err := g.rollbackPending(ctx, sessionID)
+	if err != nil || pending {
+		// Deferring while the claim is held keeps the rollback from settling
+		// between this check and the deferral.
+		if pending {
+			g.mu.Lock()
+			g.recoveryDeferred[sessionID] = struct{}{}
+			g.mu.Unlock()
+		}
+		release()
+		return nil, false, err
+	}
+	return release, true, nil
 }
 
 func (g *Gate) checkRollbackFence(ctx context.Context, sessionID identity.SessionID, release func()) (func(), bool, error) {
@@ -184,7 +216,13 @@ func (g *Gate) acquireSessionLocked(sessionID identity.SessionID, kind sessionCl
 		return nil, false, nil
 	}
 	g.claims[sessionID] = kind
-	return g.releaseReservation(func() { delete(g.claims, sessionID) }), true, nil
+	return g.releaseReservation(func() {
+		delete(g.claims, sessionID)
+		// A fenced Session would otherwise make every recovery pass due again.
+		if kind != sessionRecovery {
+			g.releaseSessionLocked(sessionID)
+		}
+	}), true, nil
 }
 
 func (g *Gate) AcquireRun(ctx context.Context, sessionID identity.SessionID, cwd string) (RunAdmission, bool, error) {
@@ -235,7 +273,10 @@ func (g *Gate) BeginMaintenance(runID identity.RunID) (release func(), ok bool) 
 	delete(g.runs, runID)
 	reservation := &maintenanceReservation{run: run}
 	g.maintenance[reservation] = struct{}{}
-	return g.releaseReservation(func() { delete(g.maintenance, reservation) }), true
+	return g.releaseReservation(func() {
+		delete(g.maintenance, reservation)
+		g.releaseSessionLocked(run.sessionID)
+	}), true
 }
 
 func (g *Gate) AcquireWorkspaceBinding(cwd string) (release func(), ok bool, err error) {
@@ -432,6 +473,14 @@ func (g *Gate) releaseReservation(remove func()) func() {
 		remove()
 		g.notifyLocked()
 	})
+}
+
+func (g *Gate) releaseSessionLocked(sessionID identity.SessionID) {
+	if _, deferred := g.recoveryDeferred[sessionID]; !deferred || g.activeSessionLocked(sessionID) {
+		return
+	}
+	delete(g.recoveryDeferred, sessionID)
+	g.ReportUnsettled()
 }
 
 func (g *Gate) notifyLocked() {

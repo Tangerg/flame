@@ -12,6 +12,7 @@ import (
 
 	localruntime "github.com/Tangerg/flame/packages/local-runtime"
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
+	"github.com/Tangerg/flame/runtime/internal/application/ownership"
 	"github.com/Tangerg/flame/runtime/internal/config"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -220,5 +221,5 @@ func (i *Instance) PluginControl() http.Handler { return i.application.pluginCon
 func (i *Instance) CheckPlugins(context.Context) error { return i.stores.Admission.RecoveryError() }
 
 func startupRecoveryDeferred(err error) bool {
-	return errors.Is(err, framehost.ErrRecoveryRequired) || errors.Is(err, errStartupRunRecoveryPending)
+	return errors.Is(err, framehost.ErrRecoveryRequired) || errors.Is(err, ownership.ErrRecoveryPending)
 }

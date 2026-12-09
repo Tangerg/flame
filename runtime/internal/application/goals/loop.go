@@ -86,6 +86,11 @@ func (d *Driver) launchLocked(
 			close(drive.done)
 			if drive.err == nil {
 				d.mutations.forget(sessionID, drive)
+				return
+			}
+			select {
+			case d.unsettled <- struct{}{}:
+			default:
 			}
 		}()
 		defer func() {

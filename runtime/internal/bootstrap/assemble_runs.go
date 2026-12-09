@@ -187,8 +187,6 @@ const (
 	startupRunRecovered
 )
 
-var errStartupRunRecoveryPending = errors.New("runtime: startup Run recovery is still pending")
-
 func startupRunRecovery(stores *persistence.Bundle, sweepPluginContent func(context.Context) error, runCoordinator *runs.Coordinator, recoveryPersistence *persistence.RecoveryStore, executor *executionadapter.InteractionExecutor, ownershipRecovery *ownership.RecoveryCoordinator) func(context.Context) error {
 	var recoveryMu sync.Mutex
 	phase := startupRunPreparation
@@ -217,11 +215,11 @@ func startupRunRecovery(stores *persistence.Bundle, sweepPluginContent func(cont
 		if err != nil && !uncertainPending {
 			return fmt.Errorf("runtime: revive uncertain executions: %w", err)
 		}
-		if err := ownershipRecovery.ReconcileStartup(ctx); err != nil {
+		if err := ownershipRecovery.Reconcile(ctx); err != nil {
 			return fmt.Errorf("runtime: reconcile abandoned ownership: %w", err)
 		}
 		if acceptedPending || uncertainPending {
-			return errStartupRunRecoveryPending
+			return ownership.ErrRecoveryPending
 		}
 		phase = startupRunRecovered
 		return nil

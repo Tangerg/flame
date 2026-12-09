@@ -83,28 +83,28 @@ func NewRecovery(
 	}, nil
 }
 
-func (r *Recovery) Reconcile(ctx context.Context) (int, error) {
+func (r *Recovery) Reconcile(ctx context.Context) error {
 	if err := r.subtreeCancellations.ReviveAcceptedSubtreeCancellations(ctx); err != nil {
-		return 0, err
+		return err
 	}
 	claims, err := r.claimAbandonedSessions(ctx)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	defer claims.release()
 	planner, err := newRecoveryPlanner(ctx, r, claims)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	commit, err := planner.plan()
 	if err != nil {
-		return 0, err
+		return err
 	}
 	if err := r.store.CommitRecovery(ctx, commit); err != nil {
-		return 0, fmt.Errorf("runs: commit ownership recovery: %w", err)
+		return fmt.Errorf("runs: commit ownership recovery: %w", err)
 	}
 	r.publishRecoveredReadModels(commit)
-	return commit.lostRunCount(), nil
+	return nil
 }
 
 type recoverySessionClaims struct {
@@ -179,10 +179,11 @@ func (r *Recovery) claimAbandonedSessions(
 			claims.release()
 			return nil, fmt.Errorf("runs: acquire recovery Session %q: %w", sessionID, err)
 		}
-		if ok {
-			admitted[sessionID] = struct{}{}
-			claims.releases = append(claims.releases, release)
+		if !ok {
+			continue
 		}
+		admitted[sessionID] = struct{}{}
+		claims.releases = append(claims.releases, release)
 	}
 	// A continuation can be accepted between the catalog read and admission.
 	current, err := r.store.ListRecoveryCandidates(ctx)
