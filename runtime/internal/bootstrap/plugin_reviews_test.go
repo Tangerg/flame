@@ -29,17 +29,14 @@ import (
 )
 
 func reviewExamplePackage(t *testing.T) string {
-	return reviewAuthorPackage(t, "package", "reviews")
+	return reviewAuthorPackage(t, ".", "reviews")
 }
 
-func reviewAuthorPackage(t *testing.T, packagePath, executable string) string {
+func reviewAuthorPackage(t *testing.T, project, executable string) string {
 	t.Helper()
 	source := t.TempDir()
 	authorRoot := filepath.Join("..", "..", "..", "examples", "plugins", "reviews")
-	packageRoot := filepath.Join(authorRoot, packagePath)
-	if err := os.CopyFS(source, os.DirFS(packageRoot)); err != nil {
-		t.Fatal(err)
-	}
+	copyProjectPackage(t, filepath.Join(authorRoot, project), source)
 	if err := os.MkdirAll(filepath.Join(source, "bin"), 0700); err != nil {
 		t.Fatal(err)
 	}

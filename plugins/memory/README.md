@@ -241,8 +241,7 @@ the captured target or discards an open draft. Empty or unavailable targets do
 not offer a reset that would imply retained records.
 
 The resource is ordinary prebuilt ESM from `component/component.tsx`, using shared React,
-public SDK and UI provider context. Build `icons` and `ui`, install plugin dependencies,
-and use `node tooling/plugins/build-components.mjs` (or `--check` for exact reproduction).
+public SDK and UI provider context. The release build compiles it.
 
 The ordinary Memory component consumes the generated CAPABILITY_JSON and typed
 method maps through the public SDK. Its exact own installation/contribution binds

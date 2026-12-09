@@ -186,6 +186,27 @@ async function buildManagedBackends(backends, { source, output }) {
     });
 }
 
+// Release builds compile the declared component from source; packages never
+// carry a prebuilt copy.
+export async function buildDeclaredComponent({ project, resources }) {
+  const plan = await readBuildPlan(project);
+  const components = plan.declaration.components ?? [];
+  const entries = new Set(components.map(({ entry }) => entry));
+  if (entries.size !== 1)
+    throw new Error("component contributions must share one declared entry");
+  const [entry] = entries;
+  const [{ rolldown }, { buildComponent }] = await Promise.all([
+    import("rolldown"),
+    import("@flame/component-sdk/build"),
+  ]);
+  await buildComponent({
+    compiler: rolldown,
+    input: join(project, "component/component.tsx"),
+    output: await resolvePackageResource(resources, entry),
+    expectedExports: components.map((component) => component.export),
+  });
+}
+
 async function archivePath(plan, { source, archives, os, arch }) {
   if (!archives) return;
   await validateDestination(source, archives);
@@ -250,6 +271,8 @@ export async function buildPlugin(options) {
   await mkdir(output);
   try {
     await cp(join(source, "package"), output, { recursive: true });
+    if (plan.declaration.components?.length)
+      await buildDeclaredComponent({ project: source, resources: output });
     if (plan.mcp) await buildNativeBackends(plan.mcp, options);
     if (plan.managed.length) await buildManagedBackends(plan.managed, options);
     if (archive) await mkdir(archives, { recursive: true });
@@ -267,10 +290,7 @@ export async function buildPlugin(options) {
     throw failure;
   }
 }
-if (
-  process.argv[1] &&
-  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+if (import.meta.main) {
   const { values } = parseArgs({
     options: {
       source: { type: "string" },

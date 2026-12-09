@@ -6,17 +6,8 @@ masters and discovery metadata. The public SDK builds ordinary prebuilt ESM;
 React, JSX and UI controls use the workbench's shared module instances. Icon code
 and metadata are bundled private dependencies, with no second catalog or HTML guest.
 
-Build the local icon package and UI package, install the portable toolchain, then
-run from the repository root:
-
-```sh
-npm run build --prefix plugins
-npm run check:resources --prefix plugins
-```
-
-Generated ESM is tracked for installation; edit the source and rebuild it. The
-component has no callable contribution or backend process. Search filters immutable
-package content through local React state. Count grammar follows the SDK
+The component has no callable contribution or backend process. Search filters
+immutable package content through local React state. Count grammar follows the SDK
 translator's plural selection over each locale catalog. Install and enable the package explicitly
 to expose its workspace view. Runtime admits its exact release resources through
 the same subscription-owned module loading path as other installed components.

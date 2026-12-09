@@ -99,7 +99,7 @@ node tooling/plugins/build-author-kit.mjs --plugin usagereports --output /absolu
 ```
 
 The exported full-stack project has its own lock, packed SDKs and prebuilt
-development tools. Its generate/typecheck/test/build/package commands require
+development tools. Its generate/typecheck/test/package commands require
 no Go source or compiler. Runtime installation executes no build or npm install.
 
 Use the [pre-release data policy](../../DEVELOPMENT.md#pre-release-data-policy)

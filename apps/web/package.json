@@ -12,14 +12,13 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "check:locales": "node scripts/check-locales.mjs",
     "check:bundle": "node --test scripts/check-bundle-artifacts.test.mjs webArtifacts.test.mjs && vite build && node scripts/check-bundle-artifacts.mjs",
-    "check:plugin-resources": "node ../../tooling/plugins/build-components.mjs --check",
     "check:plugin-modules": "node scripts/check-plugin-modules.mjs",
-    "check": "npm run typecheck && npm run test && npm run check:locales && npm run check:bootstrap && npm run check:plugin-resources && npm run check:bundle && npm run check:plugin-modules",
+    "check": "npm run typecheck && npm run test && npm run check:locales && npm run check:bootstrap && npm run check:bundle && npm run check:plugin-modules",
     "format": "prettier --write .",
     "check:bootstrap": "node scripts/check-bootstrap.mjs",
     "build:dev": "vite build --mode development --minify false",
-    "lab": "vite --config vite.lab.config.ts --open /lab/",
-    "lab:build": "vite build --config vite.lab.config.ts && node scripts/check-lab-build.mjs"
+    "lab": "node ../../tooling/plugins/build-components.mjs && vite --config vite.lab.config.ts --open /lab/",
+    "lab:build": "node ../../tooling/plugins/build-components.mjs && vite build --config vite.lab.config.ts && node scripts/check-lab-build.mjs"
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",

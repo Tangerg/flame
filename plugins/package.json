@@ -3,13 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node ../tooling/plugins/build-components.mjs",
     "typecheck": "tsc --noEmit && tsc -p backend.tsconfig.json",
-    "check:resources": "node ../tooling/plugins/build-components.mjs --check",
     "check:i18n": "node ../tooling/plugins/check-i18n.mjs",
     "test": "node --test deliverables/scripts/*.test.mjs && node ../tooling/plugins/test-sources.mjs",
-    "check": "npm run typecheck && npm test && npm run check:i18n && npm run check:resources",
-    "generate": "node ../tooling/plugins/generate-contracts.mjs && npm run build"
+    "check": "npm run typecheck && npm test && npm run check:i18n",
+    "generate": "node ../tooling/plugins/generate-contracts.mjs"
   },
   "dependencies": {
     "@a2ui/react": "0.17.0",

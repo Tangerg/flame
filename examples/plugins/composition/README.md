@@ -11,8 +11,8 @@ both packages contribute to each other:
 - Consumer independently exports an inspector to Provider's details point.
 
 The consumer's Go-independent JSON point files are the contract sources. Provider
-owns `details.json`; Consumer owns the other three. `build.mjs` copies each into
-the other package as a projection and checks byte equality. Declarations and React
+owns `details.json`; Consumer owns the other three. `contracts.mjs` copies each
+into the other package as a projection. Declarations and React
 code consume those files; the host has no example-specific branch. Point-value
 schemas own contribution data. `PluginComponent<Input, Props>` owns the ordinary
 typed React input/props contract. Runtime owns installation and point resolution;
@@ -23,19 +23,15 @@ From the repository root:
 ```sh
 make setup
 npm run typecheck --workspace @flame/composition-example
-npm run build --workspace @flame/composition-example
-npm run check:resources --workspace @flame/composition-example
-mkdir -p out/plugins/composition
-mkdir out/plugins/composition/consumer out/plugins/composition/provider
-cp -R examples/plugins/composition/consumer/package/. out/plugins/composition/consumer/
-cp -R examples/plugins/composition/provider/package/. out/plugins/composition/provider/
-go run ./runtime/cmd/pluginpack --source "$PWD/out/plugins/composition/consumer"
-go run ./runtime/cmd/pluginpack --source "$PWD/out/plugins/composition/provider"
+for name in consumer provider; do
+  node tooling/plugins/build.mjs --source examples/plugins/composition/$name \
+    --output "$PWD/out/plugins/composition/$name"
+done
 ```
 
-Use new output directories for each release. The original `pluginpack` builder
-projects the source metadata into Frame's `manifest.json`;
-the source directories are not installable releases. These packages contain only
+Use new output directories for each release. The builder compiles each
+component and projects the source metadata into Frame's `manifest.json`; the
+source directories are not installable releases. These packages contain only
 portable component resources, so no native build target is required.
 
 Install the built `out/plugins/composition/consumer` and

@@ -119,8 +119,8 @@ npm run typecheck
 npm run package -- --output /absolute/new/package --archives /absolute/new/releases
 ```
 
-Run the kit's tests and component build when present. Keep archives outside the
-build output. The release contains the complete declared resources and passes
+Run the kit's tests when present; packaging compiles its component. Keep archives
+outside the build output. The release contains the complete declared resources and passes
 immutable content verification before Runtime admits it.
 
 To publish a catalog, build an archive with `--archive-url` and collect the
@@ -186,19 +186,12 @@ backend needs no capability descriptor. See the
 
 ## Shared page resources
 
-Build installed component resources through the same shared exports as Web:
-
-```sh
-npm run build --workspace @flame/icons
-npm run build --workspace @flame/ui
-npm run build --workspace @flame/plugins
-npm run check --workspace @flame/plugins
-```
-
-The [component SDK](../sdk/typescript/component/README.md) defines placements,
+Components compile against the same shared exports as Web. The
+[component SDK](../sdk/typescript/component/README.md) defines placements,
 captured targets, and component lifetime. The package declaration selects the
-entry. The builder validates compiled exports before publishing the ESM and its
-graph. Rebuild and select the matching release to exercise new component code.
+entry. Each release build compiles `component/component.tsx` and validates its
+exports before publishing the ESM and its graph. Rebuild and select the matching
+release to exercise new component code.
 
 ## Installed settings
 

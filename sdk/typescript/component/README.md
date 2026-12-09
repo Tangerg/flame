@@ -484,8 +484,7 @@ The original backend receipt owns the business outcome.
 Use `buildComponent` from `@flame/component-sdk/build` with the source `input`,
 the declared `output` path to a `.js` module and `compiler: rolldown` from the
 author toolchain's locked dependency graph. Pass `expectedExports` to check the
-declared exports before publishing the module and its graph. `check: true` compares
-both generated files with the current build.
+declared exports before publishing the module and its graph.
 The authored `runtime-profile.json` names the exact modules shared by the host
 and installed components. It also owns the browser targets, component export name
 and module graph filename and version. The generated TypeScript, JSON and Go

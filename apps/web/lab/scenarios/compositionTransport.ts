@@ -7,7 +7,6 @@ import type {
 } from "@flame/runtime-client/wire";
 import { type ComponentReference } from "@flame/component-sdk";
 import { componentExport } from "@flame/component-sdk/runtime-profile";
-import moduleGraph from "../../../../examples/plugins/composition/provider/package/io.github.tangerg.flame/components/modules.generated.json";
 import {
   PROTOCOL,
   type CloseProof,
@@ -30,8 +29,14 @@ export async function createCompositionTransport(
   installation: PluginInstallation,
   entry: PluginClientComponent,
 ) {
-  const { default: moduleSource } =
-    await import("../../../../examples/plugins/composition/provider/package/io.github.tangerg.flame/components/component.js?raw");
+  const [{ default: moduleSource }, { default: moduleGraphSource }] = await Promise.all([
+    import("../../../../examples/plugins/composition/provider/package/io.github.tangerg.flame/components/component.js?raw"),
+    import("../../../../examples/plugins/composition/provider/package/io.github.tangerg.flame/components/modules.generated.json?raw"),
+  ]);
+  const moduleGraph = JSON.parse(moduleGraphSource) as {
+    runtimeProfile: string;
+    sharedSpecifiers: string[];
+  };
   const bytes = new TextEncoder().encode(moduleSource);
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   const digest = Array.from(new Uint8Array(hash), (byte) =>

@@ -3,7 +3,9 @@ package bootstrap
 import (
 	"context"
 	json "encoding/json/v2"
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,6 +31,26 @@ func preparePluginFixture(ctx context.Context, destination string) error {
 	command.Dir = filepath.Join(filepath.Dir(file), "../..")
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	return command.Run()
+}
+
+// copyProjectPackage copies a plugin project's package resources and compiles
+// its component into the copy, as the release builder does.
+func copyProjectPackage(t *testing.T, project, destination string) {
+	t.Helper()
+	if err := os.CopyFS(destination, os.DirFS(filepath.Join(project, "package"))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(project, "component", "component.tsx")); errors.Is(err, fs.ErrNotExist) {
+		return
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	_, file, _, _ := goruntime.Caller(0)
+	builder := filepath.Join(filepath.Dir(file), "../../../tooling/plugins/build-components.mjs")
+	command := exec.CommandContext(t.Context(), "node", builder, "--project", project, "--resources", destination)
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("compile %s component: %v\n%s", project, err, output)
+	}
 }
 
 func testMCPServer(endpoint string) map[string]any {

@@ -3,7 +3,6 @@ package bootstrap
 import (
 	json "encoding/json/v2"
 	"errors"
-	"path/filepath"
 	"testing"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
@@ -29,7 +28,7 @@ func TestInstalledReviewsPointUsesCapturedCollaboratorsAndCurrentConsumerLifetim
 		r.waitServerState(t.Context(), id.Origin, id.Name, protocol.MCPServerConnected)
 		return id
 	}
-	analyzerSource := reviewAuthorPackage(t, filepath.Join("analyzer", "package"), "review-analyzer")
+	analyzerSource := reviewAuthorPackage(t, "analyzer", "review-analyzer")
 	analyzer := activate(analyzerSource, "analyzer")
 	wait(analyzer, "analyzer")
 	consumerSource := reviewExamplePackage(t)

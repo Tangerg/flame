@@ -3,9 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
-    "generate": "npm run build",
     "check": "npm run typecheck"
   },
   "dependencies": {
@@ -19,7 +17,6 @@
   "devDependencies": {
     "typescript": "^7.0.2",
     "@types/react": "^19.3.3",
-    "rolldown": "^1.4.0",
     "prettier": "^3.10.2"
   }
 }

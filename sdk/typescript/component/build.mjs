@@ -1,13 +1,4 @@
-import {
-  copyFile,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rename,
-  rm,
-  unlink,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import profile from "./runtime-profile.generated.json" with { type: "json" };
@@ -20,7 +11,6 @@ export async function buildComponent({
   output,
   compiler,
   expectedExports,
-  check = false,
 }) {
   if (typeof compiler !== "function")
     throw new TypeError("component compiler is required");
@@ -41,9 +31,13 @@ export async function buildComponent({
     throw new Error(
       `component exports must match declared contributions (generated ${exports.join(", ")}, declared ${expectedExports.join(", ")})`,
     );
-  const artifacts = new ComponentArtifacts(output, code, graph);
-  if (check) await artifacts.verify();
-  else await artifacts.publish();
+  const directory = dirname(output);
+  await mkdir(directory, { recursive: true });
+  await writeFile(output, code);
+  await writeFile(
+    join(directory, profile.moduleGraph.filename),
+    JSON.stringify(graph, null, 2) + "\n",
+  );
   return { exports, graph };
 }
 
@@ -224,65 +218,5 @@ async function compileComponent(input, filename, compiler) {
     return { code: entry.code, graph };
   } finally {
     await bundle.close();
-  }
-}
-
-class ComponentArtifacts {
-  #directory;
-  #entry;
-  #graph;
-
-  constructor(output, code, graph) {
-    this.#directory = dirname(output);
-    this.#entry = { path: output, bytes: Buffer.from(code) };
-    this.#graph = {
-      path: join(this.#directory, profile.moduleGraph.filename),
-      bytes: Buffer.from(JSON.stringify(graph, null, 2) + "\n"),
-    };
-  }
-
-  async verify() {
-    for (const { path, bytes } of [this.#entry, this.#graph]) {
-      if (!(await readFile(path)).equals(bytes))
-        throw new Error(`component output differs, rebuild ${path}`);
-    }
-  }
-
-  async publish() {
-    await mkdir(this.#directory, { recursive: true });
-    const stage = await mkdtemp(join(this.#directory, ".flame-component-"));
-    const entry = join(stage, "entry");
-    const graph = join(stage, "graph");
-    const previous = join(stage, "previous");
-    let preserveStage = false;
-    try {
-      await writeFile(entry, this.#entry.bytes);
-      await writeFile(graph, this.#graph.bytes);
-      let hadEntry = true;
-      try {
-        await copyFile(this.#entry.path, previous);
-      } catch (error) {
-        if (error.code !== "ENOENT") throw error;
-        hadEntry = false;
-      }
-      await rename(entry, this.#entry.path);
-      try {
-        await rename(graph, this.#graph.path);
-      } catch (error) {
-        try {
-          if (hadEntry) await rename(previous, this.#entry.path);
-          else await unlink(this.#entry.path);
-        } catch (restoreError) {
-          preserveStage = true;
-          throw new AggregateError(
-            [error, restoreError],
-            `could not restore the component entry after publication failed, inspect ${stage}`,
-          );
-        }
-        throw error;
-      }
-    } finally {
-      if (!preserveStage) await rm(stage, { recursive: true, force: true });
-    }
   }
 }

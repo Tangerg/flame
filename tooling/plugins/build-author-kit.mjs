@@ -226,8 +226,7 @@ try {
           ? "tsc --noEmit && tsc -p backend.tsconfig.json"
           : "tsc --noEmit",
       ...(hasTests ? { test: "node test-sources.mjs" } : {}),
-      ...(component ? { build: "node build-component.mjs" } : {}),
-      ...(managed ? { package: "node build.mjs --source ." } : {}),
+      package: "node build.mjs --source .",
     };
     const consumer = {
       name: `${plugin}-author`,
@@ -274,8 +273,6 @@ try {
     // Every packing input has been consumed; drop the frozen tree before the
     // author project's own install so it never ships inside the release.
     await rm(frozenTree, { recursive: true, force: true });
-    if (component)
-      await writeScript("author-component.mjs", "build-component.mjs");
     run(
       "npm",
       ["install", "--ignore-scripts", ...(offline ? ["--offline"] : [])],
@@ -290,7 +287,6 @@ try {
       )
         throw new Error(`author dependency escapes its own project: ${name}`);
     run("npm", ["run", "typecheck"], output);
-    if (component) run("npm", ["run", "build"], output);
     if (managed) run("npm", ["run", "generate"], output);
     if (hasTests) {
       const node = await stageNode({

@@ -89,8 +89,8 @@ TypeScript across product, lab, SDK, author and build sources before type erasur
 Rolldown resolves literal imports with the Web path aliases and StyleX source
 export conditions. Imports between features must resolve to the target feature’s public directory.
 The app composition root wires the concrete feature implementations. Test fixtures
-and packaged distributions have separate checks. Agent public types expose neutral facts. Installed component
-build checks verify their published modules and resources against the host's
+and packaged distributions have separate checks. Agent public types expose neutral facts. Each release build
+compiles its component and verifies the published modules against the host's
 shared module list.
 
 Each plugin keeps executable composition in `backend/`, private Go behavior in
@@ -100,8 +100,8 @@ real executables; they do not import private application, persistence or transpo
 packages. Memory retains its canonical publisher, while independent Reviews
 retains the contract its analyzer consumes.
 The builder accepts explicit source/output directories. Installation consumes an
-assembled package in `out/`, never a source directory. Generated ESM and contracts
-have the corresponding component/backend owner. Memory, Schedules and Skills
+assembled package in `out/`, never a source directory. Generated contracts have
+the corresponding component/backend owner; component ESM exists only in builds. Memory, Schedules and Skills
 keep query/draft/command coordination separate from presentation without adding
 a second command settlement mechanism.
 

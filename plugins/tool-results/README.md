@@ -134,6 +134,5 @@ history never downloads or executes the old producer's JavaScript or replays a T
 The component is trusted workbench code using shared React, the public SDK and UI
 controls/provider context. It uses the common exact-release component Use and logical
 component lifetime; replacement may require a window reload. The HTML guest, channel,
-source, resource and dedicated builder are removed. Rebuild through
-`node tooling/plugins/build-components.mjs`; verify with the same command's `--check` option.
-Do not edit generated namespace-local `components/component.js`.
+source, resource and dedicated builder are removed. The release build compiles
+the namespace-local `components/component.js`.

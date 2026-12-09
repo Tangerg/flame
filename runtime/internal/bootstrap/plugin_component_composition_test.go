@@ -2,7 +2,6 @@ package bootstrap
 
 import (
 	"errors"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -22,9 +21,7 @@ func TestIndependentComponentPackagesComposeThroughInstallationLifecycle(t *test
 			install := func(name string) {
 				t.Helper()
 				source := t.TempDir()
-				if err := os.CopyFS(source, os.DirFS(filepath.Join("../../../examples/plugins/composition", name, "package"))); err != nil {
-					t.Fatal(err)
-				}
+				copyProjectPackage(t, filepath.Join("../../../examples/plugins/composition", name), source)
 				authorPluginPackage(t, source)
 				sources[name] = source
 				row := r.installAndInspect(source, "install-"+name)

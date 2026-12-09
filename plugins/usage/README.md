@@ -29,14 +29,7 @@ The component has no backend process or own callable contribution. Shared React,
 and UI controls come from the actual workbench graph. There is no HTML guest or
 view-specific usage query.
 
-Build icons and UI, install the portable toolchain, then run from the repository root:
-
-```sh
-npm run build --prefix plugins
-npm run check:resources --prefix plugins
-```
-
-Edit `component/component.tsx` and rebuild the tracked prebuilt ESM. Installation admits
+The release build compiles `component/component.tsx`. Installation admits
 exact release resources without evaluating code. Install/enable the package and
 explicitly select an updated release; an evaluated replacement requires window reload.
 

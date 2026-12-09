@@ -131,10 +131,7 @@ export async function stageNode({
   }
   return verifyNode(destination, target);
 }
-if (
-  process.argv[1] &&
-  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+if (import.meta.main) {
   const { values } = parseArgs({
     options: {
       os: { type: "string" },

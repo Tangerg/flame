@@ -370,9 +370,7 @@ func githubIssueFixturePackage(t *testing.T, endpoint, origin string) string {
 	_, file, _, _ := goruntime.Caller(0)
 	plugins := filepath.Join(filepath.Dir(file), "../../../plugins")
 	source := filepath.Join(t.TempDir(), "github")
-	if err := os.CopyFS(source, os.DirFS(filepath.Join(plugins, "github", "package"))); err != nil {
-		t.Fatal(err)
-	}
+	copyProjectPackage(t, filepath.Join(plugins, "github"), source)
 	bin := filepath.Join(source, "bin")
 	if err := os.Mkdir(bin, 0700); err != nil {
 		t.Fatal(err)

@@ -19,3 +19,7 @@ runtime/cmd/contractgen/contractgen
 /apps/desktop/assets/web/
 /apps/desktop/.cache/
 /apps/desktop/.task/
+# Component modules are compiled by each release build and, for the UI lab, by build-components.
+/plugins/*/package/io.github.tangerg.flame/components/
+/examples/plugins/*/package/io.github.tangerg.flame/components/
+/examples/plugins/composition/*/package/io.github.tangerg.flame/components/

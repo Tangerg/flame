@@ -1,6 +1,6 @@
 import { access, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { generateContracts } from "./contracts.mjs";
 
 export async function generateWorkspaceContracts(root, tool) {
@@ -19,10 +19,7 @@ export async function generateWorkspaceContracts(root, tool) {
   }
 }
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
+if (import.meta.main) {
   const root = fileURLToPath(new URL("../../", import.meta.url));
   await generateWorkspaceContracts(root, {
     command: "go",

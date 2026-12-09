@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { stageDevelopmentNode } from "../node-companion.mjs";
 
 export async function sourceTests(directory) {
@@ -32,10 +32,7 @@ export async function sourceTests(directory) {
   return tests.sort();
 }
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
+if (import.meta.main) {
   const directory = fileURLToPath(new URL("../../plugins/", import.meta.url));
   const tests = await sourceTests(directory);
   if (tests.length === 0) throw new Error("no plugin source tests found");

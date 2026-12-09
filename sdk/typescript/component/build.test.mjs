@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  mkdir,
   mkdtemp,
-  readdir,
   readFile,
   rm,
   writeFile,
@@ -15,92 +13,6 @@ import { rolldown } from "rolldown";
 import { parseSync } from "rolldown/utils";
 import { buildComponent } from "./build.mjs";
 import profile from "./runtime-profile.generated.json" with { type: "json" };
-
-test("verifies a declared entry before replacing its published files", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "flame-component-publish-"));
-  try {
-    const input = join(directory, "source.js");
-    const resources = join(directory, "resources");
-    const output = join(resources, "published.js");
-    const graph = join(resources, profile.moduleGraph.filename);
-    await mkdir(resources);
-    const declaration = join(resources, "declaration.json");
-    await writeFile(declaration, '{"components":[{"entry":"published.js"}]}');
-    const build = {
-      input,
-      output,
-      compiler: rolldown,
-      expectedExports: ["component"],
-    };
-    await writeFile(input, "export const component = 1;");
-    await buildComponent(build);
-    const previous = await Promise.all([
-      readFile(output),
-      readFile(graph),
-      readFile(declaration),
-    ]);
-    const descriptor = JSON.parse(previous[1]);
-    assert.equal(descriptor.entry, "published.js");
-    await buildComponent({ ...build, check: true });
-
-    await writeFile(input, "export const unrelated = 2;");
-    await assert.rejects(
-      buildComponent(build),
-      /exports must match declared contributions/,
-    );
-    await writeFile(input, "export const component = 2;");
-    await assert.rejects(
-      buildComponent({ ...build, check: true }),
-      /component output differs/,
-    );
-    assert.deepEqual(
-      await Promise.all([
-        readFile(output),
-        readFile(graph),
-        readFile(declaration),
-      ]),
-      previous,
-    );
-
-    await buildComponent(build);
-    await buildComponent({ ...build, check: true });
-    assert.notDeepEqual(await readFile(output), previous[0]);
-    assert.deepEqual(await readFile(declaration), previous[2]);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test("restores the entry when the graph cannot be published", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "flame-component-rollback-"));
-  try {
-    const input = join(directory, "source.js");
-    const resources = join(directory, "resources");
-    const output = join(resources, "component.js");
-    const graph = join(resources, profile.moduleGraph.filename);
-    const build = { input, output, compiler: rolldown };
-    await writeFile(input, "export const component = 1;");
-    await buildComponent(build);
-    const previous = await readFile(output);
-    await rm(graph);
-    await mkdir(graph);
-    await writeFile(join(graph, "owner.txt"), "fixture");
-
-    await writeFile(input, "export const component = 2;");
-    await assert.rejects(
-      buildComponent(build),
-      (error) => error.dest === graph,
-    );
-    assert.deepEqual(await readFile(output), previous);
-    assert.equal(await readFile(join(graph, "owner.txt"), "utf8"), "fixture");
-    assert.deepEqual(
-      (await readdir(resources)).sort(),
-      ["component.js", profile.moduleGraph.filename].sort(),
-    );
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
 
 test("captures private raw text without evaluating its imports or fetching another module", async () => {
   const directory = await mkdtemp(join(tmpdir(), "flame-component-text-"));

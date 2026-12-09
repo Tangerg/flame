@@ -175,14 +175,7 @@ withdraws registrations and package resources without changing files, Git histor
 recorded Tool results or independent Runs. An evaluated release replacement requires
 the normal window reload.
 
-Build icons and UI, install the portable toolchain, then run from the repository root:
-
-```sh
-npm run build --prefix plugins
-npm run check:resources --prefix plugins
-```
-
-Edit `component/component.tsx` and rebuild the tracked ESM. React/JSX/UI are host-provided
+The release build compiles `component/component.tsx`. React/JSX/UI are host-provided
 shared modules. Installation admits exact package bytes without executing code.
 Existing installations must explicitly select the rebuilt package digest through
 the normal resource rollout; rebuilding source does not update an admitted release.

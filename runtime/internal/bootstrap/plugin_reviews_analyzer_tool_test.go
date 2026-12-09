@@ -4,7 +4,6 @@ import (
 	"context"
 	json "encoding/json/v2"
 	"iter"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -48,7 +47,7 @@ func TestInstalledToolEntryReachesDeclaredAnalyzerDependency(t *testing.T) {
 		}
 	}
 
-	analyzer := activate(reviewAuthorPackage(t, filepath.Join("analyzer", "package"), "review-analyzer"), "analyzer")
+	analyzer := activate(reviewAuthorPackage(t, "analyzer", "review-analyzer"), "analyzer")
 	waitConnected(analyzer, "analyzer")
 	reviews := activate(reviewExamplePackage(t), "reviews")
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: reviews.ID}, Name: "reviews"}

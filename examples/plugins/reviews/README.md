@@ -40,7 +40,7 @@ resolution, original-binding restoration and the generated TypeScript token.
 Schema and method references are presentation projections. Capability calls and
 receipt queries carry the original export identity; omitting it is refused before
 the business owner. The package declares its generic installed contribution and analyzer point.
-The ordinary board is compiled from `component/board.tsx` through the public SDK.
+The ordinary board is compiled from `component/component.tsx` through the public SDK.
 The same Go-owned analyzer point also generates `component/board.generated.ts`
 as an exact JSON string; TypeScript does not copy its applicability predicate.
 The board re-reads the installed backend when Runtime announces a data change.
@@ -58,9 +58,8 @@ not another review database. Read the backend again to observe its current state
 
 ## Build and install
 
-From the repository root, prepare the workspace and regenerate the contracts and
-component. Assemble a new release under `out`, using the Runtime host's OS and
-architecture:
+From the repository root, prepare the workspace and regenerate the contracts.
+Assemble a new release under `out`, using the Runtime host's OS and architecture:
 
 ```sh
 make setup
@@ -68,6 +67,7 @@ make generate
 mkdir -p out/plugins
 mkdir out/plugins/reviews
 cp -R examples/plugins/reviews/package/. out/plugins/reviews/
+node tooling/plugins/build-components.mjs --project examples/plugins/reviews --resources out/plugins/reviews
 mkdir -p out/plugins/reviews/bin
 go build -trimpath -ldflags='-s -w' -o out/plugins/reviews/bin/reviews ./examples/plugins/reviews/backend/cmd/reviews
 go run ./runtime/cmd/pluginpack --source "$PWD/out/plugins/reviews" --os "$(go env GOOS)" --arch "$(go env GOARCH)"
@@ -264,7 +264,7 @@ business operations; diagnostic `tools.invoke` is not a plugin action entrance.
 
 ## Ordinary component source
 
-`component/board.tsx` exports the ordinary React `Board` component through the public
+`component/component.tsx` exports the ordinary React `Board` component through the public
 `@flame/component-sdk` context. It reads the owner, submits the inspected revision,
 shows explicit conflict/refusal, preserves the original mutation identity for
 reconciliation, and invokes the installed analyzer query. Refresh failures retain
@@ -274,11 +274,10 @@ The owning generator now publishes the complete `CAPABILITY_JSON` string beside
 its typed method maps. Send that string unchanged. Converting schema integers to
 JavaScript numbers can change their exact contract identity.
 
-From the repository root, use `npm run typecheck --workspace @flame/reviews-example`
-and `npm run build --workspace @flame/reviews-example`. The shared public SDK build emits
-`package/io.github.tangerg.flame/components/component.js` with React, JSX runtime,
-SDK and UI imports externalized for the host's actual shared module instances.
-The same prebuilt ESM format is used for development and release builds.
+From the repository root, use `npm run typecheck --workspace @flame/reviews-example`.
+The release builder compiles the component into the release's
+`io.github.tangerg.flame/components/component.js` with React, JSX runtime, SDK and
+UI imports externalized for the host's actual shared module instances.
 
 The namespace declaration now publishes `board` as an installation-scoped
 workspace component with its `review-operations` binding. The workbench uses the

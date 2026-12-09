@@ -122,6 +122,7 @@ try {
   // Expose the permitted Node executable without shadowing the selected npm.
   await symlink(node, join(authorBin, "node"));
   await buildShared();
+  const goArch = process.arch === "x64" ? "amd64" : process.arch;
   const manifest = (directory) =>
     JSON.parse(run("go", ["mod", "edit", "-json"], directory, goEnv, true));
   const plugins = manifest(join(root, "plugins"));
@@ -227,10 +228,7 @@ try {
         ...(managed ? [["run", "generate"]] : []),
         ["run", "typecheck"],
         ...(scripts.test ? [["test"]] : []),
-        ["run", "build"],
-      ];
-      if (managed)
-        npmCommands.push([
+        [
           "run",
           "package",
           "--",
@@ -238,7 +236,9 @@ try {
           join(scratch, name + "-release"),
           "--archives",
           join(scratch, name + "-archives"),
-        ]);
+          ...(managed ? [] : ["--os", "darwin", "--arch", goArch]),
+        ],
+      ];
       for (const command of npmCommands) {
         // macOS refuses a different nested Seatbelt profile. This suite proves
         // its own per-invocation isolation and inherited-profile refusal.

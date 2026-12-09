@@ -88,8 +88,7 @@ an unknown outcome keeps the draft read-only until the original command settles.
 Disablement withdraws menu registration and ends supported component resources;
 closing observation leaves the accepted command and its receipt with Runtime.
 
-Rebuild with `node tooling/plugins/build-components.mjs`; use `--check` for exact ESM
-reproduction. Reinstall/select changed package bytes. React, SDK and UI come from
+The release build compiles the component. Reinstall/select changed package bytes. React, SDK and UI come from
 actual shared Host modules; code replacement can require a window reload. No guest
 or historical script installation path exists.
 

@@ -213,58 +213,73 @@ test("repository native packaging resolves Go modules with workspace mode disabl
   }
 });
 
-for (const name of ["plain-author", "author project", "作者项目", "author %#"])
-  test(`exported component builder accepts ${name}`, async () => {
-    const root = await mkdtemp(join(tmpdir(), "flame-author-component-"));
-    try {
-      const author = join(root, name);
-      await mkdir(join(author, "component"), { recursive: true });
-      await writeFile(
-        join(author, "component/component.tsx"),
-        'export const title = "author component";\n',
-      );
-      await mkdir(join(author, "package"));
-      await writeFile(
-        join(author, "package/plugin.json"),
-        JSON.stringify({
-          name: "example.component",
-          version: "1.0.0",
-          extensions: {
-            "io.github.tangerg.flame": { declaration: "declaration.json" },
-          },
-        }),
-      );
-      await writeFile(
-        join(author, "package/declaration.json"),
-        JSON.stringify({
-          components: [
-            { entry: "io.github.tangerg.flame/published.js", export: "title" },
-          ],
-        }),
-      );
-      await cp(
-        new URL("./build.mjs", import.meta.url),
-        join(author, "build.mjs"),
-      );
-      await cp(
-        new URL("./author-component.mjs", import.meta.url),
-        join(author, "build-component.mjs"),
-      );
-      await symlink(
-        fileURLToPath(new URL("../../node_modules", import.meta.url)),
-        join(author, "node_modules"),
-        "junction",
-      );
-      execFileSync(process.execPath, [join(author, "build-component.mjs")], {
-        cwd: root,
-        stdio: "pipe",
-      });
-      const output = await readFile(
-        join(author, "package/io.github.tangerg.flame/published.js"),
-        "utf8",
-      );
-      assert.match(output, /author component/);
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
+test("an exported release builder compiles its component from any author directory", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "flame-author-component-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const executable = process.platform === "win32" ? ".exe" : "";
+  const pluginpack = join(root, "pluginpack" + executable);
+  execFileSync("go", ["build", "-o", pluginpack, "./cmd/pluginpack"], {
+    cwd: fileURLToPath(new URL("../../runtime/", import.meta.url)),
   });
+  for (const name of ["plain-author", "author project", "作者项目", "author %#"]) {
+    const author = join(root, name);
+    await mkdir(join(author, "component"), { recursive: true });
+    await writeFile(
+      join(author, "component/component.tsx"),
+      'export const Title = () => "author component";\n',
+    );
+    await mkdir(join(author, "package/io.github.tangerg.flame"), {
+      recursive: true,
+    });
+    await writeFile(
+      join(author, "package/plugin.json"),
+      JSON.stringify({
+        $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+        name: "example.component",
+        version: "1.0.0",
+        extensions: {
+          "io.github.tangerg.flame": {
+            declaration: "io.github.tangerg.flame/declaration.json",
+          },
+        },
+      }),
+    );
+    await writeFile(
+      join(author, "package/io.github.tangerg.flame/declaration.json"),
+      JSON.stringify({
+        protocol: "io.github.tangerg.flame/plugin/1",
+        components: [
+          {
+            id: "title",
+            title: "Title",
+            scope: "installation",
+            placement: "export",
+            entry: "io.github.tangerg.flame/components/component.js",
+            export: "Title",
+          },
+        ],
+      }),
+    );
+    await cp(new URL("./build.mjs", import.meta.url), join(author, "build.mjs"));
+    await mkdir(join(author, "tools"));
+    await cp(pluginpack, join(author, "tools/pluginpack" + executable));
+    await symlink(
+      fileURLToPath(new URL("../../node_modules", import.meta.url)),
+      join(author, "node_modules"),
+      "junction",
+    );
+    const output = join(root, name + " release");
+    execFileSync(
+      process.execPath,
+      [join(author, "build.mjs"), "--source", author, "--output", output],
+      { cwd: root, stdio: "pipe" },
+    );
+    assert.match(
+      await readFile(
+        join(output, "io.github.tangerg.flame/components/component.js"),
+        "utf8",
+      ),
+      /author component/,
+    );
+  }
+});

@@ -93,12 +93,12 @@ Owner checks can be run directly, for example `go test ./runtime/...` or
 `make setup`/`make generate` for prerequisites. Do not create package-local
 locks or install graphs. `make check-generated` seeds stale Go wire enum and
 validator files and a stale discovery sample version in a disposable copy. It
-reruns generation and checks for added, deleted and changed outputs. Component builds always include
-the current icons, UI, SDK policy, contracts and root lock.
+reruns generation and checks for added, deleted and changed outputs.
 
 Only edit hand-authored sources. Registry-owned Go methods and metadata,
-Runtime wire/schema/methods, SDK sample copies, plugin contracts and installed
-component ESM are generated projections. Runtime owns the raw canonical JSON
+Runtime wire/schema/methods, SDK sample copies and plugin contracts are generated
+projections. Component ESM is a build product: each release build compiles it from
+source, and `npm run lab` compiles the copies the UI lab imports. Runtime owns the raw canonical JSON
 samples in `runtime/contract/samples`.
 Generation refreshes the version in samples that carry it from
 `protocol.Version` before publishing the SDK copies.

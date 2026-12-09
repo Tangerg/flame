@@ -49,15 +49,8 @@ task name and captured checked state. Parser checkboxes do not become a
 second text prefix; ordinary checkbox notation inside code stays literal.
 Ordered lists retain their authored starting number and ordinary items.
 
-Build shared UI dependencies and rebuild or check the component from the repository:
-
-```sh
-node tooling/plugins/build-components.mjs
-node tooling/plugins/build-components.mjs --check
-```
-
-The source owns the generated namespace-local `components/component.js`. The three
-extension declarations share that module and export. Do not edit generated resources.
+The release build compiles the namespace-local `components/component.js`. The three
+extension declarations share that module and export.
 The exact-release component Use and client generation are the same as other installed
 components. Code replacement may require a window reload; logical disposal does not
 claim JavaScript module unloading. Appearance remains owned by shared UI and the client.
