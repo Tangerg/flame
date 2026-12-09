@@ -1,20 +1,14 @@
 import { useWorkspace } from "@/features/workspace/public/workspace";
 import { iconGlyph } from "@/ui/icons/index";
 import * as stylex from "@stylexjs/stylex";
-import {
-  Fragment,
-  useRef,
-  type ComponentProps,
-  type Ref,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useRef, type ComponentProps, type Ref, type ReactNode, type RefObject } from "react";
 import { fileExtension, splitFilePath } from "@/lib/path";
 import { fileKind } from "@/lib/fileKind";
 import { fileRangeText } from "@/lib/format";
 import { useExtensionPoint } from "@/extensions/selectors/extensions";
 import { WORKSPACE_FILE_RENDERER } from "@/features/workspace/public/views";
 import { DataError, DataView, SkeletonList } from "@/ui/index";
+import { compactFilePathOverflows, FilePath } from "@/ui/atoms/file-path";
 import { Alert, ToggleButtonGroup, ToggleButton } from "@flame/ui";
 import { Icon, fileIconName } from "@/ui/index";
 import {
@@ -52,17 +46,13 @@ import {
 import { describeFileRead, useFileReadWindow } from "@/features/workspace/ui/files/fileReadWindow";
 
 const styles = stylex.create({
-  directory: { display: "block", overflowWrap: "anywhere" },
+  textBox: { display: "block" },
   readStatus: { display: "inline-block", maxWidth: "100%" },
-  identityName: {
-    display: "-webkit-box",
-    WebkitBoxOrient: "vertical",
-    WebkitLineClamp: 2,
-    overflow: "hidden",
-    minWidth: 0,
-    overflowWrap: "anywhere",
-  },
 });
+
+function filenameClips(node: HTMLElement): boolean {
+  return node.scrollWidth > node.clientWidth;
+}
 
 function FilePreviewMode({
   mode,
@@ -88,21 +78,24 @@ function FilePreviewMode({
   );
 }
 
-function FileDirectory({ directory }: { directory: string }) {
+function FileDirectory({ directory, path }: { directory: string; path: string }) {
+  const label = useRef<HTMLSpanElement>(null);
+  const clipped = useClampedText(label, directory, undefined, compactFilePathOverflows);
   return (
-    <span dir="ltr" {...stylex.props(styles.directory, face.mono)}>
-      {/* Prefer directory boundaries before emergency wrapping without changing the path text. */}
-      {directory.split("/").map((component, index) => (
-        <Fragment key={index}>
-          {index > 0 && (
-            <>
-              /<wbr />
-            </>
-          )}
-          {component}
-        </Fragment>
-      ))}
-    </span>
+    <Tooltip disabled={!clipped}>
+      <span
+        dir="ltr"
+        role={clipped ? "group" : undefined}
+        aria-label={clipped ? directory : undefined}
+        tabIndex={clipped ? 0 : undefined}
+        {...stylex.props(styles.textBox, face.mono)}
+      >
+        <FilePath ref={label} path={directory} nativeTitle={false} />
+      </span>
+      <Tooltip.Content placement="bottom start">
+        <bdi dir="ltr">{path}</bdi>
+      </Tooltip.Content>
+    </Tooltip>
   );
 }
 
@@ -236,7 +229,7 @@ function fileSubline({
   statusLabel,
   statusTone,
 }: {
-  directory: string;
+  directory: ReactNode;
   range: string | undefined;
   statusLabel: string | undefined;
   statusTone: "accent" | "danger" | "muted";
@@ -244,7 +237,7 @@ function fileSubline({
   if (!directory && !range && !statusLabel) return undefined;
   return (
     <>
-      {directory && <FileDirectory directory={directory} />}
+      {directory}
       {range}
       {range && statusLabel && " "}
       {statusLabel && (
@@ -378,7 +371,7 @@ export function FilePreview({
   const icon = fileIconName(path);
   const { name, directory } = splitFilePath(path);
   const nameRef = useRef<HTMLSpanElement>(null);
-  const nameClamped = useClampedText(nameRef, path);
+  const nameClamped = useClampedText(nameRef, name, undefined, filenameClips);
   const {
     refreshFailed,
     rejectedJump,
@@ -492,7 +485,7 @@ export function FilePreview({
             role={nameClamped ? "group" : undefined}
             aria-label={nameClamped ? name : undefined}
             tabIndex={nameClamped ? 0 : undefined}
-            {...stylex.props(styles.identityName)}
+            {...stylex.props(styles.textBox, vocab.truncate)}
           >
             {name}
           </span>
@@ -502,7 +495,7 @@ export function FilePreview({
         </Tooltip>
       }
       sub={fileSubline({
-        directory,
+        directory: directory ? <FileDirectory directory={directory} path={path} /> : undefined,
         range: readable && (moreBefore || moreAfter) ? fileRangeText(t, data) : undefined,
         statusLabel,
         statusTone: rejectedJump ? "danger" : navigationStatus ? "accent" : "muted",

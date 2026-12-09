@@ -541,10 +541,12 @@ all. Banners and composer take the same gutters, so the three stay on one axis.
   remains scrollable; keyboard focus enters the reader only while it overflows.
   Vertical wheel input continues through the conversation at the reader's limits.
 
-File preview headers place the return action before the filename, with the
-complete, wrapping directory and line metadata beneath the identity. Reading
-mode and contextual actions share a separate control row that wraps within the
-pane. Opening a file from the tree moves focus to its return action; returning
+File preview headers align the tree control and icon with the filename. The
+directory starts at the filename's edge and stays on one line, keeping its last
+components visible when clipped. Clipped names and directories reveal the full
+path on hover or keyboard focus. Line and read status stay below the directory.
+Reading mode and contextual actions share a control row that wraps within the
+pane. Opening a file from the tree moves focus to its return action. Returning
 restores the tree cursor. Selection changes preserve focus already placed in
 another region. Copy feedback appears only after the clipboard accepts the
 current path and resets when that path changes.

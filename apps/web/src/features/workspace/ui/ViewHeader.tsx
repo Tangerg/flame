@@ -20,38 +20,28 @@ export function ViewHeader({
   controls,
   actions,
 }: ViewHeaderProps) {
-  if (
-    navigation === undefined &&
-    identity === undefined &&
-    sub === undefined &&
-    controls === undefined &&
-    actions === undefined
-  )
-    return null;
+  const hasIdentity =
+    navigation !== undefined || icon !== undefined || identity !== undefined || sub !== undefined;
+  const hasControls = controls !== undefined || actions !== undefined;
+  if (!hasIdentity && !hasControls) return null;
   return (
     <header data-slot="workspace-view-header" {...stylex.props(vs.contentHeader)}>
-      <div {...stylex.props(vs.headerHeading)}>
-        {navigation}
-        {(identity !== undefined || sub !== undefined) && (
-          <div
-            {...stylex.props(
-              vs.headerIdentity,
-              icon !== undefined && vs.headerIdentityWithIcon,
-              typeStep.uiSm,
-            )}
-          >
-            {icon !== undefined && <span {...stylex.props(vs.headerIcon)}>{icon}</span>}
-            {identity !== undefined && <span {...stylex.props(vs.headerName)}>{identity}</span>}
-            {sub !== undefined && (
-              <span {...stylex.props(vs.headerMetadata, vocab.muted, typeStep.uiXs)}>{sub}</span>
-            )}
-          </div>
-        )}
-        {actions !== undefined && <div {...stylex.props(vs.headerActions)}>{actions}</div>}
-      </div>
-      {controls !== undefined && (
+      {hasIdentity && (
+        <div {...stylex.props(vs.headerIdentity, typeStep.uiSm)}>
+          {navigation !== undefined && (
+            <div {...stylex.props(vs.headerNavigation)}>{navigation}</div>
+          )}
+          {icon !== undefined && <span {...stylex.props(vs.headerIcon)}>{icon}</span>}
+          {identity !== undefined && <span {...stylex.props(vs.headerName)}>{identity}</span>}
+          {sub !== undefined && (
+            <span {...stylex.props(vs.headerMetadata, vocab.muted, typeStep.uiXs)}>{sub}</span>
+          )}
+        </div>
+      )}
+      {hasControls && (
         <div data-slot="workspace-view-controls" {...stylex.props(vs.headerControls)}>
           {controls}
+          {actions !== undefined && <div {...stylex.props(vs.headerActions)}>{actions}</div>}
         </div>
       )}
     </header>
