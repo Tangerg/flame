@@ -12,12 +12,12 @@ import (
 	"strings"
 	"testing"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	rpc "github.com/Tangerg/flame/plugins/sandbox/internal/contract"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/sandbox"
 	"github.com/Tangerg/flame/plugins/sandbox/internal/wire"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
@@ -79,7 +79,7 @@ func TestNativeExecutionConfinesEffectsAndReplaysTheOriginalOutcomeAfterReopen(t
 	}
 	changed := wire.ExecuteInput{Script: "exit 0", TimeoutMillis: 3000}
 	changedJSON, _ := framevalue.EncodeJSON(changed)
-	if _, err := runner.execute(t.Context(), contracts.Execute.Name(), "original", changedJSON); !errors.Is(err, framecall.ErrConflict) {
+	if _, err := runner.execute(t.Context(), contracts.Execute.Name(), "original", changedJSON); !errors.Is(err, frame.ErrConflict) {
 		t.Fatalf("accepted identity changed script: %v", err)
 	}
 	binary := wire.ExecuteInput{Script: "printf '\\377'", TimeoutMillis: 3000}
@@ -130,7 +130,7 @@ func TestUnknownNativeCommandCannotAcquireANewHostReadAfterRestart(t *testing.T)
 	invalidJSON, _ := framevalue.EncodeJSON(invalid)
 	for range 2 {
 		_, err := runner.execute(t.Context(), contracts.Execute.Name(), "invalid", invalidJSON)
-		refusal, known := errors.AsType[*framecall.Refusal](err)
+		refusal, known := errors.AsType[*frame.Refusal](err)
 		if !known || refusal.Code != "invalid_program" || calls != 1 {
 			t.Fatalf("local refusal did not settle before host access: %v", err)
 		}

@@ -140,7 +140,7 @@ func portableToolFromArtifact(path string, artifact protocol.RecordedToolInvocat
 	}
 	var result *tool.Result
 	if artifact.Result != nil {
-		value, err := tool.NewResult(artifact.Result)
+		value, err := tool.ParseResult(artifact.Result)
 		if err != nil {
 			return transcript.ToolInvocation{}, invalidArtifact(path+".result", "%v", err)
 		}

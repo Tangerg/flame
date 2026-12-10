@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/extension"
@@ -57,7 +59,7 @@ func (c *Commands) Captured(ctx context.Context, id, method string) (plugin.Comm
 		return plugin.CommandBinding{}, plugin.ErrCommandRetired
 	}
 	if record.Method != method {
-		return plugin.CommandBinding{}, framecall.ErrConflict
+		return plugin.CommandBinding{}, frame.ErrConflict
 	}
 	return record, nil
 }

@@ -1,7 +1,7 @@
 github.com/Microsoft/go-winio v0.6.4 h1:kJF2pamtYCWXf0xAT8sAkwKC0pMl2HYBrRPHAqyUc+g=
 github.com/Microsoft/go-winio v0.6.4/go.mod h1:1xl5JXG4ze/m74GH6Dc4Mwxfc3VL5siRVQjIAlHH07U=
-github.com/Tangerg/frame v0.13.0 h1:eyBsSH7RdStH3ubc2ktNZVYIq/s9vazXaqlEBSauxDY=
-github.com/Tangerg/frame v0.13.0/go.mod h1:zjiKIkBqW35j3nN+9C2BHGIUs8vHU6iSunmtS04wAU0=
+github.com/Tangerg/frame v0.14.0 h1:k94VttHyqwKWtS6qodFtCRGoSVCy0bjGZYZIKsJX7j8=
+github.com/Tangerg/frame v0.14.0/go.mod h1:zjiKIkBqW35j3nN+9C2BHGIUs8vHU6iSunmtS04wAU0=
 github.com/Tangerg/go-sdk v1.9.1-scope.2 h1:49ux2EbySn1fQ4BGqYcWLElNPetLo5BfrUPRUxzQNqE=
 github.com/Tangerg/go-sdk v1.9.1-scope.2/go.mod h1:p1V70fE8BNGrQFXsIh9u0OMmEy2aToX6FlYX09pqTNc=
 github.com/Tangerg/scope/agent v0.69.0 h1:Iqez8aFuYlOfCECSRKM7kiAwGZSW2/GV2ZjFTOnEsQ4=

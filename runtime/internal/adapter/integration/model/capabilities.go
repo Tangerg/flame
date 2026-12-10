@@ -6,7 +6,8 @@ import (
 	"fmt"
 	"slices"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/scope/core/chat"
 
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
@@ -120,7 +121,7 @@ func (c *Capabilities) Probe(ctx context.Context, entry provider.Provider) error
 		return err
 	}
 	if err := c.adapters.Verify(ctx, connection); err != nil {
-		if refusal, ok := errors.AsType[*framecall.Refusal](err); ok {
+		if refusal, ok := errors.AsType[*frame.Refusal](err); ok {
 			switch modelprovider.FailureKind(refusal.Code) {
 			case modelprovider.InvalidCredentials:
 				return errors.Join(modelapp.ErrProviderCredentialsRejected, err)

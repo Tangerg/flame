@@ -5,12 +5,13 @@ import (
 	json "encoding/json/v2"
 	"errors"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/application/workspace"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/runtime/internal/domain/skills"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 type skillReviewAction func(*workspace.Skills, context.Context, workspace.SkillReviewTarget) error
@@ -57,7 +58,7 @@ func settleSkillReview(err error, recovering bool) ([]byte, error) {
 	if err == nil {
 		return encodeAcknowledgement(nil)
 	}
-	if errors.Is(err, framecall.ErrConflict) {
+	if errors.Is(err, frame.ErrConflict) {
 		return nil, err
 	}
 	if errors.Is(err, plugin.ErrCommandUnconfirmed) || errors.Is(err, skills.ErrPublicationUnconfirmed) {
@@ -68,7 +69,7 @@ func settleSkillReview(err error, recovering bool) ([]byte, error) {
 	}
 	failure := projectError(mapSkillProposalErr(err))
 	if errors.Is(failure, protocol.ErrInternalError) {
-		if _, refused := errors.AsType[*framecall.Refusal](err); !refused {
+		if _, refused := errors.AsType[*frame.Refusal](err); !refused {
 			return nil, errors.Join(operation.ErrOutcomePending, err)
 		}
 	}

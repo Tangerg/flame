@@ -157,7 +157,7 @@ func TestPublicSQLiteReceiptsKeepTheBusinessOwner(t *testing.T) {
    calls++
    return pluginstorage.NewCommandPlan(false, nil)
  })
- if !errors.Is(err, framecall.ErrConflict) { t.Fatalf("changed identity lacks public conflict category: %v", err) }
+ if !errors.Is(err, frame.ErrConflict) { t.Fatalf("changed identity lacks public conflict category: %v", err) }
  var count int
  if err := db.Read(t.Context(), func(reader sqlitebase.Reader) error {
   return reader.QueryRowContext(t.Context(), "SELECT count(*) FROM records").Scan(&count)

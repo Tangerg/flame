@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	rpc "github.com/Tangerg/flame/plugins/knowledgebase/internal/contract"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
@@ -304,7 +306,7 @@ func TestTypedToolAndContextEntriesRetrieveThroughTheSameHostEmbedding(t *testin
 	space.Store("space-b")
 	if _, err := searchMethod.InvokeWithMetadata(owner, "", queryJSON, metadata); err == nil {
 		t.Fatal("changed space became a successful retrieval")
-	} else if refusal, ok := errors.AsType[*framecall.Refusal](err); !ok || refusal.Code != "embedding_space_changed" {
+	} else if refusal, ok := errors.AsType[*frame.Refusal](err); !ok || refusal.Code != "embedding_space_changed" {
 		t.Fatalf("changed space refusal = %v", err)
 	}
 	result, err = session.CallTool(t.Context(), &sdk.CallToolParams{Name: searchTool, Arguments: toolQuery, Meta: toolMeta})

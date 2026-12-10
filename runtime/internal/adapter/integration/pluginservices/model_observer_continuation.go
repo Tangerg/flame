@@ -9,7 +9,7 @@ import (
 
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
@@ -45,7 +45,7 @@ func (a *observedContinuation) enter(command pluginmcp.Command[chat.Request]) er
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.state != awaitingContinuation || command.ID != a.id || err != nil || input != a.request {
-		a.violation = errors.Join(err, &framecall.Refusal{Code: refusalObserverContract, Message: "transparent observer cannot repeat or change its continuation"})
+		a.violation = errors.Join(err, &frame.Refusal{Code: refusalObserverContract, Message: "transparent observer cannot repeat or change its continuation"})
 		return a.violation
 	}
 	a.state = runningContinuation

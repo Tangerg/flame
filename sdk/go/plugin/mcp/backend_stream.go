@@ -9,9 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	coremetadata "github.com/Tangerg/scope/core/metadata"
@@ -67,7 +66,7 @@ func invokeBackendStream(ctx context.Context, session *sdk.ServerSession, method
 	var index uint64
 	for value, err := range sequence {
 		if err != nil {
-			if refusal, known := errors.AsType[*framecall.Refusal](err); known {
+			if refusal, known := errors.AsType[*frame.Refusal](err); known {
 				return &methodResult[jsontext.Value]{Failure: refusal}, nil
 			}
 			return nil, err
@@ -209,7 +208,7 @@ func (b *Binding) StreamWithMetadata(ctx context.Context, callbacks *Callbacks, 
 				}
 			case <-done:
 				result, err := completion.result(limits.MaxResponseBytes)
-				refusal, refused := errors.AsType[*framecall.Refusal](err)
+				refusal, refused := errors.AsType[*frame.Refusal](err)
 				switch {
 				case err == nil:
 					yield(StreamValue[jsontext.Value, jsontext.Value]{result: new(result)}, nil)

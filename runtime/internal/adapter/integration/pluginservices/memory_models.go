@@ -8,8 +8,8 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
+	frame "github.com/Tangerg/frame/sdk/go"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/samber/lo"
@@ -38,7 +38,7 @@ func memoryModelCallback(model chat.Model, admission *externalCallLedger) (plugi
 	return pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[chat.Request]) (*chat.Response, error) {
 		request := chat.Request(command.Input)
 		if lo.IsNil(model) || !admitsAuxiliaryText(request, memoryModelBudget) {
-			return nil, &framecall.Refusal{Code: refusalModelEnvelope, Message: "memory: model envelope refused"}
+			return nil, &frame.Refusal{Code: refusalModelEnvelope, Message: "memory: model envelope refused"}
 		}
 		input, err := command.RequestInput()
 		if err != nil {
@@ -59,7 +59,7 @@ func memoryEmbeddingCallback(embed *modeladapter.Embedder, admission *externalCa
 			return pluginsdk.TextEmbeddings{}, err
 		}
 		if embed == nil || len(texts) == 0 || len(texts) > memorycontract.MaxEmbeddingTexts || int64(len(input.Bytes())) > memorycontract.MaxEmbeddingInputBytes {
-			return pluginsdk.TextEmbeddings{}, &framecall.Refusal{Code: refusalEmbeddingEnvelope, Message: "memory: embedding envelope refused"}
+			return pluginsdk.TextEmbeddings{}, &frame.Refusal{Code: refusalEmbeddingEnvelope, Message: "memory: embedding envelope refused"}
 		}
 		if err := admission.admit(string(command.ID), externalEmbeddingCall, input); err != nil {
 			return pluginsdk.TextEmbeddings{}, err

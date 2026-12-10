@@ -4,13 +4,14 @@ import (
 	"errors"
 	"fmt"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -110,7 +111,7 @@ func commandFailure(name string, cause error) error {
 	if errors.Is(cause, pluginmcp.ErrOutcomeUnconfirmed) {
 		return err
 	}
-	if _, receipted := errors.AsType[*framecall.Refusal](err); receipted {
+	if _, receipted := errors.AsType[*frame.Refusal](err); receipted {
 		return pluginsdk.DefiniteToolFailure(err)
 	}
 	return err

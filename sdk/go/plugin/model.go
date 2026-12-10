@@ -82,7 +82,7 @@ func NewModelCallback(call func(context.Context, pluginmcp.Command[chat.Request]
 			return ModelResult{}, err
 		}
 		response, err := call(ctx, command)
-		if refusal, known := errors.AsType[*framecall.Refusal](err); known && response == nil {
+		if refusal, known := errors.AsType[*frame.Refusal](err); known && response == nil {
 			return ModelResult{}, refusal
 		}
 		return modelResult(response, err)

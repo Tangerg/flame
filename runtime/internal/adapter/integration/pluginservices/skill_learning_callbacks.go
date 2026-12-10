@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/Tangerg/flame/sdk/go/identity"
+	frame "github.com/Tangerg/frame/sdk/go"
 
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
@@ -14,8 +15,6 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
-
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
@@ -40,7 +39,7 @@ func (a *learningAdmission) consumeRead(used *bool) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if *used {
-		return &framecall.Refusal{Code: refusalReadBudget, Message: "skill learning: source read budget exhausted"}
+		return &frame.Refusal{Code: refusalReadBudget, Message: "skill learning: source read budget exhausted"}
 	}
 	*used = true
 	return nil
@@ -132,7 +131,7 @@ func (s *SkillLearning) modelCallback(state *learningAdmission) (pluginmcp.Callb
 	return pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[chat.Request]) (response *chat.Response, err error) {
 		defer func() { state.remember(learningSourceRevision{}, err) }()
 		if !admitsAuxiliaryText(chat.Request(command.Input), budget) {
-			return nil, &framecall.Refusal{Code: refusalModelEnvelope, Message: "skill learning: model envelope refused"}
+			return nil, &frame.Refusal{Code: refusalModelEnvelope, Message: "skill learning: model envelope refused"}
 		}
 		input, err := command.RequestInput()
 		if err != nil {

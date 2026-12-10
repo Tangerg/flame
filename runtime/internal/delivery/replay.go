@@ -10,12 +10,13 @@ import (
 	"fmt"
 	"log/slog"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/runtime/internal/application/agent/sessions"
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 	"github.com/Tangerg/flame/runtime/internal/domain/project"
 	"github.com/Tangerg/flame/runtime/internal/telemetry"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	"go.opentelemetry.io/otel/trace"
 )
@@ -72,7 +73,7 @@ func (c keyedCall) result(ctx context.Context, payload []byte, err error) protoc
 	switch {
 	case err == nil:
 		return replayOutcome(c.method, payload)
-	case errors.Is(err, framecall.ErrConflict):
+	case errors.Is(err, frame.ErrConflict):
 		return failed(protocol.NewFailure(protocol.ErrIdempotencyConflict, errIdempotencyRebound.Error()))
 	case errors.Is(err, operation.ErrOutcomePending):
 		c.reportUnconfirmed(ctx, err)

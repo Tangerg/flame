@@ -12,8 +12,7 @@ import (
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	"github.com/Tangerg/frame/sdk/go"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
@@ -173,7 +172,7 @@ func (c *connector) pollReviews(ctx context.Context, announce func()) {
 		message := ""
 		if err != nil {
 			message = "Could not check the followed pull request."
-			if refusal, known := errors.AsType[*framecall.Refusal](err); known {
+			if refusal, known := errors.AsType[*frame.Refusal](err); known {
 				message = refusal.Message
 			}
 			slog.WarnContext(ctx, "github: follow pull request", "repository", target.Repository, "pull", target.Number, "error", err)

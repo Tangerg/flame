@@ -7,9 +7,9 @@ import (
 	"errors"
 	"time"
 
-	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -35,7 +35,7 @@ func AdmitCommand(ctx context.Context, db framesqlite.Database, method, id strin
 		stored, err := readStoredCommand(ctx, db.Executor(ctx), id)
 		if err == nil {
 			if !stored.admits(method, input) {
-				return framecall.ErrConflict
+				return frame.ErrConflict
 			}
 			reply = stored.reply
 			return nil
@@ -76,7 +76,7 @@ func ResumeCommand(ctx context.Context, db framesqlite.Database, method, id stri
 		return nil, framevalue.JSON{}, nil, err
 	}
 	if stored.method != method {
-		return nil, framevalue.JSON{}, nil, framecall.ErrConflict
+		return nil, framevalue.JSON{}, nil, frame.ErrConflict
 	}
 	input, err := framevalue.ParseJSON([]byte(stored.input))
 	if err != nil {
@@ -115,7 +115,7 @@ func (c *PreparedCommand) complete(ctx context.Context, reply []byte, record fun
 		return err
 	}
 	if _, err := pluginmcp.DecodeReply[framevalue.JSON](reply); err != nil {
-		if _, known := errors.AsType[*framecall.Refusal](err); !known {
+		if _, known := errors.AsType[*frame.Refusal](err); !known {
 			return err
 		}
 	}
@@ -126,7 +126,7 @@ func (c *PreparedCommand) complete(ctx context.Context, reply []byte, record fun
 		}
 		if len(original) != 0 {
 			if !bytes.Equal(original, reply) {
-				return framecall.ErrConflict
+				return frame.ErrConflict
 			}
 			return nil
 		}
@@ -149,7 +149,7 @@ func (c *PreparedCommand) readReply(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 	if !stored.admits(c.method, c.input) {
-		return nil, framecall.ErrConflict
+		return nil, frame.ErrConflict
 	}
 	return stored.reply, nil
 }

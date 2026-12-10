@@ -8,11 +8,12 @@ import (
 	"fmt"
 	"sync"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"
@@ -117,7 +118,7 @@ func openClient[R any](ctx context.Context, s *store, method string, kind client
 func prepareClient(ctx context.Context, kind clientKind, input modelprovider.Open) (clientConstruction, error) {
 	created, err := constructClient(ctx, kind, input)
 	if err != nil {
-		return clientConstruction{}, &framecall.Refusal{Code: refusalModelUnavailable, Message: "model provider: client construction was refused"}
+		return clientConstruction{}, &frame.Refusal{Code: refusalModelUnavailable, Message: "model provider: client construction was refused"}
 	}
 	id, err := modelprovider.NewHandleID()
 	if err != nil {
@@ -262,7 +263,7 @@ func (s *store) closeClient(ctx context.Context, method string, command pluginmc
 	}
 	result, err := pluginstorage.Command(ctx, s.db, method, string(command.ID), input, nil, func(_ context.Context, handle modelprovider.Handle) (pluginstorage.CommandPlan[struct{}], error) {
 		if err := handle.Validate(); err != nil {
-			return pluginstorage.CommandPlan[struct{}]{}, &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "model provider: invalid handle"}
+			return pluginstorage.CommandPlan[struct{}]{}, &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: "model provider: invalid handle"}
 		}
 		return pluginstorage.NewCommandPlan(struct{}{}, func(ctx context.Context) error {
 			_, err := s.db.Executor(ctx).ExecContext(ctx, `UPDATE clients SET snapshot=NULL WHERE id=?`, handle.ID)

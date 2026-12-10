@@ -11,7 +11,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -119,7 +119,7 @@ func decodeOutput[T any](validate func(jsontext.Value) error, raw string) (T, er
 }
 
 func pluginRefusal(failure *protocol.PluginCallFailure) error {
-	return &framecall.Refusal{Code: failure.Code, Message: failure.Message}
+	return &frame.Refusal{Code: failure.Code, Message: failure.Message}
 }
 
 func (m *PluginMethod[P, R]) Call(ctx context.Context, input P, options protocol.PluginCallOptions) (R, error) {

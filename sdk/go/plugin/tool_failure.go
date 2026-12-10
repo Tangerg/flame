@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
@@ -23,7 +23,7 @@ func DefiniteToolFailure(cause error) error {
 }
 
 func RefusedToolFailure(err error) error {
-	refusal, known := errors.AsType[*framecall.Refusal](err)
+	refusal, known := errors.AsType[*frame.Refusal](err)
 	if !known {
 		return err
 	}

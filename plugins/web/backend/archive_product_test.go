@@ -14,6 +14,7 @@ import (
 	"github.com/Tangerg/flame/plugins/web/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/tools/web"
@@ -104,7 +105,7 @@ func TestBrowseChecksTheArchiveAfterServingAPage(t *testing.T) {
 	}
 	change("DELETE FROM snapshots WHERE id=?")
 	_, err = browse.Call(ctx, query)
-	if refusal, ok := errors.AsType[*framecall.Refusal](err); !ok || refusal.Code != "snapshot_not_found" {
+	if refusal, ok := errors.AsType[*frame.Refusal](err); !ok || refusal.Code != "snapshot_not_found" {
 		t.Fatalf("browse after eviction: %v", err)
 	}
 }

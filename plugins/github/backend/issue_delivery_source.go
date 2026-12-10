@@ -15,7 +15,7 @@ import (
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	"github.com/Tangerg/flame/sdk/go/model"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const issueDeliveryVariable = "GITHUB_ISSUE_DELIVERY"
@@ -218,7 +218,7 @@ func (c *connector) currentIssue(ctx context.Context, work issueDeliveryRecord, 
 }
 
 func issueAccessLost(err error) bool {
-	r, ok := errors.AsType[*framecall.Refusal](err)
+	r, ok := errors.AsType[*frame.Refusal](err)
 	return ok && (r.Code == refusalNotFound || r.Code == refusalUnauthorized || r.Code == refusalForbidden)
 }
 

@@ -11,7 +11,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 
 	"github.com/Tangerg/scope/core/tool"
@@ -99,7 +99,7 @@ const (
 )
 
 func classify(err error) (string, bool) {
-	if refusal, known := errors.AsType[*framecall.Refusal](err); known {
+	if refusal, known := errors.AsType[*frame.Refusal](err); known {
 		return refusal.Code, true
 	}
 	if errors.Is(err, errResource) {

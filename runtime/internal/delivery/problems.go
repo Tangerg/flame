@@ -4,8 +4,9 @@ import (
 	"context"
 	"errors"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 func pluginProviderErrors(other ...string) []string {
@@ -17,7 +18,7 @@ func runtimeProduced(detail string, cause error) protocol.Failure {
 }
 
 func projectError(err error) protocol.Failure {
-	if errors.Is(err, framecall.ErrConflict) {
+	if errors.Is(err, frame.ErrConflict) {
 		return protocol.NewFailure(protocol.ErrIdempotencyConflict, "idempotency key already binds a different command", err)
 	}
 	if _, found := errors.AsType[protocol.Failure](err); found {

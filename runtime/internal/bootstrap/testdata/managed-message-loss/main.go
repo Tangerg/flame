@@ -15,12 +15,13 @@ import (
 	"sync"
 	"syscall"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/frame/sdk/go/process"
 	"github.com/google/uuid"
 )
@@ -397,7 +398,7 @@ func (s stage) fault(response []byte) ([]byte, error) {
 		}
 		result = encoded.Bytes()
 	case conflictingReceipt:
-		encoded, err := pluginmcp.EncodeReply(pluginsdk.ToolReceipt{}, framecall.ErrConflict, nil)
+		encoded, err := pluginmcp.EncodeReply(pluginsdk.ToolReceipt{}, frame.ErrConflict, nil)
 		if err != nil {
 			return nil, err
 		}

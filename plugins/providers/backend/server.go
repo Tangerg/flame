@@ -5,12 +5,13 @@ import (
 	"errors"
 	"iter"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/scope/core/chat"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -104,7 +105,7 @@ func (d discovery) remoteModels(ctx context.Context, _ *sdk.ServerSession, comma
 	}
 	values, err := spec.listModels(ctx, d.deployments)
 	if err != nil {
-		return nil, &framecall.Refusal{Code: string(failure(err).Kind), Message: "model provider: model discovery failed"}
+		return nil, &frame.Refusal{Code: string(failure(err).Kind), Message: "model provider: model discovery failed"}
 	}
 	return values, nil
 }
@@ -115,11 +116,11 @@ func (d discovery) verify(ctx context.Context, _ *sdk.ServerSession, command plu
 		return struct{}{}, invalidConnection()
 	}
 	if err := spec.verify(ctx); err != nil {
-		return struct{}{}, &framecall.Refusal{Code: string(failure(err).Kind), Message: "model provider: connection verification failed"}
+		return struct{}{}, &frame.Refusal{Code: string(failure(err).Kind), Message: "model provider: connection verification failed"}
 	}
 	return struct{}{}, nil
 }
 
 func invalidConnection() error {
-	return &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "model provider: invalid connection"}
+	return &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: "model provider: invalid connection"}
 }

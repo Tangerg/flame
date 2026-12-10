@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
@@ -16,7 +18,6 @@ import (
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 	"github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/jsonschema"
@@ -259,7 +260,7 @@ func memoryToolFailure(name string, err error) error {
 		return nil
 	}
 	wrapped := fmt.Errorf("%s: %w", name, err)
-	if _, known := errors.AsType[*framecall.Refusal](err); known && !errors.Is(err, pluginmcp.ErrOutcomeUnconfirmed) {
+	if _, known := errors.AsType[*frame.Refusal](err); known && !errors.Is(err, pluginmcp.ErrOutcomeUnconfirmed) {
 		return pluginsdk.DefiniteToolFailure(wrapped)
 	}
 	return wrapped

@@ -7,10 +7,11 @@ import (
 	"fmt"
 	"time"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/keylock"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	"github.com/samber/lo"
 )
@@ -109,7 +110,7 @@ func (r *Replay) InvokeRecoverable(ctx context.Context, key, fingerprint string,
 	if found && record.Settled() {
 		return settledPayload(record)
 	}
-	if errors.Is(workErr, ErrOutcomePending) || errors.Is(workErr, ErrInProgress) || errors.Is(workErr, framecall.ErrConflict) {
+	if errors.Is(workErr, ErrOutcomePending) || errors.Is(workErr, ErrInProgress) || errors.Is(workErr, frame.ErrConflict) {
 		return nil, workErr
 	}
 	if found {
@@ -249,7 +250,7 @@ func settledPayload(record ReplayRecord) ([]byte, error) {
 }
 
 func settlementError(err error) error {
-	if errors.Is(err, framecall.ErrConflict) || errors.Is(err, ErrClaimLost) || errors.Is(err, ErrOutcomeConflict) {
+	if errors.Is(err, frame.ErrConflict) || errors.Is(err, ErrClaimLost) || errors.Is(err, ErrOutcomeConflict) {
 		return fmt.Errorf("idempotency: persist execution outcome: %w", err)
 	}
 	return errors.Join(ErrOutcomePending, err)

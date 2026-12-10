@@ -1,6 +1,7 @@
 package protocol
 
 import (
+	"encoding/json/jsontext"
 	"iter"
 	"slices"
 	"time"
@@ -218,7 +219,7 @@ type RecordedToolInvocation struct {
 	Name          string              `json:"name"`
 	Title         string              `json:"title,omitempty"`
 	Arguments     map[string]any      `json:"arguments"`
-	Result        any                 `json:"result,omitzero"`
+	Result        jsontext.Value      `json:"result,omitzero"`
 }
 
 type RecordedToolSource struct {

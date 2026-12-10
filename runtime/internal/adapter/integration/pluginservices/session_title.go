@@ -11,6 +11,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -47,7 +48,7 @@ func (c *CommandCalls) GenerateSessionTitle(ctx context.Context, sessionID ident
 	callback, err := pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[chat.Request]) (*chat.Response, error) {
 		request := chat.Request(command.Input)
 		if !admitsAuxiliaryText(request, budget) {
-			return nil, &framecall.Refusal{Code: refusalModelEnvelope, Message: "session title: model envelope refused"}
+			return nil, &frame.Refusal{Code: refusalModelEnvelope, Message: "session title: model envelope refused"}
 		}
 		input, err := command.RequestInput()
 		if err != nil {

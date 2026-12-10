@@ -97,7 +97,7 @@ func (c *CommandCalls) resolveContribution(ctx context.Context, r plugins.CallRe
 func (c *installedCall) accepts(record plugin.CommandBinding) error {
 	r := c.request
 	if record.Provider.InstallationID != r.Installation || record.Provider.Digest != r.Digest || record.Contribution != r.Contribution || record.Contract != r.Contract.Identity() {
-		return errors.Join(framecall.ErrConflict, plugin.ErrCommandConflict)
+		return errors.Join(frame.ErrConflict, plugin.ErrCommandConflict)
 	}
 	return nil
 }

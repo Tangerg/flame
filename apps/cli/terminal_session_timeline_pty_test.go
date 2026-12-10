@@ -93,7 +93,7 @@ func TestProductionTerminalUsesHistoryOutsideTheSessionWindow(t *testing.T) {
 					Status: protocol.ItemStatusCompleted, StartedAt: openedAt, FinishedAt: closedAt,
 					DurationMillis: new(closedAt.Sub(openedAt).Milliseconds()), SafetyClass: protocol.SafetyClassSafe,
 				},
-				Tool: &protocol.RecordedToolInvocation{Name: string(builtin.DelegateTask), Arguments: map[string]any{}, Result: "Finished"},
+				Tool: &protocol.RecordedToolInvocation{Name: string(builtin.DelegateTask), Arguments: map[string]any{}, Result: jsontext.Value(`"Finished"`)},
 			})
 			artifact.Items = append(artifact.Items, protocol.ArtifactItem{
 				ItemFields: protocol.ItemFields{

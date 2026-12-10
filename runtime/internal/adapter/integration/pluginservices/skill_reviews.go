@@ -18,6 +18,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	"github.com/Tangerg/flame/sdk/go/skill"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -355,7 +356,7 @@ func (s *SkillGovernance) recoverReviewConfirmation(ctx context.Context, doc rev
 		return true, err
 	}
 	if !doc.ownsReview(record, method.Name()) || input.Proposal != reference {
-		return true, framecall.ErrConflict
+		return true, frame.ErrConflict
 	}
 	if _, err := s.readReviewApproval(ctx, doc, approvalMethod, reference, input.Permit); err != nil {
 		return true, err
@@ -417,7 +418,7 @@ func (s *SkillGovernance) changed() {
 }
 
 func reviewError(err error) error {
-	if refusal, ok := errors.AsType[*framecall.Refusal](err); ok && refusal.Code == skilllearning.StaleReview {
+	if refusal, ok := errors.AsType[*frame.Refusal](err); ok && refusal.Code == skilllearning.StaleReview {
 		return errors.Join(skills.ErrProposalChanged, err)
 	}
 	return err

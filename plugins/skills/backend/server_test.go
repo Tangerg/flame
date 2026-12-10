@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
@@ -181,7 +183,7 @@ func TestLearningReceiptsSurviveRestartWithoutRepeatingModelCalls(t *testing.T) 
 				t.Fatalf("mining outcome = %s, %v", value.Bytes(), err)
 			}
 			if invalidDraft {
-				var refusal *framecall.Refusal
+				var refusal *frame.Refusal
 				if !errors.As(err, &refusal) || refusal.Code != "invalid_skill_draft" {
 					t.Fatalf("malformed draft did not settle as a refusal: %v", err)
 				}
@@ -205,7 +207,7 @@ func TestLearningReceiptsSurviveRestartWithoutRepeatingModelCalls(t *testing.T) 
 			}
 			receipt, found, err := restarted.ReadReceipt(ctx, "due", input)
 			if invalidDraft {
-				var refusal *framecall.Refusal
+				var refusal *frame.Refusal
 				if !found || !errors.As(err, &refusal) || refusal.Code != "invalid_skill_draft" {
 					t.Fatalf("malformed draft refusal was not retained after restart: found=%t, error=%v", found, err)
 				}

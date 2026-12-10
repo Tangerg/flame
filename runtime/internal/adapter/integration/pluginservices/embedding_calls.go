@@ -8,7 +8,7 @@ import (
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 func EmbeddingRoleCallback(resolve func(context.Context) (*modeladapter.Embedder, bool, error)) (pluginmcp.Callback, error) {
@@ -24,7 +24,7 @@ func EmbeddingRoleCallback(resolve func(context.Context) (*modeladapter.Embedder
 			return pluginsdk.TextEmbeddings{}, err
 		}
 		if !configured {
-			return pluginsdk.TextEmbeddings{}, &framecall.Refusal{Code: refusalModelRoleUnconfigured, Message: "embedding call: role is not configured"}
+			return pluginsdk.TextEmbeddings{}, &frame.Refusal{Code: refusalModelRoleUnconfigured, Message: "embedding call: role is not configured"}
 		}
 		defer func() { returned = errors.Join(returned, model.Close(ctx)) }()
 		vectors, err := model.Embed(ctx, command.Input)

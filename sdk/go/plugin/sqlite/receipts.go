@@ -10,9 +10,8 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -64,7 +63,7 @@ func Command[P, R any](ctx context.Context, db framesqlite.Database, method, id 
 		stored, err := readStoredCommand(ctx, connection, id)
 		if err == nil {
 			if !stored.admits(method, admitted) {
-				conflict, err := pluginmcp.EncodeReply(zero, framecall.ErrConflict, nil)
+				conflict, err := pluginmcp.EncodeReply(zero, frame.ErrConflict, nil)
 				reply = conflict.Bytes()
 				return err
 			}
@@ -201,7 +200,7 @@ func ReadReceipt(ctx context.Context, db framesqlite.Database, input pluginmcp.R
 		return pluginmcp.Receipt{}, err
 	}
 	if stored.method != input.Method || admitted.Digest() != input.InputDigest {
-		return pluginmcp.Receipt{}, framecall.ErrConflict
+		return pluginmcp.Receipt{}, frame.ErrConflict
 	}
 	return pluginmcp.Receipt{Found: len(stored.reply) != 0, Reply: stored.reply}, nil
 }

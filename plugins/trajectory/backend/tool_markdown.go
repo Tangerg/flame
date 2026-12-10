@@ -49,17 +49,21 @@ func renderToolMarkdown(b *strings.Builder, item protocol.ArtifactItem) error {
 	}
 	b.WriteString("## Tool call\n\n### Call record\n\n")
 	writeMarkdownCode(b, fenceJSON, string(record))
-	if result == nil {
+	if len(result) == 0 {
 		b.WriteString("### Result\n\nNo result was recorded.\n\n")
 		return nil
 	}
-	if text, ok := result.(string); ok {
+	if result.Kind() == '"' {
+		var text string
+		if err := json.Unmarshal(result, &text); err != nil {
+			return fmt.Errorf("decode text result: %w", err)
+		}
 		b.WriteString("### Result (text)\n\n")
 		writeMarkdownCode(b, fenceText, text)
 		return nil
 	}
-	encoded, err := json.Marshal(result, json.Deterministic(true), jsontext.WithIndent("  "))
-	if err != nil {
+	encoded := result.Clone()
+	if err := encoded.Format(jsontext.ReorderRawObjects(true), jsontext.WithIndent("  ")); err != nil {
 		return fmt.Errorf("encode result: %w", err)
 	}
 	b.WriteString("### Result (JSON)\n\n")

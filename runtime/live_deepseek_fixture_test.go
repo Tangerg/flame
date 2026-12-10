@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/packages/local-runtime/disttest"
 	flameruntime "github.com/Tangerg/flame/runtime"
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
@@ -349,7 +351,7 @@ func fixtureScheduleRun(fixture *liveDeepSeekFixture, request protocol.CallPlugi
 		return nil, err
 	}
 	if reply.Failure != nil {
-		return nil, &framecall.Refusal{Code: reply.Failure.Code, Message: reply.Failure.Message}
+		return nil, &frame.Refusal{Code: reply.Failure.Code, Message: reply.Failure.Message}
 	}
 	var value testsupport.SchedulesRunNowV2Output
 	if err := json.Unmarshal([]byte(reply.Output), &value, json.RejectUnknownMembers(true)); err != nil {
@@ -375,7 +377,7 @@ func fixtureScheduleCreate(fixture *liveDeepSeekFixture, request protocol.CallPl
 		return nil, err
 	}
 	if reply.Failure != nil {
-		return nil, &framecall.Refusal{Code: reply.Failure.Code, Message: reply.Failure.Message}
+		return nil, &frame.Refusal{Code: reply.Failure.Code, Message: reply.Failure.Message}
 	}
 	var value testsupport.SchedulesCreateV2Output
 	if err := json.Unmarshal([]byte(reply.Output), &value, json.RejectUnknownMembers(true)); err != nil {

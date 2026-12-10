@@ -20,7 +20,7 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -211,7 +211,7 @@ func TestTypeScriptBackendImplementsPublishedGoContract(t *testing.T) {
 		t.Fatalf("original evidence changed: %s, %v", output.Source, err)
 	}
 	_, err = readBinding.Call(t.Context(), typescriptInput{Mode: emptyRefusalMode, Value: input.Value})
-	if refusal, ok := errors.AsType[*framecall.Refusal](err); !ok || refusal.Code != "fixture_refused" || refusal.Message != "" {
+	if refusal, ok := errors.AsType[*frame.Refusal](err); !ok || refusal.Code != "fixture_refused" || refusal.Message != "" {
 		t.Fatalf("empty-message business refusal lost its category: %v", err)
 	}
 	input.Mode = invalidOutputMode
@@ -245,7 +245,7 @@ func TestTypeScriptBackendImplementsPublishedGoContract(t *testing.T) {
 			t.Errorf("callback lost original invocation: %+v, %v", actual, err)
 		}
 		if string(command.Input.Value) == `"empty-refusal"` {
-			return typescriptHostInput{}, &framecall.Refusal{Code: "fixture_refused"}
+			return typescriptHostInput{}, &frame.Refusal{Code: "fixture_refused"}
 		}
 		return command.Input, nil
 	})
@@ -267,7 +267,7 @@ func TestTypeScriptBackendImplementsPublishedGoContract(t *testing.T) {
 		t.Fatalf("host callback: %s, %v", output.Value, err)
 	}
 	_, err = readBinding.CallWithMetadata(ctx, typescriptInput{Mode: hostMode, Value: jsontext.Value(`"empty-refusal"`)}, metadata)
-	if refusal, ok := errors.AsType[*framecall.Refusal](err); !ok || refusal.Code != "fixture_refused" || refusal.Message != "" {
+	if refusal, ok := errors.AsType[*frame.Refusal](err); !ok || refusal.Code != "fixture_refused" || refusal.Message != "" {
 		t.Fatalf("host refusal changed across Go and TypeScript: %v", err)
 	}
 	if err := metadata.Set(pluginmcp.InvocationMetadataKey, invocation); err != nil {

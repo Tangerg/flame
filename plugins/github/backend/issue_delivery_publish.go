@@ -10,8 +10,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/sdk/go"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -258,6 +257,6 @@ func (c *connector) sendApprovedIssueDelivery(ctx context.Context, work issueDel
 }
 
 func issueConflict(err error) bool {
-	r, ok := errors.AsType[*framecall.Refusal](err)
+	r, ok := errors.AsType[*frame.Refusal](err)
 	return ok && r.Code == refusalConflict
 }

@@ -9,13 +9,13 @@ import (
 	"fmt"
 	"time"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/sdk/go/hook"
 	"github.com/Tangerg/flame/sdk/go/plugin/hookprovider"
 	hookmcp "github.com/Tangerg/flame/sdk/go/plugin/hookprovider/mcp"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -68,7 +68,7 @@ func evaluateEvent(ctx context.Context, db sqlite.Database, method string, comma
 	}
 	receipt, reply, err := pluginstorage.AdmitCommand(ctx, db, method, string(command.ID), input, func(context.Context) error {
 		if err := command.Input.Validate(); err != nil {
-			return &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: err.Error()}
+			return &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: err.Error()}
 		}
 		return nil
 	})
@@ -154,7 +154,7 @@ func (e *eventCommands) rule(ctx context.Context, id string, input framevalue.JS
 			return hookprovider.Result{}, err
 		}
 		if original != input {
-			return hookprovider.Result{}, framecall.ErrConflict
+			return hookprovider.Result{}, frame.ErrConflict
 		}
 		if len(reply) == 0 {
 			return hookprovider.Result{}, pluginstorage.ErrCommandUnconfirmed
@@ -167,7 +167,7 @@ func (e *eventCommands) rule(ctx context.Context, id string, input framevalue.JS
 			return err
 		}
 		if err := request.Validate(); err != nil {
-			return &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: err.Error()}
+			return &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: err.Error()}
 		}
 		return nil
 	})

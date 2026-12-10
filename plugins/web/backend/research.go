@@ -9,8 +9,8 @@ import (
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
 	"github.com/Tangerg/flame/plugins/web/internal/wire"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
+	frame "github.com/Tangerg/frame/sdk/go"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/tools/web"
 )
 
@@ -37,11 +37,11 @@ func newResearch(store *store, fetch fetchPage, search searchWeb) (*research, er
 
 func (r *research) searchWeb(ctx context.Context, input web.SearchRequest) (wire.SearchResponse, error) {
 	if len(input.Query) > maxQueryBytes {
-		return wire.SearchResponse{}, &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: fmt.Sprintf("web: search query exceeds %d bytes", maxQueryBytes)}
+		return wire.SearchResponse{}, &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: fmt.Sprintf("web: search query exceeds %d bytes", maxQueryBytes)}
 	}
 	prepared, err := input.Prepare()
 	if err != nil {
-		return wire.SearchResponse{}, errors.Join(&framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "web: invalid search request"}, err)
+		return wire.SearchResponse{}, errors.Join(&frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: "web: invalid search request"}, err)
 	}
 	results, err := r.search(ctx, prepared)
 	if err != nil {
@@ -56,7 +56,7 @@ func (r *research) searchWeb(ctx context.Context, input web.SearchRequest) (wire
 		return wire.SearchResponse{}, err
 	}
 	if len(encoded) > maxSearchResponseBytes {
-		return wire.SearchResponse{}, &framecall.Refusal{Code: refusalResponseTooLarge, Message: fmt.Sprintf("web: search result exceeds %d KiB", maxSearchResponseBytes>>10)}
+		return wire.SearchResponse{}, &frame.Refusal{Code: refusalResponseTooLarge, Message: fmt.Sprintf("web: search result exceeds %d KiB", maxSearchResponseBytes>>10)}
 	}
 	result := wire.SearchResponse{Query: response.Query, Results: make([]wire.SearchResult, len(response.Results))}
 	for index, source := range response.Results {
@@ -71,7 +71,7 @@ func (r *research) searchWeb(ctx context.Context, input web.SearchRequest) (wire
 func (r *research) fetchPage(ctx context.Context, input web.FetchRequest) (capture.Page, error) {
 	prepared, err := input.Prepare()
 	if err != nil {
-		return capture.Page{}, errors.Join(&framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "web: invalid fetch request"}, err)
+		return capture.Page{}, errors.Join(&frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: "web: invalid fetch request"}, err)
 	}
 	if err := capture.ValidateURL(prepared.URL); err != nil {
 		return capture.Page{}, err

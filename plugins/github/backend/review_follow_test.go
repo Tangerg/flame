@@ -16,7 +16,7 @@ import (
 
 	rpc "github.com/Tangerg/flame/plugins/github/internal/contract"
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
@@ -287,7 +287,7 @@ func TestReviewPublicationRejectsNewHeadAndRecoversOriginalReceipt(t *testing.T)
 	draft.Body = new("Still waiting to publish this B draft.")
 	f.source.headIndex.Store(2)
 	_, err := reviewResult(t, session, f.contracts, f.contracts.SubmitReview, "stale-draft", draft)
-	refusal, known := errors.AsType[*framecall.Refusal](err)
+	refusal, known := errors.AsType[*frame.Refusal](err)
 	if !known || refusal.Code != "conflict" || f.source.reviewCount.Load() != 1 {
 		t.Fatalf("stale draft reached GitHub or returned the wrong outcome: writes=%d error=%v", f.source.reviewCount.Load(), err)
 	}

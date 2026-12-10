@@ -13,6 +13,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -131,7 +132,7 @@ func TestUnknownGitHubWriteNeverRedispatchesAfterRestart(t *testing.T) {
 			if err == nil {
 				t.Fatal("uncertain write invented success")
 			}
-			if _, known := errors.AsType[*framecall.Refusal](err); known {
+			if _, known := errors.AsType[*frame.Refusal](err); known {
 				t.Fatalf("uncertain write became a definite refusal: %v", err)
 			}
 			if calls != 1 {
@@ -156,7 +157,7 @@ func TestUnknownGitHubWriteNeverRedispatchesAfterRestart(t *testing.T) {
 			}
 			changed, _ := framevalue.EncodeJSON(contractwire.CreateIssueInput{Repository: "owner/repo", Title: "Different"})
 			_, err = invokeGitHub(t, session, contracts, contracts.CreateIssue.Name(), "original", changed)
-			refusal, known := errors.AsType[*framecall.Refusal](err)
+			refusal, known := errors.AsType[*frame.Refusal](err)
 			if !known || refusal.Code != "command_conflict" || calls != 1 {
 				t.Fatalf("unknown identity was rebound: calls=%d %v", calls, err)
 			}

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 
@@ -340,7 +342,7 @@ func (i *interactionModelContextReducer) prepareInput(calling context.Context, r
 	}
 	transformed, err := i.session.callComposition.PrepareInput(calling, i.session.modelInputs, i.start.ModelSelection, request)
 	if err != nil {
-		if _, definite := errors.AsType[*framecall.Refusal](err); definite {
+		if _, definite := errors.AsType[*frame.Refusal](err); definite {
 			return nil, &interaction.ContextFailure{Cause: err}
 		}
 		return nil, err

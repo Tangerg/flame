@@ -9,8 +9,7 @@ import (
 	"reflect"
 	"unicode/utf8"
 
-	"github.com/Tangerg/frame/sdk/go"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/jsonschema"
@@ -51,15 +50,15 @@ func decodeMethodInput[T any](data jsontext.Value) (T, framevalue.JSON, error) {
 
 type methodResult[T any] struct {
 	sdk.ResultBase
-	Value   *T                 `json:"value,omitzero"`
-	Failure *framecall.Refusal `json:"failure,omitzero"`
+	Value   *T             `json:"value,omitzero"`
+	Failure *frame.Refusal `json:"failure,omitzero"`
 }
 
 func (r *methodResult[T]) UnmarshalJSON(data []byte) error {
 	var decoded struct {
 		sdk.ResultBase
-		Value   jsontext.Value     `json:"value"`
-		Failure *framecall.Refusal `json:"failure,omitzero"`
+		Value   jsontext.Value `json:"value"`
+		Failure *frame.Refusal `json:"failure,omitzero"`
 	}
 	if err := json.Unmarshal(data, &decoded, json.RejectUnknownMembers(true)); err != nil {
 		return err
@@ -106,11 +105,11 @@ func reply[T any](value T, err error, classify Classifier) (*methodResult[T], er
 		if errors.Is(err, ErrOutcomeUnconfirmed) {
 			return nil, err
 		}
-		if failure, ok := errors.AsType[*framecall.Refusal](err); ok && failure.Code != "" && utf8.ValidString(failure.Code) && utf8.ValidString(failure.Message) {
+		if failure, ok := errors.AsType[*frame.Refusal](err); ok && failure.Code != "" && utf8.ValidString(failure.Code) && utf8.ValidString(failure.Message) {
 			cloned := *failure
 			return &methodResult[T]{Failure: &cloned}, nil
 		}
-		code, refused := framecall.ConflictCode, errors.Is(err, framecall.ErrConflict)
+		code, refused := frame.ConflictCode, errors.Is(err, frame.ErrConflict)
 		if !refused && classify != nil {
 			code, refused = classify(err)
 		}
@@ -120,7 +119,7 @@ func reply[T any](value T, err error, classify Classifier) (*methodResult[T], er
 		if code == "" || !utf8.ValidString(code) || !utf8.ValidString(err.Error()) {
 			return nil, errors.Join(err, errors.New("plugin: invalid business refusal"))
 		}
-		return &methodResult[T]{Failure: &framecall.Refusal{Code: code, Message: err.Error()}}, nil
+		return &methodResult[T]{Failure: &frame.Refusal{Code: code, Message: err.Error()}}, nil
 	}
 	return &methodResult[T]{Value: &value}, nil
 }

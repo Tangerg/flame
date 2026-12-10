@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"encoding/json/jsontext"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
@@ -129,9 +130,9 @@ func presentTool(invocation transcript.ToolInvocation) protocol.ToolInvocation {
 }
 
 func recordedTool(invocation transcript.ToolInvocation) protocol.RecordedToolInvocation {
-	var result any
+	var result jsontext.Value
 	if invocation.Result != nil {
-		result = invocation.Result.Any()
+		result = jsontext.Value(invocation.Result.Canonical())
 	}
 	rejected, _ := invocation.Input.Rejected()
 	return protocol.RecordedToolInvocation{

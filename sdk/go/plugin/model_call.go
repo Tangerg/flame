@@ -10,7 +10,6 @@ import (
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	frame "github.com/Tangerg/frame/sdk/go"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
 )
 
@@ -117,7 +116,7 @@ func NewSelectedModelCallback(call func(context.Context, pluginmcp.Command[Model
 			return ModelResult{}, err
 		}
 		response, err := call(ctx, command)
-		if refusal, known := errors.AsType[*framecall.Refusal](err); known && response == nil {
+		if refusal, known := errors.AsType[*frame.Refusal](err); known && response == nil {
 			return ModelResult{}, refusal
 		}
 		return modelResult(response, err)

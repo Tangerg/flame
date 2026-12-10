@@ -17,7 +17,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/a2aproject/a2a-go/v2/a2a"
 )
@@ -361,7 +361,7 @@ func TestChangedAgentAndWrongRemoteIdentityAreRefused(t *testing.T) {
 	spec.CardURL += "?replacement=true"
 	c = newTestConnector(t, path, spec)
 	_, err := c.status(t.Context(), wire.TaskRequest{RequestID: "original"})
-	refusal, known := errors.AsType[*framecall.Refusal](err)
+	refusal, known := errors.AsType[*frame.Refusal](err)
 	if !known || refusal.Code != "agent_changed" {
 		t.Fatalf("changed source: %v", err)
 	}

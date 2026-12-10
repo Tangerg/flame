@@ -15,7 +15,7 @@ import (
 
 	"github.com/Tangerg/flame/plugins/a2a/internal/wire"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/a2aproject/a2a-go/v2/a2a"
 	a2alog "github.com/a2aproject/a2a-go/v2/log"
@@ -198,7 +198,7 @@ func TestEndpointAuthorityAndRedirectsAreEnforcedBeforeFollowing(t *testing.T) {
 				if !errors.Is(retryErr, pluginstorage.ErrCommandUnconfirmed) || rpcCalls.Load() != 1 {
 					t.Fatalf("redirect lost mutation evidence: %v calls=%d", retryErr, rpcCalls.Load())
 				}
-			} else if refusal, ok := errors.AsType[*framecall.Refusal](retryErr); !ok || refusal.Code != "discovery_failed" || rpcCalls.Load() != 0 {
+			} else if refusal, ok := errors.AsType[*frame.Refusal](retryErr); !ok || refusal.Code != "discovery_failed" || rpcCalls.Load() != 0 {
 				t.Fatalf("pre-dispatch refusal: %v calls=%d", retryErr, rpcCalls.Load())
 			}
 			if externalCalls.Load() != 0 {

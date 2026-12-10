@@ -193,7 +193,7 @@ func (o *openedCommand) readReceipt(ctx context.Context) (framevalue.JSON, error
 }
 
 func (o *openedCommand) settle(ctx context.Context, result framevalue.JSON, err error, validate func(framevalue.JSON) error) (framevalue.JSON, error) {
-	if _, refused := errors.AsType[*framecall.Refusal](err); err != nil && !refused {
+	if _, refused := errors.AsType[*frame.Refusal](err); err != nil && !refused {
 		return framevalue.JSON{}, errors.Join(plugin.ErrCommandUnconfirmed, err)
 	}
 	if err == nil {
@@ -262,7 +262,7 @@ func (c *CommandCalls) admitCommandRoute(ctx context.Context, route commandRoute
 		command, err = c.bindCommandRoute(ctx, id, route, delivery, capture)
 	}
 	if errors.Is(err, plugin.ErrCommandConflict) {
-		return plugin.CommandBinding{}, fmt.Errorf("managed plugin: %w", errors.Join(framecall.ErrConflict, err))
+		return plugin.CommandBinding{}, fmt.Errorf("managed plugin: %w", errors.Join(frame.ErrConflict, err))
 	}
 	if err != nil {
 		return plugin.CommandBinding{}, err
@@ -273,7 +273,7 @@ func (c *CommandCalls) admitCommandRoute(ctx context.Context, route commandRoute
 		return plugin.CommandBinding{}, err
 	}
 	if invocation != record.Invocation {
-		return plugin.CommandBinding{}, errors.Join(framecall.ErrConflict, plugin.ErrCommandConflict)
+		return plugin.CommandBinding{}, errors.Join(frame.ErrConflict, plugin.ErrCommandConflict)
 	}
 	if route.accepts != nil {
 		if err := route.accepts(record); err != nil {

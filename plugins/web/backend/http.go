@@ -8,7 +8,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/tools/httpreq"
@@ -69,15 +69,15 @@ func (r *requests) execute(ctx context.Context, method, id string, input frameva
 // follow an effect at the server and stays unconfirmed.
 func (r *requests) perform(ctx context.Context, input framevalue.JSON) (httpreq.Response, error) {
 	if r.client == nil {
-		return httpreq.Response{}, &framecall.Refusal{Code: refusalHTTPUnconfigured, Message: "web: configure http-allowed-hosts before making HTTP requests"}
+		return httpreq.Response{}, &frame.Refusal{Code: refusalHTTPUnconfigured, Message: "web: configure http-allowed-hosts before making HTTP requests"}
 	}
 	var request httpreq.Request
 	if err := input.Decode(&request); err != nil {
-		return httpreq.Response{}, &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "web: invalid HTTP request"}
+		return httpreq.Response{}, &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: "web: invalid HTTP request"}
 	}
 	response, err := r.client.Do(ctx, &request)
 	if errors.Is(err, httpreq.ErrNotSent) {
-		return httpreq.Response{}, &framecall.Refusal{Code: refusalRequestRejected, Message: err.Error()}
+		return httpreq.Response{}, &frame.Refusal{Code: refusalRequestRejected, Message: err.Error()}
 	}
 	if err != nil {
 		return httpreq.Response{}, err

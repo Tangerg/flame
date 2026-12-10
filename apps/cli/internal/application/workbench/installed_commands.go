@@ -15,7 +15,6 @@ import (
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
 	"github.com/Tangerg/frame/sdk/go"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -194,7 +193,7 @@ func ExecuteInstalledCommand(ctx context.Context, caller InstalledCaller, store 
 			return errors.New("staged installed command is absent")
 		}
 	}
-	var ownerRefusal *framecall.Refusal
+	var ownerRefusal *frame.Refusal
 	_, err := mutation.Submit(ctx, policy, pending.Replay, func(ctx context.Context) (struct{}, error) {
 		if err := store.DispatchReady(); err != nil {
 			return struct{}{}, err
@@ -210,7 +209,7 @@ func ExecuteInstalledCommand(ctx context.Context, caller InstalledCaller, store 
 			return struct{}{}, errors.New("installed command acknowledgement is absent")
 		}
 		if reply.Failure != nil {
-			ownerRefusal = &framecall.Refusal{Code: reply.Failure.Code, Message: reply.Failure.Message}
+			ownerRefusal = &frame.Refusal{Code: reply.Failure.Code, Message: reply.Failure.Message}
 			return struct{}{}, ownerRefusal
 		}
 		return struct{}{}, nil

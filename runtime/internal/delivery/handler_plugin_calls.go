@@ -12,9 +12,8 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -120,7 +119,7 @@ func (s *Handler) PreparePluginCall(ctx context.Context, in protocol.CallPluginR
 	}
 	return call.Kind(), func(ctx context.Context) (*protocol.CallPluginResponse, error) {
 		output, err := call.Invoke(ctx)
-		if failure, known := errors.AsType[*framecall.Refusal](err); known && !errors.Is(err, plugin.ErrCommandUnconfirmed) {
+		if failure, known := errors.AsType[*frame.Refusal](err); known && !errors.Is(err, plugin.ErrCommandUnconfirmed) {
 			return &protocol.CallPluginResponse{Failure: &protocol.PluginCallFailure{Code: failure.Code, Message: failure.Message}}, nil
 		}
 		if err != nil {
@@ -168,7 +167,7 @@ func (s *Handler) PreparePluginStream(ctx context.Context, in protocol.CallPlugi
 	return kind, func(ctx context.Context) (struct{}, iter.Seq2[protocol.PluginStreamEvent, error], error) {
 		return struct{}{}, func(yield func(protocol.PluginStreamEvent, error) bool) {
 			for value, err := range call.Stream(ctx) {
-				if refusal, known := errors.AsType[*framecall.Refusal](err); known && !errors.Is(err, plugin.ErrCommandUnconfirmed) {
+				if refusal, known := errors.AsType[*frame.Refusal](err); known && !errors.Is(err, plugin.ErrCommandUnconfirmed) {
 					yield(protocol.PluginStreamEvent{Kind: protocol.PluginStreamFailure, Failure: &protocol.PluginCallFailure{Code: refusal.Code, Message: refusal.Message}}, nil)
 					return
 				}

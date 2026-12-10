@@ -4,8 +4,9 @@ import (
 	"reflect"
 	"sync"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -75,12 +76,12 @@ func (l *externalCallLedger) admit(id, method string, input framevalue.JSON) err
 	call := externalCall{method: method, input: input}
 	if original, found := l.calls[id]; found {
 		if original != call {
-			return &framecall.Refusal{Code: framecall.ConflictCode, Message: framecall.ErrConflict.Error()}
+			return &frame.Refusal{Code: frame.ConflictCode, Message: frame.ErrConflict.Error()}
 		}
-		return &framecall.Refusal{Code: refusalModelRedelivery, Message: l.owner + ": original model invocation cannot be redelivered"}
+		return &frame.Refusal{Code: refusalModelRedelivery, Message: l.owner + ": original model invocation cannot be redelivered"}
 	}
 	if len(l.calls) >= l.limit {
-		return &framecall.Refusal{Code: refusalModelBudget, Message: l.owner + ": model budget exhausted"}
+		return &frame.Refusal{Code: refusalModelBudget, Message: l.owner + ": model budget exhausted"}
 	}
 	l.calls[id] = call
 	return nil

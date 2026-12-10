@@ -10,9 +10,8 @@ import (
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/tool"
@@ -102,7 +101,7 @@ func (c *connector) statusTool(ctx context.Context, input wire.TaskRequest) (wir
 		return result, errors.Join(err, frame.ContextError(ctx))
 	}
 	kind := tool.FailureKindFailed
-	if _, refused := errors.AsType[*framecall.Refusal](err); refused {
+	if _, refused := errors.AsType[*frame.Refusal](err); refused {
 		kind = tool.FailureKindRejected
 	}
 	return result, tool.FailureFromCause(kind, err)

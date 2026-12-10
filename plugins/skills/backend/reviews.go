@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
@@ -28,7 +30,7 @@ const (
 )
 
 func staleReview() error {
-	return &framecall.Refusal{Code: skilllearning.StaleReview, Message: "the proposal is no longer available for this decision"}
+	return &frame.Refusal{Code: skilllearning.StaleReview, Message: "the proposal is no longer available for this decision"}
 }
 
 func registerReviews(server *pluginmcp.Backend, db framesqlite.Database) error {
@@ -60,7 +62,7 @@ func reviewCommand[P, R any](server *pluginmcp.Backend, db framesqlite.Database,
 			return zero, err
 		}
 		if inv.ID != string(command.ID) {
-			return zero, framecall.ErrConflict
+			return zero, frame.ErrConflict
 		}
 		input, err := command.RequestInput()
 		if err != nil {
@@ -137,7 +139,7 @@ func humanDecision(ctx context.Context) (framecall.Invocation, error) {
 		return inv, err
 	}
 	if inv.Origin != extension.Human {
-		return inv, &framecall.Refusal{Code: refusalHumanRequired, Message: "an explicit human review is required"}
+		return inv, &frame.Refusal{Code: refusalHumanRequired, Message: "an explicit human review is required"}
 	}
 	return inv, nil
 }

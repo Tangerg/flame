@@ -9,11 +9,12 @@ import (
 	"slices"
 	"time"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/sdk/go/identity"
 
 	"github.com/Tangerg/flame/runtime/internal/application/operation"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framesqlite "github.com/Tangerg/frame/sdk/go/sqlite"
 )
 
@@ -75,7 +76,7 @@ func readReplayRecord(row *framesqlite.Row, key, fingerprint string) (operation.
 		return operation.ReplayRecord{}, false, err
 	}
 	if record.Fingerprint != fingerprint {
-		return operation.ReplayRecord{}, false, framecall.ErrConflict
+		return operation.ReplayRecord{}, false, frame.ErrConflict
 	}
 	switch kind {
 	case idempotencyResponse:

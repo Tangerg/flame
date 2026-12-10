@@ -18,8 +18,7 @@ import (
 
 	contractwire "github.com/Tangerg/flame/plugins/github/internal/wire"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 )
 
 const (
@@ -92,7 +91,7 @@ func (c *connector) identify(request *http.Request) {
 }
 
 func refused(code, message string) error {
-	return &framecall.Refusal{Code: code, Message: "github: " + message}
+	return &frame.Refusal{Code: code, Message: "github: " + message}
 }
 
 func invalidInput(message string) error { return refused(pluginmcp.InvalidInputCode, message) }

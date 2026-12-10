@@ -9,7 +9,7 @@ import (
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -36,7 +36,7 @@ func (c *CommandCalls) PrepareFeedback(ctx context.Context, input extension.Feed
 		return binding, nil
 	}, nil)
 	if err != nil {
-		if _, refused := errors.AsType[*framecall.Refusal](err); refused && !errors.Is(err, plugin.ErrCommandUnconfirmed) {
+		if _, refused := errors.AsType[*frame.Refusal](err); refused && !errors.Is(err, plugin.ErrCommandUnconfirmed) {
 			err = errors.Join(plugin.ErrInvalid, err)
 		}
 		return extension.AnnotationSource{}, framevalue.JSON{}, err

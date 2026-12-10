@@ -11,7 +11,8 @@ import (
 	"strconv"
 	"time"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
 	"github.com/Tangerg/scope/httpguard"
@@ -33,7 +34,7 @@ func execute[P, R any](ctx context.Context, s *store, method string, command plu
 			return err
 		}
 		if err := validate(request); err != nil {
-			return &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "model provider: invalid request"}
+			return &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: "model provider: invalid request"}
 		}
 		return nil
 	})

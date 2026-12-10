@@ -14,8 +14,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
-	"github.com/Tangerg/frame/sdk/go"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/a2aproject/a2a-go/v2/a2a"
@@ -69,7 +68,7 @@ func (c *connector) send(ctx context.Context, method, id string, input framevalu
 	previous, retained, reply, err := pluginstorage.ResumeCommand(ctx, c.db, method, id)
 	if err == nil {
 		if retained.String() != input.String() {
-			return wire.Result{}, framecall.ErrConflict
+			return wire.Result{}, frame.ErrConflict
 		}
 		if previous != nil {
 			return wire.Result{}, pluginstorage.ErrCommandUnconfirmed
@@ -88,7 +87,7 @@ func (c *connector) send(ctx context.Context, method, id string, input framevalu
 		if ctx.Err() != nil {
 			return wire.Result{}, errors.Join(err, frame.ContextError(ctx))
 		}
-		return c.refuseSend(ctx, method, id, input, &framecall.Refusal{Code: refusalDiscoveryFailed, Message: "a2a: agent discovery or endpoint admission failed"})
+		return c.refuseSend(ctx, method, id, input, &frame.Refusal{Code: refusalDiscoveryFailed, Message: "a2a: agent discovery or endpoint admission failed"})
 	}
 	defer func() { err = errors.Join(err, client.Destroy()) }()
 	message := &a2a.SendMessageRequest{
@@ -150,7 +149,7 @@ func (c *connector) admitSend(input framevalue.JSON) (wire.SendRequest, agent, e
 	}
 	selected, found := c.agents[request.Agent]
 	if !found {
-		return wire.SendRequest{}, agent{}, &framecall.Refusal{Code: refusalAgentUnconfigured, Message: "a2a: agent is not configured"}
+		return wire.SendRequest{}, agent{}, &frame.Refusal{Code: refusalAgentUnconfigured, Message: "a2a: agent is not configured"}
 	}
 	return request, selected, nil
 }
@@ -193,7 +192,7 @@ func (c *connector) cancel(ctx context.Context, method, id string, input frameva
 	}
 	client, err := selected.connect(ctx, binding.Endpoint)
 	if err != nil {
-		return complete(ctx, prepared, wire.Result{}, &framecall.Refusal{Code: refusalEndpointRejected, Message: "a2a: original endpoint cannot be admitted"})
+		return complete(ctx, prepared, wire.Result{}, &frame.Refusal{Code: refusalEndpointRejected, Message: "a2a: original endpoint cannot be admitted"})
 	}
 	defer func() { err = errors.Join(err, client.Destroy()) }()
 	task, err := client.CancelTask(ctx, &a2a.CancelTaskRequest{ID: binding.TaskID})
@@ -216,7 +215,7 @@ func (c *connector) binding(ctx context.Context, id string) (taskBinding, agent,
 		return reader.QueryRowContext(ctx, `SELECT binding FROM bindings WHERE request_id=?`, id).Scan(&raw)
 	})
 	if errors.Is(err, sql.ErrNoRows) {
-		return taskBinding{}, agent{}, &framecall.Refusal{Code: refusalTaskUnavailable, Message: "a2a: original request has no confirmed remote task binding"}
+		return taskBinding{}, agent{}, &frame.Refusal{Code: refusalTaskUnavailable, Message: "a2a: original request has no confirmed remote task binding"}
 	}
 	if err != nil {
 		return taskBinding{}, agent{}, err
@@ -230,7 +229,7 @@ func (c *connector) binding(ctx context.Context, id string) (taskBinding, agent,
 	}
 	selected, found := c.agents[binding.Agent]
 	if !found || selected.authority != binding.Authority {
-		return taskBinding{}, agent{}, &framecall.Refusal{Code: refusalAgentChanged, Message: "a2a: original agent authority is no longer configured"}
+		return taskBinding{}, agent{}, &frame.Refusal{Code: refusalAgentChanged, Message: "a2a: original agent authority is no longer configured"}
 	}
 	return binding, selected, nil
 }
@@ -284,6 +283,5 @@ func complete(ctx context.Context, prepared *pluginstorage.PreparedCommand, resu
 }
 
 func invalidRequest() error {
-	return &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "a2a: invalid request"}
+	return &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: "a2a: invalid request"}
 }
-

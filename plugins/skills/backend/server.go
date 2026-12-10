@@ -5,10 +5,11 @@ import (
 	json "encoding/json/v2"
 	"errors"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 
@@ -85,7 +86,7 @@ func learningCommand[P, R any](ctx context.Context, l *learner, method string, c
 			return err
 		}
 		if err := validate(request); err != nil {
-			return &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: err.Error()}
+			return &frame.Refusal{Code: pluginmcp.InvalidInputCode, Message: err.Error()}
 		}
 		return nil
 	})
@@ -100,7 +101,7 @@ func learningCommand[P, R any](ctx context.Context, l *learner, method string, c
 	}
 	value, err := execute(ctx, request)
 	if errors.Is(err, errInvalidSkillDraft) {
-		refusal := &framecall.Refusal{Code: refusalInvalidSkillDraft, Message: errInvalidSkillDraft.Error()}
+		refusal := &frame.Refusal{Code: refusalInvalidSkillDraft, Message: errInvalidSkillDraft.Error()}
 		return pluginstorage.CompleteExternalCommand(ctx, prepared, nil, func(context.Context) (pluginstorage.CommandPlan[R], error) {
 			return pluginstorage.CommandPlan[R]{}, refusal
 		})

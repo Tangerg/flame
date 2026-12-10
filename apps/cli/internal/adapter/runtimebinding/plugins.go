@@ -5,11 +5,12 @@ import (
 	"encoding/json/jsontext"
 	"slices"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 
 	"github.com/Tangerg/flame/apps/cli/internal/domain/authoring"
 	"github.com/Tangerg/flame/sdk/go/protocol"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
 func (r *Connection) QueryJSON(ctx context.Context, method string, input jsontext.Value) (jsontext.Value, error) {
@@ -115,7 +116,7 @@ func (r *Connection) CallPlugin(ctx context.Context, request protocol.CallPlugin
 		return nil, runtimeContractViolation("plugin call returned invalid response: %v", err)
 	}
 	if result.Failure != nil {
-		return nil, &framecall.Refusal{Code: result.Failure.Code, Message: result.Failure.Message}
+		return nil, &frame.Refusal{Code: result.Failure.Code, Message: result.Failure.Message}
 	}
 	contract, err := plugincontract.ParseCapability([]byte(request.Route.Contract))
 	if err != nil {

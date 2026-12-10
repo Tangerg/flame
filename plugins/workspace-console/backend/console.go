@@ -14,12 +14,13 @@ import (
 	"sync"
 	"time"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/plugins/workspace-console/internal/contract"
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 )
@@ -82,7 +83,7 @@ type observation struct {
 }
 
 func refused(message string) error {
-	return &framecall.Refusal{Code: "workspace_console_unavailable", Message: message}
+	return &frame.Refusal{Code: "workspace_console_unavailable", Message: message}
 }
 
 func newConsole(ctx context.Context, data, chrome string) *console {

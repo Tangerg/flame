@@ -14,8 +14,7 @@ import (
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	"github.com/Tangerg/frame/sdk/go"
-	framecall "github.com/Tangerg/frame/sdk/go/call"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
@@ -84,7 +83,7 @@ func portalError(ctx context.Context, w http.ResponseWriter, err error) {
 		portalFailure(w, http.StatusAccepted)
 		return
 	}
-	if known, ok := errors.AsType[*framecall.Refusal](err); ok {
+	if known, ok := errors.AsType[*frame.Refusal](err); ok {
 		switch known.Code {
 		case refusalNotFound, refusalNotAllowed, refusalForbidden, refusalUnauthorized, refusalCredentialRequired:
 			portalFailure(w, http.StatusForbidden)

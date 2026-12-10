@@ -8,6 +8,8 @@ import (
 	"errors"
 	"time"
 
+	frame "github.com/Tangerg/frame/sdk/go"
+
 	"github.com/Tangerg/flame/plugins/schedules/internal/schedule"
 	"github.com/Tangerg/flame/plugins/schedules/internal/scheduling"
 	"github.com/Tangerg/flame/plugins/schedules/internal/wire"
@@ -113,8 +115,8 @@ type manualAdmission struct {
 func (m *manualAdmission) admit(ctx context.Context, db framesqlite.Database) error {
 	prepared, original, err := pluginstorage.AdmitCommand(ctx, db, wire.RunNow, m.command.id, m.command.admitted, nil)
 	m.prepared, m.original = prepared, original
-	if errors.Is(err, framecall.ErrConflict) {
-		conflict, encodeErr := pluginmcp.EncodeReply(schedule.RunReference{}, framecall.ErrConflict, nil)
+	if errors.Is(err, frame.ErrConflict) {
+		conflict, encodeErr := pluginmcp.EncodeReply(schedule.RunReference{}, frame.ErrConflict, nil)
 		m.original, m.prepared = conflict.Bytes(), nil
 		return encodeErr
 	}
