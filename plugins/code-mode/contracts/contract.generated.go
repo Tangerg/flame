@@ -9,16 +9,16 @@ type Observation struct {
 	Tool      string `json:"tool"`
 }
 
-type Outcome struct {
+type RunV1Input struct {
+	Script string  `json:"script"`
+	Tools  []*Tool `json:"tools"`
+}
+
+type RunV1Output struct {
 	Calls  []*Observation `json:"calls"`
 	Error  *string        `json:"error,omitzero"`
 	Output *string        `json:"output,omitzero"`
 	Status string         `json:"status"`
-}
-
-type Request struct {
-	Script string  `json:"script"`
-	Tools  []*Tool `json:"tools"`
 }
 
 type Tool struct {
@@ -29,6 +29,6 @@ type Tool struct {
 	Source       string          `json:"source"`
 }
 
-const CapabilityJSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"Run JavaScript with the tools captured for the original Run call.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.UmVxdWVzdA\":{\"additionalProperties\":false,\"properties\":{\"script\":{\"maxLength\":65536,\"minLength\":1,\"type\":\"string\"},\"tools\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.VG9vbA\"},\"minItems\":1,\"type\":\"array\"}},\"required\":[\"script\",\"tools\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.VG9vbA\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"inputSchema\":true,\"name\":{\"type\":\"string\"},\"outputSchema\":true,\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"inputSchema\",\"source\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"script\":{\"maxLength\":65536,\"minLength\":1,\"type\":\"string\"},\"tools\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.VG9vbA\"},\"minItems\":1,\"type\":\"array\"}},\"required\":[\"script\",\"tools\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.code-mode/run.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.T2JzZXJ2YXRpb24\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"received\":{\"type\":\"boolean\"},\"tool\":{\"type\":\"string\"}},\"required\":[\"tool\",\"arguments\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.T3V0Y29tZQ\":{\"additionalProperties\":false,\"properties\":{\"calls\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.T2JzZXJ2YXRpb24\"},\"type\":\"array\"},\"error\":{\"type\":\"string\"},\"output\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"status\",\"calls\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"calls\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZW1vZGU.T2JzZXJ2YXRpb24\"},\"type\":\"array\"},\"error\":{\"type\":\"string\"},\"output\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"status\",\"calls\"],\"type\":\"object\"},\"target\":\"session\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.code-mode.v1\",\"scope\":\"session\"}"
+const CapabilityJSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"Run JavaScript with the tools captured for the original Run call.\",\"input\":{\"$defs\":{\"Tool\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"inputSchema\":true,\"name\":{\"type\":\"string\"},\"outputSchema\":true,\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"inputSchema\",\"source\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"script\":{\"maxLength\":65536,\"minLength\":1,\"type\":\"string\"},\"tools\":{\"items\":{\"$ref\":\"#/$defs/Tool\"},\"minItems\":1,\"type\":\"array\"}},\"required\":[\"script\",\"tools\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.code-mode/run.v1\",\"output\":{\"$defs\":{\"Observation\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"received\":{\"type\":\"boolean\"},\"tool\":{\"type\":\"string\"}},\"required\":[\"tool\",\"arguments\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"calls\":{\"items\":{\"$ref\":\"#/$defs/Observation\"},\"type\":\"array\"},\"error\":{\"type\":\"string\"},\"output\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"status\",\"calls\"],\"type\":\"object\"},\"target\":\"session\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.code-mode.v1\",\"scope\":\"session\"}"
 
 const RunV1Method = "flame.code-mode/run.v1"

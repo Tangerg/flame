@@ -17,7 +17,12 @@
       ],
       "type": "object"
     },
-    "Agents": {
+    "AgentsV1Input": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "AgentsV1Output": {
       "additionalProperties": false,
       "properties": {
         "agents": {
@@ -32,18 +37,7 @@
       ],
       "type": "object"
     },
-    "AgentsV1Input": {
-      "additionalProperties": false,
-      "properties": {},
-      "type": "object"
-    },
-    "AgentsV1Output": {
-      "$ref": "#/$defs/Agents"
-    },
     "CancelV1Input": {
-      "$ref": "#/$defs/CancelV1InputWireTaskRequest"
-    },
-    "CancelV1InputWireTaskRequest": {
       "additionalProperties": false,
       "properties": {
         "requestId": {
@@ -57,9 +51,6 @@
       "type": "object"
     },
     "CancelV1Output": {
-      "$ref": "#/$defs/CancelV1OutputWireResult"
-    },
-    "CancelV1OutputWireResult": {
       "additionalProperties": false,
       "properties": {
         "agent": {
@@ -96,7 +87,7 @@
       ],
       "type": "object"
     },
-    "SendRequest": {
+    "SendV1Input": {
       "additionalProperties": false,
       "properties": {
         "agent": {
@@ -114,13 +105,7 @@
       ],
       "type": "object"
     },
-    "SendV1Input": {
-      "$ref": "#/$defs/SendRequest"
-    },
     "SendV1Output": {
-      "$ref": "#/$defs/SendV1OutputWireResult"
-    },
-    "SendV1OutputWireResult": {
       "additionalProperties": false,
       "properties": {
         "agent": {
@@ -158,9 +143,6 @@
       "type": "object"
     },
     "StatusV1Input": {
-      "$ref": "#/$defs/StatusV1InputWireTaskRequest"
-    },
-    "StatusV1InputWireTaskRequest": {
       "additionalProperties": false,
       "properties": {
         "requestId": {
@@ -174,9 +156,6 @@
       "type": "object"
     },
     "StatusV1Output": {
-      "$ref": "#/$defs/StatusV1OutputWireResult"
-    },
-    "StatusV1OutputWireResult": {
       "additionalProperties": false,
       "properties": {
         "agent": {

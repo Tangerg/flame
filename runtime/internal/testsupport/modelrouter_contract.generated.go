@@ -3,148 +3,148 @@ package testsupport
 
 import framevalue "github.com/Tangerg/frame/sdk/go/value"
 
-type ModelrouterGetPolicyV1OutputModelSelectionLimitsInputKind string
+type ModelrouterGetPolicyV1OutputRuleUse string
 
 const (
-	ModelrouterGetPolicyV1OutputModelSelectionLimitsInputKindText    ModelrouterGetPolicyV1OutputModelSelectionLimitsInputKind = "text"
-	ModelrouterGetPolicyV1OutputModelSelectionLimitsInputKindRequest ModelrouterGetPolicyV1OutputModelSelectionLimitsInputKind = "request"
+	ModelrouterGetPolicyV1OutputRuleUseInteraction ModelrouterGetPolicyV1OutputRuleUse = "interaction"
+	ModelrouterGetPolicyV1OutputRuleUseUtility     ModelrouterGetPolicyV1OutputRuleUse = "utility"
+	ModelrouterGetPolicyV1OutputRuleUseIndependent ModelrouterGetPolicyV1OutputRuleUse = "independent"
 )
 
-func (ModelrouterGetPolicyV1OutputModelSelectionLimitsInputKind) JSONSchemaEnum() []string {
-	return []string{string(ModelrouterGetPolicyV1OutputModelSelectionLimitsInputKindText), string(ModelrouterGetPolicyV1OutputModelSelectionLimitsInputKindRequest)}
+func (ModelrouterGetPolicyV1OutputRuleUse) JSONSchemaEnum() []string {
+	return []string{string(ModelrouterGetPolicyV1OutputRuleUseInteraction), string(ModelrouterGetPolicyV1OutputRuleUseUtility), string(ModelrouterGetPolicyV1OutputRuleUseIndependent)}
 }
 
-type ModelrouterGetPolicyV1OutputRoutingRuleUse string
+type ModelrouterGetPolicyV1OutputSelectionLimitsInputKind string
 
 const (
-	ModelrouterGetPolicyV1OutputRoutingRuleUseInteraction ModelrouterGetPolicyV1OutputRoutingRuleUse = "interaction"
-	ModelrouterGetPolicyV1OutputRoutingRuleUseUtility     ModelrouterGetPolicyV1OutputRoutingRuleUse = "utility"
-	ModelrouterGetPolicyV1OutputRoutingRuleUseIndependent ModelrouterGetPolicyV1OutputRoutingRuleUse = "independent"
+	ModelrouterGetPolicyV1OutputSelectionLimitsInputKindText    ModelrouterGetPolicyV1OutputSelectionLimitsInputKind = "text"
+	ModelrouterGetPolicyV1OutputSelectionLimitsInputKindRequest ModelrouterGetPolicyV1OutputSelectionLimitsInputKind = "request"
 )
 
-func (ModelrouterGetPolicyV1OutputRoutingRuleUse) JSONSchemaEnum() []string {
-	return []string{string(ModelrouterGetPolicyV1OutputRoutingRuleUseInteraction), string(ModelrouterGetPolicyV1OutputRoutingRuleUseUtility), string(ModelrouterGetPolicyV1OutputRoutingRuleUseIndependent)}
+func (ModelrouterGetPolicyV1OutputSelectionLimitsInputKind) JSONSchemaEnum() []string {
+	return []string{string(ModelrouterGetPolicyV1OutputSelectionLimitsInputKindText), string(ModelrouterGetPolicyV1OutputSelectionLimitsInputKindRequest)}
 }
 
-type ModelrouterReplacePolicyV1InputModelSelectionLimitsInputKind string
+type ModelrouterReplacePolicyV1InputRuleUse string
 
 const (
-	ModelrouterReplacePolicyV1InputModelSelectionLimitsInputKindText    ModelrouterReplacePolicyV1InputModelSelectionLimitsInputKind = "text"
-	ModelrouterReplacePolicyV1InputModelSelectionLimitsInputKindRequest ModelrouterReplacePolicyV1InputModelSelectionLimitsInputKind = "request"
+	ModelrouterReplacePolicyV1InputRuleUseInteraction ModelrouterReplacePolicyV1InputRuleUse = "interaction"
+	ModelrouterReplacePolicyV1InputRuleUseUtility     ModelrouterReplacePolicyV1InputRuleUse = "utility"
+	ModelrouterReplacePolicyV1InputRuleUseIndependent ModelrouterReplacePolicyV1InputRuleUse = "independent"
 )
 
-func (ModelrouterReplacePolicyV1InputModelSelectionLimitsInputKind) JSONSchemaEnum() []string {
-	return []string{string(ModelrouterReplacePolicyV1InputModelSelectionLimitsInputKindText), string(ModelrouterReplacePolicyV1InputModelSelectionLimitsInputKindRequest)}
+func (ModelrouterReplacePolicyV1InputRuleUse) JSONSchemaEnum() []string {
+	return []string{string(ModelrouterReplacePolicyV1InputRuleUseInteraction), string(ModelrouterReplacePolicyV1InputRuleUseUtility), string(ModelrouterReplacePolicyV1InputRuleUseIndependent)}
 }
 
-type ModelrouterReplacePolicyV1InputRoutingRuleUse string
+type ModelrouterReplacePolicyV1InputSelectionLimitsInputKind string
 
 const (
-	ModelrouterReplacePolicyV1InputRoutingRuleUseInteraction ModelrouterReplacePolicyV1InputRoutingRuleUse = "interaction"
-	ModelrouterReplacePolicyV1InputRoutingRuleUseUtility     ModelrouterReplacePolicyV1InputRoutingRuleUse = "utility"
-	ModelrouterReplacePolicyV1InputRoutingRuleUseIndependent ModelrouterReplacePolicyV1InputRoutingRuleUse = "independent"
+	ModelrouterReplacePolicyV1InputSelectionLimitsInputKindText    ModelrouterReplacePolicyV1InputSelectionLimitsInputKind = "text"
+	ModelrouterReplacePolicyV1InputSelectionLimitsInputKindRequest ModelrouterReplacePolicyV1InputSelectionLimitsInputKind = "request"
 )
 
-func (ModelrouterReplacePolicyV1InputRoutingRuleUse) JSONSchemaEnum() []string {
-	return []string{string(ModelrouterReplacePolicyV1InputRoutingRuleUseInteraction), string(ModelrouterReplacePolicyV1InputRoutingRuleUseUtility), string(ModelrouterReplacePolicyV1InputRoutingRuleUseIndependent)}
+func (ModelrouterReplacePolicyV1InputSelectionLimitsInputKind) JSONSchemaEnum() []string {
+	return []string{string(ModelrouterReplacePolicyV1InputSelectionLimitsInputKindText), string(ModelrouterReplacePolicyV1InputSelectionLimitsInputKindRequest)}
 }
 
-type ModelrouterReplacePolicyV1OutputModelSelectionLimitsInputKind string
+type ModelrouterReplacePolicyV1OutputRuleUse string
 
 const (
-	ModelrouterReplacePolicyV1OutputModelSelectionLimitsInputKindText    ModelrouterReplacePolicyV1OutputModelSelectionLimitsInputKind = "text"
-	ModelrouterReplacePolicyV1OutputModelSelectionLimitsInputKindRequest ModelrouterReplacePolicyV1OutputModelSelectionLimitsInputKind = "request"
+	ModelrouterReplacePolicyV1OutputRuleUseInteraction ModelrouterReplacePolicyV1OutputRuleUse = "interaction"
+	ModelrouterReplacePolicyV1OutputRuleUseUtility     ModelrouterReplacePolicyV1OutputRuleUse = "utility"
+	ModelrouterReplacePolicyV1OutputRuleUseIndependent ModelrouterReplacePolicyV1OutputRuleUse = "independent"
 )
 
-func (ModelrouterReplacePolicyV1OutputModelSelectionLimitsInputKind) JSONSchemaEnum() []string {
-	return []string{string(ModelrouterReplacePolicyV1OutputModelSelectionLimitsInputKindText), string(ModelrouterReplacePolicyV1OutputModelSelectionLimitsInputKindRequest)}
+func (ModelrouterReplacePolicyV1OutputRuleUse) JSONSchemaEnum() []string {
+	return []string{string(ModelrouterReplacePolicyV1OutputRuleUseInteraction), string(ModelrouterReplacePolicyV1OutputRuleUseUtility), string(ModelrouterReplacePolicyV1OutputRuleUseIndependent)}
 }
 
-type ModelrouterReplacePolicyV1OutputRoutingRuleUse string
+type ModelrouterReplacePolicyV1OutputSelectionLimitsInputKind string
 
 const (
-	ModelrouterReplacePolicyV1OutputRoutingRuleUseInteraction ModelrouterReplacePolicyV1OutputRoutingRuleUse = "interaction"
-	ModelrouterReplacePolicyV1OutputRoutingRuleUseUtility     ModelrouterReplacePolicyV1OutputRoutingRuleUse = "utility"
-	ModelrouterReplacePolicyV1OutputRoutingRuleUseIndependent ModelrouterReplacePolicyV1OutputRoutingRuleUse = "independent"
+	ModelrouterReplacePolicyV1OutputSelectionLimitsInputKindText    ModelrouterReplacePolicyV1OutputSelectionLimitsInputKind = "text"
+	ModelrouterReplacePolicyV1OutputSelectionLimitsInputKindRequest ModelrouterReplacePolicyV1OutputSelectionLimitsInputKind = "request"
 )
 
-func (ModelrouterReplacePolicyV1OutputRoutingRuleUse) JSONSchemaEnum() []string {
-	return []string{string(ModelrouterReplacePolicyV1OutputRoutingRuleUseInteraction), string(ModelrouterReplacePolicyV1OutputRoutingRuleUseUtility), string(ModelrouterReplacePolicyV1OutputRoutingRuleUseIndependent)}
+func (ModelrouterReplacePolicyV1OutputSelectionLimitsInputKind) JSONSchemaEnum() []string {
+	return []string{string(ModelrouterReplacePolicyV1OutputSelectionLimitsInputKindText), string(ModelrouterReplacePolicyV1OutputSelectionLimitsInputKindRequest)}
 }
 
 type ModelrouterGetPolicyV1Input struct {
 }
 
-type ModelrouterGetPolicyV1OutputModelSelection struct {
+type ModelrouterGetPolicyV1Output struct {
+	Revision framevalue.Number                   `json:"revision"`
+	Rules    []*ModelrouterGetPolicyV1OutputRule `json:"rules"`
+}
+
+type ModelrouterGetPolicyV1OutputRule struct {
+	Ceiling   *ModelrouterGetPolicyV1OutputSelectionLimits `json:"ceiling,omitzero"`
+	Selection *ModelrouterGetPolicyV1OutputSelection       `json:"selection"`
+	Use       ModelrouterGetPolicyV1OutputRuleUse          `json:"use"`
+}
+
+type ModelrouterGetPolicyV1OutputSelection struct {
 	Model           string `json:"model"`
 	Provider        string `json:"provider"`
 	ReasoningEffort string `json:"reasoningEffort"`
 }
 
-type ModelrouterGetPolicyV1OutputModelSelectionLimits struct {
-	InputKind       ModelrouterGetPolicyV1OutputModelSelectionLimitsInputKind `json:"inputKind"`
-	MaxInputBytes   framevalue.Number                                         `json:"maxInputBytes"`
-	MaxOutputTokens framevalue.Number                                         `json:"maxOutputTokens"`
+type ModelrouterGetPolicyV1OutputSelectionLimits struct {
+	InputKind       ModelrouterGetPolicyV1OutputSelectionLimitsInputKind `json:"inputKind"`
+	MaxInputBytes   framevalue.Number                                    `json:"maxInputBytes"`
+	MaxOutputTokens framevalue.Number                                    `json:"maxOutputTokens"`
 }
 
-type ModelrouterGetPolicyV1OutputRoutingRule struct {
-	Ceiling   *ModelrouterGetPolicyV1OutputModelSelectionLimits `json:"ceiling,omitzero"`
-	Selection *ModelrouterGetPolicyV1OutputModelSelection       `json:"selection"`
-	Use       ModelrouterGetPolicyV1OutputRoutingRuleUse        `json:"use"`
+type ModelrouterReplacePolicyV1Input struct {
+	ExpectedRevision framevalue.Number                      `json:"expectedRevision"`
+	Rules            []*ModelrouterReplacePolicyV1InputRule `json:"rules"`
 }
 
-type ModelrouterGetPolicyV1OutputRoutingSnapshot struct {
-	Revision framevalue.Number                          `json:"revision"`
-	Rules    []*ModelrouterGetPolicyV1OutputRoutingRule `json:"rules"`
+type ModelrouterReplacePolicyV1InputRule struct {
+	Ceiling   *ModelrouterReplacePolicyV1InputSelectionLimits `json:"ceiling,omitzero"`
+	Selection *ModelrouterReplacePolicyV1InputSelection       `json:"selection"`
+	Use       ModelrouterReplacePolicyV1InputRuleUse          `json:"use"`
 }
 
-type ModelrouterReplaceInput struct {
-	ExpectedRevision framevalue.Number                             `json:"expectedRevision"`
-	Rules            []*ModelrouterReplacePolicyV1InputRoutingRule `json:"rules"`
-}
-
-type ModelrouterReplacePolicyV1InputModelSelection struct {
+type ModelrouterReplacePolicyV1InputSelection struct {
 	Model           string `json:"model"`
 	Provider        string `json:"provider"`
 	ReasoningEffort string `json:"reasoningEffort"`
 }
 
-type ModelrouterReplacePolicyV1InputModelSelectionLimits struct {
-	InputKind       ModelrouterReplacePolicyV1InputModelSelectionLimitsInputKind `json:"inputKind"`
-	MaxInputBytes   framevalue.Number                                            `json:"maxInputBytes"`
-	MaxOutputTokens framevalue.Number                                            `json:"maxOutputTokens"`
+type ModelrouterReplacePolicyV1InputSelectionLimits struct {
+	InputKind       ModelrouterReplacePolicyV1InputSelectionLimitsInputKind `json:"inputKind"`
+	MaxInputBytes   framevalue.Number                                       `json:"maxInputBytes"`
+	MaxOutputTokens framevalue.Number                                       `json:"maxOutputTokens"`
 }
 
-type ModelrouterReplacePolicyV1InputRoutingRule struct {
-	Ceiling   *ModelrouterReplacePolicyV1InputModelSelectionLimits `json:"ceiling,omitzero"`
-	Selection *ModelrouterReplacePolicyV1InputModelSelection       `json:"selection"`
-	Use       ModelrouterReplacePolicyV1InputRoutingRuleUse        `json:"use"`
+type ModelrouterReplacePolicyV1Output struct {
+	Revision framevalue.Number                       `json:"revision"`
+	Rules    []*ModelrouterReplacePolicyV1OutputRule `json:"rules"`
 }
 
-type ModelrouterReplacePolicyV1OutputModelSelection struct {
+type ModelrouterReplacePolicyV1OutputRule struct {
+	Ceiling   *ModelrouterReplacePolicyV1OutputSelectionLimits `json:"ceiling,omitzero"`
+	Selection *ModelrouterReplacePolicyV1OutputSelection       `json:"selection"`
+	Use       ModelrouterReplacePolicyV1OutputRuleUse          `json:"use"`
+}
+
+type ModelrouterReplacePolicyV1OutputSelection struct {
 	Model           string `json:"model"`
 	Provider        string `json:"provider"`
 	ReasoningEffort string `json:"reasoningEffort"`
 }
 
-type ModelrouterReplacePolicyV1OutputModelSelectionLimits struct {
-	InputKind       ModelrouterReplacePolicyV1OutputModelSelectionLimitsInputKind `json:"inputKind"`
-	MaxInputBytes   framevalue.Number                                             `json:"maxInputBytes"`
-	MaxOutputTokens framevalue.Number                                             `json:"maxOutputTokens"`
+type ModelrouterReplacePolicyV1OutputSelectionLimits struct {
+	InputKind       ModelrouterReplacePolicyV1OutputSelectionLimitsInputKind `json:"inputKind"`
+	MaxInputBytes   framevalue.Number                                        `json:"maxInputBytes"`
+	MaxOutputTokens framevalue.Number                                        `json:"maxOutputTokens"`
 }
 
-type ModelrouterReplacePolicyV1OutputRoutingRule struct {
-	Ceiling   *ModelrouterReplacePolicyV1OutputModelSelectionLimits `json:"ceiling,omitzero"`
-	Selection *ModelrouterReplacePolicyV1OutputModelSelection       `json:"selection"`
-	Use       ModelrouterReplacePolicyV1OutputRoutingRuleUse        `json:"use"`
-}
-
-type ModelrouterReplacePolicyV1OutputRoutingSnapshot struct {
-	Revision framevalue.Number                              `json:"revision"`
-	Rules    []*ModelrouterReplacePolicyV1OutputRoutingRule `json:"rules"`
-}
-
-const ModelrouterCapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Inspect the private routing policy and revision before editing.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.model-router/get-policy.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.U25hcHNob3Q\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\"},\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz\"},\"selection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\"},\"use\":{\"allOf\":[{\"enum\":[\"interaction\",\"utility\",\"independent\"]}],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"allOf\":[{\"enum\":[\"text\",\"request\"]}],\"type\":\"string\"},\"maxInputBytes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\"},\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Replace the routing policy at the inspected revision. Each use has at most one exact target and an optional caller-envelope ceiling.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz\"},\"selection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\"},\"use\":{\"allOf\":[{\"enum\":[\"interaction\",\"utility\",\"independent\"]}],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvd2lyZQ.UmVwbGFjZUlucHV0\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\"},\"type\":\"array\"}},\"required\":[\"expectedRevision\",\"rules\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"allOf\":[{\"enum\":[\"text\",\"request\"]}],\"type\":\"string\"},\"maxInputBytes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\"},\"type\":\"array\"}},\"required\":[\"expectedRevision\",\"rules\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-router/replace-policy.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.U25hcHNob3Q\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\"},\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz\"},\"selection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\"},\"use\":{\"allOf\":[{\"enum\":[\"interaction\",\"utility\",\"independent\"]}],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"allOf\":[{\"enum\":[\"text\",\"request\"]}],\"type\":\"string\"},\"maxInputBytes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\"},\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.model-router.v1\",\"scope\":\"installation\"}"
+const ModelrouterCapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Inspect the private routing policy and revision before editing.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.model-router/get-policy.v1\",\"output\":{\"$defs\":{\"Rule\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/SelectionLimits\"},\"selection\":{\"$ref\":\"#/$defs/Selection\"},\"use\":{\"enum\":[\"interaction\",\"utility\",\"independent\"],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"SelectionLimits\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"enum\":[\"text\",\"request\"],\"type\":\"string\"},\"maxInputBytes\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/Rule\"},\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Replace the routing policy at the inspected revision. Each use has at most one exact target and an optional caller-envelope ceiling.\",\"input\":{\"$defs\":{\"Rule\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/SelectionLimits\"},\"selection\":{\"$ref\":\"#/$defs/Selection\"},\"use\":{\"enum\":[\"interaction\",\"utility\",\"independent\"],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"SelectionLimits\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"enum\":[\"text\",\"request\"],\"type\":\"string\"},\"maxInputBytes\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/Rule\"},\"type\":\"array\"}},\"required\":[\"expectedRevision\",\"rules\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-router/replace-policy.v1\",\"output\":{\"$defs\":{\"Rule\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/SelectionLimits\"},\"selection\":{\"$ref\":\"#/$defs/Selection\"},\"use\":{\"enum\":[\"interaction\",\"utility\",\"independent\"],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"SelectionLimits\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"enum\":[\"text\",\"request\"],\"type\":\"string\"},\"maxInputBytes\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/Rule\"},\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.model-router.v1\",\"scope\":\"installation\"}"
 
 const ModelrouterGetPolicyV1Method = "flame.model-router/get-policy.v1"
 

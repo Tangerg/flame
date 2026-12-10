@@ -90,7 +90,7 @@ func TestA2AInstalledConnectorOwnsConfigurationAndAvailability(t *testing.T) {
 	r.poMCPTools(server, func(tools []protocol.MCPTool) bool { return len(tools) == 4 })
 	call.Route.Method, call.Input = testsupport.A2ASendV1Method, `{"agent":"research","message":"hello"}`
 	result = r.must(delivery.PluginsCall, call, "send-through-a2a-gateway").(*protocol.CallPluginResponse)
-	var send testsupport.A2ASendV1OutputWireResult
+	var send testsupport.A2ASendV1Output
 	if result.Failure != nil || json.Unmarshal([]byte(result.Output), &send) != nil || send.TaskId == nil || *send.TaskId != "gateway-task" {
 		t.Fatalf("installed send did not reach the configured gateway: %+v", result)
 	}

@@ -40,6 +40,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.github/update-pull-request-comment.v1` | command | installation | Replace an inline PR review comment's body by its inspected comment ID. Requires the user's intent and a configured token. Recovery reads the original receipt; an unknown outcome never permits resubmission. |
 | `flame.github/update-review-work.v1` | command | installation | Capture the current pull request, inspect checks for a retained revision, record a finding or human decision, or change the follow setting. Following a pull request rechecks each captured revision and runs configured project checks in isolation. A local decision on a finding or its recheck does not publish a GitHub review. |
 
-Capability `flame.github.v1` exposes the declared methods. The published contract digest is `a451b1e6748843f654a5e76faefaf07e1e1659bcbdf320a5b540c8b750b78dbc`.
+Capability `flame.github.v1` exposes the declared methods. The published contract digest is `cccafa726330884d7c5c2109e3c6d4adcdcbfd0d6e23e58390a37d76d76edae9`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

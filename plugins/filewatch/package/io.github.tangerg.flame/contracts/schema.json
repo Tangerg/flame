@@ -11,18 +11,15 @@
           "$ref": "#/$defs/Invocation"
         },
         "kind": {
-          "allOf": [
-            {
-              "enum": [
-                "changed",
-                "resync"
-              ]
-            }
+          "enum": [
+            "changed",
+            "resync"
           ],
           "type": "string"
         },
         "observedAt": {
-          "$ref": "#/$defs/EventV1OutputInstantTimestamp"
+          "format": "date-time",
+          "type": "string"
         },
         "partitions": {
           "items": {
@@ -37,31 +34,23 @@
           "type": "array"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "runId": {
           "type": "string"
         },
         "sequence": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
+          "maximum": 18446744073709551615,
+          "minimum": 0,
           "type": "integer"
         },
         "sessionId": {
           "type": "string"
         },
         "trigger": {
-          "$ref": "#/$defs/EventV1OutputFilewatchDraft"
+          "$ref": "#/$defs/EventV1OutputDraft"
         }
       },
       "required": [
@@ -78,21 +67,16 @@
       ],
       "type": "object"
     },
-    "ConfigureInput": {
+    "ConfigureV1Input": {
       "additionalProperties": false,
       "properties": {
         "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "trigger": {
-          "$ref": "#/$defs/ConfigureV1InputFilewatchDraft"
+          "$ref": "#/$defs/ConfigureV1InputDraft"
         }
       },
       "required": [
@@ -100,10 +84,7 @@
       ],
       "type": "object"
     },
-    "ConfigureV1Input": {
-      "$ref": "#/$defs/ConfigureInput"
-    },
-    "ConfigureV1InputFilewatchDraft": {
+    "ConfigureV1InputDraft": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -174,9 +155,23 @@
       "type": "object"
     },
     "ConfigureV1Output": {
-      "$ref": "#/$defs/ConfigureV1OutputFilewatchSnapshot"
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "trigger": {
+          "$ref": "#/$defs/ConfigureV1OutputDraft"
+        }
+      },
+      "required": [
+        "revision"
+      ],
+      "type": "object"
     },
-    "ConfigureV1OutputFilewatchDraft": {
+    "ConfigureV1OutputDraft": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -246,29 +241,21 @@
       ],
       "type": "object"
     },
-    "ConfigureV1OutputFilewatchSnapshot": {
+    "EventV1Input": {
       "additionalProperties": false,
       "properties": {
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        },
-        "trigger": {
-          "$ref": "#/$defs/ConfigureV1OutputFilewatchDraft"
+        "id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
         }
       },
       "required": [
-        "revision"
+        "id"
       ],
       "type": "object"
     },
-    "Event": {
+    "EventV1Output": {
       "additionalProperties": false,
       "properties": {
         "accepted": {
@@ -287,27 +274,7 @@
       ],
       "type": "object"
     },
-    "EventInput": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
-    },
-    "EventV1Input": {
-      "$ref": "#/$defs/EventInput"
-    },
-    "EventV1Output": {
-      "$ref": "#/$defs/Event"
-    },
-    "EventV1OutputFilewatchDraft": {
+    "EventV1OutputDraft": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -376,9 +343,6 @@
         "instructions"
       ],
       "type": "object"
-    },
-    "EventV1OutputInstantTimestamp": {
-      "type": "string"
     },
     "EventsV1Input": {
       "additionalProperties": false,
@@ -391,18 +355,29 @@
       },
       "type": "array"
     },
-    "EventsV1OutputInstantTimestamp": {
-      "type": "string"
-    },
     "GetV1Input": {
       "additionalProperties": false,
       "properties": {},
       "type": "object"
     },
     "GetV1Output": {
-      "$ref": "#/$defs/GetV1OutputFilewatchSnapshot"
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "trigger": {
+          "$ref": "#/$defs/GetV1OutputDraft"
+        }
+      },
+      "required": [
+        "revision"
+      ],
+      "type": "object"
     },
-    "GetV1OutputFilewatchDraft": {
+    "GetV1OutputDraft": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -469,28 +444,6 @@
         "workspace",
         "paths",
         "instructions"
-      ],
-      "type": "object"
-    },
-    "GetV1OutputFilewatchSnapshot": {
-      "additionalProperties": false,
-      "properties": {
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        },
-        "trigger": {
-          "$ref": "#/$defs/GetV1OutputFilewatchDraft"
-        }
-      },
-      "required": [
-        "revision"
       ],
       "type": "object"
     },
@@ -504,35 +457,24 @@
           "type": "string"
         },
         "kind": {
-          "allOf": [
-            {
-              "enum": [
-                "changed",
-                "resync"
-              ]
-            }
+          "enum": [
+            "changed",
+            "resync"
           ],
           "type": "string"
         },
         "observedAt": {
-          "$ref": "#/$defs/EventsV1OutputInstantTimestamp"
+          "format": "date-time",
+          "type": "string"
         },
         "pathCount": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "runId": {
@@ -587,15 +529,11 @@
           "type": "string"
         },
         "state": {
-          "allOf": [
-            {
-              "enum": [
-                "read",
-                "missing",
-                "unavailable",
-                "truncated"
-              ]
-            }
+          "enum": [
+            "read",
+            "missing",
+            "unavailable",
+            "truncated"
           ],
           "type": "string"
         },
@@ -609,7 +547,12 @@
       ],
       "type": "object"
     },
-    "Status": {
+    "StatusV1Input": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "StatusV1Output": {
       "additionalProperties": false,
       "properties": {
         "dispatchError": {
@@ -619,25 +562,17 @@
           "type": "string"
         },
         "phase": {
-          "allOf": [
-            {
-              "enum": [
-                "inactive",
-                "disabled",
-                "watching",
-                "failed"
-              ]
-            }
+          "enum": [
+            "inactive",
+            "disabled",
+            "watching",
+            "failed"
           ],
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         }
       },
@@ -646,14 +581,6 @@
         "phase"
       ],
       "type": "object"
-    },
-    "StatusV1Input": {
-      "additionalProperties": false,
-      "properties": {},
-      "type": "object"
-    },
-    "StatusV1Output": {
-      "$ref": "#/$defs/Status"
     },
     "Target": {
       "additionalProperties": false,

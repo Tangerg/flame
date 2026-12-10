@@ -16,7 +16,9 @@ import (
 )
 
 type turnHandle struct {
-	id   string
+	id string
+	// sent closes once the prompt is on the wire; a cancellation sent earlier
+	// would name no turn.
 	sent chan struct{}
 	done chan struct{}
 }
@@ -79,7 +81,12 @@ func (c *connector) prompt(ctx context.Context, in wire.PromptRequest, command s
 		bound.turn = turn
 		c.mu.Unlock()
 		c.goLive(func() {
-			response, err := bound.handle.Prompt(c.ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{&acp.TextContent{Text: in.Text}}})
+			var response *acp.PromptResponse
+			sent, err := bound.handle.Prompt(c.ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{&acp.TextContent{Text: in.Text}}})
+			if err == nil {
+				close(turn.sent)
+				response, err = sent.Wait(c.ctx)
+			}
 			c.reconcilePrompt(in.ID, turn.id, response, err)
 			close(turn.done)
 			c.mu.Lock()

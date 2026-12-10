@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	toolcontract "github.com/Tangerg/scope/core/tool"
@@ -95,7 +96,6 @@ type ModelContextCompaction struct {
 	options       corechat.Options
 	calibration   ModelContextTokenCalibration
 	counter       modelContextInputTokenCounter
-	fits          func(context.Context, *corechat.Request) (bool, error)
 	protectedTail int
 	preCompact    func(context.Context) (bool, error)
 }
@@ -113,7 +113,6 @@ type ModelContextCompactionInput struct {
 	Options      corechat.Options
 	Calibration  ModelContextTokenCalibration
 	Counter      modelContextInputTokenCounter
-	RequestFits  func(context.Context, *corechat.Request) (bool, error)
 	// Counted against Candidate, not against what the compactor folds: a durable
 	// compaction reattaches the rest of Candidate afterwards.
 	ProtectedTail int
@@ -193,10 +192,7 @@ func newModelContextCompaction(
 	if err := input.Calibration.Validate(); err != nil {
 		return ModelContextCompaction{}, err
 	}
-	frozenTools := make([]toolcontract.Definition, len(input.Tools))
-	for index := range input.Tools {
-		frozenTools[index] = input.Tools[index].Clone()
-	}
+	frozenTools := slices.Clone(input.Tools)
 	return ModelContextCompaction{
 		persistence: persistence,
 		sessionID:   input.SessionID,
@@ -208,7 +204,6 @@ func newModelContextCompaction(
 		options:       input.Options.Clone(),
 		calibration:   input.Calibration,
 		counter:       input.Counter,
-		fits:          input.RequestFits,
 		protectedTail: input.ProtectedTail,
 		preCompact:    input.PreCompact,
 	}, nil
@@ -222,13 +217,6 @@ func (m ModelContextCompaction) SessionID() identity.SessionID { return m.sessio
 
 func (m ModelContextCompaction) ModelSelection() flamemodel.Selection { return m.selection }
 func (m ModelContextCompaction) TokenLimits() modelref.TokenLimits    { return m.limits }
-
-func (m ModelContextCompaction) RequestFits(ctx context.Context, request *corechat.Request) (bool, error) {
-	if m.fits == nil {
-		return true, nil
-	}
-	return m.fits(ctx, request)
-}
 
 func (m ModelContextCompaction) Instructions() []corechat.Message {
 	return cloneChatMessages(m.instructions)
@@ -276,7 +264,7 @@ type modelContextMessage struct {
 
 func normalizedModelContextMessages(messages []corechat.Message, owner string) ([]modelContextMessage, error) {
 	normalized := make([]modelContextMessage, 0, len(messages))
-	for index, message := range withoutExecutionMetadata(messages) {
+	for index, message := range cloneChatMessages(messages) {
 		// Each Run re-projects inherited search_tools results against its own
 		// tools, so a stored disclosure may name a tool this Run no longer has.
 		for _, part := range message.Parts {
@@ -305,11 +293,7 @@ func (m ModelContextCompaction) Trailer() []corechat.Message {
 }
 
 func (m ModelContextCompaction) Tools() []toolcontract.Definition {
-	tools := make([]toolcontract.Definition, len(m.tools))
-	for index := range m.tools {
-		tools[index] = m.tools[index].Clone()
-	}
-	return tools
+	return slices.Clone(m.tools)
 }
 
 func (m ModelContextCompaction) Options() corechat.Options { return m.options.Clone() }

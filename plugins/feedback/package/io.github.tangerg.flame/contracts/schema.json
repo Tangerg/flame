@@ -21,14 +21,15 @@
       ],
       "type": "object"
     },
-    "FeedbackDraft": {
+    "JSON": true,
+    "PrepareV2Input": {
       "additionalProperties": false,
       "properties": {
         "itemId": {
           "type": "string"
         },
         "payload": {
-          "$ref": "#/$defs/PrepareV2InputValueJSON"
+          "$ref": "#/$defs/JSON"
         },
         "runId": {
           "type": "string"
@@ -45,11 +46,6 @@
       ],
       "type": "object"
     },
-    "PrepareV2Input": {
-      "$ref": "#/$defs/FeedbackDraft"
-    },
-    "PrepareV2InputValueJSON": true,
-    "PrepareV2Output": {},
-    "PrepareV2OutputValueJSON": true
+    "PrepareV2Output": {}
   }
 }

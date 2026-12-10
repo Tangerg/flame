@@ -8,16 +8,21 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-func withPathLock(inner toolcontract.Tool, locker *keylock.Set, root *filesystemRoot) toolcontract.Tool {
+func withPathLock(inner toolcontract.Tool, paths func(toolcontract.Invocation) ([]string, error), locker *keylock.Set, root *filesystemRoot) toolcontract.Tool {
 	return decorateCall(inner, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (toolcontract.Result, error) {
-		paths, err := resolvedMutationPaths(inner, invocation, root)
+		requested, err := paths(invocation)
 		if err != nil {
 			return toolcontract.Result{}, beforeCallFailure(ctx, err)
 		}
-		for i, path := range paths {
-			paths[i] = filepath.Join(root.identity, path)
+		locked := make([]string, 0, len(requested))
+		for _, path := range cleanPathList(requested) {
+			resolved, err := resolveRootPath(root, path)
+			if err != nil {
+				return toolcontract.Result{}, beforeCallFailure(ctx, err)
+			}
+			locked = append(locked, filepath.Join(root.identity, resolved))
 		}
-		release, err := locker.AcquireAll(ctx, paths...)
+		release, err := locker.AcquireAll(ctx, cleanPathList(locked)...)
 		if err != nil {
 			return toolcontract.Result{}, beforeCallFailure(ctx, err)
 		}

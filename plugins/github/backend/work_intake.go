@@ -13,7 +13,6 @@ import (
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
-	"github.com/Tangerg/flame/sdk/go/instant"
 	"github.com/Tangerg/flame/sdk/go/protocol"
 )
 
@@ -124,7 +123,7 @@ func (c *connector) receiveLinear(w http.ResponseWriter, r *http.Request, host *
 		return
 	}
 	c.saveIntake(w, r, host, wire.WorkSource{
-		Kind: "linear", ID: event.Data.ID, Title: event.Data.Title, URL: link.String(), ReceivedAt: instant.Timestamp{Time: now},
+		Kind: "linear", ID: event.Data.ID, Title: event.Data.Title, URL: link.String(), ReceivedAt: now,
 	})
 }
 
@@ -184,7 +183,7 @@ func (c *connector) receiveSlack(w http.ResponseWriter, r *http.Request, host *r
 	c.saveIntake(w, r, host, wire.WorkSource{
 		Kind: "slack", ID: event.ID, Title: event.Event.Text,
 		URL:        policy.SlackOrigin + "/archives/" + policy.SlackChannel + "/p" + whole + fraction,
-		ReceivedAt: instant.Timestamp{Time: now},
+		ReceivedAt: now,
 	})
 }
 

@@ -102,7 +102,7 @@ func TestResearchImportsImageOnlyPDFWithManualPageText(t *testing.T) {
 	page := study.call(testsupport.KnowledgebaseReadV2Method, map[string]any{
 		"project": study.project, "id": material, "revision": 1, "page": 1,
 	}, "")
-	var read testsupport.KnowledgebaseDocumentRead
+	var read testsupport.KnowledgebaseReadV2Output
 	if page.Failure != nil || json.Unmarshal([]byte(page.Output), &read) != nil || read.Text != firstPage || read.Pages.String() != "2" {
 		t.Fatalf("the first page or original page count did not survive import: %+v", page)
 	}
@@ -145,7 +145,7 @@ func TestResearchIndexesLongPDFThroughItsLastPage(t *testing.T) {
 	reply := study.call(testsupport.KnowledgebaseReadV2Method, map[string]any{
 		"project": study.project, "id": material, "revision": 1, "page": 39,
 	}, "")
-	var page testsupport.KnowledgebaseDocumentRead
+	var page testsupport.KnowledgebaseReadV2Output
 	if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &page) != nil {
 		t.Fatalf("cannot read the last page: %+v", reply)
 	}
@@ -180,12 +180,12 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 	if replay := importPDF(study.project, "exact-quote"); replay.Failure != nil || replay.Output != accepted.Output {
 		t.Fatalf("recovery did not return the original import receipt: %+v", replay)
 	}
-	readPage := func(revision, page int) testsupport.KnowledgebaseDocumentRead {
+	readPage := func(revision, page int) testsupport.KnowledgebaseReadV2Output {
 		t.Helper()
 		reply := study.call(testsupport.KnowledgebaseReadV2Method, map[string]any{
 			"project": study.project, "id": "quote", "revision": revision, "page": page,
 		}, "")
-		var output testsupport.KnowledgebaseDocumentRead
+		var output testsupport.KnowledgebaseReadV2Output
 		if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &output) != nil {
 			t.Fatalf("cannot inspect original page: %+v", reply)
 		}
@@ -233,10 +233,10 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 			},
 		}
 	}
-	readTable := func(revision int) testsupport.KnowledgebaseTableRead {
+	readTable := func(revision int) testsupport.KnowledgebaseReadTableV1Output {
 		t.Helper()
 		reply := study.call(testsupport.KnowledgebaseReadTableV1Method, tableInput(study.project, revision), "")
-		var result testsupport.KnowledgebaseTableRead
+		var result testsupport.KnowledgebaseReadTableV1Output
 		if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &result) != nil {
 			t.Fatalf("cannot inspect the selected table: %+v", reply)
 		}
@@ -256,7 +256,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 	quantity := table.Rows[1].Cells[1]
 	study.importSource("quote-b", study.project, "Supply quote B-203\n310.00 CAD for 10 units, excluding tax", 0, "import-quote-b")
 	study.importSource("quote-c", study.project, "Supply quote C-801\n360.00 USD for 12 units, including tax", 0, "import-quote-c")
-	compareQuotes := func(project string) testsupport.KnowledgebaseQuoteComparison {
+	compareQuotes := func(project string) testsupport.KnowledgebaseCompareQuotesV2Output {
 		t.Helper()
 		reply := study.call(testsupport.KnowledgebaseCompareQuotesV2Method, map[string]any{
 			"project": project, "analysisInstallation": study.analysisID, "basis": map[string]string{"unit": "unit", "currency": "USD"},
@@ -282,7 +282,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 				},
 			},
 		}, "")
-		var comparison testsupport.KnowledgebaseQuoteComparison
+		var comparison testsupport.KnowledgebaseCompareQuotesV2Output
 		if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &comparison) != nil {
 			t.Fatalf("cannot compare exact quotes: %+v", reply)
 		}
@@ -421,7 +421,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 	if before := readPage(1, 2); before.Text != original.Text {
 		t.Fatalf("correction rewrote the inspected material: %+v", before)
 	}
-	var state testsupport.KnowledgebaseReadClaimV1OutputWireClaimRead
+	var state testsupport.KnowledgebaseReadClaimV1Output
 	recheck := study.call(testsupport.KnowledgebaseReadClaimV1Method, map[string]any{"id": "quote-check", "project": study.project}, "")
 	if recheck.Failure != nil || json.Unmarshal([]byte(recheck.Output), &state) != nil || state.State != "recheck" ||
 		len(state.Evidence) != 1 || state.Evidence[0].Excerpt != part {
@@ -432,7 +432,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 		t.Fatalf("table correction changed the wrong revision or cell: %+v", after)
 	}
 	priceReply := study.call(testsupport.KnowledgebaseReadClaimV1Method, map[string]any{"id": "quote-price", "project": study.project}, "")
-	var priceState testsupport.KnowledgebaseReadClaimV1OutputWireClaimRead
+	var priceState testsupport.KnowledgebaseReadClaimV1Output
 	if priceReply.Failure != nil || json.Unmarshal([]byte(priceReply.Output), &priceState) != nil ||
 		priceState.State != "current" || len(priceState.Evidence) != 1 || priceState.Evidence[0].Excerpt != "420.00" {
 		t.Fatalf("a correction outside the cited span invalidated the price: %+v", priceReply)
@@ -524,7 +524,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 	}
 	assertReportLinks(priorReport, "export-original-quote-report", originalLink)
 	assertReportLinks(report.ID, "export-corrected-quote-report", originalLink, correctedLink)
-	var final testsupport.KnowledgebaseWorkView
+	var final testsupport.KnowledgebaseReadWorkV1Output
 	output := study.call(testsupport.KnowledgebaseReadWorkV1Method, map[string]any{"id": "quote-report", "project": study.project}, "")
 	if output.Failure != nil || json.Unmarshal([]byte(output.Output), &final) != nil || final.State != "current" ||
 		final.Artifact == nil || final.Artifact.Revision != report.ID || len(final.Claims) != 1 || len(final.Claims[0].Evidence) != 1 ||
@@ -534,7 +534,7 @@ func TestResearchCorrectsScannedQuotesAgainstTheirOriginalPDF(t *testing.T) {
 	historical := study.call(testsupport.KnowledgebaseReadWorkV1Method, map[string]any{
 		"id": "quote-report", "project": study.project, "revision": 1,
 	}, "")
-	var archived testsupport.KnowledgebaseWorkView
+	var archived testsupport.KnowledgebaseReadWorkV1Output
 	if historical.Failure != nil || json.Unmarshal([]byte(historical.Output), &archived) != nil ||
 		archived.State != "recheck" || archived.Artifact == nil || archived.Artifact.Revision != priorReport ||
 		len(archived.Claims) != 1 || len(archived.Claims[0].Evidence) != 1 || archived.Claims[0].Evidence[0].Excerpt != part {

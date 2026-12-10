@@ -5,58 +5,7 @@
       "description": "Accept an exact research statement and reason with validated citations in one Project.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1BY2NlcHRJbnB1dA": {
-            "additionalProperties": false,
-            "properties": {
-              "citations": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg"
-                },
-                "maxItems": 8,
-                "minItems": 1,
-                "type": "array"
-              },
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 0,
-                "type": "integer"
-              },
-              "id": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "project": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "reason": {
-                "maxLength": 4096,
-                "minLength": 1,
-                "type": "string"
-              },
-              "statement": {
-                "maxLength": 4096,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "project",
-              "id",
-              "expectedRevision",
-              "statement",
-              "reason",
-              "citations"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg": {
+          "MaterialCitation": {
             "additionalProperties": false,
             "properties": {
               "documentId": {
@@ -65,67 +14,37 @@
                 "type": "string"
               },
               "firstColumn": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "First character, from 1, when the range is one line.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "firstLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "First line, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "lastColumn": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Last character, inclusive, when the range is one line.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "lastLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Last line, inclusive.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "page": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Page number, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               }
@@ -145,19 +64,14 @@
         "properties": {
           "citations": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg"
+              "$ref": "#/$defs/MaterialCitation"
             },
             "maxItems": 8,
             "minItems": 1,
             "type": "array"
           },
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 0,
             "type": "integer"
           },
@@ -194,53 +108,19 @@
       "kind": "command",
       "name": "flame.knowledgebase/accept-claim.v1",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWNlaXB0": {
-            "additionalProperties": false,
-            "properties": {
-              "acceptedAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
-              },
-              "id": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              }
-            },
-            "required": [
-              "id",
-              "revision",
-              "acceptedAt"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "acceptedAt": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+            "format": "date-time",
+            "type": "string"
           },
           "id": {
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           }
         },
@@ -257,32 +137,7 @@
       "description": "Accept a reusable method version, current claim revisions, and exact native Project deliverable bytes.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWY": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "id",
-              "revision"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY": {
+          "ArtifactRef": {
             "additionalProperties": false,
             "properties": {
               "id": {
@@ -308,7 +163,27 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q": {
+          "ClaimRef": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "revision": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "revision"
+            ],
+            "type": "object"
+          },
+          "ResearchMethod": {
             "additionalProperties": false,
             "properties": {
               "instructions": {
@@ -327,81 +202,24 @@
               "instructions"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya0FjY2VwdA": {
-            "additionalProperties": false,
-            "properties": {
-              "artifact": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY"
-              },
-              "claims": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWY"
-                },
-                "maxItems": 16,
-                "minItems": 1,
-                "type": "array"
-              },
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 0,
-                "type": "integer"
-              },
-              "id": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "method": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q"
-              },
-              "project": {
-                "type": "string"
-              },
-              "title": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "project",
-              "id",
-              "expectedRevision",
-              "title",
-              "method",
-              "claims",
-              "artifact"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "artifact": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY"
+            "$ref": "#/$defs/ArtifactRef"
           },
           "claims": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWY"
+              "$ref": "#/$defs/ClaimRef"
             },
             "maxItems": 16,
             "minItems": 1,
             "type": "array"
           },
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 0,
             "type": "integer"
           },
@@ -411,7 +229,7 @@
             "type": "string"
           },
           "method": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q"
+            "$ref": "#/$defs/ResearchMethod"
           },
           "project": {
             "type": "string"
@@ -436,34 +254,6 @@
       "kind": "command",
       "name": "flame.knowledgebase/accept-work.v1",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlY2VpcHQ": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "methodVersion": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              }
-            },
-            "required": [
-              "id",
-              "revision",
-              "methodVersion"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -474,12 +264,8 @@
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           }
         },
@@ -496,7 +282,7 @@
       "description": "Compare supplier offers in a Project from exact price and terms evidence and the confirmed normalization inputs. Stale or unavailable evidence withdraws the affected calculation and the group summary.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM": {
+          "Basis": {
             "additionalProperties": false,
             "properties": {
               "currency": {
@@ -515,7 +301,86 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.VGVybXM": {
+          "MaterialCitation": {
+            "additionalProperties": false,
+            "properties": {
+              "documentId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "firstColumn": {
+                "description": "First character, from 1, when the range is one line.",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "firstLine": {
+                "description": "First line, from 1.",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "lastColumn": {
+                "description": "Last character, inclusive, when the range is one line.",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "lastLine": {
+                "description": "Last line, inclusive.",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "page": {
+                "description": "Page number, from 1.",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "revision": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "documentId",
+              "revision",
+              "page",
+              "firstLine",
+              "lastLine"
+            ],
+            "type": "object"
+          },
+          "SupplierQuote": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              "price": {
+                "$ref": "#/$defs/MaterialCitation"
+              },
+              "terms": {
+                "$ref": "#/$defs/Terms"
+              },
+              "termsSource": {
+                "$ref": "#/$defs/MaterialCitation"
+              }
+            },
+            "required": [
+              "label",
+              "price",
+              "termsSource",
+              "terms"
+            ],
+            "type": "object"
+          },
+          "Terms": {
             "additionalProperties": false,
             "properties": {
               "commonQuantity": {
@@ -535,12 +400,6 @@
                 "type": "string"
               },
               "taxBasisPoints": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "maximum": 10000,
                 "minimum": 0,
                 "type": "integer"
@@ -557,147 +416,6 @@
               "taxIncluded"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg": {
-            "additionalProperties": false,
-            "properties": {
-              "documentId": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "firstColumn": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "description": "First character, from 1, when the range is one line.",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "firstLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "description": "First line, from 1.",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "lastColumn": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "description": "Last character, inclusive, when the range is one line.",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "lastLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "description": "Last line, inclusive.",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "page": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "description": "Page number, from 1.",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "documentId",
-              "revision",
-              "page",
-              "firstLine",
-              "lastLine"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJRdW90ZQ": {
-            "additionalProperties": false,
-            "properties": {
-              "label": {
-                "maxLength": 120,
-                "minLength": 1,
-                "type": "string"
-              },
-              "price": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg"
-              },
-              "terms": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.VGVybXM"
-              },
-              "termsSource": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg"
-              }
-            },
-            "required": [
-              "label",
-              "price",
-              "termsSource",
-              "terms"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UXVvdGVDb21wYXJpc29uSW5wdXQ": {
-            "additionalProperties": false,
-            "properties": {
-              "analysisInstallation": {
-                "maxLength": 256,
-                "minLength": 1,
-                "type": "string"
-              },
-              "basis": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM"
-              },
-              "offers": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJRdW90ZQ"
-                },
-                "maxItems": 8,
-                "minItems": 2,
-                "type": "array"
-              },
-              "project": {
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "project",
-              "analysisInstallation",
-              "basis",
-              "offers"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -709,11 +427,11 @@
             "type": "string"
           },
           "basis": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM"
+            "$ref": "#/$defs/Basis"
           },
           "offers": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJRdW90ZQ"
+              "$ref": "#/$defs/SupplierQuote"
             },
             "maxItems": 8,
             "minItems": 2,
@@ -736,7 +454,7 @@
       "name": "flame.knowledgebase/compare-quotes.v2",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM": {
+          "Basis": {
             "additionalProperties": false,
             "properties": {
               "currency": {
@@ -755,51 +473,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.TGluZQ": {
-            "additionalProperties": false,
-            "properties": {
-              "state": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "comparable",
-                      "invalid_price",
-                      "invalid_terms"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "unitPrice": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "state"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.U3VtbWFyeQ": {
-            "additionalProperties": false,
-            "properties": {
-              "highest": {
-                "type": "string"
-              },
-              "lowest": {
-                "type": "string"
-              },
-              "spread": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "lowest",
-              "highest",
-              "spread"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ": {
+          "ClaimEvidence": {
             "additionalProperties": false,
             "properties": {
               "documentId": {
@@ -811,46 +485,26 @@
                 "type": "string"
               },
               "firstColumn": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "First character, from 1, when the range is one line.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "firstLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "First line, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "lastColumn": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Last character, inclusive, when the range is one line.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "lastLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Last line, inclusive.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
@@ -858,23 +512,13 @@
                 "type": "boolean"
               },
               "page": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Page number, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
@@ -898,62 +542,73 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJDb21wYXJpc29u": {
+          "Line": {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "comparable",
+                  "invalid_price",
+                  "invalid_terms"
+                ],
+                "type": "string"
+              },
+              "unitPrice": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          "Summary": {
+            "additionalProperties": false,
+            "properties": {
+              "highest": {
+                "type": "string"
+              },
+              "lowest": {
+                "type": "string"
+              },
+              "spread": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "lowest",
+              "highest",
+              "spread"
+            ],
+            "type": "object"
+          },
+          "SupplierComparison": {
             "additionalProperties": false,
             "properties": {
               "calculation": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.TGluZQ"
+                "$ref": "#/$defs/Line"
               },
               "evidence": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ"
+                "$ref": "#/$defs/ClaimEvidence"
               },
               "label": {
                 "type": "string"
               },
               "state": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "current",
-                      "recheck",
-                      "unavailable"
-                    ]
-                  }
+                "enum": [
+                  "current",
+                  "recheck",
+                  "unavailable"
                 ],
                 "type": "string"
               },
               "termsEvidence": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ"
+                "$ref": "#/$defs/ClaimEvidence"
               }
             },
             "required": [
               "label",
               "state"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UXVvdGVDb21wYXJpc29u": {
-            "additionalProperties": false,
-            "properties": {
-              "basis": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM"
-              },
-              "rows": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJDb21wYXJpc29u"
-                },
-                "type": "array"
-              },
-              "rule": {
-                "type": "string"
-              },
-              "summary": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.U3VtbWFyeQ"
-              }
-            },
-            "required": [
-              "basis",
-              "rows"
             ],
             "type": "object"
           }
@@ -962,11 +617,11 @@
         "additionalProperties": false,
         "properties": {
           "basis": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM"
+            "$ref": "#/$defs/Basis"
           },
           "rows": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJDb21wYXJpc29u"
+              "$ref": "#/$defs/SupplierComparison"
             },
             "type": "array"
           },
@@ -974,7 +629,7 @@
             "type": "string"
           },
           "summary": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.U3VtbWFyeQ"
+            "$ref": "#/$defs/Summary"
           }
         },
         "required": [
@@ -988,63 +643,6 @@
     {
       "description": "Correct one inspected page at its current material revision and retain the exact native PDF and render reference.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q29ycmVjdFBERklucHV0": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "text": {
-                    "maxLength": 131072
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "id": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "page": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "project": {
-                "maxLength": 256,
-                "minLength": 1,
-                "type": "string"
-              },
-              "text": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "project",
-              "id",
-              "expectedRevision",
-              "page",
-              "text"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -1058,12 +656,7 @@
         ],
         "properties": {
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           },
@@ -1073,12 +666,7 @@
             "type": "string"
           },
           "page": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           },
@@ -1104,67 +692,13 @@
       "name": "flame.knowledgebase/correct-pdf-page.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
-            "additionalProperties": false,
-            "properties": {
-              "chunks": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "id": {
-                "type": "string"
-              },
-              "pdf": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
-              },
-              "project": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "source": {
-                "type": "string"
-              },
-              "space": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "title",
-              "source",
-              "revision",
-              "chunks",
-              "space"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+          "PDFSource": {
             "additionalProperties": false,
             "properties": {
               "gaps": {
                 "items": {
-                  "allOf": [
-                    {
-                      "maximum": 65535,
-                      "minimum": 0
-                    }
-                  ],
+                  "maximum": 65535,
+                  "minimum": 0,
                   "type": "integer"
                 },
                 "type": "array"
@@ -1195,30 +729,22 @@
         "additionalProperties": false,
         "properties": {
           "chunks": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "id": {
             "type": "string"
           },
           "pdf": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+            "$ref": "#/$defs/PDFSource"
           },
           "project": {
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "source": {
@@ -1246,41 +772,6 @@
     {
       "description": "Delete a document and its index at the inspected revision.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.RG9jdW1lbnRJbnB1dA": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "id": {
-                    "maxLength": 128
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "id": {
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "expectedRevision"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -1294,12 +785,7 @@
         ],
         "properties": {
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           },
@@ -1326,54 +812,7 @@
       "description": "Index a Project PDF from an exact Deliverables render. Supply firstPageText to transcribe page 1 when the render has no readable text.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.SW1wb3J0UERGSW5wdXQ": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "firstPageText": {
-                    "maxLength": 131072
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 0,
-                "type": "integer"
-              },
-              "firstPageText": {
-                "type": "string"
-              },
-              "id": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "project": {
-                "maxLength": 256,
-                "minLength": 1,
-                "type": "string"
-              },
-              "source": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UERGUmVmZXJlbmNl"
-              }
-            },
-            "required": [
-              "project",
-              "id",
-              "expectedRevision",
-              "source"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UERGUmVmZXJlbmNl": {
+          "PDFReference": {
             "additionalProperties": false,
             "properties": {
               "id": {
@@ -1416,12 +855,7 @@
         ],
         "properties": {
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 0,
             "type": "integer"
           },
@@ -1439,7 +873,7 @@
             "type": "string"
           },
           "source": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UERGUmVmZXJlbmNl"
+            "$ref": "#/$defs/PDFReference"
           }
         },
         "required": [
@@ -1454,67 +888,13 @@
       "name": "flame.knowledgebase/import-pdf.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
-            "additionalProperties": false,
-            "properties": {
-              "chunks": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "id": {
-                "type": "string"
-              },
-              "pdf": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
-              },
-              "project": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "source": {
-                "type": "string"
-              },
-              "space": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "title",
-              "source",
-              "revision",
-              "chunks",
-              "space"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+          "PDFSource": {
             "additionalProperties": false,
             "properties": {
               "gaps": {
                 "items": {
-                  "allOf": [
-                    {
-                      "maximum": 65535,
-                      "minimum": 0
-                    }
-                  ],
+                  "maximum": 65535,
+                  "minimum": 0,
                   "type": "integer"
                 },
                 "type": "array"
@@ -1545,30 +925,22 @@
         "additionalProperties": false,
         "properties": {
           "chunks": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "id": {
             "type": "string"
           },
           "pdf": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+            "$ref": "#/$defs/PDFSource"
           },
           "project": {
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "source": {
@@ -1597,30 +969,7 @@
       "description": "Import or replace a user document and its embedding index at the inspected revision; use zero for a new document. A document with a project is visible only within that Project.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.SW1wb3J0SW5wdXQ": {
-            "additionalProperties": false,
-            "properties": {
-              "content": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.Q29udGVudA"
-              },
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 0,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "content",
-              "expectedRevision"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.Q29udGVudA": {
+          "Content": {
             "additionalProperties": false,
             "allOf": [
               {
@@ -1674,15 +1023,10 @@
         "additionalProperties": false,
         "properties": {
           "content": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.Q29udGVudA"
+            "$ref": "#/$defs/Content"
           },
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 0,
             "type": "integer"
           }
@@ -1697,67 +1041,13 @@
       "name": "flame.knowledgebase/import.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
-            "additionalProperties": false,
-            "properties": {
-              "chunks": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "id": {
-                "type": "string"
-              },
-              "pdf": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
-              },
-              "project": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "source": {
-                "type": "string"
-              },
-              "space": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "title",
-              "source",
-              "revision",
-              "chunks",
-              "space"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+          "PDFSource": {
             "additionalProperties": false,
             "properties": {
               "gaps": {
                 "items": {
-                  "allOf": [
-                    {
-                      "maximum": 65535,
-                      "minimum": 0
-                    }
-                  ],
+                  "maximum": 65535,
+                  "minimum": 0,
                   "type": "integer"
                 },
                 "type": "array"
@@ -1788,30 +1078,22 @@
         "additionalProperties": false,
         "properties": {
           "chunks": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "id": {
             "type": "string"
           },
           "pdf": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+            "$ref": "#/$defs/PDFSource"
           },
           "project": {
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "source": {
@@ -1839,21 +1121,6 @@
     {
       "description": "List a Project's latest research decisions and current evidence status.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UHJvamVjdFNjb3Bl": {
-            "additionalProperties": false,
-            "properties": {
-              "project": {
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "project"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -1871,30 +1138,22 @@
       "name": "flame.knowledgebase/list-claims.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1TdW1tYXJ5": {
+          "ClaimSummary": {
             "additionalProperties": false,
             "properties": {
               "id": {
                 "type": "string"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "state": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "current",
-                      "recheck",
-                      "unavailable"
-                    ]
-                  }
+                "enum": [
+                  "current",
+                  "recheck",
+                  "unavailable"
                 ],
                 "type": "string"
               },
@@ -1912,7 +1171,7 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "items": {
-          "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1TdW1tYXJ5"
+          "$ref": "#/$defs/ClaimSummary"
         },
         "type": "array"
       },
@@ -1921,21 +1180,6 @@
     {
       "description": "List saved Work identities and immutable method versions in one Project.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UHJvamVjdFNjb3Bl": {
-            "additionalProperties": false,
-            "properties": {
-              "project": {
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "project"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -1953,7 +1197,7 @@
       "name": "flame.knowledgebase/list-work.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlY2VpcHQ": {
+          "WorkReceipt": {
             "additionalProperties": false,
             "properties": {
               "id": {
@@ -1963,12 +1207,8 @@
                 "type": "string"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               }
             },
@@ -1982,7 +1222,7 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "items": {
-          "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlY2VpcHQ"
+          "$ref": "#/$defs/WorkReceipt"
         },
         "type": "array"
       },
@@ -1991,17 +1231,6 @@
     {
       "description": "List the indexed user documents visible to the caller with their revisions and PDF pages still missing text.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TGlzdElucHV0": {
-            "additionalProperties": false,
-            "properties": {
-              "project": {
-                "type": "string"
-              }
-            },
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -2015,79 +1244,13 @@
       "name": "flame.knowledgebase/list.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U3VtbWFyeQ": {
-            "additionalProperties": false,
-            "properties": {
-              "chunks": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "id": {
-                "type": "string"
-              },
-              "missingPdfPages": {
-                "items": {
-                  "allOf": [
-                    {
-                      "maximum": 9223372036854775807,
-                      "minimum": -9223372036854775808
-                    }
-                  ],
-                  "type": "integer"
-                },
-                "type": "array"
-              },
-              "pdf": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
-              },
-              "project": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "source": {
-                "type": "string"
-              },
-              "space": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "title",
-              "source",
-              "revision",
-              "chunks",
-              "space"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+          "PDFSource": {
             "additionalProperties": false,
             "properties": {
               "gaps": {
                 "items": {
-                  "allOf": [
-                    {
-                      "maximum": 65535,
-                      "minimum": 0
-                    }
-                  ],
+                  "maximum": 65535,
+                  "minimum": 0,
                   "type": "integer"
                 },
                 "type": "array"
@@ -2112,11 +1275,61 @@
               "render"
             ],
             "type": "object"
+          },
+          "Summary": {
+            "additionalProperties": false,
+            "properties": {
+              "chunks": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "missingPdfPages": {
+                "items": {
+                  "maximum": 9223372036854775807,
+                  "minimum": -9223372036854775808,
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "pdf": {
+                "$ref": "#/$defs/PDFSource"
+              },
+              "project": {
+                "type": "string"
+              },
+              "revision": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              "source": {
+                "type": "string"
+              },
+              "space": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "source",
+              "revision",
+              "chunks",
+              "space"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "items": {
-          "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U3VtbWFyeQ"
+          "$ref": "#/$defs/Summary"
         },
         "type": "array"
       },
@@ -2125,53 +1338,11 @@
     {
       "description": "Move an inspected material to another Project without re-embedding its content. This withdraws access from the original Project.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TW92ZUlucHV0": {
-            "additionalProperties": false,
-            "properties": {
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "id": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "project": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "targetProject": {
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "expectedRevision",
-              "project",
-              "targetProject"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           },
@@ -2201,67 +1372,13 @@
       "name": "flame.knowledgebase/move.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
-            "additionalProperties": false,
-            "properties": {
-              "chunks": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "id": {
-                "type": "string"
-              },
-              "pdf": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
-              },
-              "project": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "source": {
-                "type": "string"
-              },
-              "space": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "title",
-              "source",
-              "revision",
-              "chunks",
-              "space"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+          "PDFSource": {
             "additionalProperties": false,
             "properties": {
               "gaps": {
                 "items": {
-                  "allOf": [
-                    {
-                      "maximum": 65535,
-                      "minimum": 0
-                    }
-                  ],
+                  "maximum": 65535,
+                  "minimum": 0,
                   "type": "integer"
                 },
                 "type": "array"
@@ -2292,30 +1409,22 @@
         "additionalProperties": false,
         "properties": {
           "chunks": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "id": {
             "type": "string"
           },
           "pdf": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+            "$ref": "#/$defs/PDFSource"
           },
           "project": {
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "source": {
@@ -2343,37 +1452,6 @@
     {
       "description": "Read a retained research decision with exact source citations, checking current Project access and changes to each cited selection.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFkSW5wdXQ": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "project": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "project",
-              "id"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -2387,12 +1465,7 @@
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           }
@@ -2407,7 +1480,7 @@
       "name": "flame.knowledgebase/read-claim.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ": {
+          "ClaimEvidence": {
             "additionalProperties": false,
             "properties": {
               "documentId": {
@@ -2419,46 +1492,26 @@
                 "type": "string"
               },
               "firstColumn": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "First character, from 1, when the range is one line.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "firstLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "First line, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "lastColumn": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Last character, inclusive, when the range is one line.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "lastLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Last line, inclusive.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
@@ -2466,23 +1519,13 @@
                 "type": "boolean"
               },
               "page": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Page number, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
@@ -2505,72 +1548,18 @@
               "needsRecheck"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFk": {
-            "additionalProperties": false,
-            "properties": {
-              "acceptedAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
-              },
-              "evidence": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ"
-                },
-                "type": "array"
-              },
-              "id": {
-                "type": "string"
-              },
-              "reason": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "state": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "current",
-                      "recheck",
-                      "unavailable"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "statement": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "revision",
-              "state",
-              "acceptedAt",
-              "evidence"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "acceptedAt": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+            "format": "date-time",
+            "type": "string"
           },
           "evidence": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ"
+              "$ref": "#/$defs/ClaimEvidence"
             },
             "type": "array"
           },
@@ -2581,23 +1570,15 @@
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "state": {
-            "allOf": [
-              {
-                "enum": [
-                  "current",
-                  "recheck",
-                  "unavailable"
-                ]
-              }
+            "enum": [
+              "current",
+              "recheck",
+              "unavailable"
             ],
             "type": "string"
           },
@@ -2620,80 +1601,24 @@
       "description": "Read a table across selected line ranges of an exact material revision. Choose the header line and inspect cited cells and unaligned rows.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.VGFibGVJbnB1dA": {
-            "additionalProperties": false,
-            "properties": {
-              "header": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UGFnZUxpbmU"
-              },
-              "id": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "project": {
-                "type": "string"
-              },
-              "ranges": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TGluZVJhbmdl"
-                },
-                "maxItems": 100,
-                "minItems": 1,
-                "type": "array"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "id",
-              "revision",
-              "header",
-              "ranges"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TGluZVJhbmdl": {
+          "LineRange": {
             "additionalProperties": false,
             "properties": {
               "firstLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "First line, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "lastLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Last line, inclusive.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "page": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Page number, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               }
@@ -2705,28 +1630,18 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UGFnZUxpbmU": {
+          "PageLine": {
             "additionalProperties": false,
             "properties": {
               "line": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Line number on the page, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "page": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Page number, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               }
@@ -2742,7 +1657,7 @@
         "additionalProperties": false,
         "properties": {
           "header": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UGFnZUxpbmU"
+            "$ref": "#/$defs/PageLine"
           },
           "id": {
             "maxLength": 128,
@@ -2754,19 +1669,14 @@
           },
           "ranges": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TGluZVJhbmdl"
+              "$ref": "#/$defs/LineRange"
             },
             "maxItems": 100,
             "minItems": 1,
             "type": "array"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           }
@@ -2783,67 +1693,26 @@
       "name": "flame.knowledgebase/read-table.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.VGFibGVSZWFk": {
-            "additionalProperties": false,
-            "properties": {
-              "document": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy"
-              },
-              "gaps": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVHYXA"
-                },
-                "type": "array"
-              },
-              "header": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVDZWxs"
-                },
-                "type": "array"
-              },
-              "rows": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVSb3c"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "document",
-              "header",
-              "rows",
-              "gaps"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
+          "Header": {
             "additionalProperties": false,
             "properties": {
               "chunks": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "id": {
                 "type": "string"
               },
               "pdf": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+                "$ref": "#/$defs/PDFSource"
               },
               "project": {
                 "type": "string"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "source": {
@@ -2866,17 +1735,13 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+          "PDFSource": {
             "additionalProperties": false,
             "properties": {
               "gaps": {
                 "items": {
-                  "allOf": [
-                    {
-                      "maximum": 65535,
-                      "minimum": 0
-                    }
-                  ],
+                  "maximum": 65535,
+                  "minimum": 0,
                   "type": "integer"
                 },
                 "type": "array"
@@ -2902,25 +1767,17 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVDZWxs": {
+          "TableCell": {
             "additionalProperties": false,
             "properties": {
               "firstColumn": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "lastColumn": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "text": {
@@ -2934,50 +1791,31 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVHYXA": {
+          "TableGap": {
             "additionalProperties": false,
             "properties": {
               "firstLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "First line, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "kind": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "columns_unaligned",
-                      "empty_range"
-                    ]
-                  }
+                "enum": [
+                  "columns_unaligned",
+                  "empty_range"
                 ],
                 "type": "string"
               },
               "lastLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Last line, inclusive.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "page": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Page number, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               }
@@ -2990,34 +1828,24 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVSb3c": {
+          "TableRow": {
             "additionalProperties": false,
             "properties": {
               "cells": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVDZWxs"
+                  "$ref": "#/$defs/TableCell"
                 },
                 "type": "array"
               },
               "line": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Line number on the page, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "page": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Page number, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               }
@@ -3034,23 +1862,23 @@
         "additionalProperties": false,
         "properties": {
           "document": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy"
+            "$ref": "#/$defs/Header"
           },
           "gaps": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVHYXA"
+              "$ref": "#/$defs/TableGap"
             },
             "type": "array"
           },
           "header": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVDZWxs"
+              "$ref": "#/$defs/TableCell"
             },
             "type": "array"
           },
           "rows": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVSb3c"
+              "$ref": "#/$defs/TableRow"
             },
             "type": "array"
           }
@@ -3068,36 +1896,6 @@
     {
       "description": "Read the Work's original method, claim revisions and native evidence. Its status reflects current Project access and whether evidence or the deliverable needs recheck.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlYWQ": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "project": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 0,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "project",
-              "id"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -3110,12 +1908,7 @@
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 0,
             "type": "integer"
           }
@@ -3130,7 +1923,147 @@
       "name": "flame.knowledgebase/read-work.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcmVzZWFyY2hhcnRpZmFjdA.RXZpZGVuY2U": {
+          "ArtifactRef": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "installationId": {
+                "type": "string"
+              },
+              "object": {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              "revision": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "installationId",
+              "id",
+              "revision"
+            ],
+            "type": "object"
+          },
+          "ClaimEvidence": {
+            "additionalProperties": false,
+            "properties": {
+              "documentId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "excerpt": {
+                "type": "string"
+              },
+              "firstColumn": {
+                "description": "First character, from 1, when the range is one line.",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "firstLine": {
+                "description": "First line, from 1.",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "lastColumn": {
+                "description": "Last character, inclusive, when the range is one line.",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "lastLine": {
+                "description": "Last line, inclusive.",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "needsRecheck": {
+                "type": "boolean"
+              },
+              "page": {
+                "description": "Page number, from 1.",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "revision": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "source": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "documentId",
+              "revision",
+              "page",
+              "firstLine",
+              "lastLine",
+              "title",
+              "source",
+              "excerpt",
+              "needsRecheck"
+            ],
+            "type": "object"
+          },
+          "ClaimRead": {
+            "additionalProperties": false,
+            "properties": {
+              "acceptedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "evidence": {
+                "items": {
+                  "$ref": "#/$defs/ClaimEvidence"
+                },
+                "type": "array"
+              },
+              "id": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "revision": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              "state": {
+                "enum": [
+                  "current",
+                  "recheck",
+                  "unavailable"
+                ],
+                "type": "string"
+              },
+              "statement": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "revision",
+              "state",
+              "acceptedAt",
+              "evidence"
+            ],
+            "type": "object"
+          },
+          "Evidence": {
             "additionalProperties": false,
             "properties": {
               "acceptedSha256": {
@@ -3161,184 +2094,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ": {
-            "additionalProperties": false,
-            "properties": {
-              "documentId": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "excerpt": {
-                "type": "string"
-              },
-              "firstColumn": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "description": "First character, from 1, when the range is one line.",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "firstLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "description": "First line, from 1.",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "lastColumn": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "description": "Last character, inclusive, when the range is one line.",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "lastLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "description": "Last line, inclusive.",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "needsRecheck": {
-                "type": "boolean"
-              },
-              "page": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "description": "Page number, from 1.",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "source": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "documentId",
-              "revision",
-              "page",
-              "firstLine",
-              "lastLine",
-              "title",
-              "source",
-              "excerpt",
-              "needsRecheck"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFk": {
-            "additionalProperties": false,
-            "properties": {
-              "acceptedAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
-              },
-              "evidence": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ"
-                },
-                "type": "array"
-              },
-              "id": {
-                "type": "string"
-              },
-              "reason": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "state": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "current",
-                      "recheck",
-                      "unavailable"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "statement": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "revision",
-              "state",
-              "acceptedAt",
-              "evidence"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "pattern": "^[a-f0-9]{64}$",
-                "type": "string"
-              },
-              "installationId": {
-                "type": "string"
-              },
-              "object": {
-                "maxLength": 2048,
-                "type": "string"
-              },
-              "revision": {
-                "pattern": "^[a-f0-9]{64}$",
-                "type": "string"
-              }
-            },
-            "required": [
-              "installationId",
-              "id",
-              "revision"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q": {
+          "ResearchMethod": {
             "additionalProperties": false,
             "properties": {
               "instructions": {
@@ -3357,92 +2113,35 @@
               "instructions"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1ZpZXc": {
-            "additionalProperties": false,
-            "properties": {
-              "artifact": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY"
-              },
-              "claims": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFk"
-                },
-                "type": "array"
-              },
-              "evidence": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcmVzZWFyY2hhcnRpZmFjdA.RXZpZGVuY2U"
-              },
-              "id": {
-                "type": "string"
-              },
-              "method": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q"
-              },
-              "methodVersion": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "state": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "revision",
-              "methodVersion",
-              "title",
-              "state",
-              "claims"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "artifact": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY"
+            "$ref": "#/$defs/ArtifactRef"
           },
           "claims": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFk"
+              "$ref": "#/$defs/ClaimRead"
             },
             "type": "array"
           },
           "evidence": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcmVzZWFyY2hhcnRpZmFjdA.RXZpZGVuY2U"
+            "$ref": "#/$defs/Evidence"
           },
           "id": {
             "type": "string"
           },
           "method": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q"
+            "$ref": "#/$defs/ResearchMethod"
           },
           "methodVersion": {
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "state": {
@@ -3468,109 +2167,36 @@
       "description": "Inspect an original at the current or retained revision. Omit page and range for the overview and extraction gaps. Specify a page or a range of numbered lines within one page for text. A range can select inclusive Unicode code-point columns on one line.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVhZElucHV0": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "id": {
-                    "maxLength": 128
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "id": {
-                "minLength": 1,
-                "type": "string"
-              },
-              "page": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "project": {
-                "type": "string"
-              },
-              "range": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUmFuZ2U"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "id"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUmFuZ2U": {
+          "SourceRange": {
             "additionalProperties": false,
             "properties": {
               "firstColumn": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "First character, from 1, when the range is one line.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "firstLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "First line, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "lastColumn": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Last character, inclusive, when the range is one line.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "lastLine": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Last line, inclusive.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "page": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "description": "Page number, from 1.",
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               }
@@ -3600,12 +2226,7 @@
             "type": "string"
           },
           "page": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           },
@@ -3613,15 +2234,10 @@
             "type": "string"
           },
           "range": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUmFuZ2U"
+            "$ref": "#/$defs/SourceRange"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           }
@@ -3635,78 +2251,26 @@
       "name": "flame.knowledgebase/read.v2",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.RG9jdW1lbnRSZWFk": {
-            "additionalProperties": false,
-            "properties": {
-              "document": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy"
-              },
-              "page": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "pageLines": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "pages": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "text": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "document",
-              "text",
-              "pages"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
+          "Header": {
             "additionalProperties": false,
             "properties": {
               "chunks": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "id": {
                 "type": "string"
               },
               "pdf": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+                "$ref": "#/$defs/PDFSource"
               },
               "project": {
                 "type": "string"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "source": {
@@ -3729,17 +2293,13 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+          "PDFSource": {
             "additionalProperties": false,
             "properties": {
               "gaps": {
                 "items": {
-                  "allOf": [
-                    {
-                      "maximum": 65535,
-                      "minimum": 0
-                    }
-                  ],
+                  "maximum": 65535,
+                  "minimum": 0,
                   "type": "integer"
                 },
                 "type": "array"
@@ -3770,33 +2330,21 @@
         "additionalProperties": false,
         "properties": {
           "document": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy"
+            "$ref": "#/$defs/Header"
           },
           "page": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "pageLines": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "pages": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "text": {
@@ -3815,41 +2363,6 @@
     {
       "description": "Rebuild an existing document's embedding index from its stored original text at the inspected revision through the configured embedding role.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.RG9jdW1lbnRJbnB1dA": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "id": {
-                    "maxLength": 128
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "id": {
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "expectedRevision"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -3863,12 +2376,7 @@
         ],
         "properties": {
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           },
@@ -3887,67 +2395,13 @@
       "name": "flame.knowledgebase/reindex.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
-            "additionalProperties": false,
-            "properties": {
-              "chunks": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "id": {
-                "type": "string"
-              },
-              "pdf": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
-              },
-              "project": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "source": {
-                "type": "string"
-              },
-              "space": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "title",
-              "source",
-              "revision",
-              "chunks",
-              "space"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+          "PDFSource": {
             "additionalProperties": false,
             "properties": {
               "gaps": {
                 "items": {
-                  "allOf": [
-                    {
-                      "maximum": 65535,
-                      "minimum": 0
-                    }
-                  ],
+                  "maximum": 65535,
+                  "minimum": 0,
                   "type": "integer"
                 },
                 "type": "array"
@@ -3978,30 +2432,22 @@
         "additionalProperties": false,
         "properties": {
           "chunks": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "id": {
             "type": "string"
           },
           "pdf": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+            "$ref": "#/$defs/PDFSource"
           },
           "project": {
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "source": {
@@ -4029,47 +2475,6 @@
     {
       "description": "Retrieve cited chunks with their starting page, line and Unicode code-point column from indexed documents visible to the caller.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U2VhcmNoSW5wdXQ": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "limit": {
-                    "maximum": 8
-                  },
-                  "query": {
-                    "maxLength": 4096
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "limit": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "project": {
-                "type": "string"
-              },
-              "query": {
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "query",
-              "limit"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -4086,12 +2491,7 @@
         ],
         "properties": {
           "limit": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           },
@@ -4113,34 +2513,26 @@
       "name": "flame.knowledgebase/search.v2",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy": {
+          "Header": {
             "additionalProperties": false,
             "properties": {
               "chunks": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "id": {
                 "type": "string"
               },
               "pdf": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl"
+                "$ref": "#/$defs/PDFSource"
               },
               "project": {
                 "type": "string"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "source": {
@@ -4163,26 +2555,24 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TWF0Y2g": {
+          "Match": {
             "additionalProperties": false,
             "properties": {
               "chunk": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "document": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy"
+                "$ref": "#/$defs/Header"
               },
               "score": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.c2ltaWxhcml0eQ"
+                "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+                "type": "number"
               },
               "start": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUG9zaXRpb24"
+                "$ref": "#/$defs/SourcePosition"
               },
               "text": {
                 "type": "string"
@@ -4197,60 +2587,13 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUG9zaXRpb24": {
-            "additionalProperties": false,
-            "properties": {
-              "column": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "line": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "description": "Line number on the page, from 1.",
-                "minimum": 1,
-                "type": "integer"
-              },
-              "page": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "description": "Page number, from 1.",
-                "minimum": 1,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "page",
-              "line",
-              "column"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl": {
+          "PDFSource": {
             "additionalProperties": false,
             "properties": {
               "gaps": {
                 "items": {
-                  "allOf": [
-                    {
-                      "maximum": 65535,
-                      "minimum": 0
-                    }
-                  ],
+                  "maximum": 65535,
+                  "minimum": 0,
                   "type": "integer"
                 },
                 "type": "array"
@@ -4276,16 +2619,38 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.c2ltaWxhcml0eQ": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.TnVtYmVy"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.TnVtYmVy": {
-            "type": "number"
+          "SourcePosition": {
+            "additionalProperties": false,
+            "properties": {
+              "column": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "line": {
+                "description": "Line number on the page, from 1.",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "page": {
+                "description": "Page number, from 1.",
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "page",
+              "line",
+              "column"
+            ],
+            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "items": {
-          "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TWF0Y2g"
+          "$ref": "#/$defs/Match"
         },
         "type": "array"
       },

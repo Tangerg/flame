@@ -3,18 +3,7 @@ package contracts
 
 import framevalue "github.com/Tangerg/frame/sdk/go/value"
 
-type DatasetRef struct {
-	DatasetId string `json:"datasetId"`
-	Project   string `json:"project"`
-}
-
-type ExactDataset struct {
-	DatasetId string            `json:"datasetId"`
-	Project   string            `json:"project"`
-	Revision  framevalue.Number `json:"revision"`
-}
-
-type ImportInput struct {
+type ImportSalesV1Input struct {
 	Csv              string            `json:"csv"`
 	DatasetId        string            `json:"datasetId"`
 	ExpectedRevision framevalue.Number `json:"expectedRevision"`
@@ -22,65 +11,80 @@ type ImportInput struct {
 	Project          string            `json:"project"`
 }
 
-type ImportSalesV1OutputWireDataset struct {
+type ImportSalesV1Output struct {
+	DatasetId string                      `json:"datasetId"`
+	Filename  string                      `json:"filename"`
+	Issues    []*ImportSalesV1OutputIssue `json:"issues"`
+	Revision  framevalue.Number           `json:"revision"`
+	Rows      framevalue.Number           `json:"rows"`
+	Sha256    string                      `json:"sha256"`
+}
+
+type ImportSalesV1OutputIssue struct {
+	Line   framevalue.Number `json:"line"`
+	Reason string            `json:"reason"`
+}
+
+type ListSalesResultsV1Input struct {
+	DatasetId string `json:"datasetId"`
+	Project   string `json:"project"`
+}
+
+type ListSalesResultsV1Output []*ResultRef
+
+type ListSalesResultsV1OutputParameters struct {
+	CostBasisPoints framevalue.Number `json:"costBasisPoints"`
+}
+
+type ListSalesV1Input struct {
+	Project string `json:"project"`
+}
+
+type ListSalesV1Output []*ListSalesV1OutputDataset
+
+type ListSalesV1OutputDataset struct {
+	DatasetId string                    `json:"datasetId"`
+	Filename  string                    `json:"filename"`
+	Issues    []*ListSalesV1OutputIssue `json:"issues"`
+	Revision  framevalue.Number         `json:"revision"`
+	Rows      framevalue.Number         `json:"rows"`
+	Sha256    string                    `json:"sha256"`
+}
+
+type ListSalesV1OutputIssue struct {
+	Line   framevalue.Number `json:"line"`
+	Reason string            `json:"reason"`
+}
+
+type ReadSalesResultV1Input struct {
+	Project  string `json:"project"`
+	ResultId string `json:"resultId"`
+}
+
+type ReadSalesResultV1Output struct {
+	Current bool    `json:"current"`
+	Result  *Result `json:"result"`
+}
+
+type ReadSalesResultV1OutputAmounts struct {
+	Cost           framevalue.Number `json:"cost"`
+	Refund         framevalue.Number `json:"refund"`
+	Revenue        framevalue.Number `json:"revenue"`
+	Rows           framevalue.Number `json:"rows"`
+	ScenarioCost   framevalue.Number `json:"scenarioCost"`
+	ScenarioMargin framevalue.Number `json:"scenarioMargin"`
+}
+
+type ReadSalesResultV1OutputDataset struct {
 	DatasetId string                          `json:"datasetId"`
 	Filename  string                          `json:"filename"`
-	Issues    []*ImportSalesV1OutputWireIssue `json:"issues"`
+	Issues    []*ReadSalesResultV1OutputIssue `json:"issues"`
 	Revision  framevalue.Number               `json:"revision"`
 	Rows      framevalue.Number               `json:"rows"`
 	Sha256    string                          `json:"sha256"`
 }
 
-type ImportSalesV1OutputWireIssue struct {
-	Line   framevalue.Number `json:"line"`
-	Reason string            `json:"reason"`
-}
-
-type ListSalesResultsV1Output []*ResultRef
-
-type ListSalesResultsV1OutputWireParameters struct {
-	CostBasisPoints framevalue.Number `json:"costBasisPoints"`
-}
-
-type ListSalesV1Output []*ListSalesV1OutputWireDataset
-
-type ListSalesV1OutputWireDataset struct {
-	DatasetId string                        `json:"datasetId"`
-	Filename  string                        `json:"filename"`
-	Issues    []*ListSalesV1OutputWireIssue `json:"issues"`
-	Revision  framevalue.Number             `json:"revision"`
-	Rows      framevalue.Number             `json:"rows"`
-	Sha256    string                        `json:"sha256"`
-}
-
-type ListSalesV1OutputWireIssue struct {
-	Line   framevalue.Number `json:"line"`
-	Reason string            `json:"reason"`
-}
-
-type ProjectInput struct {
-	Project string `json:"project"`
-}
-
-type ReadSalesResultV1OutputWireAmounts struct {
-	Cost           framevalue.Number `json:"cost"`
-	Refund         framevalue.Number `json:"refund"`
-	Revenue        framevalue.Number `json:"revenue"`
-	Rows           framevalue.Number `json:"rows"`
-	ScenarioCost   framevalue.Number `json:"scenarioCost"`
-	ScenarioMargin framevalue.Number `json:"scenarioMargin"`
-}
-
-type ReadSalesResultV1OutputWireDataset struct {
-	DatasetId string                              `json:"datasetId"`
-	Filename  string                              `json:"filename"`
-	Issues    []*ReadSalesResultV1OutputWireIssue `json:"issues"`
-	Revision  framevalue.Number                   `json:"revision"`
-	Rows      framevalue.Number                   `json:"rows"`
-	Sha256    string                              `json:"sha256"`
-}
-
-type ReadSalesResultV1OutputWireDefinition struct {
+type ReadSalesResultV1OutputDefinition struct {
 	Digest   string `json:"digest"`
 	Engine   string `json:"engine"`
 	Excluded string `json:"excluded"`
@@ -89,12 +93,12 @@ type ReadSalesResultV1OutputWireDefinition struct {
 	Units    string `json:"units"`
 }
 
-type ReadSalesResultV1OutputWireIssue struct {
+type ReadSalesResultV1OutputIssue struct {
 	Line   framevalue.Number `json:"line"`
 	Reason string            `json:"reason"`
 }
 
-type ReadSalesResultV1OutputWireMonth struct {
+type ReadSalesResultV1OutputMonth struct {
 	Cost           framevalue.Number `json:"cost"`
 	Month          string            `json:"month"`
 	Refund         framevalue.Number `json:"refund"`
@@ -104,63 +108,74 @@ type ReadSalesResultV1OutputWireMonth struct {
 	ScenarioMargin framevalue.Number `json:"scenarioMargin"`
 }
 
-type ReadSalesResultV1OutputWireParameters struct {
+type ReadSalesResultV1OutputParameters struct {
 	CostBasisPoints framevalue.Number `json:"costBasisPoints"`
 }
 
-type ReadSalesResultV1OutputWireResult struct {
-	Dataset    *ReadSalesResultV1OutputWireDataset    `json:"dataset"`
-	Definition *ReadSalesResultV1OutputWireDefinition `json:"definition"`
-	FinishedAt string                                 `json:"finishedAt"`
-	Id         string                                 `json:"id"`
-	Months     []*ReadSalesResultV1OutputWireMonth    `json:"months"`
-	Parameters *ReadSalesResultV1OutputWireParameters `json:"parameters"`
-	Totals     *ReadSalesResultV1OutputWireAmounts    `json:"totals"`
+type ReadSalesV1Input struct {
+	DatasetId string            `json:"datasetId"`
+	Project   string            `json:"project"`
+	Revision  framevalue.Number `json:"revision"`
 }
 
-type ReadSalesV1OutputWireDataset struct {
-	DatasetId string                        `json:"datasetId"`
-	Filename  string                        `json:"filename"`
-	Issues    []*ReadSalesV1OutputWireIssue `json:"issues"`
-	Revision  framevalue.Number             `json:"revision"`
-	Rows      framevalue.Number             `json:"rows"`
-	Sha256    string                        `json:"sha256"`
+type ReadSalesV1Output struct {
+	Csv     string                    `json:"csv"`
+	Dataset *ReadSalesV1OutputDataset `json:"dataset"`
 }
 
-type ReadSalesV1OutputWireIssue struct {
+type ReadSalesV1OutputDataset struct {
+	DatasetId string                    `json:"datasetId"`
+	Filename  string                    `json:"filename"`
+	Issues    []*ReadSalesV1OutputIssue `json:"issues"`
+	Revision  framevalue.Number         `json:"revision"`
+	Rows      framevalue.Number         `json:"rows"`
+	Sha256    string                    `json:"sha256"`
+}
+
+type ReadSalesV1OutputIssue struct {
 	Line   framevalue.Number `json:"line"`
 	Reason string            `json:"reason"`
 }
 
-type ResultInput struct {
-	Project  string `json:"project"`
-	ResultId string `json:"resultId"`
+type Result struct {
+	Dataset    *ReadSalesResultV1OutputDataset    `json:"dataset"`
+	Definition *ReadSalesResultV1OutputDefinition `json:"definition"`
+	FinishedAt string                             `json:"finishedAt"`
+	Id         string                             `json:"id"`
+	Months     []*ReadSalesResultV1OutputMonth    `json:"months"`
+	Parameters *ReadSalesResultV1OutputParameters `json:"parameters"`
+	Totals     *ReadSalesResultV1OutputAmounts    `json:"totals"`
 }
 
 type ResultRef struct {
-	DatasetRevision framevalue.Number                       `json:"datasetRevision"`
-	FinishedAt      string                                  `json:"finishedAt"`
-	Id              string                                  `json:"id"`
-	Parameters      *ListSalesResultsV1OutputWireParameters `json:"parameters"`
+	DatasetRevision framevalue.Number                   `json:"datasetRevision"`
+	FinishedAt      string                              `json:"finishedAt"`
+	Id              string                              `json:"id"`
+	Parameters      *ListSalesResultsV1OutputParameters `json:"parameters"`
 }
 
-type ResultView struct {
-	Current bool                               `json:"current"`
-	Result  *ReadSalesResultV1OutputWireResult `json:"result"`
+type RunSalesV1Input struct {
+	DatasetId  string                     `json:"datasetId"`
+	Parameters *RunSalesV1InputParameters `json:"parameters"`
+	Project    string                     `json:"project"`
+	Revision   framevalue.Number          `json:"revision"`
 }
 
-type RunInput struct {
-	DatasetId  string                         `json:"datasetId"`
-	Parameters *RunSalesV1InputWireParameters `json:"parameters"`
-	Project    string                         `json:"project"`
-	Revision   framevalue.Number              `json:"revision"`
-}
-
-type RunSalesV1InputWireParameters struct {
+type RunSalesV1InputParameters struct {
 	CostBasisPoints framevalue.Number `json:"costBasisPoints"`
 }
 
-type RunSalesV1OutputWireAmounts struct {
+type RunSalesV1Output struct {
+	Dataset    *RunSalesV1OutputDataset    `json:"dataset"`
+	Definition *RunSalesV1OutputDefinition `json:"definition"`
+	FinishedAt string                      `json:"finishedAt"`
+	Id         string                      `json:"id"`
+	Months     []*RunSalesV1OutputMonth    `json:"months"`
+	Parameters *RunSalesV1OutputParameters `json:"parameters"`
+	Totals     *RunSalesV1OutputAmounts    `json:"totals"`
+}
+
+type RunSalesV1OutputAmounts struct {
 	Cost           framevalue.Number `json:"cost"`
 	Refund         framevalue.Number `json:"refund"`
 	Revenue        framevalue.Number `json:"revenue"`
@@ -169,16 +184,16 @@ type RunSalesV1OutputWireAmounts struct {
 	ScenarioMargin framevalue.Number `json:"scenarioMargin"`
 }
 
-type RunSalesV1OutputWireDataset struct {
-	DatasetId string                       `json:"datasetId"`
-	Filename  string                       `json:"filename"`
-	Issues    []*RunSalesV1OutputWireIssue `json:"issues"`
-	Revision  framevalue.Number            `json:"revision"`
-	Rows      framevalue.Number            `json:"rows"`
-	Sha256    string                       `json:"sha256"`
+type RunSalesV1OutputDataset struct {
+	DatasetId string                   `json:"datasetId"`
+	Filename  string                   `json:"filename"`
+	Issues    []*RunSalesV1OutputIssue `json:"issues"`
+	Revision  framevalue.Number        `json:"revision"`
+	Rows      framevalue.Number        `json:"rows"`
+	Sha256    string                   `json:"sha256"`
 }
 
-type RunSalesV1OutputWireDefinition struct {
+type RunSalesV1OutputDefinition struct {
 	Digest   string `json:"digest"`
 	Engine   string `json:"engine"`
 	Excluded string `json:"excluded"`
@@ -187,12 +202,12 @@ type RunSalesV1OutputWireDefinition struct {
 	Units    string `json:"units"`
 }
 
-type RunSalesV1OutputWireIssue struct {
+type RunSalesV1OutputIssue struct {
 	Line   framevalue.Number `json:"line"`
 	Reason string            `json:"reason"`
 }
 
-type RunSalesV1OutputWireMonth struct {
+type RunSalesV1OutputMonth struct {
 	Cost           framevalue.Number `json:"cost"`
 	Month          string            `json:"month"`
 	Refund         framevalue.Number `json:"refund"`
@@ -202,26 +217,11 @@ type RunSalesV1OutputWireMonth struct {
 	ScenarioMargin framevalue.Number `json:"scenarioMargin"`
 }
 
-type RunSalesV1OutputWireParameters struct {
+type RunSalesV1OutputParameters struct {
 	CostBasisPoints framevalue.Number `json:"costBasisPoints"`
 }
 
-type RunSalesV1OutputWireResult struct {
-	Dataset    *RunSalesV1OutputWireDataset    `json:"dataset"`
-	Definition *RunSalesV1OutputWireDefinition `json:"definition"`
-	FinishedAt string                          `json:"finishedAt"`
-	Id         string                          `json:"id"`
-	Months     []*RunSalesV1OutputWireMonth    `json:"months"`
-	Parameters *RunSalesV1OutputWireParameters `json:"parameters"`
-	Totals     *RunSalesV1OutputWireAmounts    `json:"totals"`
-}
-
-type Source struct {
-	Csv     string                        `json:"csv"`
-	Dataset *ReadSalesV1OutputWireDataset `json:"dataset"`
-}
-
-const CapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Store an exact sales CSV revision and report invalid data rows.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SW1wb3J0SW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"csv\":{\"maxLength\":65536,\"minLength\":1,\"type\":\"string\"},\"datasetId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"filename\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"datasetId\",\"expectedRevision\",\"filename\",\"csv\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"csv\":{\"maxLength\":65536,\"minLength\":1,\"type\":\"string\"},\"datasetId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"filename\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"datasetId\",\"expectedRevision\",\"filename\",\"csv\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.analysis/import-sales.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA\":{\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"type\":\"string\"},\"filename\":{\"type\":\"string\"},\"issues\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU\"},\"type\":\"array\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"rows\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"sha256\":{\"type\":\"string\"}},\"required\":[\"datasetId\",\"revision\",\"filename\",\"sha256\",\"rows\",\"issues\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"line\",\"reason\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"type\":\"string\"},\"filename\":{\"type\":\"string\"},\"issues\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU\"},\"type\":\"array\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"rows\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"sha256\":{\"type\":\"string\"}},\"required\":[\"datasetId\",\"revision\",\"filename\",\"sha256\",\"rows\",\"issues\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"List up to 24 recent calculations for a Project sales dataset.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldFJlZg\":{\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"datasetId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"datasetId\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.analysis/list-sales-results.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw\":{\"additionalProperties\":false,\"properties\":{\"costBasisPoints\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"maximum\":20000,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"costBasisPoints\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0UmVm\":{\"additionalProperties\":false,\"properties\":{\"datasetRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"finishedAt\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"parameters\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw\"}},\"required\":[\"id\",\"datasetRevision\",\"parameters\",\"finishedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0UmVm\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"List the current sales datasets in a Project.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UHJvamVjdElucHV0\":{\"additionalProperties\":false,\"properties\":{\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.analysis/list-sales.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA\":{\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"type\":\"string\"},\"filename\":{\"type\":\"string\"},\"issues\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU\"},\"type\":\"array\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"rows\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"sha256\":{\"type\":\"string\"}},\"required\":[\"datasetId\",\"revision\",\"filename\",\"sha256\",\"rows\",\"issues\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"line\",\"reason\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"Read one immutable sales result and check whether its calculation and source are current.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0SW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"resultId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"resultId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"resultId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"resultId\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.analysis/read-sales-result.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.QW1vdW50cw\":{\"additionalProperties\":false,\"properties\":{\"cost\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"refund\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"revenue\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"rows\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"scenarioCost\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"scenarioMargin\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"rows\",\"revenue\",\"refund\",\"cost\",\"scenarioCost\",\"scenarioMargin\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA\":{\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"type\":\"string\"},\"filename\":{\"type\":\"string\"},\"issues\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU\"},\"type\":\"array\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"rows\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"sha256\":{\"type\":\"string\"}},\"required\":[\"datasetId\",\"revision\",\"filename\",\"sha256\",\"rows\",\"issues\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGVmaW5pdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"digest\":{\"type\":\"string\"},\"engine\":{\"type\":\"string\"},\"excluded\":{\"type\":\"string\"},\"rounding\":{\"type\":\"string\"},\"sql\":{\"type\":\"string\"},\"units\":{\"type\":\"string\"}},\"required\":[\"sql\",\"digest\",\"units\",\"engine\",\"rounding\",\"excluded\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"line\",\"reason\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.TW9udGg\":{\"additionalProperties\":false,\"properties\":{\"cost\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"month\":{\"type\":\"string\"},\"refund\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"revenue\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"rows\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"scenarioCost\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"scenarioMargin\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"month\",\"rows\",\"revenue\",\"refund\",\"cost\",\"scenarioCost\",\"scenarioMargin\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw\":{\"additionalProperties\":false,\"properties\":{\"costBasisPoints\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"maximum\":20000,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"costBasisPoints\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0\":{\"additionalProperties\":false,\"properties\":{\"dataset\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA\"},\"definition\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGVmaW5pdGlvbg\"},\"finishedAt\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"months\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.TW9udGg\"},\"type\":\"array\"},\"parameters\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw\"},\"totals\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.QW1vdW50cw\"}},\"required\":[\"id\",\"parameters\",\"finishedAt\",\"dataset\",\"definition\",\"months\",\"totals\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0Vmlldw\":{\"additionalProperties\":false,\"properties\":{\"current\":{\"type\":\"boolean\"},\"result\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0\"}},\"required\":[\"result\",\"current\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"current\":{\"type\":\"boolean\"},\"result\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0\"}},\"required\":[\"result\",\"current\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read the original CSV and quality findings of an exact sales dataset revision.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RXhhY3REYXRhc2V0\":{\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"project\",\"datasetId\",\"revision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"project\",\"datasetId\",\"revision\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.analysis/read-sales.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA\":{\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"type\":\"string\"},\"filename\":{\"type\":\"string\"},\"issues\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU\"},\"type\":\"array\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"rows\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"sha256\":{\"type\":\"string\"}},\"required\":[\"datasetId\",\"revision\",\"filename\",\"sha256\",\"rows\",\"issues\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"line\",\"reason\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.U291cmNl\":{\"additionalProperties\":false,\"properties\":{\"csv\":{\"type\":\"string\"},\"dataset\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA\"}},\"required\":[\"dataset\",\"csv\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"csv\":{\"type\":\"string\"},\"dataset\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA\"}},\"required\":[\"dataset\",\"csv\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Calculate and retain monthly sales from an exact dataset revision and cost scenario.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw\":{\"additionalProperties\":false,\"properties\":{\"costBasisPoints\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"maximum\":20000,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"costBasisPoints\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UnVuSW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"parameters\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"project\",\"datasetId\",\"revision\",\"parameters\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"parameters\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"project\",\"datasetId\",\"revision\",\"parameters\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.analysis/run-sales.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.QW1vdW50cw\":{\"additionalProperties\":false,\"properties\":{\"cost\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"refund\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"revenue\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"rows\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"scenarioCost\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"scenarioMargin\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"rows\",\"revenue\",\"refund\",\"cost\",\"scenarioCost\",\"scenarioMargin\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA\":{\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"type\":\"string\"},\"filename\":{\"type\":\"string\"},\"issues\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU\"},\"type\":\"array\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"rows\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"sha256\":{\"type\":\"string\"}},\"required\":[\"datasetId\",\"revision\",\"filename\",\"sha256\",\"rows\",\"issues\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGVmaW5pdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"digest\":{\"type\":\"string\"},\"engine\":{\"type\":\"string\"},\"excluded\":{\"type\":\"string\"},\"rounding\":{\"type\":\"string\"},\"sql\":{\"type\":\"string\"},\"units\":{\"type\":\"string\"}},\"required\":[\"sql\",\"digest\",\"units\",\"engine\",\"rounding\",\"excluded\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"line\",\"reason\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.TW9udGg\":{\"additionalProperties\":false,\"properties\":{\"cost\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"month\":{\"type\":\"string\"},\"refund\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"revenue\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"rows\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"scenarioCost\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"scenarioMargin\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"month\",\"rows\",\"revenue\",\"refund\",\"cost\",\"scenarioCost\",\"scenarioMargin\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw\":{\"additionalProperties\":false,\"properties\":{\"costBasisPoints\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"maximum\":20000,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"costBasisPoints\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0\":{\"additionalProperties\":false,\"properties\":{\"dataset\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA\"},\"definition\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGVmaW5pdGlvbg\"},\"finishedAt\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"months\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.TW9udGg\"},\"type\":\"array\"},\"parameters\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw\"},\"totals\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.QW1vdW50cw\"}},\"required\":[\"id\",\"parameters\",\"finishedAt\",\"dataset\",\"definition\",\"months\",\"totals\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"dataset\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA\"},\"definition\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGVmaW5pdGlvbg\"},\"finishedAt\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"months\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.TW9udGg\"},\"type\":\"array\"},\"parameters\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw\"},\"totals\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.QW1vdW50cw\"}},\"required\":[\"id\",\"parameters\",\"finishedAt\",\"dataset\",\"definition\",\"months\",\"totals\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.analysis.v1\",\"scope\":\"installation\"}"
+const CapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Store an exact sales CSV revision and report invalid data rows.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"csv\":{\"maxLength\":65536,\"minLength\":1,\"type\":\"string\"},\"datasetId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"},\"filename\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"datasetId\",\"expectedRevision\",\"filename\",\"csv\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.analysis/import-sales.v1\",\"output\":{\"$defs\":{\"Issue\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"line\",\"reason\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"type\":\"string\"},\"filename\":{\"type\":\"string\"},\"issues\":{\"items\":{\"$ref\":\"#/$defs/Issue\"},\"type\":\"array\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"rows\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"sha256\":{\"type\":\"string\"}},\"required\":[\"datasetId\",\"revision\",\"filename\",\"sha256\",\"rows\",\"issues\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"List up to 24 recent calculations for a Project sales dataset.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"datasetId\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.analysis/list-sales-results.v1\",\"output\":{\"$defs\":{\"Parameters\":{\"additionalProperties\":false,\"properties\":{\"costBasisPoints\":{\"maximum\":20000,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"costBasisPoints\"],\"type\":\"object\"},\"ResultRef\":{\"additionalProperties\":false,\"properties\":{\"datasetRevision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"finishedAt\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"parameters\":{\"$ref\":\"#/$defs/Parameters\"}},\"required\":[\"id\",\"datasetRevision\",\"parameters\",\"finishedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/ResultRef\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"List the current sales datasets in a Project.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.analysis/list-sales.v1\",\"output\":{\"$defs\":{\"Dataset\":{\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"type\":\"string\"},\"filename\":{\"type\":\"string\"},\"issues\":{\"items\":{\"$ref\":\"#/$defs/Issue\"},\"type\":\"array\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"rows\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"sha256\":{\"type\":\"string\"}},\"required\":[\"datasetId\",\"revision\",\"filename\",\"sha256\",\"rows\",\"issues\"],\"type\":\"object\"},\"Issue\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"line\",\"reason\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/Dataset\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"Read one immutable sales result and check whether its calculation and source are current.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"resultId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"resultId\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.analysis/read-sales-result.v1\",\"output\":{\"$defs\":{\"Amounts\":{\"additionalProperties\":false,\"properties\":{\"cost\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"refund\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"revenue\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"rows\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"scenarioCost\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"scenarioMargin\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"rows\",\"revenue\",\"refund\",\"cost\",\"scenarioCost\",\"scenarioMargin\"],\"type\":\"object\"},\"Dataset\":{\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"type\":\"string\"},\"filename\":{\"type\":\"string\"},\"issues\":{\"items\":{\"$ref\":\"#/$defs/Issue\"},\"type\":\"array\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"rows\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"sha256\":{\"type\":\"string\"}},\"required\":[\"datasetId\",\"revision\",\"filename\",\"sha256\",\"rows\",\"issues\"],\"type\":\"object\"},\"Definition\":{\"additionalProperties\":false,\"properties\":{\"digest\":{\"type\":\"string\"},\"engine\":{\"type\":\"string\"},\"excluded\":{\"type\":\"string\"},\"rounding\":{\"type\":\"string\"},\"sql\":{\"type\":\"string\"},\"units\":{\"type\":\"string\"}},\"required\":[\"sql\",\"digest\",\"units\",\"engine\",\"rounding\",\"excluded\"],\"type\":\"object\"},\"Issue\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"line\",\"reason\"],\"type\":\"object\"},\"Month\":{\"additionalProperties\":false,\"properties\":{\"cost\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"month\":{\"type\":\"string\"},\"refund\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"revenue\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"rows\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"scenarioCost\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"scenarioMargin\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"month\",\"rows\",\"revenue\",\"refund\",\"cost\",\"scenarioCost\",\"scenarioMargin\"],\"type\":\"object\"},\"Parameters\":{\"additionalProperties\":false,\"properties\":{\"costBasisPoints\":{\"maximum\":20000,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"costBasisPoints\"],\"type\":\"object\"},\"Result\":{\"additionalProperties\":false,\"properties\":{\"dataset\":{\"$ref\":\"#/$defs/Dataset\"},\"definition\":{\"$ref\":\"#/$defs/Definition\"},\"finishedAt\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"months\":{\"items\":{\"$ref\":\"#/$defs/Month\"},\"type\":\"array\"},\"parameters\":{\"$ref\":\"#/$defs/Parameters\"},\"totals\":{\"$ref\":\"#/$defs/Amounts\"}},\"required\":[\"id\",\"parameters\",\"finishedAt\",\"dataset\",\"definition\",\"months\",\"totals\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"current\":{\"type\":\"boolean\"},\"result\":{\"$ref\":\"#/$defs/Result\"}},\"required\":[\"result\",\"current\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read the original CSV and quality findings of an exact sales dataset revision.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"project\",\"datasetId\",\"revision\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.analysis/read-sales.v1\",\"output\":{\"$defs\":{\"Dataset\":{\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"type\":\"string\"},\"filename\":{\"type\":\"string\"},\"issues\":{\"items\":{\"$ref\":\"#/$defs/Issue\"},\"type\":\"array\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"rows\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"sha256\":{\"type\":\"string\"}},\"required\":[\"datasetId\",\"revision\",\"filename\",\"sha256\",\"rows\",\"issues\"],\"type\":\"object\"},\"Issue\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"line\",\"reason\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"csv\":{\"type\":\"string\"},\"dataset\":{\"$ref\":\"#/$defs/Dataset\"}},\"required\":[\"dataset\",\"csv\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Calculate and retain monthly sales from an exact dataset revision and cost scenario.\",\"input\":{\"$defs\":{\"Parameters\":{\"additionalProperties\":false,\"properties\":{\"costBasisPoints\":{\"maximum\":20000,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"costBasisPoints\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"parameters\":{\"$ref\":\"#/$defs/Parameters\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"project\",\"datasetId\",\"revision\",\"parameters\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.analysis/run-sales.v1\",\"output\":{\"$defs\":{\"Amounts\":{\"additionalProperties\":false,\"properties\":{\"cost\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"refund\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"revenue\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"rows\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"scenarioCost\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"scenarioMargin\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"rows\",\"revenue\",\"refund\",\"cost\",\"scenarioCost\",\"scenarioMargin\"],\"type\":\"object\"},\"Dataset\":{\"additionalProperties\":false,\"properties\":{\"datasetId\":{\"type\":\"string\"},\"filename\":{\"type\":\"string\"},\"issues\":{\"items\":{\"$ref\":\"#/$defs/Issue\"},\"type\":\"array\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"rows\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"sha256\":{\"type\":\"string\"}},\"required\":[\"datasetId\",\"revision\",\"filename\",\"sha256\",\"rows\",\"issues\"],\"type\":\"object\"},\"Definition\":{\"additionalProperties\":false,\"properties\":{\"digest\":{\"type\":\"string\"},\"engine\":{\"type\":\"string\"},\"excluded\":{\"type\":\"string\"},\"rounding\":{\"type\":\"string\"},\"sql\":{\"type\":\"string\"},\"units\":{\"type\":\"string\"}},\"required\":[\"sql\",\"digest\",\"units\",\"engine\",\"rounding\",\"excluded\"],\"type\":\"object\"},\"Issue\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"line\",\"reason\"],\"type\":\"object\"},\"Month\":{\"additionalProperties\":false,\"properties\":{\"cost\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"month\":{\"type\":\"string\"},\"refund\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"revenue\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"rows\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"scenarioCost\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"scenarioMargin\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"month\",\"rows\",\"revenue\",\"refund\",\"cost\",\"scenarioCost\",\"scenarioMargin\"],\"type\":\"object\"},\"Parameters\":{\"additionalProperties\":false,\"properties\":{\"costBasisPoints\":{\"maximum\":20000,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"costBasisPoints\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"dataset\":{\"$ref\":\"#/$defs/Dataset\"},\"definition\":{\"$ref\":\"#/$defs/Definition\"},\"finishedAt\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"months\":{\"items\":{\"$ref\":\"#/$defs/Month\"},\"type\":\"array\"},\"parameters\":{\"$ref\":\"#/$defs/Parameters\"},\"totals\":{\"$ref\":\"#/$defs/Amounts\"}},\"required\":[\"id\",\"parameters\",\"finishedAt\",\"dataset\",\"definition\",\"months\",\"totals\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.analysis.v1\",\"scope\":\"installation\"}"
 
 const ImportSalesV1Method = "flame.analysis/import-sales.v1"
 

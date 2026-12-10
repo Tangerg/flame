@@ -1,6 +1,6 @@
 package wire
 
-import "github.com/Tangerg/flame/sdk/go/instant"
+import "time"
 
 type IssueDeliveriesInput struct {
 	ProjectID string `json:"projectId" jsonschema:"minLength=1,maxLength=256"`
@@ -28,7 +28,7 @@ type IssueDelivery struct {
 	CI         *IssueVerificationCI  `json:"ci,omitzero"`
 	Draft      string                `json:"draft,omitempty"`
 	Digest     string                `json:"digest,omitempty"`
-	ApprovedAt *instant.Timestamp    `json:"approvedAt,omitzero"`
+	ApprovedAt *time.Time            `json:"approvedAt,omitzero"`
 	Receipt    *IssueDeliveryReceipt `json:"receipt,omitzero"`
 }
 

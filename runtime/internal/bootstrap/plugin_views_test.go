@@ -177,15 +177,15 @@ func TestMemoryComponentUsesInstalledPublicOperationsAndPreservesPrivateFacts(t 
 	r.poMCPTools(&protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "memory"}, memoryToolsReady)
 	for index, content := range []string{"first fact", "second fact"} {
 		key := fmt.Sprintf("add-fact-%d", index+1)
-		r.must(delivery.PluginsCall, memoryAddRequest(r, memorycontract.AddInput{Scope: memorycontract.AddInputScopeUser, Content: content}), key)
+		r.must(delivery.PluginsCall, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: content}), key)
 	}
 	contracts, err := plugincontract.ParseCapability([]byte(memorycontract.CapabilityJSON))
 	if err != nil {
 		t.Fatal(err)
 	}
-	query := memorycontract.ListInput{Scope: memorycontract.ListInputScopeUser, Limit: generatedNumber(t, "1")}
+	query := memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser, Limit: generatedNumber(t, "1")}
 	for {
-		input, err := framevalue.EncodeJSON(memorycontract.ListInput{Scope: memorycontract.ListInputScopeUser, Cursor: query.Cursor, Limit: query.Limit})
+		input, err := framevalue.EncodeJSON(memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser, Cursor: query.Cursor, Limit: query.Limit})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -204,7 +204,7 @@ func TestMemoryComponentUsesInstalledPublicOperationsAndPreservesPrivateFacts(t 
 		if result.Failure != nil {
 			t.Fatalf("installed list refusal: %+v", result.Failure)
 		}
-		var page memorycontract.Page
+		var page memorycontract.ListV3Output
 		if err := json.Unmarshal([]byte(result.Output), &page); err != nil {
 			t.Fatal(err)
 		}
@@ -218,7 +218,7 @@ func TestMemoryComponentUsesInstalledPublicOperationsAndPreservesPrivateFacts(t 
 		query.Cursor = page.NextCursor
 	}
 	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: installed.ID}, "uninstall-memory")
-	result := memoryQueryResult(r, memorycontract.ListInput{Scope: memorycontract.ListInputScopeUser})
+	result := memoryQueryResult(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
 	if !errors.Is(result.Failure, protocol.ErrPluginUnavailable) {
 		t.Fatalf("uninstalled Memory owner=%v", result.Failure)
 	}
@@ -259,7 +259,7 @@ func TestScheduleComponentUsesOwnBackendAndWithdrawalPreservesPrivateData(t *tes
 	server := protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
 	r.poMCPTools(&server, scheduleToolsReady)
 	for index, cron := range []string{"0 * * * *", "0 9 * * *"} {
-		readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{Enabled: true, Title: "Inspect", Instructions: "Inspect current work", Cron: cron, TimeZone: "UTC"}), fmt.Sprintf("create-%d", index))
+		readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "Inspect", Instructions: "Inspect current work", Cron: cron, TimeZone: "UTC"}), fmt.Sprintf("create-%d", index))
 	}
 	contracts, err := plugincontract.ParseCapability([]byte(testsupport.SchedulesCapabilityJSON))
 	if err != nil {
@@ -283,7 +283,7 @@ func TestScheduleComponentUsesOwnBackendAndWithdrawalPreservesPrivateData(t *tes
 			},
 			Input: string(input),
 		}, "").(*protocol.CallPluginResponse)
-		var page testsupport.SchedulesPage
+		var page testsupport.SchedulesListV2Output
 		if err := json.Unmarshal([]byte(installedReply.Output), &page); err != nil {
 			t.Fatal(err)
 		}

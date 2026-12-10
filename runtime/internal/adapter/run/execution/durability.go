@@ -52,23 +52,12 @@ func (i *interactionSession) Append(ctx context.Context, batch scoperun.Batch) e
 		return err
 	}
 	i.logCache.remember(update.Head, history)
-	if err := i.material.acknowledge(history); err != nil {
-		return err
-	}
 	i.lifetime.wakeState()
 	i.lifetime.wakeUnknown()
 	return nil
 }
 
 func (i *interactionSession) treeUpdate(previous runs.ExecutionTreeHead, history scoperun.Log, batch scoperun.Batch) (runs.ExecutionTreeUpdate, error) {
-	material, err := i.material.snapshot(history)
-	if err != nil {
-		return runs.ExecutionTreeUpdate{}, err
-	}
-	prepared, err := json.Marshal(material, json.Deterministic(true))
-	if err != nil {
-		return runs.ExecutionTreeUpdate{}, err
-	}
 	encoded, err := json.Marshal(batch, json.Deterministic(true))
 	if err != nil {
 		return runs.ExecutionTreeUpdate{}, err
@@ -79,7 +68,7 @@ func (i *interactionSession) treeUpdate(previous runs.ExecutionTreeHead, history
 		Head: runs.ExecutionTreeHead{
 			SessionID: i.start.SessionID, RootID: batch.Root.String(),
 			Writer: strconv.FormatUint(uint64(history.Epoch()), 10), Sequence: uint64(history.Head()),
-			CommitID: scoperun.ComputeDigest(encoded).String(), PreparedRequests: prepared,
+			CommitID: scoperun.ComputeDigest(encoded).String(),
 		},
 	}, nil
 }
@@ -105,13 +94,6 @@ func (i *interactionSession) Load(ctx context.Context, root scoperun.ProcessID) 
 	if expected.Root.Valid() {
 		if expected.Root != history.Root || expected.Head() != history.Head() || expected.Epoch() != history.Epoch() {
 			return scoperun.Log{}, false, scoperun.ErrEpochConflict
-		}
-		var prepared []preparedRequestWire
-		if err := json.Unmarshal(head.PreparedRequests, &prepared, json.RejectUnknownMembers(true)); err != nil {
-			return scoperun.Log{}, false, err
-		}
-		if err := i.material.restore(prepared); err != nil {
-			return scoperun.Log{}, false, err
 		}
 	}
 	for index := len(history.Entries) - 1; index >= 0; index-- {

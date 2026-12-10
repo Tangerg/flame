@@ -26,7 +26,7 @@ func TestUnboundInstalledCommandRetiresBeforeLateDelivery(t *testing.T) {
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "schedules"}
 	r.poMCPTools(server, scheduleToolsReady)
-	request := scheduleCreateRequest(r, testsupport.SchedulesDraft{
+	request := scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Title: "Delayed command", Instructions: "Report the original command.", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	})
 	options := protocol.CallMetadata{IdempotencyKey: "delayed-schedule-create"}

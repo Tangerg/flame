@@ -14,11 +14,6 @@ export interface Annotation {
   title?: string;
 }
 
-export interface AnnotationPage {
-  annotations: Array<Annotation>;
-  nextPage?: JSONNumber;
-}
-
 export interface ChangedFile {
   additions: JSONNumber;
   changes: JSONNumber;
@@ -30,80 +25,47 @@ export interface ChangedFile {
   status: string;
 }
 
-export interface CheckInput {
-  checkRunId: JSONNumber;
-  limit: JSONNumber;
-  page: JSONNumber;
-  repository: string;
-}
-
-export interface CheckPage {
-  checkRuns: Array<ListCheckRunsV1OutputWireCheckRun>;
-  nextPage?: JSONNumber;
-}
-
 export interface CheckoutReview {
   number: JSONNumber;
   repository: string;
   title: string;
 }
 
-export interface CheckoutReviewInput {
+export interface CheckoutReviewV1Input {
   branch: string;
   head: string;
   projectId: string;
   repository: string;
 }
 
-export interface CheckoutReviewResult {
+export interface CheckoutReviewV1Output {
   review?: CheckoutReview;
-}
-
-export type CheckoutReviewV1Input = CheckoutReviewInput;
-
-export type CheckoutReviewV1Output = CheckoutReviewResult;
-
-export interface CommentPage {
-  comments: Array<ListIssueCommentsV1OutputWireComment>;
-  nextPage?: JSONNumber;
 }
 
 export interface CommitStatus {
   context: string;
-  createdAt: ListCommitStatusesV1OutputInstantTimestamp;
+  createdAt: string;
   description?: string;
   id: JSONNumber;
   state: string;
-  updatedAt: ListCommitStatusesV1OutputInstantTimestamp;
+  updatedAt: string;
   url?: string;
 }
 
-export type CreateCommentInput = ({ body: string; number: JSONNumber; repository: string }) & ({ body?: unknown } & Record<string, unknown>);
+export type CreateIssueCommentV1Input = ({ body: string; number: JSONNumber; repository: string }) & ({ body?: unknown } & Record<string, unknown>);
 
-export type CreateIssueCommentV1Input = CreateCommentInput;
-
-export type CreateIssueCommentV1Output = CreateIssueCommentV1OutputWireComment;
-
-export type CreateIssueCommentV1OutputInstantTimestamp = string;
-
-export interface CreateIssueCommentV1OutputWireComment {
+export interface CreateIssueCommentV1Output {
   author: string;
   body: string;
-  createdAt: CreateIssueCommentV1OutputInstantTimestamp;
+  createdAt: string;
   id: JSONNumber;
-  updatedAt: CreateIssueCommentV1OutputInstantTimestamp;
+  updatedAt: string;
   url: string;
 }
 
-export type CreateIssueInput = ({ assignees?: Array<string>; body?: string; labels?: Array<string>; repository: string; title: string }) & ({ body?: unknown; title?: unknown } & Record<string, unknown>);
+export type CreateIssueV1Input = ({ assignees?: Array<string>; body?: string; labels?: Array<string>; repository: string; title: string }) & ({ body?: unknown; title?: unknown } & Record<string, unknown>);
 
-export type CreateIssueV1Input = CreateIssueInput;
-
-export type CreateIssueV1Output = CreateIssueV1OutputWireIssue;
-
-export type CreateIssueV1OutputInstantTimestamp = string;
-
-export interface CreateIssueV1OutputWireIssue {
+export interface CreateIssueV1Output {
   assignees: Array<string>;
   author: string;
   body: string;
@@ -115,25 +77,24 @@ export interface CreateIssueV1OutputWireIssue {
   state: "open" | "closed";
   stateReason?: string;
   title: string;
-  updatedAt: CreateIssueV1OutputInstantTimestamp;
+  updatedAt: string;
   url: string;
 }
 
-export type CreatePullInput = ({ base: string; body?: string; draft?: boolean; head: string; headRepository?: string; maintainerCanModify?: boolean; repository: string; title: string }) & ({ body?: unknown; title?: unknown } & Record<string, unknown>);
+export interface CreatePullRequestCommentV1Input {
+  comment: CreatePullRequestCommentV1InputInlineComment;
+  commitId: string;
+  number: JSONNumber;
+  repository: string;
+}
 
-export type CreatePullRequestCommentV1Input = CreateReviewCommentInput;
+export type CreatePullRequestCommentV1InputInlineComment = ({ body: string; line: JSONNumber; path: string; side: "LEFT" | "RIGHT"; startLine?: JSONNumber; startSide?: "LEFT" | "RIGHT" }) & ({ body?: unknown } & Record<string, unknown>);
 
-export type CreatePullRequestCommentV1InputWireInlineComment = ({ body: string; line: JSONNumber; path: string; side: "LEFT" | "RIGHT"; startLine?: JSONNumber; startSide?: "LEFT" | "RIGHT" }) & ({ body?: unknown } & Record<string, unknown>);
-
-export type CreatePullRequestCommentV1Output = CreatePullRequestCommentV1OutputWireReviewComment;
-
-export type CreatePullRequestCommentV1OutputInstantTimestamp = string;
-
-export interface CreatePullRequestCommentV1OutputWireReviewComment {
+export interface CreatePullRequestCommentV1Output {
   author: string;
   body: string;
   commitId: string;
-  createdAt: CreatePullRequestCommentV1OutputInstantTimestamp;
+  createdAt: string;
   diffHunk: string;
   id: JSONNumber;
   inReplyTo?: JSONNumber;
@@ -145,95 +106,56 @@ export interface CreatePullRequestCommentV1OutputWireReviewComment {
   side: string;
   startLine?: JSONNumber;
   startSide?: string;
-  updatedAt: CreatePullRequestCommentV1OutputInstantTimestamp;
+  updatedAt: string;
   url: string;
 }
 
-export type CreatePullRequestV1Input = CreatePullInput;
+export type CreatePullRequestV1Input = ({ base: string; body?: string; draft?: boolean; head: string; headRepository?: string; maintainerCanModify?: boolean; repository: string; title: string }) & ({ body?: unknown; title?: unknown } & Record<string, unknown>);
 
-export type CreatePullRequestV1Output = CreatePullRequestV1OutputWirePullRequest;
+export interface CreatePullRequestV1Output {
+  additions?: JSONNumber;
+  author: string;
+  base: CreatePullRequestV1OutputBranch;
+  body: string;
+  changedFiles?: JSONNumber;
+  deletions?: JSONNumber;
+  draft: boolean;
+  head: CreatePullRequestV1OutputBranch;
+  maintainerCanModify?: boolean;
+  mergeable?: boolean;
+  mergeableState?: string;
+  mergedAt?: string;
+  number: JSONNumber;
+  repository: string;
+  state: "open" | "closed";
+  title: string;
+  updatedAt: string;
+  url: string;
+}
 
-export type CreatePullRequestV1OutputInstantTimestamp = string;
-
-export interface CreatePullRequestV1OutputWireBranch {
+export interface CreatePullRequestV1OutputBranch {
   label: string;
   ref: string;
   repository?: string;
   sha: string;
 }
 
-export interface CreatePullRequestV1OutputWirePullRequest {
-  additions?: JSONNumber;
-  author: string;
-  base: CreatePullRequestV1OutputWireBranch;
-  body: string;
-  changedFiles?: JSONNumber;
-  deletions?: JSONNumber;
-  draft: boolean;
-  head: CreatePullRequestV1OutputWireBranch;
-  maintainerCanModify?: boolean;
-  mergeable?: boolean;
-  mergeableState?: string;
-  mergedAt?: CreatePullRequestV1OutputInstantTimestamp;
-  number: JSONNumber;
-  repository: string;
-  state: "open" | "closed";
-  title: string;
-  updatedAt: CreatePullRequestV1OutputInstantTimestamp;
-  url: string;
-}
-
-export interface CreateReviewCommentInput {
-  comment: CreatePullRequestCommentV1InputWireInlineComment;
-  commitId: string;
-  number: JSONNumber;
-  repository: string;
-}
-
-export type DeleteIssueCommentV1Input = DeleteIssueCommentV1InputWireCommentInput;
-
-export interface DeleteIssueCommentV1InputWireCommentInput {
+export interface DeleteIssueCommentV1Input {
   commentId: JSONNumber;
   repository: string;
 }
 
-export type DeleteIssueCommentV1Output = DeleteIssueCommentV1OutputWireDeletedComment;
-
-export interface DeleteIssueCommentV1OutputWireDeletedComment {
+export interface DeleteIssueCommentV1Output {
   id: JSONNumber;
 }
 
-export type DeletePullRequestCommentV1Input = DeletePullRequestCommentV1InputWireCommentInput;
-
-export interface DeletePullRequestCommentV1InputWireCommentInput {
+export interface DeletePullRequestCommentV1Input {
   commentId: JSONNumber;
   repository: string;
 }
 
-export type DeletePullRequestCommentV1Output = DeletePullRequestCommentV1OutputWireDeletedComment;
-
-export interface DeletePullRequestCommentV1OutputWireDeletedComment {
+export interface DeletePullRequestCommentV1Output {
   id: JSONNumber;
-}
-
-export interface File {
-  path: string;
-  repository: string;
-  sha: string;
-  text: string;
-  url: string;
-}
-
-export interface FileInput {
-  path: string;
-  ref?: string;
-  repository: string;
-}
-
-export interface FilePage {
-  files: Array<ChangedFile>;
-  limitReached: boolean;
-  nextPage?: JSONNumber;
 }
 
 export interface FindingDecisionInput {
@@ -242,18 +164,12 @@ export interface FindingDecisionInput {
   reason: string;
 }
 
-export type GetIssueV1Input = GetIssueV1InputWireIssueInput;
-
-export interface GetIssueV1InputWireIssueInput {
+export interface GetIssueV1Input {
   number: JSONNumber;
   repository: string;
 }
 
-export type GetIssueV1Output = GetIssueV1OutputWireIssue;
-
-export type GetIssueV1OutputInstantTimestamp = string;
-
-export interface GetIssueV1OutputWireIssue {
+export interface GetIssueV1Output {
   assignees: Array<string>;
   author: string;
   body: string;
@@ -265,68 +181,77 @@ export interface GetIssueV1OutputWireIssue {
   state: "open" | "closed";
   stateReason?: string;
   title: string;
-  updatedAt: GetIssueV1OutputInstantTimestamp;
+  updatedAt: string;
   url: string;
 }
 
-export type GetPullRequestV1Input = GetPullRequestV1InputWireIssueInput;
-
-export interface GetPullRequestV1InputWireIssueInput {
+export interface GetPullRequestV1Input {
   number: JSONNumber;
   repository: string;
 }
 
-export type GetPullRequestV1Output = GetPullRequestV1OutputWirePullRequest;
+export interface GetPullRequestV1Output {
+  additions?: JSONNumber;
+  author: string;
+  base: GetPullRequestV1OutputBranch;
+  body: string;
+  changedFiles?: JSONNumber;
+  deletions?: JSONNumber;
+  draft: boolean;
+  head: GetPullRequestV1OutputBranch;
+  maintainerCanModify?: boolean;
+  mergeable?: boolean;
+  mergeableState?: string;
+  mergedAt?: string;
+  number: JSONNumber;
+  repository: string;
+  state: "open" | "closed";
+  title: string;
+  updatedAt: string;
+  url: string;
+}
 
-export type GetPullRequestV1OutputInstantTimestamp = string;
-
-export interface GetPullRequestV1OutputWireBranch {
+export interface GetPullRequestV1OutputBranch {
   label: string;
   ref: string;
   repository?: string;
   sha: string;
 }
 
-export interface GetPullRequestV1OutputWirePullRequest {
-  additions?: JSONNumber;
+export interface Issue {
+  assignees: Array<string>;
   author: string;
-  base: GetPullRequestV1OutputWireBranch;
   body: string;
-  changedFiles?: JSONNumber;
-  deletions?: JSONNumber;
-  draft: boolean;
-  head: GetPullRequestV1OutputWireBranch;
-  maintainerCanModify?: boolean;
-  mergeable?: boolean;
-  mergeableState?: string;
-  mergedAt?: GetPullRequestV1OutputInstantTimestamp;
+  id: JSONNumber;
+  labels: Array<string>;
   number: JSONNumber;
+  pullRequest: boolean;
   repository: string;
   state: "open" | "closed";
+  stateReason?: string;
   title: string;
-  updatedAt: GetPullRequestV1OutputInstantTimestamp;
+  updatedAt: string;
   url: string;
 }
 
-export interface IssueDeliveriesInput {
+export interface IssueDeliveriesV1Input {
   before?: JSONNumber;
   projectId: string;
 }
 
-export type IssueDeliveriesV1Input = IssueDeliveriesInput;
+export interface IssueDeliveriesV1Output {
+  items: Array<IssueDelivery>;
+  next?: JSONNumber;
+}
 
-export type IssueDeliveriesV1Output = IssueDeliveryPage;
-
-export type IssueDeliveriesV1OutputInstantTimestamp = string;
-
-export interface IssueDeliveriesV1OutputWireCheckRun {
+export interface IssueDeliveriesV1OutputCheckRun {
   annotationsCount: JSONNumber;
-  completedAt?: IssueDeliveriesV1OutputInstantTimestamp;
+  completedAt?: string;
   conclusion?: string;
   headSha: string;
   id: JSONNumber;
   name: string;
-  startedAt?: IssueDeliveriesV1OutputInstantTimestamp;
+  startedAt?: string;
   status: string;
   summary: string;
   text: string;
@@ -334,22 +259,16 @@ export interface IssueDeliveriesV1OutputWireCheckRun {
   url: string;
 }
 
-export interface IssueDeliveriesV1OutputWireComment {
+export interface IssueDeliveriesV1OutputComment {
   author: string;
   body: string;
-  createdAt: IssueDeliveriesV1OutputInstantTimestamp;
+  createdAt: string;
   id: JSONNumber;
-  updatedAt: IssueDeliveriesV1OutputInstantTimestamp;
+  updatedAt: string;
   url: string;
 }
 
-export interface IssueDeliveriesV1OutputWireIssueDeliveryReceipt {
-  comment: IssueDeliveriesV1OutputWireComment;
-  digest: string;
-  head: string;
-}
-
-export interface IssueDeliveriesV1OutputWireProjectCheck {
+export interface IssueDeliveriesV1OutputProjectCheck {
   command: string;
   durationMillis?: JSONNumber;
   exitCode?: JSONNumber;
@@ -360,15 +279,15 @@ export interface IssueDeliveriesV1OutputWireProjectCheck {
   timeoutSeconds: JSONNumber;
 }
 
-export interface IssueDeliveriesV1OutputWireProjectVerification {
-  checks: Array<IssueDeliveriesV1OutputWireProjectCheck>;
+export interface IssueDeliveriesV1OutputProjectVerification {
+  checks: Array<IssueDeliveriesV1OutputProjectCheck>;
   environment: string;
   policyDigest: string;
   runner: string;
 }
 
 export interface IssueDelivery {
-  approvedAt?: IssueDeliveriesV1OutputInstantTimestamp;
+  approvedAt?: string;
   branch: string;
   ci?: IssueVerificationCI;
   digest?: string;
@@ -377,9 +296,9 @@ export interface IssueDelivery {
   id: string;
   issueUrl: string;
   number: JSONNumber;
-  project?: IssueDeliveriesV1OutputWireProjectVerification;
+  project?: IssueDeliveriesV1OutputProjectVerification;
   reason?: string;
-  receipt?: IssueDeliveriesV1OutputWireIssueDeliveryReceipt;
+  receipt?: IssueDeliveryReceipt;
   repository: string;
   runId?: string;
   sessionId?: string;
@@ -388,46 +307,49 @@ export interface IssueDelivery {
   workspace?: string;
 }
 
-export interface IssueDeliveryPage {
-  items: Array<IssueDelivery>;
-  next?: JSONNumber;
-}
-
-export interface IssuePage {
-  issues: Array<ListIssuesV1OutputWireIssue>;
-  nextPage?: JSONNumber;
+export interface IssueDeliveryReceipt {
+  comment: IssueDeliveriesV1OutputComment;
+  digest: string;
+  head: string;
 }
 
 export interface IssueVerificationCI {
-  checks: Array<IssueDeliveriesV1OutputWireCheckRun>;
+  checks: Array<IssueDeliveriesV1OutputCheckRun>;
   status: string;
 }
 
-export type ListCheckAnnotationsV1Input = CheckInput;
+export interface ListCheckAnnotationsV1Input {
+  checkRunId: JSONNumber;
+  limit: JSONNumber;
+  page: JSONNumber;
+  repository: string;
+}
 
-export type ListCheckAnnotationsV1Output = AnnotationPage;
+export interface ListCheckAnnotationsV1Output {
+  annotations: Array<Annotation>;
+  nextPage?: JSONNumber;
+}
 
-export type ListCheckRunsV1Input = ListCheckRunsV1InputWireCommitInput;
-
-export interface ListCheckRunsV1InputWireCommitInput {
+export interface ListCheckRunsV1Input {
   limit: JSONNumber;
   page: JSONNumber;
   ref: string;
   repository: string;
 }
 
-export type ListCheckRunsV1Output = CheckPage;
+export interface ListCheckRunsV1Output {
+  checkRuns: Array<ListCheckRunsV1OutputCheckRun>;
+  nextPage?: JSONNumber;
+}
 
-export type ListCheckRunsV1OutputInstantTimestamp = string;
-
-export interface ListCheckRunsV1OutputWireCheckRun {
+export interface ListCheckRunsV1OutputCheckRun {
   annotationsCount: JSONNumber;
-  completedAt?: ListCheckRunsV1OutputInstantTimestamp;
+  completedAt?: string;
   conclusion?: string;
   headSha: string;
   id: JSONNumber;
   name: string;
-  startedAt?: ListCheckRunsV1OutputInstantTimestamp;
+  startedAt?: string;
   status: string;
   summary: string;
   text: string;
@@ -435,234 +357,89 @@ export interface ListCheckRunsV1OutputWireCheckRun {
   url: string;
 }
 
-export type ListCommitStatusesV1Input = ListCommitStatusesV1InputWireCommitInput;
-
-export interface ListCommitStatusesV1InputWireCommitInput {
+export interface ListCommitStatusesV1Input {
   limit: JSONNumber;
   page: JSONNumber;
   ref: string;
   repository: string;
 }
 
-export type ListCommitStatusesV1Output = StatusPage;
+export interface ListCommitStatusesV1Output {
+  nextPage?: JSONNumber;
+  statuses: Array<CommitStatus>;
+}
 
-export type ListCommitStatusesV1OutputInstantTimestamp = string;
+export interface ListIssueCommentsV1Input {
+  limit: JSONNumber;
+  number: JSONNumber;
+  page: JSONNumber;
+  repository: string;
+}
 
-export interface ListInput {
+export interface ListIssueCommentsV1Output {
+  comments: Array<ListIssueCommentsV1OutputComment>;
+  nextPage?: JSONNumber;
+}
+
+export interface ListIssueCommentsV1OutputComment {
+  author: string;
+  body: string;
+  createdAt: string;
+  id: JSONNumber;
+  updatedAt: string;
+  url: string;
+}
+
+export interface ListIssuesV1Input {
   limit: JSONNumber;
   page: JSONNumber;
   repository: string;
   state: "open" | "closed" | "all";
 }
 
-export type ListIssueCommentsV1Input = ListIssueCommentsV1InputWireThreadInput;
+export interface ListIssuesV1Output {
+  issues: Array<Issue>;
+  nextPage?: JSONNumber;
+}
 
-export interface ListIssueCommentsV1InputWireThreadInput {
+export interface ListPullRequestCommentsV1Input {
   limit: JSONNumber;
   number: JSONNumber;
   page: JSONNumber;
   repository: string;
 }
 
-export type ListIssueCommentsV1Output = CommentPage;
-
-export type ListIssueCommentsV1OutputInstantTimestamp = string;
-
-export interface ListIssueCommentsV1OutputWireComment {
-  author: string;
-  body: string;
-  createdAt: ListIssueCommentsV1OutputInstantTimestamp;
-  id: JSONNumber;
-  updatedAt: ListIssueCommentsV1OutputInstantTimestamp;
-  url: string;
+export interface ListPullRequestCommentsV1Output {
+  comments: Array<ReviewComment>;
+  nextPage?: JSONNumber;
 }
 
-export type ListIssuesV1Input = ListInput;
-
-export type ListIssuesV1Output = IssuePage;
-
-export type ListIssuesV1OutputInstantTimestamp = string;
-
-export interface ListIssuesV1OutputWireIssue {
-  assignees: Array<string>;
-  author: string;
-  body: string;
-  id: JSONNumber;
-  labels: Array<string>;
-  number: JSONNumber;
-  pullRequest: boolean;
-  repository: string;
-  state: "open" | "closed";
-  stateReason?: string;
-  title: string;
-  updatedAt: ListIssuesV1OutputInstantTimestamp;
-  url: string;
-}
-
-export type ListPullRequestCommentsV1Input = ListPullRequestCommentsV1InputWireThreadInput;
-
-export interface ListPullRequestCommentsV1InputWireThreadInput {
+export interface ListPullRequestFilesV1Input {
   limit: JSONNumber;
   number: JSONNumber;
   page: JSONNumber;
   repository: string;
 }
 
-export type ListPullRequestCommentsV1Output = ReviewCommentPage;
-
-export type ListPullRequestCommentsV1OutputInstantTimestamp = string;
-
-export interface ListPullRequestCommentsV1OutputWireReviewComment {
-  author: string;
-  body: string;
-  commitId: string;
-  createdAt: ListPullRequestCommentsV1OutputInstantTimestamp;
-  diffHunk: string;
-  id: JSONNumber;
-  inReplyTo?: JSONNumber;
-  line?: JSONNumber;
-  originalCommitId: string;
-  originalLine?: JSONNumber;
-  path: string;
-  reviewId: JSONNumber;
-  side: string;
-  startLine?: JSONNumber;
-  startSide?: string;
-  updatedAt: ListPullRequestCommentsV1OutputInstantTimestamp;
-  url: string;
+export interface ListPullRequestFilesV1Output {
+  files: Array<ChangedFile>;
+  limitReached: boolean;
+  nextPage?: JSONNumber;
 }
 
-export type ListPullRequestFilesV1Input = ListPullRequestFilesV1InputWireThreadInput;
-
-export interface ListPullRequestFilesV1InputWireThreadInput {
+export interface ListPullRequestReviewsV1Input {
   limit: JSONNumber;
   number: JSONNumber;
   page: JSONNumber;
   repository: string;
 }
 
-export type ListPullRequestFilesV1Output = FilePage;
-
-export type ListPullRequestReviewsV1Input = ListPullRequestReviewsV1InputWireThreadInput;
-
-export interface ListPullRequestReviewsV1InputWireThreadInput {
-  limit: JSONNumber;
-  number: JSONNumber;
-  page: JSONNumber;
-  repository: string;
+export interface ListPullRequestReviewsV1Output {
+  nextPage?: JSONNumber;
+  reviews: Array<Review>;
 }
 
-export type ListPullRequestReviewsV1Output = ReviewPage;
-
-export type ListPullRequestReviewsV1OutputInstantTimestamp = string;
-
-export interface ListPullRequestReviewsV1OutputWireReview {
-  author: string;
-  body: string;
-  commitId?: string;
-  id: JSONNumber;
-  state: string;
-  submittedAt?: ListPullRequestReviewsV1OutputInstantTimestamp;
-  url: string;
-}
-
-export type ListPullRequestsV1Input = PullListInput;
-
-export type ListPullRequestsV1Output = PullPage;
-
-export type ListPullRequestsV1OutputInstantTimestamp = string;
-
-export interface ListPullRequestsV1OutputWireBranch {
-  label: string;
-  ref: string;
-  repository?: string;
-  sha: string;
-}
-
-export interface ListPullRequestsV1OutputWirePullRequest {
-  additions?: JSONNumber;
-  author: string;
-  base: ListPullRequestsV1OutputWireBranch;
-  body: string;
-  changedFiles?: JSONNumber;
-  deletions?: JSONNumber;
-  draft: boolean;
-  head: ListPullRequestsV1OutputWireBranch;
-  maintainerCanModify?: boolean;
-  mergeable?: boolean;
-  mergeableState?: string;
-  mergedAt?: ListPullRequestsV1OutputInstantTimestamp;
-  number: JSONNumber;
-  repository: string;
-  state: "open" | "closed";
-  title: string;
-  updatedAt: ListPullRequestsV1OutputInstantTimestamp;
-  url: string;
-}
-
-export type MergePullInput = ({ commitMessage?: string; commitTitle?: string; headSha: string; mergeMethod: "merge" | "squash" | "rebase"; number: JSONNumber; repository: string }) & ({ commitMessage?: unknown; commitTitle?: unknown } & Record<string, unknown>);
-
-export type MergePullRequestV1Input = MergePullInput;
-
-export type MergePullRequestV1Output = MergeResult;
-
-export interface MergeResult {
-  message: string;
-  sha: string;
-}
-
-export interface ProjectReviewChange {
-  links: Array<SetProjectReviewLinksV1InputWireReviewWorkInput>;
-  projectId: string;
-  revision: JSONNumber;
-}
-
-export type ProjectReviewLinksV1Input = ProjectReviewTarget;
-
-export type ProjectReviewLinksV1Output = ProjectReviewLinksV1OutputWireProjectReviewLinks;
-
-export interface ProjectReviewLinksV1OutputWireProjectReviewLinks {
-  links: Array<ProjectReviewLinksV1OutputWireReviewWorkInput>;
-  revision: JSONNumber;
-}
-
-export interface ProjectReviewLinksV1OutputWireReviewWorkInput {
-  number: JSONNumber;
-  repository: string;
-  revision?: string;
-}
-
-export interface ProjectReviewTarget {
-  projectId: string;
-}
-
-export interface PublishIssueDeliveryInput {
-  digest: string;
-  id: string;
-}
-
-export type PublishIssueDeliveryV1Input = PublishIssueDeliveryInput;
-
-export type PublishIssueDeliveryV1Output = PublishIssueDeliveryV1OutputWireIssueDeliveryReceipt;
-
-export type PublishIssueDeliveryV1OutputInstantTimestamp = string;
-
-export interface PublishIssueDeliveryV1OutputWireComment {
-  author: string;
-  body: string;
-  createdAt: PublishIssueDeliveryV1OutputInstantTimestamp;
-  id: JSONNumber;
-  updatedAt: PublishIssueDeliveryV1OutputInstantTimestamp;
-  url: string;
-}
-
-export interface PublishIssueDeliveryV1OutputWireIssueDeliveryReceipt {
-  comment: PublishIssueDeliveryV1OutputWireComment;
-  digest: string;
-  head: string;
-}
-
-export interface PullListInput {
+export interface ListPullRequestsV1Input {
   base?: string;
   head?: string;
   limit: JSONNumber;
@@ -671,26 +448,102 @@ export interface PullListInput {
   state: "open" | "closed" | "all";
 }
 
-export interface PullPage {
+export interface ListPullRequestsV1Output {
   nextPage?: JSONNumber;
-  pullRequests: Array<ListPullRequestsV1OutputWirePullRequest>;
+  pullRequests: Array<PullRequest>;
 }
 
-export type ReadFileV1Input = FileInput;
+export interface ListPullRequestsV1OutputBranch {
+  label: string;
+  ref: string;
+  repository?: string;
+  sha: string;
+}
 
-export type ReadFileV1Output = File;
+export type MergePullRequestV1Input = ({ commitMessage?: string; commitTitle?: string; headSha: string; mergeMethod: "merge" | "squash" | "rebase"; number: JSONNumber; repository: string }) & ({ commitMessage?: unknown; commitTitle?: unknown } & Record<string, unknown>);
 
-export type ReplyPullRequestCommentV1Input = ReplyReviewCommentInput;
+export interface MergePullRequestV1Output {
+  message: string;
+  sha: string;
+}
 
-export type ReplyPullRequestCommentV1Output = ReplyPullRequestCommentV1OutputWireReviewComment;
+export interface ProjectReviewLinksV1Input {
+  projectId: string;
+}
 
-export type ReplyPullRequestCommentV1OutputInstantTimestamp = string;
+export interface ProjectReviewLinksV1Output {
+  links: Array<ProjectReviewLinksV1OutputReviewWorkInput>;
+  revision: JSONNumber;
+}
 
-export interface ReplyPullRequestCommentV1OutputWireReviewComment {
+export interface ProjectReviewLinksV1OutputReviewWorkInput {
+  number: JSONNumber;
+  repository: string;
+  revision?: string;
+}
+
+export interface PublishIssueDeliveryV1Input {
+  digest: string;
+  id: string;
+}
+
+export interface PublishIssueDeliveryV1Output {
+  comment: PublishIssueDeliveryV1OutputComment;
+  digest: string;
+  head: string;
+}
+
+export interface PublishIssueDeliveryV1OutputComment {
+  author: string;
+  body: string;
+  createdAt: string;
+  id: JSONNumber;
+  updatedAt: string;
+  url: string;
+}
+
+export interface PullRequest {
+  additions?: JSONNumber;
+  author: string;
+  base: ListPullRequestsV1OutputBranch;
+  body: string;
+  changedFiles?: JSONNumber;
+  deletions?: JSONNumber;
+  draft: boolean;
+  head: ListPullRequestsV1OutputBranch;
+  maintainerCanModify?: boolean;
+  mergeable?: boolean;
+  mergeableState?: string;
+  mergedAt?: string;
+  number: JSONNumber;
+  repository: string;
+  state: "open" | "closed";
+  title: string;
+  updatedAt: string;
+  url: string;
+}
+
+export interface ReadFileV1Input {
+  path: string;
+  ref?: string;
+  repository: string;
+}
+
+export interface ReadFileV1Output {
+  path: string;
+  repository: string;
+  sha: string;
+  text: string;
+  url: string;
+}
+
+export type ReplyPullRequestCommentV1Input = ({ body: string; commentId: JSONNumber; number: JSONNumber; repository: string }) & ({ body?: unknown } & Record<string, unknown>);
+
+export interface ReplyPullRequestCommentV1Output {
   author: string;
   body: string;
   commitId: string;
-  createdAt: ReplyPullRequestCommentV1OutputInstantTimestamp;
+  createdAt: string;
   diffHunk: string;
   id: JSONNumber;
   inReplyTo?: JSONNumber;
@@ -702,15 +555,38 @@ export interface ReplyPullRequestCommentV1OutputWireReviewComment {
   side: string;
   startLine?: JSONNumber;
   startSide?: string;
-  updatedAt: ReplyPullRequestCommentV1OutputInstantTimestamp;
+  updatedAt: string;
   url: string;
 }
 
-export type ReplyReviewCommentInput = ({ body: string; commentId: JSONNumber; number: JSONNumber; repository: string }) & ({ body?: unknown } & Record<string, unknown>);
+export interface Review {
+  author: string;
+  body: string;
+  commitId?: string;
+  id: JSONNumber;
+  state: string;
+  submittedAt?: string;
+  url: string;
+}
 
-export interface ReviewCommentPage {
-  comments: Array<ListPullRequestCommentsV1OutputWireReviewComment>;
-  nextPage?: JSONNumber;
+export interface ReviewComment {
+  author: string;
+  body: string;
+  commitId: string;
+  createdAt: string;
+  diffHunk: string;
+  id: JSONNumber;
+  inReplyTo?: JSONNumber;
+  line?: JSONNumber;
+  originalCommitId: string;
+  originalLine?: JSONNumber;
+  path: string;
+  reviewId: JSONNumber;
+  side: string;
+  startLine?: JSONNumber;
+  startSide?: string;
+  updatedAt: string;
+  url: string;
 }
 
 export interface ReviewFindingInput {
@@ -720,41 +596,38 @@ export interface ReviewFindingInput {
   summary: string;
 }
 
-export interface ReviewPage {
-  nextPage?: JSONNumber;
-  reviews: Array<ListPullRequestReviewsV1OutputWireReview>;
-}
-
-export interface ReviewWorkChange {
-  decision?: FindingDecisionInput;
-  expectedVersion: JSONNumber;
-  finding?: ReviewFindingInput;
-  follow?: boolean;
+export interface ReviewWorkV1Input {
   number: JSONNumber;
   repository: string;
   revision?: string;
 }
 
-export type ReviewWorkV1Input = ReviewWorkV1InputWireReviewWorkInput;
-
-export interface ReviewWorkV1InputWireReviewWorkInput {
+export interface ReviewWorkV1Output {
+  checks: Array<ReviewWorkV1OutputReviewCheck>;
+  checksPartial: boolean;
+  currentHead: string;
+  discussion: Array<ReviewWorkV1OutputReviewDiscussion>;
+  findings: Array<ReviewWorkV1OutputReviewFinding>;
+  followError?: string;
+  following: boolean;
+  latest?: string;
+  needsRecheck: Array<ReviewWorkV1OutputReviewFinding>;
   number: JSONNumber;
   repository: string;
-  revision?: string;
+  selected?: ReviewWorkV1OutputReviewVersion;
+  url: string;
+  version: JSONNumber;
+  versions: Array<ReviewWorkV1OutputReviewVersion>;
 }
 
-export type ReviewWorkV1Output = ReviewWorkV1OutputWireReviewWork;
-
-export type ReviewWorkV1OutputInstantTimestamp = string;
-
-export interface ReviewWorkV1OutputWireFindingDecision {
-  at: ReviewWorkV1OutputInstantTimestamp;
+export interface ReviewWorkV1OutputFindingDecision {
+  at: string;
   disposition: "accepted" | "deferred" | "resolved";
   reason: string;
 }
 
-export interface ReviewWorkV1OutputWireFindingRecheck {
-  decisions?: Array<ReviewWorkV1OutputWireFindingDecision>;
+export interface ReviewWorkV1OutputFindingRecheck {
+  decisions?: Array<ReviewWorkV1OutputFindingDecision>;
   finding: string;
   patch?: string;
   patchTruncated?: boolean;
@@ -762,7 +635,7 @@ export interface ReviewWorkV1OutputWireFindingRecheck {
   status: "unchanged" | "changed" | "unavailable";
 }
 
-export interface ReviewWorkV1OutputWireProjectCheck {
+export interface ReviewWorkV1OutputProjectCheck {
   command: string;
   durationMillis?: JSONNumber;
   exitCode?: JSONNumber;
@@ -773,14 +646,14 @@ export interface ReviewWorkV1OutputWireProjectCheck {
   timeoutSeconds: JSONNumber;
 }
 
-export interface ReviewWorkV1OutputWireProjectVerification {
-  checks: Array<ReviewWorkV1OutputWireProjectCheck>;
+export interface ReviewWorkV1OutputProjectVerification {
+  checks: Array<ReviewWorkV1OutputProjectCheck>;
   environment: string;
   policyDigest: string;
   runner: string;
 }
 
-export interface ReviewWorkV1OutputWireReviewCheck {
+export interface ReviewWorkV1OutputReviewCheck {
   conclusion?: string;
   headSha: string;
   id: JSONNumber;
@@ -789,18 +662,18 @@ export interface ReviewWorkV1OutputWireReviewCheck {
   url: string;
 }
 
-export interface ReviewWorkV1OutputWireReviewDiscussion {
+export interface ReviewWorkV1OutputReviewDiscussion {
   author: string;
   body: string;
-  createdAt: ReviewWorkV1OutputInstantTimestamp;
+  createdAt: string;
   id: JSONNumber;
   receivedAtRevision: string;
-  updatedAt: ReviewWorkV1OutputInstantTimestamp;
+  updatedAt: string;
   url: string;
 }
 
-export interface ReviewWorkV1OutputWireReviewFinding {
-  decisions: Array<ReviewWorkV1OutputWireFindingDecision>;
+export interface ReviewWorkV1OutputReviewFinding {
+  decisions: Array<ReviewWorkV1OutputFindingDecision>;
   id: string;
   line: JSONNumber;
   path: string;
@@ -808,122 +681,93 @@ export interface ReviewWorkV1OutputWireReviewFinding {
   summary: string;
 }
 
-export interface ReviewWorkV1OutputWireReviewRecheck {
+export interface ReviewWorkV1OutputReviewRecheck {
   checkedHead?: string;
-  completedAt?: ReviewWorkV1OutputInstantTimestamp;
+  completedAt?: string;
   diagnostic?: string;
-  findings: Array<ReviewWorkV1OutputWireFindingRecheck>;
+  findings: Array<ReviewWorkV1OutputFindingRecheck>;
   findingsPartial?: boolean;
   previousRevision: string;
-  project?: ReviewWorkV1OutputWireProjectVerification;
+  project?: ReviewWorkV1OutputProjectVerification;
   status: "pending" | "clean" | "issues" | "failed";
 }
 
-export interface ReviewWorkV1OutputWireReviewVersion {
+export interface ReviewWorkV1OutputReviewVersion {
   baseSha: string;
   headRepository?: string;
   headSha: string;
   id: string;
-  recheck?: ReviewWorkV1OutputWireReviewRecheck;
+  recheck?: ReviewWorkV1OutputReviewRecheck;
   title: string;
 }
 
-export interface ReviewWorkV1OutputWireReviewWork {
-  checks: Array<ReviewWorkV1OutputWireReviewCheck>;
-  checksPartial: boolean;
-  currentHead: string;
-  discussion: Array<ReviewWorkV1OutputWireReviewDiscussion>;
-  findings: Array<ReviewWorkV1OutputWireReviewFinding>;
-  followError?: string;
-  following: boolean;
-  latest?: string;
-  needsRecheck: Array<ReviewWorkV1OutputWireReviewFinding>;
-  number: JSONNumber;
-  repository: string;
-  selected?: ReviewWorkV1OutputWireReviewVersion;
-  url: string;
-  version: JSONNumber;
-  versions: Array<ReviewWorkV1OutputWireReviewVersion>;
-}
-
-export type SetProjectReviewLinksV1Input = ProjectReviewChange;
-
-export interface SetProjectReviewLinksV1InputWireReviewWorkInput {
-  number: JSONNumber;
-  repository: string;
-  revision?: string;
-}
-
-export type SetProjectReviewLinksV1Output = SetProjectReviewLinksV1OutputWireProjectReviewLinks;
-
-export interface SetProjectReviewLinksV1OutputWireProjectReviewLinks {
-  links: Array<SetProjectReviewLinksV1OutputWireReviewWorkInput>;
+export interface SetProjectReviewLinksV1Input {
+  links: Array<SetProjectReviewLinksV1InputReviewWorkInput>;
+  projectId: string;
   revision: JSONNumber;
 }
 
-export interface SetProjectReviewLinksV1OutputWireReviewWorkInput {
+export interface SetProjectReviewLinksV1InputReviewWorkInput {
   number: JSONNumber;
   repository: string;
   revision?: string;
 }
 
-export interface StatusPage {
-  nextPage?: JSONNumber;
-  statuses: Array<CommitStatus>;
+export interface SetProjectReviewLinksV1Output {
+  links: Array<SetProjectReviewLinksV1OutputReviewWorkInput>;
+  revision: JSONNumber;
 }
 
-export type SubmitPullRequestReviewV1Input = SubmitReviewInput;
+export interface SetProjectReviewLinksV1OutputReviewWorkInput {
+  number: JSONNumber;
+  repository: string;
+  revision?: string;
+}
 
-export type SubmitPullRequestReviewV1InputWireInlineComment = ({ body: string; line: JSONNumber; path: string; side: "LEFT" | "RIGHT"; startLine?: JSONNumber; startSide?: "LEFT" | "RIGHT" }) & ({ body?: unknown } & Record<string, unknown>);
+export type SubmitPullRequestReviewV1Input = ({ body?: string; comments?: Array<SubmitPullRequestReviewV1InputInlineComment>; commitId: string; event: "APPROVE" | "REQUEST_CHANGES" | "COMMENT"; number: JSONNumber; repository: string }) & ({ body?: unknown } & Record<string, unknown>);
 
-export type SubmitPullRequestReviewV1Output = SubmitPullRequestReviewV1OutputWireReview;
+export type SubmitPullRequestReviewV1InputInlineComment = ({ body: string; line: JSONNumber; path: string; side: "LEFT" | "RIGHT"; startLine?: JSONNumber; startSide?: "LEFT" | "RIGHT" }) & ({ body?: unknown } & Record<string, unknown>);
 
-export type SubmitPullRequestReviewV1OutputInstantTimestamp = string;
-
-export interface SubmitPullRequestReviewV1OutputWireReview {
+export interface SubmitPullRequestReviewV1Output {
   author: string;
   body: string;
   commitId?: string;
   id: JSONNumber;
   state: string;
-  submittedAt?: SubmitPullRequestReviewV1OutputInstantTimestamp;
+  submittedAt?: string;
   url: string;
 }
 
-export type SubmitReviewInput = ({ body?: string; comments?: Array<SubmitPullRequestReviewV1InputWireInlineComment>; commitId: string; event: "APPROVE" | "REQUEST_CHANGES" | "COMMENT"; number: JSONNumber; repository: string }) & ({ body?: unknown } & Record<string, unknown>);
-
 export interface TeamAuditEvent {
   action: string;
-  at: TeamBoardV1OutputInstantTimestamp;
+  at: string;
   grantId: string;
 }
 
-export interface TeamBoard {
+export interface TeamBoardV1Input {
+  projectId: string;
+}
+
+export interface TeamBoardV1Output {
   audit: Array<TeamAuditEvent>;
-  grants: Array<TeamBoardV1OutputWireTeamGrant>;
+  grants: Array<TeamGrant>;
   sharing: boolean;
   sources: Array<WorkSource>;
 }
 
-export type TeamBoardV1Input = TeamProject;
-
-export type TeamBoardV1Output = TeamBoard;
-
-export type TeamBoardV1OutputInstantTimestamp = string;
-
-export interface TeamBoardV1OutputWireTeamGrant {
+export interface TeamGrant {
   deliveryId: string;
-  expiresAt: TeamBoardV1OutputInstantTimestamp;
+  expiresAt: string;
   id: string;
   machineAccess: boolean;
   member: string;
   projectAccess: boolean;
   projectId: string;
-  revokedAt?: TeamBoardV1OutputInstantTimestamp;
+  revokedAt?: string;
   role: string;
 }
 
-export interface TeamGrantInput {
+export interface TeamGrantV1Input {
   deliveryId: string;
   machineAccess: boolean;
   member: string;
@@ -932,90 +776,58 @@ export interface TeamGrantInput {
   role: string;
 }
 
-export type TeamGrantV1Input = TeamGrantInput;
-
-export type TeamGrantV1Output = TeamGrantV1OutputWireTeamGrant;
-
-export type TeamGrantV1OutputInstantTimestamp = string;
-
-export interface TeamGrantV1OutputWireTeamGrant {
+export interface TeamGrantV1Output {
   deliveryId: string;
-  expiresAt: TeamGrantV1OutputInstantTimestamp;
+  expiresAt: string;
   id: string;
   machineAccess: boolean;
   member: string;
   projectAccess: boolean;
   projectId: string;
-  revokedAt?: TeamGrantV1OutputInstantTimestamp;
+  revokedAt?: string;
   role: string;
 }
 
-export interface TeamInvite {
+export interface TeamInviteV1Input {
+  id: string;
+  projectId: string;
+}
+
+export interface TeamInviteV1Output {
   url: string;
 }
 
-export type TeamInviteV1Input = TeamInviteV1InputWireTeamGrantRef;
-
-export interface TeamInviteV1InputWireTeamGrantRef {
+export interface TeamRevokeV1Input {
   id: string;
   projectId: string;
 }
 
-export type TeamInviteV1Output = TeamInvite;
-
-export interface TeamProject {
-  projectId: string;
-}
-
-export type TeamRevokeV1Input = TeamRevokeV1InputWireTeamGrantRef;
-
-export interface TeamRevokeV1InputWireTeamGrantRef {
-  id: string;
-  projectId: string;
-}
-
-export type TeamRevokeV1Output = TeamRevokeV1OutputWireTeamGrant;
-
-export type TeamRevokeV1OutputInstantTimestamp = string;
-
-export interface TeamRevokeV1OutputWireTeamGrant {
+export interface TeamRevokeV1Output {
   deliveryId: string;
-  expiresAt: TeamRevokeV1OutputInstantTimestamp;
+  expiresAt: string;
   id: string;
   machineAccess: boolean;
   member: string;
   projectAccess: boolean;
   projectId: string;
-  revokedAt?: TeamRevokeV1OutputInstantTimestamp;
+  revokedAt?: string;
   role: string;
 }
 
-export type UpdateIssueCommentV1Input = UpdateIssueCommentV1InputWireUpdateCommentInput;
+export type UpdateIssueCommentV1Input = ({ body: string; commentId: JSONNumber; repository: string }) & ({ body?: unknown } & Record<string, unknown>);
 
-export type UpdateIssueCommentV1InputWireUpdateCommentInput = ({ body: string; commentId: JSONNumber; repository: string }) & ({ body?: unknown } & Record<string, unknown>);
-
-export type UpdateIssueCommentV1Output = UpdateIssueCommentV1OutputWireComment;
-
-export type UpdateIssueCommentV1OutputInstantTimestamp = string;
-
-export interface UpdateIssueCommentV1OutputWireComment {
+export interface UpdateIssueCommentV1Output {
   author: string;
   body: string;
-  createdAt: UpdateIssueCommentV1OutputInstantTimestamp;
+  createdAt: string;
   id: JSONNumber;
-  updatedAt: UpdateIssueCommentV1OutputInstantTimestamp;
+  updatedAt: string;
   url: string;
 }
 
-export type UpdateIssueInput = ({ assignees?: Array<string>; body?: string; duplicateIssueId?: JSONNumber; labels?: Array<string>; number: JSONNumber; repository: string; state?: "open" | "closed"; stateReason?: "completed" | "not_planned" | "duplicate" | "reopened"; title?: string }) & ({ body?: unknown; title?: unknown } & Record<string, unknown>);
+export type UpdateIssueV1Input = ({ assignees?: Array<string>; body?: string; duplicateIssueId?: JSONNumber; labels?: Array<string>; number: JSONNumber; repository: string; state?: "open" | "closed"; stateReason?: "completed" | "not_planned" | "duplicate" | "reopened"; title?: string }) & ({ body?: unknown; title?: unknown } & Record<string, unknown>);
 
-export type UpdateIssueV1Input = UpdateIssueInput;
-
-export type UpdateIssueV1Output = UpdateIssueV1OutputWireIssue;
-
-export type UpdateIssueV1OutputInstantTimestamp = string;
-
-export interface UpdateIssueV1OutputWireIssue {
+export interface UpdateIssueV1Output {
   assignees: Array<string>;
   author: string;
   body: string;
@@ -1027,23 +839,17 @@ export interface UpdateIssueV1OutputWireIssue {
   state: "open" | "closed";
   stateReason?: string;
   title: string;
-  updatedAt: UpdateIssueV1OutputInstantTimestamp;
+  updatedAt: string;
   url: string;
 }
 
-export type UpdatePullRequestCommentV1Input = UpdatePullRequestCommentV1InputWireUpdateCommentInput;
+export type UpdatePullRequestCommentV1Input = ({ body: string; commentId: JSONNumber; repository: string }) & ({ body?: unknown } & Record<string, unknown>);
 
-export type UpdatePullRequestCommentV1InputWireUpdateCommentInput = ({ body: string; commentId: JSONNumber; repository: string }) & ({ body?: unknown } & Record<string, unknown>);
-
-export type UpdatePullRequestCommentV1Output = UpdatePullRequestCommentV1OutputWireReviewComment;
-
-export type UpdatePullRequestCommentV1OutputInstantTimestamp = string;
-
-export interface UpdatePullRequestCommentV1OutputWireReviewComment {
+export interface UpdatePullRequestCommentV1Output {
   author: string;
   body: string;
   commitId: string;
-  createdAt: UpdatePullRequestCommentV1OutputInstantTimestamp;
+  createdAt: string;
   diffHunk: string;
   id: JSONNumber;
   inReplyTo?: JSONNumber;
@@ -1055,24 +861,46 @@ export interface UpdatePullRequestCommentV1OutputWireReviewComment {
   side: string;
   startLine?: JSONNumber;
   startSide?: string;
-  updatedAt: UpdatePullRequestCommentV1OutputInstantTimestamp;
+  updatedAt: string;
   url: string;
 }
 
-export type UpdateReviewWorkV1Input = ReviewWorkChange;
+export interface UpdateReviewWorkV1Input {
+  decision?: FindingDecisionInput;
+  expectedVersion: JSONNumber;
+  finding?: ReviewFindingInput;
+  follow?: boolean;
+  number: JSONNumber;
+  repository: string;
+  revision?: string;
+}
 
-export type UpdateReviewWorkV1Output = UpdateReviewWorkV1OutputWireReviewWork;
+export interface UpdateReviewWorkV1Output {
+  checks: Array<UpdateReviewWorkV1OutputReviewCheck>;
+  checksPartial: boolean;
+  currentHead: string;
+  discussion: Array<UpdateReviewWorkV1OutputReviewDiscussion>;
+  findings: Array<UpdateReviewWorkV1OutputReviewFinding>;
+  followError?: string;
+  following: boolean;
+  latest?: string;
+  needsRecheck: Array<UpdateReviewWorkV1OutputReviewFinding>;
+  number: JSONNumber;
+  repository: string;
+  selected?: UpdateReviewWorkV1OutputReviewVersion;
+  url: string;
+  version: JSONNumber;
+  versions: Array<UpdateReviewWorkV1OutputReviewVersion>;
+}
 
-export type UpdateReviewWorkV1OutputInstantTimestamp = string;
-
-export interface UpdateReviewWorkV1OutputWireFindingDecision {
-  at: UpdateReviewWorkV1OutputInstantTimestamp;
+export interface UpdateReviewWorkV1OutputFindingDecision {
+  at: string;
   disposition: "accepted" | "deferred" | "resolved";
   reason: string;
 }
 
-export interface UpdateReviewWorkV1OutputWireFindingRecheck {
-  decisions?: Array<UpdateReviewWorkV1OutputWireFindingDecision>;
+export interface UpdateReviewWorkV1OutputFindingRecheck {
+  decisions?: Array<UpdateReviewWorkV1OutputFindingDecision>;
   finding: string;
   patch?: string;
   patchTruncated?: boolean;
@@ -1080,7 +908,7 @@ export interface UpdateReviewWorkV1OutputWireFindingRecheck {
   status: "unchanged" | "changed" | "unavailable";
 }
 
-export interface UpdateReviewWorkV1OutputWireProjectCheck {
+export interface UpdateReviewWorkV1OutputProjectCheck {
   command: string;
   durationMillis?: JSONNumber;
   exitCode?: JSONNumber;
@@ -1091,14 +919,14 @@ export interface UpdateReviewWorkV1OutputWireProjectCheck {
   timeoutSeconds: JSONNumber;
 }
 
-export interface UpdateReviewWorkV1OutputWireProjectVerification {
-  checks: Array<UpdateReviewWorkV1OutputWireProjectCheck>;
+export interface UpdateReviewWorkV1OutputProjectVerification {
+  checks: Array<UpdateReviewWorkV1OutputProjectCheck>;
   environment: string;
   policyDigest: string;
   runner: string;
 }
 
-export interface UpdateReviewWorkV1OutputWireReviewCheck {
+export interface UpdateReviewWorkV1OutputReviewCheck {
   conclusion?: string;
   headSha: string;
   id: JSONNumber;
@@ -1107,18 +935,18 @@ export interface UpdateReviewWorkV1OutputWireReviewCheck {
   url: string;
 }
 
-export interface UpdateReviewWorkV1OutputWireReviewDiscussion {
+export interface UpdateReviewWorkV1OutputReviewDiscussion {
   author: string;
   body: string;
-  createdAt: UpdateReviewWorkV1OutputInstantTimestamp;
+  createdAt: string;
   id: JSONNumber;
   receivedAtRevision: string;
-  updatedAt: UpdateReviewWorkV1OutputInstantTimestamp;
+  updatedAt: string;
   url: string;
 }
 
-export interface UpdateReviewWorkV1OutputWireReviewFinding {
-  decisions: Array<UpdateReviewWorkV1OutputWireFindingDecision>;
+export interface UpdateReviewWorkV1OutputReviewFinding {
+  decisions: Array<UpdateReviewWorkV1OutputFindingDecision>;
   id: string;
   line: JSONNumber;
   path: string;
@@ -1126,48 +954,30 @@ export interface UpdateReviewWorkV1OutputWireReviewFinding {
   summary: string;
 }
 
-export interface UpdateReviewWorkV1OutputWireReviewRecheck {
+export interface UpdateReviewWorkV1OutputReviewRecheck {
   checkedHead?: string;
-  completedAt?: UpdateReviewWorkV1OutputInstantTimestamp;
+  completedAt?: string;
   diagnostic?: string;
-  findings: Array<UpdateReviewWorkV1OutputWireFindingRecheck>;
+  findings: Array<UpdateReviewWorkV1OutputFindingRecheck>;
   findingsPartial?: boolean;
   previousRevision: string;
-  project?: UpdateReviewWorkV1OutputWireProjectVerification;
+  project?: UpdateReviewWorkV1OutputProjectVerification;
   status: "pending" | "clean" | "issues" | "failed";
 }
 
-export interface UpdateReviewWorkV1OutputWireReviewVersion {
+export interface UpdateReviewWorkV1OutputReviewVersion {
   baseSha: string;
   headRepository?: string;
   headSha: string;
   id: string;
-  recheck?: UpdateReviewWorkV1OutputWireReviewRecheck;
+  recheck?: UpdateReviewWorkV1OutputReviewRecheck;
   title: string;
-}
-
-export interface UpdateReviewWorkV1OutputWireReviewWork {
-  checks: Array<UpdateReviewWorkV1OutputWireReviewCheck>;
-  checksPartial: boolean;
-  currentHead: string;
-  discussion: Array<UpdateReviewWorkV1OutputWireReviewDiscussion>;
-  findings: Array<UpdateReviewWorkV1OutputWireReviewFinding>;
-  followError?: string;
-  following: boolean;
-  latest?: string;
-  needsRecheck: Array<UpdateReviewWorkV1OutputWireReviewFinding>;
-  number: JSONNumber;
-  repository: string;
-  selected?: UpdateReviewWorkV1OutputWireReviewVersion;
-  url: string;
-  version: JSONNumber;
-  versions: Array<UpdateReviewWorkV1OutputWireReviewVersion>;
 }
 
 export interface WorkSource {
   id: string;
   kind: string;
-  receivedAt: TeamBoardV1OutputInstantTimestamp;
+  receivedAt: string;
   title: string;
   url: string;
 }
@@ -1283,5 +1093,5 @@ export const METHODS = {
   ["flame.github/update-pull-request-comment.v1"]: { kind: "command", target: "installation" },
   ["flame.github/update-review-work.v1"]: { kind: "command", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.github.v1", ["scope"]: "installation", contract: "a451b1e6748843f654a5e76faefaf07e1e1659bcbdf320a5b540c8b750b78dbc" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hlY2tvdXRSZXZpZXdJbnB1dA\":{\"additionalProperties\":false,\"properties\":{\"branch\":{\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"head\":{\"maxLength\":64,\"minLength\":40,\"type\":\"string\"},\"projectId\":{\"type\":\"string\"},\"repository\":{\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"projectId\",\"repository\",\"branch\",\"head\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"branch\":{\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"head\":{\"maxLength\":64,\"minLength\":40,\"type\":\"string\"},\"projectId\":{\"type\":\"string\"},\"repository\":{\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"projectId\",\"repository\",\"branch\",\"head\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/checkout-review.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hlY2tvdXRSZXZpZXc\":{\"additionalProperties\":false,\"properties\":{\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"title\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hlY2tvdXRSZXZpZXdSZXN1bHQ\":{\"additionalProperties\":false,\"properties\":{\"review\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hlY2tvdXRSZXZpZXc\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"review\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hlY2tvdXRSZXZpZXc\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q3JlYXRlQ29tbWVudElucHV0\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"Comment text in Markdown.\",\"minLength\":1,\"type\":\"string\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"body\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"Comment text in Markdown.\",\"minLength\":1,\"type\":\"string\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"body\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/create-issue-comment.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWVudA\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q3JlYXRlSXNzdWVJbnB1dA\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536},\"title\":{\"maxLength\":256}}}],\"properties\":{\"assignees\":{\"description\":\"GitHub usernames to assign. Omit for none.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"body\":{\"description\":\"Issue description in Markdown. Omit to leave it empty.\",\"type\":\"string\"},\"labels\":{\"description\":\"Label names to add. Omit for none.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"title\":{\"description\":\"Issue title.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"repository\",\"title\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536},\"title\":{\"maxLength\":256}}}],\"properties\":{\"assignees\":{\"description\":\"GitHub usernames to assign. Omit for none.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"body\":{\"description\":\"Issue description in Markdown. Omit to leave it empty.\",\"type\":\"string\"},\"labels\":{\"description\":\"Label names to add. Omit for none.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"title\":{\"description\":\"Issue title.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"repository\",\"title\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/create-issue.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWU\":{\"additionalProperties\":false,\"properties\":{\"assignees\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"pullRequest\":{\"type\":\"boolean\"},\"repository\":{\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\"]}],\"type\":\"string\"},\"stateReason\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"pullRequest\",\"updatedAt\",\"labels\",\"assignees\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"assignees\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"pullRequest\":{\"type\":\"boolean\"},\"repository\":{\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\"]}],\"type\":\"string\"},\"stateReason\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"pullRequest\",\"updatedAt\",\"labels\",\"assignees\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q3JlYXRlUmV2aWV3Q29tbWVudElucHV0\":{\"additionalProperties\":false,\"properties\":{\"comment\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SW5saW5lQ29tbWVudA\",\"description\":\"Where the comment goes and what it says.\"},\"commitId\":{\"allOf\":[{\"pattern\":\"^[0-9a-fA-F]{40}$\"}],\"description\":\"Commit SHA the comment applies to, normally the head SHA.\",\"minLength\":1,\"type\":\"string\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"commitId\",\"comment\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SW5saW5lQ29tbWVudA\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"Comment text in Markdown.\",\"minLength\":1,\"type\":\"string\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Line the comment applies to, or the last line of a range, numbered as in the file on the chosen side.\",\"minimum\":1,\"type\":\"integer\"},\"path\":{\"description\":\"Path of a changed file, from the repository root.\",\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"side\":{\"allOf\":[{\"enum\":[\"LEFT\",\"RIGHT\"]}],\"description\":\"Side of the diff: RIGHT for added or unchanged lines in the new file, LEFT for removed lines in the old file.\",\"type\":\"string\"},\"startLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line of a multi-line comment. Omit for a single line.\",\"minimum\":1,\"type\":\"integer\"},\"startSide\":{\"allOf\":[{\"enum\":[\"LEFT\",\"RIGHT\"]}],\"description\":\"Diff side of the start line. Required with the start line.\",\"type\":\"string\"}},\"required\":[\"path\",\"body\",\"line\",\"side\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"comment\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SW5saW5lQ29tbWVudA\",\"description\":\"Where the comment goes and what it says.\"},\"commitId\":{\"allOf\":[{\"pattern\":\"^[0-9a-fA-F]{40}$\"}],\"description\":\"Commit SHA the comment applies to, normally the head SHA.\",\"minLength\":1,\"type\":\"string\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"commitId\",\"comment\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/create-pull-request-comment.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3Q29tbWVudA\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"diffHunk\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"inReplyTo\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"originalCommitId\":{\"type\":\"string\"},\"originalLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"path\":{\"type\":\"string\"},\"reviewId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"side\":{\"type\":\"string\"},\"startLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"startSide\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"reviewId\",\"path\",\"diffHunk\",\"commitId\",\"originalCommitId\",\"side\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"diffHunk\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"inReplyTo\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"originalCommitId\":{\"type\":\"string\"},\"originalLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"path\":{\"type\":\"string\"},\"reviewId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"side\":{\"type\":\"string\"},\"startLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"startSide\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"reviewId\",\"path\",\"diffHunk\",\"commitId\",\"originalCommitId\",\"side\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q3JlYXRlUHVsbElucHV0\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536},\"title\":{\"maxLength\":256}}}],\"properties\":{\"base\":{\"description\":\"Branch to merge the changes into, such as main.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"body\":{\"description\":\"Pull request description in Markdown. Omit to leave it empty.\",\"type\":\"string\"},\"draft\":{\"description\":\"Open as a draft. Defaults to false.\",\"type\":\"boolean\"},\"head\":{\"description\":\"Branch with the changes. Write owner:branch for a branch in a fork.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"headRepository\":{\"description\":\"Repository holding the head branch, when it is another repository of the same organization.\",\"minLength\":1,\"type\":\"string\"},\"maintainerCanModify\":{\"description\":\"Whether base repository maintainers may push to the head branch. Omit for GitHub's default.\",\"type\":\"boolean\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"title\":{\"description\":\"Pull request title.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"repository\",\"title\",\"head\",\"base\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536},\"title\":{\"maxLength\":256}}}],\"properties\":{\"base\":{\"description\":\"Branch to merge the changes into, such as main.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"body\":{\"description\":\"Pull request description in Markdown. Omit to leave it empty.\",\"type\":\"string\"},\"draft\":{\"description\":\"Open as a draft. Defaults to false.\",\"type\":\"boolean\"},\"head\":{\"description\":\"Branch with the changes. Write owner:branch for a branch in a fork.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"headRepository\":{\"description\":\"Repository holding the head branch, when it is another repository of the same organization.\",\"minLength\":1,\"type\":\"string\"},\"maintainerCanModify\":{\"description\":\"Whether base repository maintainers may push to the head branch. Omit for GitHub's default.\",\"type\":\"boolean\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"title\":{\"description\":\"Pull request title.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"repository\",\"title\",\"head\",\"base\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/create-pull-request.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QnJhbmNo\":{\"additionalProperties\":false,\"properties\":{\"label\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"repository\":{\"type\":\"string\"},\"sha\":{\"type\":\"string\"}},\"required\":[\"label\",\"ref\",\"sha\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHVsbFJlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"additions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"author\":{\"type\":\"string\"},\"base\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QnJhbmNo\"},\"body\":{\"type\":\"string\"},\"changedFiles\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"deletions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"draft\":{\"type\":\"boolean\"},\"head\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QnJhbmNo\"},\"maintainerCanModify\":{\"type\":\"boolean\"},\"mergeable\":{\"type\":\"boolean\"},\"mergeableState\":{\"type\":\"string\"},\"mergedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"repository\":{\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\"]}],\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"draft\",\"head\",\"base\",\"updatedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"additions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"author\":{\"type\":\"string\"},\"base\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QnJhbmNo\"},\"body\":{\"type\":\"string\"},\"changedFiles\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"deletions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"draft\":{\"type\":\"boolean\"},\"head\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QnJhbmNo\"},\"maintainerCanModify\":{\"type\":\"boolean\"},\"mergeable\":{\"type\":\"boolean\"},\"mergeableState\":{\"type\":\"string\"},\"mergedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"repository\":{\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\"]}],\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"draft\",\"head\",\"base\",\"updatedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWVudElucHV0\":{\"additionalProperties\":false,\"properties\":{\"commentId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Comment ID from listing comments.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"commentId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"commentId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Comment ID from listing comments.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"commentId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/delete-issue-comment.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RGVsZXRlZENvbW1lbnQ\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWVudElucHV0\":{\"additionalProperties\":false,\"properties\":{\"commentId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Comment ID from listing comments.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"commentId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"commentId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Comment ID from listing comments.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"commentId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/delete-pull-request-comment.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RGVsZXRlZENvbW1lbnQ\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWVJbnB1dA\":{\"additionalProperties\":false,\"properties\":{\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/get-issue.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWU\":{\"additionalProperties\":false,\"properties\":{\"assignees\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"pullRequest\":{\"type\":\"boolean\"},\"repository\":{\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\"]}],\"type\":\"string\"},\"stateReason\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"pullRequest\",\"updatedAt\",\"labels\",\"assignees\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"assignees\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"pullRequest\":{\"type\":\"boolean\"},\"repository\":{\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\"]}],\"type\":\"string\"},\"stateReason\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"pullRequest\",\"updatedAt\",\"labels\",\"assignees\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWVJbnB1dA\":{\"additionalProperties\":false,\"properties\":{\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/get-pull-request.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QnJhbmNo\":{\"additionalProperties\":false,\"properties\":{\"label\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"repository\":{\"type\":\"string\"},\"sha\":{\"type\":\"string\"}},\"required\":[\"label\",\"ref\",\"sha\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHVsbFJlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"additions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"author\":{\"type\":\"string\"},\"base\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QnJhbmNo\"},\"body\":{\"type\":\"string\"},\"changedFiles\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"deletions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"draft\":{\"type\":\"boolean\"},\"head\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QnJhbmNo\"},\"maintainerCanModify\":{\"type\":\"boolean\"},\"mergeable\":{\"type\":\"boolean\"},\"mergeableState\":{\"type\":\"string\"},\"mergedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"repository\":{\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\"]}],\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"draft\",\"head\",\"base\",\"updatedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"additions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"author\":{\"type\":\"string\"},\"base\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QnJhbmNo\"},\"body\":{\"type\":\"string\"},\"changedFiles\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"deletions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"draft\":{\"type\":\"boolean\"},\"head\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QnJhbmNo\"},\"maintainerCanModify\":{\"type\":\"boolean\"},\"mergeable\":{\"type\":\"boolean\"},\"mergeableState\":{\"type\":\"string\"},\"mergedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"repository\":{\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\"]}],\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"draft\",\"head\",\"base\",\"updatedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWVEZWxpdmVyaWVzSW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"before\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"projectId\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"projectId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"before\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"projectId\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"projectId\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/issue-deliveries.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWVudA\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hlY2tSdW4\":{\"additionalProperties\":false,\"properties\":{\"annotationsCount\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"completedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"conclusion\":{\"type\":\"string\"},\"headSha\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"startedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"status\":{\"type\":\"string\"},\"summary\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"headSha\",\"status\",\"url\",\"title\",\"summary\",\"text\",\"annotationsCount\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWVEZWxpdmVyeQ\":{\"additionalProperties\":false,\"properties\":{\"approvedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"branch\":{\"type\":\"string\"},\"ci\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWVWZXJpZmljYXRpb25DSQ\"},\"digest\":{\"type\":\"string\"},\"draft\":{\"type\":\"string\"},\"head\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"issueUrl\":{\"type\":\"string\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"project\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdFZlcmlmaWNhdGlvbg\"},\"reason\":{\"type\":\"string\"},\"receipt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWVEZWxpdmVyeVJlY2VpcHQ\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"workspace\":{\"type\":\"string\"}},\"required\":[\"id\",\"repository\",\"number\",\"title\",\"issueUrl\",\"branch\",\"status\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWVEZWxpdmVyeVBhZ2U\":{\"additionalProperties\":false,\"properties\":{\"items\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWVEZWxpdmVyeQ\"},\"type\":\"array\"},\"next\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"items\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWVEZWxpdmVyeVJlY2VpcHQ\":{\"additionalProperties\":false,\"properties\":{\"comment\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWVudA\"},\"digest\":{\"type\":\"string\"},\"head\":{\"type\":\"string\"}},\"required\":[\"head\",\"digest\",\"comment\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWVWZXJpZmljYXRpb25DSQ\":{\"additionalProperties\":false,\"properties\":{\"checks\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hlY2tSdW4\"},\"type\":\"array\"},\"status\":{\"type\":\"string\"}},\"required\":[\"status\",\"checks\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdENoZWNr\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"},\"durationMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"exitCode\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"log\":{\"type\":\"string\"},\"logTruncated\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"status\":{\"allOf\":[{\"enum\":[\"pending\",\"passed\",\"failed\",\"timed_out\",\"unavailable\",\"not_run\"]}],\"type\":\"string\"},\"timeoutSeconds\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"name\",\"command\",\"timeoutSeconds\",\"status\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdFZlcmlmaWNhdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"checks\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdENoZWNr\"},\"type\":\"array\"},\"environment\":{\"type\":\"string\"},\"policyDigest\":{\"type\":\"string\"},\"runner\":{\"type\":\"string\"}},\"required\":[\"environment\",\"policyDigest\",\"runner\",\"checks\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"items\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWVEZWxpdmVyeQ\"},\"type\":\"array\"},\"next\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"items\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hlY2tJbnB1dA\":{\"additionalProperties\":false,\"properties\":{\"checkRunId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Check run ID from listing a commit's check runs.\",\"minimum\":1,\"type\":\"integer\"},\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"checkRunId\",\"page\",\"limit\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"checkRunId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Check run ID from listing a commit's check runs.\",\"minimum\":1,\"type\":\"integer\"},\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"checkRunId\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-check-annotations.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QW5ub3RhdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"endColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"endLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"level\":{\"type\":\"string\"},\"message\":{\"type\":\"string\"},\"path\":{\"type\":\"string\"},\"rawDetails\":{\"type\":\"string\"},\"startColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"startLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"title\":{\"type\":\"string\"}},\"required\":[\"path\",\"startLine\",\"endLine\",\"level\",\"message\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QW5ub3RhdGlvblBhZ2U\":{\"additionalProperties\":false,\"properties\":{\"annotations\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QW5ub3RhdGlvbg\"},\"type\":\"array\"},\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"annotations\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"annotations\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QW5ub3RhdGlvbg\"},\"type\":\"array\"},\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"annotations\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWl0SW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"ref\":{\"description\":\"Commit SHA, branch or tag. Use a pull request's head SHA for its latest revision.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"ref\",\"page\",\"limit\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"ref\":{\"description\":\"Commit SHA, branch or tag. Use a pull request's head SHA for its latest revision.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"ref\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-check-runs.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hlY2tQYWdl\":{\"additionalProperties\":false,\"properties\":{\"checkRuns\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hlY2tSdW4\"},\"type\":\"array\"},\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"checkRuns\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hlY2tSdW4\":{\"additionalProperties\":false,\"properties\":{\"annotationsCount\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"completedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"conclusion\":{\"type\":\"string\"},\"headSha\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"startedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"status\":{\"type\":\"string\"},\"summary\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"headSha\",\"status\",\"url\",\"title\",\"summary\",\"text\",\"annotationsCount\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"checkRuns\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hlY2tSdW4\"},\"type\":\"array\"},\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"checkRuns\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWl0SW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"ref\":{\"description\":\"Commit SHA, branch or tag. Use a pull request's head SHA for its latest revision.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"ref\",\"page\",\"limit\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"ref\":{\"description\":\"Commit SHA, branch or tag. Use a pull request's head SHA for its latest revision.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"ref\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-commit-statuses.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWl0U3RhdHVz\":{\"additionalProperties\":false,\"properties\":{\"context\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"description\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"state\",\"context\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.U3RhdHVzUGFnZQ\":{\"additionalProperties\":false,\"properties\":{\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"statuses\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWl0U3RhdHVz\"},\"type\":\"array\"}},\"required\":[\"statuses\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"statuses\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWl0U3RhdHVz\"},\"type\":\"array\"}},\"required\":[\"statuses\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGhyZWFkSW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"page\",\"limit\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-issue-comments.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWVudA\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWVudFBhZ2U\":{\"additionalProperties\":false,\"properties\":{\"comments\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWVudA\"},\"type\":\"array\"},\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"comments\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"comments\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWVudA\"},\"type\":\"array\"},\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"comments\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.TGlzdElucHV0\":{\"additionalProperties\":false,\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\",\"all\"]}],\"description\":\"State to list: open, closed or all.\",\"type\":\"string\"}},\"required\":[\"repository\",\"state\",\"page\",\"limit\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\",\"all\"]}],\"description\":\"State to list: open, closed or all.\",\"type\":\"string\"}},\"required\":[\"repository\",\"state\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-issues.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWU\":{\"additionalProperties\":false,\"properties\":{\"assignees\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"pullRequest\":{\"type\":\"boolean\"},\"repository\":{\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\"]}],\"type\":\"string\"},\"stateReason\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"pullRequest\",\"updatedAt\",\"labels\",\"assignees\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWVQYWdl\":{\"additionalProperties\":false,\"properties\":{\"issues\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWU\"},\"type\":\"array\"},\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"issues\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"issues\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWU\"},\"type\":\"array\"},\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"issues\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGhyZWFkSW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"page\",\"limit\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-pull-request-comments.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3Q29tbWVudA\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"diffHunk\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"inReplyTo\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"originalCommitId\":{\"type\":\"string\"},\"originalLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"path\":{\"type\":\"string\"},\"reviewId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"side\":{\"type\":\"string\"},\"startLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"startSide\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"reviewId\",\"path\",\"diffHunk\",\"commitId\",\"originalCommitId\",\"side\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3Q29tbWVudFBhZ2U\":{\"additionalProperties\":false,\"properties\":{\"comments\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3Q29tbWVudA\"},\"type\":\"array\"},\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"comments\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"comments\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3Q29tbWVudA\"},\"type\":\"array\"},\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"comments\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGhyZWFkSW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"page\",\"limit\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-pull-request-files.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hhbmdlZEZpbGU\":{\"additionalProperties\":false,\"properties\":{\"additions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"changes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"deletions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"patch\":{\"type\":\"string\"},\"path\":{\"type\":\"string\"},\"previousPath\":{\"type\":\"string\"},\"sha\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"path\",\"sha\",\"status\",\"additions\",\"deletions\",\"changes\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmlsZVBhZ2U\":{\"additionalProperties\":false,\"properties\":{\"files\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hhbmdlZEZpbGU\"},\"type\":\"array\"},\"limitReached\":{\"type\":\"boolean\"},\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"files\",\"limitReached\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"files\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q2hhbmdlZEZpbGU\"},\"type\":\"array\"},\"limitReached\":{\"type\":\"boolean\"},\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"files\",\"limitReached\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGhyZWFkSW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"page\",\"limit\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-pull-request-reviews.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"type\":\"string\"},\"submittedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"state\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3UGFnZQ\":{\"additionalProperties\":false,\"properties\":{\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reviews\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3\"},\"type\":\"array\"}},\"required\":[\"reviews\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reviews\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3\"},\"type\":\"array\"}},\"required\":[\"reviews\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHVsbExpc3RJbnB1dA\":{\"additionalProperties\":false,\"properties\":{\"base\":{\"description\":\"Only list pull requests into this base branch.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"head\":{\"description\":\"Only list pull requests from this head branch, written as owner:branch.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\",\"all\"]}],\"description\":\"State to list: open, closed or all.\",\"type\":\"string\"}},\"required\":[\"repository\",\"state\",\"page\",\"limit\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"base\":{\"description\":\"Only list pull requests into this base branch.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"head\":{\"description\":\"Only list pull requests from this head branch, written as owner:branch.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\",\"all\"]}],\"description\":\"State to list: open, closed or all.\",\"type\":\"string\"}},\"required\":[\"repository\",\"state\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-pull-requests.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QnJhbmNo\":{\"additionalProperties\":false,\"properties\":{\"label\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"repository\":{\"type\":\"string\"},\"sha\":{\"type\":\"string\"}},\"required\":[\"label\",\"ref\",\"sha\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHVsbFBhZ2U\":{\"additionalProperties\":false,\"properties\":{\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"pullRequests\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHVsbFJlcXVlc3Q\"},\"type\":\"array\"}},\"required\":[\"pullRequests\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHVsbFJlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"additions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"author\":{\"type\":\"string\"},\"base\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QnJhbmNo\"},\"body\":{\"type\":\"string\"},\"changedFiles\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"deletions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"draft\":{\"type\":\"boolean\"},\"head\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.QnJhbmNo\"},\"maintainerCanModify\":{\"type\":\"boolean\"},\"mergeable\":{\"type\":\"boolean\"},\"mergeableState\":{\"type\":\"string\"},\"mergedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"repository\":{\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\"]}],\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"draft\",\"head\",\"base\",\"updatedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"nextPage\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"pullRequests\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHVsbFJlcXVlc3Q\"},\"type\":\"array\"}},\"required\":[\"pullRequests\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.TWVyZ2VQdWxsSW5wdXQ\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"commitMessage\":{\"maxLength\":65536},\"commitTitle\":{\"maxLength\":256}}}],\"properties\":{\"commitMessage\":{\"description\":\"Message of the merge or squash commit. Omit to use GitHub's default.\",\"type\":\"string\"},\"commitTitle\":{\"description\":\"Title of the merge or squash commit. Omit to use GitHub's default.\",\"type\":\"string\"},\"headSha\":{\"allOf\":[{\"pattern\":\"^[0-9a-fA-F]{40}$\"}],\"description\":\"Head SHA you checked. The merge is refused if the head changed.\",\"minLength\":1,\"type\":\"string\"},\"mergeMethod\":{\"allOf\":[{\"enum\":[\"merge\",\"squash\",\"rebase\"]}],\"description\":\"merge adds a merge commit, squash combines the commits into one, and rebase replays them onto the base branch.\",\"type\":\"string\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"headSha\",\"mergeMethod\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"commitMessage\":{\"maxLength\":65536},\"commitTitle\":{\"maxLength\":256}}}],\"properties\":{\"commitMessage\":{\"description\":\"Message of the merge or squash commit. Omit to use GitHub's default.\",\"type\":\"string\"},\"commitTitle\":{\"description\":\"Title of the merge or squash commit. Omit to use GitHub's default.\",\"type\":\"string\"},\"headSha\":{\"allOf\":[{\"pattern\":\"^[0-9a-fA-F]{40}$\"}],\"description\":\"Head SHA you checked. The merge is refused if the head changed.\",\"minLength\":1,\"type\":\"string\"},\"mergeMethod\":{\"allOf\":[{\"enum\":[\"merge\",\"squash\",\"rebase\"]}],\"description\":\"merge adds a merge commit, squash combines the commits into one, and rebase replays them onto the base branch.\",\"type\":\"string\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"headSha\",\"mergeMethod\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/merge-pull-request.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.TWVyZ2VSZXN1bHQ\":{\"additionalProperties\":false,\"properties\":{\"message\":{\"type\":\"string\"},\"sha\":{\"allOf\":[{\"pattern\":\"^[0-9a-fA-F]{40}$\"}],\"type\":\"string\"}},\"required\":[\"sha\",\"message\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"message\":{\"type\":\"string\"},\"sha\":{\"allOf\":[{\"pattern\":\"^[0-9a-fA-F]{40}$\"}],\"type\":\"string\"}},\"required\":[\"sha\",\"message\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdFJldmlld1RhcmdldA\":{\"additionalProperties\":false,\"properties\":{\"projectId\":{\"type\":\"string\"}},\"required\":[\"projectId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"projectId\":{\"type\":\"string\"}},\"required\":[\"projectId\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/project-review-links.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdFJldmlld0xpbmtz\":{\"additionalProperties\":false,\"properties\":{\"links\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3V29ya0lucHV0\"},\"maxItems\":16,\"type\":\"array\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"revision\",\"links\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3V29ya0lucHV0\":{\"additionalProperties\":false,\"properties\":{\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"revision\":{\"description\":\"Revision id from versions in an earlier result. Omit for the latest inspected revision.\",\"maxLength\":129,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"links\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3V29ya0lucHV0\"},\"maxItems\":16,\"type\":\"array\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"revision\",\"links\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHVibGlzaElzc3VlRGVsaXZlcnlJbnB1dA\":{\"additionalProperties\":false,\"properties\":{\"digest\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"id\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"}},\"required\":[\"id\",\"digest\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"digest\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"id\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"}},\"required\":[\"id\",\"digest\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/publish-issue-delivery.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWVudA\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWVEZWxpdmVyeVJlY2VpcHQ\":{\"additionalProperties\":false,\"properties\":{\"comment\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWVudA\"},\"digest\":{\"type\":\"string\"},\"head\":{\"type\":\"string\"}},\"required\":[\"head\",\"digest\",\"comment\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"comment\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWVudA\"},\"digest\":{\"type\":\"string\"},\"head\":{\"type\":\"string\"}},\"required\":[\"head\",\"digest\",\"comment\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmlsZUlucHV0\":{\"additionalProperties\":false,\"properties\":{\"path\":{\"description\":\"File path from the repository root, without a leading slash.\",\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"ref\":{\"description\":\"Branch, tag or commit SHA to read. Defaults to the repository's default branch.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"path\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"path\":{\"description\":\"File path from the repository root, without a leading slash.\",\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"ref\":{\"description\":\"Branch, tag or commit SHA to read. Defaults to the repository's default branch.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"path\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/read-file.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmlsZQ\":{\"additionalProperties\":false,\"properties\":{\"path\":{\"type\":\"string\"},\"repository\":{\"type\":\"string\"},\"sha\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"repository\",\"path\",\"sha\",\"url\",\"text\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"path\":{\"type\":\"string\"},\"repository\":{\"type\":\"string\"},\"sha\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"repository\",\"path\",\"sha\",\"url\",\"text\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmVwbHlSZXZpZXdDb21tZW50SW5wdXQ\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"Reply text in Markdown.\",\"minLength\":1,\"type\":\"string\"},\"commentId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"ID of the first comment in the thread to reply to.\",\"minimum\":1,\"type\":\"integer\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"commentId\",\"body\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"Reply text in Markdown.\",\"minLength\":1,\"type\":\"string\"},\"commentId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"ID of the first comment in the thread to reply to.\",\"minimum\":1,\"type\":\"integer\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"commentId\",\"body\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/reply-pull-request-comment.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3Q29tbWVudA\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"diffHunk\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"inReplyTo\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"originalCommitId\":{\"type\":\"string\"},\"originalLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"path\":{\"type\":\"string\"},\"reviewId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"side\":{\"type\":\"string\"},\"startLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"startSide\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"reviewId\",\"path\",\"diffHunk\",\"commitId\",\"originalCommitId\",\"side\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"diffHunk\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"inReplyTo\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"originalCommitId\":{\"type\":\"string\"},\"originalLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"path\":{\"type\":\"string\"},\"reviewId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"side\":{\"type\":\"string\"},\"startLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"startSide\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"reviewId\",\"path\",\"diffHunk\",\"commitId\",\"originalCommitId\",\"side\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3V29ya0lucHV0\":{\"additionalProperties\":false,\"properties\":{\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"revision\":{\"description\":\"Revision id from versions in an earlier result. Omit for the latest inspected revision.\",\"maxLength\":129,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"revision\":{\"description\":\"Revision id from versions in an earlier result. Omit for the latest inspected revision.\",\"maxLength\":129,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/review-work.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmluZGluZ0RlY2lzaW9u\":{\"additionalProperties\":false,\"properties\":{\"at\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"disposition\":{\"allOf\":[{\"enum\":[\"accepted\",\"deferred\",\"resolved\"]}],\"type\":\"string\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"disposition\",\"reason\",\"at\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmluZGluZ1JlY2hlY2s\":{\"additionalProperties\":false,\"properties\":{\"decisions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmluZGluZ0RlY2lzaW9u\"},\"type\":\"array\"},\"finding\":{\"type\":\"string\"},\"patch\":{\"type\":\"string\"},\"patchTruncated\":{\"type\":\"boolean\"},\"sourceRevision\":{\"type\":\"string\"},\"status\":{\"allOf\":[{\"enum\":[\"unchanged\",\"changed\",\"unavailable\"]}],\"type\":\"string\"}},\"required\":[\"finding\",\"status\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdENoZWNr\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"},\"durationMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"exitCode\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"log\":{\"type\":\"string\"},\"logTruncated\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"status\":{\"allOf\":[{\"enum\":[\"pending\",\"passed\",\"failed\",\"timed_out\",\"unavailable\",\"not_run\"]}],\"type\":\"string\"},\"timeoutSeconds\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"name\",\"command\",\"timeoutSeconds\",\"status\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdFZlcmlmaWNhdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"checks\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdENoZWNr\"},\"type\":\"array\"},\"environment\":{\"type\":\"string\"},\"policyDigest\":{\"type\":\"string\"},\"runner\":{\"type\":\"string\"}},\"required\":[\"environment\",\"policyDigest\",\"runner\",\"checks\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3Q2hlY2s\":{\"additionalProperties\":false,\"properties\":{\"conclusion\":{\"type\":\"string\"},\"headSha\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"headSha\",\"status\",\"url\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RGlzY3Vzc2lvbg\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"receivedAtRevision\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"receivedAtRevision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RmluZGluZw\":{\"additionalProperties\":false,\"properties\":{\"decisions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmluZGluZ0RlY2lzaW9u\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"path\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"side\":{\"allOf\":[{\"enum\":[\"LEFT\",\"RIGHT\"]}],\"type\":\"string\"},\"summary\":{\"maxLength\":2048,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"path\",\"side\",\"line\",\"summary\",\"id\",\"decisions\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3UmVjaGVjaw\":{\"additionalProperties\":false,\"properties\":{\"checkedHead\":{\"type\":\"string\"},\"completedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"diagnostic\":{\"type\":\"string\"},\"findings\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmluZGluZ1JlY2hlY2s\"},\"type\":\"array\"},\"findingsPartial\":{\"type\":\"boolean\"},\"previousRevision\":{\"type\":\"string\"},\"project\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdFZlcmlmaWNhdGlvbg\"},\"status\":{\"allOf\":[{\"enum\":[\"pending\",\"clean\",\"issues\",\"failed\"]}],\"type\":\"string\"}},\"required\":[\"status\",\"previousRevision\",\"findings\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3V29yaw\":{\"additionalProperties\":false,\"properties\":{\"checks\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3Q2hlY2s\"},\"type\":\"array\"},\"checksPartial\":{\"type\":\"boolean\"},\"currentHead\":{\"type\":\"string\"},\"discussion\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RGlzY3Vzc2lvbg\"},\"type\":\"array\"},\"findings\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RmluZGluZw\"},\"type\":\"array\"},\"followError\":{\"type\":\"string\"},\"following\":{\"type\":\"boolean\"},\"latest\":{\"type\":\"string\"},\"needsRecheck\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RmluZGluZw\"},\"type\":\"array\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"selected\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3VmVyc2lvbg\"},\"url\":{\"type\":\"string\"},\"version\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"versions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3VmVyc2lvbg\"},\"type\":\"array\"}},\"required\":[\"repository\",\"number\",\"url\",\"version\",\"currentHead\",\"following\",\"versions\",\"checks\",\"checksPartial\",\"findings\",\"needsRecheck\",\"discussion\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3VmVyc2lvbg\":{\"additionalProperties\":false,\"properties\":{\"baseSha\":{\"type\":\"string\"},\"headRepository\":{\"type\":\"string\"},\"headSha\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"recheck\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3UmVjaGVjaw\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"baseSha\",\"headSha\",\"title\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"checks\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3Q2hlY2s\"},\"type\":\"array\"},\"checksPartial\":{\"type\":\"boolean\"},\"currentHead\":{\"type\":\"string\"},\"discussion\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RGlzY3Vzc2lvbg\"},\"type\":\"array\"},\"findings\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RmluZGluZw\"},\"type\":\"array\"},\"followError\":{\"type\":\"string\"},\"following\":{\"type\":\"boolean\"},\"latest\":{\"type\":\"string\"},\"needsRecheck\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RmluZGluZw\"},\"type\":\"array\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"selected\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3VmVyc2lvbg\"},\"url\":{\"type\":\"string\"},\"version\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"versions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3VmVyc2lvbg\"},\"type\":\"array\"}},\"required\":[\"repository\",\"number\",\"url\",\"version\",\"currentHead\",\"following\",\"versions\",\"checks\",\"checksPartial\",\"findings\",\"needsRecheck\",\"discussion\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdFJldmlld0NoYW5nZQ\":{\"additionalProperties\":false,\"properties\":{\"links\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3V29ya0lucHV0\"},\"maxItems\":16,\"type\":\"array\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"projectId\",\"revision\",\"links\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3V29ya0lucHV0\":{\"additionalProperties\":false,\"properties\":{\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"revision\":{\"description\":\"Revision id from versions in an earlier result. Omit for the latest inspected revision.\",\"maxLength\":129,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"links\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3V29ya0lucHV0\"},\"maxItems\":16,\"type\":\"array\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"projectId\",\"revision\",\"links\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/set-project-review-links.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdFJldmlld0xpbmtz\":{\"additionalProperties\":false,\"properties\":{\"links\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3V29ya0lucHV0\"},\"maxItems\":16,\"type\":\"array\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"revision\",\"links\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3V29ya0lucHV0\":{\"additionalProperties\":false,\"properties\":{\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"revision\":{\"description\":\"Revision id from versions in an earlier result. Omit for the latest inspected revision.\",\"maxLength\":129,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"links\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3V29ya0lucHV0\"},\"maxItems\":16,\"type\":\"array\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"revision\",\"links\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SW5saW5lQ29tbWVudA\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"Comment text in Markdown.\",\"minLength\":1,\"type\":\"string\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Line the comment applies to, or the last line of a range, numbered as in the file on the chosen side.\",\"minimum\":1,\"type\":\"integer\"},\"path\":{\"description\":\"Path of a changed file, from the repository root.\",\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"side\":{\"allOf\":[{\"enum\":[\"LEFT\",\"RIGHT\"]}],\"description\":\"Side of the diff: RIGHT for added or unchanged lines in the new file, LEFT for removed lines in the old file.\",\"type\":\"string\"},\"startLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line of a multi-line comment. Omit for a single line.\",\"minimum\":1,\"type\":\"integer\"},\"startSide\":{\"allOf\":[{\"enum\":[\"LEFT\",\"RIGHT\"]}],\"description\":\"Diff side of the start line. Required with the start line.\",\"type\":\"string\"}},\"required\":[\"path\",\"body\",\"line\",\"side\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.U3VibWl0UmV2aWV3SW5wdXQ\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"Review summary in Markdown. Required for REQUEST_CHANGES and COMMENT.\",\"type\":\"string\"},\"comments\":{\"description\":\"Inline comments to publish with the review. Omit for none.\",\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SW5saW5lQ29tbWVudA\"},\"type\":\"array\"},\"commitId\":{\"allOf\":[{\"pattern\":\"^[0-9a-fA-F]{40}$\"}],\"description\":\"Head SHA you reviewed. The review is refused if newer commits exist.\",\"minLength\":1,\"type\":\"string\"},\"event\":{\"allOf\":[{\"enum\":[\"APPROVE\",\"REQUEST_CHANGES\",\"COMMENT\"]}],\"description\":\"Review decision: APPROVE, REQUEST_CHANGES or COMMENT.\",\"type\":\"string\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"commitId\",\"event\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"Review summary in Markdown. Required for REQUEST_CHANGES and COMMENT.\",\"type\":\"string\"},\"comments\":{\"description\":\"Inline comments to publish with the review. Omit for none.\",\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SW5saW5lQ29tbWVudA\"},\"type\":\"array\"},\"commitId\":{\"allOf\":[{\"pattern\":\"^[0-9a-fA-F]{40}$\"}],\"description\":\"Head SHA you reviewed. The review is refused if newer commits exist.\",\"minLength\":1,\"type\":\"string\"},\"event\":{\"allOf\":[{\"enum\":[\"APPROVE\",\"REQUEST_CHANGES\",\"COMMENT\"]}],\"description\":\"Review decision: APPROVE, REQUEST_CHANGES or COMMENT.\",\"type\":\"string\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"commitId\",\"event\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/submit-pull-request-review.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"type\":\"string\"},\"submittedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"state\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"type\":\"string\"},\"submittedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"state\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbVByb2plY3Q\":{\"additionalProperties\":false,\"properties\":{\"projectId\":{\"type\":\"string\"}},\"required\":[\"projectId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"projectId\":{\"type\":\"string\"}},\"required\":[\"projectId\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/team-board.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.V29ya1NvdXJjZQ\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"receivedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"title\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"kind\",\"id\",\"title\",\"url\",\"receivedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbUF1ZGl0RXZlbnQ\":{\"additionalProperties\":false,\"properties\":{\"action\":{\"type\":\"string\"},\"at\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"grantId\":{\"type\":\"string\"}},\"required\":[\"grantId\",\"action\",\"at\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbUJvYXJk\":{\"additionalProperties\":false,\"properties\":{\"audit\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbUF1ZGl0RXZlbnQ\"},\"type\":\"array\"},\"grants\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbUdyYW50\"},\"type\":\"array\"},\"sharing\":{\"type\":\"boolean\"},\"sources\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.V29ya1NvdXJjZQ\"},\"type\":\"array\"}},\"required\":[\"sharing\",\"grants\",\"audit\",\"sources\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbUdyYW50\":{\"additionalProperties\":false,\"properties\":{\"deliveryId\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"expiresAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"type\":\"string\"},\"machineAccess\":{\"type\":\"boolean\"},\"member\":{\"type\":\"string\"},\"projectAccess\":{\"type\":\"boolean\"},\"projectId\":{\"type\":\"string\"},\"revokedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"role\":{\"type\":\"string\"}},\"required\":[\"id\",\"projectId\",\"deliveryId\",\"member\",\"role\",\"projectAccess\",\"machineAccess\",\"expiresAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"audit\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbUF1ZGl0RXZlbnQ\"},\"type\":\"array\"},\"grants\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbUdyYW50\"},\"type\":\"array\"},\"sharing\":{\"type\":\"boolean\"},\"sources\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.V29ya1NvdXJjZQ\"},\"type\":\"array\"}},\"required\":[\"sharing\",\"grants\",\"audit\",\"sources\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbUdyYW50SW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"deliveryId\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"machineAccess\":{\"type\":\"boolean\"},\"member\":{\"type\":\"string\"},\"projectAccess\":{\"type\":\"boolean\"},\"projectId\":{\"type\":\"string\"},\"role\":{\"type\":\"string\"}},\"required\":[\"projectId\",\"deliveryId\",\"member\",\"role\",\"projectAccess\",\"machineAccess\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"deliveryId\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"machineAccess\":{\"type\":\"boolean\"},\"member\":{\"type\":\"string\"},\"projectAccess\":{\"type\":\"boolean\"},\"projectId\":{\"type\":\"string\"},\"role\":{\"type\":\"string\"}},\"required\":[\"projectId\",\"deliveryId\",\"member\",\"role\",\"projectAccess\",\"machineAccess\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/team-grant.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbUdyYW50\":{\"additionalProperties\":false,\"properties\":{\"deliveryId\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"expiresAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"type\":\"string\"},\"machineAccess\":{\"type\":\"boolean\"},\"member\":{\"type\":\"string\"},\"projectAccess\":{\"type\":\"boolean\"},\"projectId\":{\"type\":\"string\"},\"revokedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"role\":{\"type\":\"string\"}},\"required\":[\"id\",\"projectId\",\"deliveryId\",\"member\",\"role\",\"projectAccess\",\"machineAccess\",\"expiresAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"deliveryId\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"expiresAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"type\":\"string\"},\"machineAccess\":{\"type\":\"boolean\"},\"member\":{\"type\":\"string\"},\"projectAccess\":{\"type\":\"boolean\"},\"projectId\":{\"type\":\"string\"},\"revokedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"role\":{\"type\":\"string\"}},\"required\":[\"id\",\"projectId\",\"deliveryId\",\"member\",\"role\",\"projectAccess\",\"machineAccess\",\"expiresAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbUdyYW50UmVm\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"projectId\":{\"type\":\"string\"}},\"required\":[\"projectId\",\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"projectId\":{\"type\":\"string\"}},\"required\":[\"projectId\",\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/team-invite.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbUludml0ZQ\":{\"additionalProperties\":false,\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbUdyYW50UmVm\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"projectId\":{\"type\":\"string\"}},\"required\":[\"projectId\",\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"projectId\":{\"type\":\"string\"}},\"required\":[\"projectId\",\"id\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/team-revoke.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VGVhbUdyYW50\":{\"additionalProperties\":false,\"properties\":{\"deliveryId\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"expiresAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"type\":\"string\"},\"machineAccess\":{\"type\":\"boolean\"},\"member\":{\"type\":\"string\"},\"projectAccess\":{\"type\":\"boolean\"},\"projectId\":{\"type\":\"string\"},\"revokedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"role\":{\"type\":\"string\"}},\"required\":[\"id\",\"projectId\",\"deliveryId\",\"member\",\"role\",\"projectAccess\",\"machineAccess\",\"expiresAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"deliveryId\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"expiresAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"type\":\"string\"},\"machineAccess\":{\"type\":\"boolean\"},\"member\":{\"type\":\"string\"},\"projectAccess\":{\"type\":\"boolean\"},\"projectId\":{\"type\":\"string\"},\"revokedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"role\":{\"type\":\"string\"}},\"required\":[\"id\",\"projectId\",\"deliveryId\",\"member\",\"role\",\"projectAccess\",\"machineAccess\",\"expiresAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VXBkYXRlQ29tbWVudElucHV0\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"New comment text in Markdown. It replaces the current text.\",\"minLength\":1,\"type\":\"string\"},\"commentId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Comment ID from listing comments.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"commentId\",\"body\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"New comment text in Markdown. It replaces the current text.\",\"minLength\":1,\"type\":\"string\"},\"commentId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Comment ID from listing comments.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"commentId\",\"body\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/update-issue-comment.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.Q29tbWVudA\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VXBkYXRlSXNzdWVJbnB1dA\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536},\"title\":{\"maxLength\":256}}}],\"properties\":{\"assignees\":{\"description\":\"Replacement usernames; an empty list removes all. Omit to keep the current ones.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"body\":{\"description\":\"New description in Markdown; an empty string clears it. Omit to keep it.\",\"type\":\"string\"},\"duplicateIssueId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"ID, not number, of the duplicated issue. Required when the state reason is duplicate.\",\"minimum\":1,\"type\":\"integer\"},\"labels\":{\"description\":\"Replacement label names; an empty list removes all. Omit to keep the current ones.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\"]}],\"description\":\"New state, open or closed. Omit to keep the current state.\",\"type\":\"string\"},\"stateReason\":{\"allOf\":[{\"enum\":[\"completed\",\"not_planned\",\"duplicate\",\"reopened\"]}],\"description\":\"completed, not_planned or duplicate when closing; reopened when reopening. Requires state.\",\"type\":\"string\"},\"title\":{\"description\":\"New title. Omit to keep the current one.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536},\"title\":{\"maxLength\":256}}}],\"properties\":{\"assignees\":{\"description\":\"Replacement usernames; an empty list removes all. Omit to keep the current ones.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"body\":{\"description\":\"New description in Markdown; an empty string clears it. Omit to keep it.\",\"type\":\"string\"},\"duplicateIssueId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"ID, not number, of the duplicated issue. Required when the state reason is duplicate.\",\"minimum\":1,\"type\":\"integer\"},\"labels\":{\"description\":\"Replacement label names; an empty list removes all. Omit to keep the current ones.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\"]}],\"description\":\"New state, open or closed. Omit to keep the current state.\",\"type\":\"string\"},\"stateReason\":{\"allOf\":[{\"enum\":[\"completed\",\"not_planned\",\"duplicate\",\"reopened\"]}],\"description\":\"completed, not_planned or duplicate when closing; reopened when reopening. Requires state.\",\"type\":\"string\"},\"title\":{\"description\":\"New title. Omit to keep the current one.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/update-issue.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.SXNzdWU\":{\"additionalProperties\":false,\"properties\":{\"assignees\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"pullRequest\":{\"type\":\"boolean\"},\"repository\":{\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\"]}],\"type\":\"string\"},\"stateReason\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"pullRequest\",\"updatedAt\",\"labels\",\"assignees\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"assignees\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"pullRequest\":{\"type\":\"boolean\"},\"repository\":{\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"open\",\"closed\"]}],\"type\":\"string\"},\"stateReason\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"pullRequest\",\"updatedAt\",\"labels\",\"assignees\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.VXBkYXRlQ29tbWVudElucHV0\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"New comment text in Markdown. It replaces the current text.\",\"minLength\":1,\"type\":\"string\"},\"commentId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Comment ID from listing comments.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"commentId\",\"body\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"New comment text in Markdown. It replaces the current text.\",\"minLength\":1,\"type\":\"string\"},\"commentId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Comment ID from listing comments.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"commentId\",\"body\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/update-pull-request-comment.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3Q29tbWVudA\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"diffHunk\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"inReplyTo\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"originalCommitId\":{\"type\":\"string\"},\"originalLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"path\":{\"type\":\"string\"},\"reviewId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"side\":{\"type\":\"string\"},\"startLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"startSide\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"reviewId\",\"path\",\"diffHunk\",\"commitId\",\"originalCommitId\",\"side\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"diffHunk\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"inReplyTo\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"originalCommitId\":{\"type\":\"string\"},\"originalLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"path\":{\"type\":\"string\"},\"reviewId\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"side\":{\"type\":\"string\"},\"startLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"startSide\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"reviewId\",\"path\",\"diffHunk\",\"commitId\",\"originalCommitId\",\"side\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmluZGluZ0RlY2lzaW9uSW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"disposition\":{\"allOf\":[{\"enum\":[\"accepted\",\"deferred\",\"resolved\"]}],\"type\":\"string\"},\"finding\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"reason\":{\"maxLength\":2048,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"finding\",\"disposition\",\"reason\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RmluZGluZ0lucHV0\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"path\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"side\":{\"allOf\":[{\"enum\":[\"LEFT\",\"RIGHT\"]}],\"type\":\"string\"},\"summary\":{\"maxLength\":2048,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"path\",\"side\",\"line\",\"summary\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3V29ya0NoYW5nZQ\":{\"additionalProperties\":false,\"properties\":{\"decision\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmluZGluZ0RlY2lzaW9uSW5wdXQ\"},\"expectedVersion\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"finding\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RmluZGluZ0lucHV0\"},\"follow\":{\"type\":\"boolean\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"revision\":{\"description\":\"Revision id from versions in an earlier result. Omit for the latest inspected revision.\",\"maxLength\":129,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"expectedVersion\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"decision\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmluZGluZ0RlY2lzaW9uSW5wdXQ\"},\"expectedVersion\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"finding\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RmluZGluZ0lucHV0\"},\"follow\":{\"type\":\"boolean\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"revision\":{\"description\":\"Revision id from versions in an earlier result. Omit for the latest inspected revision.\",\"maxLength\":129,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"expectedVersion\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/update-review-work.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmluZGluZ0RlY2lzaW9u\":{\"additionalProperties\":false,\"properties\":{\"at\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"disposition\":{\"allOf\":[{\"enum\":[\"accepted\",\"deferred\",\"resolved\"]}],\"type\":\"string\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"disposition\",\"reason\",\"at\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmluZGluZ1JlY2hlY2s\":{\"additionalProperties\":false,\"properties\":{\"decisions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmluZGluZ0RlY2lzaW9u\"},\"type\":\"array\"},\"finding\":{\"type\":\"string\"},\"patch\":{\"type\":\"string\"},\"patchTruncated\":{\"type\":\"boolean\"},\"sourceRevision\":{\"type\":\"string\"},\"status\":{\"allOf\":[{\"enum\":[\"unchanged\",\"changed\",\"unavailable\"]}],\"type\":\"string\"}},\"required\":[\"finding\",\"status\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdENoZWNr\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"},\"durationMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"exitCode\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"log\":{\"type\":\"string\"},\"logTruncated\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"status\":{\"allOf\":[{\"enum\":[\"pending\",\"passed\",\"failed\",\"timed_out\",\"unavailable\",\"not_run\"]}],\"type\":\"string\"},\"timeoutSeconds\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"name\",\"command\",\"timeoutSeconds\",\"status\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdFZlcmlmaWNhdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"checks\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdENoZWNr\"},\"type\":\"array\"},\"environment\":{\"type\":\"string\"},\"policyDigest\":{\"type\":\"string\"},\"runner\":{\"type\":\"string\"}},\"required\":[\"environment\",\"policyDigest\",\"runner\",\"checks\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3Q2hlY2s\":{\"additionalProperties\":false,\"properties\":{\"conclusion\":{\"type\":\"string\"},\"headSha\":{\"type\":\"string\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"headSha\",\"status\",\"url\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RGlzY3Vzc2lvbg\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"receivedAtRevision\":{\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"receivedAtRevision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RmluZGluZw\":{\"additionalProperties\":false,\"properties\":{\"decisions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmluZGluZ0RlY2lzaW9u\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"path\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"side\":{\"allOf\":[{\"enum\":[\"LEFT\",\"RIGHT\"]}],\"type\":\"string\"},\"summary\":{\"maxLength\":2048,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"path\",\"side\",\"line\",\"summary\",\"id\",\"decisions\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3UmVjaGVjaw\":{\"additionalProperties\":false,\"properties\":{\"checkedHead\":{\"type\":\"string\"},\"completedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"diagnostic\":{\"type\":\"string\"},\"findings\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.RmluZGluZ1JlY2hlY2s\"},\"type\":\"array\"},\"findingsPartial\":{\"type\":\"boolean\"},\"previousRevision\":{\"type\":\"string\"},\"project\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UHJvamVjdFZlcmlmaWNhdGlvbg\"},\"status\":{\"allOf\":[{\"enum\":[\"pending\",\"clean\",\"issues\",\"failed\"]}],\"type\":\"string\"}},\"required\":[\"status\",\"previousRevision\",\"findings\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3V29yaw\":{\"additionalProperties\":false,\"properties\":{\"checks\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3Q2hlY2s\"},\"type\":\"array\"},\"checksPartial\":{\"type\":\"boolean\"},\"currentHead\":{\"type\":\"string\"},\"discussion\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RGlzY3Vzc2lvbg\"},\"type\":\"array\"},\"findings\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RmluZGluZw\"},\"type\":\"array\"},\"followError\":{\"type\":\"string\"},\"following\":{\"type\":\"boolean\"},\"latest\":{\"type\":\"string\"},\"needsRecheck\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RmluZGluZw\"},\"type\":\"array\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"selected\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3VmVyc2lvbg\"},\"url\":{\"type\":\"string\"},\"version\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"versions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3VmVyc2lvbg\"},\"type\":\"array\"}},\"required\":[\"repository\",\"number\",\"url\",\"version\",\"currentHead\",\"following\",\"versions\",\"checks\",\"checksPartial\",\"findings\",\"needsRecheck\",\"discussion\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3VmVyc2lvbg\":{\"additionalProperties\":false,\"properties\":{\"baseSha\":{\"type\":\"string\"},\"headRepository\":{\"type\":\"string\"},\"headSha\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"recheck\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3UmVjaGVjaw\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"baseSha\",\"headSha\",\"title\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"checks\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3Q2hlY2s\"},\"type\":\"array\"},\"checksPartial\":{\"type\":\"boolean\"},\"currentHead\":{\"type\":\"string\"},\"discussion\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RGlzY3Vzc2lvbg\"},\"type\":\"array\"},\"findings\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RmluZGluZw\"},\"type\":\"array\"},\"followError\":{\"type\":\"string\"},\"following\":{\"type\":\"boolean\"},\"latest\":{\"type\":\"string\"},\"needsRecheck\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3RmluZGluZw\"},\"type\":\"array\"},\"number\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Issue or pull request number.\",\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"selected\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3VmVyc2lvbg\"},\"url\":{\"type\":\"string\"},\"version\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"versions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZ2l0aHViL2ludGVybmFsL3dpcmU.UmV2aWV3VmVyc2lvbg\"},\"type\":\"array\"}},\"required\":[\"repository\",\"number\",\"url\",\"version\",\"currentHead\",\"following\",\"versions\",\"checks\",\"checksPartial\",\"findings\",\"needsRecheck\",\"discussion\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.github.v1\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.github.v1", ["scope"]: "installation", contract: "cccafa726330884d7c5c2109e3c6d4adcdcbfd0d6e23e58390a37d76d76edae9" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"branch\":{\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"head\":{\"maxLength\":64,\"minLength\":40,\"type\":\"string\"},\"projectId\":{\"type\":\"string\"},\"repository\":{\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"projectId\",\"repository\",\"branch\",\"head\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/checkout-review.v1\",\"output\":{\"$defs\":{\"CheckoutReview\":{\"additionalProperties\":false,\"properties\":{\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"title\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"review\":{\"$ref\":\"#/$defs/CheckoutReview\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"Comment text in Markdown.\",\"minLength\":1,\"type\":\"string\"},\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"body\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/create-issue-comment.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536},\"title\":{\"maxLength\":256}}}],\"properties\":{\"assignees\":{\"description\":\"GitHub usernames to assign. Omit for none.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"body\":{\"description\":\"Issue description in Markdown. Omit to leave it empty.\",\"type\":\"string\"},\"labels\":{\"description\":\"Label names to add. Omit for none.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"title\":{\"description\":\"Issue title.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"repository\",\"title\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/create-issue.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"assignees\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"number\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"pullRequest\":{\"type\":\"boolean\"},\"repository\":{\"type\":\"string\"},\"state\":{\"enum\":[\"open\",\"closed\"],\"type\":\"string\"},\"stateReason\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"pullRequest\",\"updatedAt\",\"labels\",\"assignees\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"InlineComment\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"Comment text in Markdown.\",\"minLength\":1,\"type\":\"string\"},\"line\":{\"description\":\"Line the comment applies to, or the last line of a range, numbered as in the file on the chosen side.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"path\":{\"description\":\"Path of a changed file, from the repository root.\",\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"side\":{\"description\":\"Side of the diff: RIGHT for added or unchanged lines in the new file, LEFT for removed lines in the old file.\",\"enum\":[\"LEFT\",\"RIGHT\"],\"type\":\"string\"},\"startLine\":{\"description\":\"First line of a multi-line comment. Omit for a single line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"startSide\":{\"description\":\"Diff side of the start line. Required with the start line.\",\"enum\":[\"LEFT\",\"RIGHT\"],\"type\":\"string\"}},\"required\":[\"path\",\"body\",\"line\",\"side\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"comment\":{\"$ref\":\"#/$defs/InlineComment\",\"description\":\"Where the comment goes and what it says.\"},\"commitId\":{\"description\":\"Commit SHA the comment applies to, normally the head SHA.\",\"minLength\":1,\"pattern\":\"^[0-9a-fA-F]{40}$\",\"type\":\"string\"},\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"commitId\",\"comment\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/create-pull-request-comment.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"diffHunk\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"inReplyTo\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"line\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"originalCommitId\":{\"type\":\"string\"},\"originalLine\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"path\":{\"type\":\"string\"},\"reviewId\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"side\":{\"type\":\"string\"},\"startLine\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"startSide\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"reviewId\",\"path\",\"diffHunk\",\"commitId\",\"originalCommitId\",\"side\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536},\"title\":{\"maxLength\":256}}}],\"properties\":{\"base\":{\"description\":\"Branch to merge the changes into, such as main.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"body\":{\"description\":\"Pull request description in Markdown. Omit to leave it empty.\",\"type\":\"string\"},\"draft\":{\"description\":\"Open as a draft. Defaults to false.\",\"type\":\"boolean\"},\"head\":{\"description\":\"Branch with the changes. Write owner:branch for a branch in a fork.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"headRepository\":{\"description\":\"Repository holding the head branch, when it is another repository of the same organization.\",\"minLength\":1,\"type\":\"string\"},\"maintainerCanModify\":{\"description\":\"Whether base repository maintainers may push to the head branch. Omit for GitHub's default.\",\"type\":\"boolean\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"title\":{\"description\":\"Pull request title.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"repository\",\"title\",\"head\",\"base\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/create-pull-request.v1\",\"output\":{\"$defs\":{\"Branch\":{\"additionalProperties\":false,\"properties\":{\"label\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"repository\":{\"type\":\"string\"},\"sha\":{\"type\":\"string\"}},\"required\":[\"label\",\"ref\",\"sha\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"additions\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"author\":{\"type\":\"string\"},\"base\":{\"$ref\":\"#/$defs/Branch\"},\"body\":{\"type\":\"string\"},\"changedFiles\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"deletions\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"draft\":{\"type\":\"boolean\"},\"head\":{\"$ref\":\"#/$defs/Branch\"},\"maintainerCanModify\":{\"type\":\"boolean\"},\"mergeable\":{\"type\":\"boolean\"},\"mergeableState\":{\"type\":\"string\"},\"mergedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"number\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"repository\":{\"type\":\"string\"},\"state\":{\"enum\":[\"open\",\"closed\"],\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"draft\",\"head\",\"base\",\"updatedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"commentId\":{\"description\":\"Comment ID from listing comments.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"commentId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/delete-issue-comment.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"commentId\":{\"description\":\"Comment ID from listing comments.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"commentId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/delete-pull-request-comment.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/get-issue.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"assignees\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"number\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"pullRequest\":{\"type\":\"boolean\"},\"repository\":{\"type\":\"string\"},\"state\":{\"enum\":[\"open\",\"closed\"],\"type\":\"string\"},\"stateReason\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"pullRequest\",\"updatedAt\",\"labels\",\"assignees\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/get-pull-request.v1\",\"output\":{\"$defs\":{\"Branch\":{\"additionalProperties\":false,\"properties\":{\"label\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"repository\":{\"type\":\"string\"},\"sha\":{\"type\":\"string\"}},\"required\":[\"label\",\"ref\",\"sha\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"additions\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"author\":{\"type\":\"string\"},\"base\":{\"$ref\":\"#/$defs/Branch\"},\"body\":{\"type\":\"string\"},\"changedFiles\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"deletions\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"draft\":{\"type\":\"boolean\"},\"head\":{\"$ref\":\"#/$defs/Branch\"},\"maintainerCanModify\":{\"type\":\"boolean\"},\"mergeable\":{\"type\":\"boolean\"},\"mergeableState\":{\"type\":\"string\"},\"mergedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"number\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"repository\":{\"type\":\"string\"},\"state\":{\"enum\":[\"open\",\"closed\"],\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"draft\",\"head\",\"base\",\"updatedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"before\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"},\"projectId\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"projectId\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/issue-deliveries.v1\",\"output\":{\"$defs\":{\"CheckRun\":{\"additionalProperties\":false,\"properties\":{\"annotationsCount\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"completedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"conclusion\":{\"type\":\"string\"},\"headSha\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"startedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"summary\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"headSha\",\"status\",\"url\",\"title\",\"summary\",\"text\",\"annotationsCount\"],\"type\":\"object\"},\"Comment\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"IssueDelivery\":{\"additionalProperties\":false,\"properties\":{\"approvedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"branch\":{\"type\":\"string\"},\"ci\":{\"$ref\":\"#/$defs/IssueVerificationCI\"},\"digest\":{\"type\":\"string\"},\"draft\":{\"type\":\"string\"},\"head\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"issueUrl\":{\"type\":\"string\"},\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"project\":{\"$ref\":\"#/$defs/ProjectVerification\"},\"reason\":{\"type\":\"string\"},\"receipt\":{\"$ref\":\"#/$defs/IssueDeliveryReceipt\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"workspace\":{\"type\":\"string\"}},\"required\":[\"id\",\"repository\",\"number\",\"title\",\"issueUrl\",\"branch\",\"status\"],\"type\":\"object\"},\"IssueDeliveryReceipt\":{\"additionalProperties\":false,\"properties\":{\"comment\":{\"$ref\":\"#/$defs/Comment\"},\"digest\":{\"type\":\"string\"},\"head\":{\"type\":\"string\"}},\"required\":[\"head\",\"digest\",\"comment\"],\"type\":\"object\"},\"IssueVerificationCI\":{\"additionalProperties\":false,\"properties\":{\"checks\":{\"items\":{\"$ref\":\"#/$defs/CheckRun\"},\"type\":\"array\"},\"status\":{\"type\":\"string\"}},\"required\":[\"status\",\"checks\"],\"type\":\"object\"},\"ProjectCheck\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"},\"durationMillis\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"exitCode\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"log\":{\"type\":\"string\"},\"logTruncated\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"status\":{\"enum\":[\"pending\",\"passed\",\"failed\",\"timed_out\",\"unavailable\",\"not_run\"],\"type\":\"string\"},\"timeoutSeconds\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"name\",\"command\",\"timeoutSeconds\",\"status\"],\"type\":\"object\"},\"ProjectVerification\":{\"additionalProperties\":false,\"properties\":{\"checks\":{\"items\":{\"$ref\":\"#/$defs/ProjectCheck\"},\"type\":\"array\"},\"environment\":{\"type\":\"string\"},\"policyDigest\":{\"type\":\"string\"},\"runner\":{\"type\":\"string\"}},\"required\":[\"environment\",\"policyDigest\",\"runner\",\"checks\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"items\":{\"items\":{\"$ref\":\"#/$defs/IssueDelivery\"},\"type\":\"array\"},\"next\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"items\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"checkRunId\":{\"description\":\"Check run ID from listing a commit's check runs.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"limit\":{\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"checkRunId\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-check-annotations.v1\",\"output\":{\"$defs\":{\"Annotation\":{\"additionalProperties\":false,\"properties\":{\"endColumn\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"endLine\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"level\":{\"type\":\"string\"},\"message\":{\"type\":\"string\"},\"path\":{\"type\":\"string\"},\"rawDetails\":{\"type\":\"string\"},\"startColumn\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"startLine\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"title\":{\"type\":\"string\"}},\"required\":[\"path\",\"startLine\",\"endLine\",\"level\",\"message\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"annotations\":{\"items\":{\"$ref\":\"#/$defs/Annotation\"},\"type\":\"array\"},\"nextPage\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"annotations\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"ref\":{\"description\":\"Commit SHA, branch or tag. Use a pull request's head SHA for its latest revision.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"ref\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-check-runs.v1\",\"output\":{\"$defs\":{\"CheckRun\":{\"additionalProperties\":false,\"properties\":{\"annotationsCount\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"completedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"conclusion\":{\"type\":\"string\"},\"headSha\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"startedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"summary\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"headSha\",\"status\",\"url\",\"title\",\"summary\",\"text\",\"annotationsCount\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"checkRuns\":{\"items\":{\"$ref\":\"#/$defs/CheckRun\"},\"type\":\"array\"},\"nextPage\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"checkRuns\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"ref\":{\"description\":\"Commit SHA, branch or tag. Use a pull request's head SHA for its latest revision.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"ref\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-commit-statuses.v1\",\"output\":{\"$defs\":{\"CommitStatus\":{\"additionalProperties\":false,\"properties\":{\"context\":{\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"description\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"state\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"state\",\"context\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"nextPage\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"statuses\":{\"items\":{\"$ref\":\"#/$defs/CommitStatus\"},\"type\":\"array\"}},\"required\":[\"statuses\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-issue-comments.v1\",\"output\":{\"$defs\":{\"Comment\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"comments\":{\"items\":{\"$ref\":\"#/$defs/Comment\"},\"type\":\"array\"},\"nextPage\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"comments\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"state\":{\"description\":\"State to list: open, closed or all.\",\"enum\":[\"open\",\"closed\",\"all\"],\"type\":\"string\"}},\"required\":[\"repository\",\"state\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-issues.v1\",\"output\":{\"$defs\":{\"Issue\":{\"additionalProperties\":false,\"properties\":{\"assignees\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"number\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"pullRequest\":{\"type\":\"boolean\"},\"repository\":{\"type\":\"string\"},\"state\":{\"enum\":[\"open\",\"closed\"],\"type\":\"string\"},\"stateReason\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"pullRequest\",\"updatedAt\",\"labels\",\"assignees\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"issues\":{\"items\":{\"$ref\":\"#/$defs/Issue\"},\"type\":\"array\"},\"nextPage\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"issues\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-pull-request-comments.v1\",\"output\":{\"$defs\":{\"ReviewComment\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"diffHunk\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"inReplyTo\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"line\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"originalCommitId\":{\"type\":\"string\"},\"originalLine\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"path\":{\"type\":\"string\"},\"reviewId\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"side\":{\"type\":\"string\"},\"startLine\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"startSide\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"reviewId\",\"path\",\"diffHunk\",\"commitId\",\"originalCommitId\",\"side\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"comments\":{\"items\":{\"$ref\":\"#/$defs/ReviewComment\"},\"type\":\"array\"},\"nextPage\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"comments\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-pull-request-files.v1\",\"output\":{\"$defs\":{\"ChangedFile\":{\"additionalProperties\":false,\"properties\":{\"additions\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"changes\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"deletions\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"patch\":{\"type\":\"string\"},\"path\":{\"type\":\"string\"},\"previousPath\":{\"type\":\"string\"},\"sha\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"path\",\"sha\",\"status\",\"additions\",\"deletions\",\"changes\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"files\":{\"items\":{\"$ref\":\"#/$defs/ChangedFile\"},\"type\":\"array\"},\"limitReached\":{\"type\":\"boolean\"},\"nextPage\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"files\",\"limitReached\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"limit\":{\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-pull-request-reviews.v1\",\"output\":{\"$defs\":{\"Review\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"state\":{\"type\":\"string\"},\"submittedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"state\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"nextPage\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"reviews\":{\"items\":{\"$ref\":\"#/$defs/Review\"},\"type\":\"array\"}},\"required\":[\"reviews\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"base\":{\"description\":\"Only list pull requests into this base branch.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"head\":{\"description\":\"Only list pull requests from this head branch, written as owner:branch.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"limit\":{\"description\":\"Maximum results per page, from 1 to 100.\",\"maximum\":100,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page to read, from 1. The previous result gives the next page.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"state\":{\"description\":\"State to list: open, closed or all.\",\"enum\":[\"open\",\"closed\",\"all\"],\"type\":\"string\"}},\"required\":[\"repository\",\"state\",\"page\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/list-pull-requests.v1\",\"output\":{\"$defs\":{\"Branch\":{\"additionalProperties\":false,\"properties\":{\"label\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"repository\":{\"type\":\"string\"},\"sha\":{\"type\":\"string\"}},\"required\":[\"label\",\"ref\",\"sha\"],\"type\":\"object\"},\"PullRequest\":{\"additionalProperties\":false,\"properties\":{\"additions\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"author\":{\"type\":\"string\"},\"base\":{\"$ref\":\"#/$defs/Branch\"},\"body\":{\"type\":\"string\"},\"changedFiles\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"deletions\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"draft\":{\"type\":\"boolean\"},\"head\":{\"$ref\":\"#/$defs/Branch\"},\"maintainerCanModify\":{\"type\":\"boolean\"},\"mergeable\":{\"type\":\"boolean\"},\"mergeableState\":{\"type\":\"string\"},\"mergedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"number\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"repository\":{\"type\":\"string\"},\"state\":{\"enum\":[\"open\",\"closed\"],\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"draft\",\"head\",\"base\",\"updatedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"nextPage\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"pullRequests\":{\"items\":{\"$ref\":\"#/$defs/PullRequest\"},\"type\":\"array\"}},\"required\":[\"pullRequests\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"commitMessage\":{\"maxLength\":65536},\"commitTitle\":{\"maxLength\":256}}}],\"properties\":{\"commitMessage\":{\"description\":\"Message of the merge or squash commit. Omit to use GitHub's default.\",\"type\":\"string\"},\"commitTitle\":{\"description\":\"Title of the merge or squash commit. Omit to use GitHub's default.\",\"type\":\"string\"},\"headSha\":{\"description\":\"Head SHA you checked. The merge is refused if the head changed.\",\"minLength\":1,\"pattern\":\"^[0-9a-fA-F]{40}$\",\"type\":\"string\"},\"mergeMethod\":{\"description\":\"merge adds a merge commit, squash combines the commits into one, and rebase replays them onto the base branch.\",\"enum\":[\"merge\",\"squash\",\"rebase\"],\"type\":\"string\"},\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"headSha\",\"mergeMethod\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/merge-pull-request.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"message\":{\"type\":\"string\"},\"sha\":{\"pattern\":\"^[0-9a-fA-F]{40}$\",\"type\":\"string\"}},\"required\":[\"sha\",\"message\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"projectId\":{\"type\":\"string\"}},\"required\":[\"projectId\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/project-review-links.v1\",\"output\":{\"$defs\":{\"ReviewWorkInput\":{\"additionalProperties\":false,\"properties\":{\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"revision\":{\"description\":\"Revision id from versions in an earlier result. Omit for the latest inspected revision.\",\"maxLength\":129,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"links\":{\"items\":{\"$ref\":\"#/$defs/ReviewWorkInput\"},\"maxItems\":16,\"type\":\"array\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"revision\",\"links\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"digest\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"id\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"}},\"required\":[\"id\",\"digest\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/publish-issue-delivery.v1\",\"output\":{\"$defs\":{\"Comment\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"comment\":{\"$ref\":\"#/$defs/Comment\"},\"digest\":{\"type\":\"string\"},\"head\":{\"type\":\"string\"}},\"required\":[\"head\",\"digest\",\"comment\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"path\":{\"description\":\"File path from the repository root, without a leading slash.\",\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"ref\":{\"description\":\"Branch, tag or commit SHA to read. Defaults to the repository's default branch.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"path\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/read-file.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"path\":{\"type\":\"string\"},\"repository\":{\"type\":\"string\"},\"sha\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"repository\",\"path\",\"sha\",\"url\",\"text\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"Reply text in Markdown.\",\"minLength\":1,\"type\":\"string\"},\"commentId\":{\"description\":\"ID of the first comment in the thread to reply to.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"commentId\",\"body\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/reply-pull-request-comment.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"diffHunk\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"inReplyTo\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"line\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"originalCommitId\":{\"type\":\"string\"},\"originalLine\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"path\":{\"type\":\"string\"},\"reviewId\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"side\":{\"type\":\"string\"},\"startLine\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"startSide\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"reviewId\",\"path\",\"diffHunk\",\"commitId\",\"originalCommitId\",\"side\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"revision\":{\"description\":\"Revision id from versions in an earlier result. Omit for the latest inspected revision.\",\"maxLength\":129,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/review-work.v1\",\"output\":{\"$defs\":{\"FindingDecision\":{\"additionalProperties\":false,\"properties\":{\"at\":{\"format\":\"date-time\",\"type\":\"string\"},\"disposition\":{\"enum\":[\"accepted\",\"deferred\",\"resolved\"],\"type\":\"string\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"disposition\",\"reason\",\"at\"],\"type\":\"object\"},\"FindingRecheck\":{\"additionalProperties\":false,\"properties\":{\"decisions\":{\"items\":{\"$ref\":\"#/$defs/FindingDecision\"},\"type\":\"array\"},\"finding\":{\"type\":\"string\"},\"patch\":{\"type\":\"string\"},\"patchTruncated\":{\"type\":\"boolean\"},\"sourceRevision\":{\"type\":\"string\"},\"status\":{\"enum\":[\"unchanged\",\"changed\",\"unavailable\"],\"type\":\"string\"}},\"required\":[\"finding\",\"status\"],\"type\":\"object\"},\"ProjectCheck\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"},\"durationMillis\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"exitCode\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"log\":{\"type\":\"string\"},\"logTruncated\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"status\":{\"enum\":[\"pending\",\"passed\",\"failed\",\"timed_out\",\"unavailable\",\"not_run\"],\"type\":\"string\"},\"timeoutSeconds\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"name\",\"command\",\"timeoutSeconds\",\"status\"],\"type\":\"object\"},\"ProjectVerification\":{\"additionalProperties\":false,\"properties\":{\"checks\":{\"items\":{\"$ref\":\"#/$defs/ProjectCheck\"},\"type\":\"array\"},\"environment\":{\"type\":\"string\"},\"policyDigest\":{\"type\":\"string\"},\"runner\":{\"type\":\"string\"}},\"required\":[\"environment\",\"policyDigest\",\"runner\",\"checks\"],\"type\":\"object\"},\"ReviewCheck\":{\"additionalProperties\":false,\"properties\":{\"conclusion\":{\"type\":\"string\"},\"headSha\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"headSha\",\"status\",\"url\"],\"type\":\"object\"},\"ReviewDiscussion\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"receivedAtRevision\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"receivedAtRevision\"],\"type\":\"object\"},\"ReviewFinding\":{\"additionalProperties\":false,\"properties\":{\"decisions\":{\"items\":{\"$ref\":\"#/$defs/FindingDecision\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"line\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"path\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"side\":{\"enum\":[\"LEFT\",\"RIGHT\"],\"type\":\"string\"},\"summary\":{\"maxLength\":2048,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"path\",\"side\",\"line\",\"summary\",\"id\",\"decisions\"],\"type\":\"object\"},\"ReviewRecheck\":{\"additionalProperties\":false,\"properties\":{\"checkedHead\":{\"type\":\"string\"},\"completedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"diagnostic\":{\"type\":\"string\"},\"findings\":{\"items\":{\"$ref\":\"#/$defs/FindingRecheck\"},\"type\":\"array\"},\"findingsPartial\":{\"type\":\"boolean\"},\"previousRevision\":{\"type\":\"string\"},\"project\":{\"$ref\":\"#/$defs/ProjectVerification\"},\"status\":{\"enum\":[\"pending\",\"clean\",\"issues\",\"failed\"],\"type\":\"string\"}},\"required\":[\"status\",\"previousRevision\",\"findings\"],\"type\":\"object\"},\"ReviewVersion\":{\"additionalProperties\":false,\"properties\":{\"baseSha\":{\"type\":\"string\"},\"headRepository\":{\"type\":\"string\"},\"headSha\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"recheck\":{\"$ref\":\"#/$defs/ReviewRecheck\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"baseSha\",\"headSha\",\"title\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"checks\":{\"items\":{\"$ref\":\"#/$defs/ReviewCheck\"},\"type\":\"array\"},\"checksPartial\":{\"type\":\"boolean\"},\"currentHead\":{\"type\":\"string\"},\"discussion\":{\"items\":{\"$ref\":\"#/$defs/ReviewDiscussion\"},\"type\":\"array\"},\"findings\":{\"items\":{\"$ref\":\"#/$defs/ReviewFinding\"},\"type\":\"array\"},\"followError\":{\"type\":\"string\"},\"following\":{\"type\":\"boolean\"},\"latest\":{\"type\":\"string\"},\"needsRecheck\":{\"items\":{\"$ref\":\"#/$defs/ReviewFinding\"},\"type\":\"array\"},\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"selected\":{\"$ref\":\"#/$defs/ReviewVersion\"},\"url\":{\"type\":\"string\"},\"version\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"versions\":{\"items\":{\"$ref\":\"#/$defs/ReviewVersion\"},\"type\":\"array\"}},\"required\":[\"repository\",\"number\",\"url\",\"version\",\"currentHead\",\"following\",\"versions\",\"checks\",\"checksPartial\",\"findings\",\"needsRecheck\",\"discussion\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"ReviewWorkInput\":{\"additionalProperties\":false,\"properties\":{\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"revision\":{\"description\":\"Revision id from versions in an earlier result. Omit for the latest inspected revision.\",\"maxLength\":129,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"links\":{\"items\":{\"$ref\":\"#/$defs/ReviewWorkInput\"},\"maxItems\":16,\"type\":\"array\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"projectId\",\"revision\",\"links\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/set-project-review-links.v1\",\"output\":{\"$defs\":{\"ReviewWorkInput\":{\"additionalProperties\":false,\"properties\":{\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"revision\":{\"description\":\"Revision id from versions in an earlier result. Omit for the latest inspected revision.\",\"maxLength\":129,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"links\":{\"items\":{\"$ref\":\"#/$defs/ReviewWorkInput\"},\"maxItems\":16,\"type\":\"array\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"revision\",\"links\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"InlineComment\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"Comment text in Markdown.\",\"minLength\":1,\"type\":\"string\"},\"line\":{\"description\":\"Line the comment applies to, or the last line of a range, numbered as in the file on the chosen side.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"path\":{\"description\":\"Path of a changed file, from the repository root.\",\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"side\":{\"description\":\"Side of the diff: RIGHT for added or unchanged lines in the new file, LEFT for removed lines in the old file.\",\"enum\":[\"LEFT\",\"RIGHT\"],\"type\":\"string\"},\"startLine\":{\"description\":\"First line of a multi-line comment. Omit for a single line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"startSide\":{\"description\":\"Diff side of the start line. Required with the start line.\",\"enum\":[\"LEFT\",\"RIGHT\"],\"type\":\"string\"}},\"required\":[\"path\",\"body\",\"line\",\"side\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"Review summary in Markdown. Required for REQUEST_CHANGES and COMMENT.\",\"type\":\"string\"},\"comments\":{\"description\":\"Inline comments to publish with the review. Omit for none.\",\"items\":{\"$ref\":\"#/$defs/InlineComment\"},\"type\":\"array\"},\"commitId\":{\"description\":\"Head SHA you reviewed. The review is refused if newer commits exist.\",\"minLength\":1,\"pattern\":\"^[0-9a-fA-F]{40}$\",\"type\":\"string\"},\"event\":{\"description\":\"Review decision: APPROVE, REQUEST_CHANGES or COMMENT.\",\"enum\":[\"APPROVE\",\"REQUEST_CHANGES\",\"COMMENT\"],\"type\":\"string\"},\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"commitId\",\"event\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/submit-pull-request-review.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"state\":{\"type\":\"string\"},\"submittedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"state\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"projectId\":{\"type\":\"string\"}},\"required\":[\"projectId\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/team-board.v1\",\"output\":{\"$defs\":{\"TeamAuditEvent\":{\"additionalProperties\":false,\"properties\":{\"action\":{\"type\":\"string\"},\"at\":{\"format\":\"date-time\",\"type\":\"string\"},\"grantId\":{\"type\":\"string\"}},\"required\":[\"grantId\",\"action\",\"at\"],\"type\":\"object\"},\"TeamGrant\":{\"additionalProperties\":false,\"properties\":{\"deliveryId\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"expiresAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"machineAccess\":{\"type\":\"boolean\"},\"member\":{\"type\":\"string\"},\"projectAccess\":{\"type\":\"boolean\"},\"projectId\":{\"type\":\"string\"},\"revokedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"role\":{\"type\":\"string\"}},\"required\":[\"id\",\"projectId\",\"deliveryId\",\"member\",\"role\",\"projectAccess\",\"machineAccess\",\"expiresAt\"],\"type\":\"object\"},\"WorkSource\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"receivedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"kind\",\"id\",\"title\",\"url\",\"receivedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"audit\":{\"items\":{\"$ref\":\"#/$defs/TeamAuditEvent\"},\"type\":\"array\"},\"grants\":{\"items\":{\"$ref\":\"#/$defs/TeamGrant\"},\"type\":\"array\"},\"sharing\":{\"type\":\"boolean\"},\"sources\":{\"items\":{\"$ref\":\"#/$defs/WorkSource\"},\"type\":\"array\"}},\"required\":[\"sharing\",\"grants\",\"audit\",\"sources\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"deliveryId\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"machineAccess\":{\"type\":\"boolean\"},\"member\":{\"type\":\"string\"},\"projectAccess\":{\"type\":\"boolean\"},\"projectId\":{\"type\":\"string\"},\"role\":{\"type\":\"string\"}},\"required\":[\"projectId\",\"deliveryId\",\"member\",\"role\",\"projectAccess\",\"machineAccess\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/team-grant.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"deliveryId\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"expiresAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"machineAccess\":{\"type\":\"boolean\"},\"member\":{\"type\":\"string\"},\"projectAccess\":{\"type\":\"boolean\"},\"projectId\":{\"type\":\"string\"},\"revokedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"role\":{\"type\":\"string\"}},\"required\":[\"id\",\"projectId\",\"deliveryId\",\"member\",\"role\",\"projectAccess\",\"machineAccess\",\"expiresAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"projectId\":{\"type\":\"string\"}},\"required\":[\"projectId\",\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.github/team-invite.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"url\":{\"type\":\"string\"}},\"required\":[\"url\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"projectId\":{\"type\":\"string\"}},\"required\":[\"projectId\",\"id\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/team-revoke.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"deliveryId\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"expiresAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"machineAccess\":{\"type\":\"boolean\"},\"member\":{\"type\":\"string\"},\"projectAccess\":{\"type\":\"boolean\"},\"projectId\":{\"type\":\"string\"},\"revokedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"role\":{\"type\":\"string\"}},\"required\":[\"id\",\"projectId\",\"deliveryId\",\"member\",\"role\",\"projectAccess\",\"machineAccess\",\"expiresAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"New comment text in Markdown. It replaces the current text.\",\"minLength\":1,\"type\":\"string\"},\"commentId\":{\"description\":\"Comment ID from listing comments.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"commentId\",\"body\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/update-issue-comment.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536},\"title\":{\"maxLength\":256}}}],\"properties\":{\"assignees\":{\"description\":\"Replacement usernames; an empty list removes all. Omit to keep the current ones.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"body\":{\"description\":\"New description in Markdown; an empty string clears it. Omit to keep it.\",\"type\":\"string\"},\"duplicateIssueId\":{\"description\":\"ID, not number, of the duplicated issue. Required when the state reason is duplicate.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"labels\":{\"description\":\"Replacement label names; an empty list removes all. Omit to keep the current ones.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"state\":{\"description\":\"New state, open or closed. Omit to keep the current state.\",\"enum\":[\"open\",\"closed\"],\"type\":\"string\"},\"stateReason\":{\"description\":\"completed, not_planned or duplicate when closing; reopened when reopening. Requires state.\",\"enum\":[\"completed\",\"not_planned\",\"duplicate\",\"reopened\"],\"type\":\"string\"},\"title\":{\"description\":\"New title. Omit to keep the current one.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"repository\",\"number\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/update-issue.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"assignees\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"labels\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"number\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"pullRequest\":{\"type\":\"boolean\"},\"repository\":{\"type\":\"string\"},\"state\":{\"enum\":[\"open\",\"closed\"],\"type\":\"string\"},\"stateReason\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"repository\",\"number\",\"title\",\"body\",\"state\",\"url\",\"author\",\"pullRequest\",\"updatedAt\",\"labels\",\"assignees\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"body\":{\"maxLength\":65536}}}],\"properties\":{\"body\":{\"description\":\"New comment text in Markdown. It replaces the current text.\",\"minLength\":1,\"type\":\"string\"},\"commentId\":{\"description\":\"Comment ID from listing comments.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"}},\"required\":[\"repository\",\"commentId\",\"body\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/update-pull-request-comment.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"commitId\":{\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"diffHunk\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"inReplyTo\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"line\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"originalCommitId\":{\"type\":\"string\"},\"originalLine\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"path\":{\"type\":\"string\"},\"reviewId\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"side\":{\"type\":\"string\"},\"startLine\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"startSide\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"reviewId\",\"path\",\"diffHunk\",\"commitId\",\"originalCommitId\",\"side\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"FindingDecisionInput\":{\"additionalProperties\":false,\"properties\":{\"disposition\":{\"enum\":[\"accepted\",\"deferred\",\"resolved\"],\"type\":\"string\"},\"finding\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"reason\":{\"maxLength\":2048,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"finding\",\"disposition\",\"reason\"],\"type\":\"object\"},\"ReviewFindingInput\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"path\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"side\":{\"enum\":[\"LEFT\",\"RIGHT\"],\"type\":\"string\"},\"summary\":{\"maxLength\":2048,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"path\",\"side\",\"line\",\"summary\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"decision\":{\"$ref\":\"#/$defs/FindingDecisionInput\"},\"expectedVersion\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"},\"finding\":{\"$ref\":\"#/$defs/ReviewFindingInput\"},\"follow\":{\"type\":\"boolean\"},\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"revision\":{\"description\":\"Revision id from versions in an earlier result. Omit for the latest inspected revision.\",\"maxLength\":129,\"type\":\"string\"}},\"required\":[\"repository\",\"number\",\"expectedVersion\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.github/update-review-work.v1\",\"output\":{\"$defs\":{\"FindingDecision\":{\"additionalProperties\":false,\"properties\":{\"at\":{\"format\":\"date-time\",\"type\":\"string\"},\"disposition\":{\"enum\":[\"accepted\",\"deferred\",\"resolved\"],\"type\":\"string\"},\"reason\":{\"type\":\"string\"}},\"required\":[\"disposition\",\"reason\",\"at\"],\"type\":\"object\"},\"FindingRecheck\":{\"additionalProperties\":false,\"properties\":{\"decisions\":{\"items\":{\"$ref\":\"#/$defs/FindingDecision\"},\"type\":\"array\"},\"finding\":{\"type\":\"string\"},\"patch\":{\"type\":\"string\"},\"patchTruncated\":{\"type\":\"boolean\"},\"sourceRevision\":{\"type\":\"string\"},\"status\":{\"enum\":[\"unchanged\",\"changed\",\"unavailable\"],\"type\":\"string\"}},\"required\":[\"finding\",\"status\"],\"type\":\"object\"},\"ProjectCheck\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"},\"durationMillis\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"exitCode\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"log\":{\"type\":\"string\"},\"logTruncated\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"status\":{\"enum\":[\"pending\",\"passed\",\"failed\",\"timed_out\",\"unavailable\",\"not_run\"],\"type\":\"string\"},\"timeoutSeconds\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"name\",\"command\",\"timeoutSeconds\",\"status\"],\"type\":\"object\"},\"ProjectVerification\":{\"additionalProperties\":false,\"properties\":{\"checks\":{\"items\":{\"$ref\":\"#/$defs/ProjectCheck\"},\"type\":\"array\"},\"environment\":{\"type\":\"string\"},\"policyDigest\":{\"type\":\"string\"},\"runner\":{\"type\":\"string\"}},\"required\":[\"environment\",\"policyDigest\",\"runner\",\"checks\"],\"type\":\"object\"},\"ReviewCheck\":{\"additionalProperties\":false,\"properties\":{\"conclusion\":{\"type\":\"string\"},\"headSha\":{\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"name\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"headSha\",\"status\",\"url\"],\"type\":\"object\"},\"ReviewDiscussion\":{\"additionalProperties\":false,\"properties\":{\"author\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"receivedAtRevision\":{\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"id\",\"url\",\"author\",\"body\",\"createdAt\",\"updatedAt\",\"receivedAtRevision\"],\"type\":\"object\"},\"ReviewFinding\":{\"additionalProperties\":false,\"properties\":{\"decisions\":{\"items\":{\"$ref\":\"#/$defs/FindingDecision\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"line\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"path\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"side\":{\"enum\":[\"LEFT\",\"RIGHT\"],\"type\":\"string\"},\"summary\":{\"maxLength\":2048,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"path\",\"side\",\"line\",\"summary\",\"id\",\"decisions\"],\"type\":\"object\"},\"ReviewRecheck\":{\"additionalProperties\":false,\"properties\":{\"checkedHead\":{\"type\":\"string\"},\"completedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"diagnostic\":{\"type\":\"string\"},\"findings\":{\"items\":{\"$ref\":\"#/$defs/FindingRecheck\"},\"type\":\"array\"},\"findingsPartial\":{\"type\":\"boolean\"},\"previousRevision\":{\"type\":\"string\"},\"project\":{\"$ref\":\"#/$defs/ProjectVerification\"},\"status\":{\"enum\":[\"pending\",\"clean\",\"issues\",\"failed\"],\"type\":\"string\"}},\"required\":[\"status\",\"previousRevision\",\"findings\"],\"type\":\"object\"},\"ReviewVersion\":{\"additionalProperties\":false,\"properties\":{\"baseSha\":{\"type\":\"string\"},\"headRepository\":{\"type\":\"string\"},\"headSha\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"recheck\":{\"$ref\":\"#/$defs/ReviewRecheck\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"baseSha\",\"headSha\",\"title\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"checks\":{\"items\":{\"$ref\":\"#/$defs/ReviewCheck\"},\"type\":\"array\"},\"checksPartial\":{\"type\":\"boolean\"},\"currentHead\":{\"type\":\"string\"},\"discussion\":{\"items\":{\"$ref\":\"#/$defs/ReviewDiscussion\"},\"type\":\"array\"},\"findings\":{\"items\":{\"$ref\":\"#/$defs/ReviewFinding\"},\"type\":\"array\"},\"followError\":{\"type\":\"string\"},\"following\":{\"type\":\"boolean\"},\"latest\":{\"type\":\"string\"},\"needsRecheck\":{\"items\":{\"$ref\":\"#/$defs/ReviewFinding\"},\"type\":\"array\"},\"number\":{\"description\":\"Issue or pull request number.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"repository\":{\"description\":\"Repository as owner/name.\",\"maxLength\":256,\"minLength\":3,\"type\":\"string\"},\"selected\":{\"$ref\":\"#/$defs/ReviewVersion\"},\"url\":{\"type\":\"string\"},\"version\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"versions\":{\"items\":{\"$ref\":\"#/$defs/ReviewVersion\"},\"type\":\"array\"}},\"required\":[\"repository\",\"number\",\"url\",\"version\",\"currentHead\",\"following\",\"versions\",\"checks\",\"checksPartial\",\"findings\",\"needsRecheck\",\"discussion\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.github.v1\",\"scope\":\"installation\"}";

@@ -3,104 +3,81 @@ package testsupport
 
 import framevalue "github.com/Tangerg/frame/sdk/go/value"
 
-type SchedulesCreateV2InputModelSelection struct {
+type SchedulesCreateV2Input struct {
+	Cron           string                           `json:"cron"`
+	Cwd            string                           `json:"cwd"`
+	Enabled        bool                             `json:"enabled"`
+	Instructions   string                           `json:"instructions"`
+	ModelSelection *SchedulesCreateV2InputSelection `json:"modelSelection,omitzero"`
+	ProjectId      *string                          `json:"projectId,omitzero"`
+	TimeZone       string                           `json:"timeZone"`
+	Title          string                           `json:"title"`
+}
+
+type SchedulesCreateV2InputSelection struct {
 	Model           string `json:"model"`
 	Provider        string `json:"provider"`
 	ReasoningEffort string `json:"reasoningEffort"`
 }
 
-type SchedulesCreateV2OutputInstantTimestamp string
+type SchedulesCreateV2Output struct {
+	CreatedAt      string                              `json:"createdAt"`
+	Cron           string                              `json:"cron"`
+	Cwd            string                              `json:"cwd"`
+	Id             string                              `json:"id"`
+	Instructions   string                              `json:"instructions"`
+	LatestRun      *SchedulesCreateV2OutputAcceptedRun `json:"latestRun,omitzero"`
+	ModelSelection *SchedulesCreateV2OutputSelection   `json:"modelSelection"`
+	NextRunAt      *string                             `json:"nextRunAt,omitzero"`
+	ProjectId      *string                             `json:"projectId,omitzero"`
+	Revision       framevalue.Number                   `json:"revision"`
+	TimeZone       string                              `json:"timeZone"`
+	Title          string                              `json:"title"`
+}
 
-type SchedulesCreateV2OutputModelSelection struct {
+type SchedulesCreateV2OutputAcceptedRun struct {
+	FiredAt   string `json:"firedAt"`
+	RunId     string `json:"runId"`
+	SessionId string `json:"sessionId"`
+}
+
+type SchedulesCreateV2OutputSelection struct {
 	Model           string `json:"model"`
 	Provider        string `json:"provider"`
 	ReasoningEffort string `json:"reasoningEffort"`
 }
 
-type SchedulesCreateV2OutputScheduleAcceptedRun struct {
-	FiredAt   SchedulesCreateV2OutputInstantTimestamp `json:"firedAt"`
-	RunId     string                                  `json:"runId"`
-	SessionId string                                  `json:"sessionId"`
-}
-
-type SchedulesCreateV2OutputScheduleSnapshot struct {
-	CreatedAt      SchedulesCreateV2OutputInstantTimestamp     `json:"createdAt"`
-	Cron           string                                      `json:"cron"`
-	Cwd            string                                      `json:"cwd"`
-	Id             string                                      `json:"id"`
-	Instructions   string                                      `json:"instructions"`
-	LatestRun      *SchedulesCreateV2OutputScheduleAcceptedRun `json:"latestRun,omitzero"`
-	ModelSelection *SchedulesCreateV2OutputModelSelection      `json:"modelSelection"`
-	NextRunAt      *SchedulesCreateV2OutputInstantTimestamp    `json:"nextRunAt,omitzero"`
-	ProjectId      *string                                     `json:"projectId,omitzero"`
-	Revision       framevalue.Number                           `json:"revision"`
-	TimeZone       string                                      `json:"timeZone"`
-	Title          string                                      `json:"title"`
-}
-
-type SchedulesDeleteInput struct {
+type SchedulesDeleteV3Input struct {
 	ExpectedRevision framevalue.Number `json:"expectedRevision"`
 	Id               string            `json:"id"`
 }
 
-type SchedulesDeleteResult struct {
+type SchedulesDeleteV3Output struct {
 	Id       string            `json:"id"`
 	Revision framevalue.Number `json:"revision"`
 }
 
-type SchedulesDraft struct {
-	Cron           string                                `json:"cron"`
-	Cwd            string                                `json:"cwd"`
-	Enabled        bool                                  `json:"enabled"`
-	Instructions   string                                `json:"instructions"`
-	ModelSelection *SchedulesCreateV2InputModelSelection `json:"modelSelection,omitzero"`
-	ProjectId      *string                               `json:"projectId,omitzero"`
-	TimeZone       string                                `json:"timeZone"`
-	Title          string                                `json:"title"`
-}
-
-type SchedulesItemInput struct {
-	Id string `json:"id"`
-}
-
-type SchedulesListInput struct {
+type SchedulesListV2Input struct {
 	Cursor    *string           `json:"cursor,omitzero"`
 	Limit     framevalue.Number `json:"limit,omitzero"`
 	ProjectId *string           `json:"projectId,omitzero"`
 }
 
-type SchedulesListV2OutputInstantTimestamp string
+type SchedulesListV2Output struct {
+	NextCursor string               `json:"nextCursor"`
+	Rows       []*SchedulesSnapshot `json:"rows"`
+}
 
-type SchedulesListV2OutputModelSelection struct {
+type SchedulesListV2OutputAcceptedRun struct {
+	FiredAt   string `json:"firedAt"`
+	RunId     string `json:"runId"`
+	SessionId string `json:"sessionId"`
+}
+
+type SchedulesListV2OutputSelection struct {
 	Model           string `json:"model"`
 	Provider        string `json:"provider"`
 	ReasoningEffort string `json:"reasoningEffort"`
-}
-
-type SchedulesListV2OutputScheduleAcceptedRun struct {
-	FiredAt   SchedulesListV2OutputInstantTimestamp `json:"firedAt"`
-	RunId     string                                `json:"runId"`
-	SessionId string                                `json:"sessionId"`
-}
-
-type SchedulesListV2OutputScheduleSnapshot struct {
-	CreatedAt      SchedulesListV2OutputInstantTimestamp     `json:"createdAt"`
-	Cron           string                                    `json:"cron"`
-	Cwd            string                                    `json:"cwd"`
-	Id             string                                    `json:"id"`
-	Instructions   string                                    `json:"instructions"`
-	LatestRun      *SchedulesListV2OutputScheduleAcceptedRun `json:"latestRun,omitzero"`
-	ModelSelection *SchedulesListV2OutputModelSelection      `json:"modelSelection"`
-	NextRunAt      *SchedulesListV2OutputInstantTimestamp    `json:"nextRunAt,omitzero"`
-	ProjectId      *string                                   `json:"projectId,omitzero"`
-	Revision       framevalue.Number                         `json:"revision"`
-	TimeZone       string                                    `json:"timeZone"`
-	Title          string                                    `json:"title"`
-}
-
-type SchedulesPage struct {
-	NextCursor string                                   `json:"nextCursor"`
-	Rows       []*SchedulesListV2OutputScheduleSnapshot `json:"rows"`
 }
 
 type SchedulesPatch struct {
@@ -109,12 +86,31 @@ type SchedulesPatch struct {
 	ReasoningEffort *string `json:"reasoningEffort,omitzero"`
 }
 
-type SchedulesRunReference struct {
+type SchedulesRunNowV2Input struct {
+	Id string `json:"id"`
+}
+
+type SchedulesRunNowV2Output struct {
 	RunId     string `json:"runId"`
 	SessionId string `json:"sessionId"`
 }
 
-type SchedulesUpdateCommand struct {
+type SchedulesSnapshot struct {
+	CreatedAt      string                            `json:"createdAt"`
+	Cron           string                            `json:"cron"`
+	Cwd            string                            `json:"cwd"`
+	Id             string                            `json:"id"`
+	Instructions   string                            `json:"instructions"`
+	LatestRun      *SchedulesListV2OutputAcceptedRun `json:"latestRun,omitzero"`
+	ModelSelection *SchedulesListV2OutputSelection   `json:"modelSelection"`
+	NextRunAt      *string                           `json:"nextRunAt,omitzero"`
+	ProjectId      *string                           `json:"projectId,omitzero"`
+	Revision       framevalue.Number                 `json:"revision"`
+	TimeZone       string                            `json:"timeZone"`
+	Title          string                            `json:"title"`
+}
+
+type SchedulesUpdateV2Input struct {
 	Cron             *string           `json:"cron,omitzero"`
 	Cwd              *string           `json:"cwd,omitzero"`
 	Enabled          *bool             `json:"enabled,omitzero"`
@@ -127,36 +123,34 @@ type SchedulesUpdateCommand struct {
 	Title            *string           `json:"title,omitzero"`
 }
 
-type SchedulesUpdateV2OutputInstantTimestamp string
+type SchedulesUpdateV2Output struct {
+	CreatedAt      string                              `json:"createdAt"`
+	Cron           string                              `json:"cron"`
+	Cwd            string                              `json:"cwd"`
+	Id             string                              `json:"id"`
+	Instructions   string                              `json:"instructions"`
+	LatestRun      *SchedulesUpdateV2OutputAcceptedRun `json:"latestRun,omitzero"`
+	ModelSelection *SchedulesUpdateV2OutputSelection   `json:"modelSelection"`
+	NextRunAt      *string                             `json:"nextRunAt,omitzero"`
+	ProjectId      *string                             `json:"projectId,omitzero"`
+	Revision       framevalue.Number                   `json:"revision"`
+	TimeZone       string                              `json:"timeZone"`
+	Title          string                              `json:"title"`
+}
 
-type SchedulesUpdateV2OutputModelSelection struct {
+type SchedulesUpdateV2OutputAcceptedRun struct {
+	FiredAt   string `json:"firedAt"`
+	RunId     string `json:"runId"`
+	SessionId string `json:"sessionId"`
+}
+
+type SchedulesUpdateV2OutputSelection struct {
 	Model           string `json:"model"`
 	Provider        string `json:"provider"`
 	ReasoningEffort string `json:"reasoningEffort"`
 }
 
-type SchedulesUpdateV2OutputScheduleAcceptedRun struct {
-	FiredAt   SchedulesUpdateV2OutputInstantTimestamp `json:"firedAt"`
-	RunId     string                                  `json:"runId"`
-	SessionId string                                  `json:"sessionId"`
-}
-
-type SchedulesUpdateV2OutputScheduleSnapshot struct {
-	CreatedAt      SchedulesUpdateV2OutputInstantTimestamp     `json:"createdAt"`
-	Cron           string                                      `json:"cron"`
-	Cwd            string                                      `json:"cwd"`
-	Id             string                                      `json:"id"`
-	Instructions   string                                      `json:"instructions"`
-	LatestRun      *SchedulesUpdateV2OutputScheduleAcceptedRun `json:"latestRun,omitzero"`
-	ModelSelection *SchedulesUpdateV2OutputModelSelection      `json:"modelSelection"`
-	NextRunAt      *SchedulesUpdateV2OutputInstantTimestamp    `json:"nextRunAt,omitzero"`
-	ProjectId      *string                                     `json:"projectId,omitzero"`
-	Revision       framevalue.Number                           `json:"revision"`
-	TimeZone       string                                      `json:"timeZone"`
-	Title          string                                      `json:"title"`
-}
-
-const SchedulesCapabilityJSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"Create one schedule definition.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.RHJhZnQ\":{\"additionalProperties\":false,\"properties\":{\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"enabled\":{\"type\":\"boolean\"},\"instructions\":{\"type\":\"string\"},\"modelSelection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\"},\"projectId\":{\"type\":\"string\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"title\",\"instructions\",\"cwd\",\"cron\",\"timeZone\",\"enabled\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"enabled\":{\"type\":\"boolean\"},\"instructions\":{\"type\":\"string\"},\"modelSelection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\"},\"projectId\":{\"type\":\"string\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"title\",\"instructions\",\"cwd\",\"cron\",\"timeZone\",\"enabled\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/create.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.QWNjZXB0ZWRSdW4\":{\"additionalProperties\":false,\"properties\":{\"firedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\",\"firedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.U25hcHNob3Q\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.c25hcHNob3RQcm9qZWN0aW9u\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.c25hcHNob3RQcm9qZWN0aW9u\":{\"additionalProperties\":false,\"properties\":{\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"latestRun\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.QWNjZXB0ZWRSdW4\"},\"modelSelection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\"},\"nextRunAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"type\":\"integer\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"instructions\",\"cwd\",\"modelSelection\",\"cron\",\"timeZone\",\"createdAt\",\"revision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"latestRun\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.QWNjZXB0ZWRSdW4\"},\"modelSelection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\"},\"nextRunAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"type\":\"integer\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"instructions\",\"cwd\",\"modelSelection\",\"cron\",\"timeZone\",\"createdAt\",\"revision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Delete one schedule using its inspected revision.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3dpcmU.RGVsZXRlSW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"description\":\"Schedule revision. The call is refused if the schedule changed since.\",\"type\":\"integer\"},\"id\":{\"description\":\"Schedule id from schedules_list.\",\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"description\":\"Schedule revision. The call is refused if the schedule changed since.\",\"type\":\"integer\"},\"id\":{\"description\":\"Schedule id from schedules_list.\",\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/delete.v3\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3dpcmU.RGVsZXRlUmVzdWx0\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"type\":\"integer\"}},\"required\":[\"id\",\"revision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"type\":\"integer\"}},\"required\":[\"id\",\"revision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"List schedule definitions and their latest accepted Runs, optionally for a Project.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3dpcmU.TGlzdElucHV0\":{\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"next_cursor from the previous page. Omit for the first page.\",\"type\":\"string\"},\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum schedules per page, up to 100. Defaults to 100.\",\"type\":\"integer\"},\"projectId\":{\"description\":\"Only list the schedules of this project. Omit to list all.\",\"type\":\"string\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"next_cursor from the previous page. Omit for the first page.\",\"type\":\"string\"},\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum schedules per page, up to 100. Defaults to 100.\",\"type\":\"integer\"},\"projectId\":{\"description\":\"Only list the schedules of this project. Omit to list all.\",\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.schedules/list.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.QWNjZXB0ZWRSdW4\":{\"additionalProperties\":false,\"properties\":{\"firedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\",\"firedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.U25hcHNob3Q\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.c25hcHNob3RQcm9qZWN0aW9u\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.c25hcHNob3RQcm9qZWN0aW9u\":{\"additionalProperties\":false,\"properties\":{\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"latestRun\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.QWNjZXB0ZWRSdW4\"},\"modelSelection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\"},\"nextRunAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"type\":\"integer\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"instructions\",\"cwd\",\"modelSelection\",\"cron\",\"timeZone\",\"createdAt\",\"revision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3dpcmU.UGFnZQ\":{\"additionalProperties\":false,\"properties\":{\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.U25hcHNob3Q\"},\"type\":\"array\"}},\"required\":[\"rows\",\"nextCursor\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.U25hcHNob3Q\"},\"type\":\"array\"}},\"required\":[\"rows\",\"nextCursor\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Capture and reconcile one manual Run through its original Runtime acceptance.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3dpcmU.SXRlbUlucHV0\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"description\":\"Schedule id from schedules_list.\",\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"description\":\"Schedule id from schedules_list.\",\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/runNow.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.UnVuUmVmZXJlbmNl\":{\"additionalProperties\":false,\"properties\":{\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Change one schedule using its inspected revision.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxpbmc.VXBkYXRlQ29tbWFuZA\":{\"additionalProperties\":false,\"properties\":{\"cron\":{\"description\":\"Five-field cron expression read in time_zone, such as 0 9 * * 1-5 for 9:00 on weekdays.\",\"type\":\"string\"},\"cwd\":{\"description\":\"Existing working directory for the sessions. An empty string uses the default workspace.\",\"type\":\"string\"},\"enabled\":{\"description\":\"False pauses the schedule; true resumes it.\",\"type\":\"boolean\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"description\":\"Schedule revision. The call is refused if the schedule changed since.\",\"type\":\"integer\"},\"id\":{\"description\":\"Schedule id from schedules_list.\",\"type\":\"string\"},\"instructions\":{\"description\":\"Complete, self-contained instructions for each session.\",\"type\":\"string\"},\"modelSelection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.UGF0Y2g\",\"description\":\"Model for the sessions. Set provider and model together, or both to empty strings for the default model.\"},\"projectId\":{\"description\":\"Project the sessions start in, as project_id from schedules_list. An empty string starts them outside any project.\",\"type\":\"string\"},\"timeZone\":{\"description\":\"IANA time zone for the cron expression, such as Asia/Shanghai.\",\"type\":\"string\"},\"title\":{\"description\":\"Short name for the schedule list. An empty string clears it.\",\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.UGF0Y2g\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cron\":{\"description\":\"Five-field cron expression read in time_zone, such as 0 9 * * 1-5 for 9:00 on weekdays.\",\"type\":\"string\"},\"cwd\":{\"description\":\"Existing working directory for the sessions. An empty string uses the default workspace.\",\"type\":\"string\"},\"enabled\":{\"description\":\"False pauses the schedule; true resumes it.\",\"type\":\"boolean\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"description\":\"Schedule revision. The call is refused if the schedule changed since.\",\"type\":\"integer\"},\"id\":{\"description\":\"Schedule id from schedules_list.\",\"type\":\"string\"},\"instructions\":{\"description\":\"Complete, self-contained instructions for each session.\",\"type\":\"string\"},\"modelSelection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.UGF0Y2g\",\"description\":\"Model for the sessions. Set provider and model together, or both to empty strings for the default model.\"},\"projectId\":{\"description\":\"Project the sessions start in, as project_id from schedules_list. An empty string starts them outside any project.\",\"type\":\"string\"},\"timeZone\":{\"description\":\"IANA time zone for the cron expression, such as Asia/Shanghai.\",\"type\":\"string\"},\"title\":{\"description\":\"Short name for the schedule list. An empty string clears it.\",\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/update.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.QWNjZXB0ZWRSdW4\":{\"additionalProperties\":false,\"properties\":{\"firedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\",\"firedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.U25hcHNob3Q\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.c25hcHNob3RQcm9qZWN0aW9u\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.c25hcHNob3RQcm9qZWN0aW9u\":{\"additionalProperties\":false,\"properties\":{\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"latestRun\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.QWNjZXB0ZWRSdW4\"},\"modelSelection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\"},\"nextRunAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"type\":\"integer\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"instructions\",\"cwd\",\"modelSelection\",\"cron\",\"timeZone\",\"createdAt\",\"revision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"latestRun\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2NoZWR1bGVzL2ludGVybmFsL3NjaGVkdWxl.QWNjZXB0ZWRSdW4\"},\"modelSelection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\"},\"nextRunAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"type\":\"integer\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"instructions\",\"cwd\",\"modelSelection\",\"cron\",\"timeZone\",\"createdAt\",\"revision\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"schedules\",\"scope\":\"installation\"}"
+const SchedulesCapabilityJSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"Create one schedule definition.\",\"input\":{\"$defs\":{\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"enabled\":{\"type\":\"boolean\"},\"instructions\":{\"type\":\"string\"},\"modelSelection\":{\"$ref\":\"#/$defs/Selection\"},\"projectId\":{\"type\":\"string\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"title\",\"instructions\",\"cwd\",\"cron\",\"timeZone\",\"enabled\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/create.v2\",\"output\":{\"$defs\":{\"AcceptedRun\":{\"additionalProperties\":false,\"properties\":{\"firedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\",\"firedAt\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"latestRun\":{\"$ref\":\"#/$defs/AcceptedRun\"},\"modelSelection\":{\"$ref\":\"#/$defs/Selection\"},\"nextRunAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"instructions\",\"cwd\",\"modelSelection\",\"cron\",\"timeZone\",\"createdAt\",\"revision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Delete one schedule using its inspected revision.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"description\":\"Schedule revision. The call is refused if the schedule changed since.\",\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"},\"id\":{\"description\":\"Schedule id from schedules_list.\",\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/delete.v3\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"List schedule definitions and their latest accepted Runs, optionally for a Project.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cursor\":{\"description\":\"next_cursor from the previous page. Omit for the first page.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum schedules per page, up to 100. Defaults to 100.\",\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"projectId\":{\"description\":\"Only list the schedules of this project. Omit to list all.\",\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.schedules/list.v2\",\"output\":{\"$defs\":{\"AcceptedRun\":{\"additionalProperties\":false,\"properties\":{\"firedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\",\"firedAt\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"Snapshot\":{\"$ref\":\"#/$defs/snapshotProjection\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"},\"snapshotProjection\":{\"additionalProperties\":false,\"properties\":{\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"latestRun\":{\"$ref\":\"#/$defs/AcceptedRun\"},\"modelSelection\":{\"$ref\":\"#/$defs/Selection\"},\"nextRunAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"instructions\",\"cwd\",\"modelSelection\",\"cron\",\"timeZone\",\"createdAt\",\"revision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/Snapshot\"},\"type\":\"array\"}},\"required\":[\"rows\",\"nextCursor\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Capture and reconcile one manual Run through its original Runtime acceptance.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"description\":\"Schedule id from schedules_list.\",\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/runNow.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Change one schedule using its inspected revision.\",\"input\":{\"$defs\":{\"Patch\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cron\":{\"description\":\"Five-field cron expression read in time_zone, such as 0 9 * * 1-5 for 9:00 on weekdays.\",\"type\":\"string\"},\"cwd\":{\"description\":\"Existing working directory for the sessions. An empty string uses the default workspace.\",\"type\":\"string\"},\"enabled\":{\"description\":\"False pauses the schedule; true resumes it.\",\"type\":\"boolean\"},\"expectedRevision\":{\"description\":\"Schedule revision. The call is refused if the schedule changed since.\",\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"},\"id\":{\"description\":\"Schedule id from schedules_list.\",\"type\":\"string\"},\"instructions\":{\"description\":\"Complete, self-contained instructions for each session.\",\"type\":\"string\"},\"modelSelection\":{\"$ref\":\"#/$defs/Patch\",\"description\":\"Model for the sessions. Set provider and model together, or both to empty strings for the default model.\"},\"projectId\":{\"description\":\"Project the sessions start in, as project_id from schedules_list. An empty string starts them outside any project.\",\"type\":\"string\"},\"timeZone\":{\"description\":\"IANA time zone for the cron expression, such as Asia/Shanghai.\",\"type\":\"string\"},\"title\":{\"description\":\"Short name for the schedule list. An empty string clears it.\",\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.schedules/update.v2\",\"output\":{\"$defs\":{\"AcceptedRun\":{\"additionalProperties\":false,\"properties\":{\"firedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"runId\",\"firedAt\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"cron\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"latestRun\":{\"$ref\":\"#/$defs/AcceptedRun\"},\"modelSelection\":{\"$ref\":\"#/$defs/Selection\"},\"nextRunAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"projectId\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"},\"timeZone\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"instructions\",\"cwd\",\"modelSelection\",\"cron\",\"timeZone\",\"createdAt\",\"revision\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"schedules\",\"scope\":\"installation\"}"
 
 const SchedulesCreateV2Method = "flame.schedules/create.v2"
 

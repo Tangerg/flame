@@ -5,7 +5,7 @@
       "description": "Prepare opaque JSON for this feedback command and retain its original decision.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl": {
+          "ContributionSource": {
             "additionalProperties": false,
             "properties": {
               "contribution": {
@@ -25,31 +25,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9leHRlbnNpb24.RmVlZGJhY2tEcmFmdA": {
-            "additionalProperties": false,
-            "properties": {
-              "itemId": {
-                "type": "string"
-              },
-              "payload": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.SlNPTg"
-              },
-              "runId": {
-                "type": "string"
-              },
-              "sessionId": {
-                "type": "string"
-              },
-              "source": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl"
-              }
-            },
-            "required": [
-              "payload"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.SlNPTg": true
+          "JSON": true
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
@@ -58,7 +34,7 @@
             "type": "string"
           },
           "payload": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.SlNPTg"
+            "$ref": "#/$defs/JSON"
           },
           "runId": {
             "type": "string"
@@ -67,7 +43,7 @@
             "type": "string"
           },
           "source": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl"
+            "$ref": "#/$defs/ContributionSource"
           }
         },
         "required": [
@@ -78,9 +54,6 @@
       "kind": "command",
       "name": "flame.feedback/prepare.v2",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.SlNPTg": true
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema"
       },
       "target": "installation"

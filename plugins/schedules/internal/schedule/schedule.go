@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/sdk/go/exactint"
-	"github.com/Tangerg/flame/sdk/go/instant"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 )
 
@@ -53,8 +52,8 @@ type Snapshot struct {
 	Cron           string               `json:"cron"`
 	TimeZone       string               `json:"timeZone"`
 	LatestRun      AcceptedRun          `json:"latestRun,omitzero"`
-	NextRunAt      instant.Timestamp    `json:"nextRunAt,omitzero" jsonschema:"format=date-time"`
-	CreatedAt      instant.Timestamp    `json:"createdAt" jsonschema:"format=date-time"`
+	NextRunAt      time.Time            `json:"nextRunAt,omitzero"`
+	CreatedAt      time.Time            `json:"createdAt"`
 	Revision       uint64               `json:"revision"`
 }
 
@@ -112,12 +111,12 @@ func Restore(snapshot Snapshot) (Schedule, error) {
 	if err != nil {
 		return Schedule{}, err
 	}
-	snapshot.LatestRun.FiredAt.Time = canonicalTime(snapshot.LatestRun.FiredAt.Time)
+	snapshot.LatestRun.FiredAt = canonicalTime(snapshot.LatestRun.FiredAt)
 	value := Schedule{
 		id: parsedID, projectID: snapshot.ProjectID, title: snapshot.Title, instructions: snapshot.Instructions,
 		cwd: snapshot.CWD, modelSelection: snapshot.ModelSelection, recurrence: recurrence,
 		latestRun: snapshot.LatestRun,
-		nextRunAt: canonicalTime(snapshot.NextRunAt.Time), createdAt: canonicalTime(snapshot.CreatedAt.Time),
+		nextRunAt: canonicalTime(snapshot.NextRunAt), createdAt: canonicalTime(snapshot.CreatedAt),
 		revision: revision,
 	}
 	if err := value.Validate(); err != nil {
@@ -192,7 +191,7 @@ func (s Schedule) Snapshot() Snapshot {
 	return Snapshot{
 		ID: s.id.String(), ProjectID: s.projectID, Title: s.title, Instructions: s.instructions, CWD: s.cwd,
 		ModelSelection: s.modelSelection, Cron: s.recurrence.Cron(), TimeZone: s.recurrence.TimeZone(),
-		LatestRun: s.latestRun, NextRunAt: instant.Timestamp{Time: s.nextRunAt}, CreatedAt: instant.Timestamp{Time: s.createdAt},
+		LatestRun: s.latestRun, NextRunAt: s.nextRunAt, CreatedAt: s.createdAt,
 		Revision: s.revision.Value(),
 	}
 }

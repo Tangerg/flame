@@ -3,6 +3,18 @@ package testsupport
 
 import framevalue "github.com/Tangerg/frame/sdk/go/value"
 
+type KnowledgebaseClaimReadState string
+
+const (
+	KnowledgebaseClaimReadStateCurrent     KnowledgebaseClaimReadState = "current"
+	KnowledgebaseClaimReadStateRecheck     KnowledgebaseClaimReadState = "recheck"
+	KnowledgebaseClaimReadStateUnavailable KnowledgebaseClaimReadState = "unavailable"
+)
+
+func (KnowledgebaseClaimReadState) JSONSchemaEnum() []string {
+	return []string{string(KnowledgebaseClaimReadStateCurrent), string(KnowledgebaseClaimReadStateRecheck), string(KnowledgebaseClaimReadStateUnavailable)}
+}
+
 type KnowledgebaseClaimSummaryState string
 
 const (
@@ -27,28 +39,16 @@ func (KnowledgebaseLineState) JSONSchemaEnum() []string {
 	return []string{string(KnowledgebaseLineStateComparable), string(KnowledgebaseLineStateInvalidPrice), string(KnowledgebaseLineStateInvalidTerms)}
 }
 
-type KnowledgebaseReadClaimV1OutputWireClaimReadState string
+type KnowledgebaseReadClaimV1OutputState string
 
 const (
-	KnowledgebaseReadClaimV1OutputWireClaimReadStateCurrent     KnowledgebaseReadClaimV1OutputWireClaimReadState = "current"
-	KnowledgebaseReadClaimV1OutputWireClaimReadStateRecheck     KnowledgebaseReadClaimV1OutputWireClaimReadState = "recheck"
-	KnowledgebaseReadClaimV1OutputWireClaimReadStateUnavailable KnowledgebaseReadClaimV1OutputWireClaimReadState = "unavailable"
+	KnowledgebaseReadClaimV1OutputStateCurrent     KnowledgebaseReadClaimV1OutputState = "current"
+	KnowledgebaseReadClaimV1OutputStateRecheck     KnowledgebaseReadClaimV1OutputState = "recheck"
+	KnowledgebaseReadClaimV1OutputStateUnavailable KnowledgebaseReadClaimV1OutputState = "unavailable"
 )
 
-func (KnowledgebaseReadClaimV1OutputWireClaimReadState) JSONSchemaEnum() []string {
-	return []string{string(KnowledgebaseReadClaimV1OutputWireClaimReadStateCurrent), string(KnowledgebaseReadClaimV1OutputWireClaimReadStateRecheck), string(KnowledgebaseReadClaimV1OutputWireClaimReadStateUnavailable)}
-}
-
-type KnowledgebaseReadWorkV1OutputWireClaimReadState string
-
-const (
-	KnowledgebaseReadWorkV1OutputWireClaimReadStateCurrent     KnowledgebaseReadWorkV1OutputWireClaimReadState = "current"
-	KnowledgebaseReadWorkV1OutputWireClaimReadStateRecheck     KnowledgebaseReadWorkV1OutputWireClaimReadState = "recheck"
-	KnowledgebaseReadWorkV1OutputWireClaimReadStateUnavailable KnowledgebaseReadWorkV1OutputWireClaimReadState = "unavailable"
-)
-
-func (KnowledgebaseReadWorkV1OutputWireClaimReadState) JSONSchemaEnum() []string {
-	return []string{string(KnowledgebaseReadWorkV1OutputWireClaimReadStateCurrent), string(KnowledgebaseReadWorkV1OutputWireClaimReadStateRecheck), string(KnowledgebaseReadWorkV1OutputWireClaimReadStateUnavailable)}
+func (KnowledgebaseReadClaimV1OutputState) JSONSchemaEnum() []string {
+	return []string{string(KnowledgebaseReadClaimV1OutputStateCurrent), string(KnowledgebaseReadClaimV1OutputStateRecheck), string(KnowledgebaseReadClaimV1OutputStateUnavailable)}
 }
 
 type KnowledgebaseSupplierComparisonState string
@@ -74,7 +74,16 @@ func (KnowledgebaseTableGapKind) JSONSchemaEnum() []string {
 	return []string{string(KnowledgebaseTableGapKindColumnsUnaligned), string(KnowledgebaseTableGapKindEmptyRange)}
 }
 
-type KnowledgebaseAcceptClaimV1InputWireMaterialCitation struct {
+type KnowledgebaseAcceptClaimV1Input struct {
+	Citations        []*KnowledgebaseAcceptClaimV1InputMaterialCitation `json:"citations"`
+	ExpectedRevision framevalue.Number                                  `json:"expectedRevision"`
+	Id               string                                             `json:"id"`
+	Project          string                                             `json:"project"`
+	Reason           string                                             `json:"reason"`
+	Statement        string                                             `json:"statement"`
+}
+
+type KnowledgebaseAcceptClaimV1InputMaterialCitation struct {
 	DocumentId  string            `json:"documentId"`
 	FirstColumn framevalue.Number `json:"firstColumn,omitzero"`
 	FirstLine   framevalue.Number `json:"firstLine"`
@@ -84,45 +93,48 @@ type KnowledgebaseAcceptClaimV1InputWireMaterialCitation struct {
 	Revision    framevalue.Number `json:"revision"`
 }
 
-type KnowledgebaseAcceptClaimV1OutputInstantTimestamp string
+type KnowledgebaseAcceptClaimV1Output struct {
+	AcceptedAt string            `json:"acceptedAt"`
+	Id         string            `json:"id"`
+	Revision   framevalue.Number `json:"revision"`
+}
 
-type KnowledgebaseAcceptWorkV1InputWireArtifactRef struct {
+type KnowledgebaseAcceptWorkV1Input struct {
+	Artifact         *KnowledgebaseAcceptWorkV1InputArtifactRef    `json:"artifact"`
+	Claims           []*KnowledgebaseClaimRef                      `json:"claims"`
+	ExpectedRevision framevalue.Number                             `json:"expectedRevision"`
+	Id               string                                        `json:"id"`
+	Method           *KnowledgebaseAcceptWorkV1InputResearchMethod `json:"method"`
+	Project          string                                        `json:"project"`
+	Title            string                                        `json:"title"`
+}
+
+type KnowledgebaseAcceptWorkV1InputArtifactRef struct {
 	Id             string  `json:"id"`
 	InstallationId string  `json:"installationId"`
 	Object         *string `json:"object,omitzero"`
 	Revision       string  `json:"revision"`
 }
 
-type KnowledgebaseAcceptWorkV1InputWireResearchMethod struct {
+type KnowledgebaseAcceptWorkV1InputResearchMethod struct {
 	Instructions string `json:"instructions"`
 	Name         string `json:"name"`
 }
 
-type KnowledgebaseAcceptWorkV1OutputWireWorkReceipt struct {
+type KnowledgebaseAcceptWorkV1Output struct {
 	Id            string            `json:"id"`
 	MethodVersion string            `json:"methodVersion"`
 	Revision      framevalue.Number `json:"revision"`
 }
 
-type KnowledgebaseClaimAcceptInput struct {
-	Citations        []*KnowledgebaseAcceptClaimV1InputWireMaterialCitation `json:"citations"`
-	ExpectedRevision framevalue.Number                                      `json:"expectedRevision"`
-	Id               string                                                 `json:"id"`
-	Project          string                                                 `json:"project"`
-	Reason           string                                                 `json:"reason"`
-	Statement        string                                                 `json:"statement"`
-}
-
-type KnowledgebaseClaimReadInput struct {
-	Id       string            `json:"id"`
-	Project  string            `json:"project"`
-	Revision framevalue.Number `json:"revision,omitzero"`
-}
-
-type KnowledgebaseClaimReceipt struct {
-	AcceptedAt KnowledgebaseAcceptClaimV1OutputInstantTimestamp `json:"acceptedAt"`
-	Id         string                                           `json:"id"`
-	Revision   framevalue.Number                                `json:"revision"`
+type KnowledgebaseClaimRead struct {
+	AcceptedAt string                                        `json:"acceptedAt"`
+	Evidence   []*KnowledgebaseReadWorkV1OutputClaimEvidence `json:"evidence"`
+	Id         string                                        `json:"id"`
+	Reason     *string                                       `json:"reason,omitzero"`
+	Revision   framevalue.Number                             `json:"revision"`
+	State      KnowledgebaseClaimReadState                   `json:"state"`
+	Statement  *string                                       `json:"statement,omitzero"`
 }
 
 type KnowledgebaseClaimRef struct {
@@ -137,12 +149,19 @@ type KnowledgebaseClaimSummary struct {
 	Statement *string                        `json:"statement,omitzero"`
 }
 
-type KnowledgebaseCompareQuotesV2InputQuotesBasis struct {
+type KnowledgebaseCompareQuotesV2Input struct {
+	AnalysisInstallation string                                  `json:"analysisInstallation"`
+	Basis                *KnowledgebaseCompareQuotesV2InputBasis `json:"basis"`
+	Offers               []*KnowledgebaseSupplierQuote           `json:"offers"`
+	Project              string                                  `json:"project"`
+}
+
+type KnowledgebaseCompareQuotesV2InputBasis struct {
 	Currency string `json:"currency"`
 	Unit     string `json:"unit"`
 }
 
-type KnowledgebaseCompareQuotesV2InputWireMaterialCitation struct {
+type KnowledgebaseCompareQuotesV2InputMaterialCitation struct {
 	DocumentId  string            `json:"documentId"`
 	FirstColumn framevalue.Number `json:"firstColumn,omitzero"`
 	FirstLine   framevalue.Number `json:"firstLine"`
@@ -152,12 +171,19 @@ type KnowledgebaseCompareQuotesV2InputWireMaterialCitation struct {
 	Revision    framevalue.Number `json:"revision"`
 }
 
-type KnowledgebaseCompareQuotesV2OutputQuotesBasis struct {
+type KnowledgebaseCompareQuotesV2Output struct {
+	Basis   *KnowledgebaseCompareQuotesV2OutputBasis   `json:"basis"`
+	Rows    []*KnowledgebaseSupplierComparison         `json:"rows"`
+	Rule    *string                                    `json:"rule,omitzero"`
+	Summary *KnowledgebaseCompareQuotesV2OutputSummary `json:"summary,omitzero"`
+}
+
+type KnowledgebaseCompareQuotesV2OutputBasis struct {
 	Currency string `json:"currency"`
 	Unit     string `json:"unit"`
 }
 
-type KnowledgebaseCompareQuotesV2OutputWireClaimEvidence struct {
+type KnowledgebaseCompareQuotesV2OutputClaimEvidence struct {
 	DocumentId   string            `json:"documentId"`
 	Excerpt      string            `json:"excerpt"`
 	FirstColumn  framevalue.Number `json:"firstColumn,omitzero"`
@@ -171,6 +197,12 @@ type KnowledgebaseCompareQuotesV2OutputWireClaimEvidence struct {
 	Title        string            `json:"title"`
 }
 
+type KnowledgebaseCompareQuotesV2OutputSummary struct {
+	Highest string `json:"highest"`
+	Lowest  string `json:"lowest"`
+	Spread  string `json:"spread"`
+}
+
 type KnowledgebaseContent struct {
 	Id      string  `json:"id"`
 	Project *string `json:"project,omitzero"`
@@ -179,7 +211,7 @@ type KnowledgebaseContent struct {
 	Title   string  `json:"title"`
 }
 
-type KnowledgebaseCorrectPDFInput struct {
+type KnowledgebaseCorrectPdfPageV1Input struct {
 	ExpectedRevision framevalue.Number `json:"expectedRevision"`
 	Id               string            `json:"id"`
 	Page             framevalue.Number `json:"page"`
@@ -187,18 +219,18 @@ type KnowledgebaseCorrectPDFInput struct {
 	Text             string            `json:"text"`
 }
 
-type KnowledgebaseCorrectPdfPageV1OutputKnowledgeHeader struct {
-	Chunks   framevalue.Number                                      `json:"chunks"`
-	Id       string                                                 `json:"id"`
-	Pdf      *KnowledgebaseCorrectPdfPageV1OutputKnowledgePDFSource `json:"pdf,omitzero"`
-	Project  *string                                                `json:"project,omitzero"`
-	Revision framevalue.Number                                      `json:"revision"`
-	Source   string                                                 `json:"source"`
-	Space    string                                                 `json:"space"`
-	Title    string                                                 `json:"title"`
+type KnowledgebaseCorrectPdfPageV1Output struct {
+	Chunks   framevalue.Number                             `json:"chunks"`
+	Id       string                                        `json:"id"`
+	Pdf      *KnowledgebaseCorrectPdfPageV1OutputPDFSource `json:"pdf,omitzero"`
+	Project  *string                                       `json:"project,omitzero"`
+	Revision framevalue.Number                             `json:"revision"`
+	Source   string                                        `json:"source"`
+	Space    string                                        `json:"space"`
+	Title    string                                        `json:"title"`
 }
 
-type KnowledgebaseCorrectPdfPageV1OutputKnowledgePDFSource struct {
+type KnowledgebaseCorrectPdfPageV1OutputPDFSource struct {
 	Gaps           *[]framevalue.Number `json:"gaps,omitzero"`
 	Id             string               `json:"id"`
 	InstallationId string               `json:"installationId"`
@@ -206,20 +238,12 @@ type KnowledgebaseCorrectPdfPageV1OutputKnowledgePDFSource struct {
 	Revision       string               `json:"revision"`
 }
 
-type KnowledgebaseDeleteV1InputWireDocumentInput struct {
+type KnowledgebaseDeleteV1Input struct {
 	ExpectedRevision framevalue.Number `json:"expectedRevision"`
 	Id               string            `json:"id"`
 }
 
 type KnowledgebaseDeleteV1Output bool
-
-type KnowledgebaseDocumentRead struct {
-	Document  *KnowledgebaseReadV2OutputKnowledgeHeader `json:"document"`
-	Page      framevalue.Number                         `json:"page,omitzero"`
-	PageLines framevalue.Number                         `json:"pageLines,omitzero"`
-	Pages     framevalue.Number                         `json:"pages"`
-	Text      string                                    `json:"text"`
-}
 
 type KnowledgebaseEvidence struct {
 	AcceptedSha256 *string `json:"acceptedSha256,omitzero"`
@@ -231,12 +255,7 @@ type KnowledgebaseEvidence struct {
 	Title          *string `json:"title,omitzero"`
 }
 
-type KnowledgebaseImportInput struct {
-	Content          *KnowledgebaseContent `json:"content"`
-	ExpectedRevision framevalue.Number     `json:"expectedRevision"`
-}
-
-type KnowledgebaseImportPDFInput struct {
+type KnowledgebaseImportPdfV1Input struct {
 	ExpectedRevision framevalue.Number          `json:"expectedRevision"`
 	FirstPageText    *string                    `json:"firstPageText,omitzero"`
 	Id               string                     `json:"id"`
@@ -244,18 +263,18 @@ type KnowledgebaseImportPDFInput struct {
 	Source           *KnowledgebasePDFReference `json:"source"`
 }
 
-type KnowledgebaseImportPdfV1OutputKnowledgeHeader struct {
-	Chunks   framevalue.Number                                 `json:"chunks"`
-	Id       string                                            `json:"id"`
-	Pdf      *KnowledgebaseImportPdfV1OutputKnowledgePDFSource `json:"pdf,omitzero"`
-	Project  *string                                           `json:"project,omitzero"`
-	Revision framevalue.Number                                 `json:"revision"`
-	Source   string                                            `json:"source"`
-	Space    string                                            `json:"space"`
-	Title    string                                            `json:"title"`
+type KnowledgebaseImportPdfV1Output struct {
+	Chunks   framevalue.Number                        `json:"chunks"`
+	Id       string                                   `json:"id"`
+	Pdf      *KnowledgebaseImportPdfV1OutputPDFSource `json:"pdf,omitzero"`
+	Project  *string                                  `json:"project,omitzero"`
+	Revision framevalue.Number                        `json:"revision"`
+	Source   string                                   `json:"source"`
+	Space    string                                   `json:"space"`
+	Title    string                                   `json:"title"`
 }
 
-type KnowledgebaseImportPdfV1OutputKnowledgePDFSource struct {
+type KnowledgebaseImportPdfV1OutputPDFSource struct {
 	Gaps           *[]framevalue.Number `json:"gaps,omitzero"`
 	Id             string               `json:"id"`
 	InstallationId string               `json:"installationId"`
@@ -263,35 +282,28 @@ type KnowledgebaseImportPdfV1OutputKnowledgePDFSource struct {
 	Revision       string               `json:"revision"`
 }
 
-type KnowledgebaseImportV1OutputKnowledgeHeader struct {
-	Chunks   framevalue.Number                              `json:"chunks"`
-	Id       string                                         `json:"id"`
-	Pdf      *KnowledgebaseImportV1OutputKnowledgePDFSource `json:"pdf,omitzero"`
-	Project  *string                                        `json:"project,omitzero"`
-	Revision framevalue.Number                              `json:"revision"`
-	Source   string                                         `json:"source"`
-	Space    string                                         `json:"space"`
-	Title    string                                         `json:"title"`
+type KnowledgebaseImportV1Input struct {
+	Content          *KnowledgebaseContent `json:"content"`
+	ExpectedRevision framevalue.Number     `json:"expectedRevision"`
 }
 
-type KnowledgebaseImportV1OutputKnowledgePDFSource struct {
+type KnowledgebaseImportV1Output struct {
+	Chunks   framevalue.Number                     `json:"chunks"`
+	Id       string                                `json:"id"`
+	Pdf      *KnowledgebaseImportV1OutputPDFSource `json:"pdf,omitzero"`
+	Project  *string                               `json:"project,omitzero"`
+	Revision framevalue.Number                     `json:"revision"`
+	Source   string                                `json:"source"`
+	Space    string                                `json:"space"`
+	Title    string                                `json:"title"`
+}
+
+type KnowledgebaseImportV1OutputPDFSource struct {
 	Gaps           *[]framevalue.Number `json:"gaps,omitzero"`
 	Id             string               `json:"id"`
 	InstallationId string               `json:"installationId"`
 	Render         string               `json:"render"`
 	Revision       string               `json:"revision"`
-}
-
-type KnowledgebaseKnowledgeSummary struct {
-	Chunks          framevalue.Number                            `json:"chunks"`
-	Id              string                                       `json:"id"`
-	MissingPdfPages *[]framevalue.Number                         `json:"missingPdfPages,omitzero"`
-	Pdf             *KnowledgebaseListV1OutputKnowledgePDFSource `json:"pdf,omitzero"`
-	Project         *string                                      `json:"project,omitzero"`
-	Revision        framevalue.Number                            `json:"revision"`
-	Source          string                                       `json:"source"`
-	Space           string                                       `json:"space"`
-	Title           string                                       `json:"title"`
 }
 
 type KnowledgebaseLine struct {
@@ -305,19 +317,19 @@ type KnowledgebaseLineRange struct {
 	Page      framevalue.Number `json:"page"`
 }
 
-type KnowledgebaseListClaimsV1InputWireProjectScope struct {
+type KnowledgebaseListClaimsV1Input struct {
 	Project string `json:"project"`
 }
 
 type KnowledgebaseListClaimsV1Output []*KnowledgebaseClaimSummary
 
-type KnowledgebaseListInput struct {
+type KnowledgebaseListV1Input struct {
 	Project *string `json:"project,omitzero"`
 }
 
-type KnowledgebaseListV1Output []*KnowledgebaseKnowledgeSummary
+type KnowledgebaseListV1Output []*KnowledgebaseListV1OutputSummary
 
-type KnowledgebaseListV1OutputKnowledgePDFSource struct {
+type KnowledgebaseListV1OutputPDFSource struct {
 	Gaps           *[]framevalue.Number `json:"gaps,omitzero"`
 	Id             string               `json:"id"`
 	InstallationId string               `json:"installationId"`
@@ -325,53 +337,57 @@ type KnowledgebaseListV1OutputKnowledgePDFSource struct {
 	Revision       string               `json:"revision"`
 }
 
-type KnowledgebaseListWorkV1InputWireProjectScope struct {
+type KnowledgebaseListV1OutputSummary struct {
+	Chunks          framevalue.Number                   `json:"chunks"`
+	Id              string                              `json:"id"`
+	MissingPdfPages *[]framevalue.Number                `json:"missingPdfPages,omitzero"`
+	Pdf             *KnowledgebaseListV1OutputPDFSource `json:"pdf,omitzero"`
+	Project         *string                             `json:"project,omitzero"`
+	Revision        framevalue.Number                   `json:"revision"`
+	Source          string                              `json:"source"`
+	Space           string                              `json:"space"`
+	Title           string                              `json:"title"`
+}
+
+type KnowledgebaseListWorkV1Input struct {
 	Project string `json:"project"`
 }
 
-type KnowledgebaseListWorkV1Output []*KnowledgebaseListWorkV1OutputWireWorkReceipt
-
-type KnowledgebaseListWorkV1OutputWireWorkReceipt struct {
-	Id            string            `json:"id"`
-	MethodVersion string            `json:"methodVersion"`
-	Revision      framevalue.Number `json:"revision"`
-}
+type KnowledgebaseListWorkV1Output []*KnowledgebaseWorkReceipt
 
 type KnowledgebaseMatch struct {
-	Chunk    framevalue.Number                           `json:"chunk"`
-	Document *KnowledgebaseSearchV2OutputKnowledgeHeader `json:"document"`
-	Score    KnowledgebaseNumber                         `json:"score"`
-	Start    *KnowledgebaseSourcePosition                `json:"start"`
-	Text     string                                      `json:"text"`
+	Chunk    framevalue.Number                  `json:"chunk"`
+	Document *KnowledgebaseSearchV2OutputHeader `json:"document"`
+	Score    framevalue.Number                  `json:"score"`
+	Start    *KnowledgebaseSourcePosition       `json:"start"`
+	Text     string                             `json:"text"`
 }
 
-type KnowledgebaseMoveInput struct {
+type KnowledgebaseMoveV1Input struct {
 	ExpectedRevision framevalue.Number `json:"expectedRevision"`
 	Id               string            `json:"id"`
 	Project          string            `json:"project"`
 	TargetProject    string            `json:"targetProject"`
 }
 
-type KnowledgebaseMoveV1OutputKnowledgeHeader struct {
-	Chunks   framevalue.Number                            `json:"chunks"`
-	Id       string                                       `json:"id"`
-	Pdf      *KnowledgebaseMoveV1OutputKnowledgePDFSource `json:"pdf,omitzero"`
-	Project  *string                                      `json:"project,omitzero"`
-	Revision framevalue.Number                            `json:"revision"`
-	Source   string                                       `json:"source"`
-	Space    string                                       `json:"space"`
-	Title    string                                       `json:"title"`
+type KnowledgebaseMoveV1Output struct {
+	Chunks   framevalue.Number                   `json:"chunks"`
+	Id       string                              `json:"id"`
+	Pdf      *KnowledgebaseMoveV1OutputPDFSource `json:"pdf,omitzero"`
+	Project  *string                             `json:"project,omitzero"`
+	Revision framevalue.Number                   `json:"revision"`
+	Source   string                              `json:"source"`
+	Space    string                              `json:"space"`
+	Title    string                              `json:"title"`
 }
 
-type KnowledgebaseMoveV1OutputKnowledgePDFSource struct {
+type KnowledgebaseMoveV1OutputPDFSource struct {
 	Gaps           *[]framevalue.Number `json:"gaps,omitzero"`
 	Id             string               `json:"id"`
 	InstallationId string               `json:"installationId"`
 	Render         string               `json:"render"`
 	Revision       string               `json:"revision"`
 }
-
-type KnowledgebaseNumber struct{ framevalue.Number }
 
 type KnowledgebasePDFReference struct {
 	Id             string `json:"id"`
@@ -385,29 +401,23 @@ type KnowledgebasePageLine struct {
 	Page framevalue.Number `json:"page"`
 }
 
-type KnowledgebaseQuoteComparison struct {
-	Basis   *KnowledgebaseCompareQuotesV2OutputQuotesBasis `json:"basis"`
-	Rows    []*KnowledgebaseSupplierComparison             `json:"rows"`
-	Rule    *string                                        `json:"rule,omitzero"`
-	Summary *KnowledgebaseQuotesSummary                    `json:"summary,omitzero"`
+type KnowledgebaseReadClaimV1Input struct {
+	Id       string            `json:"id"`
+	Project  string            `json:"project"`
+	Revision framevalue.Number `json:"revision,omitzero"`
 }
 
-type KnowledgebaseQuoteComparisonInput struct {
-	AnalysisInstallation string                                        `json:"analysisInstallation"`
-	Basis                *KnowledgebaseCompareQuotesV2InputQuotesBasis `json:"basis"`
-	Offers               []*KnowledgebaseSupplierQuote                 `json:"offers"`
-	Project              string                                        `json:"project"`
+type KnowledgebaseReadClaimV1Output struct {
+	AcceptedAt string                                         `json:"acceptedAt"`
+	Evidence   []*KnowledgebaseReadClaimV1OutputClaimEvidence `json:"evidence"`
+	Id         string                                         `json:"id"`
+	Reason     *string                                        `json:"reason,omitzero"`
+	Revision   framevalue.Number                              `json:"revision"`
+	State      KnowledgebaseReadClaimV1OutputState            `json:"state"`
+	Statement  *string                                        `json:"statement,omitzero"`
 }
 
-type KnowledgebaseQuotesSummary struct {
-	Highest string `json:"highest"`
-	Lowest  string `json:"lowest"`
-	Spread  string `json:"spread"`
-}
-
-type KnowledgebaseReadClaimV1OutputInstantTimestamp string
-
-type KnowledgebaseReadClaimV1OutputWireClaimEvidence struct {
+type KnowledgebaseReadClaimV1OutputClaimEvidence struct {
 	DocumentId   string            `json:"documentId"`
 	Excerpt      string            `json:"excerpt"`
 	FirstColumn  framevalue.Number `json:"firstColumn,omitzero"`
@@ -421,17 +431,41 @@ type KnowledgebaseReadClaimV1OutputWireClaimEvidence struct {
 	Title        string            `json:"title"`
 }
 
-type KnowledgebaseReadClaimV1OutputWireClaimRead struct {
-	AcceptedAt KnowledgebaseReadClaimV1OutputInstantTimestamp     `json:"acceptedAt"`
-	Evidence   []*KnowledgebaseReadClaimV1OutputWireClaimEvidence `json:"evidence"`
-	Id         string                                             `json:"id"`
-	Reason     *string                                            `json:"reason,omitzero"`
-	Revision   framevalue.Number                                  `json:"revision"`
-	State      KnowledgebaseReadClaimV1OutputWireClaimReadState   `json:"state"`
-	Statement  *string                                            `json:"statement,omitzero"`
+type KnowledgebaseReadTableV1Input struct {
+	Header   *KnowledgebasePageLine    `json:"header"`
+	Id       string                    `json:"id"`
+	Project  *string                   `json:"project,omitzero"`
+	Ranges   []*KnowledgebaseLineRange `json:"ranges"`
+	Revision framevalue.Number         `json:"revision"`
 }
 
-type KnowledgebaseReadInput struct {
+type KnowledgebaseReadTableV1Output struct {
+	Document *KnowledgebaseReadTableV1OutputHeader `json:"document"`
+	Gaps     []*KnowledgebaseTableGap              `json:"gaps"`
+	Header   []*KnowledgebaseTableCell             `json:"header"`
+	Rows     []*KnowledgebaseTableRow              `json:"rows"`
+}
+
+type KnowledgebaseReadTableV1OutputHeader struct {
+	Chunks   framevalue.Number                        `json:"chunks"`
+	Id       string                                   `json:"id"`
+	Pdf      *KnowledgebaseReadTableV1OutputPDFSource `json:"pdf,omitzero"`
+	Project  *string                                  `json:"project,omitzero"`
+	Revision framevalue.Number                        `json:"revision"`
+	Source   string                                   `json:"source"`
+	Space    string                                   `json:"space"`
+	Title    string                                   `json:"title"`
+}
+
+type KnowledgebaseReadTableV1OutputPDFSource struct {
+	Gaps           *[]framevalue.Number `json:"gaps,omitzero"`
+	Id             string               `json:"id"`
+	InstallationId string               `json:"installationId"`
+	Render         string               `json:"render"`
+	Revision       string               `json:"revision"`
+}
+
+type KnowledgebaseReadV2Input struct {
 	Id       string                    `json:"id"`
 	Page     framevalue.Number         `json:"page,omitzero"`
 	Project  *string                   `json:"project,omitzero"`
@@ -439,18 +473,26 @@ type KnowledgebaseReadInput struct {
 	Revision framevalue.Number         `json:"revision,omitzero"`
 }
 
-type KnowledgebaseReadTableV1OutputKnowledgeHeader struct {
-	Chunks   framevalue.Number                                 `json:"chunks"`
-	Id       string                                            `json:"id"`
-	Pdf      *KnowledgebaseReadTableV1OutputKnowledgePDFSource `json:"pdf,omitzero"`
-	Project  *string                                           `json:"project,omitzero"`
-	Revision framevalue.Number                                 `json:"revision"`
-	Source   string                                            `json:"source"`
-	Space    string                                            `json:"space"`
-	Title    string                                            `json:"title"`
+type KnowledgebaseReadV2Output struct {
+	Document  *KnowledgebaseReadV2OutputHeader `json:"document"`
+	Page      framevalue.Number                `json:"page,omitzero"`
+	PageLines framevalue.Number                `json:"pageLines,omitzero"`
+	Pages     framevalue.Number                `json:"pages"`
+	Text      string                           `json:"text"`
 }
 
-type KnowledgebaseReadTableV1OutputKnowledgePDFSource struct {
+type KnowledgebaseReadV2OutputHeader struct {
+	Chunks   framevalue.Number                   `json:"chunks"`
+	Id       string                              `json:"id"`
+	Pdf      *KnowledgebaseReadV2OutputPDFSource `json:"pdf,omitzero"`
+	Project  *string                             `json:"project,omitzero"`
+	Revision framevalue.Number                   `json:"revision"`
+	Source   string                              `json:"source"`
+	Space    string                              `json:"space"`
+	Title    string                              `json:"title"`
+}
+
+type KnowledgebaseReadV2OutputPDFSource struct {
 	Gaps           *[]framevalue.Number `json:"gaps,omitzero"`
 	Id             string               `json:"id"`
 	InstallationId string               `json:"installationId"`
@@ -458,35 +500,32 @@ type KnowledgebaseReadTableV1OutputKnowledgePDFSource struct {
 	Revision       string               `json:"revision"`
 }
 
-type KnowledgebaseReadV2OutputKnowledgeHeader struct {
-	Chunks   framevalue.Number                            `json:"chunks"`
-	Id       string                                       `json:"id"`
-	Pdf      *KnowledgebaseReadV2OutputKnowledgePDFSource `json:"pdf,omitzero"`
-	Project  *string                                      `json:"project,omitzero"`
-	Revision framevalue.Number                            `json:"revision"`
-	Source   string                                       `json:"source"`
-	Space    string                                       `json:"space"`
-	Title    string                                       `json:"title"`
+type KnowledgebaseReadWorkV1Input struct {
+	Id       string            `json:"id"`
+	Project  string            `json:"project"`
+	Revision framevalue.Number `json:"revision,omitzero"`
 }
 
-type KnowledgebaseReadV2OutputKnowledgePDFSource struct {
-	Gaps           *[]framevalue.Number `json:"gaps,omitzero"`
-	Id             string               `json:"id"`
-	InstallationId string               `json:"installationId"`
-	Render         string               `json:"render"`
-	Revision       string               `json:"revision"`
+type KnowledgebaseReadWorkV1Output struct {
+	Artifact      *KnowledgebaseReadWorkV1OutputArtifactRef    `json:"artifact,omitzero"`
+	Claims        []*KnowledgebaseClaimRead                    `json:"claims"`
+	Evidence      *KnowledgebaseEvidence                       `json:"evidence,omitzero"`
+	Id            string                                       `json:"id"`
+	Method        *KnowledgebaseReadWorkV1OutputResearchMethod `json:"method,omitzero"`
+	MethodVersion string                                       `json:"methodVersion"`
+	Revision      framevalue.Number                            `json:"revision"`
+	State         string                                       `json:"state"`
+	Title         string                                       `json:"title"`
 }
 
-type KnowledgebaseReadWorkV1OutputInstantTimestamp string
-
-type KnowledgebaseReadWorkV1OutputWireArtifactRef struct {
+type KnowledgebaseReadWorkV1OutputArtifactRef struct {
 	Id             string  `json:"id"`
 	InstallationId string  `json:"installationId"`
 	Object         *string `json:"object,omitzero"`
 	Revision       string  `json:"revision"`
 }
 
-type KnowledgebaseReadWorkV1OutputWireClaimEvidence struct {
+type KnowledgebaseReadWorkV1OutputClaimEvidence struct {
 	DocumentId   string            `json:"documentId"`
 	Excerpt      string            `json:"excerpt"`
 	FirstColumn  framevalue.Number `json:"firstColumn,omitzero"`
@@ -500,38 +539,28 @@ type KnowledgebaseReadWorkV1OutputWireClaimEvidence struct {
 	Title        string            `json:"title"`
 }
 
-type KnowledgebaseReadWorkV1OutputWireClaimRead struct {
-	AcceptedAt KnowledgebaseReadWorkV1OutputInstantTimestamp     `json:"acceptedAt"`
-	Evidence   []*KnowledgebaseReadWorkV1OutputWireClaimEvidence `json:"evidence"`
-	Id         string                                            `json:"id"`
-	Reason     *string                                           `json:"reason,omitzero"`
-	Revision   framevalue.Number                                 `json:"revision"`
-	State      KnowledgebaseReadWorkV1OutputWireClaimReadState   `json:"state"`
-	Statement  *string                                           `json:"statement,omitzero"`
-}
-
-type KnowledgebaseReadWorkV1OutputWireResearchMethod struct {
+type KnowledgebaseReadWorkV1OutputResearchMethod struct {
 	Instructions string `json:"instructions"`
 	Name         string `json:"name"`
 }
 
-type KnowledgebaseReindexV1InputWireDocumentInput struct {
+type KnowledgebaseReindexV1Input struct {
 	ExpectedRevision framevalue.Number `json:"expectedRevision"`
 	Id               string            `json:"id"`
 }
 
-type KnowledgebaseReindexV1OutputKnowledgeHeader struct {
-	Chunks   framevalue.Number                               `json:"chunks"`
-	Id       string                                          `json:"id"`
-	Pdf      *KnowledgebaseReindexV1OutputKnowledgePDFSource `json:"pdf,omitzero"`
-	Project  *string                                         `json:"project,omitzero"`
-	Revision framevalue.Number                               `json:"revision"`
-	Source   string                                          `json:"source"`
-	Space    string                                          `json:"space"`
-	Title    string                                          `json:"title"`
+type KnowledgebaseReindexV1Output struct {
+	Chunks   framevalue.Number                      `json:"chunks"`
+	Id       string                                 `json:"id"`
+	Pdf      *KnowledgebaseReindexV1OutputPDFSource `json:"pdf,omitzero"`
+	Project  *string                                `json:"project,omitzero"`
+	Revision framevalue.Number                      `json:"revision"`
+	Source   string                                 `json:"source"`
+	Space    string                                 `json:"space"`
+	Title    string                                 `json:"title"`
 }
 
-type KnowledgebaseReindexV1OutputKnowledgePDFSource struct {
+type KnowledgebaseReindexV1OutputPDFSource struct {
 	Gaps           *[]framevalue.Number `json:"gaps,omitzero"`
 	Id             string               `json:"id"`
 	InstallationId string               `json:"installationId"`
@@ -539,7 +568,7 @@ type KnowledgebaseReindexV1OutputKnowledgePDFSource struct {
 	Revision       string               `json:"revision"`
 }
 
-type KnowledgebaseSearchInput struct {
+type KnowledgebaseSearchV2Input struct {
 	Limit   framevalue.Number `json:"limit"`
 	Project *string           `json:"project,omitzero"`
 	Query   string            `json:"query"`
@@ -547,18 +576,18 @@ type KnowledgebaseSearchInput struct {
 
 type KnowledgebaseSearchV2Output []*KnowledgebaseMatch
 
-type KnowledgebaseSearchV2OutputKnowledgeHeader struct {
-	Chunks   framevalue.Number                              `json:"chunks"`
-	Id       string                                         `json:"id"`
-	Pdf      *KnowledgebaseSearchV2OutputKnowledgePDFSource `json:"pdf,omitzero"`
-	Project  *string                                        `json:"project,omitzero"`
-	Revision framevalue.Number                              `json:"revision"`
-	Source   string                                         `json:"source"`
-	Space    string                                         `json:"space"`
-	Title    string                                         `json:"title"`
+type KnowledgebaseSearchV2OutputHeader struct {
+	Chunks   framevalue.Number                     `json:"chunks"`
+	Id       string                                `json:"id"`
+	Pdf      *KnowledgebaseSearchV2OutputPDFSource `json:"pdf,omitzero"`
+	Project  *string                               `json:"project,omitzero"`
+	Revision framevalue.Number                     `json:"revision"`
+	Source   string                                `json:"source"`
+	Space    string                                `json:"space"`
+	Title    string                                `json:"title"`
 }
 
-type KnowledgebaseSearchV2OutputKnowledgePDFSource struct {
+type KnowledgebaseSearchV2OutputPDFSource struct {
 	Gaps           *[]framevalue.Number `json:"gaps,omitzero"`
 	Id             string               `json:"id"`
 	InstallationId string               `json:"installationId"`
@@ -581,18 +610,18 @@ type KnowledgebaseSourceRange struct {
 }
 
 type KnowledgebaseSupplierComparison struct {
-	Calculation   *KnowledgebaseLine                                   `json:"calculation,omitzero"`
-	Evidence      *KnowledgebaseCompareQuotesV2OutputWireClaimEvidence `json:"evidence,omitzero"`
-	Label         string                                               `json:"label"`
-	State         KnowledgebaseSupplierComparisonState                 `json:"state"`
-	TermsEvidence *KnowledgebaseCompareQuotesV2OutputWireClaimEvidence `json:"termsEvidence,omitzero"`
+	Calculation   *KnowledgebaseLine                               `json:"calculation,omitzero"`
+	Evidence      *KnowledgebaseCompareQuotesV2OutputClaimEvidence `json:"evidence,omitzero"`
+	Label         string                                           `json:"label"`
+	State         KnowledgebaseSupplierComparisonState             `json:"state"`
+	TermsEvidence *KnowledgebaseCompareQuotesV2OutputClaimEvidence `json:"termsEvidence,omitzero"`
 }
 
 type KnowledgebaseSupplierQuote struct {
-	Label       string                                                 `json:"label"`
-	Price       *KnowledgebaseCompareQuotesV2InputWireMaterialCitation `json:"price"`
-	Terms       *KnowledgebaseTerms                                    `json:"terms"`
-	TermsSource *KnowledgebaseCompareQuotesV2InputWireMaterialCitation `json:"termsSource"`
+	Label       string                                             `json:"label"`
+	Price       *KnowledgebaseCompareQuotesV2InputMaterialCitation `json:"price"`
+	Terms       *KnowledgebaseTerms                                `json:"terms"`
+	TermsSource *KnowledgebaseCompareQuotesV2InputMaterialCitation `json:"termsSource"`
 }
 
 type KnowledgebaseTableCell struct {
@@ -606,21 +635,6 @@ type KnowledgebaseTableGap struct {
 	Kind      KnowledgebaseTableGapKind `json:"kind"`
 	LastLine  framevalue.Number         `json:"lastLine"`
 	Page      framevalue.Number         `json:"page"`
-}
-
-type KnowledgebaseTableInput struct {
-	Header   *KnowledgebasePageLine    `json:"header"`
-	Id       string                    `json:"id"`
-	Project  *string                   `json:"project,omitzero"`
-	Ranges   []*KnowledgebaseLineRange `json:"ranges"`
-	Revision framevalue.Number         `json:"revision"`
-}
-
-type KnowledgebaseTableRead struct {
-	Document *KnowledgebaseReadTableV1OutputKnowledgeHeader `json:"document"`
-	Gaps     []*KnowledgebaseTableGap                       `json:"gaps"`
-	Header   []*KnowledgebaseTableCell                      `json:"header"`
-	Rows     []*KnowledgebaseTableRow                       `json:"rows"`
 }
 
 type KnowledgebaseTableRow struct {
@@ -637,35 +651,13 @@ type KnowledgebaseTerms struct {
 	TaxIncluded    bool              `json:"taxIncluded"`
 }
 
-type KnowledgebaseWorkAccept struct {
-	Artifact         *KnowledgebaseAcceptWorkV1InputWireArtifactRef    `json:"artifact"`
-	Claims           []*KnowledgebaseClaimRef                          `json:"claims"`
-	ExpectedRevision framevalue.Number                                 `json:"expectedRevision"`
-	Id               string                                            `json:"id"`
-	Method           *KnowledgebaseAcceptWorkV1InputWireResearchMethod `json:"method"`
-	Project          string                                            `json:"project"`
-	Title            string                                            `json:"title"`
+type KnowledgebaseWorkReceipt struct {
+	Id            string            `json:"id"`
+	MethodVersion string            `json:"methodVersion"`
+	Revision      framevalue.Number `json:"revision"`
 }
 
-type KnowledgebaseWorkRead struct {
-	Id       string            `json:"id"`
-	Project  string            `json:"project"`
-	Revision framevalue.Number `json:"revision,omitzero"`
-}
-
-type KnowledgebaseWorkView struct {
-	Artifact      *KnowledgebaseReadWorkV1OutputWireArtifactRef    `json:"artifact,omitzero"`
-	Claims        []*KnowledgebaseReadWorkV1OutputWireClaimRead    `json:"claims"`
-	Evidence      *KnowledgebaseEvidence                           `json:"evidence,omitzero"`
-	Id            string                                           `json:"id"`
-	Method        *KnowledgebaseReadWorkV1OutputWireResearchMethod `json:"method,omitzero"`
-	MethodVersion string                                           `json:"methodVersion"`
-	Revision      framevalue.Number                                `json:"revision"`
-	State         string                                           `json:"state"`
-	Title         string                                           `json:"title"`
-}
-
-const KnowledgebaseCapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Accept an exact research statement and reason with validated citations in one Project.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1BY2NlcHRJbnB1dA\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg\"},\"maxItems\":8,\"minItems\":1,\"type\":\"array\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"reason\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"statement\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"statement\",\"reason\",\"citations\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"firstColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First character, from 1, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last character, inclusive, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg\"},\"maxItems\":8,\"minItems\":1,\"type\":\"array\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"reason\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"statement\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"statement\",\"reason\",\"citations\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/accept-claim.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWNlaXB0\":{\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"acceptedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"acceptedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Accept a reusable method version, current claim revisions, and exact native Project deliverable bytes.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWY\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"object\":{\"maxLength\":2048,\"type\":\"string\"},\"revision\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q\":{\"additionalProperties\":false,\"properties\":{\"instructions\":{\"maxLength\":8192,\"minLength\":1,\"type\":\"string\"},\"name\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"name\",\"instructions\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya0FjY2VwdA\":{\"additionalProperties\":false,\"properties\":{\"artifact\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY\"},\"claims\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWY\"},\"maxItems\":16,\"minItems\":1,\"type\":\"array\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"method\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q\"},\"project\":{\"type\":\"string\"},\"title\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"title\",\"method\",\"claims\",\"artifact\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"artifact\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY\"},\"claims\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWY\"},\"maxItems\":16,\"minItems\":1,\"type\":\"array\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"method\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q\"},\"project\":{\"type\":\"string\"},\"title\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"title\",\"method\",\"claims\",\"artifact\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/accept-work.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlY2VpcHQ\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"methodVersion\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"methodVersion\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Compare supplier offers in a Project from exact price and terms evidence and the confirmed normalization inputs. Stale or unavailable evidence withdraws the affected calculation and the group summary.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM\":{\"additionalProperties\":false,\"properties\":{\"currency\":{\"pattern\":\"^[A-Z]{3}$\",\"type\":\"string\"},\"unit\":{\"maxLength\":48,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"currency\",\"unit\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.VGVybXM\":{\"additionalProperties\":false,\"properties\":{\"commonQuantity\":{\"description\":\"Quantity covered by the cited amount, expressed in the selected comparison unit\",\"maxLength\":24,\"minLength\":1,\"type\":\"string\"},\"currency\":{\"pattern\":\"^[A-Z]{3}$\",\"type\":\"string\"},\"rate\":{\"description\":\"Target currency per source currency unit\",\"maxLength\":24,\"minLength\":1,\"type\":\"string\"},\"taxBasisPoints\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"maximum\":10000,\"minimum\":0,\"type\":\"integer\"},\"taxIncluded\":{\"type\":\"boolean\"}},\"required\":[\"currency\",\"rate\",\"commonQuantity\",\"taxBasisPoints\",\"taxIncluded\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"firstColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First character, from 1, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last character, inclusive, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJRdW90ZQ\":{\"additionalProperties\":false,\"properties\":{\"label\":{\"maxLength\":120,\"minLength\":1,\"type\":\"string\"},\"price\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg\"},\"terms\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.VGVybXM\"},\"termsSource\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg\"}},\"required\":[\"label\",\"price\",\"termsSource\",\"terms\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UXVvdGVDb21wYXJpc29uSW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"analysisInstallation\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"basis\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM\"},\"offers\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJRdW90ZQ\"},\"maxItems\":8,\"minItems\":2,\"type\":\"array\"},\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"analysisInstallation\",\"basis\",\"offers\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"analysisInstallation\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"basis\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM\"},\"offers\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJRdW90ZQ\"},\"maxItems\":8,\"minItems\":2,\"type\":\"array\"},\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"analysisInstallation\",\"basis\",\"offers\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/compare-quotes.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM\":{\"additionalProperties\":false,\"properties\":{\"currency\":{\"pattern\":\"^[A-Z]{3}$\",\"type\":\"string\"},\"unit\":{\"maxLength\":48,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"currency\",\"unit\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.TGluZQ\":{\"additionalProperties\":false,\"properties\":{\"state\":{\"allOf\":[{\"enum\":[\"comparable\",\"invalid_price\",\"invalid_terms\"]}],\"type\":\"string\"},\"unitPrice\":{\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.U3VtbWFyeQ\":{\"additionalProperties\":false,\"properties\":{\"highest\":{\"type\":\"string\"},\"lowest\":{\"type\":\"string\"},\"spread\":{\"type\":\"string\"}},\"required\":[\"lowest\",\"highest\",\"spread\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"excerpt\":{\"type\":\"string\"},\"firstColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First character, from 1, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last character, inclusive, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"needsRecheck\":{\"type\":\"boolean\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\",\"title\",\"source\",\"excerpt\",\"needsRecheck\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJDb21wYXJpc29u\":{\"additionalProperties\":false,\"properties\":{\"calculation\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.TGluZQ\"},\"evidence\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\"},\"label\":{\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"current\",\"recheck\",\"unavailable\"]}],\"type\":\"string\"},\"termsEvidence\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\"}},\"required\":[\"label\",\"state\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UXVvdGVDb21wYXJpc29u\":{\"additionalProperties\":false,\"properties\":{\"basis\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJDb21wYXJpc29u\"},\"type\":\"array\"},\"rule\":{\"type\":\"string\"},\"summary\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.U3VtbWFyeQ\"}},\"required\":[\"basis\",\"rows\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"basis\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJDb21wYXJpc29u\"},\"type\":\"array\"},\"rule\":{\"type\":\"string\"},\"summary\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.U3VtbWFyeQ\"}},\"required\":[\"basis\",\"rows\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Correct one inspected page at its current material revision and retain the exact native PDF and render reference.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q29ycmVjdFBERklucHV0\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"text\":{\"maxLength\":131072}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"page\",\"text\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"text\":{\"maxLength\":131072}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"page\",\"text\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/correct-pdf-page.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Delete a document and its index at the inspected revision.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.RG9jdW1lbnRJbnB1dA\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/delete.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"boolean\"},\"target\":\"installation\"},{\"description\":\"Index a Project PDF from an exact Deliverables render. Supply firstPageText to transcribe page 1 when the render has no readable text.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.SW1wb3J0UERGSW5wdXQ\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"firstPageText\":{\"maxLength\":131072}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"firstPageText\":{\"type\":\"string\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UERGUmVmZXJlbmNl\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"source\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UERGUmVmZXJlbmNl\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"installationId\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"render\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"revision\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"firstPageText\":{\"maxLength\":131072}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"firstPageText\":{\"type\":\"string\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UERGUmVmZXJlbmNl\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"source\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/import-pdf.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Import or replace a user document and its embedding index at the inspected revision; use zero for a new document. A document with a project is visible only within that Project.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.SW1wb3J0SW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.Q29udGVudA\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"content\",\"expectedRevision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.Q29udGVudA\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128},\"source\":{\"maxLength\":2048},\"text\":{\"maxLength\":131072},\"title\":{\"maxLength\":256}}}],\"properties\":{\"id\":{\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"source\":{\"minLength\":1,\"type\":\"string\"},\"text\":{\"minLength\":1,\"type\":\"string\"},\"title\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"text\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.Q29udGVudA\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"content\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/import.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"List a Project's latest research decisions and current evidence status.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UHJvamVjdFNjb3Bl\":{\"additionalProperties\":false,\"properties\":{\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/list-claims.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1TdW1tYXJ5\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"allOf\":[{\"enum\":[\"current\",\"recheck\",\"unavailable\"]}],\"type\":\"string\"},\"statement\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"state\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1TdW1tYXJ5\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"List saved Work identities and immutable method versions in one Project.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UHJvamVjdFNjb3Bl\":{\"additionalProperties\":false,\"properties\":{\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/list-work.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlY2VpcHQ\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"methodVersion\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlY2VpcHQ\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"List the indexed user documents visible to the caller with their revisions and PDF pages still missing text.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TGlzdElucHV0\":{\"additionalProperties\":false,\"properties\":{\"project\":{\"type\":\"string\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/list.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U3VtbWFyeQ\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"missingPdfPages\":{\"items\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"type\":\"array\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U3VtbWFyeQ\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"Move an inspected material to another Project without re-embedding its content. This withdraws access from the original Project.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TW92ZUlucHV0\":{\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"targetProject\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\",\"project\",\"targetProject\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"targetProject\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\",\"project\",\"targetProject\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/move.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read a retained research decision with exact source citations, checking current Project access and changes to each cited selection.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFkSW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"project\",\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"project\",\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read-claim.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"excerpt\":{\"type\":\"string\"},\"firstColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First character, from 1, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last character, inclusive, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"needsRecheck\":{\"type\":\"boolean\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\",\"title\",\"source\",\"excerpt\",\"needsRecheck\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFk\":{\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"evidence\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"allOf\":[{\"enum\":[\"current\",\"recheck\",\"unavailable\"]}],\"type\":\"string\"},\"statement\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"state\",\"acceptedAt\",\"evidence\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"evidence\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"allOf\":[{\"enum\":[\"current\",\"recheck\",\"unavailable\"]}],\"type\":\"string\"},\"statement\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"state\",\"acceptedAt\",\"evidence\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read a table across selected line ranges of an exact material revision. Choose the header line and inspect cited cells and unaligned rows.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.VGFibGVJbnB1dA\":{\"additionalProperties\":false,\"properties\":{\"header\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UGFnZUxpbmU\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"ranges\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TGluZVJhbmdl\"},\"maxItems\":100,\"minItems\":1,\"type\":\"array\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"header\",\"ranges\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TGluZVJhbmdl\":{\"additionalProperties\":false,\"properties\":{\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UGFnZUxpbmU\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Line number on the page, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"line\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"header\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UGFnZUxpbmU\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"ranges\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TGluZVJhbmdl\"},\"maxItems\":100,\"minItems\":1,\"type\":\"array\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"header\",\"ranges\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read-table.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.VGFibGVSZWFk\":{\"additionalProperties\":false,\"properties\":{\"document\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\"},\"gaps\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVHYXA\"},\"type\":\"array\"},\"header\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVDZWxs\"},\"type\":\"array\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVSb3c\"},\"type\":\"array\"}},\"required\":[\"document\",\"header\",\"rows\",\"gaps\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVDZWxs\":{\"additionalProperties\":false,\"properties\":{\"firstColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"lastColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"text\":{\"type\":\"string\"}},\"required\":[\"text\",\"firstColumn\",\"lastColumn\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVHYXA\":{\"additionalProperties\":false,\"properties\":{\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"kind\":{\"allOf\":[{\"enum\":[\"columns_unaligned\",\"empty_range\"]}],\"type\":\"string\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"firstLine\",\"lastLine\",\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVSb3c\":{\"additionalProperties\":false,\"properties\":{\"cells\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVDZWxs\"},\"type\":\"array\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Line number on the page, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"line\",\"cells\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"document\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\"},\"gaps\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVHYXA\"},\"type\":\"array\"},\"header\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVDZWxs\"},\"type\":\"array\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVSb3c\"},\"type\":\"array\"}},\"required\":[\"document\",\"header\",\"rows\",\"gaps\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read the Work's original method, claim revisions and native evidence. Its status reflects current Project access and whether evidence or the deliverable needs recheck.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlYWQ\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"project\",\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"project\",\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read-work.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcmVzZWFyY2hhcnRpZmFjdA.RXZpZGVuY2U\":{\"additionalProperties\":false,\"properties\":{\"acceptedSha256\":{\"type\":\"string\"},\"available\":{\"type\":\"boolean\"},\"format\":{\"type\":\"string\"},\"head\":{\"type\":\"string\"},\"headSha256\":{\"type\":\"string\"},\"objectAtHead\":{\"type\":\"boolean\"},\"title\":{\"type\":\"string\"}},\"required\":[\"available\",\"objectAtHead\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"excerpt\":{\"type\":\"string\"},\"firstColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First character, from 1, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last character, inclusive, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"needsRecheck\":{\"type\":\"boolean\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\",\"title\",\"source\",\"excerpt\",\"needsRecheck\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFk\":{\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"evidence\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"allOf\":[{\"enum\":[\"current\",\"recheck\",\"unavailable\"]}],\"type\":\"string\"},\"statement\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"state\",\"acceptedAt\",\"evidence\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"object\":{\"maxLength\":2048,\"type\":\"string\"},\"revision\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q\":{\"additionalProperties\":false,\"properties\":{\"instructions\":{\"maxLength\":8192,\"minLength\":1,\"type\":\"string\"},\"name\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"name\",\"instructions\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1ZpZXc\":{\"additionalProperties\":false,\"properties\":{\"artifact\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY\"},\"claims\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFk\"},\"type\":\"array\"},\"evidence\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcmVzZWFyY2hhcnRpZmFjdA.RXZpZGVuY2U\"},\"id\":{\"type\":\"string\"},\"method\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"methodVersion\",\"title\",\"state\",\"claims\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"artifact\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY\"},\"claims\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFk\"},\"type\":\"array\"},\"evidence\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcmVzZWFyY2hhcnRpZmFjdA.RXZpZGVuY2U\"},\"id\":{\"type\":\"string\"},\"method\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"methodVersion\",\"title\",\"state\",\"claims\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Inspect an original at the current or retained revision. Omit page and range for the overview and extraction gaps. Specify a page or a range of numbered lines within one page for text. A range can select inclusive Unicode code-point columns on one line.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVhZElucHV0\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"id\":{\"minLength\":1,\"type\":\"string\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"range\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUmFuZ2U\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUmFuZ2U\":{\"additionalProperties\":false,\"properties\":{\"firstColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First character, from 1, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last character, inclusive, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"id\":{\"minLength\":1,\"type\":\"string\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"range\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUmFuZ2U\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.RG9jdW1lbnRSZWFk\":{\"additionalProperties\":false,\"properties\":{\"document\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"pageLines\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"pages\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"text\":{\"type\":\"string\"}},\"required\":[\"document\",\"text\",\"pages\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"document\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"pageLines\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"pages\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"text\":{\"type\":\"string\"}},\"required\":[\"document\",\"text\",\"pages\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Rebuild an existing document's embedding index from its stored original text at the inspected revision through the configured embedding role.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.RG9jdW1lbnRJbnB1dA\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/reindex.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Retrieve cited chunks with their starting page, line and Unicode code-point column from indexed documents visible to the caller.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U2VhcmNoSW5wdXQ\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"limit\":{\"maximum\":8},\"query\":{\"maxLength\":4096}}}],\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"query\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"query\",\"limit\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"limit\":{\"maximum\":8},\"query\":{\"maxLength\":4096}}}],\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"query\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"query\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/search.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TWF0Y2g\":{\"additionalProperties\":false,\"properties\":{\"chunk\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"document\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\"},\"score\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.c2ltaWxhcml0eQ\"},\"start\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUG9zaXRpb24\"},\"text\":{\"type\":\"string\"}},\"required\":[\"document\",\"chunk\",\"start\",\"text\",\"score\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUG9zaXRpb24\":{\"additionalProperties\":false,\"properties\":{\"column\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Line number on the page, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"line\",\"column\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.c2ltaWxhcml0eQ\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.TnVtYmVy\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.TnVtYmVy\":{\"type\":\"number\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TWF0Y2g\"},\"type\":\"array\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.knowledgebase.v1\",\"scope\":\"installation\"}"
+const KnowledgebaseCapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Accept an exact research statement and reason with validated citations in one Project.\",\"input\":{\"$defs\":{\"MaterialCitation\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"firstColumn\":{\"description\":\"First character, from 1, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"description\":\"Last character, inclusive, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/MaterialCitation\"},\"maxItems\":8,\"minItems\":1,\"type\":\"array\"},\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"reason\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"statement\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"statement\",\"reason\",\"citations\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/accept-claim.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"acceptedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Accept a reusable method version, current claim revisions, and exact native Project deliverable bytes.\",\"input\":{\"$defs\":{\"ArtifactRef\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"object\":{\"maxLength\":2048,\"type\":\"string\"},\"revision\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\"],\"type\":\"object\"},\"ClaimRef\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\"],\"type\":\"object\"},\"ResearchMethod\":{\"additionalProperties\":false,\"properties\":{\"instructions\":{\"maxLength\":8192,\"minLength\":1,\"type\":\"string\"},\"name\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"name\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"artifact\":{\"$ref\":\"#/$defs/ArtifactRef\"},\"claims\":{\"items\":{\"$ref\":\"#/$defs/ClaimRef\"},\"maxItems\":16,\"minItems\":1,\"type\":\"array\"},\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"method\":{\"$ref\":\"#/$defs/ResearchMethod\"},\"project\":{\"type\":\"string\"},\"title\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"title\",\"method\",\"claims\",\"artifact\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/accept-work.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"methodVersion\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Compare supplier offers in a Project from exact price and terms evidence and the confirmed normalization inputs. Stale or unavailable evidence withdraws the affected calculation and the group summary.\",\"input\":{\"$defs\":{\"Basis\":{\"additionalProperties\":false,\"properties\":{\"currency\":{\"pattern\":\"^[A-Z]{3}$\",\"type\":\"string\"},\"unit\":{\"maxLength\":48,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"currency\",\"unit\"],\"type\":\"object\"},\"MaterialCitation\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"firstColumn\":{\"description\":\"First character, from 1, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"description\":\"Last character, inclusive, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"},\"SupplierQuote\":{\"additionalProperties\":false,\"properties\":{\"label\":{\"maxLength\":120,\"minLength\":1,\"type\":\"string\"},\"price\":{\"$ref\":\"#/$defs/MaterialCitation\"},\"terms\":{\"$ref\":\"#/$defs/Terms\"},\"termsSource\":{\"$ref\":\"#/$defs/MaterialCitation\"}},\"required\":[\"label\",\"price\",\"termsSource\",\"terms\"],\"type\":\"object\"},\"Terms\":{\"additionalProperties\":false,\"properties\":{\"commonQuantity\":{\"description\":\"Quantity covered by the cited amount, expressed in the selected comparison unit\",\"maxLength\":24,\"minLength\":1,\"type\":\"string\"},\"currency\":{\"pattern\":\"^[A-Z]{3}$\",\"type\":\"string\"},\"rate\":{\"description\":\"Target currency per source currency unit\",\"maxLength\":24,\"minLength\":1,\"type\":\"string\"},\"taxBasisPoints\":{\"maximum\":10000,\"minimum\":0,\"type\":\"integer\"},\"taxIncluded\":{\"type\":\"boolean\"}},\"required\":[\"currency\",\"rate\",\"commonQuantity\",\"taxBasisPoints\",\"taxIncluded\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"analysisInstallation\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"basis\":{\"$ref\":\"#/$defs/Basis\"},\"offers\":{\"items\":{\"$ref\":\"#/$defs/SupplierQuote\"},\"maxItems\":8,\"minItems\":2,\"type\":\"array\"},\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"analysisInstallation\",\"basis\",\"offers\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/compare-quotes.v2\",\"output\":{\"$defs\":{\"Basis\":{\"additionalProperties\":false,\"properties\":{\"currency\":{\"pattern\":\"^[A-Z]{3}$\",\"type\":\"string\"},\"unit\":{\"maxLength\":48,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"currency\",\"unit\"],\"type\":\"object\"},\"ClaimEvidence\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"excerpt\":{\"type\":\"string\"},\"firstColumn\":{\"description\":\"First character, from 1, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"description\":\"Last character, inclusive, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"needsRecheck\":{\"type\":\"boolean\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\",\"title\",\"source\",\"excerpt\",\"needsRecheck\"],\"type\":\"object\"},\"Line\":{\"additionalProperties\":false,\"properties\":{\"state\":{\"enum\":[\"comparable\",\"invalid_price\",\"invalid_terms\"],\"type\":\"string\"},\"unitPrice\":{\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},\"Summary\":{\"additionalProperties\":false,\"properties\":{\"highest\":{\"type\":\"string\"},\"lowest\":{\"type\":\"string\"},\"spread\":{\"type\":\"string\"}},\"required\":[\"lowest\",\"highest\",\"spread\"],\"type\":\"object\"},\"SupplierComparison\":{\"additionalProperties\":false,\"properties\":{\"calculation\":{\"$ref\":\"#/$defs/Line\"},\"evidence\":{\"$ref\":\"#/$defs/ClaimEvidence\"},\"label\":{\"type\":\"string\"},\"state\":{\"enum\":[\"current\",\"recheck\",\"unavailable\"],\"type\":\"string\"},\"termsEvidence\":{\"$ref\":\"#/$defs/ClaimEvidence\"}},\"required\":[\"label\",\"state\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"basis\":{\"$ref\":\"#/$defs/Basis\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/SupplierComparison\"},\"type\":\"array\"},\"rule\":{\"type\":\"string\"},\"summary\":{\"$ref\":\"#/$defs/Summary\"}},\"required\":[\"basis\",\"rows\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Correct one inspected page at its current material revision and retain the exact native PDF and render reference.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"text\":{\"maxLength\":131072}}}],\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"page\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"page\",\"text\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/correct-pdf-page.v1\",\"output\":{\"$defs\":{\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Delete a document and its index at the inspected revision.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/delete.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"boolean\"},\"target\":\"installation\"},{\"description\":\"Index a Project PDF from an exact Deliverables render. Supply firstPageText to transcribe page 1 when the render has no readable text.\",\"input\":{\"$defs\":{\"PDFReference\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"installationId\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"render\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"revision\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"firstPageText\":{\"maxLength\":131072}}}],\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"},\"firstPageText\":{\"type\":\"string\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/PDFReference\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"source\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/import-pdf.v1\",\"output\":{\"$defs\":{\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Import or replace a user document and its embedding index at the inspected revision; use zero for a new document. A document with a project is visible only within that Project.\",\"input\":{\"$defs\":{\"Content\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128},\"source\":{\"maxLength\":2048},\"text\":{\"maxLength\":131072},\"title\":{\"maxLength\":256}}}],\"properties\":{\"id\":{\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"source\":{\"minLength\":1,\"type\":\"string\"},\"text\":{\"minLength\":1,\"type\":\"string\"},\"title\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"text\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"$ref\":\"#/$defs/Content\"},\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"content\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/import.v1\",\"output\":{\"$defs\":{\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"List a Project's latest research decisions and current evidence status.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/list-claims.v1\",\"output\":{\"$defs\":{\"ClaimSummary\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"state\":{\"enum\":[\"current\",\"recheck\",\"unavailable\"],\"type\":\"string\"},\"statement\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"state\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/ClaimSummary\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"List saved Work identities and immutable method versions in one Project.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/list-work.v1\",\"output\":{\"$defs\":{\"WorkReceipt\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"methodVersion\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/WorkReceipt\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"List the indexed user documents visible to the caller with their revisions and PDF pages still missing text.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/list.v1\",\"output\":{\"$defs\":{\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"},\"Summary\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"missingPdfPages\":{\"items\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"type\":\"array\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/Summary\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"Move an inspected material to another Project without re-embedding its content. This withdraws access from the original Project.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"targetProject\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\",\"project\",\"targetProject\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/move.v1\",\"output\":{\"$defs\":{\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read a retained research decision with exact source citations, checking current Project access and changes to each cited selection.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"project\",\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read-claim.v1\",\"output\":{\"$defs\":{\"ClaimEvidence\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"excerpt\":{\"type\":\"string\"},\"firstColumn\":{\"description\":\"First character, from 1, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"description\":\"Last character, inclusive, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"needsRecheck\":{\"type\":\"boolean\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\",\"title\",\"source\",\"excerpt\",\"needsRecheck\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"evidence\":{\"items\":{\"$ref\":\"#/$defs/ClaimEvidence\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"state\":{\"enum\":[\"current\",\"recheck\",\"unavailable\"],\"type\":\"string\"},\"statement\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"state\",\"acceptedAt\",\"evidence\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read a table across selected line ranges of an exact material revision. Choose the header line and inspect cited cells and unaligned rows.\",\"input\":{\"$defs\":{\"LineRange\":{\"additionalProperties\":false,\"properties\":{\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"},\"PageLine\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"description\":\"Line number on the page, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"line\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"header\":{\"$ref\":\"#/$defs/PageLine\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"ranges\":{\"items\":{\"$ref\":\"#/$defs/LineRange\"},\"maxItems\":100,\"minItems\":1,\"type\":\"array\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"header\",\"ranges\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read-table.v1\",\"output\":{\"$defs\":{\"Header\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"},\"TableCell\":{\"additionalProperties\":false,\"properties\":{\"firstColumn\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"lastColumn\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"text\":{\"type\":\"string\"}},\"required\":[\"text\",\"firstColumn\",\"lastColumn\"],\"type\":\"object\"},\"TableGap\":{\"additionalProperties\":false,\"properties\":{\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"kind\":{\"enum\":[\"columns_unaligned\",\"empty_range\"],\"type\":\"string\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"firstLine\",\"lastLine\",\"kind\"],\"type\":\"object\"},\"TableRow\":{\"additionalProperties\":false,\"properties\":{\"cells\":{\"items\":{\"$ref\":\"#/$defs/TableCell\"},\"type\":\"array\"},\"line\":{\"description\":\"Line number on the page, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"line\",\"cells\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"document\":{\"$ref\":\"#/$defs/Header\"},\"gaps\":{\"items\":{\"$ref\":\"#/$defs/TableGap\"},\"type\":\"array\"},\"header\":{\"items\":{\"$ref\":\"#/$defs/TableCell\"},\"type\":\"array\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/TableRow\"},\"type\":\"array\"}},\"required\":[\"document\",\"header\",\"rows\",\"gaps\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read the Work's original method, claim revisions and native evidence. Its status reflects current Project access and whether evidence or the deliverable needs recheck.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"project\",\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read-work.v1\",\"output\":{\"$defs\":{\"ArtifactRef\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"object\":{\"maxLength\":2048,\"type\":\"string\"},\"revision\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\"],\"type\":\"object\"},\"ClaimEvidence\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"excerpt\":{\"type\":\"string\"},\"firstColumn\":{\"description\":\"First character, from 1, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"description\":\"Last character, inclusive, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"needsRecheck\":{\"type\":\"boolean\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\",\"title\",\"source\",\"excerpt\",\"needsRecheck\"],\"type\":\"object\"},\"ClaimRead\":{\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"evidence\":{\"items\":{\"$ref\":\"#/$defs/ClaimEvidence\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"state\":{\"enum\":[\"current\",\"recheck\",\"unavailable\"],\"type\":\"string\"},\"statement\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"state\",\"acceptedAt\",\"evidence\"],\"type\":\"object\"},\"Evidence\":{\"additionalProperties\":false,\"properties\":{\"acceptedSha256\":{\"type\":\"string\"},\"available\":{\"type\":\"boolean\"},\"format\":{\"type\":\"string\"},\"head\":{\"type\":\"string\"},\"headSha256\":{\"type\":\"string\"},\"objectAtHead\":{\"type\":\"boolean\"},\"title\":{\"type\":\"string\"}},\"required\":[\"available\",\"objectAtHead\"],\"type\":\"object\"},\"ResearchMethod\":{\"additionalProperties\":false,\"properties\":{\"instructions\":{\"maxLength\":8192,\"minLength\":1,\"type\":\"string\"},\"name\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"name\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"artifact\":{\"$ref\":\"#/$defs/ArtifactRef\"},\"claims\":{\"items\":{\"$ref\":\"#/$defs/ClaimRead\"},\"type\":\"array\"},\"evidence\":{\"$ref\":\"#/$defs/Evidence\"},\"id\":{\"type\":\"string\"},\"method\":{\"$ref\":\"#/$defs/ResearchMethod\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"state\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"methodVersion\",\"title\",\"state\",\"claims\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Inspect an original at the current or retained revision. Omit page and range for the overview and extraction gaps. Specify a page or a range of numbered lines within one page for text. A range can select inclusive Unicode code-point columns on one line.\",\"input\":{\"$defs\":{\"SourceRange\":{\"additionalProperties\":false,\"properties\":{\"firstColumn\":{\"description\":\"First character, from 1, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"description\":\"Last character, inclusive, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"id\":{\"minLength\":1,\"type\":\"string\"},\"page\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"range\":{\"$ref\":\"#/$defs/SourceRange\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read.v2\",\"output\":{\"$defs\":{\"Header\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"document\":{\"$ref\":\"#/$defs/Header\"},\"page\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"pageLines\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"pages\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"text\":{\"type\":\"string\"}},\"required\":[\"document\",\"text\",\"pages\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Rebuild an existing document's embedding index from its stored original text at the inspected revision through the configured embedding role.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/reindex.v1\",\"output\":{\"$defs\":{\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Retrieve cited chunks with their starting page, line and Unicode code-point column from indexed documents visible to the caller.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"limit\":{\"maximum\":8},\"query\":{\"maxLength\":4096}}}],\"properties\":{\"limit\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"query\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"query\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/search.v2\",\"output\":{\"$defs\":{\"Header\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"Match\":{\"additionalProperties\":false,\"properties\":{\"chunk\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"document\":{\"$ref\":\"#/$defs/Header\"},\"score\":{\"maximum\":179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"minimum\":-179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"type\":\"number\"},\"start\":{\"$ref\":\"#/$defs/SourcePosition\"},\"text\":{\"type\":\"string\"}},\"required\":[\"document\",\"chunk\",\"start\",\"text\",\"score\"],\"type\":\"object\"},\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"},\"SourcePosition\":{\"additionalProperties\":false,\"properties\":{\"column\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"line\":{\"description\":\"Line number on the page, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"line\",\"column\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/Match\"},\"type\":\"array\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.knowledgebase.v1\",\"scope\":\"installation\"}"
 
 const KnowledgebaseAcceptClaimV1Method = "flame.knowledgebase/accept-claim.v1"
 

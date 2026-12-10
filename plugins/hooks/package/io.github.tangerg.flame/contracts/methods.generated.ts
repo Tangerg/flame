@@ -2,11 +2,6 @@
 // Numeric and cross-field constraints remain in schema.json and the business owner.
 import type { JSONNumber } from "@frame/sdk/json";
 
-export interface Advice {
-  decision: CommandDecision;
-  diagnostics: Array<Diagnostic>;
-}
-
 export interface CommandDecision {
   injectContext?: string;
   reason?: string;
@@ -19,31 +14,16 @@ export interface Diagnostic {
   source: string;
 }
 
-export type DiscoverV1Input = Discovery;
-
-export type DiscoverV1Output = Array<DiscoverV1OutputHookHook>;
-
-export interface DiscoverV1OutputHookHook {
-  command?: string;
-  event: "PreToolUse" | "PostToolUse" | "UserPromptSubmit" | "SessionStart" | "PreCompact" | "Stop" | "Notification";
-  failurePolicy?: "advisory" | "required";
-  inject?: string;
-  matcher?: string;
-  scope: "global" | "repository";
-  source: string;
-  timeoutMillis?: JSONNumber;
-}
-
-export interface Discovery {
+export interface DiscoverV1Input {
   cwd: string;
   home?: string;
   includeRepository: boolean;
   repositoryRoot: string;
 }
 
-export type EvaluateV1Input = Evaluation;
+export type DiscoverV1Output = Array<DiscoverV1OutputHook>;
 
-export interface EvaluateV1InputHookHook {
+export interface DiscoverV1OutputHook {
   command?: string;
   event: "PreToolUse" | "PostToolUse" | "UserPromptSubmit" | "SessionStart" | "PreCompact" | "Stop" | "Notification";
   failurePolicy?: "advisory" | "required";
@@ -54,12 +34,26 @@ export interface EvaluateV1InputHookHook {
   timeoutMillis?: JSONNumber;
 }
 
-export type EvaluateV1Output = Advice;
-
-export interface Evaluation {
+export interface EvaluateV1Input {
   declarativeOnly?: boolean;
   input: Input;
-  rules: Array<EvaluateV1InputHookHook>;
+  rules: Array<EvaluateV1InputHook>;
+}
+
+export interface EvaluateV1InputHook {
+  command?: string;
+  event: "PreToolUse" | "PostToolUse" | "UserPromptSubmit" | "SessionStart" | "PreCompact" | "Stop" | "Notification";
+  failurePolicy?: "advisory" | "required";
+  inject?: string;
+  matcher?: string;
+  scope: "global" | "repository";
+  source: string;
+  timeoutMillis?: JSONNumber;
+}
+
+export interface EvaluateV1Output {
+  decision: CommandDecision;
+  diagnostics: Array<Diagnostic>;
 }
 
 export interface Input {
@@ -91,5 +85,5 @@ export const METHODS = {
   ["flame.hooks/discover.v1"]: { kind: "query", target: "installation" },
   ["flame.hooks/evaluate.v1"]: { kind: "command", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.hooks.v1", ["scope"]: "installation", contract: "af7cbba6c2eb384beb50377846b4e8293866a9dc63bc91393a91ad7eda64c739" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vaG9va3Byb3ZpZGVy.RGlzY292ZXJ5\":{\"additionalProperties\":false,\"properties\":{\"cwd\":{\"type\":\"string\"},\"home\":{\"type\":\"string\"},\"includeRepository\":{\"type\":\"boolean\"},\"repositoryRoot\":{\"type\":\"string\"}},\"required\":[\"cwd\",\"repositoryRoot\",\"includeRepository\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cwd\":{\"type\":\"string\"},\"home\":{\"type\":\"string\"},\"includeRepository\":{\"type\":\"boolean\"},\"repositoryRoot\":{\"type\":\"string\"}},\"required\":[\"cwd\",\"repositoryRoot\",\"includeRepository\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.hooks/discover.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9ob29r.SG9vaw\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"},\"event\":{\"allOf\":[{\"enum\":[\"PreToolUse\",\"PostToolUse\",\"UserPromptSubmit\",\"SessionStart\",\"PreCompact\",\"Stop\",\"Notification\"]}],\"type\":\"string\"},\"failurePolicy\":{\"allOf\":[{\"enum\":[\"advisory\",\"required\"]}],\"type\":\"string\"},\"inject\":{\"type\":\"string\"},\"matcher\":{\"type\":\"string\"},\"scope\":{\"allOf\":[{\"enum\":[\"global\",\"repository\"]}],\"type\":\"string\"},\"source\":{\"type\":\"string\"},\"timeoutMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"event\",\"scope\",\"source\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9ob29r.SG9vaw\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9ob29r.SG9vaw\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"},\"event\":{\"allOf\":[{\"enum\":[\"PreToolUse\",\"PostToolUse\",\"UserPromptSubmit\",\"SessionStart\",\"PreCompact\",\"Stop\",\"Notification\"]}],\"type\":\"string\"},\"failurePolicy\":{\"allOf\":[{\"enum\":[\"advisory\",\"required\"]}],\"type\":\"string\"},\"inject\":{\"type\":\"string\"},\"matcher\":{\"type\":\"string\"},\"scope\":{\"allOf\":[{\"enum\":[\"global\",\"repository\"]}],\"type\":\"string\"},\"source\":{\"type\":\"string\"},\"timeoutMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"event\",\"scope\",\"source\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9ob29r.SW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"cwd\":{\"type\":\"string\"},\"event\":{\"allOf\":[{\"enum\":[\"PreToolUse\",\"PostToolUse\",\"UserPromptSubmit\",\"SessionStart\",\"PreCompact\",\"Stop\",\"Notification\"]}],\"type\":\"string\"},\"prompt\":{\"type\":\"string\"},\"promptTruncated\":{\"type\":\"boolean\"},\"reason\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"tool\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9ob29r.VG9vbElucHV0\"}},\"required\":[\"event\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9ob29r.VG9vbElucHV0\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"result\":{\"type\":\"string\"},\"resultTruncated\":{\"type\":\"boolean\"}},\"required\":[\"name\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vaG9va3Byb3ZpZGVy.RXZhbHVhdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"declarativeOnly\":{\"type\":\"boolean\"},\"input\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9ob29r.SW5wdXQ\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9ob29r.SG9vaw\"},\"type\":\"array\"}},\"required\":[\"rules\",\"input\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"declarativeOnly\":{\"type\":\"boolean\"},\"input\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9ob29r.SW5wdXQ\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9ob29r.SG9vaw\"},\"type\":\"array\"}},\"required\":[\"rules\",\"input\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.hooks/evaluate.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9ob29r.Q29tbWFuZERlY2lzaW9u\":{\"additionalProperties\":false,\"properties\":{\"injectContext\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"rewriteArguments\":{\"type\":\"string\"},\"verdict\":{\"allOf\":[{\"enum\":[\"allow\",\"deny\",\"ask\"]}],\"type\":\"string\"}},\"required\":[\"verdict\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vaG9va3Byb3ZpZGVy.QWR2aWNl\":{\"additionalProperties\":false,\"properties\":{\"decision\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9ob29r.Q29tbWFuZERlY2lzaW9u\"},\"diagnostics\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vaG9va3Byb3ZpZGVy.RGlhZ25vc3RpYw\"},\"type\":\"array\"}},\"required\":[\"decision\",\"diagnostics\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vaG9va3Byb3ZpZGVy.RGlhZ25vc3RpYw\":{\"additionalProperties\":false,\"properties\":{\"message\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"source\",\"message\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"decision\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9ob29r.Q29tbWFuZERlY2lzaW9u\"},\"diagnostics\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vaG9va3Byb3ZpZGVy.RGlhZ25vc3RpYw\"},\"type\":\"array\"}},\"required\":[\"decision\",\"diagnostics\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.hooks.v1\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.hooks.v1", ["scope"]: "installation", contract: "ead89f6ebf105ea6c060701e085ed50b11afd7cd77bfb338dfe154e1df771e94" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"cwd\":{\"type\":\"string\"},\"home\":{\"type\":\"string\"},\"includeRepository\":{\"type\":\"boolean\"},\"repositoryRoot\":{\"type\":\"string\"}},\"required\":[\"cwd\",\"repositoryRoot\",\"includeRepository\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.hooks/discover.v1\",\"output\":{\"$defs\":{\"Hook\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"},\"event\":{\"enum\":[\"PreToolUse\",\"PostToolUse\",\"UserPromptSubmit\",\"SessionStart\",\"PreCompact\",\"Stop\",\"Notification\"],\"type\":\"string\"},\"failurePolicy\":{\"enum\":[\"advisory\",\"required\"],\"type\":\"string\"},\"inject\":{\"type\":\"string\"},\"matcher\":{\"type\":\"string\"},\"scope\":{\"enum\":[\"global\",\"repository\"],\"type\":\"string\"},\"source\":{\"type\":\"string\"},\"timeoutMillis\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"event\",\"scope\",\"source\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/Hook\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Hook\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"},\"event\":{\"enum\":[\"PreToolUse\",\"PostToolUse\",\"UserPromptSubmit\",\"SessionStart\",\"PreCompact\",\"Stop\",\"Notification\"],\"type\":\"string\"},\"failurePolicy\":{\"enum\":[\"advisory\",\"required\"],\"type\":\"string\"},\"inject\":{\"type\":\"string\"},\"matcher\":{\"type\":\"string\"},\"scope\":{\"enum\":[\"global\",\"repository\"],\"type\":\"string\"},\"source\":{\"type\":\"string\"},\"timeoutMillis\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"event\",\"scope\",\"source\"],\"type\":\"object\"},\"Input\":{\"additionalProperties\":false,\"properties\":{\"cwd\":{\"type\":\"string\"},\"event\":{\"enum\":[\"PreToolUse\",\"PostToolUse\",\"UserPromptSubmit\",\"SessionStart\",\"PreCompact\",\"Stop\",\"Notification\"],\"type\":\"string\"},\"prompt\":{\"type\":\"string\"},\"promptTruncated\":{\"type\":\"boolean\"},\"reason\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"tool\":{\"$ref\":\"#/$defs/ToolInput\"}},\"required\":[\"event\"],\"type\":\"object\"},\"ToolInput\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"result\":{\"type\":\"string\"},\"resultTruncated\":{\"type\":\"boolean\"}},\"required\":[\"name\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"declarativeOnly\":{\"type\":\"boolean\"},\"input\":{\"$ref\":\"#/$defs/Input\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/Hook\"},\"type\":\"array\"}},\"required\":[\"rules\",\"input\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.hooks/evaluate.v1\",\"output\":{\"$defs\":{\"CommandDecision\":{\"additionalProperties\":false,\"properties\":{\"injectContext\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"rewriteArguments\":{\"type\":\"string\"},\"verdict\":{\"enum\":[\"allow\",\"deny\",\"ask\"],\"type\":\"string\"}},\"required\":[\"verdict\"],\"type\":\"object\"},\"Diagnostic\":{\"additionalProperties\":false,\"properties\":{\"message\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"source\",\"message\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"decision\":{\"$ref\":\"#/$defs/CommandDecision\"},\"diagnostics\":{\"items\":{\"$ref\":\"#/$defs/Diagnostic\"},\"type\":\"array\"}},\"required\":[\"decision\",\"diagnostics\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.hooks.v1\",\"scope\":\"installation\"}";

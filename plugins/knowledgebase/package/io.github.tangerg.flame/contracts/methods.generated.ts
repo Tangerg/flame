@@ -2,9 +2,16 @@
 // Numeric and cross-field constraints remain in schema.json and the business owner.
 import type { JSONNumber } from "@frame/sdk/json";
 
-export type AcceptClaimV1Input = ClaimAcceptInput;
+export interface AcceptClaimV1Input {
+  citations: Array<AcceptClaimV1InputMaterialCitation>;
+  expectedRevision: JSONNumber;
+  id: string;
+  project: string;
+  reason: string;
+  statement: string;
+}
 
-export interface AcceptClaimV1InputWireMaterialCitation {
+export interface AcceptClaimV1InputMaterialCitation {
   documentId: string;
   firstColumn?: JSONNumber;
   firstLine: JSONNumber;
@@ -14,51 +21,48 @@ export interface AcceptClaimV1InputWireMaterialCitation {
   revision: JSONNumber;
 }
 
-export type AcceptClaimV1Output = ClaimReceipt;
+export interface AcceptClaimV1Output {
+  acceptedAt: string;
+  id: string;
+  revision: JSONNumber;
+}
 
-export type AcceptClaimV1OutputInstantTimestamp = string;
+export interface AcceptWorkV1Input {
+  artifact: AcceptWorkV1InputArtifactRef;
+  claims: Array<ClaimRef>;
+  expectedRevision: JSONNumber;
+  id: string;
+  method: AcceptWorkV1InputResearchMethod;
+  project: string;
+  title: string;
+}
 
-export type AcceptWorkV1Input = WorkAccept;
-
-export interface AcceptWorkV1InputWireArtifactRef {
+export interface AcceptWorkV1InputArtifactRef {
   id: string;
   installationId: string;
   object?: string;
   revision: string;
 }
 
-export interface AcceptWorkV1InputWireResearchMethod {
+export interface AcceptWorkV1InputResearchMethod {
   instructions: string;
   name: string;
 }
 
-export type AcceptWorkV1Output = AcceptWorkV1OutputWireWorkReceipt;
-
-export interface AcceptWorkV1OutputWireWorkReceipt {
+export interface AcceptWorkV1Output {
   id: string;
   methodVersion: string;
   revision: JSONNumber;
 }
 
-export interface ClaimAcceptInput {
-  citations: Array<AcceptClaimV1InputWireMaterialCitation>;
-  expectedRevision: JSONNumber;
+export interface ClaimRead {
+  acceptedAt: string;
+  evidence: Array<ReadWorkV1OutputClaimEvidence>;
   id: string;
-  project: string;
-  reason: string;
-  statement: string;
-}
-
-export interface ClaimReadInput {
-  id: string;
-  project: string;
-  revision?: JSONNumber;
-}
-
-export interface ClaimReceipt {
-  acceptedAt: AcceptClaimV1OutputInstantTimestamp;
-  id: string;
+  reason?: string;
   revision: JSONNumber;
+  state: "current" | "recheck" | "unavailable";
+  statement?: string;
 }
 
 export interface ClaimRef {
@@ -73,14 +77,19 @@ export interface ClaimSummary {
   statement?: string;
 }
 
-export type CompareQuotesV2Input = QuoteComparisonInput;
+export interface CompareQuotesV2Input {
+  analysisInstallation: string;
+  basis: CompareQuotesV2InputBasis;
+  offers: Array<SupplierQuote>;
+  project: string;
+}
 
-export interface CompareQuotesV2InputQuotesBasis {
+export interface CompareQuotesV2InputBasis {
   currency: string;
   unit: string;
 }
 
-export interface CompareQuotesV2InputWireMaterialCitation {
+export interface CompareQuotesV2InputMaterialCitation {
   documentId: string;
   firstColumn?: JSONNumber;
   firstLine: JSONNumber;
@@ -90,14 +99,19 @@ export interface CompareQuotesV2InputWireMaterialCitation {
   revision: JSONNumber;
 }
 
-export type CompareQuotesV2Output = QuoteComparison;
+export interface CompareQuotesV2Output {
+  basis: CompareQuotesV2OutputBasis;
+  rows: Array<SupplierComparison>;
+  rule?: string;
+  summary?: CompareQuotesV2OutputSummary;
+}
 
-export interface CompareQuotesV2OutputQuotesBasis {
+export interface CompareQuotesV2OutputBasis {
   currency: string;
   unit: string;
 }
 
-export interface CompareQuotesV2OutputWireClaimEvidence {
+export interface CompareQuotesV2OutputClaimEvidence {
   documentId: string;
   excerpt: string;
   firstColumn?: JSONNumber;
@@ -111,18 +125,20 @@ export interface CompareQuotesV2OutputWireClaimEvidence {
   title: string;
 }
 
+export interface CompareQuotesV2OutputSummary {
+  highest: string;
+  lowest: string;
+  spread: string;
+}
+
 export type Content = ({ id: string; project?: string; source: string; text: string; title: string }) & ({ id?: unknown; source?: unknown; text?: unknown; title?: unknown } & Record<string, unknown>);
 
-export type CorrectPDFInput = ({ expectedRevision: JSONNumber; id: string; page: JSONNumber; project: string; text: string }) & ({ text?: unknown } & Record<string, unknown>);
+export type CorrectPdfPageV1Input = ({ expectedRevision: JSONNumber; id: string; page: JSONNumber; project: string; text: string }) & ({ text?: unknown } & Record<string, unknown>);
 
-export type CorrectPdfPageV1Input = CorrectPDFInput;
-
-export type CorrectPdfPageV1Output = CorrectPdfPageV1OutputKnowledgeHeader;
-
-export interface CorrectPdfPageV1OutputKnowledgeHeader {
+export interface CorrectPdfPageV1Output {
   chunks: JSONNumber;
   id: string;
-  pdf?: CorrectPdfPageV1OutputKnowledgePDFSource;
+  pdf?: CorrectPdfPageV1OutputPDFSource;
   project?: string;
   revision: JSONNumber;
   source: string;
@@ -130,7 +146,7 @@ export interface CorrectPdfPageV1OutputKnowledgeHeader {
   title: string;
 }
 
-export interface CorrectPdfPageV1OutputKnowledgePDFSource {
+export interface CorrectPdfPageV1OutputPDFSource {
   gaps?: Array<JSONNumber>;
   id: string;
   installationId: string;
@@ -138,19 +154,9 @@ export interface CorrectPdfPageV1OutputKnowledgePDFSource {
   revision: string;
 }
 
-export type DeleteV1Input = DeleteV1InputWireDocumentInput;
-
-export type DeleteV1InputWireDocumentInput = ({ expectedRevision: JSONNumber; id: string }) & ({ id?: unknown } & Record<string, unknown>);
+export type DeleteV1Input = ({ expectedRevision: JSONNumber; id: string }) & ({ id?: unknown } & Record<string, unknown>);
 
 export type DeleteV1Output = boolean;
-
-export interface DocumentRead {
-  document: ReadV2OutputKnowledgeHeader;
-  page?: JSONNumber;
-  pageLines?: JSONNumber;
-  pages: JSONNumber;
-  text: string;
-}
 
 export interface Evidence {
   acceptedSha256?: string;
@@ -162,21 +168,36 @@ export interface Evidence {
   title?: string;
 }
 
-export interface ImportInput {
+export type ImportPdfV1Input = ({ expectedRevision: JSONNumber; firstPageText?: string; id: string; project: string; source: PDFReference }) & ({ firstPageText?: unknown } & Record<string, unknown>);
+
+export interface ImportPdfV1Output {
+  chunks: JSONNumber;
+  id: string;
+  pdf?: ImportPdfV1OutputPDFSource;
+  project?: string;
+  revision: JSONNumber;
+  source: string;
+  space: string;
+  title: string;
+}
+
+export interface ImportPdfV1OutputPDFSource {
+  gaps?: Array<JSONNumber>;
+  id: string;
+  installationId: string;
+  render: string;
+  revision: string;
+}
+
+export interface ImportV1Input {
   content: Content;
   expectedRevision: JSONNumber;
 }
 
-export type ImportPDFInput = ({ expectedRevision: JSONNumber; firstPageText?: string; id: string; project: string; source: PDFReference }) & ({ firstPageText?: unknown } & Record<string, unknown>);
-
-export type ImportPdfV1Input = ImportPDFInput;
-
-export type ImportPdfV1Output = ImportPdfV1OutputKnowledgeHeader;
-
-export interface ImportPdfV1OutputKnowledgeHeader {
+export interface ImportV1Output {
   chunks: JSONNumber;
   id: string;
-  pdf?: ImportPdfV1OutputKnowledgePDFSource;
+  pdf?: ImportV1OutputPDFSource;
   project?: string;
   revision: JSONNumber;
   source: string;
@@ -184,47 +205,12 @@ export interface ImportPdfV1OutputKnowledgeHeader {
   title: string;
 }
 
-export interface ImportPdfV1OutputKnowledgePDFSource {
+export interface ImportV1OutputPDFSource {
   gaps?: Array<JSONNumber>;
   id: string;
   installationId: string;
   render: string;
   revision: string;
-}
-
-export type ImportV1Input = ImportInput;
-
-export type ImportV1Output = ImportV1OutputKnowledgeHeader;
-
-export interface ImportV1OutputKnowledgeHeader {
-  chunks: JSONNumber;
-  id: string;
-  pdf?: ImportV1OutputKnowledgePDFSource;
-  project?: string;
-  revision: JSONNumber;
-  source: string;
-  space: string;
-  title: string;
-}
-
-export interface ImportV1OutputKnowledgePDFSource {
-  gaps?: Array<JSONNumber>;
-  id: string;
-  installationId: string;
-  render: string;
-  revision: string;
-}
-
-export interface KnowledgeSummary {
-  chunks: JSONNumber;
-  id: string;
-  missingPdfPages?: Array<JSONNumber>;
-  pdf?: ListV1OutputKnowledgePDFSource;
-  project?: string;
-  revision: JSONNumber;
-  source: string;
-  space: string;
-  title: string;
 }
 
 export interface Line {
@@ -238,23 +224,19 @@ export interface LineRange {
   page: JSONNumber;
 }
 
-export type ListClaimsV1Input = ListClaimsV1InputWireProjectScope;
-
-export interface ListClaimsV1InputWireProjectScope {
+export interface ListClaimsV1Input {
   project: string;
 }
 
 export type ListClaimsV1Output = Array<ClaimSummary>;
 
-export interface ListInput {
+export interface ListV1Input {
   project?: string;
 }
 
-export type ListV1Input = ListInput;
+export type ListV1Output = Array<ListV1OutputSummary>;
 
-export type ListV1Output = Array<KnowledgeSummary>;
-
-export interface ListV1OutputKnowledgePDFSource {
+export interface ListV1OutputPDFSource {
   gaps?: Array<JSONNumber>;
   id: string;
   installationId: string;
@@ -262,43 +244,11 @@ export interface ListV1OutputKnowledgePDFSource {
   revision: string;
 }
 
-export type ListWorkV1Input = ListWorkV1InputWireProjectScope;
-
-export interface ListWorkV1InputWireProjectScope {
-  project: string;
-}
-
-export type ListWorkV1Output = Array<ListWorkV1OutputWireWorkReceipt>;
-
-export interface ListWorkV1OutputWireWorkReceipt {
-  id: string;
-  methodVersion: string;
-  revision: JSONNumber;
-}
-
-export interface Match {
-  chunk: JSONNumber;
-  document: SearchV2OutputKnowledgeHeader;
-  score: Similarity;
-  start: SourcePosition;
-  text: string;
-}
-
-export interface MoveInput {
-  expectedRevision: JSONNumber;
-  id: string;
-  project: string;
-  targetProject: string;
-}
-
-export type MoveV1Input = MoveInput;
-
-export type MoveV1Output = MoveV1OutputKnowledgeHeader;
-
-export interface MoveV1OutputKnowledgeHeader {
+export interface ListV1OutputSummary {
   chunks: JSONNumber;
   id: string;
-  pdf?: MoveV1OutputKnowledgePDFSource;
+  missingPdfPages?: Array<JSONNumber>;
+  pdf?: ListV1OutputPDFSource;
   project?: string;
   revision: JSONNumber;
   source: string;
@@ -306,15 +256,45 @@ export interface MoveV1OutputKnowledgeHeader {
   title: string;
 }
 
-export interface MoveV1OutputKnowledgePDFSource {
+export interface ListWorkV1Input {
+  project: string;
+}
+
+export type ListWorkV1Output = Array<WorkReceipt>;
+
+export interface Match {
+  chunk: JSONNumber;
+  document: SearchV2OutputHeader;
+  score: JSONNumber;
+  start: SourcePosition;
+  text: string;
+}
+
+export interface MoveV1Input {
+  expectedRevision: JSONNumber;
+  id: string;
+  project: string;
+  targetProject: string;
+}
+
+export interface MoveV1Output {
+  chunks: JSONNumber;
+  id: string;
+  pdf?: MoveV1OutputPDFSource;
+  project?: string;
+  revision: JSONNumber;
+  source: string;
+  space: string;
+  title: string;
+}
+
+export interface MoveV1OutputPDFSource {
   gaps?: Array<JSONNumber>;
   id: string;
   installationId: string;
   render: string;
   revision: string;
 }
-
-export type Number = JSONNumber;
 
 export interface PDFReference {
   id: string;
@@ -328,33 +308,23 @@ export interface PageLine {
   page: JSONNumber;
 }
 
-export interface QuoteComparison {
-  basis: CompareQuotesV2OutputQuotesBasis;
-  rows: Array<SupplierComparison>;
-  rule?: string;
-  summary?: QuotesSummary;
-}
-
-export interface QuoteComparisonInput {
-  analysisInstallation: string;
-  basis: CompareQuotesV2InputQuotesBasis;
-  offers: Array<SupplierQuote>;
+export interface ReadClaimV1Input {
+  id: string;
   project: string;
+  revision?: JSONNumber;
 }
 
-export interface QuotesSummary {
-  highest: string;
-  lowest: string;
-  spread: string;
+export interface ReadClaimV1Output {
+  acceptedAt: string;
+  evidence: Array<ReadClaimV1OutputClaimEvidence>;
+  id: string;
+  reason?: string;
+  revision: JSONNumber;
+  state: "current" | "recheck" | "unavailable";
+  statement?: string;
 }
 
-export type ReadClaimV1Input = ClaimReadInput;
-
-export type ReadClaimV1Output = ReadClaimV1OutputWireClaimRead;
-
-export type ReadClaimV1OutputInstantTimestamp = string;
-
-export interface ReadClaimV1OutputWireClaimEvidence {
+export interface ReadClaimV1OutputClaimEvidence {
   documentId: string;
   excerpt: string;
   firstColumn?: JSONNumber;
@@ -368,26 +338,25 @@ export interface ReadClaimV1OutputWireClaimEvidence {
   title: string;
 }
 
-export interface ReadClaimV1OutputWireClaimRead {
-  acceptedAt: ReadClaimV1OutputInstantTimestamp;
-  evidence: Array<ReadClaimV1OutputWireClaimEvidence>;
+export interface ReadTableV1Input {
+  header: PageLine;
   id: string;
-  reason?: string;
+  project?: string;
+  ranges: Array<LineRange>;
   revision: JSONNumber;
-  state: "current" | "recheck" | "unavailable";
-  statement?: string;
 }
 
-export type ReadInput = ({ id: string; page?: JSONNumber; project?: string; range?: SourceRange; revision?: JSONNumber }) & ({ id?: unknown } & Record<string, unknown>);
+export interface ReadTableV1Output {
+  document: ReadTableV1OutputHeader;
+  gaps: Array<TableGap>;
+  header: Array<TableCell>;
+  rows: Array<TableRow>;
+}
 
-export type ReadTableV1Input = TableInput;
-
-export type ReadTableV1Output = TableRead;
-
-export interface ReadTableV1OutputKnowledgeHeader {
+export interface ReadTableV1OutputHeader {
   chunks: JSONNumber;
   id: string;
-  pdf?: ReadTableV1OutputKnowledgePDFSource;
+  pdf?: ReadTableV1OutputPDFSource;
   project?: string;
   revision: JSONNumber;
   source: string;
@@ -395,7 +364,7 @@ export interface ReadTableV1OutputKnowledgeHeader {
   title: string;
 }
 
-export interface ReadTableV1OutputKnowledgePDFSource {
+export interface ReadTableV1OutputPDFSource {
   gaps?: Array<JSONNumber>;
   id: string;
   installationId: string;
@@ -403,14 +372,20 @@ export interface ReadTableV1OutputKnowledgePDFSource {
   revision: string;
 }
 
-export type ReadV2Input = ReadInput;
+export type ReadV2Input = ({ id: string; page?: JSONNumber; project?: string; range?: SourceRange; revision?: JSONNumber }) & ({ id?: unknown } & Record<string, unknown>);
 
-export type ReadV2Output = DocumentRead;
+export interface ReadV2Output {
+  document: ReadV2OutputHeader;
+  page?: JSONNumber;
+  pageLines?: JSONNumber;
+  pages: JSONNumber;
+  text: string;
+}
 
-export interface ReadV2OutputKnowledgeHeader {
+export interface ReadV2OutputHeader {
   chunks: JSONNumber;
   id: string;
-  pdf?: ReadV2OutputKnowledgePDFSource;
+  pdf?: ReadV2OutputPDFSource;
   project?: string;
   revision: JSONNumber;
   source: string;
@@ -418,7 +393,7 @@ export interface ReadV2OutputKnowledgeHeader {
   title: string;
 }
 
-export interface ReadV2OutputKnowledgePDFSource {
+export interface ReadV2OutputPDFSource {
   gaps?: Array<JSONNumber>;
   id: string;
   installationId: string;
@@ -426,20 +401,32 @@ export interface ReadV2OutputKnowledgePDFSource {
   revision: string;
 }
 
-export type ReadWorkV1Input = WorkRead;
+export interface ReadWorkV1Input {
+  id: string;
+  project: string;
+  revision?: JSONNumber;
+}
 
-export type ReadWorkV1Output = WorkView;
+export interface ReadWorkV1Output {
+  artifact?: ReadWorkV1OutputArtifactRef;
+  claims: Array<ClaimRead>;
+  evidence?: Evidence;
+  id: string;
+  method?: ReadWorkV1OutputResearchMethod;
+  methodVersion: string;
+  revision: JSONNumber;
+  state: string;
+  title: string;
+}
 
-export type ReadWorkV1OutputInstantTimestamp = string;
-
-export interface ReadWorkV1OutputWireArtifactRef {
+export interface ReadWorkV1OutputArtifactRef {
   id: string;
   installationId: string;
   object?: string;
   revision: string;
 }
 
-export interface ReadWorkV1OutputWireClaimEvidence {
+export interface ReadWorkV1OutputClaimEvidence {
   documentId: string;
   excerpt: string;
   firstColumn?: JSONNumber;
@@ -453,31 +440,17 @@ export interface ReadWorkV1OutputWireClaimEvidence {
   title: string;
 }
 
-export interface ReadWorkV1OutputWireClaimRead {
-  acceptedAt: ReadWorkV1OutputInstantTimestamp;
-  evidence: Array<ReadWorkV1OutputWireClaimEvidence>;
-  id: string;
-  reason?: string;
-  revision: JSONNumber;
-  state: "current" | "recheck" | "unavailable";
-  statement?: string;
-}
-
-export interface ReadWorkV1OutputWireResearchMethod {
+export interface ReadWorkV1OutputResearchMethod {
   instructions: string;
   name: string;
 }
 
-export type ReindexV1Input = ReindexV1InputWireDocumentInput;
+export type ReindexV1Input = ({ expectedRevision: JSONNumber; id: string }) & ({ id?: unknown } & Record<string, unknown>);
 
-export type ReindexV1InputWireDocumentInput = ({ expectedRevision: JSONNumber; id: string }) & ({ id?: unknown } & Record<string, unknown>);
-
-export type ReindexV1Output = ReindexV1OutputKnowledgeHeader;
-
-export interface ReindexV1OutputKnowledgeHeader {
+export interface ReindexV1Output {
   chunks: JSONNumber;
   id: string;
-  pdf?: ReindexV1OutputKnowledgePDFSource;
+  pdf?: ReindexV1OutputPDFSource;
   project?: string;
   revision: JSONNumber;
   source: string;
@@ -485,7 +458,7 @@ export interface ReindexV1OutputKnowledgeHeader {
   title: string;
 }
 
-export interface ReindexV1OutputKnowledgePDFSource {
+export interface ReindexV1OutputPDFSource {
   gaps?: Array<JSONNumber>;
   id: string;
   installationId: string;
@@ -493,16 +466,14 @@ export interface ReindexV1OutputKnowledgePDFSource {
   revision: string;
 }
 
-export type SearchInput = ({ limit: JSONNumber; project?: string; query: string }) & ({ limit?: unknown; query?: unknown } & Record<string, unknown>);
-
-export type SearchV2Input = SearchInput;
+export type SearchV2Input = ({ limit: JSONNumber; project?: string; query: string }) & ({ limit?: unknown; query?: unknown } & Record<string, unknown>);
 
 export type SearchV2Output = Array<Match>;
 
-export interface SearchV2OutputKnowledgeHeader {
+export interface SearchV2OutputHeader {
   chunks: JSONNumber;
   id: string;
-  pdf?: SearchV2OutputKnowledgePDFSource;
+  pdf?: SearchV2OutputPDFSource;
   project?: string;
   revision: JSONNumber;
   source: string;
@@ -510,15 +481,13 @@ export interface SearchV2OutputKnowledgeHeader {
   title: string;
 }
 
-export interface SearchV2OutputKnowledgePDFSource {
+export interface SearchV2OutputPDFSource {
   gaps?: Array<JSONNumber>;
   id: string;
   installationId: string;
   render: string;
   revision: string;
 }
-
-export type Similarity = Number;
 
 export interface SourcePosition {
   column: JSONNumber;
@@ -536,17 +505,17 @@ export interface SourceRange {
 
 export interface SupplierComparison {
   calculation?: Line;
-  evidence?: CompareQuotesV2OutputWireClaimEvidence;
+  evidence?: CompareQuotesV2OutputClaimEvidence;
   label: string;
   state: "current" | "recheck" | "unavailable";
-  termsEvidence?: CompareQuotesV2OutputWireClaimEvidence;
+  termsEvidence?: CompareQuotesV2OutputClaimEvidence;
 }
 
 export interface SupplierQuote {
   label: string;
-  price: CompareQuotesV2InputWireMaterialCitation;
+  price: CompareQuotesV2InputMaterialCitation;
   terms: Terms;
-  termsSource: CompareQuotesV2InputWireMaterialCitation;
+  termsSource: CompareQuotesV2InputMaterialCitation;
 }
 
 export interface TableCell {
@@ -560,21 +529,6 @@ export interface TableGap {
   kind: "columns_unaligned" | "empty_range";
   lastLine: JSONNumber;
   page: JSONNumber;
-}
-
-export interface TableInput {
-  header: PageLine;
-  id: string;
-  project?: string;
-  ranges: Array<LineRange>;
-  revision: JSONNumber;
-}
-
-export interface TableRead {
-  document: ReadTableV1OutputKnowledgeHeader;
-  gaps: Array<TableGap>;
-  header: Array<TableCell>;
-  rows: Array<TableRow>;
 }
 
 export interface TableRow {
@@ -591,32 +545,10 @@ export interface Terms {
   taxIncluded: boolean;
 }
 
-export interface WorkAccept {
-  artifact: AcceptWorkV1InputWireArtifactRef;
-  claims: Array<ClaimRef>;
-  expectedRevision: JSONNumber;
+export interface WorkReceipt {
   id: string;
-  method: AcceptWorkV1InputWireResearchMethod;
-  project: string;
-  title: string;
-}
-
-export interface WorkRead {
-  id: string;
-  project: string;
-  revision?: JSONNumber;
-}
-
-export interface WorkView {
-  artifact?: ReadWorkV1OutputWireArtifactRef;
-  claims: Array<ReadWorkV1OutputWireClaimRead>;
-  evidence?: Evidence;
-  id: string;
-  method?: ReadWorkV1OutputWireResearchMethod;
   methodVersion: string;
   revision: JSONNumber;
-  state: string;
-  title: string;
 }
 
 export interface MethodInputs {
@@ -676,5 +608,5 @@ export const METHODS = {
   ["flame.knowledgebase/reindex.v1"]: { kind: "command", target: "installation" },
   ["flame.knowledgebase/search.v2"]: { kind: "query", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.knowledgebase.v1", ["scope"]: "installation", contract: "b3f2327dcfde6dd1be86559777d947c76108b765c8071042d9fae94a516d83ff" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1BY2NlcHRJbnB1dA\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg\"},\"maxItems\":8,\"minItems\":1,\"type\":\"array\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"reason\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"statement\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"statement\",\"reason\",\"citations\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"firstColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First character, from 1, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last character, inclusive, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg\"},\"maxItems\":8,\"minItems\":1,\"type\":\"array\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"reason\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"statement\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"statement\",\"reason\",\"citations\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/accept-claim.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWNlaXB0\":{\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"acceptedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"id\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"acceptedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWY\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"object\":{\"maxLength\":2048,\"type\":\"string\"},\"revision\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q\":{\"additionalProperties\":false,\"properties\":{\"instructions\":{\"maxLength\":8192,\"minLength\":1,\"type\":\"string\"},\"name\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"name\",\"instructions\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya0FjY2VwdA\":{\"additionalProperties\":false,\"properties\":{\"artifact\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY\"},\"claims\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWY\"},\"maxItems\":16,\"minItems\":1,\"type\":\"array\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"method\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q\"},\"project\":{\"type\":\"string\"},\"title\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"title\",\"method\",\"claims\",\"artifact\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"artifact\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY\"},\"claims\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWY\"},\"maxItems\":16,\"minItems\":1,\"type\":\"array\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"method\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q\"},\"project\":{\"type\":\"string\"},\"title\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"title\",\"method\",\"claims\",\"artifact\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/accept-work.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlY2VpcHQ\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"methodVersion\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"methodVersion\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM\":{\"additionalProperties\":false,\"properties\":{\"currency\":{\"pattern\":\"^[A-Z]{3}$\",\"type\":\"string\"},\"unit\":{\"maxLength\":48,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"currency\",\"unit\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.VGVybXM\":{\"additionalProperties\":false,\"properties\":{\"commonQuantity\":{\"description\":\"Quantity covered by the cited amount, expressed in the selected comparison unit\",\"maxLength\":24,\"minLength\":1,\"type\":\"string\"},\"currency\":{\"pattern\":\"^[A-Z]{3}$\",\"type\":\"string\"},\"rate\":{\"description\":\"Target currency per source currency unit\",\"maxLength\":24,\"minLength\":1,\"type\":\"string\"},\"taxBasisPoints\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"maximum\":10000,\"minimum\":0,\"type\":\"integer\"},\"taxIncluded\":{\"type\":\"boolean\"}},\"required\":[\"currency\",\"rate\",\"commonQuantity\",\"taxBasisPoints\",\"taxIncluded\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"firstColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First character, from 1, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last character, inclusive, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJRdW90ZQ\":{\"additionalProperties\":false,\"properties\":{\"label\":{\"maxLength\":120,\"minLength\":1,\"type\":\"string\"},\"price\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg\"},\"terms\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.VGVybXM\"},\"termsSource\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TWF0ZXJpYWxDaXRhdGlvbg\"}},\"required\":[\"label\",\"price\",\"termsSource\",\"terms\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UXVvdGVDb21wYXJpc29uSW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"analysisInstallation\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"basis\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM\"},\"offers\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJRdW90ZQ\"},\"maxItems\":8,\"minItems\":2,\"type\":\"array\"},\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"analysisInstallation\",\"basis\",\"offers\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"analysisInstallation\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"basis\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM\"},\"offers\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJRdW90ZQ\"},\"maxItems\":8,\"minItems\":2,\"type\":\"array\"},\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"analysisInstallation\",\"basis\",\"offers\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/compare-quotes.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM\":{\"additionalProperties\":false,\"properties\":{\"currency\":{\"pattern\":\"^[A-Z]{3}$\",\"type\":\"string\"},\"unit\":{\"maxLength\":48,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"currency\",\"unit\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.TGluZQ\":{\"additionalProperties\":false,\"properties\":{\"state\":{\"allOf\":[{\"enum\":[\"comparable\",\"invalid_price\",\"invalid_terms\"]}],\"type\":\"string\"},\"unitPrice\":{\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.U3VtbWFyeQ\":{\"additionalProperties\":false,\"properties\":{\"highest\":{\"type\":\"string\"},\"lowest\":{\"type\":\"string\"},\"spread\":{\"type\":\"string\"}},\"required\":[\"lowest\",\"highest\",\"spread\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"excerpt\":{\"type\":\"string\"},\"firstColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First character, from 1, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last character, inclusive, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"needsRecheck\":{\"type\":\"boolean\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\",\"title\",\"source\",\"excerpt\",\"needsRecheck\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJDb21wYXJpc29u\":{\"additionalProperties\":false,\"properties\":{\"calculation\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.TGluZQ\"},\"evidence\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\"},\"label\":{\"type\":\"string\"},\"state\":{\"allOf\":[{\"enum\":[\"current\",\"recheck\",\"unavailable\"]}],\"type\":\"string\"},\"termsEvidence\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\"}},\"required\":[\"label\",\"state\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UXVvdGVDb21wYXJpc29u\":{\"additionalProperties\":false,\"properties\":{\"basis\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJDb21wYXJpc29u\"},\"type\":\"array\"},\"rule\":{\"type\":\"string\"},\"summary\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.U3VtbWFyeQ\"}},\"required\":[\"basis\",\"rows\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"basis\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.QmFzaXM\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U3VwcGxpZXJDb21wYXJpc29u\"},\"type\":\"array\"},\"rule\":{\"type\":\"string\"},\"summary\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcXVvdGVz.U3VtbWFyeQ\"}},\"required\":[\"basis\",\"rows\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q29ycmVjdFBERklucHV0\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"text\":{\"maxLength\":131072}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"page\",\"text\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"text\":{\"maxLength\":131072}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"page\",\"text\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/correct-pdf-page.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.RG9jdW1lbnRJbnB1dA\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/delete.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"boolean\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.SW1wb3J0UERGSW5wdXQ\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"firstPageText\":{\"maxLength\":131072}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"firstPageText\":{\"type\":\"string\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UERGUmVmZXJlbmNl\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"source\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UERGUmVmZXJlbmNl\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"installationId\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"render\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"revision\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"firstPageText\":{\"maxLength\":131072}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"firstPageText\":{\"type\":\"string\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UERGUmVmZXJlbmNl\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"source\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/import-pdf.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.SW1wb3J0SW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.Q29udGVudA\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"content\",\"expectedRevision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.Q29udGVudA\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128},\"source\":{\"maxLength\":2048},\"text\":{\"maxLength\":131072},\"title\":{\"maxLength\":256}}}],\"properties\":{\"id\":{\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"source\":{\"minLength\":1,\"type\":\"string\"},\"text\":{\"minLength\":1,\"type\":\"string\"},\"title\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"text\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.Q29udGVudA\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"content\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/import.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UHJvamVjdFNjb3Bl\":{\"additionalProperties\":false,\"properties\":{\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/list-claims.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1TdW1tYXJ5\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"allOf\":[{\"enum\":[\"current\",\"recheck\",\"unavailable\"]}],\"type\":\"string\"},\"statement\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"state\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1TdW1tYXJ5\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UHJvamVjdFNjb3Bl\":{\"additionalProperties\":false,\"properties\":{\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/list-work.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlY2VpcHQ\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"methodVersion\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlY2VpcHQ\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TGlzdElucHV0\":{\"additionalProperties\":false,\"properties\":{\"project\":{\"type\":\"string\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/list.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U3VtbWFyeQ\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"missingPdfPages\":{\"items\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"type\":\"array\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U3VtbWFyeQ\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.TW92ZUlucHV0\":{\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"targetProject\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\",\"project\",\"targetProject\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"targetProject\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\",\"project\",\"targetProject\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/move.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFkSW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"project\",\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"project\",\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read-claim.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"excerpt\":{\"type\":\"string\"},\"firstColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First character, from 1, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last character, inclusive, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"needsRecheck\":{\"type\":\"boolean\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\",\"title\",\"source\",\"excerpt\",\"needsRecheck\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFk\":{\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"evidence\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"allOf\":[{\"enum\":[\"current\",\"recheck\",\"unavailable\"]}],\"type\":\"string\"},\"statement\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"state\",\"acceptedAt\",\"evidence\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"evidence\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"allOf\":[{\"enum\":[\"current\",\"recheck\",\"unavailable\"]}],\"type\":\"string\"},\"statement\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"state\",\"acceptedAt\",\"evidence\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.VGFibGVJbnB1dA\":{\"additionalProperties\":false,\"properties\":{\"header\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UGFnZUxpbmU\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"ranges\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TGluZVJhbmdl\"},\"maxItems\":100,\"minItems\":1,\"type\":\"array\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"header\",\"ranges\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TGluZVJhbmdl\":{\"additionalProperties\":false,\"properties\":{\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UGFnZUxpbmU\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Line number on the page, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"line\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"header\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UGFnZUxpbmU\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"ranges\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TGluZVJhbmdl\"},\"maxItems\":100,\"minItems\":1,\"type\":\"array\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"header\",\"ranges\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read-table.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.VGFibGVSZWFk\":{\"additionalProperties\":false,\"properties\":{\"document\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\"},\"gaps\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVHYXA\"},\"type\":\"array\"},\"header\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVDZWxs\"},\"type\":\"array\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVSb3c\"},\"type\":\"array\"}},\"required\":[\"document\",\"header\",\"rows\",\"gaps\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVDZWxs\":{\"additionalProperties\":false,\"properties\":{\"firstColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"lastColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"text\":{\"type\":\"string\"}},\"required\":[\"text\",\"firstColumn\",\"lastColumn\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVHYXA\":{\"additionalProperties\":false,\"properties\":{\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"kind\":{\"allOf\":[{\"enum\":[\"columns_unaligned\",\"empty_range\"]}],\"type\":\"string\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"firstLine\",\"lastLine\",\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVSb3c\":{\"additionalProperties\":false,\"properties\":{\"cells\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVDZWxs\"},\"type\":\"array\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Line number on the page, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"line\",\"cells\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"document\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\"},\"gaps\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVHYXA\"},\"type\":\"array\"},\"header\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVDZWxs\"},\"type\":\"array\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.VGFibGVSb3c\"},\"type\":\"array\"}},\"required\":[\"document\",\"header\",\"rows\",\"gaps\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1JlYWQ\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"project\",\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"project\",\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read-work.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcmVzZWFyY2hhcnRpZmFjdA.RXZpZGVuY2U\":{\"additionalProperties\":false,\"properties\":{\"acceptedSha256\":{\"type\":\"string\"},\"available\":{\"type\":\"boolean\"},\"format\":{\"type\":\"string\"},\"head\":{\"type\":\"string\"},\"headSha256\":{\"type\":\"string\"},\"objectAtHead\":{\"type\":\"boolean\"},\"title\":{\"type\":\"string\"}},\"required\":[\"available\",\"objectAtHead\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"excerpt\":{\"type\":\"string\"},\"firstColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First character, from 1, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last character, inclusive, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"needsRecheck\":{\"type\":\"boolean\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\",\"title\",\"source\",\"excerpt\",\"needsRecheck\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFk\":{\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"evidence\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1FdmlkZW5jZQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"allOf\":[{\"enum\":[\"current\",\"recheck\",\"unavailable\"]}],\"type\":\"string\"},\"statement\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"state\",\"acceptedAt\",\"evidence\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"object\":{\"maxLength\":2048,\"type\":\"string\"},\"revision\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q\":{\"additionalProperties\":false,\"properties\":{\"instructions\":{\"maxLength\":8192,\"minLength\":1,\"type\":\"string\"},\"name\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"name\",\"instructions\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.V29ya1ZpZXc\":{\"additionalProperties\":false,\"properties\":{\"artifact\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY\"},\"claims\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFk\"},\"type\":\"array\"},\"evidence\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcmVzZWFyY2hhcnRpZmFjdA.RXZpZGVuY2U\"},\"id\":{\"type\":\"string\"},\"method\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"methodVersion\",\"title\",\"state\",\"claims\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"artifact\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.QXJ0aWZhY3RSZWY\"},\"claims\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.Q2xhaW1SZWFk\"},\"type\":\"array\"},\"evidence\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9jb250cmFjdHMvcmVzZWFyY2hhcnRpZmFjdA.RXZpZGVuY2U\"},\"id\":{\"type\":\"string\"},\"method\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVzZWFyY2hNZXRob2Q\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"state\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"methodVersion\",\"title\",\"state\",\"claims\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.UmVhZElucHV0\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"id\":{\"minLength\":1,\"type\":\"string\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"range\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUmFuZ2U\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUmFuZ2U\":{\"additionalProperties\":false,\"properties\":{\"firstColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First character, from 1, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"First line, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last character, inclusive, when the range is one line.\",\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Last line, inclusive.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"id\":{\"minLength\":1,\"type\":\"string\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"range\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUmFuZ2U\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.RG9jdW1lbnRSZWFk\":{\"additionalProperties\":false,\"properties\":{\"document\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"pageLines\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"pages\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"text\":{\"type\":\"string\"}},\"required\":[\"document\",\"text\",\"pages\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"document\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"pageLines\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"pages\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"text\":{\"type\":\"string\"}},\"required\":[\"document\",\"text\",\"pages\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.RG9jdW1lbnRJbnB1dA\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/reindex.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC93aXJl.U2VhcmNoSW5wdXQ\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"limit\":{\"maximum\":8},\"query\":{\"maxLength\":4096}}}],\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"query\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"query\",\"limit\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"limit\":{\"maximum\":8},\"query\":{\"maxLength\":4096}}}],\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"query\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"query\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/search.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TWF0Y2g\":{\"additionalProperties\":false,\"properties\":{\"chunk\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"document\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.SGVhZGVy\"},\"score\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.c2ltaWxhcml0eQ\"},\"start\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUG9zaXRpb24\"},\"text\":{\"type\":\"string\"}},\"required\":[\"document\",\"chunk\",\"start\",\"text\",\"score\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.U291cmNlUG9zaXRpb24\":{\"additionalProperties\":false,\"properties\":{\"column\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"line\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Line number on the page, from 1.\",\"minimum\":1,\"type\":\"integer\"},\"page\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Page number, from 1.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"line\",\"column\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.UERGU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"allOf\":[{\"maximum\":65535,\"minimum\":0}],\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.c2ltaWxhcml0eQ\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.TnVtYmVy\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.TnVtYmVy\":{\"type\":\"number\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMva25vd2xlZGdlYmFzZS9pbnRlcm5hbC9rbm93bGVkZ2U.TWF0Y2g\"},\"type\":\"array\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.knowledgebase.v1\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.knowledgebase.v1", ["scope"]: "installation", contract: "225d74df14ac789be031fdec4767eaca1469f1ed6068bffa8b18b50f62622cf9" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"MaterialCitation\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"firstColumn\":{\"description\":\"First character, from 1, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"description\":\"Last character, inclusive, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/MaterialCitation\"},\"maxItems\":8,\"minItems\":1,\"type\":\"array\"},\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"reason\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"},\"statement\":{\"maxLength\":4096,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"statement\",\"reason\",\"citations\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/accept-claim.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"acceptedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"ArtifactRef\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"object\":{\"maxLength\":2048,\"type\":\"string\"},\"revision\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\"],\"type\":\"object\"},\"ClaimRef\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\"],\"type\":\"object\"},\"ResearchMethod\":{\"additionalProperties\":false,\"properties\":{\"instructions\":{\"maxLength\":8192,\"minLength\":1,\"type\":\"string\"},\"name\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"name\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"artifact\":{\"$ref\":\"#/$defs/ArtifactRef\"},\"claims\":{\"items\":{\"$ref\":\"#/$defs/ClaimRef\"},\"maxItems\":16,\"minItems\":1,\"type\":\"array\"},\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"method\":{\"$ref\":\"#/$defs/ResearchMethod\"},\"project\":{\"type\":\"string\"},\"title\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"title\",\"method\",\"claims\",\"artifact\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/accept-work.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"methodVersion\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Basis\":{\"additionalProperties\":false,\"properties\":{\"currency\":{\"pattern\":\"^[A-Z]{3}$\",\"type\":\"string\"},\"unit\":{\"maxLength\":48,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"currency\",\"unit\"],\"type\":\"object\"},\"MaterialCitation\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"firstColumn\":{\"description\":\"First character, from 1, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"description\":\"Last character, inclusive, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"},\"SupplierQuote\":{\"additionalProperties\":false,\"properties\":{\"label\":{\"maxLength\":120,\"minLength\":1,\"type\":\"string\"},\"price\":{\"$ref\":\"#/$defs/MaterialCitation\"},\"terms\":{\"$ref\":\"#/$defs/Terms\"},\"termsSource\":{\"$ref\":\"#/$defs/MaterialCitation\"}},\"required\":[\"label\",\"price\",\"termsSource\",\"terms\"],\"type\":\"object\"},\"Terms\":{\"additionalProperties\":false,\"properties\":{\"commonQuantity\":{\"description\":\"Quantity covered by the cited amount, expressed in the selected comparison unit\",\"maxLength\":24,\"minLength\":1,\"type\":\"string\"},\"currency\":{\"pattern\":\"^[A-Z]{3}$\",\"type\":\"string\"},\"rate\":{\"description\":\"Target currency per source currency unit\",\"maxLength\":24,\"minLength\":1,\"type\":\"string\"},\"taxBasisPoints\":{\"maximum\":10000,\"minimum\":0,\"type\":\"integer\"},\"taxIncluded\":{\"type\":\"boolean\"}},\"required\":[\"currency\",\"rate\",\"commonQuantity\",\"taxBasisPoints\",\"taxIncluded\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"analysisInstallation\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"basis\":{\"$ref\":\"#/$defs/Basis\"},\"offers\":{\"items\":{\"$ref\":\"#/$defs/SupplierQuote\"},\"maxItems\":8,\"minItems\":2,\"type\":\"array\"},\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\",\"analysisInstallation\",\"basis\",\"offers\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/compare-quotes.v2\",\"output\":{\"$defs\":{\"Basis\":{\"additionalProperties\":false,\"properties\":{\"currency\":{\"pattern\":\"^[A-Z]{3}$\",\"type\":\"string\"},\"unit\":{\"maxLength\":48,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"currency\",\"unit\"],\"type\":\"object\"},\"ClaimEvidence\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"excerpt\":{\"type\":\"string\"},\"firstColumn\":{\"description\":\"First character, from 1, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"description\":\"Last character, inclusive, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"needsRecheck\":{\"type\":\"boolean\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\",\"title\",\"source\",\"excerpt\",\"needsRecheck\"],\"type\":\"object\"},\"Line\":{\"additionalProperties\":false,\"properties\":{\"state\":{\"enum\":[\"comparable\",\"invalid_price\",\"invalid_terms\"],\"type\":\"string\"},\"unitPrice\":{\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},\"Summary\":{\"additionalProperties\":false,\"properties\":{\"highest\":{\"type\":\"string\"},\"lowest\":{\"type\":\"string\"},\"spread\":{\"type\":\"string\"}},\"required\":[\"lowest\",\"highest\",\"spread\"],\"type\":\"object\"},\"SupplierComparison\":{\"additionalProperties\":false,\"properties\":{\"calculation\":{\"$ref\":\"#/$defs/Line\"},\"evidence\":{\"$ref\":\"#/$defs/ClaimEvidence\"},\"label\":{\"type\":\"string\"},\"state\":{\"enum\":[\"current\",\"recheck\",\"unavailable\"],\"type\":\"string\"},\"termsEvidence\":{\"$ref\":\"#/$defs/ClaimEvidence\"}},\"required\":[\"label\",\"state\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"basis\":{\"$ref\":\"#/$defs/Basis\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/SupplierComparison\"},\"type\":\"array\"},\"rule\":{\"type\":\"string\"},\"summary\":{\"$ref\":\"#/$defs/Summary\"}},\"required\":[\"basis\",\"rows\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"text\":{\"maxLength\":131072}}}],\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"page\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"page\",\"text\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/correct-pdf-page.v1\",\"output\":{\"$defs\":{\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/delete.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"boolean\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"PDFReference\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"installationId\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"render\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"revision\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"firstPageText\":{\"maxLength\":131072}}}],\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"},\"firstPageText\":{\"type\":\"string\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/PDFReference\"}},\"required\":[\"project\",\"id\",\"expectedRevision\",\"source\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/import-pdf.v1\",\"output\":{\"$defs\":{\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Content\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128},\"source\":{\"maxLength\":2048},\"text\":{\"maxLength\":131072},\"title\":{\"maxLength\":256}}}],\"properties\":{\"id\":{\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"source\":{\"minLength\":1,\"type\":\"string\"},\"text\":{\"minLength\":1,\"type\":\"string\"},\"title\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"text\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"$ref\":\"#/$defs/Content\"},\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"content\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/import.v1\",\"output\":{\"$defs\":{\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/list-claims.v1\",\"output\":{\"$defs\":{\"ClaimSummary\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"state\":{\"enum\":[\"current\",\"recheck\",\"unavailable\"],\"type\":\"string\"},\"statement\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"state\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/ClaimSummary\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"project\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/list-work.v1\",\"output\":{\"$defs\":{\"WorkReceipt\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"methodVersion\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/WorkReceipt\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"project\":{\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/list.v1\",\"output\":{\"$defs\":{\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"},\"Summary\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"missingPdfPages\":{\"items\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"type\":\"array\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/Summary\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"targetProject\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\",\"project\",\"targetProject\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/move.v1\",\"output\":{\"$defs\":{\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"minLength\":1,\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"project\",\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read-claim.v1\",\"output\":{\"$defs\":{\"ClaimEvidence\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"excerpt\":{\"type\":\"string\"},\"firstColumn\":{\"description\":\"First character, from 1, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"description\":\"Last character, inclusive, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"needsRecheck\":{\"type\":\"boolean\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\",\"title\",\"source\",\"excerpt\",\"needsRecheck\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"evidence\":{\"items\":{\"$ref\":\"#/$defs/ClaimEvidence\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"state\":{\"enum\":[\"current\",\"recheck\",\"unavailable\"],\"type\":\"string\"},\"statement\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"state\",\"acceptedAt\",\"evidence\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"LineRange\":{\"additionalProperties\":false,\"properties\":{\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"},\"PageLine\":{\"additionalProperties\":false,\"properties\":{\"line\":{\"description\":\"Line number on the page, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"line\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"header\":{\"$ref\":\"#/$defs/PageLine\"},\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"ranges\":{\"items\":{\"$ref\":\"#/$defs/LineRange\"},\"maxItems\":100,\"minItems\":1,\"type\":\"array\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\",\"revision\",\"header\",\"ranges\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read-table.v1\",\"output\":{\"$defs\":{\"Header\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"},\"TableCell\":{\"additionalProperties\":false,\"properties\":{\"firstColumn\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"lastColumn\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"text\":{\"type\":\"string\"}},\"required\":[\"text\",\"firstColumn\",\"lastColumn\"],\"type\":\"object\"},\"TableGap\":{\"additionalProperties\":false,\"properties\":{\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"kind\":{\"enum\":[\"columns_unaligned\",\"empty_range\"],\"type\":\"string\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"firstLine\",\"lastLine\",\"kind\"],\"type\":\"object\"},\"TableRow\":{\"additionalProperties\":false,\"properties\":{\"cells\":{\"items\":{\"$ref\":\"#/$defs/TableCell\"},\"type\":\"array\"},\"line\":{\"description\":\"Line number on the page, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"line\",\"cells\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"document\":{\"$ref\":\"#/$defs/Header\"},\"gaps\":{\"items\":{\"$ref\":\"#/$defs/TableGap\"},\"type\":\"array\"},\"header\":{\"items\":{\"$ref\":\"#/$defs/TableCell\"},\"type\":\"array\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/TableRow\"},\"type\":\"array\"}},\"required\":[\"document\",\"header\",\"rows\",\"gaps\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"project\",\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read-work.v1\",\"output\":{\"$defs\":{\"ArtifactRef\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"object\":{\"maxLength\":2048,\"type\":\"string\"},\"revision\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\"],\"type\":\"object\"},\"ClaimEvidence\":{\"additionalProperties\":false,\"properties\":{\"documentId\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"excerpt\":{\"type\":\"string\"},\"firstColumn\":{\"description\":\"First character, from 1, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"description\":\"Last character, inclusive, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"needsRecheck\":{\"type\":\"boolean\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"documentId\",\"revision\",\"page\",\"firstLine\",\"lastLine\",\"title\",\"source\",\"excerpt\",\"needsRecheck\"],\"type\":\"object\"},\"ClaimRead\":{\"additionalProperties\":false,\"properties\":{\"acceptedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"evidence\":{\"items\":{\"$ref\":\"#/$defs/ClaimEvidence\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"reason\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"state\":{\"enum\":[\"current\",\"recheck\",\"unavailable\"],\"type\":\"string\"},\"statement\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"state\",\"acceptedAt\",\"evidence\"],\"type\":\"object\"},\"Evidence\":{\"additionalProperties\":false,\"properties\":{\"acceptedSha256\":{\"type\":\"string\"},\"available\":{\"type\":\"boolean\"},\"format\":{\"type\":\"string\"},\"head\":{\"type\":\"string\"},\"headSha256\":{\"type\":\"string\"},\"objectAtHead\":{\"type\":\"boolean\"},\"title\":{\"type\":\"string\"}},\"required\":[\"available\",\"objectAtHead\"],\"type\":\"object\"},\"ResearchMethod\":{\"additionalProperties\":false,\"properties\":{\"instructions\":{\"maxLength\":8192,\"minLength\":1,\"type\":\"string\"},\"name\":{\"maxLength\":128,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"name\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"artifact\":{\"$ref\":\"#/$defs/ArtifactRef\"},\"claims\":{\"items\":{\"$ref\":\"#/$defs/ClaimRead\"},\"type\":\"array\"},\"evidence\":{\"$ref\":\"#/$defs/Evidence\"},\"id\":{\"type\":\"string\"},\"method\":{\"$ref\":\"#/$defs/ResearchMethod\"},\"methodVersion\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"state\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"methodVersion\",\"title\",\"state\",\"claims\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"SourceRange\":{\"additionalProperties\":false,\"properties\":{\"firstColumn\":{\"description\":\"First character, from 1, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"firstLine\":{\"description\":\"First line, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastColumn\":{\"description\":\"Last character, inclusive, when the range is one line.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"lastLine\":{\"description\":\"Last line, inclusive.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"firstLine\",\"lastLine\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"id\":{\"minLength\":1,\"type\":\"string\"},\"page\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"range\":{\"$ref\":\"#/$defs/SourceRange\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/read.v2\",\"output\":{\"$defs\":{\"Header\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"document\":{\"$ref\":\"#/$defs/Header\"},\"page\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"pageLines\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"pages\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"text\":{\"type\":\"string\"}},\"required\":[\"document\",\"text\",\"pages\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.knowledgebase/reindex.v1\",\"output\":{\"$defs\":{\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"limit\":{\"maximum\":8},\"query\":{\"maxLength\":4096}}}],\"properties\":{\"limit\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"query\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"query\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.knowledgebase/search.v2\",\"output\":{\"$defs\":{\"Header\":{\"additionalProperties\":false,\"properties\":{\"chunks\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pdf\":{\"$ref\":\"#/$defs/PDFSource\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"source\":{\"type\":\"string\"},\"space\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"source\",\"revision\",\"chunks\",\"space\"],\"type\":\"object\"},\"Match\":{\"additionalProperties\":false,\"properties\":{\"chunk\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"document\":{\"$ref\":\"#/$defs/Header\"},\"score\":{\"maximum\":179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"minimum\":-179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"type\":\"number\"},\"start\":{\"$ref\":\"#/$defs/SourcePosition\"},\"text\":{\"type\":\"string\"}},\"required\":[\"document\",\"chunk\",\"start\",\"text\",\"score\"],\"type\":\"object\"},\"PDFSource\":{\"additionalProperties\":false,\"properties\":{\"gaps\":{\"items\":{\"maximum\":65535,\"minimum\":0,\"type\":\"integer\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"render\":{\"type\":\"string\"},\"revision\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"id\",\"revision\",\"render\"],\"type\":\"object\"},\"SourcePosition\":{\"additionalProperties\":false,\"properties\":{\"column\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"line\":{\"description\":\"Line number on the page, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"page\":{\"description\":\"Page number, from 1.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"page\",\"line\",\"column\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/Match\"},\"type\":\"array\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.knowledgebase.v1\",\"scope\":\"installation\"}";

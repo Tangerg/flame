@@ -1,6 +1,6 @@
 package wire
 
-import "github.com/Tangerg/flame/sdk/go/instant"
+import "time"
 
 const (
 	BoardMethod   = "flame.methods/board.v1"
@@ -74,9 +74,9 @@ type Review struct {
 }
 
 type Decision struct {
-	Disposition string            `json:"disposition,omitempty"`
-	Digest      string            `json:"digest"`
-	At          instant.Timestamp `json:"at"`
+	Disposition string    `json:"disposition,omitempty"`
+	Digest      string    `json:"digest"`
+	At          time.Time `json:"at"`
 }
 
 type Execution struct {

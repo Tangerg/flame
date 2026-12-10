@@ -83,7 +83,7 @@ func TestSandboxInstalledNativeToolAndTypedCommandsKeepCoreRunOwnership(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	input, err := framevalue.EncodeJSON(testsupport.SandboxExecuteInput{Script: "printf native-typed-result; exit 5", TimeoutMillis: generatedNumber(t, "3000")})
+	input, err := framevalue.EncodeJSON(testsupport.SandboxExecuteV1Input{Script: "printf native-typed-result; exit 5", TimeoutMillis: generatedNumber(t, "3000")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestSandboxInstalledNativeToolAndTypedCommandsKeepCoreRunOwnership(t *testi
 		Input: input.String(),
 	}
 	typed := r.must(delivery.PluginsCall, request, "native-typed").(*protocol.CallPluginResponse)
-	var result testsupport.SandboxResult
+	var result testsupport.SandboxExecuteV1Output
 	if err := json.Unmarshal([]byte(typed.Output), &result); err != nil || typed.Failure != nil || generatedInteger(t, result.ExitCode) != 5 || result.Stdout.Content != "native-typed-result" {
 		t.Fatalf("installed native callback failed: %+v %+v %v", typed, result, err)
 	}

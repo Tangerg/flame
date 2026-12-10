@@ -4,46 +4,6 @@
     {
       "description": "Analyze an inspected review snapshot and return findings without changing its records.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "status": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "open",
-                      "resolved"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "title",
-              "status",
-              "revision"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -51,22 +11,14 @@
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "status": {
-            "allOf": [
-              {
-                "enum": [
-                  "open",
-                  "resolved"
-                ]
-              }
+            "enum": [
+              "open",
+              "resolved"
             ],
             "type": "string"
           },
@@ -86,22 +38,7 @@
       "name": "io.github.tangerg.flame.examples/reviews.analyze",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.RmluZGluZ3M": {
-            "additionalProperties": false,
-            "properties": {
-              "findings": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.RmluZGluZw"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "findings"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.RmluZGluZw": {
+          "Finding": {
             "additionalProperties": false,
             "properties": {
               "code": {
@@ -114,12 +51,8 @@
                 "type": "string"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               }
             },
@@ -137,7 +70,7 @@
         "properties": {
           "findings": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.RmluZGluZw"
+              "$ref": "#/$defs/Finding"
             },
             "type": "array"
           }

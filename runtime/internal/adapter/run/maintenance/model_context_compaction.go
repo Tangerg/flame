@@ -71,7 +71,6 @@ func (c *Compactor) CompactModelContext(
 		request.TokenEstimateAdjustment(),
 		newModelContextCounter(request),
 	)
-	budget.fits = request.RequestFits
 	plan, err := c.planCompactionWithProtectedTail(ctx, history, budget, protectedTail)
 	if err != nil {
 		return executionadapter.ModelContextCompactionResult{}, err

@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/plugins/methods/internal/wire"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/instant"
 	"github.com/Tangerg/flame/sdk/go/model"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
@@ -134,7 +133,7 @@ func (c *connector) approve(ctx context.Context, in wire.ApproveInput, _ string)
 	default:
 		return plan, refuse("choose approval or rejection of the original report")
 	}
-	work.Decision = &wire.Decision{Digest: work.Digest, Disposition: disposition, At: instant.Timestamp{Time: time.Now().UTC()}}
+	work.Decision = &wire.Decision{Digest: work.Digest, Disposition: disposition, At: time.Now().UTC()}
 	return pluginstorage.NewCommandPlan(work.Execution, func(ctx context.Context) error { return c.store.update(ctx, work) })
 }
 

@@ -10,6 +10,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.filewatch/get.v1` | query | installation | Read this installation's single persistent file trigger and configuration revision. |
 | `flame.filewatch/status.v1` | query | installation | Inspect the actual background observation revision and failures. A failed watch requires explicit configuration rearm; accepted dispatch intents continue reconciliation. |
 
-Capability `flame.filewatch.v1` exposes the declared methods. The published contract digest is `5bf9b8147302d5a1ba7866d805a7ace647c90a228c3ce3d01a36cf9ed5664aa1`.
+Capability `flame.filewatch.v1` exposes the declared methods. The published contract digest is `8980104eb19b9da38b7507a5f4431f3828ec507749cefcd34dec6127fe2435f2`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

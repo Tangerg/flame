@@ -4,16 +4,16 @@ go 1.27.4
 
 require (
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/frame v0.12.0
-	github.com/Tangerg/go-sdk v1.9.1-scope.1.0.20261207193639-e15fd6d43cb1
-	github.com/Tangerg/scope/core v0.68.0
-	github.com/Tangerg/scope/jsonschema v0.68.0
+	github.com/Tangerg/frame v0.13.0
+	github.com/Tangerg/go-sdk v1.9.1-scope.2
+	github.com/Tangerg/scope/core v0.69.0
+	github.com/Tangerg/scope/jsonschema v0.69.0
 )
 
 require (
-	github.com/Tangerg/scope/httpguard v0.68.0 // indirect
-	github.com/Tangerg/scope/mcp v0.68.0 // indirect
-	github.com/Tangerg/scope/otel v0.68.0 // indirect
+	github.com/Tangerg/scope/httpguard v0.69.0 // indirect
+	github.com/Tangerg/scope/mcp v0.69.0 // indirect
+	github.com/Tangerg/scope/otel v0.69.0 // indirect
 	github.com/Tangerg/sse v0.1.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/buger/jsonparser v1.6.1 // indirect

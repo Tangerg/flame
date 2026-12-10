@@ -13,7 +13,7 @@ import {
 import { PendingPluginCommands } from "@/features/plugins/adapters/pendingPluginCommands";
 import { METHODS } from "../../../../../plugins/schedules/component/methods";
 import { bindScheduleOperations } from "../../../../../plugins/schedules/component/scheduleCommands";
-import { type RunReference } from "../../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
+import { type RunNowV2Output } from "../../../../../plugins/schedules/package/io.github.tangerg.flame/contracts/methods.generated";
 import { useRuntimeFixture } from "./fixture";
 import { within } from "./observation";
 
@@ -57,7 +57,7 @@ describe("Schedules commands over Runtime HTTP", () => {
   };
 
   it("keeps the original manual run across view withdrawal and reply loss", async () => {
-    const committed = Promise.withResolvers<RunReference>();
+    const committed = Promise.withResolvers<RunNowV2Output>();
     const dropReply = Promise.withResolvers<void>();
     const delivered: (string | null)[] = [];
     const recovered: string[] = [];
@@ -81,7 +81,7 @@ describe("Schedules commands over Runtime HTTP", () => {
         );
         return response;
       }
-      committed.resolve(JSON.parse(reply.result.output) as RunReference);
+      committed.resolve(JSON.parse(reply.result.output) as RunNowV2Output);
       await dropReply.promise;
       throw new TypeError("injected loss of the original Schedule response");
     });

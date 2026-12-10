@@ -9,6 +9,7 @@ import (
 	builtincontract "github.com/Tangerg/flame/sdk/go/builtin"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	toolcontract "github.com/Tangerg/scope/core/tool"
+	"github.com/Tangerg/scope/jsonschema"
 )
 
 // Scope's file and skill tools describe a generic backend and cannot name
@@ -18,7 +19,7 @@ import (
 type describedTool struct {
 	toolcontract.Tool
 	description string
-	inputSchema json.RawMessage
+	inputSchema jsonschema.Schema
 }
 
 type toolCopy struct {
@@ -38,22 +39,22 @@ func describe(tool toolcontract.Tool, text toolCopy) (toolcontract.Tool, error) 
 func (t describedTool) Definition() toolcontract.Definition {
 	definition := t.Tool.Definition()
 	definition.Description = t.description
-	definition.InputSchema = bytes.Clone(t.inputSchema)
+	definition.InputSchema = t.inputSchema
 	return definition
 }
 
 func (t describedTool) Unwrap() toolcontract.Tool { return t.Tool }
 
-func describeParameters(schema json.RawMessage, parameters map[string]string) (json.RawMessage, error) {
+func describeParameters(schema jsonschema.Schema, parameters map[string]string) (jsonschema.Schema, error) {
 	if len(parameters) == 0 {
-		return bytes.Clone(schema), nil
+		return schema, nil
 	}
-	decoder := json.NewDecoder(bytes.NewReader(schema))
+	decoder := json.NewDecoder(bytes.NewReader(schema.JSON()))
 	// Numbers stay exact: an int64 bound must not round through float64.
 	decoder.UseNumber()
 	var root map[string]any
 	if err := decoder.Decode(&root); err != nil {
-		return nil, err
+		return jsonschema.Schema{}, err
 	}
 	object := root
 	if ref, ok := root["$ref"].(string); ok {
@@ -64,11 +65,15 @@ func describeParameters(schema json.RawMessage, parameters map[string]string) (j
 	for name, description := range parameters {
 		property, ok := properties[name].(map[string]any)
 		if !ok {
-			return nil, fmt.Errorf("schema has no parameter %q", name)
+			return jsonschema.Schema{}, fmt.Errorf("schema has no parameter %q", name)
 		}
 		property["description"] = description
 	}
-	return json.Marshal(root)
+	described, err := json.Marshal(root)
+	if err != nil {
+		return jsonschema.Schema{}, err
+	}
+	return jsonschema.Parse(described)
 }
 
 const codeIntelligenceNote = "When code intelligence is on, changed files are formatted and new diagnostics are listed in the result."

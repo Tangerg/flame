@@ -2,173 +2,137 @@
 // Numeric and cross-field constraints remain in schema.json and the business owner.
 import type { JSONNumber } from "@frame/sdk/json";
 
-export type ApproveV1Input = ApproveV1InputSkilllearningReviewRef;
-
-export interface ApproveV1InputSkilllearningReviewRef {
+export interface ApproveV1Input {
   command: string;
 }
 
-export type ApproveV1Output = ApproveV1OutputSkilllearningPermit;
-
-export interface ApproveV1OutputSkilllearningPermit {
+export interface ApproveV1Output {
   decision: string;
 }
 
-export interface ArchiveAdvice {
-  inactiveSince?: ArchiveV2OutputInstantTimestamp;
+export interface ArchiveV2Input {
+  now: string;
 }
 
-export interface ArchiveRequest {
-  now: ArchiveV2InputInstantTimestamp;
+export interface ArchiveV2Output {
+  inactiveSince?: string;
 }
 
-export type ArchiveV2Input = ArchiveRequest;
+export interface CaptureV1Input {
+  items: Array<CaptureV1InputCandidate>;
+  library: string;
+}
 
-export type ArchiveV2InputInstantTimestamp = string;
-
-export type ArchiveV2Output = ArchiveAdvice;
-
-export type ArchiveV2OutputInstantTimestamp = string;
-
-export type CaptureV1Input = CaptureV1InputSkilllearningCandidates;
-
-export interface CaptureV1InputSkilllearningCandidate {
+export interface CaptureV1InputCandidate {
   name: string;
   scope: string;
   source: string;
 }
 
-export interface CaptureV1InputSkilllearningCandidates {
-  items: Array<CaptureV1InputSkilllearningCandidate>;
-  library: string;
+export interface CaptureV1Output {
+  entries: Array<CaptureV1OutputChoice>;
 }
 
-export type CaptureV1Output = CaptureV1OutputSkilllearningCatalog;
-
-export interface CaptureV1OutputSkilllearningCatalog {
-  entries: Array<CaptureV1OutputSkilllearningChoice>;
-}
-
-export interface CaptureV1OutputSkilllearningChoice {
+export interface CaptureV1OutputChoice {
   name: string;
   source: string;
 }
 
-export type ConfirmV1Input = Publication;
-
-export interface ConfirmV1InputSkilllearningPermit {
-  decision: string;
+export interface ConfirmV1Input {
+  permit: Permit;
+  proposal: ConfirmV1InputReviewRef;
+  published: boolean;
 }
 
-export interface ConfirmV1InputSkilllearningReviewRef {
+export interface ConfirmV1InputReviewRef {
   command: string;
 }
 
 export type ConfirmV1Output = Record<string, never>;
 
-export type DiscoverV1Input = DiscoverV1InputSkilllearningCandidates;
+export interface DiscoverV1Input {
+  items: Array<DiscoverV1InputCandidate>;
+  library: string;
+}
 
-export interface DiscoverV1InputSkilllearningCandidate {
+export interface DiscoverV1InputCandidate {
   name: string;
   scope: string;
   source: string;
 }
 
-export interface DiscoverV1InputSkilllearningCandidates {
-  items: Array<DiscoverV1InputSkilllearningCandidate>;
-  library: string;
+export interface DiscoverV1Output {
+  entries: Array<DiscoverV1OutputChoice>;
 }
 
-export type DiscoverV1Output = DiscoverV1OutputSkilllearningCatalog;
-
-export interface DiscoverV1OutputSkilllearningCatalog {
-  entries: Array<DiscoverV1OutputSkilllearningChoice>;
-}
-
-export interface DiscoverV1OutputSkilllearningChoice {
+export interface DiscoverV1OutputChoice {
   name: string;
   source: string;
 }
 
-export interface Draft {
+export interface MineV2Input {
   library: string;
-  origin: string;
-  previous: string;
-  revises: boolean;
-  scope: string;
-  skill: ProposeV1InputSkilllearningSkill;
-  sourceSession: string;
+  sessionId: string;
+  toolCalls: JSONNumber;
 }
 
-export interface Libraries {
-  repository: string;
-  user: string;
-}
-
-export interface MineResult {
+export interface MineV2Output {
   proposal?: Proposal;
 }
 
-export type MineV2Input = Run;
-
-export type MineV2Output = MineResult;
-
-export interface MineV2OutputSkilllearningSkill {
+export interface MineV2OutputSkill {
   description: string;
   instructions: string;
   name: string;
+}
+
+export interface Permit {
+  decision: string;
 }
 
 export interface Proposal {
   previous?: string;
   revises: boolean;
-  skill: MineV2OutputSkilllearningSkill;
+  skill: MineV2OutputSkill;
 }
 
-export type ProposeV1Input = Draft;
+export interface ProposeV1Input {
+  library: string;
+  origin: string;
+  previous: string;
+  revises: boolean;
+  scope: string;
+  skill: ProposeV1InputSkill;
+  sourceSession: string;
+}
 
-export interface ProposeV1InputSkilllearningSkill {
+export interface ProposeV1InputSkill {
   description: string;
   instructions: string;
   name: string;
 }
 
-export type ProposeV1Output = ProposeV1OutputSkilllearningReviewRef;
-
-export interface ProposeV1OutputSkilllearningReviewRef {
+export interface ProposeV1Output {
   command: string;
 }
 
-export interface Publication {
-  permit: ConfirmV1InputSkilllearningPermit;
-  proposal: ConfirmV1InputSkilllearningReviewRef;
-  published: boolean;
-}
-
-export interface Queue {
-  proposals: Array<ReviewsV1OutputSkilllearningReviewRef>;
-}
-
-export type RejectV1Input = RejectV1InputSkilllearningReviewRef;
-
-export interface RejectV1InputSkilllearningReviewRef {
+export interface RejectV1Input {
   command: string;
 }
 
 export type RejectV1Output = Record<string, never>;
 
-export type ReviewsV1Input = Libraries;
-
-export type ReviewsV1Output = Queue;
-
-export interface ReviewsV1OutputSkilllearningReviewRef {
-  command: string;
+export interface ReviewsV1Input {
+  repository: string;
+  user: string;
 }
 
-export interface Run {
-  library: string;
-  sessionId: string;
-  toolCalls: JSONNumber;
+export interface ReviewsV1Output {
+  proposals: Array<ReviewsV1OutputReviewRef>;
+}
+
+export interface ReviewsV1OutputReviewRef {
+  command: string;
 }
 
 export interface MethodInputs {
@@ -204,5 +168,5 @@ export const METHODS = {
   ["flame.skills/reject.v1"]: { kind: "command", target: "installation" },
   ["flame.skills/reviews.v1"]: { kind: "query", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.skill-learning.v2", ["scope"]: "installation", contract: "3895c04856b304b9c46b5b395769a289d8cdb7c17ea520a08a09d1b1c87b7a22" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.QXJjaGl2ZVJlcXVlc3Q\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.YXJjaGl2ZVJlcXVlc3RQcm9qZWN0aW9u\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.YXJjaGl2ZVJlcXVlc3RQcm9qZWN0aW9u\":{\"additionalProperties\":false,\"properties\":{\"now\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"}},\"required\":[\"now\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"now\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"}},\"required\":[\"now\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skill-learning/archive.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.QXJjaGl2ZUFkdmljZQ\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.YXJjaGl2ZUFkdmljZVByb2plY3Rpb24\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.YXJjaGl2ZUFkdmljZVByb2plY3Rpb24\":{\"additionalProperties\":false,\"properties\":{\"inactiveSince\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"inactiveSince\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UnVu\":{\"additionalProperties\":false,\"properties\":{\"library\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"toolCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"library\",\"sessionId\",\"toolCalls\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"library\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"toolCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"library\",\"sessionId\",\"toolCalls\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skill-learning/mine.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.TWluZVJlc3VsdA\":{\"additionalProperties\":false,\"properties\":{\"proposal\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UHJvcG9zYWw\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.U2tpbGw\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"description\",\"instructions\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UHJvcG9zYWw\":{\"additionalProperties\":false,\"properties\":{\"previous\":{\"type\":\"string\"},\"revises\":{\"type\":\"boolean\"},\"skill\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.U2tpbGw\"}},\"required\":[\"skill\",\"revises\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"proposal\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UHJvcG9zYWw\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/approve.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UGVybWl0\":{\"additionalProperties\":false,\"properties\":{\"decision\":{\"type\":\"string\"}},\"required\":[\"decision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"decision\":{\"type\":\"string\"}},\"required\":[\"decision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRl\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"scope\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"source\",\"scope\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRlcw\":{\"additionalProperties\":false,\"properties\":{\"items\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRl\"},\"type\":\"array\"},\"library\":{\"type\":\"string\"}},\"required\":[\"library\",\"items\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"items\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRl\"},\"type\":\"array\"},\"library\":{\"type\":\"string\"}},\"required\":[\"library\",\"items\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/capture.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2F0YWxvZw\":{\"additionalProperties\":false,\"properties\":{\"entries\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2hvaWNl\"},\"type\":\"array\"}},\"required\":[\"entries\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2hvaWNl\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"source\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"entries\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2hvaWNl\"},\"type\":\"array\"}},\"required\":[\"entries\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UGVybWl0\":{\"additionalProperties\":false,\"properties\":{\"decision\":{\"type\":\"string\"}},\"required\":[\"decision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UHVibGljYXRpb24\":{\"additionalProperties\":false,\"properties\":{\"permit\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UGVybWl0\"},\"proposal\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm\"},\"published\":{\"type\":\"boolean\"}},\"required\":[\"proposal\",\"permit\",\"published\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"permit\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UGVybWl0\"},\"proposal\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm\"},\"published\":{\"type\":\"boolean\"}},\"required\":[\"proposal\",\"permit\",\"published\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/confirm.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRl\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"scope\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"source\",\"scope\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRlcw\":{\"additionalProperties\":false,\"properties\":{\"items\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRl\"},\"type\":\"array\"},\"library\":{\"type\":\"string\"}},\"required\":[\"library\",\"items\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"items\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRl\"},\"type\":\"array\"},\"library\":{\"type\":\"string\"}},\"required\":[\"library\",\"items\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.skills/discover.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2F0YWxvZw\":{\"additionalProperties\":false,\"properties\":{\"entries\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2hvaWNl\"},\"type\":\"array\"}},\"required\":[\"entries\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2hvaWNl\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"source\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"entries\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2hvaWNl\"},\"type\":\"array\"}},\"required\":[\"entries\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.RHJhZnQ\":{\"additionalProperties\":false,\"properties\":{\"library\":{\"type\":\"string\"},\"origin\":{\"type\":\"string\"},\"previous\":{\"type\":\"string\"},\"revises\":{\"type\":\"boolean\"},\"scope\":{\"type\":\"string\"},\"skill\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.U2tpbGw\"},\"sourceSession\":{\"type\":\"string\"}},\"required\":[\"library\",\"scope\",\"skill\",\"origin\",\"sourceSession\",\"revises\",\"previous\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.U2tpbGw\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"description\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"library\":{\"type\":\"string\"},\"origin\":{\"type\":\"string\"},\"previous\":{\"type\":\"string\"},\"revises\":{\"type\":\"boolean\"},\"scope\":{\"type\":\"string\"},\"skill\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.U2tpbGw\"},\"sourceSession\":{\"type\":\"string\"}},\"required\":[\"library\",\"scope\",\"skill\",\"origin\",\"sourceSession\",\"revises\",\"previous\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/propose.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/reject.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.TGlicmFyaWVz\":{\"additionalProperties\":false,\"properties\":{\"repository\":{\"type\":\"string\"},\"user\":{\"type\":\"string\"}},\"required\":[\"repository\",\"user\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"repository\":{\"type\":\"string\"},\"user\":{\"type\":\"string\"}},\"required\":[\"repository\",\"user\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.skills/reviews.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UXVldWU\":{\"additionalProperties\":false,\"properties\":{\"proposals\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm\"},\"type\":\"array\"}},\"required\":[\"proposals\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"proposals\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm\"},\"type\":\"array\"}},\"required\":[\"proposals\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.skill-learning.v2\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.skill-learning.v2", ["scope"]: "installation", contract: "1c7bfe88df4d986f151ec85e7efb15d0c251aa9f09248bacc1f5df8e92226e96" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"now\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"now\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skill-learning/archive.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"inactiveSince\":{\"format\":\"date-time\",\"type\":\"string\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"library\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"toolCalls\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"library\",\"sessionId\",\"toolCalls\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skill-learning/mine.v2\",\"output\":{\"$defs\":{\"Proposal\":{\"additionalProperties\":false,\"properties\":{\"previous\":{\"type\":\"string\"},\"revises\":{\"type\":\"boolean\"},\"skill\":{\"$ref\":\"#/$defs/Skill\"}},\"required\":[\"skill\",\"revises\"],\"type\":\"object\"},\"Skill\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"description\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"proposal\":{\"$ref\":\"#/$defs/Proposal\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/approve.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"decision\":{\"type\":\"string\"}},\"required\":[\"decision\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Candidate\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"scope\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"source\",\"scope\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"items\":{\"items\":{\"$ref\":\"#/$defs/Candidate\"},\"type\":\"array\"},\"library\":{\"type\":\"string\"}},\"required\":[\"library\",\"items\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/capture.v1\",\"output\":{\"$defs\":{\"Choice\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"source\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"entries\":{\"items\":{\"$ref\":\"#/$defs/Choice\"},\"type\":\"array\"}},\"required\":[\"entries\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Permit\":{\"additionalProperties\":false,\"properties\":{\"decision\":{\"type\":\"string\"}},\"required\":[\"decision\"],\"type\":\"object\"},\"ReviewRef\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"permit\":{\"$ref\":\"#/$defs/Permit\"},\"proposal\":{\"$ref\":\"#/$defs/ReviewRef\"},\"published\":{\"type\":\"boolean\"}},\"required\":[\"proposal\",\"permit\",\"published\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/confirm.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Candidate\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"scope\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"source\",\"scope\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"items\":{\"items\":{\"$ref\":\"#/$defs/Candidate\"},\"type\":\"array\"},\"library\":{\"type\":\"string\"}},\"required\":[\"library\",\"items\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.skills/discover.v1\",\"output\":{\"$defs\":{\"Choice\":{\"additionalProperties\":false,\"properties\":{\"name\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"}},\"required\":[\"name\",\"source\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"entries\":{\"items\":{\"$ref\":\"#/$defs/Choice\"},\"type\":\"array\"}},\"required\":[\"entries\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Skill\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"instructions\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"description\",\"instructions\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"library\":{\"type\":\"string\"},\"origin\":{\"type\":\"string\"},\"previous\":{\"type\":\"string\"},\"revises\":{\"type\":\"boolean\"},\"scope\":{\"type\":\"string\"},\"skill\":{\"$ref\":\"#/$defs/Skill\"},\"sourceSession\":{\"type\":\"string\"}},\"required\":[\"library\",\"scope\",\"skill\",\"origin\",\"sourceSession\",\"revises\",\"previous\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/propose.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.skills/reject.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"repository\":{\"type\":\"string\"},\"user\":{\"type\":\"string\"}},\"required\":[\"repository\",\"user\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.skills/reviews.v1\",\"output\":{\"$defs\":{\"ReviewRef\":{\"additionalProperties\":false,\"properties\":{\"command\":{\"type\":\"string\"}},\"required\":[\"command\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"proposals\":{\"items\":{\"$ref\":\"#/$defs/ReviewRef\"},\"type\":\"array\"}},\"required\":[\"proposals\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.skill-learning.v2\",\"scope\":\"installation\"}";

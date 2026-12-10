@@ -1,8 +1,9 @@
 package wire
 
 import (
+	"time"
+
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
-	"github.com/Tangerg/flame/sdk/go/instant"
 )
 
 type ProjectScope struct {
@@ -59,13 +60,13 @@ type ClaimEvidence struct {
 
 type ClaimRead struct {
 	ClaimSummary
-	AcceptedAt instant.Timestamp `json:"acceptedAt"`
-	Reason     string            `json:"reason,omitempty"`
-	Evidence   []ClaimEvidence   `json:"evidence"`
+	AcceptedAt time.Time       `json:"acceptedAt"`
+	Reason     string          `json:"reason,omitempty"`
+	Evidence   []ClaimEvidence `json:"evidence"`
 }
 
 type ClaimReceipt struct {
-	ID         string            `json:"id"`
-	Revision   int64             `json:"revision"`
-	AcceptedAt instant.Timestamp `json:"acceptedAt"`
+	ID         string    `json:"id"`
+	Revision   int64     `json:"revision"`
+	AcceptedAt time.Time `json:"acceptedAt"`
 }

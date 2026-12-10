@@ -13,7 +13,7 @@
       "name": "flame.a2a/agents.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.QWdlbnQ": {
+          "Agent": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -28,21 +28,6 @@
               "description"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.QWdlbnRz": {
-            "additionalProperties": false,
-            "properties": {
-              "agents": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.QWdlbnQ"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "agents"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -50,7 +35,7 @@
         "properties": {
           "agents": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.QWdlbnQ"
+              "$ref": "#/$defs/Agent"
             },
             "type": "array"
           }
@@ -65,21 +50,6 @@
     {
       "description": "Request cancellation of the remote task bound to the original requestId. Only the returned remote state confirms cancellation; local interruption or transport failure does not. An unconfirmed cancel must never be resubmitted.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.VGFza1JlcXVlc3Q": {
-            "additionalProperties": false,
-            "properties": {
-              "requestId": {
-                "description": "Request ID returned by a2a_send_message for the task.",
-                "type": "string"
-              }
-            },
-            "required": [
-              "requestId"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -96,45 +66,6 @@
       "kind": "command",
       "name": "flame.a2a/cancel.v1",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.UmVzdWx0": {
-            "additionalProperties": false,
-            "properties": {
-              "agent": {
-                "type": "string"
-              },
-              "contextId": {
-                "type": "string"
-              },
-              "kind": {
-                "enum": [
-                  "task",
-                  "message"
-                ],
-                "type": "string"
-              },
-              "requestId": {
-                "type": "string"
-              },
-              "state": {
-                "type": "string"
-              },
-              "taskId": {
-                "type": "string"
-              },
-              "valueJson": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "requestId",
-              "agent",
-              "kind",
-              "valueJson"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -177,26 +108,6 @@
     {
       "description": "Send one message up to 64 KiB to a configured remote agent. Return the remote task or message and the original requestId. A response is bounded to 2 MiB. Preserve the command identity: an unconfirmed send must never be resubmitted.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.U2VuZFJlcXVlc3Q": {
-            "additionalProperties": false,
-            "properties": {
-              "agent": {
-                "description": "Agent name from a2a_list_agents.",
-                "type": "string"
-              },
-              "message": {
-                "description": "Text to send, up to 64 KiB.",
-                "type": "string"
-              }
-            },
-            "required": [
-              "agent",
-              "message"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -218,45 +129,6 @@
       "kind": "command",
       "name": "flame.a2a/send.v1",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.UmVzdWx0": {
-            "additionalProperties": false,
-            "properties": {
-              "agent": {
-                "type": "string"
-              },
-              "contextId": {
-                "type": "string"
-              },
-              "kind": {
-                "enum": [
-                  "task",
-                  "message"
-                ],
-                "type": "string"
-              },
-              "requestId": {
-                "type": "string"
-              },
-              "state": {
-                "type": "string"
-              },
-              "taskId": {
-                "type": "string"
-              },
-              "valueJson": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "requestId",
-              "agent",
-              "kind",
-              "valueJson"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -299,21 +171,6 @@
     {
       "description": "Read the remote task bound to the original requestId, using its captured endpoint and task identity. This does not replay a send or advance local task state.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.VGFza1JlcXVlc3Q": {
-            "additionalProperties": false,
-            "properties": {
-              "requestId": {
-                "description": "Request ID returned by a2a_send_message for the task.",
-                "type": "string"
-              }
-            },
-            "required": [
-              "requestId"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -330,45 +187,6 @@
       "kind": "query",
       "name": "flame.a2a/status.v1",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.UmVzdWx0": {
-            "additionalProperties": false,
-            "properties": {
-              "agent": {
-                "type": "string"
-              },
-              "contextId": {
-                "type": "string"
-              },
-              "kind": {
-                "enum": [
-                  "task",
-                  "message"
-                ],
-                "type": "string"
-              },
-              "requestId": {
-                "type": "string"
-              },
-              "state": {
-                "type": "string"
-              },
-              "taskId": {
-                "type": "string"
-              },
-              "valueJson": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "requestId",
-              "agent",
-              "kind",
-              "valueJson"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {

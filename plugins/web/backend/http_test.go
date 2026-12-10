@@ -81,7 +81,7 @@ func TestHTTPOriginalResultSurvivesRestartWithoutAnotherRequest(t *testing.T) {
 	if err != nil || second.Duration != first.Duration || calls.Load() != 1 {
 		t.Fatalf("replay: %+v %v, calls=%d", second, err, calls.Load())
 	}
-	if second.Body.Encoding != "utf8" || second.Body.Data != "original response" {
+	if text, ok := second.Body.Text(); !ok || text != "original response" {
 		t.Fatalf("original body: %+v", second.Body)
 	}
 	changed := httpInput(t, httpreq.Request{URL: server.URL + "/changed"})

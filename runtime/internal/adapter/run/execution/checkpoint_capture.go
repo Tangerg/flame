@@ -85,7 +85,7 @@ func (i *interactionSession) captureCheckpointPayload(
 	if err != nil {
 		return nil, err
 	}
-	wire.Contexts, err = encodeInteractionModelContexts(i.material.checkpointCalibrations(), handoff.Processes)
+	wire.Contexts, err = encodeInteractionModelContexts(i.calibrations.checkpoint(), handoff.Processes)
 	if err != nil {
 		return nil, fmt.Errorf("execution: encode Interaction model contexts: %w", err)
 	}

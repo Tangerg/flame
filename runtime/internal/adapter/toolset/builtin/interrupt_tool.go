@@ -1,7 +1,6 @@
 package builtin
 
 import (
-	"bytes"
 	"context"
 	jsonv2 "encoding/json/v2"
 	"fmt"
@@ -11,6 +10,7 @@ import (
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	toolcontract "github.com/Tangerg/scope/core/tool"
+	"github.com/Tangerg/scope/jsonschema"
 )
 
 type interruptTool[Args any] struct {
@@ -26,9 +26,13 @@ func newInterruptTool[Args any](
 	plan func(context.Context, Args) (runs.Interrupt, error),
 	resolve func(context.Context, Args, run.InterruptResolution) (string, error),
 ) (toolcontract.Tool, error) {
-	schema, err := framevalue.SchemaFor[Args]()
+	raw, err := framevalue.SchemaFor[Args]()
 	if err != nil {
 		return nil, fmt.Errorf("%s: derive input schema: %w", config.Name, err)
+	}
+	schema, err := jsonschema.Parse(raw)
+	if err != nil {
+		return nil, fmt.Errorf("%s: compile input schema: %w", config.Name, err)
 	}
 	definition := toolcontract.Definition{Name: config.Name, Description: config.Description, InputSchema: schema}
 	if err := definition.Validate(); err != nil {
@@ -40,13 +44,7 @@ func newInterruptTool[Args any](
 	return &interruptTool[Args]{definition: definition, interrupt: interrupt, plan: plan, resolve: resolve}, nil
 }
 
-func (t *interruptTool[Args]) Definition() toolcontract.Definition {
-	return toolcontract.Definition{
-		Name:        t.definition.Name,
-		Description: t.definition.Description,
-		InputSchema: bytes.Clone(t.definition.InputSchema),
-	}
-}
+func (t *interruptTool[Args]) Definition() toolcontract.Definition { return t.definition }
 
 func (t *interruptTool[Args]) InputValidator() func([]byte) error {
 	return func(arguments []byte) error {

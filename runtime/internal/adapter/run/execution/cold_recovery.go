@@ -137,7 +137,7 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 			resultErr = errors.Join(resultErr, i.discardInteraction(session))
 		}
 	}()
-	if err := validateRecovery(ctx, session.deployment, checkpoint.tree); err != nil {
+	if err := session.restorable(ctx, checkpoint.tree); err != nil {
 		if errors.Is(err, runs.ErrExecutorStateLost) {
 			return runs.RecoveryUnavailable{}, nil
 		}
@@ -149,7 +149,7 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 	if err := session.validateCapturedToolArguments(plan.inspection, plan.proofs); err != nil {
 		return nil, err
 	}
-	session.material.restoreCalibrations(checkpoint.contextByProcess)
+	session.calibrations.restore(checkpoint.contextByProcess)
 	session.state.toolMetadata = checkpoint.toolMetadata
 	session.state.pendingInputs = checkpoint.pendingInputs
 	session.state.restoreTree = checkpoint.tree

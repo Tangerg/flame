@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
-	"github.com/Tangerg/flame/sdk/go/instant"
 )
 
 const teamSchema = `
@@ -39,8 +38,8 @@ func scanGrant(row rowScanner) (wire.TeamGrant, error) {
 	return grant, err
 }
 
-func teamTime(when int64) instant.Timestamp {
-	return instant.Timestamp{Time: time.Unix(0, when).UTC()}
+func teamTime(when int64) time.Time {
+	return time.Unix(0, when).UTC()
 }
 
 func (s *store) grant(ctx context.Context, scope, id string) (wire.TeamGrant, error) {

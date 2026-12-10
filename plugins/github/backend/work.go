@@ -14,7 +14,6 @@ import (
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/instant"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
@@ -258,7 +257,7 @@ func (s *reviewSnapshot) recordCurrent(id string, comments []wire.Comment) error
 	s.Latest = id
 	for _, comment := range comments {
 		if slices.ContainsFunc(s.Discussion, func(seen wire.ReviewDiscussion) bool {
-			return seen.ID == comment.ID && seen.UpdatedAt.Equal(comment.UpdatedAt.Time) && seen.Body == comment.Body
+			return seen.ID == comment.ID && seen.UpdatedAt.Equal(comment.UpdatedAt) && seen.Body == comment.Body
 		}) {
 			continue
 		}
@@ -316,7 +315,7 @@ func (s *reviewSnapshot) edit(input wire.ReviewWorkChange, command string) (int,
 		return -1, invalidInput("a disposition and its reason are required")
 	}
 	*decisions = append(*decisions, wire.FindingDecision{
-		Disposition: decision.Disposition, Reason: decision.Reason, At: instant.Timestamp{Time: time.Now().UTC()},
+		Disposition: decision.Disposition, Reason: decision.Reason, At: time.Now().UTC(),
 	})
 	return selected, nil
 }

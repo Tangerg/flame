@@ -74,7 +74,7 @@ func TestMemoryMaintenanceCommittedReplyLossRecoversWithoutAnotherModelCall(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := memorycontract.MaintenanceInput{SessionId: "ses_maintenance_receipt", Project: project, Compacted: true}
+	input := memorycontract.MaintainV2Input{SessionId: "ses_maintenance_receipt", Project: project, Compacted: true}
 	input.Conversation = &memorycontract.Conversation{MessageCount: generatedNumber(t, "4"), Transcript: "captured conversation"}
 	metadata, err := pluginmcp.CallbackMetadata(grant)
 	if err != nil {
@@ -113,19 +113,19 @@ func TestMemoryMaintenanceCommittedReplyLossRecoversWithoutAnotherModelCall(t *t
 	broker.RevokeSession(session)
 	_ = session.Close()
 	session = connect(false)
-	result, found, err := testsupport.ReceiptCapability[memorycontract.MaintenanceInput, memorycontract.MaintenanceResult](ctx, session, memoryContract(t), "memory", memorycontract.MaintainV2Method, "original", input)
+	result, found, err := testsupport.ReceiptCapability[memorycontract.MaintainV2Input, memorycontract.MaintainV2Output](ctx, session, memoryContract(t), "memory", memorycontract.MaintainV2Method, "original", input)
 	if err != nil || !found || !result.Published {
 		t.Fatalf("original publication receipt=%+v, %t, %v", result, found, err)
 	}
-	replayed, err := testsupport.CallCapability[memorycontract.MaintenanceInput, memorycontract.MaintenanceResult](ctx, session, memoryContract(t), "memory", memorycontract.MaintainV2Method, "original", input, sdk.ParamsBase{})
+	replayed, err := testsupport.CallCapability[memorycontract.MaintainV2Input, memorycontract.MaintainV2Output](ctx, session, memoryContract(t), "memory", memorycontract.MaintainV2Method, "original", input, sdk.ParamsBase{})
 	if err != nil || replayed != result || calls.Load() != 2 {
 		t.Fatalf("receipt replay restarted models: %+v, %d, %v", replayed, calls.Load(), err)
 	}
 	input.Compacted = false
-	if _, err := testsupport.CallCapability[memorycontract.MaintenanceInput, memorycontract.MaintenanceResult](ctx, session, memoryContract(t), "memory", memorycontract.MaintainV2Method, "original", input, sdk.ParamsBase{}); err == nil {
+	if _, err := testsupport.CallCapability[memorycontract.MaintainV2Input, memorycontract.MaintainV2Output](ctx, session, memoryContract(t), "memory", memorycontract.MaintainV2Method, "original", input, sdk.ParamsBase{}); err == nil {
 		t.Fatal("same identity adopted changed maintenance input")
 	}
-	listed, err := testsupport.CallCapability[memorycontract.ListInput, memorycontract.Page](ctx, session, memoryContract(t), "memory", memorycontract.ListV3Method, "", memorycontract.ListInput{Scope: memorycontract.ListInputScopeProject, Cwd: project}, sdk.ParamsBase{})
+	listed, err := testsupport.CallCapability[memorycontract.ListV3Input, memorycontract.ListV3Output](ctx, session, memoryContract(t), "memory", memorycontract.ListV3Method, "", memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeProject, Cwd: project}, sdk.ParamsBase{})
 	if err != nil || len(listed.Rows) != 1 || listed.Rows[0].Content != "retained publication" {
 		t.Fatalf("recovered private memory=%+v, %v", listed, err)
 	}
@@ -140,7 +140,7 @@ func TestMemoryMaintenanceRetainsInvalidInputRefusals(t *testing.T) {
 			r := poMCPOpen(t, testRuntimeConfig(t))
 			installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
 			request := installedCapabilityRequests(t, installed, "memory-provider", memorycontract.CapabilityJSON)
-			input := memorycontract.MaintenanceInput{
+			input := memorycontract.MaintainV2Input{
 				Compacted: true, SessionId: test.session, Project: test.project,
 				Conversation: &memorycontract.Conversation{MessageCount: generatedNumber(t, "4"), Transcript: "captured conversation"},
 			}

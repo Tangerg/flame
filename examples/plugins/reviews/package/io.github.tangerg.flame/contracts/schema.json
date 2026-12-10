@@ -1,25 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "Analysis": {
-      "additionalProperties": false,
-      "properties": {
-        "findings": {
-          "items": {
-            "$ref": "#/$defs/Finding"
-          },
-          "type": "array"
-        },
-        "review": {
-          "$ref": "#/$defs/ReviewsAnalyzersOutputContractSnapshot"
-        }
-      },
-      "required": [
-        "review",
-        "findings"
-      ],
-      "type": "object"
-    },
     "Finding": {
       "additionalProperties": false,
       "properties": {
@@ -33,12 +14,8 @@
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         }
       },
@@ -50,52 +27,45 @@
       ],
       "type": "object"
     },
-    "ListResult": {
-      "additionalProperties": false,
-      "properties": {
-        "reviews": {
-          "items": {
-            "$ref": "#/$defs/ReviewsListOutputContractSnapshot"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "reviews"
-      ],
-      "type": "object"
-    },
     "ReviewsAnalyzersInput": {
       "additionalProperties": false,
       "properties": {},
       "type": "object"
     },
     "ReviewsAnalyzersOutput": {
-      "$ref": "#/$defs/Analysis"
+      "additionalProperties": false,
+      "properties": {
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "type": "array"
+        },
+        "review": {
+          "$ref": "#/$defs/ReviewsAnalyzersOutputSnapshot"
+        }
+      },
+      "required": [
+        "review",
+        "findings"
+      ],
+      "type": "object"
     },
-    "ReviewsAnalyzersOutputContractSnapshot": {
+    "ReviewsAnalyzersOutputSnapshot": {
       "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "status": {
-          "allOf": [
-            {
-              "enum": [
-                "open",
-                "resolved"
-              ]
-            }
+          "enum": [
+            "open",
+            "resolved"
           ],
           "type": "string"
         },
@@ -117,31 +87,35 @@
       "type": "object"
     },
     "ReviewsListOutput": {
-      "$ref": "#/$defs/ListResult"
+      "additionalProperties": false,
+      "properties": {
+        "reviews": {
+          "items": {
+            "$ref": "#/$defs/ReviewsListOutputSnapshot"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "reviews"
+      ],
+      "type": "object"
     },
-    "ReviewsListOutputContractSnapshot": {
+    "ReviewsListOutputSnapshot": {
       "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "status": {
-          "allOf": [
-            {
-              "enum": [
-                "open",
-                "resolved"
-              ]
-            }
+          "enum": [
+            "open",
+            "resolved"
           ],
           "type": "string"
         },
@@ -158,50 +132,6 @@
       "type": "object"
     },
     "ReviewsUpdateInput": {
-      "$ref": "#/$defs/Update"
-    },
-    "ReviewsUpdateOutput": {
-      "$ref": "#/$defs/UpdateResult"
-    },
-    "ReviewsUpdateOutputContractSnapshot": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "status": {
-          "allOf": [
-            {
-              "enum": [
-                "open",
-                "resolved"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "status",
-        "revision"
-      ],
-      "type": "object"
-    },
-    "Update": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -214,25 +144,17 @@
       ],
       "properties": {
         "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "id": {
           "type": "string"
         },
         "status": {
-          "allOf": [
-            {
-              "enum": [
-                "open",
-                "resolved"
-              ]
-            }
+          "enum": [
+            "open",
+            "resolved"
           ],
           "type": "string"
         }
@@ -244,30 +166,56 @@
       ],
       "type": "object"
     },
-    "UpdateResult": {
+    "ReviewsUpdateOutput": {
       "additionalProperties": false,
       "properties": {
         "review": {
-          "$ref": "#/$defs/ReviewsUpdateOutputContractSnapshot"
+          "$ref": "#/$defs/ReviewsUpdateOutputSnapshot"
         },
         "type": {
-          "allOf": [
-            {
-              "enum": [
-                "updated",
-                "revisionConflict",
-                "notFound",
-                "invalidUpdate",
-                "invocationConflict",
-                "revisionExhausted"
-              ]
-            }
+          "enum": [
+            "updated",
+            "revisionConflict",
+            "notFound",
+            "invalidUpdate",
+            "invocationConflict",
+            "revisionExhausted"
           ],
           "type": "string"
         }
       },
       "required": [
         "type"
+      ],
+      "type": "object"
+    },
+    "ReviewsUpdateOutputSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "resolved"
+          ],
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "status",
+        "revision"
       ],
       "type": "object"
     }

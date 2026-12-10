@@ -134,14 +134,14 @@ func webTools(contracts rpc.Contracts, research *research, requests *requests) (
 	if err != nil {
 		return nil, err
 	}
-	request, err := pluginsdk.NewTool(tool.FuncConfig{Name: requestTool, Description: requestDescription}, func(ctx context.Context, _ requestArgs) (wire.HTTPResponse, error) {
+	request, err := pluginsdk.NewTool(tool.FuncConfig{Name: requestTool, Description: requestDescription}, func(ctx context.Context, _ requestArgs) (httpreq.Response, error) {
 		id, err := pluginsdk.ToolCommandID(ctx)
 		if err != nil {
-			return wire.HTTPResponse{}, err
+			return httpreq.Response{}, err
 		}
 		input, err := pluginmcp.RequestInput(ctx)
 		if err != nil {
-			return wire.HTTPResponse{}, err
+			return httpreq.Response{}, err
 		}
 		response, err := requests.execute(ctx, contracts.Request.Name(), id, input)
 		return response, pluginsdk.RefusedToolFailure(err)
@@ -159,10 +159,10 @@ func registerMethods(backend *pluginmcp.Backend, contracts rpc.Contracts, resear
 	}
 	return errors.Join(
 		pluginstorage.RegisterReceipts(backend, requests.db),
-		contracts.Request.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[httpreq.Request]) (wire.HTTPResponse, error) {
+		contracts.Request.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[httpreq.Request]) (httpreq.Response, error) {
 			input, err := command.RequestInput()
 			if err != nil {
-				return wire.HTTPResponse{}, err
+				return httpreq.Response{}, err
 			}
 			return requests.execute(ctx, contracts.Request.Name(), string(command.ID), input)
 		}),

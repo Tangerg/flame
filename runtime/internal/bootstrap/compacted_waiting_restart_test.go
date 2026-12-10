@@ -38,7 +38,7 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 		})
 		return chat.NewResponse(response.Output, &chat.ResponseMetadata{Model: "claude-test", Usage: &chat.Usage{InputTokens: waitingContext, OutputTokens: 10}})
 	})}
-	first, api := openProtocolRuntime(t, opening)
+	first, api, _ := openLongContextRuntime(t, opening)
 	activateContinuityCompaction(t, first)
 	t.Cleanup(func() {
 		if err := first.Close(); err != nil {
@@ -106,7 +106,7 @@ func TestCompactedRunKeepsItsQuestionAndUsageAcrossRestart(t *testing.T) {
 		}
 		return nil, errors.New("resumed request lost the original question result")
 	})}
-	second, restored := openProtocolRuntime(t, resuming)
+	second, restored, _ := openLongContextRuntime(t, resuming)
 	t.Cleanup(func() {
 		if err := second.Close(); err != nil {
 			t.Error(err)

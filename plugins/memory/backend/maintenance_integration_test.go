@@ -17,7 +17,6 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/flame/sdk/go/scopewire"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -306,7 +305,7 @@ func memoryContract(t *testing.T) *plugincontract.Capability {
 }
 
 func openTestModel(ctx context.Context, callbacks *pluginmcp.Callbacks, session *sdk.ClientSession, model chat.Model) (pluginmcp.CallbackRef, func(), error) {
-	completion, err := pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[scopewire.Request]) (*chat.Response, error) {
+	completion, err := pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[chat.Request]) (*chat.Response, error) {
 		return model.Call(ctx, (*chat.Request)(&command.Input).Clone())
 	})
 	if err != nil {

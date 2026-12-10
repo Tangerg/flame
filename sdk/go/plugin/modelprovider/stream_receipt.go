@@ -3,7 +3,6 @@ package modelprovider
 import (
 	"errors"
 
-	"github.com/Tangerg/flame/sdk/go/scopewire"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	coreinvocation "github.com/Tangerg/scope/core/invocation"
@@ -28,7 +27,7 @@ func NewStreamReceipt(response *chat.Response, failure *Failure) (StreamReceipt,
 		return StreamReceipt{}, errors.New("model provider: missing stream outcome")
 	}
 	if response != nil {
-		encoded, err := framevalue.EncodeJSON(scopewire.Response(*response))
+		encoded, err := framevalue.EncodeJSON(response)
 		if err != nil {
 			return StreamReceipt{}, err
 		}

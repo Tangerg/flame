@@ -7,7 +7,6 @@ import (
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/instant"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 
@@ -73,7 +72,7 @@ func (c *connector) issueDeliveryView(ctx context.Context, work issueDeliveryRec
 		}
 		return view, nil
 	}
-	view.ApprovedAt = &instant.Timestamp{Time: work.Publication.Approved}
+	view.ApprovedAt = &work.Publication.Approved
 	receipt, err := c.issuePublication(ctx, work, method)
 	switch {
 	case errors.Is(err, pluginstorage.ErrCommandUnconfirmed):

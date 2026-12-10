@@ -5,36 +5,8 @@
       "description": "Compute a transformation of the supplied exact source version without writing workspace files. Absent content means unsupported formatting.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZWludGVs.RG9jdW1lbnQ": {
-            "additionalProperties": false,
-            "properties": {
-              "content": {
-                "type": "string"
-              },
-              "path": {
-                "type": "string"
-              },
-              "version": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0"
-              },
-              "workspace": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "workspace",
-              "path",
-              "version",
-              "content"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0": {
-            "allOf": [
-              {
-                "pattern": "^[0-9a-f]{64}$"
-              }
-            ],
+          "Digest": {
+            "pattern": "^[0-9a-f]{64}$",
             "type": "string"
           }
         },
@@ -48,7 +20,7 @@
             "type": "string"
           },
           "version": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0"
+            "$ref": "#/$defs/Digest"
           },
           "workspace": {
             "type": "string"
@@ -66,27 +38,8 @@
       "name": "flame.code-intelligence/format.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZWludGVs.VHJhbnNmb3JtYXRpb24": {
-            "additionalProperties": false,
-            "properties": {
-              "content": {
-                "type": "string"
-              },
-              "version": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0"
-              }
-            },
-            "required": [
-              "version"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0": {
-            "allOf": [
-              {
-                "pattern": "^[0-9a-f]{64}$"
-              }
-            ],
+          "Digest": {
+            "pattern": "^[0-9a-f]{64}$",
             "type": "string"
           }
         },
@@ -97,7 +50,7 @@
             "type": "string"
           },
           "version": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0"
+            "$ref": "#/$defs/Digest"
           }
         },
         "required": [
@@ -111,7 +64,11 @@
       "description": "Analyze the supplied source version and render newly introduced problems against the captured baseline. Unavailable or stale diagnostics are explicit failures.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZWludGVs.RG9jdW1lbnQ": {
+          "Digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "Document": {
             "additionalProperties": false,
             "properties": {
               "content": {
@@ -121,7 +78,7 @@
                 "type": "string"
               },
               "version": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0"
+                "$ref": "#/$defs/Digest"
               },
               "workspace": {
                 "type": "string"
@@ -134,33 +91,6 @@
               "content"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZWludGVs.SW5zcGVjdGlvbg": {
-            "additionalProperties": false,
-            "properties": {
-              "baseline": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "document": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZWludGVs.RG9jdW1lbnQ"
-              }
-            },
-            "required": [
-              "document",
-              "baseline"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0": {
-            "allOf": [
-              {
-                "pattern": "^[0-9a-f]{64}$"
-              }
-            ],
-            "type": "string"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -173,7 +103,7 @@
             "type": "array"
           },
           "document": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZWludGVs.RG9jdW1lbnQ"
+            "$ref": "#/$defs/Document"
           }
         },
         "required": [
@@ -186,35 +116,8 @@
       "name": "flame.code-intelligence/inspect.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vY29kZWludGVs.UmVwb3J0": {
-            "additionalProperties": false,
-            "properties": {
-              "problems": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "summary": {
-                "type": "string"
-              },
-              "version": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0"
-              }
-            },
-            "required": [
-              "version",
-              "problems",
-              "summary"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0": {
-            "allOf": [
-              {
-                "pattern": "^[0-9a-f]{64}$"
-              }
-            ],
+          "Digest": {
+            "pattern": "^[0-9a-f]{64}$",
             "type": "string"
           }
         },
@@ -231,7 +134,7 @@
             "type": "string"
           },
           "version": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0"
+            "$ref": "#/$defs/Digest"
           }
         },
         "required": [

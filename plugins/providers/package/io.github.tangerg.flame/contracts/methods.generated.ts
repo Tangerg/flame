@@ -2,171 +2,133 @@
 // Numeric and cross-field constraints remain in schema.json and the business owner.
 import type { JSONNumber } from "@frame/sdk/json";
 
-export type CallV1Input = CallV1InputModelproviderChatRequest;
+export interface CallV1Input {
+  handle: CallV1InputHandle;
+  request: CallV1InputRequest;
+}
 
-export interface CallV1InputChatOutputFormat {
+export interface CallV1InputBlock {
+  citations?: Array<CallV1InputCitation>;
+  kind: string;
+  media?: CallV1InputMedia;
+  metadata?: CallV1InputMap;
+  text?: string;
+}
+
+export interface CallV1InputCitation {
+  quote?: string;
+  source: CallV1InputCitationSource;
+  title?: string;
+}
+
+export interface CallV1InputCitationSource {
+  kind: string;
+  value: string;
+}
+
+export interface CallV1InputDefinition {
+  description?: string;
+  effect?: string;
+  input_schema: boolean | Record<string, unknown>;
+  name: string;
+  output_schema?: boolean | Record<string, unknown>;
+  title?: string;
+}
+
+export type CallV1InputExtensions = CallV1InputMap;
+
+export interface CallV1InputHandle {
+  id: string;
+}
+
+export type CallV1InputMap = Record<string, unknown> | null;
+
+export interface CallV1InputMedia {
+  id?: string;
+  metadata?: CallV1InputMap;
+  mime?: string;
+  name?: string;
+  source: CallV1InputSource;
+}
+
+export interface CallV1InputMessage {
+  metadata?: CallV1InputMap;
+  parts: Array<CallV1InputPart>;
+  role: string;
+}
+
+export interface CallV1InputOptions {
+  extensions?: CallV1InputExtensions;
+  frequency_penalty?: JSONNumber;
+  max_output_tokens?: JSONNumber;
+  model?: string;
+  output_format?: CallV1InputOutputFormat;
+  presence_penalty?: JSONNumber;
+  reasoning_effort?: string;
+  stop?: Array<string>;
+  temperature?: JSONNumber;
+  top_k?: JSONNumber;
+  top_p?: JSONNumber;
+}
+
+export interface CallV1InputOutput {
+  content?: Array<CallV1InputBlock>;
+  details?: unknown;
+}
+
+export interface CallV1InputOutputFormat {
   description?: string;
   name?: string;
   schema?: unknown;
   type: string;
 }
 
-export interface CallV1InputChatToolCall {
-  arguments?: string;
-  id: string;
-  name: string;
-}
-
-export interface CallV1InputChatToolChoice {
-  mode: string;
-  name?: string;
-  parallelism?: string;
-}
-
-export interface CallV1InputChatToolDiscovery {
-  deferred: Array<CallV1InputToolDefinition>;
-  groups?: Array<CallV1InputChatToolGroup>;
-  mode: string;
-}
-
-export interface CallV1InputChatToolDiscoveryItem {
-  is_error?: boolean;
+export interface CallV1InputPart {
+  citations?: Array<CallV1InputCitation>;
   kind: string;
-  loaded?: Array<string>;
-  provider: string;
-  wire: unknown;
-}
-
-export interface CallV1InputChatToolDiscoveryResult {
-  loaded?: Array<string>;
-}
-
-export interface CallV1InputChatToolGroup {
-  aliases?: Record<string, string>;
-  description: string;
-  name: string;
-  tools: Array<string>;
-}
-
-export interface CallV1InputContentCitation {
-  quote?: string;
-  source: CallV1InputContentCitationSource;
-  title?: string;
-}
-
-export interface CallV1InputContentCitationSource {
-  kind: string;
-  value: string;
-}
-
-export type CallV1InputMetadataExtensions = CallV1InputMetadataMap;
-
-export type CallV1InputMetadataMap = Record<string, unknown> | null;
-
-export interface CallV1InputModelproviderChatRequest {
-  handle: CallV1InputModelproviderHandle;
-  request: CallV1InputScopewireRequest;
-}
-
-export interface CallV1InputModelproviderHandle {
-  id: string;
-}
-
-export interface CallV1InputScopewireChatMessageWire {
-  metadata?: CallV1InputMetadataMap;
-  parts: Array<CallV1InputScopewireChatPartWire>;
-  role: string;
-}
-
-export interface CallV1InputScopewireChatOptionsWire {
-  extensions?: CallV1InputMetadataExtensions;
-  frequency_penalty?: CallV1InputScopewireModelNumber;
-  max_output_tokens?: JSONNumber;
-  model?: string;
-  output_format?: CallV1InputChatOutputFormat;
-  presence_penalty?: CallV1InputScopewireModelNumber;
-  reasoning_effort?: string;
-  stop?: Array<string>;
-  temperature?: CallV1InputScopewireModelNumber;
-  top_k?: JSONNumber;
-  top_p?: CallV1InputScopewireModelNumber;
-}
-
-export interface CallV1InputScopewireChatPartWire {
-  citations?: Array<CallV1InputContentCitation>;
-  kind: string;
-  media?: CallV1InputScopewireMediaMediaWire;
-  metadata?: CallV1InputMetadataMap;
+  media?: CallV1InputMedia;
+  metadata?: CallV1InputMap;
   reasoning_state?: string;
   text?: string;
-  tool_call?: CallV1InputChatToolCall;
-  tool_discovery?: CallV1InputChatToolDiscoveryItem;
-  tool_result?: CallV1InputScopewireChatToolResultWire;
+  tool_call?: CallV1InputToolCall;
+  tool_discovery?: CallV1InputToolDiscoveryItem;
+  tool_result?: CallV1InputToolResult;
 }
 
-export interface CallV1InputScopewireChatToolResultWire {
-  discovery?: CallV1InputChatToolDiscoveryResult;
-  id: string;
-  is_error?: boolean;
-  name: string;
-  output: CallV1InputScopewireToolOutputWire;
+export interface CallV1InputRequest {
+  messages: Array<CallV1InputMessage>;
+  options?: CallV1InputOptions;
+  tool_choice?: CallV1InputToolChoice;
+  tool_discovery?: CallV1InputToolDiscovery;
+  tools?: Array<CallV1InputDefinition>;
 }
 
-export interface CallV1InputScopewireContentBlockWire {
-  citations?: Array<CallV1InputContentCitation>;
-  kind: string;
-  media?: CallV1InputScopewireMediaMediaWire;
-  metadata?: CallV1InputMetadataMap;
-  text?: string;
-}
-
-export interface CallV1InputScopewireMediaMediaWire {
-  id?: string;
-  metadata?: CallV1InputMetadataMap;
-  mime?: string;
-  name?: string;
-  source: CallV1InputScopewireMediaSourceWire;
-}
-
-export interface CallV1InputScopewireMediaSourceWire {
+export interface CallV1InputSource {
   bytes?: string;
   kind: string;
   ref?: string;
   uri?: string;
 }
 
-export type CallV1InputScopewireModelNumber = JSONNumber;
-
-export interface CallV1InputScopewireRequest {
-  messages: Array<CallV1InputScopewireChatMessageWire>;
-  options?: CallV1InputScopewireChatOptionsWire;
-  tool_choice?: CallV1InputChatToolChoice;
-  tool_discovery?: CallV1InputChatToolDiscovery;
-  tools?: Array<CallV1InputToolDefinition>;
-}
-
-export interface CallV1InputScopewireToolOutputWire {
-  content?: Array<CallV1InputScopewireContentBlockWire>;
-  details?: unknown;
-}
-
-export interface CallV1InputToolDefinition {
-  description?: string;
-  effect?: string;
-  input_schema: unknown;
-  name: string;
-  output_schema?: unknown;
-}
-
-export type CallV1Output = ChatResult;
-
-export interface CallV1OutputChatToolCall {
+export interface CallV1InputToolCall {
   arguments?: string;
   id: string;
   name: string;
 }
 
-export interface CallV1OutputChatToolDiscoveryItem {
+export interface CallV1InputToolChoice {
+  mode: string;
+  name?: string;
+  parallelism?: string;
+}
+
+export interface CallV1InputToolDiscovery {
+  deferred: Array<CallV1InputDefinition>;
+  groups?: Array<CallV1InputToolGroup>;
+  mode: string;
+}
+
+export interface CallV1InputToolDiscoveryItem {
   is_error?: boolean;
   kind: string;
   loaded?: Array<string>;
@@ -174,11 +136,126 @@ export interface CallV1OutputChatToolDiscoveryItem {
   wire: unknown;
 }
 
-export interface CallV1OutputChatToolDiscoveryResult {
+export interface CallV1InputToolDiscoveryResult {
   loaded?: Array<string>;
 }
 
-export interface CallV1OutputChatUsage {
+export interface CallV1InputToolGroup {
+  aliases?: Record<string, string>;
+  description: string;
+  name: string;
+  tools: Array<string>;
+}
+
+export interface CallV1InputToolResult {
+  discovery?: CallV1InputToolDiscoveryResult;
+  id: string;
+  is_error?: boolean;
+  name: string;
+  output: CallV1InputOutput;
+}
+
+export interface CallV1Output {
+  failure?: CallV1OutputFailure;
+  response?: Response;
+}
+
+export interface CallV1OutputBlock {
+  citations?: Array<CallV1OutputCitation>;
+  kind: string;
+  media?: CallV1OutputMedia;
+  metadata?: CallV1OutputMap;
+  text?: string;
+}
+
+export interface CallV1OutputCitation {
+  quote?: string;
+  source: CallV1OutputCitationSource;
+  title?: string;
+}
+
+export interface CallV1OutputCitationSource {
+  kind: string;
+  value: string;
+}
+
+export interface CallV1OutputFailure {
+  execution: string;
+  kind: "internal" | "canceled" | "timeout" | "invalid_credentials" | "rate_limited" | "provider_rejected" | "provider_unavailable";
+  retryAfterMillis?: JSONNumber;
+}
+
+export type CallV1OutputMap = Record<string, unknown> | null;
+
+export interface CallV1OutputMedia {
+  id?: string;
+  metadata?: CallV1OutputMap;
+  mime?: string;
+  name?: string;
+  source: CallV1OutputSource;
+}
+
+export interface CallV1OutputMessage {
+  metadata?: CallV1OutputMap;
+  parts: Array<CallV1OutputPart>;
+  role: string;
+}
+
+export interface CallV1OutputPart {
+  citations?: Array<CallV1OutputCitation>;
+  kind: string;
+  media?: CallV1OutputMedia;
+  metadata?: CallV1OutputMap;
+  reasoning_state?: string;
+  text?: string;
+  tool_call?: CallV1OutputToolCall;
+  tool_discovery?: CallV1OutputToolDiscoveryItem;
+  tool_result?: CallV1OutputToolResult;
+}
+
+export interface CallV1OutputResponseMetadata {
+  created_at?: string;
+  extra?: CallV1OutputMap;
+  id?: string;
+  model?: string;
+  native_finish_reason?: string;
+  usage?: CallV1OutputUsage;
+}
+
+export interface CallV1OutputSource {
+  bytes?: string;
+  kind: string;
+  ref?: string;
+  uri?: string;
+}
+
+export interface CallV1OutputToolCall {
+  arguments?: string;
+  id: string;
+  name: string;
+}
+
+export interface CallV1OutputToolDiscoveryItem {
+  is_error?: boolean;
+  kind: string;
+  loaded?: Array<string>;
+  provider: string;
+  wire: unknown;
+}
+
+export interface CallV1OutputToolDiscoveryResult {
+  loaded?: Array<string>;
+}
+
+export interface CallV1OutputToolResult {
+  discovery?: CallV1OutputToolDiscoveryResult;
+  id: string;
+  is_error?: boolean;
+  name: string;
+  output: ToolOutput;
+}
+
+export interface CallV1OutputUsage {
   cache_read_input_tokens?: JSONNumber;
   cache_write_input_tokens?: JSONNumber;
   input_tokens?: JSONNumber;
@@ -186,148 +263,144 @@ export interface CallV1OutputChatUsage {
   reasoning_tokens?: JSONNumber;
 }
 
-export interface CallV1OutputContentCitation {
-  quote?: string;
-  source: CallV1OutputContentCitationSource;
-  title?: string;
-}
-
-export interface CallV1OutputContentCitationSource {
-  kind: string;
-  value: string;
-}
-
-export type CallV1OutputInstantTimestamp = string;
-
-export type CallV1OutputMetadataMap = Record<string, unknown> | null;
-
-export interface CallV1OutputModelproviderFailure {
-  execution: string;
-  kind: "internal" | "canceled" | "timeout" | "invalid_credentials" | "rate_limited" | "provider_rejected" | "provider_unavailable";
-  retryAfterMillis?: JSONNumber;
-}
-
-export interface CallV1OutputScopewireChatMessageWire {
-  metadata?: CallV1OutputMetadataMap;
-  parts: Array<CallV1OutputScopewireChatPartWire>;
-  role: string;
-}
-
-export interface CallV1OutputScopewireChatPartWire {
-  citations?: Array<CallV1OutputContentCitation>;
-  kind: string;
-  media?: CallV1OutputScopewireMediaMediaWire;
-  metadata?: CallV1OutputMetadataMap;
-  reasoning_state?: string;
-  text?: string;
-  tool_call?: CallV1OutputChatToolCall;
-  tool_discovery?: CallV1OutputChatToolDiscoveryItem;
-  tool_result?: CallV1OutputScopewireChatToolResultWire;
-}
-
-export interface CallV1OutputScopewireChatResponseMetadataWire {
-  created_at?: CallV1OutputInstantTimestamp;
-  extra?: CallV1OutputMetadataMap;
-  id?: string;
-  model?: string;
-  native_finish_reason?: string;
-  usage?: CallV1OutputChatUsage;
-}
-
-export interface CallV1OutputScopewireChatToolResultWire {
-  discovery?: CallV1OutputChatToolDiscoveryResult;
-  id: string;
-  is_error?: boolean;
-  name: string;
-  output: CallV1OutputScopewireToolOutputWire;
-}
-
-export interface CallV1OutputScopewireContentBlockWire {
-  citations?: Array<CallV1OutputContentCitation>;
-  kind: string;
-  media?: CallV1OutputScopewireMediaMediaWire;
-  metadata?: CallV1OutputMetadataMap;
-  text?: string;
-}
-
-export interface CallV1OutputScopewireMediaMediaWire {
-  id?: string;
-  metadata?: CallV1OutputMetadataMap;
-  mime?: string;
-  name?: string;
-  source: CallV1OutputScopewireMediaSourceWire;
-}
-
-export interface CallV1OutputScopewireMediaSourceWire {
-  bytes?: string;
-  kind: string;
-  ref?: string;
-  uri?: string;
-}
-
-export interface CallV1OutputScopewireToolOutputWire {
-  content?: Array<CallV1OutputScopewireContentBlockWire>;
-  details?: unknown;
-}
-
-export interface ChatOutputWire {
+export interface ChatOutput {
   finish_reason?: string;
-  message?: CallV1OutputScopewireChatMessageWire;
+  message?: CallV1OutputMessage;
 }
 
-export interface ChatPartDeltaWire {
-  citation?: StreamV1ChunkContentCitation;
-  index?: JSONNumber;
-  kind: string;
-  media?: StreamV1ChunkScopewireMediaMediaWire;
-  metadata?: StreamV1ChunkMetadataMap;
-  reasoning_state?: string;
-  text?: string;
-  tool_call?: ToolCallDelta;
-  tool_discovery?: StreamV1ChunkChatToolDiscoveryItem;
-}
-
-export interface ChatResult {
-  failure?: CallV1OutputModelproviderFailure;
-  response?: Response;
-}
-
-export type CloseV1Input = CloseV1InputModelproviderHandle;
-
-export interface CloseV1InputModelproviderHandle {
+export interface CloseV1Input {
   id: string;
 }
 
 export type CloseV1Output = Record<string, never>;
 
-export type CountV1Input = CountV1InputModelproviderChatRequest;
+export interface CountV1Input {
+  handle: CountV1InputHandle;
+  request: CountV1InputRequest;
+}
 
-export interface CountV1InputChatOutputFormat {
+export interface CountV1InputBlock {
+  citations?: Array<CountV1InputCitation>;
+  kind: string;
+  media?: CountV1InputMedia;
+  metadata?: CountV1InputMap;
+  text?: string;
+}
+
+export interface CountV1InputCitation {
+  quote?: string;
+  source: CountV1InputCitationSource;
+  title?: string;
+}
+
+export interface CountV1InputCitationSource {
+  kind: string;
+  value: string;
+}
+
+export interface CountV1InputDefinition {
+  description?: string;
+  effect?: string;
+  input_schema: boolean | Record<string, unknown>;
+  name: string;
+  output_schema?: boolean | Record<string, unknown>;
+  title?: string;
+}
+
+export type CountV1InputExtensions = CountV1InputMap;
+
+export interface CountV1InputHandle {
+  id: string;
+}
+
+export type CountV1InputMap = Record<string, unknown> | null;
+
+export interface CountV1InputMedia {
+  id?: string;
+  metadata?: CountV1InputMap;
+  mime?: string;
+  name?: string;
+  source: CountV1InputSource;
+}
+
+export interface CountV1InputMessage {
+  metadata?: CountV1InputMap;
+  parts: Array<CountV1InputPart>;
+  role: string;
+}
+
+export interface CountV1InputOptions {
+  extensions?: CountV1InputExtensions;
+  frequency_penalty?: JSONNumber;
+  max_output_tokens?: JSONNumber;
+  model?: string;
+  output_format?: CountV1InputOutputFormat;
+  presence_penalty?: JSONNumber;
+  reasoning_effort?: string;
+  stop?: Array<string>;
+  temperature?: JSONNumber;
+  top_k?: JSONNumber;
+  top_p?: JSONNumber;
+}
+
+export interface CountV1InputOutput {
+  content?: Array<CountV1InputBlock>;
+  details?: unknown;
+}
+
+export interface CountV1InputOutputFormat {
   description?: string;
   name?: string;
   schema?: unknown;
   type: string;
 }
 
-export interface CountV1InputChatToolCall {
+export interface CountV1InputPart {
+  citations?: Array<CountV1InputCitation>;
+  kind: string;
+  media?: CountV1InputMedia;
+  metadata?: CountV1InputMap;
+  reasoning_state?: string;
+  text?: string;
+  tool_call?: CountV1InputToolCall;
+  tool_discovery?: CountV1InputToolDiscoveryItem;
+  tool_result?: CountV1InputToolResult;
+}
+
+export interface CountV1InputRequest {
+  messages: Array<CountV1InputMessage>;
+  options?: CountV1InputOptions;
+  tool_choice?: CountV1InputToolChoice;
+  tool_discovery?: CountV1InputToolDiscovery;
+  tools?: Array<CountV1InputDefinition>;
+}
+
+export interface CountV1InputSource {
+  bytes?: string;
+  kind: string;
+  ref?: string;
+  uri?: string;
+}
+
+export interface CountV1InputToolCall {
   arguments?: string;
   id: string;
   name: string;
 }
 
-export interface CountV1InputChatToolChoice {
+export interface CountV1InputToolChoice {
   mode: string;
   name?: string;
   parallelism?: string;
 }
 
-export interface CountV1InputChatToolDiscovery {
-  deferred: Array<CountV1InputToolDefinition>;
-  groups?: Array<CountV1InputChatToolGroup>;
+export interface CountV1InputToolDiscovery {
+  deferred: Array<CountV1InputDefinition>;
+  groups?: Array<CountV1InputToolGroup>;
   mode: string;
 }
 
-export interface CountV1InputChatToolDiscoveryItem {
+export interface CountV1InputToolDiscoveryItem {
   is_error?: boolean;
   kind: string;
   loaded?: Array<string>;
@@ -335,130 +408,31 @@ export interface CountV1InputChatToolDiscoveryItem {
   wire: unknown;
 }
 
-export interface CountV1InputChatToolDiscoveryResult {
+export interface CountV1InputToolDiscoveryResult {
   loaded?: Array<string>;
 }
 
-export interface CountV1InputChatToolGroup {
+export interface CountV1InputToolGroup {
   aliases?: Record<string, string>;
   description: string;
   name: string;
   tools: Array<string>;
 }
 
-export interface CountV1InputContentCitation {
-  quote?: string;
-  source: CountV1InputContentCitationSource;
-  title?: string;
-}
-
-export interface CountV1InputContentCitationSource {
-  kind: string;
-  value: string;
-}
-
-export type CountV1InputMetadataExtensions = CountV1InputMetadataMap;
-
-export type CountV1InputMetadataMap = Record<string, unknown> | null;
-
-export interface CountV1InputModelproviderChatRequest {
-  handle: CountV1InputModelproviderHandle;
-  request: CountV1InputScopewireRequest;
-}
-
-export interface CountV1InputModelproviderHandle {
-  id: string;
-}
-
-export interface CountV1InputScopewireChatMessageWire {
-  metadata?: CountV1InputMetadataMap;
-  parts: Array<CountV1InputScopewireChatPartWire>;
-  role: string;
-}
-
-export interface CountV1InputScopewireChatOptionsWire {
-  extensions?: CountV1InputMetadataExtensions;
-  frequency_penalty?: CountV1InputScopewireModelNumber;
-  max_output_tokens?: JSONNumber;
-  model?: string;
-  output_format?: CountV1InputChatOutputFormat;
-  presence_penalty?: CountV1InputScopewireModelNumber;
-  reasoning_effort?: string;
-  stop?: Array<string>;
-  temperature?: CountV1InputScopewireModelNumber;
-  top_k?: JSONNumber;
-  top_p?: CountV1InputScopewireModelNumber;
-}
-
-export interface CountV1InputScopewireChatPartWire {
-  citations?: Array<CountV1InputContentCitation>;
-  kind: string;
-  media?: CountV1InputScopewireMediaMediaWire;
-  metadata?: CountV1InputMetadataMap;
-  reasoning_state?: string;
-  text?: string;
-  tool_call?: CountV1InputChatToolCall;
-  tool_discovery?: CountV1InputChatToolDiscoveryItem;
-  tool_result?: CountV1InputScopewireChatToolResultWire;
-}
-
-export interface CountV1InputScopewireChatToolResultWire {
-  discovery?: CountV1InputChatToolDiscoveryResult;
+export interface CountV1InputToolResult {
+  discovery?: CountV1InputToolDiscoveryResult;
   id: string;
   is_error?: boolean;
   name: string;
-  output: CountV1InputScopewireToolOutputWire;
+  output: CountV1InputOutput;
 }
 
-export interface CountV1InputScopewireContentBlockWire {
-  citations?: Array<CountV1InputContentCitation>;
-  kind: string;
-  media?: CountV1InputScopewireMediaMediaWire;
-  metadata?: CountV1InputMetadataMap;
-  text?: string;
+export interface CountV1Output {
+  count?: JSONNumber;
+  failure?: CountV1OutputFailure;
 }
 
-export interface CountV1InputScopewireMediaMediaWire {
-  id?: string;
-  metadata?: CountV1InputMetadataMap;
-  mime?: string;
-  name?: string;
-  source: CountV1InputScopewireMediaSourceWire;
-}
-
-export interface CountV1InputScopewireMediaSourceWire {
-  bytes?: string;
-  kind: string;
-  ref?: string;
-  uri?: string;
-}
-
-export type CountV1InputScopewireModelNumber = JSONNumber;
-
-export interface CountV1InputScopewireRequest {
-  messages: Array<CountV1InputScopewireChatMessageWire>;
-  options?: CountV1InputScopewireChatOptionsWire;
-  tool_choice?: CountV1InputChatToolChoice;
-  tool_discovery?: CountV1InputChatToolDiscovery;
-  tools?: Array<CountV1InputToolDefinition>;
-}
-
-export interface CountV1InputScopewireToolOutputWire {
-  content?: Array<CountV1InputScopewireContentBlockWire>;
-  details?: unknown;
-}
-
-export interface CountV1InputToolDefinition {
-  description?: string;
-  effect?: string;
-  input_schema: unknown;
-  name: string;
-  output_schema?: unknown;
-}
-
-export type CountV1Output = TokenCount;
-
-export interface CountV1OutputModelproviderFailure {
+export interface CountV1OutputFailure {
   execution: string;
   kind: "internal" | "canceled" | "timeout" | "invalid_credentials" | "rate_limited" | "provider_rejected" | "provider_unavailable";
   retryAfterMillis?: JSONNumber;
@@ -466,39 +440,28 @@ export interface CountV1OutputModelproviderFailure {
 
 export type Digest = string;
 
-export type EmbedV1Input = EmbeddingRequest;
+export interface EmbedV1Input {
+  handle: EmbedV1InputHandle;
+  request: unknown;
+}
 
-export interface EmbedV1InputModelproviderHandle {
+export interface EmbedV1InputHandle {
   id: string;
 }
 
-export type EmbedV1Output = EmbeddingResult;
+export interface EmbedV1Output {
+  failure?: EmbedV1OutputFailure;
+  response?: unknown;
+}
 
-export interface EmbedV1OutputModelproviderFailure {
+export interface EmbedV1OutputFailure {
   execution: string;
   kind: "internal" | "canceled" | "timeout" | "invalid_credentials" | "rate_limited" | "provider_rejected" | "provider_unavailable";
   retryAfterMillis?: JSONNumber;
 }
 
-export interface Embedder {
-  id: string;
-  model: string;
-  provider: string;
-  space: string;
-}
-
 export interface EmbeddingProfile {
   defaultModel?: string;
-}
-
-export interface EmbeddingRequest {
-  handle: EmbedV1InputModelproviderHandle;
-  request: unknown;
-}
-
-export interface EmbeddingResult {
-  failure?: EmbedV1OutputModelproviderFailure;
-  response?: unknown;
 }
 
 export interface EndpointPolicy {
@@ -507,22 +470,18 @@ export interface EndpointPolicy {
   requiredSuffix?: string;
 }
 
-export type OpenChatV1Input = OpenChatV1InputModelproviderOpen;
+export interface OpenChatV1Input {
+  connection: OpenChatV1InputConnection;
+  model: string;
+}
 
-export interface OpenChatV1InputModelproviderConnection {
+export interface OpenChatV1InputConnection {
   apiKey?: string;
   baseUrl?: string;
   provider: string;
 }
 
-export interface OpenChatV1InputModelproviderOpen {
-  connection: OpenChatV1InputModelproviderConnection;
-  model: string;
-}
-
-export type OpenChatV1Output = OpenChatV1OutputModelproviderChat;
-
-export interface OpenChatV1OutputModelproviderChat {
+export interface OpenChatV1Output {
   id: string;
   metadata?: unknown;
   model: string;
@@ -532,20 +491,35 @@ export interface OpenChatV1OutputModelproviderChat {
   tokenCounting: boolean;
 }
 
-export type OpenEmbeddingV1Input = OpenEmbeddingV1InputModelproviderOpen;
+export interface OpenEmbeddingV1Input {
+  connection: OpenEmbeddingV1InputConnection;
+  model: string;
+}
 
-export interface OpenEmbeddingV1InputModelproviderConnection {
+export interface OpenEmbeddingV1InputConnection {
   apiKey?: string;
   baseUrl?: string;
   provider: string;
 }
 
-export interface OpenEmbeddingV1InputModelproviderOpen {
-  connection: OpenEmbeddingV1InputModelproviderConnection;
+export interface OpenEmbeddingV1Output {
+  id: string;
   model: string;
+  provider: string;
+  space: string;
 }
 
-export type OpenEmbeddingV1Output = Embedder;
+export interface PartDelta {
+  citation?: StreamV1ChunkCitation;
+  index?: JSONNumber;
+  kind: string;
+  media?: StreamV1ChunkMedia;
+  metadata?: StreamV1ChunkMap;
+  reasoning_state?: string;
+  text?: string;
+  tool_call?: ToolCallDelta;
+  tool_discovery?: StreamV1ChunkToolDiscoveryItem;
+}
 
 export interface Profile {
   authentication: "keyRequired" | "keyOptional";
@@ -562,9 +536,7 @@ export type ProfilesV1Input = Record<string, never>;
 
 export type ProfilesV1Output = Array<Profile>;
 
-export type RemoteModelsV1Input = RemoteModelsV1InputModelproviderConnection;
-
-export interface RemoteModelsV1InputModelproviderConnection {
+export interface RemoteModelsV1Input {
   apiKey?: string;
   baseUrl?: string;
   provider: string;
@@ -572,15 +544,11 @@ export interface RemoteModelsV1InputModelproviderConnection {
 
 export type RemoteModelsV1Output = Array<string>;
 
-export interface Reopen {
+export interface ReopenChatV1Input {
   original: string;
 }
 
-export type ReopenChatV1Input = Reopen;
-
-export type ReopenChatV1Output = ReopenChatV1OutputModelproviderChat;
-
-export interface ReopenChatV1OutputModelproviderChat {
+export interface ReopenChatV1Output {
   id: string;
   metadata?: unknown;
   model: string;
@@ -591,25 +559,55 @@ export interface ReopenChatV1OutputModelproviderChat {
 }
 
 export interface Response {
-  metadata?: CallV1OutputScopewireChatResponseMetadataWire;
-  output?: ChatOutputWire;
+  metadata?: CallV1OutputResponseMetadata;
+  output?: ChatOutput;
 }
 
-export interface ResponseDelta {
+export interface StreamV1Chunk {
   finish_reason?: string;
-  message_metadata?: StreamV1ChunkMetadataMap;
-  metadata?: StreamV1ChunkScopewireChatResponseMetadataWire;
-  parts?: Array<ChatPartDeltaWire>;
+  message_metadata?: StreamV1ChunkMap;
+  metadata?: StreamV1ChunkResponseMetadata;
+  parts?: Array<PartDelta>;
 }
 
-export interface StreamReceipt {
-  failure?: StreamV1OutputModelproviderFailure;
-  responseDigest?: Digest;
+export interface StreamV1ChunkCitation {
+  quote?: string;
+  source: StreamV1ChunkCitationSource;
+  title?: string;
 }
 
-export type StreamV1Chunk = ResponseDelta;
+export interface StreamV1ChunkCitationSource {
+  kind: string;
+  value: string;
+}
 
-export interface StreamV1ChunkChatToolDiscoveryItem {
+export type StreamV1ChunkMap = Record<string, unknown> | null;
+
+export interface StreamV1ChunkMedia {
+  id?: string;
+  metadata?: StreamV1ChunkMap;
+  mime?: string;
+  name?: string;
+  source: StreamV1ChunkSource;
+}
+
+export interface StreamV1ChunkResponseMetadata {
+  created_at?: string;
+  extra?: StreamV1ChunkMap;
+  id?: string;
+  model?: string;
+  native_finish_reason?: string;
+  usage?: StreamV1ChunkUsage;
+}
+
+export interface StreamV1ChunkSource {
+  bytes?: string;
+  kind: string;
+  ref?: string;
+  uri?: string;
+}
+
+export interface StreamV1ChunkToolDiscoveryItem {
   is_error?: boolean;
   kind: string;
   loaded?: Array<string>;
@@ -617,7 +615,7 @@ export interface StreamV1ChunkChatToolDiscoveryItem {
   wire: unknown;
 }
 
-export interface StreamV1ChunkChatUsage {
+export interface StreamV1ChunkUsage {
   cache_read_input_tokens?: JSONNumber;
   cache_write_input_tokens?: JSONNumber;
   input_tokens?: JSONNumber;
@@ -625,73 +623,133 @@ export interface StreamV1ChunkChatUsage {
   reasoning_tokens?: JSONNumber;
 }
 
-export interface StreamV1ChunkContentCitation {
+export interface StreamV1Input {
+  handle: StreamV1InputHandle;
+  request: StreamV1InputRequest;
+}
+
+export interface StreamV1InputBlock {
+  citations?: Array<StreamV1InputCitation>;
+  kind: string;
+  media?: StreamV1InputMedia;
+  metadata?: StreamV1InputMap;
+  text?: string;
+}
+
+export interface StreamV1InputCitation {
   quote?: string;
-  source: StreamV1ChunkContentCitationSource;
+  source: StreamV1InputCitationSource;
   title?: string;
 }
 
-export interface StreamV1ChunkContentCitationSource {
+export interface StreamV1InputCitationSource {
   kind: string;
   value: string;
 }
 
-export type StreamV1ChunkInstantTimestamp = string;
-
-export type StreamV1ChunkMetadataMap = Record<string, unknown> | null;
-
-export interface StreamV1ChunkScopewireChatResponseMetadataWire {
-  created_at?: StreamV1ChunkInstantTimestamp;
-  extra?: StreamV1ChunkMetadataMap;
-  id?: string;
-  model?: string;
-  native_finish_reason?: string;
-  usage?: StreamV1ChunkChatUsage;
+export interface StreamV1InputDefinition {
+  description?: string;
+  effect?: string;
+  input_schema: boolean | Record<string, unknown>;
+  name: string;
+  output_schema?: boolean | Record<string, unknown>;
+  title?: string;
 }
 
-export interface StreamV1ChunkScopewireMediaMediaWire {
+export type StreamV1InputExtensions = StreamV1InputMap;
+
+export interface StreamV1InputHandle {
+  id: string;
+}
+
+export type StreamV1InputMap = Record<string, unknown> | null;
+
+export interface StreamV1InputMedia {
   id?: string;
-  metadata?: StreamV1ChunkMetadataMap;
+  metadata?: StreamV1InputMap;
   mime?: string;
   name?: string;
-  source: StreamV1ChunkScopewireMediaSourceWire;
+  source: StreamV1InputSource;
 }
 
-export interface StreamV1ChunkScopewireMediaSourceWire {
-  bytes?: string;
-  kind: string;
-  ref?: string;
-  uri?: string;
+export interface StreamV1InputMessage {
+  metadata?: StreamV1InputMap;
+  parts: Array<StreamV1InputPart>;
+  role: string;
 }
 
-export type StreamV1Input = StreamV1InputModelproviderChatRequest;
+export interface StreamV1InputOptions {
+  extensions?: StreamV1InputExtensions;
+  frequency_penalty?: JSONNumber;
+  max_output_tokens?: JSONNumber;
+  model?: string;
+  output_format?: StreamV1InputOutputFormat;
+  presence_penalty?: JSONNumber;
+  reasoning_effort?: string;
+  stop?: Array<string>;
+  temperature?: JSONNumber;
+  top_k?: JSONNumber;
+  top_p?: JSONNumber;
+}
 
-export interface StreamV1InputChatOutputFormat {
+export interface StreamV1InputOutput {
+  content?: Array<StreamV1InputBlock>;
+  details?: unknown;
+}
+
+export interface StreamV1InputOutputFormat {
   description?: string;
   name?: string;
   schema?: unknown;
   type: string;
 }
 
-export interface StreamV1InputChatToolCall {
+export interface StreamV1InputPart {
+  citations?: Array<StreamV1InputCitation>;
+  kind: string;
+  media?: StreamV1InputMedia;
+  metadata?: StreamV1InputMap;
+  reasoning_state?: string;
+  text?: string;
+  tool_call?: StreamV1InputToolCall;
+  tool_discovery?: StreamV1InputToolDiscoveryItem;
+  tool_result?: StreamV1InputToolResult;
+}
+
+export interface StreamV1InputRequest {
+  messages: Array<StreamV1InputMessage>;
+  options?: StreamV1InputOptions;
+  tool_choice?: StreamV1InputToolChoice;
+  tool_discovery?: StreamV1InputToolDiscovery;
+  tools?: Array<StreamV1InputDefinition>;
+}
+
+export interface StreamV1InputSource {
+  bytes?: string;
+  kind: string;
+  ref?: string;
+  uri?: string;
+}
+
+export interface StreamV1InputToolCall {
   arguments?: string;
   id: string;
   name: string;
 }
 
-export interface StreamV1InputChatToolChoice {
+export interface StreamV1InputToolChoice {
   mode: string;
   name?: string;
   parallelism?: string;
 }
 
-export interface StreamV1InputChatToolDiscovery {
-  deferred: Array<StreamV1InputToolDefinition>;
-  groups?: Array<StreamV1InputChatToolGroup>;
+export interface StreamV1InputToolDiscovery {
+  deferred: Array<StreamV1InputDefinition>;
+  groups?: Array<StreamV1InputToolGroup>;
   mode: string;
 }
 
-export interface StreamV1InputChatToolDiscoveryItem {
+export interface StreamV1InputToolDiscoveryItem {
   is_error?: boolean;
   kind: string;
   loaded?: Array<string>;
@@ -699,138 +757,34 @@ export interface StreamV1InputChatToolDiscoveryItem {
   wire: unknown;
 }
 
-export interface StreamV1InputChatToolDiscoveryResult {
+export interface StreamV1InputToolDiscoveryResult {
   loaded?: Array<string>;
 }
 
-export interface StreamV1InputChatToolGroup {
+export interface StreamV1InputToolGroup {
   aliases?: Record<string, string>;
   description: string;
   name: string;
   tools: Array<string>;
 }
 
-export interface StreamV1InputContentCitation {
-  quote?: string;
-  source: StreamV1InputContentCitationSource;
-  title?: string;
-}
-
-export interface StreamV1InputContentCitationSource {
-  kind: string;
-  value: string;
-}
-
-export type StreamV1InputMetadataExtensions = StreamV1InputMetadataMap;
-
-export type StreamV1InputMetadataMap = Record<string, unknown> | null;
-
-export interface StreamV1InputModelproviderChatRequest {
-  handle: StreamV1InputModelproviderHandle;
-  request: StreamV1InputScopewireRequest;
-}
-
-export interface StreamV1InputModelproviderHandle {
-  id: string;
-}
-
-export interface StreamV1InputScopewireChatMessageWire {
-  metadata?: StreamV1InputMetadataMap;
-  parts: Array<StreamV1InputScopewireChatPartWire>;
-  role: string;
-}
-
-export interface StreamV1InputScopewireChatOptionsWire {
-  extensions?: StreamV1InputMetadataExtensions;
-  frequency_penalty?: StreamV1InputScopewireModelNumber;
-  max_output_tokens?: JSONNumber;
-  model?: string;
-  output_format?: StreamV1InputChatOutputFormat;
-  presence_penalty?: StreamV1InputScopewireModelNumber;
-  reasoning_effort?: string;
-  stop?: Array<string>;
-  temperature?: StreamV1InputScopewireModelNumber;
-  top_k?: JSONNumber;
-  top_p?: StreamV1InputScopewireModelNumber;
-}
-
-export interface StreamV1InputScopewireChatPartWire {
-  citations?: Array<StreamV1InputContentCitation>;
-  kind: string;
-  media?: StreamV1InputScopewireMediaMediaWire;
-  metadata?: StreamV1InputMetadataMap;
-  reasoning_state?: string;
-  text?: string;
-  tool_call?: StreamV1InputChatToolCall;
-  tool_discovery?: StreamV1InputChatToolDiscoveryItem;
-  tool_result?: StreamV1InputScopewireChatToolResultWire;
-}
-
-export interface StreamV1InputScopewireChatToolResultWire {
-  discovery?: StreamV1InputChatToolDiscoveryResult;
+export interface StreamV1InputToolResult {
+  discovery?: StreamV1InputToolDiscoveryResult;
   id: string;
   is_error?: boolean;
   name: string;
-  output: StreamV1InputScopewireToolOutputWire;
+  output: StreamV1InputOutput;
 }
 
-export interface StreamV1InputScopewireContentBlockWire {
-  citations?: Array<StreamV1InputContentCitation>;
-  kind: string;
-  media?: StreamV1InputScopewireMediaMediaWire;
-  metadata?: StreamV1InputMetadataMap;
-  text?: string;
+export interface StreamV1Output {
+  failure?: StreamV1OutputFailure;
+  responseDigest?: Digest;
 }
 
-export interface StreamV1InputScopewireMediaMediaWire {
-  id?: string;
-  metadata?: StreamV1InputMetadataMap;
-  mime?: string;
-  name?: string;
-  source: StreamV1InputScopewireMediaSourceWire;
-}
-
-export interface StreamV1InputScopewireMediaSourceWire {
-  bytes?: string;
-  kind: string;
-  ref?: string;
-  uri?: string;
-}
-
-export type StreamV1InputScopewireModelNumber = JSONNumber;
-
-export interface StreamV1InputScopewireRequest {
-  messages: Array<StreamV1InputScopewireChatMessageWire>;
-  options?: StreamV1InputScopewireChatOptionsWire;
-  tool_choice?: StreamV1InputChatToolChoice;
-  tool_discovery?: StreamV1InputChatToolDiscovery;
-  tools?: Array<StreamV1InputToolDefinition>;
-}
-
-export interface StreamV1InputScopewireToolOutputWire {
-  content?: Array<StreamV1InputScopewireContentBlockWire>;
-  details?: unknown;
-}
-
-export interface StreamV1InputToolDefinition {
-  description?: string;
-  effect?: string;
-  input_schema: unknown;
-  name: string;
-  output_schema?: unknown;
-}
-
-export type StreamV1Output = StreamReceipt;
-
-export interface StreamV1OutputModelproviderFailure {
+export interface StreamV1OutputFailure {
   execution: string;
   kind: "internal" | "canceled" | "timeout" | "invalid_credentials" | "rate_limited" | "provider_rejected" | "provider_unavailable";
   retryAfterMillis?: JSONNumber;
-}
-
-export interface TokenCount {
-  count?: JSONNumber;
-  failure?: CountV1OutputModelproviderFailure;
 }
 
 export interface ToolCallDelta {
@@ -839,9 +793,12 @@ export interface ToolCallDelta {
   name: string;
 }
 
-export type VerifyV1Input = VerifyV1InputModelproviderConnection;
+export interface ToolOutput {
+  content?: Array<CallV1OutputBlock>;
+  details?: unknown;
+}
 
-export interface VerifyV1InputModelproviderConnection {
+export interface VerifyV1Input {
   apiKey?: string;
   baseUrl?: string;
   provider: string;
@@ -891,5 +848,5 @@ export const METHODS = {
   ["flame.model-provider/stream.v1"]: { kind: "command", target: "installation", streaming: true },
   ["flame.model-provider/verify.v1"]: { kind: "query", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.model-provider.v1", ["scope"]: "installation", contract: "8e9c3a2ab35b2f43f982c993fdc2596a5ff8bebda04eec8aef281c9f846b90bd" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q2hhdFJlcXVlc3Q\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Y2hhdFJlcXVlc3RQcm9qZWN0aW9u\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.SGFuZGxl\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"pattern\":\"^[a-f0-9]{64}$\"}],\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Y2hhdFJlcXVlc3RQcm9qZWN0aW9u\":{\"additionalProperties\":false,\"properties\":{\"handle\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.SGFuZGxl\"},\"request\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.UmVxdWVzdA\"}},\"required\":[\"handle\",\"request\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.UmVxdWVzdA\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlcXVlc3RXaXJl\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y29udGVudEJsb2NrV2lyZQ\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb24\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFNZWRpYVdpcmU\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"text\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE1lc3NhZ2VXaXJl\":{\"additionalProperties\":false,\"properties\":{\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"parts\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFBhcnRXaXJl\"},\"type\":\"array\"},\"role\":{\"type\":\"string\"}},\"required\":[\"role\",\"parts\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE9wdGlvbnNXaXJl\":{\"additionalProperties\":false,\"properties\":{\"extensions\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.RXh0ZW5zaW9ucw\"},\"frequency_penalty\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\"},\"max_output_tokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"model\":{\"type\":\"string\"},\"output_format\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.T3V0cHV0Rm9ybWF0\"},\"presence_penalty\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\"},\"reasoning_effort\":{\"type\":\"string\"},\"stop\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"temperature\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\"},\"top_k\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"top_p\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFBhcnRXaXJl\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb24\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFNZWRpYVdpcmU\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"reasoning_state\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"tool_call\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGw\"},\"tool_discovery\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0\"},\"tool_result\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlcXVlc3RXaXJl\":{\"additionalProperties\":false,\"properties\":{\"messages\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE1lc3NhZ2VXaXJl\"},\"type\":\"array\"},\"options\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE9wdGlvbnNXaXJl\"},\"tool_choice\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENob2ljZQ\"},\"tool_discovery\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeQ\"},\"tools\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg\"},\"type\":\"array\"}},\"required\":[\"messages\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl\":{\"additionalProperties\":false,\"properties\":{\"discovery\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA\"},\"id\":{\"type\":\"string\"},\"is_error\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"output\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.dG9vbE91dHB1dFdpcmU\"}},\"required\":[\"id\",\"name\",\"output\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\":{\"type\":\"number\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFNZWRpYVdpcmU\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"mime\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFTb3VyY2VXaXJl\"}},\"required\":[\"source\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFTb3VyY2VXaXJl\":{\"additionalProperties\":false,\"properties\":{\"bytes\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"uri\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.dG9vbE91dHB1dFdpcmU\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y29udGVudEJsb2NrV2lyZQ\"},\"type\":\"array\"},\"details\":true},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb24\":{\"additionalProperties\":false,\"properties\":{\"quote\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb25Tb3VyY2U\"},\"title\":{\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb25Tb3VyY2U\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"kind\",\"value\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.T3V0cHV0Rm9ybWF0\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.d2lyZU91dHB1dEZvcm1hdA\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGw\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENob2ljZQ\":{\"additionalProperties\":false,\"properties\":{\"mode\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"parallelism\":{\"type\":\"string\"}},\"required\":[\"mode\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeQ\":{\"additionalProperties\":false,\"properties\":{\"deferred\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg\"},\"type\":\"array\"},\"groups\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbEdyb3Vw\"},\"type\":\"array\"},\"mode\":{\"type\":\"string\"}},\"required\":[\"mode\",\"deferred\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0\":{\"additionalProperties\":false,\"properties\":{\"is_error\":{\"type\":\"boolean\"},\"kind\":{\"type\":\"string\"},\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"provider\":{\"type\":\"string\"},\"wire\":true},\"required\":[\"provider\",\"kind\",\"wire\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA\":{\"additionalProperties\":false,\"properties\":{\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbEdyb3Vw\":{\"additionalProperties\":false,\"properties\":{\"aliases\":{\"additionalProperties\":{\"type\":\"string\"},\"type\":\"object\"},\"description\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"tools\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"}},\"required\":[\"name\",\"description\",\"tools\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.d2lyZU91dHB1dEZvcm1hdA\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"schema\":true,\"type\":{\"type\":\"string\"}},\"required\":[\"type\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.RXh0ZW5zaW9ucw\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\":{\"oneOf\":[{\"type\":\"object\"},{\"type\":\"null\"}]},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.d2lyZURlZmluaXRpb24\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.d2lyZURlZmluaXRpb24\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"effect\":{\"type\":\"string\"},\"input_schema\":true,\"name\":{\"type\":\"string\"},\"output_schema\":true},\"required\":[\"name\",\"input_schema\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"handle\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.SGFuZGxl\"},\"request\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.UmVxdWVzdA\"}},\"required\":[\"handle\",\"request\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/call.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q2hhdFJlc3VsdA\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Y2hhdFJlc3VsdFByb2plY3Rpb24\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RmFpbHVyZQ\":{\"additionalProperties\":false,\"properties\":{\"execution\":{\"type\":\"string\"},\"kind\":{\"allOf\":[{\"enum\":[\"internal\",\"canceled\",\"timeout\",\"invalid_credentials\",\"rate_limited\",\"provider_rejected\",\"provider_unavailable\"]}],\"type\":\"string\"},\"retryAfterMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"kind\",\"execution\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Y2hhdFJlc3VsdFByb2plY3Rpb24\":{\"additionalProperties\":false,\"properties\":{\"failure\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RmFpbHVyZQ\"},\"response\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.UmVzcG9uc2U\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.UmVzcG9uc2U\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlc3BvbnNlV2lyZQ\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y29udGVudEJsb2NrV2lyZQ\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb24\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFNZWRpYVdpcmU\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"text\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE1lc3NhZ2VXaXJl\":{\"additionalProperties\":false,\"properties\":{\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"parts\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFBhcnRXaXJl\"},\"type\":\"array\"},\"role\":{\"type\":\"string\"}},\"required\":[\"role\",\"parts\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE91dHB1dFdpcmU\":{\"additionalProperties\":false,\"properties\":{\"finish_reason\":{\"type\":\"string\"},\"message\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE1lc3NhZ2VXaXJl\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFBhcnRXaXJl\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb24\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFNZWRpYVdpcmU\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"reasoning_state\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"tool_call\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGw\"},\"tool_discovery\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0\"},\"tool_result\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlc3BvbnNlTWV0YWRhdGFXaXJl\":{\"additionalProperties\":false,\"properties\":{\"created_at\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"extra\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"id\":{\"type\":\"string\"},\"model\":{\"type\":\"string\"},\"native_finish_reason\":{\"type\":\"string\"},\"usage\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VXNhZ2U\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlc3BvbnNlV2lyZQ\":{\"additionalProperties\":false,\"properties\":{\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlc3BvbnNlTWV0YWRhdGFXaXJl\"},\"output\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE91dHB1dFdpcmU\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl\":{\"additionalProperties\":false,\"properties\":{\"discovery\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA\"},\"id\":{\"type\":\"string\"},\"is_error\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"output\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.dG9vbE91dHB1dFdpcmU\"}},\"required\":[\"id\",\"name\",\"output\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFNZWRpYVdpcmU\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"mime\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFTb3VyY2VXaXJl\"}},\"required\":[\"source\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFTb3VyY2VXaXJl\":{\"additionalProperties\":false,\"properties\":{\"bytes\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"uri\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.dG9vbE91dHB1dFdpcmU\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y29udGVudEJsb2NrV2lyZQ\"},\"type\":\"array\"},\"details\":true},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb24\":{\"additionalProperties\":false,\"properties\":{\"quote\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb25Tb3VyY2U\"},\"title\":{\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb25Tb3VyY2U\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"kind\",\"value\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGw\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0\":{\"additionalProperties\":false,\"properties\":{\"is_error\":{\"type\":\"boolean\"},\"kind\":{\"type\":\"string\"},\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"provider\":{\"type\":\"string\"},\"wire\":true},\"required\":[\"provider\",\"kind\",\"wire\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA\":{\"additionalProperties\":false,\"properties\":{\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VXNhZ2U\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.d2lyZVVzYWdl\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.d2lyZVVzYWdl\":{\"additionalProperties\":false,\"properties\":{\"cache_read_input_tokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"cache_write_input_tokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"input_tokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"output_tokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reasoning_tokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\":{\"oneOf\":[{\"type\":\"object\"},{\"type\":\"null\"}]}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"failure\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RmFpbHVyZQ\"},\"response\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.UmVzcG9uc2U\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.SGFuZGxl\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"pattern\":\"^[a-f0-9]{64}$\"}],\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"pattern\":\"^[a-f0-9]{64}$\"}],\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/close.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q2hhdFJlcXVlc3Q\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Y2hhdFJlcXVlc3RQcm9qZWN0aW9u\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.SGFuZGxl\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"pattern\":\"^[a-f0-9]{64}$\"}],\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Y2hhdFJlcXVlc3RQcm9qZWN0aW9u\":{\"additionalProperties\":false,\"properties\":{\"handle\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.SGFuZGxl\"},\"request\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.UmVxdWVzdA\"}},\"required\":[\"handle\",\"request\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.UmVxdWVzdA\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlcXVlc3RXaXJl\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y29udGVudEJsb2NrV2lyZQ\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb24\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFNZWRpYVdpcmU\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"text\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE1lc3NhZ2VXaXJl\":{\"additionalProperties\":false,\"properties\":{\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"parts\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFBhcnRXaXJl\"},\"type\":\"array\"},\"role\":{\"type\":\"string\"}},\"required\":[\"role\",\"parts\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE9wdGlvbnNXaXJl\":{\"additionalProperties\":false,\"properties\":{\"extensions\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.RXh0ZW5zaW9ucw\"},\"frequency_penalty\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\"},\"max_output_tokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"model\":{\"type\":\"string\"},\"output_format\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.T3V0cHV0Rm9ybWF0\"},\"presence_penalty\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\"},\"reasoning_effort\":{\"type\":\"string\"},\"stop\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"temperature\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\"},\"top_k\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"top_p\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFBhcnRXaXJl\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb24\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFNZWRpYVdpcmU\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"reasoning_state\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"tool_call\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGw\"},\"tool_discovery\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0\"},\"tool_result\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlcXVlc3RXaXJl\":{\"additionalProperties\":false,\"properties\":{\"messages\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE1lc3NhZ2VXaXJl\"},\"type\":\"array\"},\"options\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE9wdGlvbnNXaXJl\"},\"tool_choice\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENob2ljZQ\"},\"tool_discovery\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeQ\"},\"tools\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg\"},\"type\":\"array\"}},\"required\":[\"messages\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl\":{\"additionalProperties\":false,\"properties\":{\"discovery\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA\"},\"id\":{\"type\":\"string\"},\"is_error\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"output\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.dG9vbE91dHB1dFdpcmU\"}},\"required\":[\"id\",\"name\",\"output\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\":{\"type\":\"number\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFNZWRpYVdpcmU\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"mime\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFTb3VyY2VXaXJl\"}},\"required\":[\"source\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFTb3VyY2VXaXJl\":{\"additionalProperties\":false,\"properties\":{\"bytes\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"uri\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.dG9vbE91dHB1dFdpcmU\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y29udGVudEJsb2NrV2lyZQ\"},\"type\":\"array\"},\"details\":true},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb24\":{\"additionalProperties\":false,\"properties\":{\"quote\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb25Tb3VyY2U\"},\"title\":{\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb25Tb3VyY2U\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"kind\",\"value\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.T3V0cHV0Rm9ybWF0\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.d2lyZU91dHB1dEZvcm1hdA\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGw\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENob2ljZQ\":{\"additionalProperties\":false,\"properties\":{\"mode\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"parallelism\":{\"type\":\"string\"}},\"required\":[\"mode\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeQ\":{\"additionalProperties\":false,\"properties\":{\"deferred\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg\"},\"type\":\"array\"},\"groups\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbEdyb3Vw\"},\"type\":\"array\"},\"mode\":{\"type\":\"string\"}},\"required\":[\"mode\",\"deferred\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0\":{\"additionalProperties\":false,\"properties\":{\"is_error\":{\"type\":\"boolean\"},\"kind\":{\"type\":\"string\"},\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"provider\":{\"type\":\"string\"},\"wire\":true},\"required\":[\"provider\",\"kind\",\"wire\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA\":{\"additionalProperties\":false,\"properties\":{\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbEdyb3Vw\":{\"additionalProperties\":false,\"properties\":{\"aliases\":{\"additionalProperties\":{\"type\":\"string\"},\"type\":\"object\"},\"description\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"tools\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"}},\"required\":[\"name\",\"description\",\"tools\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.d2lyZU91dHB1dEZvcm1hdA\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"schema\":true,\"type\":{\"type\":\"string\"}},\"required\":[\"type\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.RXh0ZW5zaW9ucw\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\":{\"oneOf\":[{\"type\":\"object\"},{\"type\":\"null\"}]},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.d2lyZURlZmluaXRpb24\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.d2lyZURlZmluaXRpb24\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"effect\":{\"type\":\"string\"},\"input_schema\":true,\"name\":{\"type\":\"string\"},\"output_schema\":true},\"required\":[\"name\",\"input_schema\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"handle\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.SGFuZGxl\"},\"request\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.UmVxdWVzdA\"}},\"required\":[\"handle\",\"request\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/count.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RmFpbHVyZQ\":{\"additionalProperties\":false,\"properties\":{\"execution\":{\"type\":\"string\"},\"kind\":{\"allOf\":[{\"enum\":[\"internal\",\"canceled\",\"timeout\",\"invalid_credentials\",\"rate_limited\",\"provider_rejected\",\"provider_unavailable\"]}],\"type\":\"string\"},\"retryAfterMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"kind\",\"execution\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.VG9rZW5Db3VudA\":{\"additionalProperties\":false,\"properties\":{\"count\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"failure\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RmFpbHVyZQ\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"count\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"failure\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RmFpbHVyZQ\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RW1iZWRkaW5nUmVxdWVzdA\":{\"additionalProperties\":false,\"properties\":{\"handle\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.SGFuZGxl\"},\"request\":true},\"required\":[\"handle\",\"request\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.SGFuZGxl\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"pattern\":\"^[a-f0-9]{64}$\"}],\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"handle\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.SGFuZGxl\"},\"request\":true},\"required\":[\"handle\",\"request\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/embed.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RW1iZWRkaW5nUmVzdWx0\":{\"additionalProperties\":false,\"properties\":{\"failure\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RmFpbHVyZQ\"},\"response\":true},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RmFpbHVyZQ\":{\"additionalProperties\":false,\"properties\":{\"execution\":{\"type\":\"string\"},\"kind\":{\"allOf\":[{\"enum\":[\"internal\",\"canceled\",\"timeout\",\"invalid_credentials\",\"rate_limited\",\"provider_rejected\",\"provider_unavailable\"]}],\"type\":\"string\"},\"retryAfterMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"kind\",\"execution\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"failure\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RmFpbHVyZQ\"},\"response\":true},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q29ubmVjdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"apiKey\":{\"type\":\"string\"},\"baseUrl\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"}},\"required\":[\"provider\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.T3Blbg\":{\"additionalProperties\":false,\"properties\":{\"connection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q29ubmVjdGlvbg\"},\"model\":{\"type\":\"string\"}},\"required\":[\"connection\",\"model\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"connection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q29ubmVjdGlvbg\"},\"model\":{\"type\":\"string\"}},\"required\":[\"connection\",\"model\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/open-chat.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q2hhdA\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Y2hhdFByb2plY3Rpb24\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Y2hhdFByb2plY3Rpb24\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"pattern\":\"^[a-f0-9]{64}$\"}],\"type\":\"string\"},\"metadata\":true,\"model\":{\"type\":\"string\"},\"original\":{\"allOf\":[{\"maxLength\":256,\"minLength\":1}],\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"streaming\":{\"type\":\"boolean\"},\"tokenCounting\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"original\",\"provider\",\"model\",\"streaming\",\"tokenCounting\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"pattern\":\"^[a-f0-9]{64}$\"}],\"type\":\"string\"},\"metadata\":true,\"model\":{\"type\":\"string\"},\"original\":{\"allOf\":[{\"maxLength\":256,\"minLength\":1}],\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"streaming\":{\"type\":\"boolean\"},\"tokenCounting\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"original\",\"provider\",\"model\",\"streaming\",\"tokenCounting\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q29ubmVjdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"apiKey\":{\"type\":\"string\"},\"baseUrl\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"}},\"required\":[\"provider\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.T3Blbg\":{\"additionalProperties\":false,\"properties\":{\"connection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q29ubmVjdGlvbg\"},\"model\":{\"type\":\"string\"}},\"required\":[\"connection\",\"model\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"connection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q29ubmVjdGlvbg\"},\"model\":{\"type\":\"string\"}},\"required\":[\"connection\",\"model\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/open-embedding.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RW1iZWRkZXI\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"pattern\":\"^[a-f0-9]{64}$\"}],\"type\":\"string\"},\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"space\":{\"pattern\":\"\\\\S\",\"type\":\"string\"}},\"required\":[\"id\",\"provider\",\"model\",\"space\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"pattern\":\"^[a-f0-9]{64}$\"}],\"type\":\"string\"},\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"space\":{\"pattern\":\"\\\\S\",\"type\":\"string\"}},\"required\":[\"id\",\"provider\",\"model\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.model-provider/profiles.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.RW5kcG9pbnRQb2xpY3k\":{\"additionalProperties\":false,\"properties\":{\"appendsPath\":{\"type\":\"string\"},\"example\":{\"type\":\"string\"},\"requiredSuffix\":{\"type\":\"string\"}},\"required\":[\"example\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RW1iZWRkaW5nUHJvZmlsZQ\":{\"additionalProperties\":false,\"properties\":{\"defaultModel\":{\"type\":\"string\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.UHJvZmlsZQ\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.cHJvZmlsZVByb2plY3Rpb24\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.cHJvZmlsZVByb2plY3Rpb24\":{\"additionalProperties\":false,\"properties\":{\"authentication\":{\"allOf\":[{\"enum\":[\"keyRequired\",\"keyOptional\"]}],\"type\":\"string\"},\"defaultModel\":{\"type\":\"string\"},\"embedding\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RW1iZWRkaW5nUHJvZmlsZQ\"},\"endpoint\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.RW5kcG9pbnRQb2xpY3k\"},\"endpointRequired\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"modelSource\":{\"allOf\":[{\"enum\":[\"bundled\",\"endpoint\"]}],\"type\":\"string\"},\"models\":{\"items\":true,\"type\":\"array\"}},\"required\":[\"id\",\"authentication\",\"endpointRequired\",\"modelSource\",\"models\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.UHJvZmlsZQ\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q29ubmVjdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"apiKey\":{\"type\":\"string\"},\"baseUrl\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"}},\"required\":[\"provider\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"apiKey\":{\"type\":\"string\"},\"baseUrl\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"}},\"required\":[\"provider\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.model-provider/remote-models.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.UmVvcGVu\":{\"additionalProperties\":false,\"properties\":{\"original\":{\"allOf\":[{\"maxLength\":256,\"minLength\":1}],\"type\":\"string\"}},\"required\":[\"original\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"original\":{\"allOf\":[{\"maxLength\":256,\"minLength\":1}],\"type\":\"string\"}},\"required\":[\"original\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/reopen-chat.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q2hhdA\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Y2hhdFByb2plY3Rpb24\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Y2hhdFByb2plY3Rpb24\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"pattern\":\"^[a-f0-9]{64}$\"}],\"type\":\"string\"},\"metadata\":true,\"model\":{\"type\":\"string\"},\"original\":{\"allOf\":[{\"maxLength\":256,\"minLength\":1}],\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"streaming\":{\"type\":\"boolean\"},\"tokenCounting\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"original\",\"provider\",\"model\",\"streaming\",\"tokenCounting\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"pattern\":\"^[a-f0-9]{64}$\"}],\"type\":\"string\"},\"metadata\":true,\"model\":{\"type\":\"string\"},\"original\":{\"allOf\":[{\"maxLength\":256,\"minLength\":1}],\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"streaming\":{\"type\":\"boolean\"},\"tokenCounting\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"original\",\"provider\",\"model\",\"streaming\",\"tokenCounting\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q2hhdFJlcXVlc3Q\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Y2hhdFJlcXVlc3RQcm9qZWN0aW9u\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.SGFuZGxl\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"allOf\":[{\"pattern\":\"^[a-f0-9]{64}$\"}],\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Y2hhdFJlcXVlc3RQcm9qZWN0aW9u\":{\"additionalProperties\":false,\"properties\":{\"handle\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.SGFuZGxl\"},\"request\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.UmVxdWVzdA\"}},\"required\":[\"handle\",\"request\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.UmVxdWVzdA\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlcXVlc3RXaXJl\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y29udGVudEJsb2NrV2lyZQ\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb24\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFNZWRpYVdpcmU\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"text\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE1lc3NhZ2VXaXJl\":{\"additionalProperties\":false,\"properties\":{\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"parts\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFBhcnRXaXJl\"},\"type\":\"array\"},\"role\":{\"type\":\"string\"}},\"required\":[\"role\",\"parts\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE9wdGlvbnNXaXJl\":{\"additionalProperties\":false,\"properties\":{\"extensions\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.RXh0ZW5zaW9ucw\"},\"frequency_penalty\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\"},\"max_output_tokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"model\":{\"type\":\"string\"},\"output_format\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.T3V0cHV0Rm9ybWF0\"},\"presence_penalty\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\"},\"reasoning_effort\":{\"type\":\"string\"},\"stop\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"temperature\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\"},\"top_k\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"top_p\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFBhcnRXaXJl\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb24\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFNZWRpYVdpcmU\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"reasoning_state\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"tool_call\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGw\"},\"tool_discovery\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0\"},\"tool_result\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlcXVlc3RXaXJl\":{\"additionalProperties\":false,\"properties\":{\"messages\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE1lc3NhZ2VXaXJl\"},\"type\":\"array\"},\"options\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdE9wdGlvbnNXaXJl\"},\"tool_choice\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENob2ljZQ\"},\"tool_discovery\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeQ\"},\"tools\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg\"},\"type\":\"array\"}},\"required\":[\"messages\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFRvb2xSZXN1bHRXaXJl\":{\"additionalProperties\":false,\"properties\":{\"discovery\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA\"},\"id\":{\"type\":\"string\"},\"is_error\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"output\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.dG9vbE91dHB1dFdpcmU\"}},\"required\":[\"id\",\"name\",\"output\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bW9kZWxOdW1iZXI\":{\"type\":\"number\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFNZWRpYVdpcmU\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"mime\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFTb3VyY2VXaXJl\"}},\"required\":[\"source\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFTb3VyY2VXaXJl\":{\"additionalProperties\":false,\"properties\":{\"bytes\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"uri\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.dG9vbE91dHB1dFdpcmU\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y29udGVudEJsb2NrV2lyZQ\"},\"type\":\"array\"},\"details\":true},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb24\":{\"additionalProperties\":false,\"properties\":{\"quote\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb25Tb3VyY2U\"},\"title\":{\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb25Tb3VyY2U\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"kind\",\"value\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.T3V0cHV0Rm9ybWF0\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.d2lyZU91dHB1dEZvcm1hdA\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGw\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENob2ljZQ\":{\"additionalProperties\":false,\"properties\":{\"mode\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"parallelism\":{\"type\":\"string\"}},\"required\":[\"mode\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeQ\":{\"additionalProperties\":false,\"properties\":{\"deferred\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg\"},\"type\":\"array\"},\"groups\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbEdyb3Vw\"},\"type\":\"array\"},\"mode\":{\"type\":\"string\"}},\"required\":[\"mode\",\"deferred\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0\":{\"additionalProperties\":false,\"properties\":{\"is_error\":{\"type\":\"boolean\"},\"kind\":{\"type\":\"string\"},\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"provider\":{\"type\":\"string\"},\"wire\":true},\"required\":[\"provider\",\"kind\",\"wire\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeVJlc3VsdA\":{\"additionalProperties\":false,\"properties\":{\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbEdyb3Vw\":{\"additionalProperties\":false,\"properties\":{\"aliases\":{\"additionalProperties\":{\"type\":\"string\"},\"type\":\"object\"},\"description\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"tools\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"}},\"required\":[\"name\",\"description\",\"tools\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.d2lyZU91dHB1dEZvcm1hdA\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"schema\":true,\"type\":{\"type\":\"string\"}},\"required\":[\"type\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.RXh0ZW5zaW9ucw\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\":{\"oneOf\":[{\"type\":\"object\"},{\"type\":\"null\"}]},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.RGVmaW5pdGlvbg\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.d2lyZURlZmluaXRpb24\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvdG9vbA.d2lyZURlZmluaXRpb24\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"effect\":{\"type\":\"string\"},\"input_schema\":true,\"name\":{\"type\":\"string\"},\"output_schema\":true},\"required\":[\"name\",\"input_schema\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"handle\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.SGFuZGxl\"},\"request\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.UmVxdWVzdA\"}},\"required\":[\"handle\",\"request\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/stream.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RmFpbHVyZQ\":{\"additionalProperties\":false,\"properties\":{\"execution\":{\"type\":\"string\"},\"kind\":{\"allOf\":[{\"enum\":[\"internal\",\"canceled\",\"timeout\",\"invalid_credentials\",\"rate_limited\",\"provider_rejected\",\"provider_unavailable\"]}],\"type\":\"string\"},\"retryAfterMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"kind\",\"execution\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.U3RyZWFtUmVjZWlwdA\":{\"additionalProperties\":false,\"properties\":{\"failure\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RmFpbHVyZQ\"},\"responseDigest\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0\":{\"allOf\":[{\"pattern\":\"^[0-9a-f]{64}$\"}],\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"failure\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.RmFpbHVyZQ\"},\"responseDigest\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0\"}},\"type\":\"object\"},\"stream\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.UmVzcG9uc2VEZWx0YQ\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlc3BvbnNlRGVsdGFXaXJl\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFBhcnREZWx0YVdpcmU\":{\"additionalProperties\":false,\"properties\":{\"citation\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb24\"},\"index\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFNZWRpYVdpcmU\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"reasoning_state\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"tool_call\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGxEZWx0YQ\"},\"tool_discovery\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlc3BvbnNlRGVsdGFXaXJl\":{\"additionalProperties\":false,\"properties\":{\"finish_reason\":{\"type\":\"string\"},\"message_metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlc3BvbnNlTWV0YWRhdGFXaXJl\"},\"parts\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFBhcnREZWx0YVdpcmU\"},\"type\":\"array\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlc3BvbnNlTWV0YWRhdGFXaXJl\":{\"additionalProperties\":false,\"properties\":{\"created_at\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"extra\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"id\":{\"type\":\"string\"},\"model\":{\"type\":\"string\"},\"native_finish_reason\":{\"type\":\"string\"},\"usage\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VXNhZ2U\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFNZWRpYVdpcmU\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"mime\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFTb3VyY2VXaXJl\"}},\"required\":[\"source\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.bWVkaWFTb3VyY2VXaXJl\":{\"additionalProperties\":false,\"properties\":{\"bytes\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"uri\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb24\":{\"additionalProperties\":false,\"properties\":{\"quote\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb25Tb3VyY2U\"},\"title\":{\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY29udGVudA.Q2l0YXRpb25Tb3VyY2U\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"kind\",\"value\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbENhbGxEZWx0YQ\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VG9vbERpc2NvdmVyeUl0ZW0\":{\"additionalProperties\":false,\"properties\":{\"is_error\":{\"type\":\"boolean\"},\"kind\":{\"type\":\"string\"},\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"provider\":{\"type\":\"string\"},\"wire\":true},\"required\":[\"provider\",\"kind\",\"wire\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.VXNhZ2U\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.d2lyZVVzYWdl\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvY2hhdA.d2lyZVVzYWdl\":{\"additionalProperties\":false,\"properties\":{\"cache_read_input_tokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"cache_write_input_tokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"input_tokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"output_tokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reasoning_tokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\":{\"oneOf\":[{\"type\":\"object\"},{\"type\":\"null\"}]}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"finish_reason\":{\"type\":\"string\"},\"message_metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL2NvcmUvbWV0YWRhdGE.TWFw\"},\"metadata\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFJlc3BvbnNlTWV0YWRhdGFXaXJl\"},\"parts\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9zY29wZXdpcmU.Y2hhdFBhcnREZWx0YVdpcmU\"},\"type\":\"array\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vbW9kZWxwcm92aWRlcg.Q29ubmVjdGlvbg\":{\"additionalProperties\":false,\"properties\":{\"apiKey\":{\"type\":\"string\"},\"baseUrl\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"}},\"required\":[\"provider\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"apiKey\":{\"type\":\"string\"},\"baseUrl\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"}},\"required\":[\"provider\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.model-provider/verify.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.model-provider.v1\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.model-provider.v1", ["scope"]: "installation", contract: "3f6b4b0d61afe920153783312c2f3c6a0a94360af8537d59dc0a6e6606fa749e" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"Block\":{\"$ref\":\"#/$defs/wireBlock\"},\"Citation\":{\"additionalProperties\":false,\"properties\":{\"quote\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/CitationSource\"},\"title\":{\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"CitationSource\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"kind\",\"value\"],\"type\":\"object\"},\"Definition\":{\"$ref\":\"#/$defs/wireDefinition\"},\"Extensions\":{\"$ref\":\"#/$defs/Map\"},\"Handle\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"Map\":{\"oneOf\":[{\"type\":\"object\"},{\"type\":\"null\"}]},\"Media\":{\"$ref\":\"#/$defs/wireMedia\"},\"Message\":{\"$ref\":\"#/$defs/wireMessage\"},\"Options\":{\"$ref\":\"#/$defs/wireOptions\"},\"Output\":{\"$ref\":\"#/$defs/wireOutput\"},\"OutputFormat\":{\"$ref\":\"#/$defs/wireOutputFormat\"},\"Part\":{\"$ref\":\"#/$defs/wirePart\"},\"Request\":{\"$ref\":\"#/$defs/wireRequest\"},\"Source\":{\"additionalProperties\":false,\"properties\":{\"bytes\":{\"contentEncoding\":\"base64\",\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"uri\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"ToolCall\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"type\":\"object\"},\"ToolChoice\":{\"additionalProperties\":false,\"properties\":{\"mode\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"parallelism\":{\"type\":\"string\"}},\"required\":[\"mode\"],\"type\":\"object\"},\"ToolDiscovery\":{\"additionalProperties\":false,\"properties\":{\"deferred\":{\"items\":{\"$ref\":\"#/$defs/Definition\"},\"type\":\"array\"},\"groups\":{\"items\":{\"$ref\":\"#/$defs/ToolGroup\"},\"type\":\"array\"},\"mode\":{\"type\":\"string\"}},\"required\":[\"mode\",\"deferred\"],\"type\":\"object\"},\"ToolDiscoveryItem\":{\"additionalProperties\":false,\"properties\":{\"is_error\":{\"type\":\"boolean\"},\"kind\":{\"type\":\"string\"},\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"provider\":{\"type\":\"string\"},\"wire\":true},\"required\":[\"provider\",\"kind\",\"wire\"],\"type\":\"object\"},\"ToolDiscoveryResult\":{\"additionalProperties\":false,\"properties\":{\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"}},\"type\":\"object\"},\"ToolGroup\":{\"additionalProperties\":false,\"properties\":{\"aliases\":{\"additionalProperties\":{\"type\":\"string\"},\"type\":\"object\"},\"description\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"tools\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"}},\"required\":[\"name\",\"description\",\"tools\"],\"type\":\"object\"},\"ToolResult\":{\"additionalProperties\":false,\"properties\":{\"discovery\":{\"$ref\":\"#/$defs/ToolDiscoveryResult\"},\"id\":{\"type\":\"string\"},\"is_error\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"output\":{\"$ref\":\"#/$defs/Output\"}},\"required\":[\"id\",\"name\",\"output\"],\"type\":\"object\"},\"wireBlock\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/Citation\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/Media\"},\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"text\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"wireDefinition\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"effect\":{\"type\":\"string\"},\"input_schema\":{\"oneOf\":[{\"type\":\"boolean\"},{\"type\":\"object\"}]},\"name\":{\"type\":\"string\"},\"output_schema\":{\"oneOf\":[{\"type\":\"boolean\"},{\"type\":\"object\"}]},\"title\":{\"type\":\"string\"}},\"required\":[\"name\",\"input_schema\"],\"type\":\"object\"},\"wireMedia\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"mime\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/Source\"}},\"required\":[\"source\"],\"type\":\"object\"},\"wireMessage\":{\"additionalProperties\":false,\"properties\":{\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"parts\":{\"items\":{\"$ref\":\"#/$defs/Part\"},\"type\":\"array\"},\"role\":{\"type\":\"string\"}},\"required\":[\"role\",\"parts\"],\"type\":\"object\"},\"wireOptions\":{\"additionalProperties\":false,\"properties\":{\"extensions\":{\"$ref\":\"#/$defs/Extensions\"},\"frequency_penalty\":{\"maximum\":179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"minimum\":-179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"type\":\"number\"},\"max_output_tokens\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"model\":{\"type\":\"string\"},\"output_format\":{\"$ref\":\"#/$defs/OutputFormat\"},\"presence_penalty\":{\"maximum\":179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"minimum\":-179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"type\":\"number\"},\"reasoning_effort\":{\"type\":\"string\"},\"stop\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"temperature\":{\"maximum\":179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"minimum\":-179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"type\":\"number\"},\"top_k\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"top_p\":{\"maximum\":179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"minimum\":-179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"type\":\"number\"}},\"type\":\"object\"},\"wireOutput\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"items\":{\"$ref\":\"#/$defs/Block\"},\"type\":\"array\"},\"details\":true},\"type\":\"object\"},\"wireOutputFormat\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"schema\":true,\"type\":{\"type\":\"string\"}},\"required\":[\"type\"],\"type\":\"object\"},\"wirePart\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/Citation\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/Media\"},\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"reasoning_state\":{\"contentEncoding\":\"base64\",\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"tool_call\":{\"$ref\":\"#/$defs/ToolCall\"},\"tool_discovery\":{\"$ref\":\"#/$defs/ToolDiscoveryItem\"},\"tool_result\":{\"$ref\":\"#/$defs/ToolResult\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"wireRequest\":{\"additionalProperties\":false,\"properties\":{\"messages\":{\"items\":{\"$ref\":\"#/$defs/Message\"},\"type\":\"array\"},\"options\":{\"$ref\":\"#/$defs/Options\"},\"tool_choice\":{\"$ref\":\"#/$defs/ToolChoice\"},\"tool_discovery\":{\"$ref\":\"#/$defs/ToolDiscovery\"},\"tools\":{\"items\":{\"$ref\":\"#/$defs/Definition\"},\"type\":\"array\"}},\"required\":[\"messages\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"handle\":{\"$ref\":\"#/$defs/Handle\"},\"request\":{\"$ref\":\"#/$defs/Request\"}},\"required\":[\"handle\",\"request\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/call.v1\",\"output\":{\"$defs\":{\"Block\":{\"$ref\":\"#/$defs/wireBlock\"},\"Citation\":{\"additionalProperties\":false,\"properties\":{\"quote\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/CitationSource\"},\"title\":{\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"CitationSource\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"kind\",\"value\"],\"type\":\"object\"},\"Failure\":{\"additionalProperties\":false,\"properties\":{\"execution\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"internal\",\"canceled\",\"timeout\",\"invalid_credentials\",\"rate_limited\",\"provider_rejected\",\"provider_unavailable\"],\"type\":\"string\"},\"retryAfterMillis\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"kind\",\"execution\"],\"type\":\"object\"},\"Map\":{\"oneOf\":[{\"type\":\"object\"},{\"type\":\"null\"}]},\"Media\":{\"$ref\":\"#/$defs/wireMedia\"},\"Message\":{\"$ref\":\"#/$defs/wireMessage\"},\"Part\":{\"$ref\":\"#/$defs/wirePart\"},\"Response\":{\"$ref\":\"#/$defs/wireResponse\"},\"ResponseMetadata\":{\"$ref\":\"#/$defs/wireResponseMetadata\"},\"Source\":{\"additionalProperties\":false,\"properties\":{\"bytes\":{\"contentEncoding\":\"base64\",\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"uri\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"ToolCall\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"type\":\"object\"},\"ToolDiscoveryItem\":{\"additionalProperties\":false,\"properties\":{\"is_error\":{\"type\":\"boolean\"},\"kind\":{\"type\":\"string\"},\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"provider\":{\"type\":\"string\"},\"wire\":true},\"required\":[\"provider\",\"kind\",\"wire\"],\"type\":\"object\"},\"ToolDiscoveryResult\":{\"additionalProperties\":false,\"properties\":{\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"}},\"type\":\"object\"},\"ToolResult\":{\"additionalProperties\":false,\"properties\":{\"discovery\":{\"$ref\":\"#/$defs/ToolDiscoveryResult\"},\"id\":{\"type\":\"string\"},\"is_error\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"output\":{\"$ref\":\"#/$defs/tool.Output\"}},\"required\":[\"id\",\"name\",\"output\"],\"type\":\"object\"},\"Usage\":{\"$ref\":\"#/$defs/wireUsage\"},\"chat.Output\":{\"$ref\":\"#/$defs/chat.wireOutput\"},\"chat.wireOutput\":{\"additionalProperties\":false,\"properties\":{\"finish_reason\":{\"type\":\"string\"},\"message\":{\"$ref\":\"#/$defs/Message\"}},\"type\":\"object\"},\"tool.Output\":{\"$ref\":\"#/$defs/tool.wireOutput\"},\"tool.wireOutput\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"items\":{\"$ref\":\"#/$defs/Block\"},\"type\":\"array\"},\"details\":true},\"type\":\"object\"},\"wireBlock\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/Citation\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/Media\"},\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"text\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"wireMedia\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"mime\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/Source\"}},\"required\":[\"source\"],\"type\":\"object\"},\"wireMessage\":{\"additionalProperties\":false,\"properties\":{\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"parts\":{\"items\":{\"$ref\":\"#/$defs/Part\"},\"type\":\"array\"},\"role\":{\"type\":\"string\"}},\"required\":[\"role\",\"parts\"],\"type\":\"object\"},\"wirePart\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/Citation\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/Media\"},\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"reasoning_state\":{\"contentEncoding\":\"base64\",\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"tool_call\":{\"$ref\":\"#/$defs/ToolCall\"},\"tool_discovery\":{\"$ref\":\"#/$defs/ToolDiscoveryItem\"},\"tool_result\":{\"$ref\":\"#/$defs/ToolResult\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"wireResponse\":{\"additionalProperties\":false,\"properties\":{\"metadata\":{\"$ref\":\"#/$defs/ResponseMetadata\"},\"output\":{\"$ref\":\"#/$defs/chat.Output\"}},\"type\":\"object\"},\"wireResponseMetadata\":{\"additionalProperties\":false,\"properties\":{\"created_at\":{\"format\":\"date-time\",\"type\":\"string\"},\"extra\":{\"$ref\":\"#/$defs/Map\"},\"id\":{\"type\":\"string\"},\"model\":{\"type\":\"string\"},\"native_finish_reason\":{\"type\":\"string\"},\"usage\":{\"$ref\":\"#/$defs/Usage\"}},\"type\":\"object\"},\"wireUsage\":{\"additionalProperties\":false,\"properties\":{\"cache_read_input_tokens\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"cache_write_input_tokens\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"input_tokens\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"output_tokens\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"reasoning_tokens\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"failure\":{\"$ref\":\"#/$defs/Failure\"},\"response\":{\"$ref\":\"#/$defs/Response\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/close.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Block\":{\"$ref\":\"#/$defs/wireBlock\"},\"Citation\":{\"additionalProperties\":false,\"properties\":{\"quote\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/CitationSource\"},\"title\":{\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"CitationSource\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"kind\",\"value\"],\"type\":\"object\"},\"Definition\":{\"$ref\":\"#/$defs/wireDefinition\"},\"Extensions\":{\"$ref\":\"#/$defs/Map\"},\"Handle\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"Map\":{\"oneOf\":[{\"type\":\"object\"},{\"type\":\"null\"}]},\"Media\":{\"$ref\":\"#/$defs/wireMedia\"},\"Message\":{\"$ref\":\"#/$defs/wireMessage\"},\"Options\":{\"$ref\":\"#/$defs/wireOptions\"},\"Output\":{\"$ref\":\"#/$defs/wireOutput\"},\"OutputFormat\":{\"$ref\":\"#/$defs/wireOutputFormat\"},\"Part\":{\"$ref\":\"#/$defs/wirePart\"},\"Request\":{\"$ref\":\"#/$defs/wireRequest\"},\"Source\":{\"additionalProperties\":false,\"properties\":{\"bytes\":{\"contentEncoding\":\"base64\",\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"uri\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"ToolCall\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"type\":\"object\"},\"ToolChoice\":{\"additionalProperties\":false,\"properties\":{\"mode\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"parallelism\":{\"type\":\"string\"}},\"required\":[\"mode\"],\"type\":\"object\"},\"ToolDiscovery\":{\"additionalProperties\":false,\"properties\":{\"deferred\":{\"items\":{\"$ref\":\"#/$defs/Definition\"},\"type\":\"array\"},\"groups\":{\"items\":{\"$ref\":\"#/$defs/ToolGroup\"},\"type\":\"array\"},\"mode\":{\"type\":\"string\"}},\"required\":[\"mode\",\"deferred\"],\"type\":\"object\"},\"ToolDiscoveryItem\":{\"additionalProperties\":false,\"properties\":{\"is_error\":{\"type\":\"boolean\"},\"kind\":{\"type\":\"string\"},\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"provider\":{\"type\":\"string\"},\"wire\":true},\"required\":[\"provider\",\"kind\",\"wire\"],\"type\":\"object\"},\"ToolDiscoveryResult\":{\"additionalProperties\":false,\"properties\":{\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"}},\"type\":\"object\"},\"ToolGroup\":{\"additionalProperties\":false,\"properties\":{\"aliases\":{\"additionalProperties\":{\"type\":\"string\"},\"type\":\"object\"},\"description\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"tools\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"}},\"required\":[\"name\",\"description\",\"tools\"],\"type\":\"object\"},\"ToolResult\":{\"additionalProperties\":false,\"properties\":{\"discovery\":{\"$ref\":\"#/$defs/ToolDiscoveryResult\"},\"id\":{\"type\":\"string\"},\"is_error\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"output\":{\"$ref\":\"#/$defs/Output\"}},\"required\":[\"id\",\"name\",\"output\"],\"type\":\"object\"},\"wireBlock\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/Citation\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/Media\"},\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"text\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"wireDefinition\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"effect\":{\"type\":\"string\"},\"input_schema\":{\"oneOf\":[{\"type\":\"boolean\"},{\"type\":\"object\"}]},\"name\":{\"type\":\"string\"},\"output_schema\":{\"oneOf\":[{\"type\":\"boolean\"},{\"type\":\"object\"}]},\"title\":{\"type\":\"string\"}},\"required\":[\"name\",\"input_schema\"],\"type\":\"object\"},\"wireMedia\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"mime\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/Source\"}},\"required\":[\"source\"],\"type\":\"object\"},\"wireMessage\":{\"additionalProperties\":false,\"properties\":{\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"parts\":{\"items\":{\"$ref\":\"#/$defs/Part\"},\"type\":\"array\"},\"role\":{\"type\":\"string\"}},\"required\":[\"role\",\"parts\"],\"type\":\"object\"},\"wireOptions\":{\"additionalProperties\":false,\"properties\":{\"extensions\":{\"$ref\":\"#/$defs/Extensions\"},\"frequency_penalty\":{\"maximum\":179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"minimum\":-179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"type\":\"number\"},\"max_output_tokens\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"model\":{\"type\":\"string\"},\"output_format\":{\"$ref\":\"#/$defs/OutputFormat\"},\"presence_penalty\":{\"maximum\":179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"minimum\":-179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"type\":\"number\"},\"reasoning_effort\":{\"type\":\"string\"},\"stop\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"temperature\":{\"maximum\":179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"minimum\":-179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"type\":\"number\"},\"top_k\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"top_p\":{\"maximum\":179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"minimum\":-179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"type\":\"number\"}},\"type\":\"object\"},\"wireOutput\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"items\":{\"$ref\":\"#/$defs/Block\"},\"type\":\"array\"},\"details\":true},\"type\":\"object\"},\"wireOutputFormat\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"schema\":true,\"type\":{\"type\":\"string\"}},\"required\":[\"type\"],\"type\":\"object\"},\"wirePart\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/Citation\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/Media\"},\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"reasoning_state\":{\"contentEncoding\":\"base64\",\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"tool_call\":{\"$ref\":\"#/$defs/ToolCall\"},\"tool_discovery\":{\"$ref\":\"#/$defs/ToolDiscoveryItem\"},\"tool_result\":{\"$ref\":\"#/$defs/ToolResult\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"wireRequest\":{\"additionalProperties\":false,\"properties\":{\"messages\":{\"items\":{\"$ref\":\"#/$defs/Message\"},\"type\":\"array\"},\"options\":{\"$ref\":\"#/$defs/Options\"},\"tool_choice\":{\"$ref\":\"#/$defs/ToolChoice\"},\"tool_discovery\":{\"$ref\":\"#/$defs/ToolDiscovery\"},\"tools\":{\"items\":{\"$ref\":\"#/$defs/Definition\"},\"type\":\"array\"}},\"required\":[\"messages\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"handle\":{\"$ref\":\"#/$defs/Handle\"},\"request\":{\"$ref\":\"#/$defs/Request\"}},\"required\":[\"handle\",\"request\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/count.v1\",\"output\":{\"$defs\":{\"Failure\":{\"additionalProperties\":false,\"properties\":{\"execution\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"internal\",\"canceled\",\"timeout\",\"invalid_credentials\",\"rate_limited\",\"provider_rejected\",\"provider_unavailable\"],\"type\":\"string\"},\"retryAfterMillis\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"kind\",\"execution\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"count\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"},\"failure\":{\"$ref\":\"#/$defs/Failure\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Handle\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"handle\":{\"$ref\":\"#/$defs/Handle\"},\"request\":true},\"required\":[\"handle\",\"request\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/embed.v1\",\"output\":{\"$defs\":{\"Failure\":{\"additionalProperties\":false,\"properties\":{\"execution\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"internal\",\"canceled\",\"timeout\",\"invalid_credentials\",\"rate_limited\",\"provider_rejected\",\"provider_unavailable\"],\"type\":\"string\"},\"retryAfterMillis\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"kind\",\"execution\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"failure\":{\"$ref\":\"#/$defs/Failure\"},\"response\":true},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Connection\":{\"additionalProperties\":false,\"properties\":{\"apiKey\":{\"type\":\"string\"},\"baseUrl\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"}},\"required\":[\"provider\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"connection\":{\"$ref\":\"#/$defs/Connection\"},\"model\":{\"type\":\"string\"}},\"required\":[\"connection\",\"model\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/open-chat.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"metadata\":true,\"model\":{\"type\":\"string\"},\"original\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"streaming\":{\"type\":\"boolean\"},\"tokenCounting\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"original\",\"provider\",\"model\",\"streaming\",\"tokenCounting\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Connection\":{\"additionalProperties\":false,\"properties\":{\"apiKey\":{\"type\":\"string\"},\"baseUrl\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"}},\"required\":[\"provider\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"connection\":{\"$ref\":\"#/$defs/Connection\"},\"model\":{\"type\":\"string\"}},\"required\":[\"connection\",\"model\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/open-embedding.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"space\":{\"pattern\":\"\\\\S\",\"type\":\"string\"}},\"required\":[\"id\",\"provider\",\"model\",\"space\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.model-provider/profiles.v1\",\"output\":{\"$defs\":{\"EmbeddingProfile\":{\"additionalProperties\":false,\"properties\":{\"defaultModel\":{\"type\":\"string\"}},\"type\":\"object\"},\"EndpointPolicy\":{\"additionalProperties\":false,\"properties\":{\"appendsPath\":{\"type\":\"string\"},\"example\":{\"type\":\"string\"},\"requiredSuffix\":{\"type\":\"string\"}},\"required\":[\"example\"],\"type\":\"object\"},\"Profile\":{\"$ref\":\"#/$defs/profileProjection\"},\"profileProjection\":{\"additionalProperties\":false,\"properties\":{\"authentication\":{\"enum\":[\"keyRequired\",\"keyOptional\"],\"type\":\"string\"},\"defaultModel\":{\"type\":\"string\"},\"embedding\":{\"$ref\":\"#/$defs/EmbeddingProfile\"},\"endpoint\":{\"$ref\":\"#/$defs/EndpointPolicy\"},\"endpointRequired\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"modelSource\":{\"enum\":[\"bundled\",\"endpoint\"],\"type\":\"string\"},\"models\":{\"items\":true,\"type\":\"array\"}},\"required\":[\"id\",\"authentication\",\"endpointRequired\",\"modelSource\",\"models\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"$ref\":\"#/$defs/Profile\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"apiKey\":{\"type\":\"string\"},\"baseUrl\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"}},\"required\":[\"provider\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.model-provider/remote-models.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"original\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"original\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/reopen-chat.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"},\"metadata\":true,\"model\":{\"type\":\"string\"},\"original\":{\"maxLength\":256,\"minLength\":1,\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"streaming\":{\"type\":\"boolean\"},\"tokenCounting\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"original\",\"provider\",\"model\",\"streaming\",\"tokenCounting\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Block\":{\"$ref\":\"#/$defs/wireBlock\"},\"Citation\":{\"additionalProperties\":false,\"properties\":{\"quote\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/CitationSource\"},\"title\":{\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"CitationSource\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"kind\",\"value\"],\"type\":\"object\"},\"Definition\":{\"$ref\":\"#/$defs/wireDefinition\"},\"Extensions\":{\"$ref\":\"#/$defs/Map\"},\"Handle\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"pattern\":\"^[a-f0-9]{64}$\",\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"Map\":{\"oneOf\":[{\"type\":\"object\"},{\"type\":\"null\"}]},\"Media\":{\"$ref\":\"#/$defs/wireMedia\"},\"Message\":{\"$ref\":\"#/$defs/wireMessage\"},\"Options\":{\"$ref\":\"#/$defs/wireOptions\"},\"Output\":{\"$ref\":\"#/$defs/wireOutput\"},\"OutputFormat\":{\"$ref\":\"#/$defs/wireOutputFormat\"},\"Part\":{\"$ref\":\"#/$defs/wirePart\"},\"Request\":{\"$ref\":\"#/$defs/wireRequest\"},\"Source\":{\"additionalProperties\":false,\"properties\":{\"bytes\":{\"contentEncoding\":\"base64\",\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"uri\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"ToolCall\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"type\":\"object\"},\"ToolChoice\":{\"additionalProperties\":false,\"properties\":{\"mode\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"parallelism\":{\"type\":\"string\"}},\"required\":[\"mode\"],\"type\":\"object\"},\"ToolDiscovery\":{\"additionalProperties\":false,\"properties\":{\"deferred\":{\"items\":{\"$ref\":\"#/$defs/Definition\"},\"type\":\"array\"},\"groups\":{\"items\":{\"$ref\":\"#/$defs/ToolGroup\"},\"type\":\"array\"},\"mode\":{\"type\":\"string\"}},\"required\":[\"mode\",\"deferred\"],\"type\":\"object\"},\"ToolDiscoveryItem\":{\"additionalProperties\":false,\"properties\":{\"is_error\":{\"type\":\"boolean\"},\"kind\":{\"type\":\"string\"},\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"provider\":{\"type\":\"string\"},\"wire\":true},\"required\":[\"provider\",\"kind\",\"wire\"],\"type\":\"object\"},\"ToolDiscoveryResult\":{\"additionalProperties\":false,\"properties\":{\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"}},\"type\":\"object\"},\"ToolGroup\":{\"additionalProperties\":false,\"properties\":{\"aliases\":{\"additionalProperties\":{\"type\":\"string\"},\"type\":\"object\"},\"description\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"tools\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"}},\"required\":[\"name\",\"description\",\"tools\"],\"type\":\"object\"},\"ToolResult\":{\"additionalProperties\":false,\"properties\":{\"discovery\":{\"$ref\":\"#/$defs/ToolDiscoveryResult\"},\"id\":{\"type\":\"string\"},\"is_error\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"output\":{\"$ref\":\"#/$defs/Output\"}},\"required\":[\"id\",\"name\",\"output\"],\"type\":\"object\"},\"wireBlock\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/Citation\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/Media\"},\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"text\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"wireDefinition\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"effect\":{\"type\":\"string\"},\"input_schema\":{\"oneOf\":[{\"type\":\"boolean\"},{\"type\":\"object\"}]},\"name\":{\"type\":\"string\"},\"output_schema\":{\"oneOf\":[{\"type\":\"boolean\"},{\"type\":\"object\"}]},\"title\":{\"type\":\"string\"}},\"required\":[\"name\",\"input_schema\"],\"type\":\"object\"},\"wireMedia\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"mime\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/Source\"}},\"required\":[\"source\"],\"type\":\"object\"},\"wireMessage\":{\"additionalProperties\":false,\"properties\":{\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"parts\":{\"items\":{\"$ref\":\"#/$defs/Part\"},\"type\":\"array\"},\"role\":{\"type\":\"string\"}},\"required\":[\"role\",\"parts\"],\"type\":\"object\"},\"wireOptions\":{\"additionalProperties\":false,\"properties\":{\"extensions\":{\"$ref\":\"#/$defs/Extensions\"},\"frequency_penalty\":{\"maximum\":179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"minimum\":-179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"type\":\"number\"},\"max_output_tokens\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"model\":{\"type\":\"string\"},\"output_format\":{\"$ref\":\"#/$defs/OutputFormat\"},\"presence_penalty\":{\"maximum\":179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"minimum\":-179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"type\":\"number\"},\"reasoning_effort\":{\"type\":\"string\"},\"stop\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"temperature\":{\"maximum\":179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"minimum\":-179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"type\":\"number\"},\"top_k\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"top_p\":{\"maximum\":179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"minimum\":-179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,\"type\":\"number\"}},\"type\":\"object\"},\"wireOutput\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"items\":{\"$ref\":\"#/$defs/Block\"},\"type\":\"array\"},\"details\":true},\"type\":\"object\"},\"wireOutputFormat\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"schema\":true,\"type\":{\"type\":\"string\"}},\"required\":[\"type\"],\"type\":\"object\"},\"wirePart\":{\"additionalProperties\":false,\"properties\":{\"citations\":{\"items\":{\"$ref\":\"#/$defs/Citation\"},\"type\":\"array\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/Media\"},\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"reasoning_state\":{\"contentEncoding\":\"base64\",\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"tool_call\":{\"$ref\":\"#/$defs/ToolCall\"},\"tool_discovery\":{\"$ref\":\"#/$defs/ToolDiscoveryItem\"},\"tool_result\":{\"$ref\":\"#/$defs/ToolResult\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"wireRequest\":{\"additionalProperties\":false,\"properties\":{\"messages\":{\"items\":{\"$ref\":\"#/$defs/Message\"},\"type\":\"array\"},\"options\":{\"$ref\":\"#/$defs/Options\"},\"tool_choice\":{\"$ref\":\"#/$defs/ToolChoice\"},\"tool_discovery\":{\"$ref\":\"#/$defs/ToolDiscovery\"},\"tools\":{\"items\":{\"$ref\":\"#/$defs/Definition\"},\"type\":\"array\"}},\"required\":[\"messages\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"handle\":{\"$ref\":\"#/$defs/Handle\"},\"request\":{\"$ref\":\"#/$defs/Request\"}},\"required\":[\"handle\",\"request\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-provider/stream.v1\",\"output\":{\"$defs\":{\"Digest\":{\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"Failure\":{\"additionalProperties\":false,\"properties\":{\"execution\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"internal\",\"canceled\",\"timeout\",\"invalid_credentials\",\"rate_limited\",\"provider_rejected\",\"provider_unavailable\"],\"type\":\"string\"},\"retryAfterMillis\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"kind\",\"execution\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"failure\":{\"$ref\":\"#/$defs/Failure\"},\"responseDigest\":{\"$ref\":\"#/$defs/Digest\"}},\"type\":\"object\"},\"stream\":{\"$defs\":{\"Citation\":{\"additionalProperties\":false,\"properties\":{\"quote\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/CitationSource\"},\"title\":{\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},\"CitationSource\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"value\":{\"type\":\"string\"}},\"required\":[\"kind\",\"value\"],\"type\":\"object\"},\"Map\":{\"oneOf\":[{\"type\":\"object\"},{\"type\":\"null\"}]},\"Media\":{\"$ref\":\"#/$defs/wireMedia\"},\"PartDelta\":{\"$ref\":\"#/$defs/wirePartDelta\"},\"ResponseMetadata\":{\"$ref\":\"#/$defs/wireResponseMetadata\"},\"Source\":{\"additionalProperties\":false,\"properties\":{\"bytes\":{\"contentEncoding\":\"base64\",\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"ref\":{\"type\":\"string\"},\"uri\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"ToolCallDelta\":{\"additionalProperties\":false,\"properties\":{\"arguments\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"type\":\"object\"},\"ToolDiscoveryItem\":{\"additionalProperties\":false,\"properties\":{\"is_error\":{\"type\":\"boolean\"},\"kind\":{\"type\":\"string\"},\"loaded\":{\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"provider\":{\"type\":\"string\"},\"wire\":true},\"required\":[\"provider\",\"kind\",\"wire\"],\"type\":\"object\"},\"Usage\":{\"$ref\":\"#/$defs/wireUsage\"},\"wireMedia\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"mime\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/Source\"}},\"required\":[\"source\"],\"type\":\"object\"},\"wirePartDelta\":{\"additionalProperties\":false,\"properties\":{\"citation\":{\"$ref\":\"#/$defs/Citation\"},\"index\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"kind\":{\"type\":\"string\"},\"media\":{\"$ref\":\"#/$defs/Media\"},\"metadata\":{\"$ref\":\"#/$defs/Map\"},\"reasoning_state\":{\"contentEncoding\":\"base64\",\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"tool_call\":{\"$ref\":\"#/$defs/ToolCallDelta\"},\"tool_discovery\":{\"$ref\":\"#/$defs/ToolDiscoveryItem\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"wireResponseMetadata\":{\"additionalProperties\":false,\"properties\":{\"created_at\":{\"format\":\"date-time\",\"type\":\"string\"},\"extra\":{\"$ref\":\"#/$defs/Map\"},\"id\":{\"type\":\"string\"},\"model\":{\"type\":\"string\"},\"native_finish_reason\":{\"type\":\"string\"},\"usage\":{\"$ref\":\"#/$defs/Usage\"}},\"type\":\"object\"},\"wireUsage\":{\"additionalProperties\":false,\"properties\":{\"cache_read_input_tokens\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"cache_write_input_tokens\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"input_tokens\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"output_tokens\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"reasoning_tokens\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"finish_reason\":{\"type\":\"string\"},\"message_metadata\":{\"$ref\":\"#/$defs/Map\"},\"metadata\":{\"$ref\":\"#/$defs/ResponseMetadata\"},\"parts\":{\"items\":{\"$ref\":\"#/$defs/PartDelta\"},\"type\":\"array\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"apiKey\":{\"type\":\"string\"},\"baseUrl\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"}},\"required\":[\"provider\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.model-provider/verify.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.model-provider.v1\",\"scope\":\"installation\"}";

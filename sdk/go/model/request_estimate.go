@@ -6,8 +6,6 @@ import (
 
 	corecontent "github.com/Tangerg/scope/core/content"
 
-	toolcontract "github.com/Tangerg/scope/core/tool"
-
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/media"
 )
@@ -31,10 +29,6 @@ func EstimateRequestTokens(source *chat.Request) (int, error) {
 		return 0, err
 	}
 	request.Messages = modelContextEstimateMessages(source.Messages)
-	request.Tools = make([]toolcontract.Definition, len(source.Tools))
-	for index, tool := range source.Tools {
-		request.Tools[index] = tool.Clone()
-	}
 	request.Options = source.Options.Clone()
 	payload, err := json.Marshal(&request)
 	if err != nil {

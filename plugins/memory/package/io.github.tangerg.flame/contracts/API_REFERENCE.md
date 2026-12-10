@@ -12,6 +12,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.memory/review.v3` | command | installation | Apply a human review decision to a pending memory item. |
 | `flame.memory/update.v3` | command | installation | Edit the current content or pin state of a memory item. |
 
-Capability `memory` exposes the declared methods. The published contract digest is `fc56849a9a0771cc4b660346e8a7fb7121add263b2e02915ad146303662ec1c8`.
+Capability `memory` exposes the declared methods. The published contract digest is `61f64dbcb563ee60031d0c1ac6a0b02143edbd7d33385380fb1a66d9c311d7a0`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

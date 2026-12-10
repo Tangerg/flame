@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "BrowseInput": {
+    "BrowseV1Input": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -14,24 +14,14 @@
       ],
       "properties": {
         "limit": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Maximum characters to return, up to 8192.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "offset": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Character offset to start at: 0, or next_offset from the previous result.",
+          "maximum": 9223372036854775807,
           "minimum": 0,
           "type": "integer"
         },
@@ -49,58 +39,36 @@
       ],
       "type": "object"
     },
-    "BrowseV1Input": {
-      "$ref": "#/$defs/BrowseInput"
-    },
     "BrowseV1Output": {
-      "$ref": "#/$defs/BrowseV1OutputCapturePage"
-    },
-    "BrowseV1OutputCapturePage": {
       "additionalProperties": false,
       "properties": {
         "content": {
           "type": "string"
         },
         "format": {
-          "allOf": [
-            {
-              "enum": [
-                "markdown",
-                "html",
-                "text"
-              ]
-            }
+          "enum": [
+            "markdown",
+            "html",
+            "text"
           ],
           "type": "string"
         },
         "nextOffset": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "offset": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "snapshotId": {
           "type": "string"
         },
         "totalRunes": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "url": {
@@ -117,102 +85,7 @@
       ],
       "type": "object"
     },
-    "FetchRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "format": {
-          "allOf": [
-            {
-              "enum": [
-                "markdown",
-                "html",
-                "text"
-              ]
-            }
-          ],
-          "description": "Content format: markdown (default and best for readable structure), html, or text.",
-          "type": "string"
-        },
-        "url": {
-          "description": "Absolute http(s) URL of the page to fetch.",
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "url"
-      ],
-      "type": "object"
-    },
-    "FetchV1Input": {
-      "$ref": "#/$defs/FetchRequest"
-    },
-    "FetchV1Output": {
-      "$ref": "#/$defs/FetchV1OutputCapturePage"
-    },
-    "FetchV1OutputCapturePage": {
-      "additionalProperties": false,
-      "properties": {
-        "content": {
-          "type": "string"
-        },
-        "format": {
-          "allOf": [
-            {
-              "enum": [
-                "markdown",
-                "html",
-                "text"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "nextOffset": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "offset": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "snapshotId": {
-          "type": "string"
-        },
-        "totalRunes": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "url": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "snapshotId",
-        "url",
-        "format",
-        "content",
-        "offset",
-        "totalRunes"
-      ],
-      "type": "object"
-    },
-    "HTTPContent": {
+    "Content": {
       "additionalProperties": false,
       "properties": {
         "data": {
@@ -232,45 +105,76 @@
       ],
       "type": "object"
     },
-    "HTTPResponse": {
+    "FetchV1Input": {
       "additionalProperties": false,
       "properties": {
-        "body": {
-          "$ref": "#/$defs/HTTPContent"
-        },
-        "duration": {
+        "format": {
+          "description": "Content format: markdown (default and best for readable structure), html, or text.",
+          "enum": [
+            "markdown",
+            "html",
+            "text"
+          ],
           "type": "string"
         },
-        "headers": {
-          "additionalProperties": {
-            "items": {
-              "$ref": "#/$defs/HTTPContent"
-            },
-            "type": "array"
-          },
-          "type": "object"
-        },
-        "status": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "truncated": {
-          "type": "boolean"
+        "url": {
+          "description": "Absolute http(s) URL of the page to fetch.",
+          "minLength": 1,
+          "type": "string"
         }
       },
       "required": [
-        "status",
-        "body",
-        "duration"
+        "url"
       ],
       "type": "object"
     },
-    "Request": {
+    "FetchV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "markdown",
+            "html",
+            "text"
+          ],
+          "type": "string"
+        },
+        "nextOffset": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "offset": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "snapshotId": {
+          "type": "string"
+        },
+        "totalRunes": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "snapshotId",
+        "url",
+        "format",
+        "content",
+        "offset",
+        "totalRunes"
+      ],
+      "type": "object"
+    },
+    "RequestV1Input": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -295,19 +199,15 @@
           "type": "object"
         },
         "method": {
-          "allOf": [
-            {
-              "enum": [
-                "GET",
-                "HEAD",
-                "POST",
-                "PUT",
-                "PATCH",
-                "DELETE"
-              ]
-            }
-          ],
           "description": "HTTP method: GET (default), HEAD, POST, PUT, PATCH, or DELETE. Must be in the configured method allowlist.",
+          "enum": [
+            "GET",
+            "HEAD",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ],
           "type": "string"
         },
         "query": {
@@ -318,13 +218,9 @@
           "type": "object"
         },
         "timeout_ms": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Per-call timeout in milliseconds, within the supported request limit. Omit to use the configured default.",
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "url": {
@@ -338,13 +234,71 @@
       ],
       "type": "object"
     },
-    "RequestV1Input": {
-      "$ref": "#/$defs/Request"
-    },
     "RequestV1Output": {
-      "$ref": "#/$defs/HTTPResponse"
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/Content"
+        },
+        "duration": {
+          "type": "string"
+        },
+        "headers": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/Content"
+            },
+            "type": "array"
+          },
+          "type": "object"
+        },
+        "status": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "status",
+        "body",
+        "duration"
+      ],
+      "type": "object"
     },
-    "SearchRequest": {
+    "SearchResult": {
+      "additionalProperties": false,
+      "properties": {
+        "favicon_url": {
+          "type": "string"
+        },
+        "published_time": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "snippet": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "url",
+        "snippet"
+      ],
+      "type": "object"
+    },
+    "SearchV1Input": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -378,13 +332,9 @@
           "type": "array"
         },
         "max_results": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Maximum results to return within the supported search limit. Omit to use the configured search default (typically 5-10).",
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "query": {
@@ -393,18 +343,14 @@
           "type": "string"
         },
         "recency": {
-          "allOf": [
-            {
-              "enum": [
-                "hour",
-                "day",
-                "week",
-                "month",
-                "year"
-              ]
-            }
-          ],
           "description": "Optional time window: hour, day, week, month, or year.",
+          "enum": [
+            "hour",
+            "day",
+            "week",
+            "month",
+            "year"
+          ],
           "type": "string"
         }
       },
@@ -413,7 +359,7 @@
       ],
       "type": "object"
     },
-    "SearchResponse": {
+    "SearchV1Output": {
       "additionalProperties": false,
       "properties": {
         "query": {
@@ -431,44 +377,6 @@
         "results"
       ],
       "type": "object"
-    },
-    "SearchResult": {
-      "additionalProperties": false,
-      "properties": {
-        "favicon_url": {
-          "type": "string"
-        },
-        "published_time": {
-          "$ref": "#/$defs/Timestamp"
-        },
-        "snippet": {
-          "type": "string"
-        },
-        "source": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        },
-        "url": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "title",
-        "url",
-        "snippet"
-      ],
-      "type": "object"
-    },
-    "SearchV1Input": {
-      "$ref": "#/$defs/SearchRequest"
-    },
-    "SearchV1Output": {
-      "$ref": "#/$defs/SearchResponse"
-    },
-    "Timestamp": {
-      "type": "string"
     }
   }
 }

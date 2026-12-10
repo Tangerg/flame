@@ -2,7 +2,6 @@ package maintenance
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -22,7 +21,6 @@ type modelContextBudget struct {
 	options      chat.Options
 	adjustment   int
 	counter      modelContextInputTokenCounter
-	fits         func(context.Context, *chat.Request) (bool, error)
 }
 
 type modelContextInputTokenCounter interface {
@@ -55,7 +53,7 @@ func newModelContextBudget(
 		maxTokens:    maxTokens,
 		instructions: cloneMessages(instructions),
 		tail:         cloneMessages(tail),
-		tools:        cloneToolDefinitions(tools),
+		tools:        slices.Clone(tools),
 		options:      options.Clone(),
 		adjustment:   adjustment,
 		counter:      counter,
@@ -63,10 +61,6 @@ func newModelContextBudget(
 }
 
 func (m modelContextBudget) triggered(ctx context.Context, messages []chat.Message) (bool, int, error) {
-	if fits, err := m.requestFits(ctx, messages); err != nil || !fits {
-		tokens, estimateErr := m.estimatedTokens(messages)
-		return !fits, tokens, errors.Join(err, estimateErr)
-	}
 	footprint, err := m.triggerFootprint(ctx, messages)
 	if err != nil {
 		return false, 0, err
@@ -75,10 +69,6 @@ func (m modelContextBudget) triggered(ctx context.Context, messages []chat.Messa
 }
 
 func (m modelContextBudget) exceeded(ctx context.Context, messages []chat.Message) (bool, int, error) {
-	if fits, err := m.requestFits(ctx, messages); err != nil || !fits {
-		tokens, estimateErr := m.estimatedTokens(messages)
-		return !fits, tokens, errors.Join(err, estimateErr)
-	}
 	footprint, err := m.replacementFootprint(ctx, messages)
 	if err != nil {
 		return false, 0, err
@@ -172,20 +162,4 @@ func calibratedTokenEstimate(estimate, adjustment int) int {
 		return 0
 	}
 	return estimate + adjustment
-}
-
-func cloneToolDefinitions(tools []toolcontract.Definition) []toolcontract.Definition {
-	cloned := make([]toolcontract.Definition, len(tools))
-	for index := range tools {
-		cloned[index] = tools[index].Clone()
-	}
-	return cloned
-}
-
-func (m modelContextBudget) requestFits(ctx context.Context, messages []chat.Message) (bool, error) {
-	if m.fits == nil {
-		return true, nil
-	}
-	effective := slices.Concat(m.instructions, messages, m.tail)
-	return m.fits(ctx, &chat.Request{Messages: effective, Tools: m.tools, Options: m.options})
 }

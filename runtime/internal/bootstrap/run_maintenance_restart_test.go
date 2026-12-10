@@ -92,7 +92,7 @@ func TestRunMaintenanceUsesCommittedWorkAcrossRestart(t *testing.T) {
 	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("resumed Run = %+v", finished.Outcome)
 	}
-	memories := readMemoryPage(runtime, memorycontract.ListInput{Scope: memorycontract.ListInputScopeProject, Cwd: cfg.defaultWorkspacePath}).Data
+	memories := readMemoryPage(runtime, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath}).Data
 	if len(memories) != 1 || memories[0].Content != memoryFact || script.memoryCalls.Load() != 2 {
 		t.Errorf("memory from completed Run = %+v, model requests = %d", memories, script.memoryCalls.Load())
 	}

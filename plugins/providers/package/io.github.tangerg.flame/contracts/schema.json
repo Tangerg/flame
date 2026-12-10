@@ -2,9 +2,264 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
     "CallV1Input": {
-      "$ref": "#/$defs/CallV1InputModelproviderChatRequest"
+      "additionalProperties": false,
+      "properties": {
+        "handle": {
+          "$ref": "#/$defs/CallV1InputHandle"
+        },
+        "request": {
+          "$ref": "#/$defs/CallV1InputRequest"
+        }
+      },
+      "required": [
+        "handle",
+        "request"
+      ],
+      "type": "object"
     },
-    "CallV1InputChatOutputFormat": {
+    "CallV1InputBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/CallV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/CallV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CallV1InputMap"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "CallV1InputCitation": {
+      "additionalProperties": false,
+      "properties": {
+        "quote": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/CallV1InputCitationSource"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "CallV1InputCitationSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "type": "object"
+    },
+    "CallV1InputDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "input_schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "output_schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "input_schema"
+      ],
+      "type": "object"
+    },
+    "CallV1InputExtensions": {
+      "$ref": "#/$defs/CallV1InputMap"
+    },
+    "CallV1InputHandle": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "CallV1InputMap": {
+      "oneOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "CallV1InputMedia": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CallV1InputMap"
+        },
+        "mime": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/CallV1InputSource"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "CallV1InputMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "metadata": {
+          "$ref": "#/$defs/CallV1InputMap"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/CallV1InputPart"
+          },
+          "type": "array"
+        },
+        "role": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "parts"
+      ],
+      "type": "object"
+    },
+    "CallV1InputOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "extensions": {
+          "$ref": "#/$defs/CallV1InputExtensions"
+        },
+        "frequency_penalty": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "max_output_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "output_format": {
+          "$ref": "#/$defs/CallV1InputOutputFormat"
+        },
+        "presence_penalty": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "reasoning_effort": {
+          "type": "string"
+        },
+        "stop": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "temperature": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "top_k": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "top_p": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "CallV1InputOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "items": {
+            "$ref": "#/$defs/CallV1InputBlock"
+          },
+          "type": "array"
+        },
+        "details": true
+      },
+      "type": "object"
+    },
+    "CallV1InputOutputFormat": {
       "additionalProperties": false,
       "properties": {
         "description": {
@@ -23,7 +278,99 @@
       ],
       "type": "object"
     },
-    "CallV1InputChatToolCall": {
+    "CallV1InputPart": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/CallV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/CallV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CallV1InputMap"
+        },
+        "reasoning_state": {
+          "contentEncoding": "base64",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/CallV1InputToolCall"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/CallV1InputToolDiscoveryItem"
+        },
+        "tool_result": {
+          "$ref": "#/$defs/CallV1InputToolResult"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "CallV1InputRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/CallV1InputMessage"
+          },
+          "type": "array"
+        },
+        "options": {
+          "$ref": "#/$defs/CallV1InputOptions"
+        },
+        "tool_choice": {
+          "$ref": "#/$defs/CallV1InputToolChoice"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/CallV1InputToolDiscovery"
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/CallV1InputDefinition"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "messages"
+      ],
+      "type": "object"
+    },
+    "CallV1InputSource": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "contentEncoding": "base64",
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "CallV1InputToolCall": {
       "additionalProperties": false,
       "properties": {
         "arguments": {
@@ -42,7 +389,7 @@
       ],
       "type": "object"
     },
-    "CallV1InputChatToolChoice": {
+    "CallV1InputToolChoice": {
       "additionalProperties": false,
       "properties": {
         "mode": {
@@ -60,18 +407,18 @@
       ],
       "type": "object"
     },
-    "CallV1InputChatToolDiscovery": {
+    "CallV1InputToolDiscovery": {
       "additionalProperties": false,
       "properties": {
         "deferred": {
           "items": {
-            "$ref": "#/$defs/CallV1InputToolDefinition"
+            "$ref": "#/$defs/CallV1InputDefinition"
           },
           "type": "array"
         },
         "groups": {
           "items": {
-            "$ref": "#/$defs/CallV1InputChatToolGroup"
+            "$ref": "#/$defs/CallV1InputToolGroup"
           },
           "type": "array"
         },
@@ -85,7 +432,7 @@
       ],
       "type": "object"
     },
-    "CallV1InputChatToolDiscoveryItem": {
+    "CallV1InputToolDiscoveryItem": {
       "additionalProperties": false,
       "properties": {
         "is_error": {
@@ -112,7 +459,7 @@
       ],
       "type": "object"
     },
-    "CallV1InputChatToolDiscoveryResult": {
+    "CallV1InputToolDiscoveryResult": {
       "additionalProperties": false,
       "properties": {
         "loaded": {
@@ -124,7 +471,7 @@
       },
       "type": "object"
     },
-    "CallV1InputChatToolGroup": {
+    "CallV1InputToolGroup": {
       "additionalProperties": false,
       "properties": {
         "aliases": {
@@ -153,14 +500,79 @@
       ],
       "type": "object"
     },
-    "CallV1InputContentCitation": {
+    "CallV1InputToolResult": {
+      "additionalProperties": false,
+      "properties": {
+        "discovery": {
+          "$ref": "#/$defs/CallV1InputToolDiscoveryResult"
+        },
+        "id": {
+          "type": "string"
+        },
+        "is_error": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "output": {
+          "$ref": "#/$defs/CallV1InputOutput"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "output"
+      ],
+      "type": "object"
+    },
+    "CallV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "failure": {
+          "$ref": "#/$defs/CallV1OutputFailure"
+        },
+        "response": {
+          "$ref": "#/$defs/Response"
+        }
+      },
+      "type": "object"
+    },
+    "CallV1OutputBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/CallV1OutputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/CallV1OutputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CallV1OutputMap"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "CallV1OutputCitation": {
       "additionalProperties": false,
       "properties": {
         "quote": {
           "type": "string"
         },
         "source": {
-          "$ref": "#/$defs/CallV1InputContentCitationSource"
+          "$ref": "#/$defs/CallV1OutputCitationSource"
         },
         "title": {
           "type": "string"
@@ -171,7 +583,7 @@
       ],
       "type": "object"
     },
-    "CallV1InputContentCitationSource": {
+    "CallV1OutputCitationSource": {
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -187,10 +599,37 @@
       ],
       "type": "object"
     },
-    "CallV1InputMetadataExtensions": {
-      "$ref": "#/$defs/CallV1InputMetadataMap"
+    "CallV1OutputFailure": {
+      "additionalProperties": false,
+      "properties": {
+        "execution": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "internal",
+            "canceled",
+            "timeout",
+            "invalid_credentials",
+            "rate_limited",
+            "provider_rejected",
+            "provider_unavailable"
+          ],
+          "type": "string"
+        },
+        "retryAfterMillis": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "execution"
+      ],
+      "type": "object"
     },
-    "CallV1InputMetadataMap": {
+    "CallV1OutputMap": {
       "oneOf": [
         {
           "type": "object"
@@ -200,48 +639,39 @@
         }
       ]
     },
-    "CallV1InputModelproviderChatRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "handle": {
-          "$ref": "#/$defs/CallV1InputModelproviderHandle"
-        },
-        "request": {
-          "$ref": "#/$defs/CallV1InputScopewireRequest"
-        }
-      },
-      "required": [
-        "handle",
-        "request"
-      ],
-      "type": "object"
-    },
-    "CallV1InputModelproviderHandle": {
+    "CallV1OutputMedia": {
       "additionalProperties": false,
       "properties": {
         "id": {
-          "allOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$"
-            }
-          ],
           "type": "string"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CallV1OutputMap"
+        },
+        "mime": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/CallV1OutputSource"
         }
       },
       "required": [
-        "id"
+        "source"
       ],
       "type": "object"
     },
-    "CallV1InputScopewireChatMessageWire": {
+    "CallV1OutputMessage": {
       "additionalProperties": false,
       "properties": {
         "metadata": {
-          "$ref": "#/$defs/CallV1InputMetadataMap"
+          "$ref": "#/$defs/CallV1OutputMap"
         },
         "parts": {
           "items": {
-            "$ref": "#/$defs/CallV1InputScopewireChatPartWire"
+            "$ref": "#/$defs/CallV1OutputPart"
           },
           "type": "array"
         },
@@ -255,66 +685,12 @@
       ],
       "type": "object"
     },
-    "CallV1InputScopewireChatOptionsWire": {
-      "additionalProperties": false,
-      "properties": {
-        "extensions": {
-          "$ref": "#/$defs/CallV1InputMetadataExtensions"
-        },
-        "frequency_penalty": {
-          "$ref": "#/$defs/CallV1InputScopewireModelNumber"
-        },
-        "max_output_tokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "model": {
-          "type": "string"
-        },
-        "output_format": {
-          "$ref": "#/$defs/CallV1InputChatOutputFormat"
-        },
-        "presence_penalty": {
-          "$ref": "#/$defs/CallV1InputScopewireModelNumber"
-        },
-        "reasoning_effort": {
-          "type": "string"
-        },
-        "stop": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "temperature": {
-          "$ref": "#/$defs/CallV1InputScopewireModelNumber"
-        },
-        "top_k": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "top_p": {
-          "$ref": "#/$defs/CallV1InputScopewireModelNumber"
-        }
-      },
-      "type": "object"
-    },
-    "CallV1InputScopewireChatPartWire": {
+    "CallV1OutputPart": {
       "additionalProperties": false,
       "properties": {
         "citations": {
           "items": {
-            "$ref": "#/$defs/CallV1InputContentCitation"
+            "$ref": "#/$defs/CallV1OutputCitation"
           },
           "type": "array"
         },
@@ -322,25 +698,26 @@
           "type": "string"
         },
         "media": {
-          "$ref": "#/$defs/CallV1InputScopewireMediaMediaWire"
+          "$ref": "#/$defs/CallV1OutputMedia"
         },
         "metadata": {
-          "$ref": "#/$defs/CallV1InputMetadataMap"
+          "$ref": "#/$defs/CallV1OutputMap"
         },
         "reasoning_state": {
+          "contentEncoding": "base64",
           "type": "string"
         },
         "text": {
           "type": "string"
         },
         "tool_call": {
-          "$ref": "#/$defs/CallV1InputChatToolCall"
+          "$ref": "#/$defs/CallV1OutputToolCall"
         },
         "tool_discovery": {
-          "$ref": "#/$defs/CallV1InputChatToolDiscoveryItem"
+          "$ref": "#/$defs/CallV1OutputToolDiscoveryItem"
         },
         "tool_result": {
-          "$ref": "#/$defs/CallV1InputScopewireChatToolResultWire"
+          "$ref": "#/$defs/CallV1OutputToolResult"
         }
       },
       "required": [
@@ -348,87 +725,36 @@
       ],
       "type": "object"
     },
-    "CallV1InputScopewireChatToolResultWire": {
+    "CallV1OutputResponseMetadata": {
       "additionalProperties": false,
       "properties": {
-        "discovery": {
-          "$ref": "#/$defs/CallV1InputChatToolDiscoveryResult"
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "extra": {
+          "$ref": "#/$defs/CallV1OutputMap"
         },
         "id": {
           "type": "string"
         },
-        "is_error": {
-          "type": "boolean"
-        },
-        "name": {
+        "model": {
           "type": "string"
         },
-        "output": {
-          "$ref": "#/$defs/CallV1InputScopewireToolOutputWire"
+        "native_finish_reason": {
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/$defs/CallV1OutputUsage"
         }
       },
-      "required": [
-        "id",
-        "name",
-        "output"
-      ],
       "type": "object"
     },
-    "CallV1InputScopewireContentBlockWire": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CallV1InputContentCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/CallV1InputScopewireMediaMediaWire"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1InputMetadataMap"
-        },
-        "text": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CallV1InputScopewireMediaMediaWire": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1InputMetadataMap"
-        },
-        "mime": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "source": {
-          "$ref": "#/$defs/CallV1InputScopewireMediaSourceWire"
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "type": "object"
-    },
-    "CallV1InputScopewireMediaSourceWire": {
+    "CallV1OutputSource": {
       "additionalProperties": false,
       "properties": {
         "bytes": {
+          "contentEncoding": "base64",
           "type": "string"
         },
         "kind": {
@@ -446,77 +772,7 @@
       ],
       "type": "object"
     },
-    "CallV1InputScopewireModelNumber": {
-      "type": "number"
-    },
-    "CallV1InputScopewireRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "messages": {
-          "items": {
-            "$ref": "#/$defs/CallV1InputScopewireChatMessageWire"
-          },
-          "type": "array"
-        },
-        "options": {
-          "$ref": "#/$defs/CallV1InputScopewireChatOptionsWire"
-        },
-        "tool_choice": {
-          "$ref": "#/$defs/CallV1InputChatToolChoice"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/CallV1InputChatToolDiscovery"
-        },
-        "tools": {
-          "items": {
-            "$ref": "#/$defs/CallV1InputToolDefinition"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "messages"
-      ],
-      "type": "object"
-    },
-    "CallV1InputScopewireToolOutputWire": {
-      "additionalProperties": false,
-      "properties": {
-        "content": {
-          "items": {
-            "$ref": "#/$defs/CallV1InputScopewireContentBlockWire"
-          },
-          "type": "array"
-        },
-        "details": true
-      },
-      "type": "object"
-    },
-    "CallV1InputToolDefinition": {
-      "additionalProperties": false,
-      "properties": {
-        "description": {
-          "type": "string"
-        },
-        "effect": {
-          "type": "string"
-        },
-        "input_schema": true,
-        "name": {
-          "type": "string"
-        },
-        "output_schema": true
-      },
-      "required": [
-        "name",
-        "input_schema"
-      ],
-      "type": "object"
-    },
-    "CallV1Output": {
-      "$ref": "#/$defs/ChatResult"
-    },
-    "CallV1OutputChatToolCall": {
+    "CallV1OutputToolCall": {
       "additionalProperties": false,
       "properties": {
         "arguments": {
@@ -535,7 +791,7 @@
       ],
       "type": "object"
     },
-    "CallV1OutputChatToolDiscoveryItem": {
+    "CallV1OutputToolDiscoveryItem": {
       "additionalProperties": false,
       "properties": {
         "is_error": {
@@ -562,7 +818,7 @@
       ],
       "type": "object"
     },
-    "CallV1OutputChatToolDiscoveryResult": {
+    "CallV1OutputToolDiscoveryResult": {
       "additionalProperties": false,
       "properties": {
         "loaded": {
@@ -574,233 +830,11 @@
       },
       "type": "object"
     },
-    "CallV1OutputChatUsage": {
-      "additionalProperties": false,
-      "properties": {
-        "cache_read_input_tokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "cache_write_input_tokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "input_tokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "output_tokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "reasoning_tokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        }
-      },
-      "type": "object"
-    },
-    "CallV1OutputContentCitation": {
-      "additionalProperties": false,
-      "properties": {
-        "quote": {
-          "type": "string"
-        },
-        "source": {
-          "$ref": "#/$defs/CallV1OutputContentCitationSource"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputContentCitationSource": {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "type": "string"
-        },
-        "value": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind",
-        "value"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputInstantTimestamp": {
-      "type": "string"
-    },
-    "CallV1OutputMetadataMap": {
-      "oneOf": [
-        {
-          "type": "object"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "CallV1OutputModelproviderFailure": {
-      "additionalProperties": false,
-      "properties": {
-        "execution": {
-          "type": "string"
-        },
-        "kind": {
-          "allOf": [
-            {
-              "enum": [
-                "internal",
-                "canceled",
-                "timeout",
-                "invalid_credentials",
-                "rate_limited",
-                "provider_rejected",
-                "provider_unavailable"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "retryAfterMillis": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "kind",
-        "execution"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputScopewireChatMessageWire": {
-      "additionalProperties": false,
-      "properties": {
-        "metadata": {
-          "$ref": "#/$defs/CallV1OutputMetadataMap"
-        },
-        "parts": {
-          "items": {
-            "$ref": "#/$defs/CallV1OutputScopewireChatPartWire"
-          },
-          "type": "array"
-        },
-        "role": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "role",
-        "parts"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputScopewireChatPartWire": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CallV1OutputContentCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/CallV1OutputScopewireMediaMediaWire"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1OutputMetadataMap"
-        },
-        "reasoning_state": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "tool_call": {
-          "$ref": "#/$defs/CallV1OutputChatToolCall"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/CallV1OutputChatToolDiscoveryItem"
-        },
-        "tool_result": {
-          "$ref": "#/$defs/CallV1OutputScopewireChatToolResultWire"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputScopewireChatResponseMetadataWire": {
-      "additionalProperties": false,
-      "properties": {
-        "created_at": {
-          "$ref": "#/$defs/CallV1OutputInstantTimestamp"
-        },
-        "extra": {
-          "$ref": "#/$defs/CallV1OutputMetadataMap"
-        },
-        "id": {
-          "type": "string"
-        },
-        "model": {
-          "type": "string"
-        },
-        "native_finish_reason": {
-          "type": "string"
-        },
-        "usage": {
-          "$ref": "#/$defs/CallV1OutputChatUsage"
-        }
-      },
-      "type": "object"
-    },
-    "CallV1OutputScopewireChatToolResultWire": {
+    "CallV1OutputToolResult": {
       "additionalProperties": false,
       "properties": {
         "discovery": {
-          "$ref": "#/$defs/CallV1OutputChatToolDiscoveryResult"
+          "$ref": "#/$defs/CallV1OutputToolDiscoveryResult"
         },
         "id": {
           "type": "string"
@@ -812,7 +846,7 @@
           "type": "string"
         },
         "output": {
-          "$ref": "#/$defs/CallV1OutputScopewireToolOutputWire"
+          "$ref": "#/$defs/ToolOutput"
         }
       },
       "required": [
@@ -822,169 +856,54 @@
       ],
       "type": "object"
     },
-    "CallV1OutputScopewireContentBlockWire": {
+    "CallV1OutputUsage": {
       "additionalProperties": false,
       "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CallV1OutputContentCitation"
-          },
-          "type": "array"
+        "cache_read_input_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
         },
-        "kind": {
-          "type": "string"
+        "cache_write_input_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
         },
-        "media": {
-          "$ref": "#/$defs/CallV1OutputScopewireMediaMediaWire"
+        "input_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
         },
-        "metadata": {
-          "$ref": "#/$defs/CallV1OutputMetadataMap"
+        "output_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
         },
-        "text": {
-          "type": "string"
+        "reasoning_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
         }
       },
-      "required": [
-        "kind"
-      ],
       "type": "object"
     },
-    "CallV1OutputScopewireMediaMediaWire": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CallV1OutputMetadataMap"
-        },
-        "mime": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "source": {
-          "$ref": "#/$defs/CallV1OutputScopewireMediaSourceWire"
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputScopewireMediaSourceWire": {
-      "additionalProperties": false,
-      "properties": {
-        "bytes": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "ref": {
-          "type": "string"
-        },
-        "uri": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CallV1OutputScopewireToolOutputWire": {
-      "additionalProperties": false,
-      "properties": {
-        "content": {
-          "items": {
-            "$ref": "#/$defs/CallV1OutputScopewireContentBlockWire"
-          },
-          "type": "array"
-        },
-        "details": true
-      },
-      "type": "object"
-    },
-    "ChatOutputWire": {
+    "ChatOutput": {
       "additionalProperties": false,
       "properties": {
         "finish_reason": {
           "type": "string"
         },
         "message": {
-          "$ref": "#/$defs/CallV1OutputScopewireChatMessageWire"
-        }
-      },
-      "type": "object"
-    },
-    "ChatPartDeltaWire": {
-      "additionalProperties": false,
-      "properties": {
-        "citation": {
-          "$ref": "#/$defs/StreamV1ChunkContentCitation"
-        },
-        "index": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/StreamV1ChunkScopewireMediaMediaWire"
-        },
-        "metadata": {
-          "$ref": "#/$defs/StreamV1ChunkMetadataMap"
-        },
-        "reasoning_state": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "tool_call": {
-          "$ref": "#/$defs/ToolCallDelta"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/StreamV1ChunkChatToolDiscoveryItem"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "ChatResult": {
-      "additionalProperties": false,
-      "properties": {
-        "failure": {
-          "$ref": "#/$defs/CallV1OutputModelproviderFailure"
-        },
-        "response": {
-          "$ref": "#/$defs/Response"
+          "$ref": "#/$defs/CallV1OutputMessage"
         }
       },
       "type": "object"
     },
     "CloseV1Input": {
-      "$ref": "#/$defs/CloseV1InputModelproviderHandle"
-    },
-    "CloseV1InputModelproviderHandle": {
       "additionalProperties": false,
       "properties": {
         "id": {
-          "allOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$"
-            }
-          ],
+          "pattern": "^[a-f0-9]{64}$",
           "type": "string"
         }
       },
@@ -999,9 +918,264 @@
       "type": "object"
     },
     "CountV1Input": {
-      "$ref": "#/$defs/CountV1InputModelproviderChatRequest"
+      "additionalProperties": false,
+      "properties": {
+        "handle": {
+          "$ref": "#/$defs/CountV1InputHandle"
+        },
+        "request": {
+          "$ref": "#/$defs/CountV1InputRequest"
+        }
+      },
+      "required": [
+        "handle",
+        "request"
+      ],
+      "type": "object"
     },
-    "CountV1InputChatOutputFormat": {
+    "CountV1InputBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/CountV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CountV1InputMap"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "CountV1InputCitation": {
+      "additionalProperties": false,
+      "properties": {
+        "quote": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/CountV1InputCitationSource"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "CountV1InputCitationSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "type": "object"
+    },
+    "CountV1InputDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "input_schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "output_schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "input_schema"
+      ],
+      "type": "object"
+    },
+    "CountV1InputExtensions": {
+      "$ref": "#/$defs/CountV1InputMap"
+    },
+    "CountV1InputHandle": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "CountV1InputMap": {
+      "oneOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "CountV1InputMedia": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CountV1InputMap"
+        },
+        "mime": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/CountV1InputSource"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "CountV1InputMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "metadata": {
+          "$ref": "#/$defs/CountV1InputMap"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputPart"
+          },
+          "type": "array"
+        },
+        "role": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "parts"
+      ],
+      "type": "object"
+    },
+    "CountV1InputOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "extensions": {
+          "$ref": "#/$defs/CountV1InputExtensions"
+        },
+        "frequency_penalty": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "max_output_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "output_format": {
+          "$ref": "#/$defs/CountV1InputOutputFormat"
+        },
+        "presence_penalty": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "reasoning_effort": {
+          "type": "string"
+        },
+        "stop": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "temperature": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "top_k": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "top_p": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "CountV1InputOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputBlock"
+          },
+          "type": "array"
+        },
+        "details": true
+      },
+      "type": "object"
+    },
+    "CountV1InputOutputFormat": {
       "additionalProperties": false,
       "properties": {
         "description": {
@@ -1020,7 +1194,99 @@
       ],
       "type": "object"
     },
-    "CountV1InputChatToolCall": {
+    "CountV1InputPart": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/CountV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/CountV1InputMap"
+        },
+        "reasoning_state": {
+          "contentEncoding": "base64",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/CountV1InputToolCall"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/CountV1InputToolDiscoveryItem"
+        },
+        "tool_result": {
+          "$ref": "#/$defs/CountV1InputToolResult"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "CountV1InputRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputMessage"
+          },
+          "type": "array"
+        },
+        "options": {
+          "$ref": "#/$defs/CountV1InputOptions"
+        },
+        "tool_choice": {
+          "$ref": "#/$defs/CountV1InputToolChoice"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/CountV1InputToolDiscovery"
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/CountV1InputDefinition"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "messages"
+      ],
+      "type": "object"
+    },
+    "CountV1InputSource": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "contentEncoding": "base64",
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "CountV1InputToolCall": {
       "additionalProperties": false,
       "properties": {
         "arguments": {
@@ -1039,7 +1305,7 @@
       ],
       "type": "object"
     },
-    "CountV1InputChatToolChoice": {
+    "CountV1InputToolChoice": {
       "additionalProperties": false,
       "properties": {
         "mode": {
@@ -1057,18 +1323,18 @@
       ],
       "type": "object"
     },
-    "CountV1InputChatToolDiscovery": {
+    "CountV1InputToolDiscovery": {
       "additionalProperties": false,
       "properties": {
         "deferred": {
           "items": {
-            "$ref": "#/$defs/CountV1InputToolDefinition"
+            "$ref": "#/$defs/CountV1InputDefinition"
           },
           "type": "array"
         },
         "groups": {
           "items": {
-            "$ref": "#/$defs/CountV1InputChatToolGroup"
+            "$ref": "#/$defs/CountV1InputToolGroup"
           },
           "type": "array"
         },
@@ -1082,7 +1348,7 @@
       ],
       "type": "object"
     },
-    "CountV1InputChatToolDiscoveryItem": {
+    "CountV1InputToolDiscoveryItem": {
       "additionalProperties": false,
       "properties": {
         "is_error": {
@@ -1109,7 +1375,7 @@
       ],
       "type": "object"
     },
-    "CountV1InputChatToolDiscoveryResult": {
+    "CountV1InputToolDiscoveryResult": {
       "additionalProperties": false,
       "properties": {
         "loaded": {
@@ -1121,7 +1387,7 @@
       },
       "type": "object"
     },
-    "CountV1InputChatToolGroup": {
+    "CountV1InputToolGroup": {
       "additionalProperties": false,
       "properties": {
         "aliases": {
@@ -1150,206 +1416,11 @@
       ],
       "type": "object"
     },
-    "CountV1InputContentCitation": {
-      "additionalProperties": false,
-      "properties": {
-        "quote": {
-          "type": "string"
-        },
-        "source": {
-          "$ref": "#/$defs/CountV1InputContentCitationSource"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "type": "object"
-    },
-    "CountV1InputContentCitationSource": {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "type": "string"
-        },
-        "value": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind",
-        "value"
-      ],
-      "type": "object"
-    },
-    "CountV1InputMetadataExtensions": {
-      "$ref": "#/$defs/CountV1InputMetadataMap"
-    },
-    "CountV1InputMetadataMap": {
-      "oneOf": [
-        {
-          "type": "object"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "CountV1InputModelproviderChatRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "handle": {
-          "$ref": "#/$defs/CountV1InputModelproviderHandle"
-        },
-        "request": {
-          "$ref": "#/$defs/CountV1InputScopewireRequest"
-        }
-      },
-      "required": [
-        "handle",
-        "request"
-      ],
-      "type": "object"
-    },
-    "CountV1InputModelproviderHandle": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "allOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$"
-            }
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
-    },
-    "CountV1InputScopewireChatMessageWire": {
-      "additionalProperties": false,
-      "properties": {
-        "metadata": {
-          "$ref": "#/$defs/CountV1InputMetadataMap"
-        },
-        "parts": {
-          "items": {
-            "$ref": "#/$defs/CountV1InputScopewireChatPartWire"
-          },
-          "type": "array"
-        },
-        "role": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "role",
-        "parts"
-      ],
-      "type": "object"
-    },
-    "CountV1InputScopewireChatOptionsWire": {
-      "additionalProperties": false,
-      "properties": {
-        "extensions": {
-          "$ref": "#/$defs/CountV1InputMetadataExtensions"
-        },
-        "frequency_penalty": {
-          "$ref": "#/$defs/CountV1InputScopewireModelNumber"
-        },
-        "max_output_tokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "model": {
-          "type": "string"
-        },
-        "output_format": {
-          "$ref": "#/$defs/CountV1InputChatOutputFormat"
-        },
-        "presence_penalty": {
-          "$ref": "#/$defs/CountV1InputScopewireModelNumber"
-        },
-        "reasoning_effort": {
-          "type": "string"
-        },
-        "stop": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "temperature": {
-          "$ref": "#/$defs/CountV1InputScopewireModelNumber"
-        },
-        "top_k": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "top_p": {
-          "$ref": "#/$defs/CountV1InputScopewireModelNumber"
-        }
-      },
-      "type": "object"
-    },
-    "CountV1InputScopewireChatPartWire": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CountV1InputContentCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/CountV1InputScopewireMediaMediaWire"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CountV1InputMetadataMap"
-        },
-        "reasoning_state": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "tool_call": {
-          "$ref": "#/$defs/CountV1InputChatToolCall"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/CountV1InputChatToolDiscoveryItem"
-        },
-        "tool_result": {
-          "$ref": "#/$defs/CountV1InputScopewireChatToolResultWire"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CountV1InputScopewireChatToolResultWire": {
+    "CountV1InputToolResult": {
       "additionalProperties": false,
       "properties": {
         "discovery": {
-          "$ref": "#/$defs/CountV1InputChatToolDiscoveryResult"
+          "$ref": "#/$defs/CountV1InputToolDiscoveryResult"
         },
         "id": {
           "type": "string"
@@ -1361,7 +1432,7 @@
           "type": "string"
         },
         "output": {
-          "$ref": "#/$defs/CountV1InputScopewireToolOutputWire"
+          "$ref": "#/$defs/CountV1InputOutput"
         }
       },
       "required": [
@@ -1371,177 +1442,40 @@
       ],
       "type": "object"
     },
-    "CountV1InputScopewireContentBlockWire": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/CountV1InputContentCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/CountV1InputScopewireMediaMediaWire"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CountV1InputMetadataMap"
-        },
-        "text": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CountV1InputScopewireMediaMediaWire": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "metadata": {
-          "$ref": "#/$defs/CountV1InputMetadataMap"
-        },
-        "mime": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "source": {
-          "$ref": "#/$defs/CountV1InputScopewireMediaSourceWire"
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "type": "object"
-    },
-    "CountV1InputScopewireMediaSourceWire": {
-      "additionalProperties": false,
-      "properties": {
-        "bytes": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "ref": {
-          "type": "string"
-        },
-        "uri": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "CountV1InputScopewireModelNumber": {
-      "type": "number"
-    },
-    "CountV1InputScopewireRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "messages": {
-          "items": {
-            "$ref": "#/$defs/CountV1InputScopewireChatMessageWire"
-          },
-          "type": "array"
-        },
-        "options": {
-          "$ref": "#/$defs/CountV1InputScopewireChatOptionsWire"
-        },
-        "tool_choice": {
-          "$ref": "#/$defs/CountV1InputChatToolChoice"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/CountV1InputChatToolDiscovery"
-        },
-        "tools": {
-          "items": {
-            "$ref": "#/$defs/CountV1InputToolDefinition"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "messages"
-      ],
-      "type": "object"
-    },
-    "CountV1InputScopewireToolOutputWire": {
-      "additionalProperties": false,
-      "properties": {
-        "content": {
-          "items": {
-            "$ref": "#/$defs/CountV1InputScopewireContentBlockWire"
-          },
-          "type": "array"
-        },
-        "details": true
-      },
-      "type": "object"
-    },
-    "CountV1InputToolDefinition": {
-      "additionalProperties": false,
-      "properties": {
-        "description": {
-          "type": "string"
-        },
-        "effect": {
-          "type": "string"
-        },
-        "input_schema": true,
-        "name": {
-          "type": "string"
-        },
-        "output_schema": true
-      },
-      "required": [
-        "name",
-        "input_schema"
-      ],
-      "type": "object"
-    },
     "CountV1Output": {
-      "$ref": "#/$defs/TokenCount"
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failure": {
+          "$ref": "#/$defs/CountV1OutputFailure"
+        }
+      },
+      "type": "object"
     },
-    "CountV1OutputModelproviderFailure": {
+    "CountV1OutputFailure": {
       "additionalProperties": false,
       "properties": {
         "execution": {
           "type": "string"
         },
         "kind": {
-          "allOf": [
-            {
-              "enum": [
-                "internal",
-                "canceled",
-                "timeout",
-                "invalid_credentials",
-                "rate_limited",
-                "provider_rejected",
-                "provider_unavailable"
-              ]
-            }
+          "enum": [
+            "internal",
+            "canceled",
+            "timeout",
+            "invalid_credentials",
+            "rate_limited",
+            "provider_rejected",
+            "provider_unavailable"
           ],
           "type": "string"
         },
         "retryAfterMillis": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 0,
           "type": "integer"
         }
@@ -1553,25 +1487,28 @@
       "type": "object"
     },
     "Digest": {
-      "allOf": [
-        {
-          "pattern": "^[0-9a-f]{64}$"
-        }
-      ],
+      "pattern": "^[0-9a-f]{64}$",
       "type": "string"
     },
     "EmbedV1Input": {
-      "$ref": "#/$defs/EmbeddingRequest"
+      "additionalProperties": false,
+      "properties": {
+        "handle": {
+          "$ref": "#/$defs/EmbedV1InputHandle"
+        },
+        "request": true
+      },
+      "required": [
+        "handle",
+        "request"
+      ],
+      "type": "object"
     },
-    "EmbedV1InputModelproviderHandle": {
+    "EmbedV1InputHandle": {
       "additionalProperties": false,
       "properties": {
         "id": {
-          "allOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$"
-            }
-          ],
+          "pattern": "^[a-f0-9]{64}$",
           "type": "string"
         }
       },
@@ -1581,37 +1518,35 @@
       "type": "object"
     },
     "EmbedV1Output": {
-      "$ref": "#/$defs/EmbeddingResult"
+      "additionalProperties": false,
+      "properties": {
+        "failure": {
+          "$ref": "#/$defs/EmbedV1OutputFailure"
+        },
+        "response": true
+      },
+      "type": "object"
     },
-    "EmbedV1OutputModelproviderFailure": {
+    "EmbedV1OutputFailure": {
       "additionalProperties": false,
       "properties": {
         "execution": {
           "type": "string"
         },
         "kind": {
-          "allOf": [
-            {
-              "enum": [
-                "internal",
-                "canceled",
-                "timeout",
-                "invalid_credentials",
-                "rate_limited",
-                "provider_rejected",
-                "provider_unavailable"
-              ]
-            }
+          "enum": [
+            "internal",
+            "canceled",
+            "timeout",
+            "invalid_credentials",
+            "rate_limited",
+            "provider_rejected",
+            "provider_unavailable"
           ],
           "type": "string"
         },
         "retryAfterMillis": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 0,
           "type": "integer"
         }
@@ -1622,66 +1557,12 @@
       ],
       "type": "object"
     },
-    "Embedder": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "allOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$"
-            }
-          ],
-          "type": "string"
-        },
-        "model": {
-          "type": "string"
-        },
-        "provider": {
-          "type": "string"
-        },
-        "space": {
-          "pattern": "\\S",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "provider",
-        "model",
-        "space"
-      ],
-      "type": "object"
-    },
     "EmbeddingProfile": {
       "additionalProperties": false,
       "properties": {
         "defaultModel": {
           "type": "string"
         }
-      },
-      "type": "object"
-    },
-    "EmbeddingRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "handle": {
-          "$ref": "#/$defs/EmbedV1InputModelproviderHandle"
-        },
-        "request": true
-      },
-      "required": [
-        "handle",
-        "request"
-      ],
-      "type": "object"
-    },
-    "EmbeddingResult": {
-      "additionalProperties": false,
-      "properties": {
-        "failure": {
-          "$ref": "#/$defs/EmbedV1OutputModelproviderFailure"
-        },
-        "response": true
       },
       "type": "object"
     },
@@ -1704,9 +1585,22 @@
       "type": "object"
     },
     "OpenChatV1Input": {
-      "$ref": "#/$defs/OpenChatV1InputModelproviderOpen"
+      "additionalProperties": false,
+      "properties": {
+        "connection": {
+          "$ref": "#/$defs/OpenChatV1InputConnection"
+        },
+        "model": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "connection",
+        "model"
+      ],
+      "type": "object"
     },
-    "OpenChatV1InputModelproviderConnection": {
+    "OpenChatV1InputConnection": {
       "additionalProperties": false,
       "properties": {
         "apiKey": {
@@ -1724,34 +1618,11 @@
       ],
       "type": "object"
     },
-    "OpenChatV1InputModelproviderOpen": {
-      "additionalProperties": false,
-      "properties": {
-        "connection": {
-          "$ref": "#/$defs/OpenChatV1InputModelproviderConnection"
-        },
-        "model": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "connection",
-        "model"
-      ],
-      "type": "object"
-    },
     "OpenChatV1Output": {
-      "$ref": "#/$defs/OpenChatV1OutputModelproviderChat"
-    },
-    "OpenChatV1OutputModelproviderChat": {
       "additionalProperties": false,
       "properties": {
         "id": {
-          "allOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$"
-            }
-          ],
+          "pattern": "^[a-f0-9]{64}$",
           "type": "string"
         },
         "metadata": true,
@@ -1759,12 +1630,8 @@
           "type": "string"
         },
         "original": {
-          "allOf": [
-            {
-              "maxLength": 256,
-              "minLength": 1
-            }
-          ],
+          "maxLength": 256,
+          "minLength": 1,
           "type": "string"
         },
         "provider": {
@@ -1788,9 +1655,22 @@
       "type": "object"
     },
     "OpenEmbeddingV1Input": {
-      "$ref": "#/$defs/OpenEmbeddingV1InputModelproviderOpen"
+      "additionalProperties": false,
+      "properties": {
+        "connection": {
+          "$ref": "#/$defs/OpenEmbeddingV1InputConnection"
+        },
+        "model": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "connection",
+        "model"
+      ],
+      "type": "object"
     },
-    "OpenEmbeddingV1InputModelproviderConnection": {
+    "OpenEmbeddingV1InputConnection": {
       "additionalProperties": false,
       "properties": {
         "apiKey": {
@@ -1808,36 +1688,78 @@
       ],
       "type": "object"
     },
-    "OpenEmbeddingV1InputModelproviderOpen": {
+    "OpenEmbeddingV1Output": {
       "additionalProperties": false,
       "properties": {
-        "connection": {
-          "$ref": "#/$defs/OpenEmbeddingV1InputModelproviderConnection"
+        "id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
         },
         "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "space": {
+          "pattern": "\\S",
           "type": "string"
         }
       },
       "required": [
-        "connection",
-        "model"
+        "id",
+        "provider",
+        "model",
+        "space"
       ],
       "type": "object"
     },
-    "OpenEmbeddingV1Output": {
-      "$ref": "#/$defs/Embedder"
+    "PartDelta": {
+      "additionalProperties": false,
+      "properties": {
+        "citation": {
+          "$ref": "#/$defs/StreamV1ChunkCitation"
+        },
+        "index": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/StreamV1ChunkMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/StreamV1ChunkMap"
+        },
+        "reasoning_state": {
+          "contentEncoding": "base64",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/ToolCallDelta"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/StreamV1ChunkToolDiscoveryItem"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
     },
     "Profile": {
       "additionalProperties": false,
       "properties": {
         "authentication": {
-          "allOf": [
-            {
-              "enum": [
-                "keyRequired",
-                "keyOptional"
-              ]
-            }
+          "enum": [
+            "keyRequired",
+            "keyOptional"
           ],
           "type": "string"
         },
@@ -1857,13 +1779,9 @@
           "type": "string"
         },
         "modelSource": {
-          "allOf": [
-            {
-              "enum": [
-                "bundled",
-                "endpoint"
-              ]
-            }
+          "enum": [
+            "bundled",
+            "endpoint"
           ],
           "type": "string"
         },
@@ -1893,9 +1811,6 @@
       "type": "array"
     },
     "RemoteModelsV1Input": {
-      "$ref": "#/$defs/RemoteModelsV1InputModelproviderConnection"
-    },
-    "RemoteModelsV1InputModelproviderConnection": {
       "additionalProperties": false,
       "properties": {
         "apiKey": {
@@ -1919,16 +1834,12 @@
       },
       "type": "array"
     },
-    "Reopen": {
+    "ReopenChatV1Input": {
       "additionalProperties": false,
       "properties": {
         "original": {
-          "allOf": [
-            {
-              "maxLength": 256,
-              "minLength": 1
-            }
-          ],
+          "maxLength": 256,
+          "minLength": 1,
           "type": "string"
         }
       },
@@ -1937,21 +1848,11 @@
       ],
       "type": "object"
     },
-    "ReopenChatV1Input": {
-      "$ref": "#/$defs/Reopen"
-    },
     "ReopenChatV1Output": {
-      "$ref": "#/$defs/ReopenChatV1OutputModelproviderChat"
-    },
-    "ReopenChatV1OutputModelproviderChat": {
       "additionalProperties": false,
       "properties": {
         "id": {
-          "allOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$"
-            }
-          ],
+          "pattern": "^[a-f0-9]{64}$",
           "type": "string"
         },
         "metadata": true,
@@ -1959,12 +1860,8 @@
           "type": "string"
         },
         "original": {
-          "allOf": [
-            {
-              "maxLength": 256,
-              "minLength": 1
-            }
-          ],
+          "maxLength": 256,
+          "minLength": 1,
           "type": "string"
         },
         "provider": {
@@ -1991,51 +1888,151 @@
       "additionalProperties": false,
       "properties": {
         "metadata": {
-          "$ref": "#/$defs/CallV1OutputScopewireChatResponseMetadataWire"
+          "$ref": "#/$defs/CallV1OutputResponseMetadata"
         },
         "output": {
-          "$ref": "#/$defs/ChatOutputWire"
+          "$ref": "#/$defs/ChatOutput"
         }
       },
       "type": "object"
     },
-    "ResponseDelta": {
+    "StreamV1Chunk": {
       "additionalProperties": false,
       "properties": {
         "finish_reason": {
           "type": "string"
         },
         "message_metadata": {
-          "$ref": "#/$defs/StreamV1ChunkMetadataMap"
+          "$ref": "#/$defs/StreamV1ChunkMap"
         },
         "metadata": {
-          "$ref": "#/$defs/StreamV1ChunkScopewireChatResponseMetadataWire"
+          "$ref": "#/$defs/StreamV1ChunkResponseMetadata"
         },
         "parts": {
           "items": {
-            "$ref": "#/$defs/ChatPartDeltaWire"
+            "$ref": "#/$defs/PartDelta"
           },
           "type": "array"
         }
       },
       "type": "object"
     },
-    "StreamReceipt": {
+    "StreamV1ChunkCitation": {
       "additionalProperties": false,
       "properties": {
-        "failure": {
-          "$ref": "#/$defs/StreamV1OutputModelproviderFailure"
+        "quote": {
+          "type": "string"
         },
-        "responseDigest": {
-          "$ref": "#/$defs/Digest"
+        "source": {
+          "$ref": "#/$defs/StreamV1ChunkCitationSource"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "StreamV1ChunkCitationSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "type": "object"
+    },
+    "StreamV1ChunkMap": {
+      "oneOf": [
+        {
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "StreamV1ChunkMedia": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "metadata": {
+          "$ref": "#/$defs/StreamV1ChunkMap"
+        },
+        "mime": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/StreamV1ChunkSource"
+        }
+      },
+      "required": [
+        "source"
+      ],
+      "type": "object"
+    },
+    "StreamV1ChunkResponseMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "extra": {
+          "$ref": "#/$defs/StreamV1ChunkMap"
+        },
+        "id": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "native_finish_reason": {
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/$defs/StreamV1ChunkUsage"
         }
       },
       "type": "object"
     },
-    "StreamV1Chunk": {
-      "$ref": "#/$defs/ResponseDelta"
+    "StreamV1ChunkSource": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "contentEncoding": "base64",
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
     },
-    "StreamV1ChunkChatToolDiscoveryItem": {
+    "StreamV1ChunkToolDiscoveryItem": {
       "additionalProperties": false,
       "properties": {
         "is_error": {
@@ -2062,65 +2059,88 @@
       ],
       "type": "object"
     },
-    "StreamV1ChunkChatUsage": {
+    "StreamV1ChunkUsage": {
       "additionalProperties": false,
       "properties": {
         "cache_read_input_tokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "cache_write_input_tokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "input_tokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "output_tokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "reasoning_tokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         }
       },
       "type": "object"
     },
-    "StreamV1ChunkContentCitation": {
+    "StreamV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "handle": {
+          "$ref": "#/$defs/StreamV1InputHandle"
+        },
+        "request": {
+          "$ref": "#/$defs/StreamV1InputRequest"
+        }
+      },
+      "required": [
+        "handle",
+        "request"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/StreamV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/StreamV1InputMap"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputCitation": {
       "additionalProperties": false,
       "properties": {
         "quote": {
           "type": "string"
         },
         "source": {
-          "$ref": "#/$defs/StreamV1ChunkContentCitationSource"
+          "$ref": "#/$defs/StreamV1InputCitationSource"
         },
         "title": {
           "type": "string"
@@ -2131,7 +2151,7 @@
       ],
       "type": "object"
     },
-    "StreamV1ChunkContentCitationSource": {
+    "StreamV1InputCitationSource": {
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -2147,10 +2167,65 @@
       ],
       "type": "object"
     },
-    "StreamV1ChunkInstantTimestamp": {
-      "type": "string"
+    "StreamV1InputDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "input_schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "output_schema": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object"
+            }
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "input_schema"
+      ],
+      "type": "object"
     },
-    "StreamV1ChunkMetadataMap": {
+    "StreamV1InputExtensions": {
+      "$ref": "#/$defs/StreamV1InputMap"
+    },
+    "StreamV1InputHandle": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputMap": {
       "oneOf": [
         {
           "type": "object"
@@ -2160,38 +2235,14 @@
         }
       ]
     },
-    "StreamV1ChunkScopewireChatResponseMetadataWire": {
-      "additionalProperties": false,
-      "properties": {
-        "created_at": {
-          "$ref": "#/$defs/StreamV1ChunkInstantTimestamp"
-        },
-        "extra": {
-          "$ref": "#/$defs/StreamV1ChunkMetadataMap"
-        },
-        "id": {
-          "type": "string"
-        },
-        "model": {
-          "type": "string"
-        },
-        "native_finish_reason": {
-          "type": "string"
-        },
-        "usage": {
-          "$ref": "#/$defs/StreamV1ChunkChatUsage"
-        }
-      },
-      "type": "object"
-    },
-    "StreamV1ChunkScopewireMediaMediaWire": {
+    "StreamV1InputMedia": {
       "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string"
         },
         "metadata": {
-          "$ref": "#/$defs/StreamV1ChunkMetadataMap"
+          "$ref": "#/$defs/StreamV1InputMap"
         },
         "mime": {
           "type": "string"
@@ -2200,7 +2251,7 @@
           "type": "string"
         },
         "source": {
-          "$ref": "#/$defs/StreamV1ChunkScopewireMediaSourceWire"
+          "$ref": "#/$defs/StreamV1InputSource"
         }
       },
       "required": [
@@ -2208,31 +2259,96 @@
       ],
       "type": "object"
     },
-    "StreamV1ChunkScopewireMediaSourceWire": {
+    "StreamV1InputMessage": {
       "additionalProperties": false,
       "properties": {
-        "bytes": {
-          "type": "string"
+        "metadata": {
+          "$ref": "#/$defs/StreamV1InputMap"
         },
-        "kind": {
-          "type": "string"
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputPart"
+          },
+          "type": "array"
         },
-        "ref": {
-          "type": "string"
-        },
-        "uri": {
+        "role": {
           "type": "string"
         }
       },
       "required": [
-        "kind"
+        "role",
+        "parts"
       ],
       "type": "object"
     },
-    "StreamV1Input": {
-      "$ref": "#/$defs/StreamV1InputModelproviderChatRequest"
+    "StreamV1InputOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "extensions": {
+          "$ref": "#/$defs/StreamV1InputExtensions"
+        },
+        "frequency_penalty": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "max_output_tokens": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "model": {
+          "type": "string"
+        },
+        "output_format": {
+          "$ref": "#/$defs/StreamV1InputOutputFormat"
+        },
+        "presence_penalty": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "reasoning_effort": {
+          "type": "string"
+        },
+        "stop": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "temperature": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        },
+        "top_k": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "top_p": {
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
+        }
+      },
+      "type": "object"
     },
-    "StreamV1InputChatOutputFormat": {
+    "StreamV1InputOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputBlock"
+          },
+          "type": "array"
+        },
+        "details": true
+      },
+      "type": "object"
+    },
+    "StreamV1InputOutputFormat": {
       "additionalProperties": false,
       "properties": {
         "description": {
@@ -2251,7 +2367,99 @@
       ],
       "type": "object"
     },
-    "StreamV1InputChatToolCall": {
+    "StreamV1InputPart": {
+      "additionalProperties": false,
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputCitation"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "media": {
+          "$ref": "#/$defs/StreamV1InputMedia"
+        },
+        "metadata": {
+          "$ref": "#/$defs/StreamV1InputMap"
+        },
+        "reasoning_state": {
+          "contentEncoding": "base64",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/StreamV1InputToolCall"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/StreamV1InputToolDiscoveryItem"
+        },
+        "tool_result": {
+          "$ref": "#/$defs/StreamV1InputToolResult"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputMessage"
+          },
+          "type": "array"
+        },
+        "options": {
+          "$ref": "#/$defs/StreamV1InputOptions"
+        },
+        "tool_choice": {
+          "$ref": "#/$defs/StreamV1InputToolChoice"
+        },
+        "tool_discovery": {
+          "$ref": "#/$defs/StreamV1InputToolDiscovery"
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/StreamV1InputDefinition"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "messages"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputSource": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "contentEncoding": "base64",
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        },
+        "uri": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "StreamV1InputToolCall": {
       "additionalProperties": false,
       "properties": {
         "arguments": {
@@ -2270,7 +2478,7 @@
       ],
       "type": "object"
     },
-    "StreamV1InputChatToolChoice": {
+    "StreamV1InputToolChoice": {
       "additionalProperties": false,
       "properties": {
         "mode": {
@@ -2288,18 +2496,18 @@
       ],
       "type": "object"
     },
-    "StreamV1InputChatToolDiscovery": {
+    "StreamV1InputToolDiscovery": {
       "additionalProperties": false,
       "properties": {
         "deferred": {
           "items": {
-            "$ref": "#/$defs/StreamV1InputToolDefinition"
+            "$ref": "#/$defs/StreamV1InputDefinition"
           },
           "type": "array"
         },
         "groups": {
           "items": {
-            "$ref": "#/$defs/StreamV1InputChatToolGroup"
+            "$ref": "#/$defs/StreamV1InputToolGroup"
           },
           "type": "array"
         },
@@ -2313,7 +2521,7 @@
       ],
       "type": "object"
     },
-    "StreamV1InputChatToolDiscoveryItem": {
+    "StreamV1InputToolDiscoveryItem": {
       "additionalProperties": false,
       "properties": {
         "is_error": {
@@ -2340,7 +2548,7 @@
       ],
       "type": "object"
     },
-    "StreamV1InputChatToolDiscoveryResult": {
+    "StreamV1InputToolDiscoveryResult": {
       "additionalProperties": false,
       "properties": {
         "loaded": {
@@ -2352,7 +2560,7 @@
       },
       "type": "object"
     },
-    "StreamV1InputChatToolGroup": {
+    "StreamV1InputToolGroup": {
       "additionalProperties": false,
       "properties": {
         "aliases": {
@@ -2381,206 +2589,11 @@
       ],
       "type": "object"
     },
-    "StreamV1InputContentCitation": {
-      "additionalProperties": false,
-      "properties": {
-        "quote": {
-          "type": "string"
-        },
-        "source": {
-          "$ref": "#/$defs/StreamV1InputContentCitationSource"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "type": "object"
-    },
-    "StreamV1InputContentCitationSource": {
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "type": "string"
-        },
-        "value": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind",
-        "value"
-      ],
-      "type": "object"
-    },
-    "StreamV1InputMetadataExtensions": {
-      "$ref": "#/$defs/StreamV1InputMetadataMap"
-    },
-    "StreamV1InputMetadataMap": {
-      "oneOf": [
-        {
-          "type": "object"
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "StreamV1InputModelproviderChatRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "handle": {
-          "$ref": "#/$defs/StreamV1InputModelproviderHandle"
-        },
-        "request": {
-          "$ref": "#/$defs/StreamV1InputScopewireRequest"
-        }
-      },
-      "required": [
-        "handle",
-        "request"
-      ],
-      "type": "object"
-    },
-    "StreamV1InputModelproviderHandle": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "allOf": [
-            {
-              "pattern": "^[a-f0-9]{64}$"
-            }
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
-    },
-    "StreamV1InputScopewireChatMessageWire": {
-      "additionalProperties": false,
-      "properties": {
-        "metadata": {
-          "$ref": "#/$defs/StreamV1InputMetadataMap"
-        },
-        "parts": {
-          "items": {
-            "$ref": "#/$defs/StreamV1InputScopewireChatPartWire"
-          },
-          "type": "array"
-        },
-        "role": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "role",
-        "parts"
-      ],
-      "type": "object"
-    },
-    "StreamV1InputScopewireChatOptionsWire": {
-      "additionalProperties": false,
-      "properties": {
-        "extensions": {
-          "$ref": "#/$defs/StreamV1InputMetadataExtensions"
-        },
-        "frequency_penalty": {
-          "$ref": "#/$defs/StreamV1InputScopewireModelNumber"
-        },
-        "max_output_tokens": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "model": {
-          "type": "string"
-        },
-        "output_format": {
-          "$ref": "#/$defs/StreamV1InputChatOutputFormat"
-        },
-        "presence_penalty": {
-          "$ref": "#/$defs/StreamV1InputScopewireModelNumber"
-        },
-        "reasoning_effort": {
-          "type": "string"
-        },
-        "stop": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
-        "temperature": {
-          "$ref": "#/$defs/StreamV1InputScopewireModelNumber"
-        },
-        "top_k": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "top_p": {
-          "$ref": "#/$defs/StreamV1InputScopewireModelNumber"
-        }
-      },
-      "type": "object"
-    },
-    "StreamV1InputScopewireChatPartWire": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/StreamV1InputContentCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/StreamV1InputScopewireMediaMediaWire"
-        },
-        "metadata": {
-          "$ref": "#/$defs/StreamV1InputMetadataMap"
-        },
-        "reasoning_state": {
-          "type": "string"
-        },
-        "text": {
-          "type": "string"
-        },
-        "tool_call": {
-          "$ref": "#/$defs/StreamV1InputChatToolCall"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/StreamV1InputChatToolDiscoveryItem"
-        },
-        "tool_result": {
-          "$ref": "#/$defs/StreamV1InputScopewireChatToolResultWire"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "StreamV1InputScopewireChatToolResultWire": {
+    "StreamV1InputToolResult": {
       "additionalProperties": false,
       "properties": {
         "discovery": {
-          "$ref": "#/$defs/StreamV1InputChatToolDiscoveryResult"
+          "$ref": "#/$defs/StreamV1InputToolDiscoveryResult"
         },
         "id": {
           "type": "string"
@@ -2592,7 +2605,7 @@
           "type": "string"
         },
         "output": {
-          "$ref": "#/$defs/StreamV1InputScopewireToolOutputWire"
+          "$ref": "#/$defs/StreamV1InputOutput"
         }
       },
       "required": [
@@ -2602,177 +2615,38 @@
       ],
       "type": "object"
     },
-    "StreamV1InputScopewireContentBlockWire": {
-      "additionalProperties": false,
-      "properties": {
-        "citations": {
-          "items": {
-            "$ref": "#/$defs/StreamV1InputContentCitation"
-          },
-          "type": "array"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "media": {
-          "$ref": "#/$defs/StreamV1InputScopewireMediaMediaWire"
-        },
-        "metadata": {
-          "$ref": "#/$defs/StreamV1InputMetadataMap"
-        },
-        "text": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "StreamV1InputScopewireMediaMediaWire": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "metadata": {
-          "$ref": "#/$defs/StreamV1InputMetadataMap"
-        },
-        "mime": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "source": {
-          "$ref": "#/$defs/StreamV1InputScopewireMediaSourceWire"
-        }
-      },
-      "required": [
-        "source"
-      ],
-      "type": "object"
-    },
-    "StreamV1InputScopewireMediaSourceWire": {
-      "additionalProperties": false,
-      "properties": {
-        "bytes": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "ref": {
-          "type": "string"
-        },
-        "uri": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "kind"
-      ],
-      "type": "object"
-    },
-    "StreamV1InputScopewireModelNumber": {
-      "type": "number"
-    },
-    "StreamV1InputScopewireRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "messages": {
-          "items": {
-            "$ref": "#/$defs/StreamV1InputScopewireChatMessageWire"
-          },
-          "type": "array"
-        },
-        "options": {
-          "$ref": "#/$defs/StreamV1InputScopewireChatOptionsWire"
-        },
-        "tool_choice": {
-          "$ref": "#/$defs/StreamV1InputChatToolChoice"
-        },
-        "tool_discovery": {
-          "$ref": "#/$defs/StreamV1InputChatToolDiscovery"
-        },
-        "tools": {
-          "items": {
-            "$ref": "#/$defs/StreamV1InputToolDefinition"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "messages"
-      ],
-      "type": "object"
-    },
-    "StreamV1InputScopewireToolOutputWire": {
-      "additionalProperties": false,
-      "properties": {
-        "content": {
-          "items": {
-            "$ref": "#/$defs/StreamV1InputScopewireContentBlockWire"
-          },
-          "type": "array"
-        },
-        "details": true
-      },
-      "type": "object"
-    },
-    "StreamV1InputToolDefinition": {
-      "additionalProperties": false,
-      "properties": {
-        "description": {
-          "type": "string"
-        },
-        "effect": {
-          "type": "string"
-        },
-        "input_schema": true,
-        "name": {
-          "type": "string"
-        },
-        "output_schema": true
-      },
-      "required": [
-        "name",
-        "input_schema"
-      ],
-      "type": "object"
-    },
     "StreamV1Output": {
-      "$ref": "#/$defs/StreamReceipt"
+      "additionalProperties": false,
+      "properties": {
+        "failure": {
+          "$ref": "#/$defs/StreamV1OutputFailure"
+        },
+        "responseDigest": {
+          "$ref": "#/$defs/Digest"
+        }
+      },
+      "type": "object"
     },
-    "StreamV1OutputModelproviderFailure": {
+    "StreamV1OutputFailure": {
       "additionalProperties": false,
       "properties": {
         "execution": {
           "type": "string"
         },
         "kind": {
-          "allOf": [
-            {
-              "enum": [
-                "internal",
-                "canceled",
-                "timeout",
-                "invalid_credentials",
-                "rate_limited",
-                "provider_rejected",
-                "provider_unavailable"
-              ]
-            }
+          "enum": [
+            "internal",
+            "canceled",
+            "timeout",
+            "invalid_credentials",
+            "rate_limited",
+            "provider_rejected",
+            "provider_unavailable"
           ],
           "type": "string"
         },
         "retryAfterMillis": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 0,
           "type": "integer"
         }
@@ -2781,25 +2655,6 @@
         "kind",
         "execution"
       ],
-      "type": "object"
-    },
-    "TokenCount": {
-      "additionalProperties": false,
-      "properties": {
-        "count": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 0,
-          "type": "integer"
-        },
-        "failure": {
-          "$ref": "#/$defs/CountV1OutputModelproviderFailure"
-        }
-      },
       "type": "object"
     },
     "ToolCallDelta": {
@@ -2821,10 +2676,20 @@
       ],
       "type": "object"
     },
-    "VerifyV1Input": {
-      "$ref": "#/$defs/VerifyV1InputModelproviderConnection"
+    "ToolOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "items": {
+            "$ref": "#/$defs/CallV1OutputBlock"
+          },
+          "type": "array"
+        },
+        "details": true
+      },
+      "type": "object"
     },
-    "VerifyV1InputModelproviderConnection": {
+    "VerifyV1Input": {
       "additionalProperties": false,
       "properties": {
         "apiKey": {

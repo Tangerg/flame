@@ -8,7 +8,6 @@ import (
 	"sync"
 
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/flame/sdk/go/scopewire"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -41,7 +40,7 @@ type observedContinuation struct {
 	pending   *observedChunk
 }
 
-func (a *observedContinuation) enter(command pluginmcp.Command[scopewire.Request]) error {
+func (a *observedContinuation) enter(command pluginmcp.Command[chat.Request]) error {
 	input, err := framevalue.EncodeJSON(command.Input)
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -144,7 +143,7 @@ func (a *observedContinuation) relay(ctx context.Context, stream iter.Seq2[*chat
 
 func (a *observedContinuation) captureChunk(delta *chat.ResponseDelta) (*observedChunk, error) {
 	frozen := delta.Clone()
-	wire, err := framevalue.EncodeJSON((*scopewire.ResponseDelta)(frozen))
+	wire, err := framevalue.EncodeJSON(frozen)
 	if err != nil {
 		return nil, err
 	}

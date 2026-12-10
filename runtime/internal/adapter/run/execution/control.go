@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
@@ -12,7 +11,6 @@ import (
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
-	corechat "github.com/Tangerg/scope/core/chat"
 )
 
 const modelProcessStopReason = "model call cannot continue"
@@ -118,7 +116,7 @@ func steerSignal(input runs.AppliedUserInput) (scoperun.SignalID, scoperun.Signa
 	if err != nil {
 		return scoperun.SignalID{}, scoperun.Signal{}, err
 	}
-	signal, err := materializeSteerSignal(signalID, message)
+	signal, err := interaction.NewSteerSignal(signalID, message)
 	if err != nil {
 		return scoperun.SignalID{}, scoperun.Signal{}, fmt.Errorf("execution: construct Interaction steer Signal: %w", err)
 	}
@@ -133,17 +131,6 @@ func (i *interactionSession) deliverSteer(ctx context.Context, process *scoperun
 		if steer, ok := prior.(runs.PreparedSteer); !ok || !steer.Equal(prepared) {
 			return runs.ErrCommandKeyConflict
 		}
-	}
-	committed, err := i.committedTree(ctx, process.ID().Root())
-	if err != nil {
-		return err
-	}
-	matched, err := exactSignalAdmission(committed, process.ID(), signal)
-	if err != nil {
-		return errors.Join(runs.ErrCommandKeyConflict, err)
-	}
-	if matched {
-		return nil
 	}
 	if !present {
 		i.state.mu.Lock()
@@ -161,20 +148,14 @@ func (i *interactionSession) deliverSteer(ctx context.Context, process *scoperun
 			!errors.Is(deliverErr, context.DeadlineExceeded) {
 			i.removePendingInput(signalID)
 		}
+		if errors.Is(deliverErr, scoperun.ErrSignalConflict) {
+			return fmt.Errorf("%w: %w", runs.ErrCommandKeyConflict, deliverErr)
+		}
 		return fmt.Errorf("execution: deliver Interaction steer Signal: %w", deliverErr)
 	}
-	if !accepted {
-		tree, err := i.committedTree(ctx, process.ID().Root())
-		if err != nil {
-			return err
-		}
-		matched, err := exactSignalAdmission(tree, process.ID(), signal)
-		if err != nil {
-			return err
-		}
-		if !matched {
-			return errors.New("execution: steer duplicate has no exact admission receipt")
-		}
+	// An exact duplicate was admitted earlier; its own delivery owns the mapping.
+	if !accepted && !present {
+		i.removePendingInput(signalID)
 	}
 	return nil
 }
@@ -215,13 +196,13 @@ func (i *interactionSession) queueResumeInput(ctx context.Context, input runs.Re
 func (i *interactionSession) commitAppliedInputs(
 	ctx context.Context,
 	member runs.ExecutorMember,
-	messages []corechat.Message,
+	applied []scoperun.SignalID,
 ) error {
-	applied, signals, err := i.captureAppliedInputs(messages)
-	if err != nil || len(applied.Inputs) == 0 {
-		return err
+	inputs, signals := i.capturePendingInputs(applied)
+	if len(inputs.Inputs) == 0 {
+		return nil
 	}
-	if err := i.commitFact(ctx, member, applied); err != nil {
+	if err := i.commitFact(ctx, member, inputs); err != nil {
 		return fmt.Errorf("execution: commit applied Interaction inputs: %w", err)
 	}
 	i.state.mu.Lock()
@@ -232,44 +213,18 @@ func (i *interactionSession) commitAppliedInputs(
 	return nil
 }
 
-// The model request carries Scope's mailbox order, so applied inputs follow
-// the request rather than any order of their own.
-func (i *interactionSession) captureAppliedInputs(messages []corechat.Message) (runs.UserInputsApplied, []scoperun.SignalID, error) {
+// Scope applies steer Signals in mailbox order, so applied inputs follow that
+// order rather than any of their own.
+func (i *interactionSession) capturePendingInputs(applied []scoperun.SignalID) (runs.UserInputsApplied, []scoperun.SignalID) {
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
-	var applied runs.UserInputsApplied
+	var inputs runs.UserInputsApplied
 	var signals []scoperun.SignalID
-	if len(i.state.pendingInputs) == 0 {
-		return applied, nil, nil
+	for _, signal := range applied {
+		if input, queued := i.state.pendingInputs[signal]; queued {
+			signals = append(signals, signal)
+			inputs.Inputs = append(inputs.Inputs, input)
+		}
 	}
-	for _, message := range messages {
-		signal, found, err := message.Metadata.Decode[scoperun.SignalID](steerMetadataKey)
-		if err != nil {
-			return runs.UserInputsApplied{}, nil, err
-		}
-		if !found {
-			continue
-		}
-		if !signal.Valid() {
-			return runs.UserInputsApplied{}, nil, errors.New("execution: context contains an invalid steer identity")
-		}
-		input, queued := i.state.pendingInputs[signal]
-		if !queued {
-			continue
-		}
-		if slices.Contains(signals, signal) {
-			return runs.UserInputsApplied{}, nil, fmt.Errorf("execution: model request repeats pending input Signal %s", signal)
-		}
-		signals = append(signals, signal)
-		applied.Inputs = append(applied.Inputs, input)
-	}
-	return applied, signals, nil
-}
-
-func materializeSteerSignal(id scoperun.SignalID, message corechat.Message) (scoperun.Signal, error) {
-	message = message.Clone()
-	if err := message.Metadata.Set(steerMetadataKey, id); err != nil {
-		return scoperun.Signal{}, err
-	}
-	return interaction.NewSteerSignal(id, message)
+	return inputs, signals
 }

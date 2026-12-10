@@ -168,7 +168,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input, err := json.Marshal(firstparty.SchedulesListInput{})
+	input, err := json.Marshal(firstparty.SchedulesListV2Input{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestFirstPartyInitializationAndRestartPreserveUserDecisions(t *testing.T) {
 	if err != nil || reply.Failure != nil {
 		t.Fatalf("default schedule backend: %+v, %v", reply, err)
 	}
-	var schedules firstparty.SchedulesPage
+	var schedules firstparty.SchedulesListV2Output
 	if err := json.Unmarshal([]byte(reply.Output), &schedules); err != nil || len(schedules.Rows) != 0 {
 		t.Fatalf("default schedules: %+v, %v", schedules, err)
 	}

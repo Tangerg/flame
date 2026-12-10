@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"sync"
 
 	"github.com/Tangerg/acp"
 	runworkflow "github.com/Tangerg/flame/apps/cli/internal/application/agent/run"
@@ -26,9 +25,6 @@ type Runtime interface {
 }
 
 type agent struct {
-	connection  context.Context
-	mu          sync.Mutex
-	turns       map[acp.SessionID]context.CancelCauseFunc
 	runtime     Runtime
 	options     authoring.RunOptions
 	replay      mutation.ReplayPolicy
@@ -36,9 +32,7 @@ type agent struct {
 }
 
 func Serve(ctx context.Context, transport acp.Transport, runtime Runtime, options authoring.RunOptions, replay mutation.ReplayPolicy, version string, diagnostics io.Writer) error {
-	connection, detach := context.WithCancelCause(context.WithoutCancel(ctx))
-	defer detach(runworkflow.ErrViewDetached)
-	handler := &agent{connection: connection, turns: make(map[acp.SessionID]context.CancelCauseFunc), runtime: runtime, options: options, replay: replay, diagnostics: diagnostics}
+	handler := &agent{runtime: runtime, options: options, replay: replay, diagnostics: diagnostics}
 	server, err := acp.NewAgent(&acp.AgentConfig{
 		Info:          &acp.Implementation{Name: "flame", Title: acp.OptValue("Flame"), Version: version},
 		NewSession:    handler.newSession,
@@ -46,44 +40,25 @@ func Serve(ctx context.Context, transport acp.Transport, runtime Runtime, option
 		LoadSession:   handler.loadSession,
 		ResumeSession: handler.resumeSession,
 		Prompt:        handler.prompt,
-		Cancel:        handler.cancelTurn,
 	})
 	if err != nil {
 		return fmt.Errorf("configure acp agent: %w", err)
 	}
-	return server.Run(ctx, editorTransport{transport, func() { detach(runworkflow.ErrViewDetached) }})
+	return server.Run(ctx, transport)
 }
 
-// The SDK cancels a prompt context on both session/cancel and connection loss.
-type editorTransport struct {
-	acp.Transport
-	detach func()
-}
-
-func (t editorTransport) Connect(ctx context.Context) (acp.Connection, error) {
-	conn, err := t.Transport.Connect(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return editorConnection{conn, t.detach}, nil
-}
-
-type editorConnection struct {
-	acp.Connection
-	detach func()
-}
-
-func (c editorConnection) Close() error {
-	c.detach()
-	return c.Connection.Close()
-}
-
-func (a *agent) cancelTurn(_ context.Context, session *acp.AgentSession, _ *acp.CancelNotification) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if cancel := a.turns[session.ID()]; cancel != nil {
+// A lost editor detaches its view and leaves the Run to finish; any other end
+// of the prompt cancels the Run.
+func turnContext(prompt context.Context) (context.Context, context.CancelCauseFunc, func() bool) {
+	turn, cancel := context.WithCancelCause(context.WithoutCancel(prompt))
+	stop := context.AfterFunc(prompt, func() {
+		if errors.Is(context.Cause(prompt), acp.ErrConnectionClosed) {
+			cancel(runworkflow.ErrViewDetached)
+			return
+		}
 		cancel(context.Canceled)
-	}
+	})
+	return turn, cancel, stop
 }
 
 func (a *agent) prompt(ctx context.Context, session *acp.AgentSession, request *acp.PromptRequest) (*acp.PromptResponse, error) {
@@ -95,18 +70,12 @@ func (a *agent) prompt(ctx context.Context, session *acp.AgentSession, request *
 	if err := protocol.ValidateSessionID(id); err != nil {
 		return nil, invalidParams("invalid session identifier")
 	}
-	a.mu.Lock()
 	if err := context.Cause(ctx); err != nil {
-		a.mu.Unlock()
 		return nil, err
 	}
-	turn, cancel := context.WithCancelCause(a.connection)
-	a.turns[session.ID()] = cancel
-	a.mu.Unlock()
+	turn, cancel, stop := turnContext(ctx)
 	defer func() {
-		a.mu.Lock()
-		delete(a.turns, session.ID())
-		a.mu.Unlock()
+		stop()
 		cancel(nil)
 	}()
 	view := newProjection(context.WithoutCancel(turn), session)

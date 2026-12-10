@@ -3,62 +3,62 @@ package firstparty
 
 import framevalue "github.com/Tangerg/frame/sdk/go/value"
 
-type UsageReportsCaptureInputPeriod string
+type UsageReportsCaptureV1InputPeriod string
 
 const (
-	UsageReportsCaptureInputPeriodDaily  UsageReportsCaptureInputPeriod = "daily"
-	UsageReportsCaptureInputPeriodWeekly UsageReportsCaptureInputPeriod = "weekly"
+	UsageReportsCaptureV1InputPeriodDaily  UsageReportsCaptureV1InputPeriod = "daily"
+	UsageReportsCaptureV1InputPeriodWeekly UsageReportsCaptureV1InputPeriod = "weekly"
 )
 
-func (UsageReportsCaptureInputPeriod) JSONSchemaEnum() []string {
-	return []string{string(UsageReportsCaptureInputPeriodDaily), string(UsageReportsCaptureInputPeriodWeekly)}
+func (UsageReportsCaptureV1InputPeriod) JSONSchemaEnum() []string {
+	return []string{string(UsageReportsCaptureV1InputPeriodDaily), string(UsageReportsCaptureV1InputPeriodWeekly)}
 }
 
-type UsageReportsCaptureV1OutputRpcHeaderPeriod string
+type UsageReportsCaptureV1OutputPeriod string
 
 const (
-	UsageReportsCaptureV1OutputRpcHeaderPeriodDaily  UsageReportsCaptureV1OutputRpcHeaderPeriod = "daily"
-	UsageReportsCaptureV1OutputRpcHeaderPeriodWeekly UsageReportsCaptureV1OutputRpcHeaderPeriod = "weekly"
+	UsageReportsCaptureV1OutputPeriodDaily  UsageReportsCaptureV1OutputPeriod = "daily"
+	UsageReportsCaptureV1OutputPeriodWeekly UsageReportsCaptureV1OutputPeriod = "weekly"
 )
 
-func (UsageReportsCaptureV1OutputRpcHeaderPeriod) JSONSchemaEnum() []string {
-	return []string{string(UsageReportsCaptureV1OutputRpcHeaderPeriodDaily), string(UsageReportsCaptureV1OutputRpcHeaderPeriodWeekly)}
+func (UsageReportsCaptureV1OutputPeriod) JSONSchemaEnum() []string {
+	return []string{string(UsageReportsCaptureV1OutputPeriodDaily), string(UsageReportsCaptureV1OutputPeriodWeekly)}
 }
 
-type UsageReportsListV2OutputRpcHeaderPeriod string
+type UsageReportsGetV1OutputPeriod string
 
 const (
-	UsageReportsListV2OutputRpcHeaderPeriodDaily  UsageReportsListV2OutputRpcHeaderPeriod = "daily"
-	UsageReportsListV2OutputRpcHeaderPeriodWeekly UsageReportsListV2OutputRpcHeaderPeriod = "weekly"
+	UsageReportsGetV1OutputPeriodDaily  UsageReportsGetV1OutputPeriod = "daily"
+	UsageReportsGetV1OutputPeriodWeekly UsageReportsGetV1OutputPeriod = "weekly"
 )
 
-func (UsageReportsListV2OutputRpcHeaderPeriod) JSONSchemaEnum() []string {
-	return []string{string(UsageReportsListV2OutputRpcHeaderPeriodDaily), string(UsageReportsListV2OutputRpcHeaderPeriodWeekly)}
+func (UsageReportsGetV1OutputPeriod) JSONSchemaEnum() []string {
+	return []string{string(UsageReportsGetV1OutputPeriodDaily), string(UsageReportsGetV1OutputPeriodWeekly)}
 }
 
-type UsageReportsReportGithubComTangergFlameRuntimeProtocolUsageSummaryPeriod string
+type UsageReportsHeaderPeriod string
 
 const (
-	UsageReportsReportGithubComTangergFlameRuntimeProtocolUsageSummaryPeriodDaily  UsageReportsReportGithubComTangergFlameRuntimeProtocolUsageSummaryPeriod = "daily"
-	UsageReportsReportGithubComTangergFlameRuntimeProtocolUsageSummaryPeriodWeekly UsageReportsReportGithubComTangergFlameRuntimeProtocolUsageSummaryPeriod = "weekly"
+	UsageReportsHeaderPeriodDaily  UsageReportsHeaderPeriod = "daily"
+	UsageReportsHeaderPeriodWeekly UsageReportsHeaderPeriod = "weekly"
 )
 
-func (UsageReportsReportGithubComTangergFlameRuntimeProtocolUsageSummaryPeriod) JSONSchemaEnum() []string {
-	return []string{string(UsageReportsReportGithubComTangergFlameRuntimeProtocolUsageSummaryPeriodDaily), string(UsageReportsReportGithubComTangergFlameRuntimeProtocolUsageSummaryPeriodWeekly)}
+func (UsageReportsHeaderPeriod) JSONSchemaEnum() []string {
+	return []string{string(UsageReportsHeaderPeriodDaily), string(UsageReportsHeaderPeriodWeekly)}
 }
 
-type UsageReportsCaptureInput struct {
-	Period UsageReportsCaptureInputPeriod `json:"period"`
+type UsageReportsCaptureV1Input struct {
+	Period UsageReportsCaptureV1InputPeriod `json:"period"`
 }
 
-type UsageReportsCaptureV1OutputRpcHeader struct {
-	Id         string                                     `json:"id"`
-	ObservedAt string                                     `json:"observedAt"`
-	Period     UsageReportsCaptureV1OutputRpcHeaderPeriod `json:"period"`
-	Since      *string                                    `json:"since,omitzero"`
+type UsageReportsCaptureV1Output struct {
+	Id         string                            `json:"id"`
+	ObservedAt string                            `json:"observedAt"`
+	Period     UsageReportsCaptureV1OutputPeriod `json:"period"`
+	Since      *string                           `json:"since,omitzero"`
 }
 
-type UsageReportsDeleteV2InputRpcReportInput struct {
+type UsageReportsDeleteV2Input struct {
 	Id string `json:"id"`
 }
 
@@ -66,22 +66,30 @@ type UsageReportsDeleteV2Output struct {
 	Id string `json:"id"`
 }
 
-type UsageReportsGetV1InputRpcReportInput struct {
+type UsageReportsGetV1Input struct {
 	Id string `json:"id"`
+}
+
+type UsageReportsGetV1Output struct {
+	Id         string                        `json:"id"`
+	ObservedAt string                        `json:"observedAt"`
+	Period     UsageReportsGetV1OutputPeriod `json:"period"`
+	Since      *string                       `json:"since,omitzero"`
+	Summary    *UsageReportsUsageSummary     `json:"summary"`
+}
+
+type UsageReportsHeader struct {
+	Id         string                   `json:"id"`
+	ObservedAt string                   `json:"observedAt"`
+	Period     UsageReportsHeaderPeriod `json:"period"`
+	Since      *string                  `json:"since,omitzero"`
 }
 
 type UsageReportsListV2Input struct {
 }
 
 type UsageReportsListV2Output struct {
-	Reports []*UsageReportsListV2OutputRpcHeader `json:"reports"`
-}
-
-type UsageReportsListV2OutputRpcHeader struct {
-	Id         string                                  `json:"id"`
-	ObservedAt string                                  `json:"observedAt"`
-	Period     UsageReportsListV2OutputRpcHeaderPeriod `json:"period"`
-	Since      *string                                 `json:"since,omitzero"`
+	Reports []*UsageReportsHeader `json:"reports"`
 }
 
 type UsageReportsModelUsage struct {
@@ -91,14 +99,6 @@ type UsageReportsModelUsage struct {
 	InputTokens      framevalue.Number `json:"inputTokens,omitzero"`
 	OutputTokens     framevalue.Number `json:"outputTokens,omitzero"`
 	ReasoningTokens  framevalue.Number `json:"reasoningTokens,omitzero"`
-}
-
-type UsageReportsReportGithubComTangergFlameRuntimeProtocolUsageSummary struct {
-	Id         string                                                                   `json:"id"`
-	ObservedAt string                                                                   `json:"observedAt"`
-	Period     UsageReportsReportGithubComTangergFlameRuntimeProtocolUsageSummaryPeriod `json:"period"`
-	Since      *string                                                                  `json:"since,omitzero"`
-	Summary    *UsageReportsUsageSummary                                                `json:"summary"`
 }
 
 type UsageReportsUsageBucket struct {
@@ -133,7 +133,7 @@ type UsageReportsUsageSummary struct {
 	Total           *UsageReportsModelUsage    `json:"total"`
 }
 
-const UsageReportsCapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Capture a daily or weekly core accounting report with its actual observation time and lower bound. Totals remain core-owned; saved reports are immutable.\",\"input\":{\"$defs\":{\"rpc.CaptureInput\":{\"additionalProperties\":false,\"properties\":{\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"}},\"required\":[\"period\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"}},\"required\":[\"period\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.usage-reports/capture.v1\",\"output\":{\"$defs\":{\"rpc.Header\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"period\",\"observedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"period\",\"observedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Remove one immutable saved report and return its original identity without changing core accounting evidence or totals.\",\"input\":{\"$defs\":{\"rpc.ReportInput\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.usage-reports/delete.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read one saved core report verbatim, preserving missing usage, unknown prices and recorded zeros.\",\"input\":{\"$defs\":{\"rpc.ReportInput\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.usage-reports/get.v1\",\"output\":{\"$defs\":{\"protocol.ModelUsage\":{\"additionalProperties\":false,\"properties\":{\"cacheReadTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"cacheWriteTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"costUsd\":{\"type\":\"number\"},\"inputTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"outputTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reasoningTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"type\":\"object\"},\"protocol.UsageBucket\":{\"additionalProperties\":false,\"properties\":{\"coverage\":{\"$ref\":\"#/$defs/protocol.UsageCoverage\"},\"key\":{\"type\":\"string\"},\"recordedCostUsd\":{\"type\":\"number\"},\"total\":{\"$ref\":\"#/$defs/protocol.ModelUsage\"}},\"required\":[\"key\",\"total\",\"coverage\"],\"type\":\"object\"},\"protocol.UsageCoverage\":{\"additionalProperties\":false,\"properties\":{\"calls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"completedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"failedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"pricedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reportedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"startedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"unknownCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"calls\",\"reportedCalls\",\"pricedCalls\",\"startedCalls\",\"completedCalls\",\"failedCalls\",\"unknownCalls\"],\"type\":\"object\"},\"protocol.UsageSummary\":{\"additionalProperties\":false,\"properties\":{\"byDay\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"byModel\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"byOrigin\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"byProvider\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"byScope\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"coverage\":{\"$ref\":\"#/$defs/protocol.UsageCoverage\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"recordedCostUsd\":{\"type\":\"number\"},\"runs\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"sessions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"},\"total\":{\"$ref\":\"#/$defs/protocol.ModelUsage\"}},\"required\":[\"total\",\"coverage\",\"observedAt\",\"byProvider\",\"byModel\",\"byDay\",\"byOrigin\",\"byScope\",\"sessions\",\"runs\"],\"type\":\"object\"},\"rpc.Report[github.com/Tangerg/flame/runtime/protocol.UsageSummary]\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"},\"summary\":{\"$ref\":\"#/$defs/protocol.UsageSummary\"}},\"required\":[\"id\",\"period\",\"observedAt\",\"summary\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"},\"summary\":{\"$ref\":\"#/$defs/protocol.UsageSummary\"}},\"required\":[\"id\",\"period\",\"observedAt\",\"summary\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"List saved accounting report headers in capture order, newest first.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.usage-reports/list.v2\",\"output\":{\"$defs\":{\"rpc.Header\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"period\",\"observedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"reports\":{\"items\":{\"$ref\":\"#/$defs/rpc.Header\"},\"type\":\"array\"}},\"required\":[\"reports\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.usage-reports.v2\",\"scope\":\"installation\"}"
+const UsageReportsCapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Capture a daily or weekly core accounting report with its actual observation time and lower bound. Totals remain core-owned; saved reports are immutable.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"}},\"required\":[\"period\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.usage-reports/capture.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"period\",\"observedAt\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Remove one immutable saved report and return its original identity without changing core accounting evidence or totals.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.usage-reports/delete.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Read one saved core report verbatim, preserving missing usage, unknown prices and recorded zeros.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.usage-reports/get.v1\",\"output\":{\"$defs\":{\"protocol.ModelUsage\":{\"additionalProperties\":false,\"properties\":{\"cacheReadTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"cacheWriteTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"costUsd\":{\"type\":\"number\"},\"inputTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"outputTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reasoningTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"type\":\"object\"},\"protocol.UsageBucket\":{\"additionalProperties\":false,\"properties\":{\"coverage\":{\"$ref\":\"#/$defs/protocol.UsageCoverage\"},\"key\":{\"type\":\"string\"},\"recordedCostUsd\":{\"type\":\"number\"},\"total\":{\"$ref\":\"#/$defs/protocol.ModelUsage\"}},\"required\":[\"key\",\"total\",\"coverage\"],\"type\":\"object\"},\"protocol.UsageCoverage\":{\"additionalProperties\":false,\"properties\":{\"calls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"completedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"failedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"pricedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"reportedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"startedCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"unknownCalls\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"calls\",\"reportedCalls\",\"pricedCalls\",\"startedCalls\",\"completedCalls\",\"failedCalls\",\"unknownCalls\"],\"type\":\"object\"},\"protocol.UsageSummary\":{\"additionalProperties\":false,\"properties\":{\"byDay\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"byModel\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"byOrigin\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"byProvider\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"byScope\":{\"items\":{\"$ref\":\"#/$defs/protocol.UsageBucket\"},\"type\":\"array\"},\"coverage\":{\"$ref\":\"#/$defs/protocol.UsageCoverage\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"recordedCostUsd\":{\"type\":\"number\"},\"runs\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"sessions\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"},\"total\":{\"$ref\":\"#/$defs/protocol.ModelUsage\"}},\"required\":[\"total\",\"coverage\",\"observedAt\",\"byProvider\",\"byModel\",\"byDay\",\"byOrigin\",\"byScope\",\"sessions\",\"runs\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"},\"summary\":{\"$ref\":\"#/$defs/protocol.UsageSummary\"}},\"required\":[\"id\",\"period\",\"observedAt\",\"summary\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"List saved accounting report headers in capture order, newest first.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.usage-reports/list.v2\",\"output\":{\"$defs\":{\"rpc.Header\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"observedAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"period\":{\"enum\":[\"daily\",\"weekly\"],\"type\":\"string\"},\"since\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"period\",\"observedAt\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"reports\":{\"items\":{\"$ref\":\"#/$defs/rpc.Header\"},\"type\":\"array\"}},\"required\":[\"reports\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.usage-reports.v2\",\"scope\":\"installation\"}"
 
 const UsageReportsCaptureV1Method = "flame.usage-reports/capture.v1"
 

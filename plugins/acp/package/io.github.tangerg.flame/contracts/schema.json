@@ -23,12 +23,12 @@
       ],
       "type": "object"
     },
-    "AgentsRequest": {
+    "AgentsV1Input": {
       "additionalProperties": false,
       "properties": {},
       "type": "object"
     },
-    "AgentsResponse": {
+    "AgentsV1Output": {
       "additionalProperties": false,
       "properties": {
         "agents": {
@@ -47,39 +47,78 @@
       ],
       "type": "object"
     },
-    "AgentsV1Input": {
-      "$ref": "#/$defs/AgentsRequest"
-    },
-    "AgentsV1Output": {
-      "$ref": "#/$defs/AgentsResponse"
-    },
-    "AnswerRequest": {
+    "CancelV1Input": {
       "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string"
         },
-        "optionId": {
-          "type": "string"
-        },
-        "permissionId": {
+        "turnId": {
           "type": "string"
         }
       },
       "required": [
         "id",
-        "permissionId",
-        "optionId"
+        "turnId"
       ],
       "type": "object"
     },
-    "CancelV1Input": {
-      "$ref": "#/$defs/TurnRequest"
-    },
     "CancelV1Output": {
-      "$ref": "#/$defs/CancelV1OutputWireSession"
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "agentId": {
+          "type": "string"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/CancelV1OutputCapabilities"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/CancelV1OutputEvent"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "nativeId": {
+          "type": "string"
+        },
+        "permissions": {
+          "items": {
+            "$ref": "#/$defs/CancelV1OutputPermissionRequest"
+          },
+          "type": "array"
+        },
+        "turn": {
+          "$ref": "#/$defs/CancelV1OutputTurn"
+        }
+      },
+      "required": [
+        "id",
+        "nativeId",
+        "cwd",
+        "machine",
+        "agent",
+        "connected",
+        "events",
+        "permissions"
+      ],
+      "type": "object"
     },
-    "CancelV1OutputWireCapabilities": {
+    "CancelV1OutputCapabilities": {
       "additionalProperties": false,
       "properties": {
         "list": {
@@ -99,7 +138,7 @@
       ],
       "type": "object"
     },
-    "CancelV1OutputWireEvent": {
+    "CancelV1OutputEvent": {
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -120,7 +159,7 @@
       ],
       "type": "object"
     },
-    "CancelV1OutputWireOption": {
+    "CancelV1OutputOption": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -140,7 +179,7 @@
       ],
       "type": "object"
     },
-    "CancelV1OutputWirePermissionRequest": {
+    "CancelV1OutputPermissionRequest": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -148,7 +187,7 @@
         },
         "options": {
           "items": {
-            "$ref": "#/$defs/CancelV1OutputWireOption"
+            "$ref": "#/$defs/CancelV1OutputOption"
           },
           "type": "array"
         },
@@ -181,62 +220,7 @@
       ],
       "type": "object"
     },
-    "CancelV1OutputWireSession": {
-      "additionalProperties": false,
-      "properties": {
-        "agent": {
-          "type": "string"
-        },
-        "agentId": {
-          "type": "string"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/CancelV1OutputWireCapabilities"
-        },
-        "connected": {
-          "type": "boolean"
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "events": {
-          "items": {
-            "$ref": "#/$defs/CancelV1OutputWireEvent"
-          },
-          "type": "array"
-        },
-        "id": {
-          "type": "string"
-        },
-        "machine": {
-          "type": "string"
-        },
-        "nativeId": {
-          "type": "string"
-        },
-        "permissions": {
-          "items": {
-            "$ref": "#/$defs/CancelV1OutputWirePermissionRequest"
-          },
-          "type": "array"
-        },
-        "turn": {
-          "$ref": "#/$defs/CancelV1OutputWireTurn"
-        }
-      },
-      "required": [
-        "id",
-        "nativeId",
-        "cwd",
-        "machine",
-        "agent",
-        "connected",
-        "events",
-        "permissions"
-      ],
-      "type": "object"
-    },
-    "CancelV1OutputWireTurn": {
+    "CancelV1OutputTurn": {
       "additionalProperties": false,
       "properties": {
         "cancelRequested": {
@@ -259,7 +243,7 @@
       ],
       "type": "object"
     },
-    "CreateRequest": {
+    "CreateV1Input": {
       "additionalProperties": false,
       "properties": {
         "agentId": {
@@ -274,13 +258,62 @@
       ],
       "type": "object"
     },
-    "CreateV1Input": {
-      "$ref": "#/$defs/CreateRequest"
-    },
     "CreateV1Output": {
-      "$ref": "#/$defs/CreateV1OutputWireSession"
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "agentId": {
+          "type": "string"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/CreateV1OutputCapabilities"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/CreateV1OutputEvent"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "nativeId": {
+          "type": "string"
+        },
+        "permissions": {
+          "items": {
+            "$ref": "#/$defs/CreateV1OutputPermissionRequest"
+          },
+          "type": "array"
+        },
+        "turn": {
+          "$ref": "#/$defs/CreateV1OutputTurn"
+        }
+      },
+      "required": [
+        "id",
+        "nativeId",
+        "cwd",
+        "machine",
+        "agent",
+        "connected",
+        "events",
+        "permissions"
+      ],
+      "type": "object"
     },
-    "CreateV1OutputWireCapabilities": {
+    "CreateV1OutputCapabilities": {
       "additionalProperties": false,
       "properties": {
         "list": {
@@ -300,7 +333,7 @@
       ],
       "type": "object"
     },
-    "CreateV1OutputWireEvent": {
+    "CreateV1OutputEvent": {
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -321,7 +354,7 @@
       ],
       "type": "object"
     },
-    "CreateV1OutputWireOption": {
+    "CreateV1OutputOption": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -341,7 +374,7 @@
       ],
       "type": "object"
     },
-    "CreateV1OutputWirePermissionRequest": {
+    "CreateV1OutputPermissionRequest": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -349,7 +382,7 @@
         },
         "options": {
           "items": {
-            "$ref": "#/$defs/CreateV1OutputWireOption"
+            "$ref": "#/$defs/CreateV1OutputOption"
           },
           "type": "array"
         },
@@ -382,62 +415,7 @@
       ],
       "type": "object"
     },
-    "CreateV1OutputWireSession": {
-      "additionalProperties": false,
-      "properties": {
-        "agent": {
-          "type": "string"
-        },
-        "agentId": {
-          "type": "string"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/CreateV1OutputWireCapabilities"
-        },
-        "connected": {
-          "type": "boolean"
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "events": {
-          "items": {
-            "$ref": "#/$defs/CreateV1OutputWireEvent"
-          },
-          "type": "array"
-        },
-        "id": {
-          "type": "string"
-        },
-        "machine": {
-          "type": "string"
-        },
-        "nativeId": {
-          "type": "string"
-        },
-        "permissions": {
-          "items": {
-            "$ref": "#/$defs/CreateV1OutputWirePermissionRequest"
-          },
-          "type": "array"
-        },
-        "turn": {
-          "$ref": "#/$defs/CreateV1OutputWireTurn"
-        }
-      },
-      "required": [
-        "id",
-        "nativeId",
-        "cwd",
-        "machine",
-        "agent",
-        "connected",
-        "events",
-        "permissions"
-      ],
-      "type": "object"
-    },
-    "CreateV1OutputWireTurn": {
+    "CreateV1OutputTurn": {
       "additionalProperties": false,
       "properties": {
         "cancelRequested": {
@@ -461,12 +439,73 @@
       "type": "object"
     },
     "GetV1Input": {
-      "$ref": "#/$defs/SessionRequest"
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
     },
     "GetV1Output": {
-      "$ref": "#/$defs/GetV1OutputWireSession"
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "agentId": {
+          "type": "string"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/GetV1OutputCapabilities"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/GetV1OutputEvent"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "nativeId": {
+          "type": "string"
+        },
+        "permissions": {
+          "items": {
+            "$ref": "#/$defs/GetV1OutputPermissionRequest"
+          },
+          "type": "array"
+        },
+        "turn": {
+          "$ref": "#/$defs/GetV1OutputTurn"
+        }
+      },
+      "required": [
+        "id",
+        "nativeId",
+        "cwd",
+        "machine",
+        "agent",
+        "connected",
+        "events",
+        "permissions"
+      ],
+      "type": "object"
     },
-    "GetV1OutputWireCapabilities": {
+    "GetV1OutputCapabilities": {
       "additionalProperties": false,
       "properties": {
         "list": {
@@ -486,7 +525,7 @@
       ],
       "type": "object"
     },
-    "GetV1OutputWireEvent": {
+    "GetV1OutputEvent": {
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -507,7 +546,7 @@
       ],
       "type": "object"
     },
-    "GetV1OutputWireOption": {
+    "GetV1OutputOption": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -527,7 +566,7 @@
       ],
       "type": "object"
     },
-    "GetV1OutputWirePermissionRequest": {
+    "GetV1OutputPermissionRequest": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -535,7 +574,7 @@
         },
         "options": {
           "items": {
-            "$ref": "#/$defs/GetV1OutputWireOption"
+            "$ref": "#/$defs/GetV1OutputOption"
           },
           "type": "array"
         },
@@ -568,62 +607,7 @@
       ],
       "type": "object"
     },
-    "GetV1OutputWireSession": {
-      "additionalProperties": false,
-      "properties": {
-        "agent": {
-          "type": "string"
-        },
-        "agentId": {
-          "type": "string"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/GetV1OutputWireCapabilities"
-        },
-        "connected": {
-          "type": "boolean"
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "events": {
-          "items": {
-            "$ref": "#/$defs/GetV1OutputWireEvent"
-          },
-          "type": "array"
-        },
-        "id": {
-          "type": "string"
-        },
-        "machine": {
-          "type": "string"
-        },
-        "nativeId": {
-          "type": "string"
-        },
-        "permissions": {
-          "items": {
-            "$ref": "#/$defs/GetV1OutputWirePermissionRequest"
-          },
-          "type": "array"
-        },
-        "turn": {
-          "$ref": "#/$defs/GetV1OutputWireTurn"
-        }
-      },
-      "required": [
-        "id",
-        "nativeId",
-        "cwd",
-        "machine",
-        "agent",
-        "connected",
-        "events",
-        "permissions"
-      ],
-      "type": "object"
-    },
-    "GetV1OutputWireTurn": {
+    "GetV1OutputTurn": {
       "additionalProperties": false,
       "properties": {
         "cancelRequested": {
@@ -646,7 +630,7 @@
       ],
       "type": "object"
     },
-    "ListRequest": {
+    "ListV1Input": {
       "additionalProperties": false,
       "properties": {
         "agentId": {
@@ -664,13 +648,37 @@
       ],
       "type": "object"
     },
-    "ListV1Input": {
-      "$ref": "#/$defs/ListRequest"
-    },
     "ListV1Output": {
-      "$ref": "#/$defs/Sessions"
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/ListV1OutputCapabilities"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "nextCursor": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/NativeSession"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "machine",
+        "agent",
+        "capabilities",
+        "rows"
+      ],
+      "type": "object"
     },
-    "ListV1OutputWireCapabilities": {
+    "ListV1OutputCapabilities": {
       "additionalProperties": false,
       "properties": {
         "list": {
@@ -709,7 +717,7 @@
       ],
       "type": "object"
     },
-    "OpenRequest": {
+    "OpenV1Input": {
       "additionalProperties": false,
       "properties": {
         "agentId": {
@@ -734,13 +742,62 @@
       },
       "type": "object"
     },
-    "OpenV1Input": {
-      "$ref": "#/$defs/OpenRequest"
-    },
     "OpenV1Output": {
-      "$ref": "#/$defs/OpenV1OutputWireSession"
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "agentId": {
+          "type": "string"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/OpenV1OutputCapabilities"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/OpenV1OutputEvent"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "nativeId": {
+          "type": "string"
+        },
+        "permissions": {
+          "items": {
+            "$ref": "#/$defs/OpenV1OutputPermissionRequest"
+          },
+          "type": "array"
+        },
+        "turn": {
+          "$ref": "#/$defs/OpenV1OutputTurn"
+        }
+      },
+      "required": [
+        "id",
+        "nativeId",
+        "cwd",
+        "machine",
+        "agent",
+        "connected",
+        "events",
+        "permissions"
+      ],
+      "type": "object"
     },
-    "OpenV1OutputWireCapabilities": {
+    "OpenV1OutputCapabilities": {
       "additionalProperties": false,
       "properties": {
         "list": {
@@ -760,7 +817,7 @@
       ],
       "type": "object"
     },
-    "OpenV1OutputWireEvent": {
+    "OpenV1OutputEvent": {
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -781,7 +838,7 @@
       ],
       "type": "object"
     },
-    "OpenV1OutputWireOption": {
+    "OpenV1OutputOption": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -801,7 +858,7 @@
       ],
       "type": "object"
     },
-    "OpenV1OutputWirePermissionRequest": {
+    "OpenV1OutputPermissionRequest": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -809,7 +866,7 @@
         },
         "options": {
           "items": {
-            "$ref": "#/$defs/OpenV1OutputWireOption"
+            "$ref": "#/$defs/OpenV1OutputOption"
           },
           "type": "array"
         },
@@ -842,62 +899,7 @@
       ],
       "type": "object"
     },
-    "OpenV1OutputWireSession": {
-      "additionalProperties": false,
-      "properties": {
-        "agent": {
-          "type": "string"
-        },
-        "agentId": {
-          "type": "string"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/OpenV1OutputWireCapabilities"
-        },
-        "connected": {
-          "type": "boolean"
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "events": {
-          "items": {
-            "$ref": "#/$defs/OpenV1OutputWireEvent"
-          },
-          "type": "array"
-        },
-        "id": {
-          "type": "string"
-        },
-        "machine": {
-          "type": "string"
-        },
-        "nativeId": {
-          "type": "string"
-        },
-        "permissions": {
-          "items": {
-            "$ref": "#/$defs/OpenV1OutputWirePermissionRequest"
-          },
-          "type": "array"
-        },
-        "turn": {
-          "$ref": "#/$defs/OpenV1OutputWireTurn"
-        }
-      },
-      "required": [
-        "id",
-        "nativeId",
-        "cwd",
-        "machine",
-        "agent",
-        "connected",
-        "events",
-        "permissions"
-      ],
-      "type": "object"
-    },
-    "OpenV1OutputWireTurn": {
+    "OpenV1OutputTurn": {
       "additionalProperties": false,
       "properties": {
         "cancelRequested": {
@@ -921,12 +923,81 @@
       "type": "object"
     },
     "PermissionV1Input": {
-      "$ref": "#/$defs/AnswerRequest"
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "optionId": {
+          "type": "string"
+        },
+        "permissionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "permissionId",
+        "optionId"
+      ],
+      "type": "object"
     },
     "PermissionV1Output": {
-      "$ref": "#/$defs/PermissionV1OutputWireSession"
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "agentId": {
+          "type": "string"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/PermissionV1OutputCapabilities"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/PermissionV1OutputEvent"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "nativeId": {
+          "type": "string"
+        },
+        "permissions": {
+          "items": {
+            "$ref": "#/$defs/PermissionV1OutputPermissionRequest"
+          },
+          "type": "array"
+        },
+        "turn": {
+          "$ref": "#/$defs/PermissionV1OutputTurn"
+        }
+      },
+      "required": [
+        "id",
+        "nativeId",
+        "cwd",
+        "machine",
+        "agent",
+        "connected",
+        "events",
+        "permissions"
+      ],
+      "type": "object"
     },
-    "PermissionV1OutputWireCapabilities": {
+    "PermissionV1OutputCapabilities": {
       "additionalProperties": false,
       "properties": {
         "list": {
@@ -946,7 +1017,7 @@
       ],
       "type": "object"
     },
-    "PermissionV1OutputWireEvent": {
+    "PermissionV1OutputEvent": {
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -967,7 +1038,7 @@
       ],
       "type": "object"
     },
-    "PermissionV1OutputWireOption": {
+    "PermissionV1OutputOption": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -987,7 +1058,7 @@
       ],
       "type": "object"
     },
-    "PermissionV1OutputWirePermissionRequest": {
+    "PermissionV1OutputPermissionRequest": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -995,7 +1066,7 @@
         },
         "options": {
           "items": {
-            "$ref": "#/$defs/PermissionV1OutputWireOption"
+            "$ref": "#/$defs/PermissionV1OutputOption"
           },
           "type": "array"
         },
@@ -1028,62 +1099,7 @@
       ],
       "type": "object"
     },
-    "PermissionV1OutputWireSession": {
-      "additionalProperties": false,
-      "properties": {
-        "agent": {
-          "type": "string"
-        },
-        "agentId": {
-          "type": "string"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/PermissionV1OutputWireCapabilities"
-        },
-        "connected": {
-          "type": "boolean"
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "events": {
-          "items": {
-            "$ref": "#/$defs/PermissionV1OutputWireEvent"
-          },
-          "type": "array"
-        },
-        "id": {
-          "type": "string"
-        },
-        "machine": {
-          "type": "string"
-        },
-        "nativeId": {
-          "type": "string"
-        },
-        "permissions": {
-          "items": {
-            "$ref": "#/$defs/PermissionV1OutputWirePermissionRequest"
-          },
-          "type": "array"
-        },
-        "turn": {
-          "$ref": "#/$defs/PermissionV1OutputWireTurn"
-        }
-      },
-      "required": [
-        "id",
-        "nativeId",
-        "cwd",
-        "machine",
-        "agent",
-        "connected",
-        "events",
-        "permissions"
-      ],
-      "type": "object"
-    },
-    "PermissionV1OutputWireTurn": {
+    "PermissionV1OutputTurn": {
       "additionalProperties": false,
       "properties": {
         "cancelRequested": {
@@ -1106,7 +1122,7 @@
       ],
       "type": "object"
     },
-    "PromptRequest": {
+    "PromptV1Input": {
       "additionalProperties": false,
       "properties": {
         "continue": {
@@ -1128,13 +1144,62 @@
       ],
       "type": "object"
     },
-    "PromptV1Input": {
-      "$ref": "#/$defs/PromptRequest"
-    },
     "PromptV1Output": {
-      "$ref": "#/$defs/PromptV1OutputWireSession"
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "agentId": {
+          "type": "string"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/PromptV1OutputCapabilities"
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/PromptV1OutputEvent"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "nativeId": {
+          "type": "string"
+        },
+        "permissions": {
+          "items": {
+            "$ref": "#/$defs/PromptV1OutputPermissionRequest"
+          },
+          "type": "array"
+        },
+        "turn": {
+          "$ref": "#/$defs/PromptV1OutputTurn"
+        }
+      },
+      "required": [
+        "id",
+        "nativeId",
+        "cwd",
+        "machine",
+        "agent",
+        "connected",
+        "events",
+        "permissions"
+      ],
+      "type": "object"
     },
-    "PromptV1OutputWireCapabilities": {
+    "PromptV1OutputCapabilities": {
       "additionalProperties": false,
       "properties": {
         "list": {
@@ -1154,7 +1219,7 @@
       ],
       "type": "object"
     },
-    "PromptV1OutputWireEvent": {
+    "PromptV1OutputEvent": {
       "additionalProperties": false,
       "properties": {
         "kind": {
@@ -1175,7 +1240,7 @@
       ],
       "type": "object"
     },
-    "PromptV1OutputWireOption": {
+    "PromptV1OutputOption": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -1195,7 +1260,7 @@
       ],
       "type": "object"
     },
-    "PromptV1OutputWirePermissionRequest": {
+    "PromptV1OutputPermissionRequest": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -1203,7 +1268,7 @@
         },
         "options": {
           "items": {
-            "$ref": "#/$defs/PromptV1OutputWireOption"
+            "$ref": "#/$defs/PromptV1OutputOption"
           },
           "type": "array"
         },
@@ -1236,62 +1301,7 @@
       ],
       "type": "object"
     },
-    "PromptV1OutputWireSession": {
-      "additionalProperties": false,
-      "properties": {
-        "agent": {
-          "type": "string"
-        },
-        "agentId": {
-          "type": "string"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/PromptV1OutputWireCapabilities"
-        },
-        "connected": {
-          "type": "boolean"
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "events": {
-          "items": {
-            "$ref": "#/$defs/PromptV1OutputWireEvent"
-          },
-          "type": "array"
-        },
-        "id": {
-          "type": "string"
-        },
-        "machine": {
-          "type": "string"
-        },
-        "nativeId": {
-          "type": "string"
-        },
-        "permissions": {
-          "items": {
-            "$ref": "#/$defs/PromptV1OutputWirePermissionRequest"
-          },
-          "type": "array"
-        },
-        "turn": {
-          "$ref": "#/$defs/PromptV1OutputWireTurn"
-        }
-      },
-      "required": [
-        "id",
-        "nativeId",
-        "cwd",
-        "machine",
-        "agent",
-        "connected",
-        "events",
-        "permissions"
-      ],
-      "type": "object"
-    },
-    "PromptV1OutputWireTurn": {
+    "PromptV1OutputTurn": {
       "additionalProperties": false,
       "properties": {
         "cancelRequested": {
@@ -1311,64 +1321,6 @@
         "id",
         "status",
         "cancelRequested"
-      ],
-      "type": "object"
-    },
-    "SessionRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
-    },
-    "Sessions": {
-      "additionalProperties": false,
-      "properties": {
-        "agent": {
-          "type": "string"
-        },
-        "capabilities": {
-          "$ref": "#/$defs/ListV1OutputWireCapabilities"
-        },
-        "machine": {
-          "type": "string"
-        },
-        "nextCursor": {
-          "type": "string"
-        },
-        "rows": {
-          "items": {
-            "$ref": "#/$defs/NativeSession"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "machine",
-        "agent",
-        "capabilities",
-        "rows"
-      ],
-      "type": "object"
-    },
-    "TurnRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "turnId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "turnId"
       ],
       "type": "object"
     }

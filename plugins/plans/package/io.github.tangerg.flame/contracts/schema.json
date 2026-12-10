@@ -2,9 +2,21 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
     "AuthorV1Input": {
-      "$ref": "#/$defs/Proposal"
+      "additionalProperties": false,
+      "properties": {
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/AuthorV1InputStep"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "steps"
+      ],
+      "type": "object"
     },
-    "AuthorV1InputPlanworkflowStep": {
+    "AuthorV1InputStep": {
       "additionalProperties": false,
       "properties": {
         "description": {
@@ -21,56 +33,10 @@
       "type": "object"
     },
     "AuthorV1Output": {
-      "$ref": "#/$defs/Decision"
-    },
-    "AuthorV1OutputPlanworkflowDocument": {
-      "additionalProperties": false,
-      "properties": {
-        "digest": {
-          "$ref": "#/$defs/AuthorV1OutputValueDigest"
-        },
-        "steps": {
-          "items": {
-            "$ref": "#/$defs/AuthorV1OutputPlanworkflowStep"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "steps",
-        "digest"
-      ],
-      "type": "object"
-    },
-    "AuthorV1OutputPlanworkflowStep": {
-      "additionalProperties": false,
-      "properties": {
-        "description": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "description",
-        "status"
-      ],
-      "type": "object"
-    },
-    "AuthorV1OutputValueDigest": {
-      "allOf": [
-        {
-          "pattern": "^[0-9a-f]{64}$"
-        }
-      ],
-      "type": "string"
-    },
-    "Decision": {
       "additionalProperties": false,
       "properties": {
         "document": {
-          "$ref": "#/$defs/AuthorV1OutputPlanworkflowDocument"
+          "$ref": "#/$defs/Document"
         },
         "refusal": {
           "type": "string"
@@ -78,44 +44,11 @@
       },
       "type": "object"
     },
-    "Proposal": {
-      "additionalProperties": false,
-      "properties": {
-        "steps": {
-          "items": {
-            "$ref": "#/$defs/AuthorV1InputPlanworkflowStep"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "steps"
-      ],
-      "type": "object"
+    "AuthorV1OutputDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
     },
-    "ReviewV1Input": {
-      "$ref": "#/$defs/ReviewV1InputPlanworkflowDocument"
-    },
-    "ReviewV1InputPlanworkflowDocument": {
-      "additionalProperties": false,
-      "properties": {
-        "digest": {
-          "$ref": "#/$defs/ReviewV1InputValueDigest"
-        },
-        "steps": {
-          "items": {
-            "$ref": "#/$defs/ReviewV1InputPlanworkflowStep"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "steps",
-        "digest"
-      ],
-      "type": "object"
-    },
-    "ReviewV1InputPlanworkflowStep": {
+    "AuthorV1OutputStep": {
       "additionalProperties": false,
       "properties": {
         "description": {
@@ -131,13 +64,63 @@
       ],
       "type": "object"
     },
-    "ReviewV1InputValueDigest": {
-      "allOf": [
-        {
-          "pattern": "^[0-9a-f]{64}$"
+    "Document": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/AuthorV1OutputDigest"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/AuthorV1OutputStep"
+          },
+          "type": "array"
         }
+      },
+      "required": [
+        "steps",
+        "digest"
       ],
+      "type": "object"
+    },
+    "ReviewV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/ReviewV1InputDigest"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/ReviewV1InputStep"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "steps",
+        "digest"
+      ],
+      "type": "object"
+    },
+    "ReviewV1InputDigest": {
+      "pattern": "^[0-9a-f]{64}$",
       "type": "string"
+    },
+    "ReviewV1InputStep": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "description",
+        "status"
+      ],
+      "type": "object"
     },
     "ReviewV1Output": {
       "type": "string"

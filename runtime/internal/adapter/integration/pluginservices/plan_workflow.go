@@ -6,10 +6,10 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	planmcp "github.com/Tangerg/flame/sdk/go/plugin/planworkflow"
+	frame "github.com/Tangerg/frame/sdk/go"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/sdk/go/planworkflow"
-	"github.com/Tangerg/frame/sdk/go"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
 

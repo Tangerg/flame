@@ -14,12 +14,8 @@
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         }
       },
@@ -31,50 +27,21 @@
       ],
       "type": "object"
     },
-    "Findings": {
-      "additionalProperties": false,
-      "properties": {
-        "findings": {
-          "items": {
-            "$ref": "#/$defs/Finding"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "findings"
-      ],
-      "type": "object"
-    },
     "ReviewsAnalyzeInput": {
-      "$ref": "#/$defs/Snapshot"
-    },
-    "ReviewsAnalyzeOutput": {
-      "$ref": "#/$defs/Findings"
-    },
-    "Snapshot": {
       "additionalProperties": false,
       "properties": {
         "id": {
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "status": {
-          "allOf": [
-            {
-              "enum": [
-                "open",
-                "resolved"
-              ]
-            }
+          "enum": [
+            "open",
+            "resolved"
           ],
           "type": "string"
         },
@@ -87,6 +54,21 @@
         "title",
         "status",
         "revision"
+      ],
+      "type": "object"
+    },
+    "ReviewsAnalyzeOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "findings"
       ],
       "type": "object"
     }

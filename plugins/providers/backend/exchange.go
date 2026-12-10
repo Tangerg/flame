@@ -19,7 +19,6 @@ import (
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	"github.com/Tangerg/flame/sdk/go/scopewire"
 )
 
 func execute[P, R any](ctx context.Context, s *store, method string, command pluginmcp.Command[P], validate func(P) error, call func(context.Context, P) (R, func(), error)) (R, error) {
@@ -122,11 +121,11 @@ func (s *store) embed(ctx context.Context, request modelprovider.EmbeddingReques
 	return result, leave, nil
 }
 
-func (s *store) stream(ctx context.Context, method string, command pluginmcp.Command[modelprovider.ChatRequest]) iter.Seq2[pluginmcp.StreamValue[scopewire.ResponseDelta, modelprovider.StreamReceipt], error] {
-	return func(yield func(pluginmcp.StreamValue[scopewire.ResponseDelta, modelprovider.StreamReceipt], error) bool) {
+func (s *store) stream(ctx context.Context, method string, command pluginmcp.Command[modelprovider.ChatRequest]) iter.Seq2[pluginmcp.StreamValue[chat.ResponseDelta, modelprovider.StreamReceipt], error] {
+	return func(yield func(pluginmcp.StreamValue[chat.ResponseDelta, modelprovider.StreamReceipt], error) bool) {
 		continuing := true
 		emit := func(delta chat.ResponseDelta) bool {
-			continuing = yield(pluginmcp.StreamChunk[modelprovider.StreamReceipt](scopewire.ResponseDelta(delta)), nil)
+			continuing = yield(pluginmcp.StreamChunk[modelprovider.StreamReceipt](delta), nil)
 			return continuing
 		}
 		receipt, err := execute(ctx, s, method, command, modelprovider.ChatRequest.Validate, func(ctx context.Context, request modelprovider.ChatRequest) (modelprovider.StreamReceipt, func(), error) {
@@ -159,10 +158,10 @@ func (s *store) stream(ctx context.Context, method string, command pluginmcp.Com
 			return
 		}
 		if err != nil {
-			yield(pluginmcp.StreamValue[scopewire.ResponseDelta, modelprovider.StreamReceipt]{}, err)
+			yield(pluginmcp.StreamValue[chat.ResponseDelta, modelprovider.StreamReceipt]{}, err)
 			return
 		}
-		yield(pluginmcp.StreamResult[scopewire.ResponseDelta](receipt), nil)
+		yield(pluginmcp.StreamResult[chat.ResponseDelta](receipt), nil)
 	}
 }
 

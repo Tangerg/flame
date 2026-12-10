@@ -194,7 +194,7 @@ func newSessionStateE2ERuntime(
 		testsupport.CurrentDistribution(t),
 		testDistributionPreset(t),
 	)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = longContextResolver(client)
 	cfg.userHome = home
 	cfg.defaultWorkspacePath = home
 	cfg.maintenance = noMaintenance{}

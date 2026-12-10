@@ -1,11 +1,12 @@
 package contract
 
 import (
+	"time"
+
 	"github.com/Tangerg/scope/jsonschema"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	"github.com/Tangerg/flame/sdk/go/exactint"
-	"github.com/Tangerg/flame/sdk/go/instant"
 )
 
 const (
@@ -47,15 +48,15 @@ type Item struct {
 	Pinned    bool               `json:"pinned"`
 	SessionID string             `json:"sessionId"`
 	Day       string             `json:"day"`
-	CreatedAt instant.Timestamp  `json:"createdAt" jsonschema:"format=date-time"`
-	UpdatedAt instant.Timestamp  `json:"updatedAt" jsonschema:"format=date-time"`
+	CreatedAt time.Time          `json:"createdAt"`
+	UpdatedAt time.Time          `json:"updatedAt"`
 }
 
 func NewItem(item agentmemory.Item) Item {
 	return Item{
 		ID: item.ID(), Revision: item.Revision(), Scope: item.Scope(), Project: item.Project(), Content: item.Content(),
 		Origin: item.Origin(), Status: item.Status(), Pinned: item.Pinned(), SessionID: item.SessionID().String(), Day: item.Day(),
-		CreatedAt: instant.Timestamp{Time: item.CreatedAt()}, UpdatedAt: instant.Timestamp{Time: item.UpdatedAt()},
+		CreatedAt: item.CreatedAt(), UpdatedAt: item.UpdatedAt(),
 	}
 }
 

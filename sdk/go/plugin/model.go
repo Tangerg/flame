@@ -7,17 +7,16 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/flame/sdk/go/scopewire"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
 	"github.com/Tangerg/scope/core/chat"
 )
 
 type ModelResult struct {
-	Response *chat.Response `json:"response,omitzero"`
-	Failure  *ModelFailure  `json:"failure,omitzero"`
+	Response *chat.Response `json:"response,omitzero" jsonschema:"anyof_required=response"`
+	Failure  *ModelFailure  `json:"failure,omitzero" jsonschema:"anyof_required=failure"`
 }
 
 type ModelFailure struct {
@@ -43,8 +42,8 @@ func (f *ModelFailure) Is(target error) bool {
 	return f.Code == ModelCanceled && target == context.Canceled || f.Code == ModelDeadlineExceeded && target == context.DeadlineExceeded
 }
 
-func ModelMethod() (*pluginmcp.Method[scopewire.Request, ModelResult], error) {
-	return pluginmcp.NewMethod[scopewire.Request, ModelResult](frame.MethodConfig{
+func ModelMethod() (*pluginmcp.Method[chat.Request, ModelResult], error) {
+	return pluginmcp.NewMethod[chat.Request, ModelResult](frame.MethodConfig{
 		Name: "flame.model/call.v1", Kind: frame.Command, Target: extension.ScopeCall,
 		Description: "Perform one complete exchange with the model captured by this call.",
 	})
@@ -58,14 +57,14 @@ func CallModel(ctx context.Context, ref pluginmcp.CallbackRef, id pluginmcp.Comm
 	if err != nil {
 		return nil, err
 	}
-	result, err := pluginmcp.CallHost(ctx, ref, method, id, scopewire.Request(*request.Clone()))
+	result, err := pluginmcp.CallHost(ctx, ref, method, id, *request.Clone())
 	if err != nil {
 		return nil, err
 	}
 	return modelOutcome(result)
 }
 
-func NewModelCallback(call func(context.Context, pluginmcp.Command[scopewire.Request]) (*chat.Response, error)) (pluginmcp.Callback, error) {
+func NewModelCallback(call func(context.Context, pluginmcp.Command[chat.Request]) (*chat.Response, error)) (pluginmcp.Callback, error) {
 	if call == nil {
 		return pluginmcp.Callback{}, errors.New("plugin: model call owner is required")
 	}
@@ -73,11 +72,11 @@ func NewModelCallback(call func(context.Context, pluginmcp.Command[scopewire.Req
 	if err != nil {
 		return pluginmcp.Callback{}, err
 	}
-	return pluginmcp.NewCallback(method, nil, func(ctx context.Context, command pluginmcp.Command[scopewire.Request]) (ModelResult, error) {
+	return pluginmcp.NewCallback(method, nil, func(ctx context.Context, command pluginmcp.Command[chat.Request]) (ModelResult, error) {
 		if err := (*chat.Request)(&command.Input).Validate(); err != nil {
 			return ModelResult{}, err
 		}
-		command.Input = scopewire.Request(*(*chat.Request)(&command.Input).Clone())
+		command.Input = *command.Input.Clone()
 		ctx, err := modelCallContext(ctx, string(command.ID))
 		if err != nil {
 			return ModelResult{}, err

@@ -2,11 +2,6 @@
 // Numeric and cross-field constraints remain in schema.json and the business owner.
 import type { JSONNumber } from "@frame/sdk/json";
 
-export interface Analysis {
-  findings: Array<Finding>;
-  review: ReviewsAnalyzersOutputContractSnapshot;
-}
-
 export interface Finding {
   code: string;
   message: string;
@@ -14,15 +9,14 @@ export interface Finding {
   revision: JSONNumber;
 }
 
-export interface ListResult {
-  reviews: Array<ReviewsListOutputContractSnapshot>;
-}
-
 export type ReviewsAnalyzersInput = Record<string, never>;
 
-export type ReviewsAnalyzersOutput = Analysis;
+export interface ReviewsAnalyzersOutput {
+  findings: Array<Finding>;
+  review: ReviewsAnalyzersOutputSnapshot;
+}
 
-export interface ReviewsAnalyzersOutputContractSnapshot {
+export interface ReviewsAnalyzersOutputSnapshot {
   id: string;
   revision: JSONNumber;
   status: "open" | "resolved";
@@ -31,31 +25,29 @@ export interface ReviewsAnalyzersOutputContractSnapshot {
 
 export type ReviewsListInput = Record<string, never>;
 
-export type ReviewsListOutput = ListResult;
+export interface ReviewsListOutput {
+  reviews: Array<ReviewsListOutputSnapshot>;
+}
 
-export interface ReviewsListOutputContractSnapshot {
+export interface ReviewsListOutputSnapshot {
   id: string;
   revision: JSONNumber;
   status: "open" | "resolved";
   title: string;
 }
 
-export type ReviewsUpdateInput = Update;
+export type ReviewsUpdateInput = ({ expectedRevision: JSONNumber; id: string; status: "open" | "resolved" }) & ({ id?: unknown } & Record<string, unknown>);
 
-export type ReviewsUpdateOutput = UpdateResult;
-
-export interface ReviewsUpdateOutputContractSnapshot {
-  id: string;
-  revision: JSONNumber;
-  status: "open" | "resolved";
-  title: string;
-}
-
-export type Update = ({ expectedRevision: JSONNumber; id: string; status: "open" | "resolved" }) & ({ id?: unknown } & Record<string, unknown>);
-
-export interface UpdateResult {
-  review?: ReviewsUpdateOutputContractSnapshot;
+export interface ReviewsUpdateOutput {
+  review?: ReviewsUpdateOutputSnapshot;
   type: "updated" | "revisionConflict" | "notFound" | "invalidUpdate" | "invocationConflict" | "revisionExhausted";
+}
+
+export interface ReviewsUpdateOutputSnapshot {
+  id: string;
+  revision: JSONNumber;
+  status: "open" | "resolved";
+  title: string;
 }
 
 export interface MethodInputs {
@@ -73,5 +65,5 @@ export const METHODS = {
   ["io.github.tangerg.flame.examples/reviews.list"]: { kind: "query", target: "installation" },
   ["io.github.tangerg.flame.examples/reviews.update"]: { kind: "command", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "io.github.tangerg.flame.examples/reviews", ["scope"]: "installation", contract: "d2a11fc182b6392dcb1cfa38cb46e2caf47b835a612e8b0a1ab393818b3c8551" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"io.github.tangerg.flame.examples/reviews.analyzers\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.QW5hbHlzaXM\":{\"additionalProperties\":false,\"properties\":{\"findings\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.RmluZGluZw\"},\"type\":\"array\"},\"review\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q\"}},\"required\":[\"review\",\"findings\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.RmluZGluZw\":{\"additionalProperties\":false,\"properties\":{\"code\":{\"type\":\"string\"},\"message\":{\"type\":\"string\"},\"reviewId\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"code\",\"message\",\"reviewId\",\"revision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"status\":{\"allOf\":[{\"enum\":[\"open\",\"resolved\"]}],\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"status\",\"revision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"findings\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.RmluZGluZw\"},\"type\":\"array\"},\"review\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q\"}},\"required\":[\"review\",\"findings\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"io.github.tangerg.flame.examples/reviews.list\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.TGlzdFJlc3VsdA\":{\"additionalProperties\":false,\"properties\":{\"reviews\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q\"},\"type\":\"array\"}},\"required\":[\"reviews\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"status\":{\"allOf\":[{\"enum\":[\"open\",\"resolved\"]}],\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"status\",\"revision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"reviews\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q\"},\"type\":\"array\"}},\"required\":[\"reviews\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.VXBkYXRl\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"status\":{\"allOf\":[{\"enum\":[\"open\",\"resolved\"]}],\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"status\":{\"allOf\":[{\"enum\":[\"open\",\"resolved\"]}],\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\",\"status\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"io.github.tangerg.flame.examples/reviews.update\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"status\":{\"allOf\":[{\"enum\":[\"open\",\"resolved\"]}],\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"status\",\"revision\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.VXBkYXRlUmVzdWx0\":{\"additionalProperties\":false,\"properties\":{\"review\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q\"},\"type\":{\"allOf\":[{\"enum\":[\"updated\",\"revisionConflict\",\"notFound\",\"invalidUpdate\",\"invocationConflict\",\"revisionExhausted\"]}],\"type\":\"string\"}},\"required\":[\"type\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"review\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q\"},\"type\":{\"allOf\":[{\"enum\":[\"updated\",\"revisionConflict\",\"notFound\",\"invalidUpdate\",\"invocationConflict\",\"revisionExhausted\"]}],\"type\":\"string\"}},\"required\":[\"type\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"io.github.tangerg.flame.examples/reviews\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "io.github.tangerg.flame.examples/reviews", ["scope"]: "installation", contract: "67f5c9d249b19ddcc39244c966e6968aebafd655132a066ba3e7797d094ef4f9" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"io.github.tangerg.flame.examples/reviews.analyzers\",\"output\":{\"$defs\":{\"Finding\":{\"additionalProperties\":false,\"properties\":{\"code\":{\"type\":\"string\"},\"message\":{\"type\":\"string\"},\"reviewId\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"code\",\"message\",\"reviewId\",\"revision\"],\"type\":\"object\"},\"Snapshot\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"status\":{\"enum\":[\"open\",\"resolved\"],\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"status\",\"revision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"findings\":{\"items\":{\"$ref\":\"#/$defs/Finding\"},\"type\":\"array\"},\"review\":{\"$ref\":\"#/$defs/Snapshot\"}},\"required\":[\"review\",\"findings\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"io.github.tangerg.flame.examples/reviews.list\",\"output\":{\"$defs\":{\"Snapshot\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"status\":{\"enum\":[\"open\",\"resolved\"],\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"status\",\"revision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"reviews\":{\"items\":{\"$ref\":\"#/$defs/Snapshot\"},\"type\":\"array\"}},\"required\":[\"reviews\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"id\":{\"maxLength\":128}}}],\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"status\":{\"enum\":[\"open\",\"resolved\"],\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\",\"status\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"io.github.tangerg.flame.examples/reviews.update\",\"output\":{\"$defs\":{\"Snapshot\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"revision\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"status\":{\"enum\":[\"open\",\"resolved\"],\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"title\",\"status\",\"revision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"review\":{\"$ref\":\"#/$defs/Snapshot\"},\"type\":{\"enum\":[\"updated\",\"revisionConflict\",\"notFound\",\"invalidUpdate\",\"invocationConflict\",\"revisionExhausted\"],\"type\":\"string\"}},\"required\":[\"type\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"io.github.tangerg.flame.examples/reviews\",\"scope\":\"installation\"}";

@@ -12,7 +12,7 @@ func TestInvalidScheduleDefinitionsReturnReplayableRefusals(t *testing.T) {
 	r := poMCPOpen(t, testRuntimeConfig(t))
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "schedules"))
 	waitCallContributorState(t, r, installed.ID, protocol.MCPServerConnected)
-	draft := testsupport.SchedulesDraft{Instructions: "Inspect progress", Cron: "0 9 * * *", TimeZone: "UTC"}
+	draft := testsupport.SchedulesCreateV2Input{Instructions: "Inspect progress", Cron: "0 9 * * *", TimeZone: "UTC"}
 	saved := readScheduleCreate(r, scheduleCreateRequest(r, draft), "save")
 	draft.Cron = ""
 	for _, tc := range []struct {
@@ -20,7 +20,7 @@ func TestInvalidScheduleDefinitionsReturnReplayableRefusals(t *testing.T) {
 		request protocol.CallPluginRequest
 	}{
 		{"invalid_cron", scheduleCreateRequest(r, draft)},
-		{"invalid_project", scheduleUpdateRequest(r, testsupport.SchedulesUpdateCommand{
+		{"invalid_project", scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
 			Id: saved.Id, ExpectedRevision: saved.Revision, ProjectId: new("two words"),
 		})},
 	} {

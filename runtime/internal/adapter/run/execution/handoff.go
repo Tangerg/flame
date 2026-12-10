@@ -90,7 +90,7 @@ func (i *interactionSession) encodeInteractionHandoff(tree scoperun.Log) (*inter
 			if !found {
 				return nil, errors.New("execution: approval Tool contract is unavailable")
 			}
-			value.ApprovalInputSchema = contract.Definition().InputSchema
+			value.ApprovalInputSchema = jsontext.Value(contract.Definition().InputSchema.JSON())
 		}
 		wire.Inputs = append(wire.Inputs, value)
 	}

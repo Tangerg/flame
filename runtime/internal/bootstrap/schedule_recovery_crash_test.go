@@ -14,6 +14,7 @@ import (
 
 	"github.com/Tangerg/flame/runtime/internal/adapter/persistence"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
+	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
 	"github.com/Tangerg/flame/runtime/internal/application/invalidation"
 	"github.com/Tangerg/flame/runtime/internal/delivery"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -163,7 +164,7 @@ func disableOriginalScheduleBinding(t *testing.T, cfg assemblyConfig) {
 		t.Fatal("original execution has no retained installation")
 	}
 	for _, dependency := range dependencies {
-		if err := framework.host.Disable(t.Context(), dependency.InstallationID.Host()); err != nil {
+		if err := framework.host.Disable(t.Context(), dependency.InstallationID.Host(), plugins.InstallationIntent{}); err != nil {
 			t.Fatal(err)
 		}
 	}

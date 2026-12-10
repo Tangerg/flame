@@ -118,17 +118,7 @@ func (c *connector) connect(ctx context.Context, target agentTarget, program age
 	ready, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	link := &agentLink{program: program, bound: make(map[acp.SessionID]*attachedSession)}
-	transport := &sessionTransport{
-		Transport: acp.NewCommandTransport(&acp.CommandConfig{Command: cmd}),
-		promptSent: func(native acp.SessionID) {
-			c.mu.Lock()
-			defer c.mu.Unlock()
-			if bound := link.bound[native]; bound != nil && bound.turn != nil {
-				close(bound.turn.sent)
-			}
-		},
-	}
-	connection, err := c.client.Connect(ready, transport)
+	connection, err := c.client.Connect(ready, acp.NewCommandTransport(&acp.CommandConfig{Command: cmd}))
 	if err != nil {
 		return nil, observedFailure(err)
 	}

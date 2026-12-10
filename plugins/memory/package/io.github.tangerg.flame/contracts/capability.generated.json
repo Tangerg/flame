@@ -4,39 +4,6 @@
     {
       "description": "Add a human-authored memory item in the requested scope.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWRkSW5wdXQ": {
-            "additionalProperties": false,
-            "properties": {
-              "content": {
-                "type": "string"
-              },
-              "cwd": {
-                "type": "string"
-              },
-              "project": {
-                "type": "string"
-              },
-              "scope": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "project",
-                      "user"
-                    ]
-                  }
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "scope",
-              "cwd",
-              "content"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -50,13 +17,9 @@
             "type": "string"
           },
           "scope": {
-            "allOf": [
-              {
-                "enum": [
-                  "project",
-                  "user"
-                ]
-              }
+            "enum": [
+              "project",
+              "user"
             ],
             "type": "string"
           }
@@ -72,31 +35,7 @@
       "name": "flame.memory/add.v3",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE": {
-            "allOf": [
-              {
-                "pattern": "^mem_[0-9a-f]{32}$"
-              }
-            ],
-            "type": "string"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWRkUmVzdWx0": {
-            "additionalProperties": false,
-            "properties": {
-              "changed": {
-                "type": "boolean"
-              },
-              "item": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ"
-              }
-            },
-            "required": [
-              "item",
-              "changed"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ": {
+          "Item": {
             "additionalProperties": false,
             "allOf": [
               {
@@ -116,22 +55,19 @@
                 "type": "string"
               },
               "createdAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+                "format": "date-time",
+                "type": "string"
               },
               "day": {
                 "type": "string"
               },
               "id": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE"
+                "$ref": "#/$defs/ItemID"
               },
               "origin": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "auto",
-                      "user"
-                    ]
-                  }
+                "enum": [
+                  "auto",
+                  "user"
                 ],
                 "type": "string"
               },
@@ -142,23 +78,14 @@
                 "type": "string"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 18446744073709551615,
-                    "minimum": 0
-                  }
-                ],
+                "maximum": 18446744073709551615,
                 "minimum": 1,
                 "type": "integer"
               },
               "scope": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "project",
-                      "user"
-                    ]
-                  }
+                "enum": [
+                  "project",
+                  "user"
                 ],
                 "type": "string"
               },
@@ -166,19 +93,16 @@
                 "type": "string"
               },
               "status": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "active",
-                      "pending",
-                      "rejected"
-                    ]
-                  }
+                "enum": [
+                  "active",
+                  "pending",
+                  "rejected"
                 ],
                 "type": "string"
               },
               "updatedAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+                "format": "date-time",
+                "type": "string"
               }
             },
             "required": [
@@ -197,7 +121,8 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
+          "ItemID": {
+            "pattern": "^mem_[0-9a-f]{32}$",
             "type": "string"
           }
         },
@@ -208,7 +133,7 @@
             "type": "boolean"
           },
           "item": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ"
+            "$ref": "#/$defs/Item"
           }
         },
         "required": [
@@ -222,28 +147,6 @@
     {
       "description": "Prepare pinned and recalled reference data from one visible memory snapshot.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dElucHV0": {
-            "additionalProperties": false,
-            "properties": {
-              "embeddingSpace": {
-                "type": "string"
-              },
-              "project": {
-                "type": "string"
-              },
-              "query": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "project",
-              "query",
-              "embeddingSpace"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -268,32 +171,12 @@
       "name": "flame.memory/context.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE": {
-            "allOf": [
-              {
-                "pattern": "^mem_[0-9a-f]{32}$"
-              }
-            ],
-            "type": "string"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFJlc3VsdA": {
-            "additionalProperties": false,
-            "properties": {
-              "pinned": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24"
-              },
-              "recalled": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24"
-              }
-            },
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24": {
+          "ContextSection": {
             "additionalProperties": false,
             "properties": {
               "items": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE"
+                  "$ref": "#/$defs/ItemID"
                 },
                 "minItems": 1,
                 "type": "array"
@@ -308,16 +191,20 @@
               "items"
             ],
             "type": "object"
+          },
+          "ItemID": {
+            "pattern": "^mem_[0-9a-f]{32}$",
+            "type": "string"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "pinned": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24"
+            "$ref": "#/$defs/ContextSection"
           },
           "recalled": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24"
+            "$ref": "#/$defs/ContextSection"
           }
         },
         "type": "object"
@@ -327,40 +214,6 @@
     {
       "description": "Delete one memory item through its private owner.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbUlucHV0": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "expectedRevision": {
-                    "maximum": 9.007199254740991e+15
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 18446744073709551615,
-                    "minimum": 0
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "id": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "expectedRevision"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -374,12 +227,7 @@
         ],
         "properties": {
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 18446744073709551615,
-                "minimum": 0
-              }
-            ],
+            "maximum": 18446744073709551615,
             "minimum": 1,
             "type": "integer"
           },
@@ -396,13 +244,6 @@
       "kind": "command",
       "name": "flame.memory/delete.v3",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWNr": {
-            "additionalProperties": false,
-            "properties": {},
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {},
@@ -413,58 +254,6 @@
     {
       "description": "List memory items visible in the requested scope.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.TGlzdElucHV0": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "limit": {
-                    "maximum": 100,
-                    "minimum": 1
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "cursor": {
-                "type": "string"
-              },
-              "cwd": {
-                "type": "string"
-              },
-              "limit": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "project": {
-                "type": "string"
-              },
-              "scope": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "project",
-                      "user"
-                    ]
-                  }
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "scope",
-              "cwd",
-              "cursor"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -485,25 +274,17 @@
             "type": "string"
           },
           "limit": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "project": {
             "type": "string"
           },
           "scope": {
-            "allOf": [
-              {
-                "enum": [
-                  "project",
-                  "user"
-                ]
-              }
+            "enum": [
+              "project",
+              "user"
             ],
             "type": "string"
           }
@@ -519,15 +300,7 @@
       "name": "flame.memory/list.v3",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE": {
-            "allOf": [
-              {
-                "pattern": "^mem_[0-9a-f]{32}$"
-              }
-            ],
-            "type": "string"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ": {
+          "Item": {
             "additionalProperties": false,
             "allOf": [
               {
@@ -547,22 +320,19 @@
                 "type": "string"
               },
               "createdAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+                "format": "date-time",
+                "type": "string"
               },
               "day": {
                 "type": "string"
               },
               "id": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE"
+                "$ref": "#/$defs/ItemID"
               },
               "origin": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "auto",
-                      "user"
-                    ]
-                  }
+                "enum": [
+                  "auto",
+                  "user"
                 ],
                 "type": "string"
               },
@@ -573,23 +343,14 @@
                 "type": "string"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 18446744073709551615,
-                    "minimum": 0
-                  }
-                ],
+                "maximum": 18446744073709551615,
                 "minimum": 1,
                 "type": "integer"
               },
               "scope": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "project",
-                      "user"
-                    ]
-                  }
+                "enum": [
+                  "project",
+                  "user"
                 ],
                 "type": "string"
               },
@@ -597,19 +358,16 @@
                 "type": "string"
               },
               "status": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "active",
-                      "pending",
-                      "rejected"
-                    ]
-                  }
+                "enum": [
+                  "active",
+                  "pending",
+                  "rejected"
                 ],
                 "type": "string"
               },
               "updatedAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+                "format": "date-time",
+                "type": "string"
               }
             },
             "required": [
@@ -628,49 +386,8 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.UGFnZQ": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "capacity": {
-                    "maximum": 512,
-                    "minimum": 512
-                  },
-                  "rows": {
-                    "maxItems": 100
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "capacity": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "nextCursor": {
-                "type": "string"
-              },
-              "rows": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "rows",
-              "nextCursor",
-              "capacity"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
+          "ItemID": {
+            "pattern": "^mem_[0-9a-f]{32}$",
             "type": "string"
           }
         },
@@ -691,12 +408,8 @@
         ],
         "properties": {
           "capacity": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "nextCursor": {
@@ -704,7 +417,7 @@
           },
           "rows": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ"
+              "$ref": "#/$defs/Item"
             },
             "type": "array"
           }
@@ -722,16 +435,12 @@
       "description": "Extract and curate captured conversation under the private ledger and watermark.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udmVyc2F0aW9u": {
+          "Conversation": {
             "additionalProperties": false,
             "properties": {
               "messageCount": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "transcript": {
@@ -743,30 +452,6 @@
               "transcript"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.TWFpbnRlbmFuY2VJbnB1dA": {
-            "additionalProperties": false,
-            "properties": {
-              "compacted": {
-                "type": "boolean"
-              },
-              "conversation": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udmVyc2F0aW9u"
-              },
-              "project": {
-                "type": "string"
-              },
-              "sessionId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "sessionId",
-              "project",
-              "compacted",
-              "conversation"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -776,7 +461,7 @@
             "type": "boolean"
           },
           "conversation": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udmVyc2F0aW9u"
+            "$ref": "#/$defs/Conversation"
           },
           "project": {
             "type": "string"
@@ -796,20 +481,6 @@
       "kind": "command",
       "name": "flame.memory/maintain.v2",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.TWFpbnRlbmFuY2VSZXN1bHQ": {
-            "additionalProperties": false,
-            "properties": {
-              "published": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "published"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -827,52 +498,6 @@
     {
       "description": "Apply a human review decision to a pending memory item.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.UmV2aWV3SW5wdXQ": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "expectedRevision": {
-                    "maximum": 9.007199254740991e+15
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "decision": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "approve",
-                      "reject"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 18446744073709551615,
-                    "minimum": 0
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "id": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "expectedRevision",
-              "decision"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -886,23 +511,14 @@
         ],
         "properties": {
           "decision": {
-            "allOf": [
-              {
-                "enum": [
-                  "approve",
-                  "reject"
-                ]
-              }
+            "enum": [
+              "approve",
+              "reject"
             ],
             "type": "string"
           },
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 18446744073709551615,
-                "minimum": 0
-              }
-            ],
+            "maximum": 18446744073709551615,
             "minimum": 1,
             "type": "integer"
           },
@@ -920,13 +536,6 @@
       "kind": "command",
       "name": "flame.memory/review.v3",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWNr": {
-            "additionalProperties": false,
-            "properties": {},
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {},
@@ -937,46 +546,6 @@
     {
       "description": "Edit the current content or pin state of a memory item.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.VXBkYXRlSW5wdXQ": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "expectedRevision": {
-                    "maximum": 9.007199254740991e+15
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "content": {
-                "type": "string"
-              },
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 18446744073709551615,
-                    "minimum": 0
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "id": {
-                "type": "string"
-              },
-              "pinned": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "id",
-              "expectedRevision"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -993,12 +562,7 @@
             "type": "string"
           },
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 18446744073709551615,
-                "minimum": 0
-              }
-            ],
+            "maximum": 18446744073709551615,
             "minimum": 1,
             "type": "integer"
           },
@@ -1019,116 +583,8 @@
       "name": "flame.memory/update.v3",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE": {
-            "allOf": [
-              {
-                "pattern": "^mem_[0-9a-f]{32}$"
-              }
-            ],
-            "type": "string"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "content": {
-                    "maxLength": 4096
-                  },
-                  "revision": {
-                    "maximum": 9.007199254740991e+15
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "content": {
-                "pattern": "\\S",
-                "type": "string"
-              },
-              "createdAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
-              },
-              "day": {
-                "type": "string"
-              },
-              "id": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE"
-              },
-              "origin": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "auto",
-                      "user"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "pinned": {
-                "type": "boolean"
-              },
-              "project": {
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 18446744073709551615,
-                    "minimum": 0
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "scope": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "project",
-                      "user"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "sessionId": {
-                "type": "string"
-              },
-              "status": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "active",
-                      "pending",
-                      "rejected"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "updatedAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
-              }
-            },
-            "required": [
-              "id",
-              "revision",
-              "scope",
-              "project",
-              "content",
-              "origin",
-              "status",
-              "pinned",
-              "sessionId",
-              "day",
-              "createdAt",
-              "updatedAt"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
+          "ItemID": {
+            "pattern": "^mem_[0-9a-f]{32}$",
             "type": "string"
           }
         },
@@ -1152,22 +608,19 @@
             "type": "string"
           },
           "createdAt": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+            "format": "date-time",
+            "type": "string"
           },
           "day": {
             "type": "string"
           },
           "id": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE"
+            "$ref": "#/$defs/ItemID"
           },
           "origin": {
-            "allOf": [
-              {
-                "enum": [
-                  "auto",
-                  "user"
-                ]
-              }
+            "enum": [
+              "auto",
+              "user"
             ],
             "type": "string"
           },
@@ -1178,23 +631,14 @@
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 18446744073709551615,
-                "minimum": 0
-              }
-            ],
+            "maximum": 18446744073709551615,
             "minimum": 1,
             "type": "integer"
           },
           "scope": {
-            "allOf": [
-              {
-                "enum": [
-                  "project",
-                  "user"
-                ]
-              }
+            "enum": [
+              "project",
+              "user"
             ],
             "type": "string"
           },
@@ -1202,19 +646,16 @@
             "type": "string"
           },
           "status": {
-            "allOf": [
-              {
-                "enum": [
-                  "active",
-                  "pending",
-                  "rejected"
-                ]
-              }
+            "enum": [
+              "active",
+              "pending",
+              "rejected"
             ],
             "type": "string"
           },
           "updatedAt": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+            "format": "date-time",
+            "type": "string"
           }
         },
         "required": [

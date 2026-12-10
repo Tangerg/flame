@@ -4,40 +4,12 @@
     {
       "description": "Render a coherent session snapshot into ordered Markdown fragments and report the completed document identity.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4.RG9jdW1lbnRJZGVudGl0eQ": {
-            "additionalProperties": false,
-            "properties": {
-              "bytes": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "digest": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "digest",
-              "bytes"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "bytes": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "digest": {
@@ -53,40 +25,12 @@
       "kind": "query",
       "name": "flame.session-markdown/render.v1",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4.RG9jdW1lbnRJZGVudGl0eQ": {
-            "additionalProperties": false,
-            "properties": {
-              "bytes": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "digest": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "digest",
-              "bytes"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "bytes": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "digest": {

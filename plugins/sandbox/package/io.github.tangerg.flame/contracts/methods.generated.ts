@@ -2,13 +2,19 @@
 // Numeric and cross-field constraints remain in schema.json and the business owner.
 import type { JSONNumber } from "@frame/sdk/json";
 
-export type ExecuteInput = ({ script: string; timeoutMillis: JSONNumber }) & ({ script?: unknown; timeoutMillis?: unknown } & Record<string, unknown>);
+export type ExecuteV1Input = ({ script: string; timeoutMillis: JSONNumber }) & ({ script?: unknown; timeoutMillis?: unknown } & Record<string, unknown>);
 
-export type ExecuteV1Input = ExecuteInput;
+export interface ExecuteV1Output {
+  durationMillis: JSONNumber;
+  exitCode: JSONNumber;
+  status: "completed" | "timed_out";
+  stderr: Output;
+  stdout: Output;
+}
 
-export type ExecuteV1Output = Result;
+export type LimitsV2Input = Record<string, never>;
 
-export interface Limits {
+export interface LimitsV2Output {
   available: boolean;
   maxScriptBytes: JSONNumber;
   maxTimeoutMillis: JSONNumber;
@@ -16,21 +22,9 @@ export interface Limits {
   retainedBytesPerStream: JSONNumber;
 }
 
-export type LimitsV2Input = Record<string, never>;
-
-export type LimitsV2Output = Limits;
-
 export interface Output {
   content: string;
   encoding: "utf8" | "base64";
-}
-
-export interface Result {
-  durationMillis: JSONNumber;
-  exitCode: JSONNumber;
-  status: "completed" | "timed_out";
-  stderr: Output;
-  stdout: Output;
 }
 
 export interface MethodInputs {
@@ -45,5 +39,5 @@ export const METHODS = {
   ["flame.sandbox/execute.v1"]: { kind: "command", target: "installation" },
   ["flame.sandbox/limits.v2"]: { kind: "query", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.sandbox.v1", ["scope"]: "installation", contract: "1d2258bedf1b18853f9186a2efbaafa1ae544f4b1a3a14d4ba1e626c6b853a8c" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC93aXJl.RXhlY3V0ZUlucHV0\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"script\":{\"maxLength\":65536},\"timeoutMillis\":{\"maximum\":30000}}}],\"properties\":{\"script\":{\"description\":\"Script run with /bin/sh in the sandbox directory.\",\"minLength\":1,\"type\":\"string\"},\"timeoutMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Time limit in milliseconds, up to 30000.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"script\",\"timeoutMillis\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"script\":{\"maxLength\":65536},\"timeoutMillis\":{\"maximum\":30000}}}],\"properties\":{\"script\":{\"description\":\"Script run with /bin/sh in the sandbox directory.\",\"minLength\":1,\"type\":\"string\"},\"timeoutMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Time limit in milliseconds, up to 30000.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"script\",\"timeoutMillis\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.sandbox/execute.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC9zYW5kYm94.T3V0cHV0\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"encoding\":{\"allOf\":[{\"enum\":[\"utf8\",\"base64\"]}],\"type\":\"string\"}},\"required\":[\"encoding\",\"content\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC9zYW5kYm94.UmVzdWx0\":{\"additionalProperties\":false,\"properties\":{\"durationMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"exitCode\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"status\":{\"allOf\":[{\"enum\":[\"completed\",\"timed_out\"]}],\"type\":\"string\"},\"stderr\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC9zYW5kYm94.T3V0cHV0\"},\"stdout\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC9zYW5kYm94.T3V0cHV0\"}},\"required\":[\"status\",\"exitCode\",\"durationMillis\",\"stdout\",\"stderr\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"durationMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"exitCode\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"status\":{\"allOf\":[{\"enum\":[\"completed\",\"timed_out\"]}],\"type\":\"string\"},\"stderr\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC9zYW5kYm94.T3V0cHV0\"},\"stdout\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC9zYW5kYm94.T3V0cHV0\"}},\"required\":[\"status\",\"exitCode\",\"durationMillis\",\"stdout\",\"stderr\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.sandbox/limits.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC93aXJl.TGltaXRz\":{\"additionalProperties\":false,\"properties\":{\"available\":{\"type\":\"boolean\"},\"maxScriptBytes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"maxTimeoutMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"platform\":{\"type\":\"string\"},\"retainedBytesPerStream\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"available\",\"platform\",\"maxScriptBytes\",\"maxTimeoutMillis\",\"retainedBytesPerStream\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"available\":{\"type\":\"boolean\"},\"maxScriptBytes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"maxTimeoutMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"platform\":{\"type\":\"string\"},\"retainedBytesPerStream\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"available\",\"platform\",\"maxScriptBytes\",\"maxTimeoutMillis\",\"retainedBytesPerStream\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.sandbox.v1\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.sandbox.v1", ["scope"]: "installation", contract: "0eb942c34d8eff7fbb285564208e42e334bb84955f11ac33bc51c15bff4c3515" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"script\":{\"maxLength\":65536},\"timeoutMillis\":{\"maximum\":30000}}}],\"properties\":{\"script\":{\"description\":\"Script run with /bin/sh in the sandbox directory.\",\"minLength\":1,\"type\":\"string\"},\"timeoutMillis\":{\"description\":\"Time limit in milliseconds, up to 30000.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"script\",\"timeoutMillis\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.sandbox/execute.v1\",\"output\":{\"$defs\":{\"Output\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"encoding\":{\"enum\":[\"utf8\",\"base64\"],\"type\":\"string\"}},\"required\":[\"encoding\",\"content\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"durationMillis\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"},\"exitCode\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"status\":{\"enum\":[\"completed\",\"timed_out\"],\"type\":\"string\"},\"stderr\":{\"$ref\":\"#/$defs/Output\"},\"stdout\":{\"$ref\":\"#/$defs/Output\"}},\"required\":[\"status\",\"exitCode\",\"durationMillis\",\"stdout\",\"stderr\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.sandbox/limits.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"available\":{\"type\":\"boolean\"},\"maxScriptBytes\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"maxTimeoutMillis\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"platform\":{\"type\":\"string\"},\"retainedBytesPerStream\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"available\",\"platform\",\"maxScriptBytes\",\"maxTimeoutMillis\",\"retainedBytesPerStream\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.sandbox.v1\",\"scope\":\"installation\"}";

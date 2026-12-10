@@ -4,16 +4,12 @@ import type { JSONNumber } from "@frame/sdk/json";
 
 export type RenderV1Chunk = string;
 
-export type RenderV1Input = RenderV1InputPluginDocumentIdentity;
-
-export interface RenderV1InputPluginDocumentIdentity {
+export interface RenderV1Input {
   bytes: JSONNumber;
   digest: string;
 }
 
-export type RenderV1Output = RenderV1OutputPluginDocumentIdentity;
-
-export interface RenderV1OutputPluginDocumentIdentity {
+export interface RenderV1Output {
   bytes: JSONNumber;
   digest: string;
 }
@@ -30,5 +26,5 @@ export interface MethodChunks {
 export const METHODS = {
   ["flame.session-markdown/render.v1"]: { kind: "query", target: "session", streaming: true },
 } as const;
-export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.session-markdown.v1", ["scope"]: "session", contract: "4e8eb47a85a02a0720f4c6f27c4872b48234aece5760639e98f473340ab62543" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4.RG9jdW1lbnRJZGVudGl0eQ\":{\"additionalProperties\":false,\"properties\":{\"bytes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"digest\":{\"type\":\"string\"}},\"required\":[\"digest\",\"bytes\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"bytes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"digest\":{\"type\":\"string\"}},\"required\":[\"digest\",\"bytes\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.session-markdown/render.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4.RG9jdW1lbnRJZGVudGl0eQ\":{\"additionalProperties\":false,\"properties\":{\"bytes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"digest\":{\"type\":\"string\"}},\"required\":[\"digest\",\"bytes\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"bytes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"digest\":{\"type\":\"string\"}},\"required\":[\"digest\",\"bytes\"],\"type\":\"object\"},\"stream\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"string\"},\"target\":\"session\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.session-markdown.v1\",\"scope\":\"session\"}";
+export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.session-markdown.v1", ["scope"]: "session", contract: "9f98a084e134661bde90ac5740ad034073981ae1534514ec98354228ec18255d" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"bytes\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"digest\":{\"type\":\"string\"}},\"required\":[\"digest\",\"bytes\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.session-markdown/render.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"bytes\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"digest\":{\"type\":\"string\"}},\"required\":[\"digest\",\"bytes\"],\"type\":\"object\"},\"stream\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"string\"},\"target\":\"session\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.session-markdown.v1\",\"scope\":\"session\"}";

@@ -17,38 +17,38 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-type installationCommitKey struct{}
-type installationReleaseKey struct{}
-type installationPreparationKey struct{}
-
-type installationCommit func(context.Context, framehost.InstallationChange, []framevalue.Digest) error
-
-func withInstallationCommit(ctx context.Context, commit installationCommit) context.Context {
-	return context.WithValue(ctx, installationCommitKey{}, commit)
+// InstallationIntent is this Coordinator's part of one Frame installation
+// transition. Frame hands it unchanged to the owner projection, which runs it
+// in the transaction that commits the change.
+type InstallationIntent struct {
+	release plugin.Release
+	prepare func(context.Context) error
+	settle  func(context.Context, framehost.InstallationChange, []framevalue.Digest) error
 }
 
-// The owner projection supplies the transaction for this admitted change.
-func SettleInstallationCommit(ctx context.Context, change framehost.InstallationChange, released []framevalue.Digest) error {
-	if commit, found := ctx.Value(installationCommitKey{}).(installationCommit); found {
-		return commit(ctx, change, released)
+// Prepare runs before the projection is written.
+func (i InstallationIntent) Prepare(ctx context.Context) error {
+	if i.prepare == nil {
+		return nil
 	}
-	return nil
+	return i.prepare(ctx)
 }
 
-func PrepareInstallationProjection(ctx context.Context) error {
-	if prepare, found := ctx.Value(installationPreparationKey{}).(func(context.Context) error); found {
-		return prepare(ctx)
-	}
-	return nil
-}
-
-// The transaction must store the declaration from which Frame admitted this installation.
-func PreparedInstallationRelease(ctx context.Context, digest framevalue.Digest) (plugin.Release, error) {
-	release, found := ctx.Value(installationReleaseKey{}).(plugin.Release)
-	if !found || release.Digest() != digest {
+// Release is the declaration from which Frame admitted a new installation; the
+// transaction must store it.
+func (i InstallationIntent) Release(digest framevalue.Digest) (plugin.Release, error) {
+	if i.release.Digest() != digest {
 		return plugin.Release{}, fmt.Errorf("%w: installation release %s was not prepared", plugin.ErrStale, digest)
 	}
-	return release, nil
+	return i.release, nil
+}
+
+// Settle checks the committed change and acknowledges its command.
+func (i InstallationIntent) Settle(ctx context.Context, change framehost.InstallationChange, released []framevalue.Digest) error {
+	if i.settle == nil {
+		return nil
+	}
+	return i.settle(ctx, change, released)
 }
 
 func (c *Coordinator) SetEnablement(ctx context.Context, id identity.InstallationID, enabled bool, reply operation.Reply[bool]) error {
@@ -78,15 +78,15 @@ func (c *Coordinator) SetEnablement(ctx context.Context, id identity.Installatio
 	} else {
 		installation = installation.Disable()
 	}
-	bound := withInstallationCommit(ctx, func(tx context.Context, change framehost.InstallationChange, _ []framevalue.Digest) error {
+	intent := InstallationIntent{settle: func(tx context.Context, change framehost.InstallationChange, _ []framevalue.Digest) error {
 		if change.After == nil || change.After.ID != id.Host() || change.After.Enabled != enabled {
 			return plugin.ErrStale
 		}
 		return reply(tx, func(context.Context) (bool, error) {
 			return change.After.Enabled, nil
 		})
-	})
-	reconcile, err := c.commitInstallationChange(bound, before, installation, before.Selected)
+	}}
+	reconcile, err := c.commitInstallationChange(ctx, before, installation, before.Selected, intent)
 	if framehost.InstallationConclusion(err) != framehost.Committed {
 		return err
 	}
@@ -98,7 +98,7 @@ func (c *Coordinator) SetEnablement(ctx context.Context, id identity.Installatio
 func (c *Coordinator) Uninstall(ctx context.Context, id identity.InstallationID, reply operation.Reply[struct{}]) error {
 	var servers []mcpserver.ID
 	var released []framevalue.Digest
-	bound := withInstallationCommit(ctx, func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
+	intent := InstallationIntent{settle: func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
 		if change.Before == nil || change.After != nil || change.Before.ID != id.Host() {
 			return plugin.ErrStale
 		}
@@ -111,8 +111,8 @@ func (c *Coordinator) Uninstall(ctx context.Context, id identity.InstallationID,
 			released = removed
 			return struct{}{}, err
 		})
-	})
-	commitErr := c.framework.host.Uninstall(bound, id.Host())
+	}}
+	commitErr := c.framework.host.Uninstall(ctx, id.Host(), intent)
 	if framehost.InstallationConclusion(commitErr) != framehost.Committed {
 		if errors.Is(commitErr, framehost.ErrUnavailable) {
 			return errors.Join(plugin.ErrNotFound, commitErr)

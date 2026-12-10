@@ -5,7 +5,7 @@
       "description": "Replace or rearm the trigger at its current revision; omitting trigger disables observation. Configuration acceptance does not claim a live watch. Captured work remains immutable.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.RHJhZnQ": {
+          "Draft": {
             "additionalProperties": false,
             "allOf": [
               {
@@ -74,45 +74,18 @@
               "instructions"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL3dpcmU.Q29uZmlndXJlSW5wdXQ": {
-            "additionalProperties": false,
-            "properties": {
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "trigger": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.RHJhZnQ"
-              }
-            },
-            "required": [
-              "expectedRevision"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           },
           "trigger": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.RHJhZnQ"
+            "$ref": "#/$defs/Draft"
           }
         },
         "required": [
@@ -124,7 +97,7 @@
       "name": "flame.filewatch/configure.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.RHJhZnQ": {
+          "Draft": {
             "additionalProperties": false,
             "allOf": [
               {
@@ -193,45 +166,18 @@
               "instructions"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.U25hcHNob3Q": {
-            "additionalProperties": false,
-            "properties": {
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "trigger": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.RHJhZnQ"
-              }
-            },
-            "required": [
-              "revision"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           },
           "trigger": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.RHJhZnQ"
+            "$ref": "#/$defs/Draft"
           }
         },
         "required": [
@@ -244,22 +190,6 @@
     {
       "description": "Read one retained observation and its complete original dispatch capture.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL3dpcmU.RXZlbnRJbnB1dA": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "maxLength": 256,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "id"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -278,10 +208,73 @@
       "name": "flame.filewatch/event.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.Q2FwdHVyZQ": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.Y2FwdHVyZVByb2plY3Rpb24"
+          "Capture": {
+            "additionalProperties": false,
+            "properties": {
+              "generation": {
+                "type": "string"
+              },
+              "invocation": {
+                "$ref": "#/$defs/Invocation"
+              },
+              "kind": {
+                "enum": [
+                  "changed",
+                  "resync"
+                ],
+                "type": "string"
+              },
+              "observedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "partitions": {
+                "items": {
+                  "$ref": "#/$defs/Partition"
+                },
+                "type": "array"
+              },
+              "paths": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "revision": {
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
+                "type": "integer"
+              },
+              "runId": {
+                "type": "string"
+              },
+              "sequence": {
+                "maximum": 18446744073709551615,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "trigger": {
+                "$ref": "#/$defs/Draft"
+              }
+            },
+            "required": [
+              "generation",
+              "sequence",
+              "revision",
+              "kind",
+              "paths",
+              "observedAt",
+              "trigger",
+              "sessionId",
+              "runId",
+              "invocation"
+            ],
+            "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.RHJhZnQ": {
+          "Draft": {
             "additionalProperties": false,
             "allOf": [
               {
@@ -351,10 +344,30 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.RXZlbnQ": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.ZXZlbnRQcm9qZWN0aW9u"
+          "Invocation": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "origin": {
+                "type": "string"
+              },
+              "parent": {
+                "type": "string"
+              },
+              "target": {
+                "$ref": "#/$defs/Target"
+              }
+            },
+            "required": [
+              "id",
+              "origin",
+              "target"
+            ],
+            "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.UGFydGl0aW9u": {
+          "Partition": {
             "additionalProperties": false,
             "properties": {
               "path": {
@@ -364,15 +377,11 @@
                 "type": "string"
               },
               "state": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "read",
-                      "missing",
-                      "unavailable",
-                      "truncated"
-                    ]
-                  }
+                "enum": [
+                  "read",
+                  "missing",
+                  "unavailable",
+                  "truncated"
                 ],
                 "type": "string"
               },
@@ -386,129 +395,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.Y2FwdHVyZVByb2plY3Rpb24": {
-            "additionalProperties": false,
-            "properties": {
-              "generation": {
-                "type": "string"
-              },
-              "invocation": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby9jYWxs.SW52b2NhdGlvbg"
-              },
-              "kind": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "changed",
-                      "resync"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "observedAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
-              },
-              "partitions": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.UGFydGl0aW9u"
-                },
-                "type": "array"
-              },
-              "paths": {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "runId": {
-                "type": "string"
-              },
-              "sequence": {
-                "allOf": [
-                  {
-                    "maximum": 18446744073709551615,
-                    "minimum": 0
-                  }
-                ],
-                "type": "integer"
-              },
-              "sessionId": {
-                "type": "string"
-              },
-              "trigger": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.RHJhZnQ"
-              }
-            },
-            "required": [
-              "generation",
-              "sequence",
-              "revision",
-              "kind",
-              "paths",
-              "observedAt",
-              "trigger",
-              "sessionId",
-              "runId",
-              "invocation"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.ZXZlbnRQcm9qZWN0aW9u": {
-            "additionalProperties": false,
-            "properties": {
-              "accepted": {
-                "type": "boolean"
-              },
-              "admittedRunId": {
-                "type": "string"
-              },
-              "capture": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.Q2FwdHVyZQ"
-              }
-            },
-            "required": [
-              "capture",
-              "accepted"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby9jYWxs.SW52b2NhdGlvbg": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "origin": {
-                "type": "string"
-              },
-              "parent": {
-                "type": "string"
-              },
-              "target": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby9jYWxs.VGFyZ2V0"
-              }
-            },
-            "required": [
-              "id",
-              "origin",
-              "target"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby9jYWxs.VGFyZ2V0": {
+          "Target": {
             "additionalProperties": false,
             "properties": {
               "reference": {
@@ -535,7 +422,7 @@
             "type": "string"
           },
           "capture": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.Q2FwdHVyZQ"
+            "$ref": "#/$defs/Capture"
           }
         },
         "required": [
@@ -558,10 +445,7 @@
       "name": "flame.filewatch/events.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.SGVhZGVy": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.aGVhZGVyUHJvamVjdGlvbg"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.aGVhZGVyUHJvamVjdGlvbg": {
+          "Header": {
             "additionalProperties": false,
             "properties": {
               "accepted": {
@@ -571,35 +455,24 @@
                 "type": "string"
               },
               "kind": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "changed",
-                      "resync"
-                    ]
-                  }
+                "enum": [
+                  "changed",
+                  "resync"
                 ],
                 "type": "string"
               },
               "observedAt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+                "format": "date-time",
+                "type": "string"
               },
               "pathCount": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "runId": {
@@ -620,14 +493,11 @@
               "accepted"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "items": {
-          "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.SGVhZGVy"
+          "$ref": "#/$defs/Header"
         },
         "type": "array"
       },
@@ -645,7 +515,7 @@
       "name": "flame.filewatch/get.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.RHJhZnQ": {
+          "Draft": {
             "additionalProperties": false,
             "allOf": [
               {
@@ -714,45 +584,18 @@
               "instructions"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.U25hcHNob3Q": {
-            "additionalProperties": false,
-            "properties": {
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "trigger": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.RHJhZnQ"
-              }
-            },
-            "required": [
-              "revision"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           },
           "trigger": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.RHJhZnQ"
+            "$ref": "#/$defs/Draft"
           }
         },
         "required": [
@@ -773,46 +616,6 @@
       "kind": "query",
       "name": "flame.filewatch/status.v1",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvZmlsZXdhdGNoL2ludGVybmFsL2ZpbGV3YXRjaA.U3RhdHVz": {
-            "additionalProperties": false,
-            "properties": {
-              "dispatchError": {
-                "type": "string"
-              },
-              "error": {
-                "type": "string"
-              },
-              "phase": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "inactive",
-                      "disabled",
-                      "watching",
-                      "failed"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              }
-            },
-            "required": [
-              "revision",
-              "phase"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -823,25 +626,17 @@
             "type": "string"
           },
           "phase": {
-            "allOf": [
-              {
-                "enum": [
-                  "inactive",
-                  "disabled",
-                  "watching",
-                  "failed"
-                ]
-              }
+            "enum": [
+              "inactive",
+              "disabled",
+              "watching",
+              "failed"
             ],
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           }
         },

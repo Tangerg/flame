@@ -18,7 +18,7 @@ type Contracts struct {
 	Search     *pluginmcp.Method[web.SearchRequest, wire.SearchResponse]
 	Fetch      *pluginmcp.Method[web.FetchRequest, capture.Page]
 	Browse     *pluginmcp.Method[wire.BrowseInput, capture.Page]
-	Request    *pluginmcp.Method[httpreq.Request, wire.HTTPResponse]
+	Request    *pluginmcp.Method[httpreq.Request, httpreq.Response]
 }
 
 func NewContracts() (Contracts, error) {
@@ -32,7 +32,7 @@ func NewContracts() (Contracts, error) {
 		Search:     pluginmcp.Implement[web.SearchRequest, wire.SearchResponse](methods, contracts.SearchV1Method),
 		Fetch:      pluginmcp.Implement[web.FetchRequest, capture.Page](methods, contracts.FetchV1Method),
 		Browse:     pluginmcp.Implement[wire.BrowseInput, capture.Page](methods, contracts.BrowseV1Method),
-		Request:    pluginmcp.Implement[httpreq.Request, wire.HTTPResponse](methods, contracts.RequestV1Method),
+		Request:    pluginmcp.Implement[httpreq.Request, httpreq.Response](methods, contracts.RequestV1Method),
 	}
 	if err := methods.Err(); err != nil {
 		return Contracts{}, err

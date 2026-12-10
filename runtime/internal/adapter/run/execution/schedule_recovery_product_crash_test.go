@@ -471,7 +471,7 @@ func readScheduleOwner(t *testing.T, packages, dataDirectory string, original sd
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := testsupport.CallCapability[testsupport.SchedulesListInput, testsupport.SchedulesPage](t.Context(), session, contract, "schedules", testsupport.SchedulesListV2Method, "", testsupport.SchedulesListInput{}, sdk.ParamsBase{})
+	page, err := testsupport.CallCapability[testsupport.SchedulesListV2Input, testsupport.SchedulesListV2Output](t.Context(), session, contract, "schedules", testsupport.SchedulesListV2Method, "", testsupport.SchedulesListV2Input{}, sdk.ParamsBase{})
 	if err != nil || len(page.Rows) != 1 || page.NextCursor != "" || page.Rows[0].Id == "" || page.Rows[0].Title != title {
 		t.Fatalf("original backend creation: %+v, %v", page, err)
 	}
@@ -490,7 +490,7 @@ func readScheduleOwner(t *testing.T, packages, dataDirectory string, original sd
 		t.Fatal(err)
 	}
 	// The model reads the same page with snake_case keys.
-	toolPage, err := pluginsdk.WireInput[testsupport.SchedulesPage](modelPage)
+	toolPage, err := pluginsdk.WireInput[testsupport.SchedulesListV2Output](modelPage)
 	if err != nil || toolPage != published {
 		t.Fatalf("model and typed pages differ: tool=%s typed=%s err=%v", toolPage, published, err)
 	}
@@ -528,7 +528,7 @@ func readScheduleOwner(t *testing.T, packages, dataDirectory string, original sd
 // published spelling.
 func wireSchedule(t *testing.T, model framevalue.JSON) framevalue.JSON {
 	t.Helper()
-	wire, err := pluginsdk.WireInput[testsupport.SchedulesListV2OutputScheduleSnapshot](model)
+	wire, err := pluginsdk.WireInput[testsupport.SchedulesSnapshot](model)
 	if err != nil {
 		t.Fatal(err)
 	}

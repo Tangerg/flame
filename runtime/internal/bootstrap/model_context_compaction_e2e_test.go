@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -26,6 +27,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/testsupport"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/chatclient"
+	"github.com/Tangerg/scope/models/catalog"
 )
 
 const modelCallsBeforeMidRunCompaction = 12
@@ -51,7 +53,7 @@ func TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall(t *testing.T)
 		testsupport.CurrentDistribution(t),
 		testDistributionPreset(t),
 	)
-	cfg.modelProviders = testChatResolver(client)
+	cfg.modelProviders = longContextResolver(client)
 	cfg.userHome = home
 	cfg.defaultWorkspacePath = home
 	cfg.maintenance = noMaintenance{}
@@ -178,7 +180,7 @@ func TestSteeringDuringContextPreparationReachesTheFirstModelCall(t *testing.T) 
 		}
 		return model.Call(ctx, request)
 	})}
-	host, api := openProtocolRuntime(t, caller)
+	host, api, _ := openLongContextRuntime(t, caller)
 	t.Cleanup(func() {
 		if err := host.Close(); err != nil {
 			t.Error(err)
@@ -238,6 +240,32 @@ func activateContinuityCompaction(t *testing.T, host *Instance) {
 	t.Helper()
 	runtime := &poMCPRuntime{t: t, Instance: host}
 	activateWorkflow(runtime, filepath.Join(firstPartyPackages, "trajectory"), "continuity-compaction", pluginsdk.CompactionReference, "continuity-compaction")
+}
+
+// The long-context fixtures declare their window so the 80% trigger fires once,
+// well inside one summary portion. The unknown-model default lands where the
+// transcript straddles the portion size.
+func longContextResolver(client chatclient.Client) staticTestChatResolver {
+	return staticTestChatResolver{client: &client, pricing: testsupport.Unpriced(), metadata: &catalog.Model{
+		ID: "claude-test", ToolCall: true, Limits: catalog.Limits{ContextWindow: 100_000},
+		Modalities: catalog.Modalities{Input: []catalog.Modality{catalog.ModalityText}, Output: []catalog.Modality{catalog.ModalityText}},
+	}}
+}
+
+func openLongContextRuntime(t *testing.T, model chat.Model) (*Instance, *delivery.Handler, *persistence.Bundle) {
+	t.Helper()
+	stores, err := persistence.Open(t.Context(), persistence.Config{DataDirectory: os.Getenv("FLAME_HOME"), ValidateDirectory: persistencefixture.UnleasedDirectory})
+	if err != nil {
+		t.Fatalf("open persistence: %v", err)
+	}
+	cfg := protocolRuntimeConfig(t, stores, model)
+	client, err := chatclient.New(model)
+	if err != nil {
+		t.Fatalf("build chat client: %v", err)
+	}
+	cfg.modelProviders = longContextResolver(client)
+	host, api := buildProtocolRuntime(t, cfg, stores.DataDirectory)
+	return host, api, stores
 }
 
 type longContextModel struct {

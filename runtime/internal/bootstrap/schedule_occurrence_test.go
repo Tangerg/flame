@@ -56,7 +56,7 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 		Name:   "schedules",
 	}, scheduleToolsReady)
 	oldWorkspace, newWorkspace := t.TempDir(), t.TempDir()
-	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{
+	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Enabled: true, Title: "Daily review", Instructions: "Review this workspace.",
 		Cron: "0 9 * * *", TimeZone: "Asia/Shanghai", Cwd: oldWorkspace,
 	}), "create-daily-schedule")
@@ -102,7 +102,7 @@ func TestUnavailableScheduleWorkspaceDoesNotBlockItsNextOccurrence(t *testing.T)
 	if err := db.QueryRowContext(ctx, `SELECT refusal FROM schedule_firings WHERE run_id = ?`, rejected).Scan(&reason); err != nil || !strings.Contains(reason, saved.Cwd) {
 		t.Fatalf("original refusal evidence = %q, %v", reason, err)
 	}
-	updated := r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateCommand{
+	updated := r.must(delivery.PluginsCall, scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
 		Id: saved.Id, ExpectedRevision: readSchedulePage(r, protocol.PageQuery{}).Data[0].Revision, Cwd: &newWorkspace,
 	}), "repair-schedule-workspace").(*protocol.CallPluginResponse)
 	if updated.Failure != nil {
@@ -140,7 +140,7 @@ func testAutomaticScheduleDispatch(t *testing.T, source, serverName string, rest
 		policy.Paused = true
 		policy = *r.must(delivery.ProjectsSetBackground, protocol.SetProjectBackgroundPolicyRequest{ProjectID: project.ID, Policy: policy}, "pause-project").(*protocol.ProjectBackgroundPolicy)
 	}
-	create := scheduleCreateRequest(r, testsupport.SchedulesDraft{
+	create := scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Enabled: true, ProjectId: &project.ID, Title: "Scheduled project check",
 		Instructions: "Complete the original scheduled work.", Cron: "0 0 1 1 *",
 		TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath,

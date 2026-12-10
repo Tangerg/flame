@@ -9,12 +9,11 @@ import (
 	"github.com/Tangerg/scope/models/catalog"
 )
 
-// A scripted model stands in for an installed provider: nothing to
-// release and every request admitted.
+// A scripted model stands in for an installed provider with nothing to
+// release.
 func OfflineChat(model chat.Model, counter modeladapter.InputTokenCounter, metadata *catalog.Model, pricing accounting.Pricing) (modeladapter.ResolvedChat, error) {
 	return modeladapter.NewResolvedChat(model, counter, metadata, pricing,
 		func(context.Context) error { return nil },
-		func(context.Context, *chat.Request) (bool, error) { return true, nil },
 	)
 }
 

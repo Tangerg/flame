@@ -4,31 +4,12 @@
     {
       "description": "Return an optional absolute activity cutoff for the supplied observation time. The caller alone admits and commits archival.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.QXJjaGl2ZVJlcXVlc3Q": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.YXJjaGl2ZVJlcXVlc3RQcm9qZWN0aW9u"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.YXJjaGl2ZVJlcXVlc3RQcm9qZWN0aW9u": {
-            "additionalProperties": false,
-            "properties": {
-              "now": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
-              }
-            },
-            "required": [
-              "now"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "now": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+            "format": "date-time",
+            "type": "string"
           }
         },
         "required": [
@@ -39,28 +20,12 @@
       "kind": "command",
       "name": "flame.skill-learning/archive.v2",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.QXJjaGl2ZUFkdmljZQ": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.YXJjaGl2ZUFkdmljZVByb2plY3Rpb24"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.YXJjaGl2ZUFkdmljZVByb2plY3Rpb24": {
-            "additionalProperties": false,
-            "properties": {
-              "inactiveSince": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
-              }
-            },
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "inactiveSince": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+            "format": "date-time",
+            "type": "string"
           }
         },
         "type": "object"
@@ -70,35 +35,6 @@
     {
       "description": "Mine a completed Run using bounded collaborators. Commit an admitted proposal and its original mining receipt in the same transaction.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UnVu": {
-            "additionalProperties": false,
-            "properties": {
-              "library": {
-                "type": "string"
-              },
-              "sessionId": {
-                "type": "string"
-              },
-              "toolCalls": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 0,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "library",
-              "sessionId",
-              "toolCalls"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -109,12 +45,7 @@
             "type": "string"
           },
           "toolCalls": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 0,
             "type": "integer"
           }
@@ -130,16 +61,26 @@
       "name": "flame.skill-learning/mine.v2",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.TWluZVJlc3VsdA": {
+          "Proposal": {
             "additionalProperties": false,
             "properties": {
-              "proposal": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UHJvcG9zYWw"
+              "previous": {
+                "type": "string"
+              },
+              "revises": {
+                "type": "boolean"
+              },
+              "skill": {
+                "$ref": "#/$defs/Skill"
               }
             },
+            "required": [
+              "skill",
+              "revises"
+            ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.U2tpbGw": {
+          "Skill": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -158,32 +99,13 @@
               "instructions"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UHJvcG9zYWw": {
-            "additionalProperties": false,
-            "properties": {
-              "previous": {
-                "type": "string"
-              },
-              "revises": {
-                "type": "boolean"
-              },
-              "skill": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.U2tpbGw"
-              }
-            },
-            "required": [
-              "skill",
-              "revises"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "proposal": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UHJvcG9zYWw"
+            "$ref": "#/$defs/Proposal"
           }
         },
         "type": "object"
@@ -193,20 +115,6 @@
     {
       "description": "Record a human decision for the current proposal and retain its original publication permit.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm": {
-            "additionalProperties": false,
-            "properties": {
-              "command": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "command"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -222,20 +130,6 @@
       "kind": "command",
       "name": "flame.skills/approve.v1",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UGVybWl0": {
-            "additionalProperties": false,
-            "properties": {
-              "decision": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "decision"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -254,7 +148,7 @@
       "description": "Record an interaction's original Skill source choices for exact receipt recovery.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRl": {
+          "Candidate": {
             "additionalProperties": false,
             "properties": {
               "name": {
@@ -273,25 +167,6 @@
               "scope"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRlcw": {
-            "additionalProperties": false,
-            "properties": {
-              "items": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRl"
-                },
-                "type": "array"
-              },
-              "library": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "library",
-              "items"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -299,7 +174,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRl"
+              "$ref": "#/$defs/Candidate"
             },
             "type": "array"
           },
@@ -317,22 +192,7 @@
       "name": "flame.skills/capture.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2F0YWxvZw": {
-            "additionalProperties": false,
-            "properties": {
-              "entries": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2hvaWNl"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "entries"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2hvaWNl": {
+          "Choice": {
             "additionalProperties": false,
             "properties": {
               "name": {
@@ -354,7 +214,7 @@
         "properties": {
           "entries": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2hvaWNl"
+              "$ref": "#/$defs/Choice"
             },
             "type": "array"
           }
@@ -370,7 +230,7 @@
       "description": "Close the original publication after the authorized filesystem owner confirms publication or a definite precondition conflict.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UGVybWl0": {
+          "Permit": {
             "additionalProperties": false,
             "properties": {
               "decision": {
@@ -382,27 +242,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UHVibGljYXRpb24": {
-            "additionalProperties": false,
-            "properties": {
-              "permit": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UGVybWl0"
-              },
-              "proposal": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm"
-              },
-              "published": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "proposal",
-              "permit",
-              "published"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm": {
+          "ReviewRef": {
             "additionalProperties": false,
             "properties": {
               "command": {
@@ -419,10 +259,10 @@
         "additionalProperties": false,
         "properties": {
           "permit": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UGVybWl0"
+            "$ref": "#/$defs/Permit"
           },
           "proposal": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm"
+            "$ref": "#/$defs/ReviewRef"
           },
           "published": {
             "type": "boolean"
@@ -449,7 +289,7 @@
       "description": "Select among the host-admitted Skill readers for a human catalog.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRl": {
+          "Candidate": {
             "additionalProperties": false,
             "properties": {
               "name": {
@@ -468,25 +308,6 @@
               "scope"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRlcw": {
-            "additionalProperties": false,
-            "properties": {
-              "items": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRl"
-                },
-                "type": "array"
-              },
-              "library": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "library",
-              "items"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -494,7 +315,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2FuZGlkYXRl"
+              "$ref": "#/$defs/Candidate"
             },
             "type": "array"
           },
@@ -512,22 +333,7 @@
       "name": "flame.skills/discover.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2F0YWxvZw": {
-            "additionalProperties": false,
-            "properties": {
-              "entries": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2hvaWNl"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "entries"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2hvaWNl": {
+          "Choice": {
             "additionalProperties": false,
             "properties": {
               "name": {
@@ -549,7 +355,7 @@
         "properties": {
           "entries": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.Q2hvaWNl"
+              "$ref": "#/$defs/Choice"
             },
             "type": "array"
           }
@@ -565,43 +371,7 @@
       "description": "Stage a reviewed library draft under its immutable originating command.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.RHJhZnQ": {
-            "additionalProperties": false,
-            "properties": {
-              "library": {
-                "type": "string"
-              },
-              "origin": {
-                "type": "string"
-              },
-              "previous": {
-                "type": "string"
-              },
-              "revises": {
-                "type": "boolean"
-              },
-              "scope": {
-                "type": "string"
-              },
-              "skill": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.U2tpbGw"
-              },
-              "sourceSession": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "library",
-              "scope",
-              "skill",
-              "origin",
-              "sourceSession",
-              "revises",
-              "previous"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.U2tpbGw": {
+          "Skill": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -641,7 +411,7 @@
             "type": "string"
           },
           "skill": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.U2tpbGw"
+            "$ref": "#/$defs/Skill"
           },
           "sourceSession": {
             "type": "string"
@@ -661,20 +431,6 @@
       "kind": "command",
       "name": "flame.skills/propose.v1",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm": {
-            "additionalProperties": false,
-            "properties": {
-              "command": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "command"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -692,20 +448,6 @@
     {
       "description": "Withdraw an exact pending proposal before approval.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm": {
-            "additionalProperties": false,
-            "properties": {
-              "command": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "command"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -731,24 +473,6 @@
     {
       "description": "List outstanding proposal commands in the admitted libraries, including publications awaiting confirmation.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.TGlicmFyaWVz": {
-            "additionalProperties": false,
-            "properties": {
-              "repository": {
-                "type": "string"
-              },
-              "user": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "repository",
-              "user"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -769,22 +493,7 @@
       "name": "flame.skills/reviews.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UXVldWU": {
-            "additionalProperties": false,
-            "properties": {
-              "proposals": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "proposals"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm": {
+          "ReviewRef": {
             "additionalProperties": false,
             "properties": {
               "command": {
@@ -802,7 +511,7 @@
         "properties": {
           "proposals": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbHVnaW4vc2tpbGxsZWFybmluZw.UmV2aWV3UmVm"
+              "$ref": "#/$defs/ReviewRef"
             },
             "type": "array"
           }

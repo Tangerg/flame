@@ -10,7 +10,6 @@ import (
 
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/knowledge"
 	"github.com/Tangerg/flame/plugins/knowledgebase/internal/wire"
-	"github.com/Tangerg/flame/sdk/go/instant"
 	storage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 )
 
@@ -22,7 +21,7 @@ type claimVersion struct {
 	Statement  string                  `json:"statement"`
 	Reason     string                  `json:"reason"`
 	Citations  []wire.MaterialCitation `json:"citations"`
-	AcceptedAt instant.Timestamp       `json:"acceptedAt"`
+	AcceptedAt time.Time               `json:"acceptedAt"`
 }
 
 func (s *store) readEvidence(ctx context.Context, project string, citation wire.MaterialCitation) (wire.ClaimEvidence, error) {
@@ -100,7 +99,7 @@ func (s *store) acceptClaim(ctx context.Context, input wire.ClaimAcceptInput) (s
 	if count >= 128 {
 		return empty, knowledge.ErrCapacity
 	}
-	newVersion := claimVersion{Statement: input.Statement, Reason: input.Reason, Citations: input.Citations, AcceptedAt: instant.Timestamp{Time: time.Now().UTC()}}
+	newVersion := claimVersion{Statement: input.Statement, Reason: input.Reason, Citations: input.Citations, AcceptedAt: time.Now().UTC()}
 	view, err := s.renderClaim(ctx, input.Project, input.ID, head+1, newVersion)
 	if err != nil {
 		return empty, err

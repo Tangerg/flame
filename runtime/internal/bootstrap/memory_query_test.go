@@ -15,7 +15,7 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 )
 
-func memoryQuery(r *poMCPRuntime, input memorycontract.ListInput) (protocol.CallPluginRequest, error) {
+func memoryQuery(r *poMCPRuntime, input memorycontract.ListV3Input) (protocol.CallPluginRequest, error) {
 	providers := r.must(delivery.PluginsListProviders, struct{}{}, "").(*protocol.List[protocol.PluginProviderSelection])
 	installations := r.must(delivery.PluginsList, struct{}{}, "").(*protocol.List[protocol.PluginInstallation])
 	contracts, err := plugincontract.ParseCapability([]byte(memorycontract.CapabilityJSON))
@@ -53,7 +53,7 @@ func memoryQuery(r *poMCPRuntime, input memorycontract.ListInput) (protocol.Call
 	return protocol.CallPluginRequest{}, protocol.ErrPluginUnavailable
 }
 
-func memoryQueryResult(r *poMCPRuntime, input memorycontract.ListInput) protocol.OperationResult {
+func memoryQueryResult(r *poMCPRuntime, input memorycontract.ListV3Input) protocol.OperationResult {
 	request, err := memoryQuery(r, input)
 	if err != nil {
 		return protocol.OperationResult{Failure: protocol.ProjectError(err)}
@@ -61,7 +61,7 @@ func memoryQueryResult(r *poMCPRuntime, input memorycontract.ListInput) protocol
 	return r.Endpoint().Invoke(r.t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
 }
 
-func readMemoryPage(r *poMCPRuntime, input memorycontract.ListInput) *protocol.Page[*memorycontract.ListV3OutputContractItem] {
+func readMemoryPage(r *poMCPRuntime, input memorycontract.ListV3Input) *protocol.Page[*memorycontract.ListV3OutputItem] {
 	r.t.Helper()
 	result := memoryQueryResult(r, input)
 	if result.Failure != nil {
@@ -71,16 +71,16 @@ func readMemoryPage(r *poMCPRuntime, input memorycontract.ListInput) *protocol.P
 	if reply.Failure != nil {
 		r.t.Fatal(reply.Failure)
 	}
-	var page memorycontract.Page
+	var page memorycontract.ListV3Output
 	if err := json.Unmarshal([]byte(reply.Output), &page); err != nil {
 		r.t.Fatal(err)
 	}
 	return protocol.NewPageWithCursor(page.Rows, page.NextCursor)
 }
 
-func memoryAddRequest(r *poMCPRuntime, input memorycontract.AddInput) protocol.CallPluginRequest {
+func memoryAddRequest(r *poMCPRuntime, input memorycontract.AddV3Input) protocol.CallPluginRequest {
 	r.t.Helper()
-	request, err := memoryQuery(r, memorycontract.ListInput{})
+	request, err := memoryQuery(r, memorycontract.ListV3Input{})
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -92,13 +92,13 @@ func memoryAddRequest(r *poMCPRuntime, input memorycontract.AddInput) protocol.C
 	return request
 }
 
-func mustMemoryAdd(r *poMCPRuntime, request protocol.CallPluginRequest, key string) *memorycontract.AddV3OutputContractItem {
+func mustMemoryAdd(r *poMCPRuntime, request protocol.CallPluginRequest, key string) *memorycontract.AddV3OutputItem {
 	r.t.Helper()
 	reply := r.must(delivery.PluginsCall, request, key).(*protocol.CallPluginResponse)
 	if reply.Failure != nil {
 		r.t.Fatal(reply.Failure)
 	}
-	var result memorycontract.AddResult
+	var result memorycontract.AddV3Output
 	if err := json.Unmarshal([]byte(reply.Output), &result); err != nil {
 		r.t.Fatal(err)
 	}

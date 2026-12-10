@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/plugins/web/internal/capture"
 	"github.com/Tangerg/flame/plugins/web/internal/wire"
-	"github.com/Tangerg/flame/sdk/go/instant"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -63,7 +62,7 @@ func (r *research) searchWeb(ctx context.Context, input web.SearchRequest) (wire
 	for index, source := range response.Results {
 		result.Results[index] = wire.SearchResult{
 			Title: source.Title, URL: source.URL, Snippet: source.Snippet,
-			FaviconURL: source.FaviconURL, PublishedTime: instant.Timestamp{Time: source.PublishedTime}, Source: source.Source,
+			FaviconURL: source.FaviconURL, PublishedTime: source.PublishedTime, Source: source.Source,
 		}
 	}
 	return result, nil

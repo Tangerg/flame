@@ -1,25 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "Advice": {
-      "additionalProperties": false,
-      "properties": {
-        "decision": {
-          "$ref": "#/$defs/CommandDecision"
-        },
-        "diagnostics": {
-          "items": {
-            "$ref": "#/$defs/Diagnostic"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "decision",
-        "diagnostics"
-      ],
-      "type": "object"
-    },
     "CommandDecision": {
       "additionalProperties": false,
       "properties": {
@@ -33,14 +14,10 @@
           "type": "string"
         },
         "verdict": {
-          "allOf": [
-            {
-              "enum": [
-                "allow",
-                "deny",
-                "ask"
-              ]
-            }
+          "enum": [
+            "allow",
+            "deny",
+            "ask"
           ],
           "type": "string"
         }
@@ -67,85 +44,6 @@
       "type": "object"
     },
     "DiscoverV1Input": {
-      "$ref": "#/$defs/Discovery"
-    },
-    "DiscoverV1Output": {
-      "items": {
-        "$ref": "#/$defs/DiscoverV1OutputHookHook"
-      },
-      "type": "array"
-    },
-    "DiscoverV1OutputHookHook": {
-      "additionalProperties": false,
-      "properties": {
-        "command": {
-          "type": "string"
-        },
-        "event": {
-          "allOf": [
-            {
-              "enum": [
-                "PreToolUse",
-                "PostToolUse",
-                "UserPromptSubmit",
-                "SessionStart",
-                "PreCompact",
-                "Stop",
-                "Notification"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "failurePolicy": {
-          "allOf": [
-            {
-              "enum": [
-                "advisory",
-                "required"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "inject": {
-          "type": "string"
-        },
-        "matcher": {
-          "type": "string"
-        },
-        "scope": {
-          "allOf": [
-            {
-              "enum": [
-                "global",
-                "repository"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "source": {
-          "type": "string"
-        },
-        "timeoutMillis": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        }
-      },
-      "required": [
-        "event",
-        "scope",
-        "source"
-      ],
-      "type": "object"
-    },
-    "Discovery": {
       "additionalProperties": false,
       "properties": {
         "cwd": {
@@ -168,39 +66,34 @@
       ],
       "type": "object"
     },
-    "EvaluateV1Input": {
-      "$ref": "#/$defs/Evaluation"
+    "DiscoverV1Output": {
+      "items": {
+        "$ref": "#/$defs/DiscoverV1OutputHook"
+      },
+      "type": "array"
     },
-    "EvaluateV1InputHookHook": {
+    "DiscoverV1OutputHook": {
       "additionalProperties": false,
       "properties": {
         "command": {
           "type": "string"
         },
         "event": {
-          "allOf": [
-            {
-              "enum": [
-                "PreToolUse",
-                "PostToolUse",
-                "UserPromptSubmit",
-                "SessionStart",
-                "PreCompact",
-                "Stop",
-                "Notification"
-              ]
-            }
+          "enum": [
+            "PreToolUse",
+            "PostToolUse",
+            "UserPromptSubmit",
+            "SessionStart",
+            "PreCompact",
+            "Stop",
+            "Notification"
           ],
           "type": "string"
         },
         "failurePolicy": {
-          "allOf": [
-            {
-              "enum": [
-                "advisory",
-                "required"
-              ]
-            }
+          "enum": [
+            "advisory",
+            "required"
           ],
           "type": "string"
         },
@@ -211,13 +104,9 @@
           "type": "string"
         },
         "scope": {
-          "allOf": [
-            {
-              "enum": [
-                "global",
-                "repository"
-              ]
-            }
+          "enum": [
+            "global",
+            "repository"
           ],
           "type": "string"
         },
@@ -225,12 +114,84 @@
           "type": "string"
         },
         "timeoutMillis": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event",
+        "scope",
+        "source"
+      ],
+      "type": "object"
+    },
+    "EvaluateV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "declarativeOnly": {
+          "type": "boolean"
+        },
+        "input": {
+          "$ref": "#/$defs/Input"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/EvaluateV1InputHook"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "rules",
+        "input"
+      ],
+      "type": "object"
+    },
+    "EvaluateV1InputHook": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "event": {
+          "enum": [
+            "PreToolUse",
+            "PostToolUse",
+            "UserPromptSubmit",
+            "SessionStart",
+            "PreCompact",
+            "Stop",
+            "Notification"
           ],
+          "type": "string"
+        },
+        "failurePolicy": {
+          "enum": [
+            "advisory",
+            "required"
+          ],
+          "type": "string"
+        },
+        "inject": {
+          "type": "string"
+        },
+        "matcher": {
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "global",
+            "repository"
+          ],
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "timeoutMillis": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         }
       },
@@ -242,27 +203,21 @@
       "type": "object"
     },
     "EvaluateV1Output": {
-      "$ref": "#/$defs/Advice"
-    },
-    "Evaluation": {
       "additionalProperties": false,
       "properties": {
-        "declarativeOnly": {
-          "type": "boolean"
+        "decision": {
+          "$ref": "#/$defs/CommandDecision"
         },
-        "input": {
-          "$ref": "#/$defs/Input"
-        },
-        "rules": {
+        "diagnostics": {
           "items": {
-            "$ref": "#/$defs/EvaluateV1InputHookHook"
+            "$ref": "#/$defs/Diagnostic"
           },
           "type": "array"
         }
       },
       "required": [
-        "rules",
-        "input"
+        "decision",
+        "diagnostics"
       ],
       "type": "object"
     },
@@ -273,18 +228,14 @@
           "type": "string"
         },
         "event": {
-          "allOf": [
-            {
-              "enum": [
-                "PreToolUse",
-                "PostToolUse",
-                "UserPromptSubmit",
-                "SessionStart",
-                "PreCompact",
-                "Stop",
-                "Notification"
-              ]
-            }
+          "enum": [
+            "PreToolUse",
+            "PostToolUse",
+            "UserPromptSubmit",
+            "SessionStart",
+            "PreCompact",
+            "Stop",
+            "Notification"
           ],
           "type": "string"
         },

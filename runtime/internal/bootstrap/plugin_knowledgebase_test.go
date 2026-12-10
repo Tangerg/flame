@@ -132,14 +132,14 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 		}
 		return response
 	}
-	input := testsupport.KnowledgebaseImportInput{Content: &testsupport.KnowledgebaseContent{}, ExpectedRevision: generatedNumber(t, "0")}
+	input := testsupport.KnowledgebaseImportV1Input{Content: &testsupport.KnowledgebaseContent{}, ExpectedRevision: generatedNumber(t, "0")}
 	input.Content.Id, input.Content.Title = "fruit", "Fruit guide"
 	input.Content.Source, input.Content.Text = "docs/fruit.md", "apple guide"
 	first := call(testsupport.KnowledgebaseImportV1Method, input, "knowledge-import")
 	if replay := call(testsupport.KnowledgebaseImportV1Method, input, "knowledge-import"); replay.Output != first.Output || kb.embeddings.Load() != 1 {
 		t.Fatalf("import repeated its model exchange: %+v, count=%d", replay, kb.embeddings.Load())
 	}
-	typed := call(testsupport.KnowledgebaseSearchV2Method, testsupport.KnowledgebaseSearchInput{Query: "apple", Limit: generatedNumber(t, "2")}, "")
+	typed := call(testsupport.KnowledgebaseSearchV2Method, testsupport.KnowledgebaseSearchV2Input{Query: "apple", Limit: generatedNumber(t, "2")}, "")
 	contextContract, err := pluginsdk.ModelContextContract()
 	if err != nil {
 		t.Fatal(err)
@@ -176,11 +176,11 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	}
 	beforeRead := kb.embeddings.Load()
 	read := call(testsupport.KnowledgebaseReadV2Method, map[string]any{"id": "fruit", "page": 1}, "")
-	var original testsupport.KnowledgebaseDocumentRead
+	var original testsupport.KnowledgebaseReadV2Output
 	if err := json.Unmarshal([]byte(read.Output), &original); err != nil || original.Text != input.Content.Text || kb.embeddings.Load() != beforeRead {
 		t.Fatalf("installed original read performed embedding or lost text: %+v %v", original, err)
 	}
-	reindex := testsupport.KnowledgebaseReindexV1InputWireDocumentInput{Id: "fruit", ExpectedRevision: original.Document.Revision}
+	reindex := testsupport.KnowledgebaseReindexV1Input{Id: "fruit", ExpectedRevision: original.Document.Revision}
 	rebuilt := call(testsupport.KnowledgebaseReindexV1Method, reindex, "knowledge-reindex")
 	if replay := call(testsupport.KnowledgebaseReindexV1Method, reindex, "knowledge-reindex"); replay.Output != rebuilt.Output || kb.embeddings.Load() != beforeRead+1 {
 		t.Fatalf("installed reindex repeated embedding: %+v count=%d", replay, kb.embeddings.Load())
@@ -189,7 +189,7 @@ func TestKnowledgeBaseInstalledEntriesShareRetrievalAndLeaveConversationWithCore
 	// A Project's document reaches only that Project's Runs, through both the
 	// automatic context and the model's own search.
 	orchard := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Orchard"}, "orchard").(*protocol.Project)
-	scoped := testsupport.KnowledgebaseImportInput{Content: &testsupport.KnowledgebaseContent{Project: &orchard.ID}, ExpectedRevision: generatedNumber(t, "0")}
+	scoped := testsupport.KnowledgebaseImportV1Input{Content: &testsupport.KnowledgebaseContent{Project: &orchard.ID}, ExpectedRevision: generatedNumber(t, "0")}
 	scoped.Content.Id, scoped.Content.Title = "ledger", "Orchard ledger"
 	scoped.Content.Source, scoped.Content.Text = "docs/ledger.md", "apple ledger"
 	call(testsupport.KnowledgebaseImportV1Method, scoped, "knowledge-import-ledger")

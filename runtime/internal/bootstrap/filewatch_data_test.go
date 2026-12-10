@@ -122,10 +122,10 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 			}
 		}
 	}
-	watchPhase := func(phase testsupport.FilewatchStatusPhase, revision string) bool {
-		var result testsupport.FilewatchStatus
+	watchPhase := func(phase testsupport.FilewatchStatusV1OutputPhase, revision string) bool {
+		var result testsupport.FilewatchStatusV1Output
 		watchCall(testsupport.FilewatchStatusV1Method, struct{}{}, "", &result)
-		if result.Phase == testsupport.FilewatchStatusPhaseFailed {
+		if result.Phase == testsupport.FilewatchStatusV1OutputPhaseFailed {
 			t.Fatalf("file watch failed: %+v", result)
 		}
 		return result.Phase == phase && result.Revision.String() == revision
@@ -135,9 +135,9 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 		watchCall(testsupport.FilewatchEventsV1Method, struct{}{}, "", &result)
 		return result
 	}
-	read := func(id string) testsupport.FilewatchEvent {
-		var result testsupport.FilewatchEvent
-		watchCall(testsupport.FilewatchEventV1Method, testsupport.FilewatchEventInput{Id: id}, "", &result)
+	read := func(id string) testsupport.FilewatchEventV1Output {
+		var result testsupport.FilewatchEventV1Output
+		watchCall(testsupport.FilewatchEventV1Method, testsupport.FilewatchEventV1Input{Id: id}, "", &result)
 		return result
 	}
 	root := r.must(delivery.WorkspacesResolve, protocol.ResolveWorkspaceRequest{Ref: &protocol.WorkspaceRef{Path: cfg.defaultWorkspacePath}}, "").(*protocol.WorkspaceInfo)
@@ -169,19 +169,19 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 		InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion, protocol.InterruptApproval},
 	}}
 	ctx := delivery.WithRequestMeta(t.Context(), meta)
-	watchCall(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureInput{
-		ExpectedRevision: generatedNumber(t, "1"), Trigger: &testsupport.FilewatchConfigureV1InputFilewatchDraft{
+	watchCall(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{
+		ExpectedRevision: generatedNumber(t, "1"), Trigger: &testsupport.FilewatchConfigureV1InputDraft{
 			Title: "M1", ProjectId: &project.ID, Workspace: root.Ref.Path, Paths: []string{"east.csv", "west.csv"}, Instructions: instructions, TargetSessionId: &session.ID, CapturePartitions: new(true),
 		},
 	}, "follow-data", nil)
-	wait("active method", func() bool { return watchPhase(testsupport.FilewatchStatusPhaseWatching, "2") })
+	wait("active method", func() bool { return watchPhase(testsupport.FilewatchStatusV1OutputPhaseWatching, "2") })
 	write(east, "P1,2\nP2,80")
 	wait("admission of D1", func() bool {
 		values := events()
 		if len(values) == 1 && values[0].Accepted {
 			return true
 		}
-		var status testsupport.FilewatchStatus
+		var status testsupport.FilewatchStatusV1Output
 		watchCall(testsupport.FilewatchStatusV1Method, struct{}{}, "", &status)
 		if status.DispatchError != nil {
 			t.Fatalf("initial D1 dispatch failed: %s", *status.DispatchError)
@@ -235,7 +235,7 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 	schedules := r.installAndInspect(filepath.Join(firstPartyPackages, "schedules"), "install-data-schedules")
 	r.must(delivery.PluginsSetEnablement, protocol.SetPluginEnablementRequest{InstallationID: schedules.ID, Enabled: true}, "enable-data-schedules")
 	r.must(delivery.PluginsSelectProvider, protocol.SelectPluginProviderRequest{Role: "schedules", InstallationID: schedules.ID, Contribution: "schedules-provider"}, "select-data-schedules")
-	schedule := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{
+	schedule := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		ProjectId: &project.ID, Enabled: true, Title: "Check data", Instructions: "Check the captured data",
 		Cron: "0 0 1 1 *", TimeZone: "UTC", Cwd: cfg.defaultWorkspacePath,
 	}), "create-project-schedule")
@@ -257,8 +257,8 @@ func TestFilewatchResumesTheSamePartialDataMethodWithPinnedInputs(t *testing.T) 
 		second.Capture.Revision.String() != "2" || second.Capture.Trigger.Instructions != instructions {
 		t.Fatalf("D2 lost its pinned inputs or used the D1 denominator: D1=%+v D2=%+v", first.Capture, second.Capture)
 	}
-	watchCall(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureInput{ExpectedRevision: generatedNumber(t, "2")}, "stop-future-data", nil)
-	wait("disabled rule", func() bool { return watchPhase(testsupport.FilewatchStatusPhaseDisabled, "3") })
+	watchCall(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{ExpectedRevision: generatedNumber(t, "2")}, "stop-future-data", nil)
+	wait("disabled rule", func() bool { return watchPhase(testsupport.FilewatchStatusV1OutputPhaseDisabled, "3") })
 	// The reopened Run must still use the capture from before the subscriber stopped.
 	write(east, "P1,99\nP2,80")
 	r = reopenPluginRuntime(t, r, &cfg)

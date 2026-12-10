@@ -8,19 +8,15 @@ import (
 	"iter"
 	"time"
 
+	framemcp "github.com/Tangerg/frame/sdk/go/mcp"
+
 	modeladapter "github.com/Tangerg/flame/runtime/internal/adapter/integration/model"
 	modelapp "github.com/Tangerg/flame/runtime/internal/application/integration/models"
-	"github.com/Tangerg/flame/runtime/internal/domain/modelref"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
-	"github.com/Tangerg/flame/sdk/go/extension"
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
-	"github.com/Tangerg/flame/sdk/go/scopewire"
 
-	framecall "github.com/Tangerg/frame/sdk/go/call"
-	"github.com/Tangerg/frame/sdk/go/process"
-	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"
@@ -94,9 +90,6 @@ func (p *ModelProviders) Verify(ctx context.Context, connection modelprovider.Co
 type providerChat struct{ use *providerUse }
 
 func (p *providerChat) Call(ctx context.Context, request *chat.Request) (*chat.Response, error) {
-	if err := p.use.admitRequest(ctx, request); err != nil {
-		return nil, notExecuted(err)
-	}
 	if err := request.Validate(); err != nil {
 		return nil, notExecuted(err)
 	}
@@ -110,7 +103,7 @@ func (p *providerChat) Call(ctx context.Context, request *chat.Request) (*chat.R
 	}
 	result, err := providerMethod(ctx, p.use, method, caller.ID, modelprovider.ChatRequest{Handle: p.use.handle, Request: *request.Clone()})
 	if err != nil {
-		return nil, unconfirmedProvider(err)
+		return nil, exchangeFailure(err)
 	}
 	if err := result.Validate(); err != nil {
 		return result.Response, unconfirmedProvider(err)
@@ -139,12 +132,9 @@ func (p *streamingProviderChat) Stream(ctx context.Context, request *chat.Reques
 	}
 }
 
-type providerStream = iter.Seq2[pluginmcp.StreamValue[scopewire.ResponseDelta, modelprovider.StreamReceipt], error]
+type providerStream = iter.Seq2[pluginmcp.StreamValue[chat.ResponseDelta, modelprovider.StreamReceipt], error]
 
 func (p *streamingProviderChat) openStream(ctx context.Context, request *chat.Request) (_ providerStream, _ func() error, err error) {
-	if err := p.use.admitRequest(ctx, request); err != nil {
-		return nil, nil, err
-	}
 	if err := request.Validate(); err != nil {
 		return nil, nil, err
 	}
@@ -242,9 +232,6 @@ func relayProviderStream(sender *modelStreamSender, stream providerStream) {
 type providerCounter struct{ use *providerUse }
 
 func (p *providerCounter) CountInputTokens(ctx context.Context, request *chat.Request) (int64, error) {
-	if err := p.use.admitRequest(ctx, request); err != nil {
-		return 0, err
-	}
 	if err := request.Validate(); err != nil {
 		return 0, err
 	}
@@ -281,21 +268,9 @@ func (p *providerEmbedding) Call(ctx context.Context, request *embedding.Request
 		return nil, notExecuted(err)
 	}
 	input := modelprovider.EmbeddingRequest{Handle: p.use.handle, Request: encoded}
-	admitted, err := framevalue.EncodeJSON(input)
-	if err != nil {
-		return nil, notExecuted(err)
-	}
-	target, err := providerContext(ctx, p.use.binding, caller.ID)
-	if err != nil {
-		return nil, notExecuted(err)
-	}
-	fits, err := p.use.frameFits(target, method.Name(), caller.ID, admitted)
-	if err != nil || !fits {
-		return nil, notExecuted(errors.Join(err, errors.New("model provider: embedding request exceeds transport capacity")))
-	}
 	result, err := providerMethod(ctx, p.use, method, caller.ID, input)
 	if err != nil {
-		return nil, unconfirmedProvider(err)
+		return nil, exchangeFailure(err)
 	}
 	if err := result.Validate(); err != nil {
 		return nil, unconfirmedProvider(err)
@@ -335,65 +310,15 @@ func providerFailure(failure *modelprovider.Failure) error {
 	return &coreinvocation.Failure{Kind: failure.Execution, Cause: &run.FailureError{Kind: kind, RetryAfter: delay, Err: cause}}
 }
 
+// A request the transport refused to send never reached the provider; any
+// other exchange failure leaves the provider's outcome unknown.
+func exchangeFailure(err error) error {
+	if errors.Is(err, framemcp.ErrNotSent) {
+		return notExecuted(err)
+	}
+	return unconfirmedProvider(err)
+}
+
 func unconfirmedProvider(err error) error {
 	return &coreinvocation.Failure{Kind: coreinvocation.FailureUnknown, Cause: &run.FailureError{Kind: run.FailureProviderUnavailable, Err: fmt.Errorf("model provider: exchange is unconfirmed: %w", err)}}
-}
-
-func (u *providerUse) futureRequestFits(ctx context.Context, request *chat.Request) (bool, error) {
-	caller, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return false, err
-	}
-	// The future call is measured under a placeholder identity of real length,
-	// distinct from its parent, so the frame estimate matches the actual call.
-	id := modelref.NewEndpointID(uuid.Nil.String())
-	if caller.ID == id {
-		id = modelref.NewEndpointID(uuid.Max.String())
-	}
-	ctx, err = pluginmcp.WithInvocation(ctx, framecall.Invocation{ID: id, Origin: caller.Origin, Parent: caller.ID, Target: framecall.Target{Scope: extension.ScopeCall, Reference: id}})
-	if err != nil {
-		return false, err
-	}
-	return u.requestFits(ctx, request)
-}
-
-func (u *providerUse) requestFits(ctx context.Context, request *chat.Request) (bool, error) {
-	if request == nil {
-		return false, errors.New("model provider: request is required")
-	}
-	caller, err := pluginmcp.InvocationFromContext(ctx)
-	if err != nil {
-		return false, err
-	}
-	input, err := framevalue.EncodeJSON(modelprovider.ChatRequest{Handle: u.handle, Request: *request.Clone()})
-	if err != nil {
-		return false, err
-	}
-	ctx, err = providerContext(ctx, u.binding, caller.ID)
-	if err != nil {
-		return false, err
-	}
-	for _, name := range u.requestMethods {
-		fits, err := u.frameFits(ctx, name, caller.ID, input)
-		if err != nil || !fits {
-			return fits, err
-		}
-	}
-	return true, nil
-}
-
-func (u *providerUse) admitRequest(ctx context.Context, request *chat.Request) error {
-	fits, err := u.requestFits(ctx, request)
-	if err != nil {
-		return err
-	}
-	if !fits {
-		return errors.New("model provider: complete request exceeds transport capacity")
-	}
-	return nil
-}
-
-func (u *providerUse) frameFits(ctx context.Context, name, id string, input framevalue.JSON) (bool, error) {
-	size, err := pluginmcp.ProcessRequestFrameBytes(ctx, u.owner.contract, u.binding.Export, name, pluginmcp.CommandID(id), input, sdk.ParamsBase{})
-	return size <= process.MaxFrameBytes(), err
 }

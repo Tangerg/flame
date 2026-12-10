@@ -17,7 +17,6 @@ import (
 	"unicode/utf8"
 
 	contractwire "github.com/Tangerg/flame/plugins/github/internal/wire"
-	"github.com/Tangerg/flame/sdk/go/instant"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
@@ -261,7 +260,7 @@ type issueWire struct {
 	URL         string             `json:"html_url"`
 	User        *userWire          `json:"user"`
 	PullRequest *struct{}          `json:"pull_request"`
-	UpdatedAt   instant.Timestamp  `json:"updated_at"`
+	UpdatedAt   time.Time          `json:"updated_at"`
 	Labels      []struct {
 		Name string `json:"name"`
 	} `json:"labels"`

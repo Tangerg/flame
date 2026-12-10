@@ -1,7 +1,6 @@
 package delivery
 
 import (
-	"bytes"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"fmt"
@@ -109,28 +108,10 @@ func portableArtifactFromWire(art protocol.SessionArtifact) (sessions.PortableSn
 	}, nil
 }
 
-// Messages ride RawMessage, so the strict request decoder cannot see fields
-// Scope's custom codecs would ignore; comparing canonical JSON before and after
-// the typed decode closes that hole.
 func portableMessageFromArtifact(path string, encoded jsontext.Value) (chat.Message, error) {
 	var message chat.Message
-	if err := json.Unmarshal(encoded, &message); err != nil {
+	if err := json.Unmarshal(encoded, &message, json.RejectUnknownMembers(true)); err != nil {
 		return chat.Message{}, invalidArtifact(path, "%v", err)
-	}
-	reencoded, err := json.Marshal(message, json.Deterministic(true))
-	if err != nil {
-		return chat.Message{}, invalidArtifact(path, "re-encode: %v", err)
-	}
-	input := jsontext.Value(bytes.Clone(encoded))
-	if err := input.Canonicalize(); err != nil {
-		return chat.Message{}, invalidArtifact(path, "canonicalize input: %v", err)
-	}
-	output := jsontext.Value(reencoded)
-	if err := output.Canonicalize(); err != nil {
-		return chat.Message{}, invalidArtifact(path, "canonicalize decoded value: %v", err)
-	}
-	if !bytes.Equal(input, output) {
-		return chat.Message{}, invalidArtifact(path, "contains fields or values unsupported by artifact version %d", protocol.SessionArtifactVersion)
 	}
 	return message, nil
 }

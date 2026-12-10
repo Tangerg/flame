@@ -9,6 +9,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.a2a/send.v1` | command | installation | Send one message up to 64 KiB to a configured remote agent. Return the remote task or message and the original requestId. A response is bounded to 2 MiB. Preserve the command identity: an unconfirmed send must never be resubmitted. |
 | `flame.a2a/status.v1` | query | installation | Read the remote task bound to the original requestId, using its captured endpoint and task identity. This does not replay a send or advance local task state. |
 
-Capability `flame.a2a.v1` exposes the declared methods. The published contract digest is `384c486a21c9640fa0f69f63ae20110ee73e675344b4e503f38e27352b9bf483`.
+Capability `flame.a2a.v1` exposes the declared methods. The published contract digest is `a86c21db3ffa5a269c0ada1bc481e5f22410fd79ee64c34b7b2b72df414032a0`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

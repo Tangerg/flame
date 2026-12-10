@@ -106,7 +106,7 @@ func (c *Coordinator) followRelease(ctx context.Context, source ReleaseSource, b
 	}
 	// Stage and select share the Frame projection transaction. A pending
 	// manual candidate or a changed tracking decision wins before staging.
-	bound := context.WithValue(ctx, installationPreparationKey{}, func(tx context.Context) error {
+	stage := func(tx context.Context) error {
 		current, err := c.installationSnapshot(tx, id)
 		if err != nil {
 			return err
@@ -116,8 +116,8 @@ func (c *Coordinator) followRelease(ctx context.Context, source ReleaseSource, b
 			return plugin.ErrStale
 		}
 		return c.store.Stage(tx, staged)
-	})
-	if err := c.selectRelease(bound, before, staged, nil); err != nil {
+	}
+	if err := c.selectRelease(ctx, before, staged, releaseChange{prepare: stage}); err != nil {
 		return fmt.Errorf("follow plugin %s %s: %w", entry.Package, entry.Version, err)
 	}
 	slog.InfoContext(ctx, "plugin followed a newer release", telemetry.InstallationID(id), slog.String("version", entry.Version))

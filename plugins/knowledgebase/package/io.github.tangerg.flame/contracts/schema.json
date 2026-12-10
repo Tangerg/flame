@@ -2,193 +2,18 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
     "AcceptClaimV1Input": {
-      "$ref": "#/$defs/ClaimAcceptInput"
-    },
-    "AcceptClaimV1InputWireMaterialCitation": {
-      "additionalProperties": false,
-      "properties": {
-        "documentId": {
-          "maxLength": 128,
-          "minLength": 1,
-          "type": "string"
-        },
-        "firstColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "First character, from 1, when the range is one line.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "firstLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "First line, from 1.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "lastColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "Last character, inclusive, when the range is one line.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "lastLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "Last line, inclusive.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "Page number, from 1.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "documentId",
-        "revision",
-        "page",
-        "firstLine",
-        "lastLine"
-      ],
-      "type": "object"
-    },
-    "AcceptClaimV1Output": {
-      "$ref": "#/$defs/ClaimReceipt"
-    },
-    "AcceptClaimV1OutputInstantTimestamp": {
-      "type": "string"
-    },
-    "AcceptWorkV1Input": {
-      "$ref": "#/$defs/WorkAccept"
-    },
-    "AcceptWorkV1InputWireArtifactRef": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "pattern": "^[a-f0-9]{64}$",
-          "type": "string"
-        },
-        "installationId": {
-          "type": "string"
-        },
-        "object": {
-          "maxLength": 2048,
-          "type": "string"
-        },
-        "revision": {
-          "pattern": "^[a-f0-9]{64}$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "installationId",
-        "id",
-        "revision"
-      ],
-      "type": "object"
-    },
-    "AcceptWorkV1InputWireResearchMethod": {
-      "additionalProperties": false,
-      "properties": {
-        "instructions": {
-          "maxLength": 8192,
-          "minLength": 1,
-          "type": "string"
-        },
-        "name": {
-          "maxLength": 128,
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "name",
-        "instructions"
-      ],
-      "type": "object"
-    },
-    "AcceptWorkV1Output": {
-      "$ref": "#/$defs/AcceptWorkV1OutputWireWorkReceipt"
-    },
-    "AcceptWorkV1OutputWireWorkReceipt": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "methodVersion": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        }
-      },
-      "required": [
-        "id",
-        "revision",
-        "methodVersion"
-      ],
-      "type": "object"
-    },
-    "ClaimAcceptInput": {
       "additionalProperties": false,
       "properties": {
         "citations": {
           "items": {
-            "$ref": "#/$defs/AcceptClaimV1InputWireMaterialCitation"
+            "$ref": "#/$defs/AcceptClaimV1InputMaterialCitation"
           },
           "maxItems": 8,
           "minItems": 1,
           "type": "array"
         },
         "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 0,
           "type": "integer"
         },
@@ -222,51 +47,72 @@
       ],
       "type": "object"
     },
-    "ClaimReadInput": {
+    "AcceptClaimV1InputMaterialCitation": {
       "additionalProperties": false,
       "properties": {
-        "id": {
+        "documentId": {
           "maxLength": 128,
           "minLength": 1,
           "type": "string"
         },
-        "project": {
-          "minLength": 1,
-          "type": "string"
+        "firstColumn": {
+          "description": "First character, from 1, when the range is one line.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "firstLine": {
+          "description": "First line, from 1.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastColumn": {
+          "description": "Last character, inclusive, when the range is one line.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastLine": {
+          "description": "Last line, inclusive.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "description": "Page number, from 1.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         }
       },
       "required": [
-        "project",
-        "id"
+        "documentId",
+        "revision",
+        "page",
+        "firstLine",
+        "lastLine"
       ],
       "type": "object"
     },
-    "ClaimReceipt": {
+    "AcceptClaimV1Output": {
       "additionalProperties": false,
       "properties": {
         "acceptedAt": {
-          "$ref": "#/$defs/AcceptClaimV1OutputInstantTimestamp"
+          "format": "date-time",
+          "type": "string"
         },
         "id": {
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         }
       },
@@ -274,6 +120,166 @@
         "id",
         "revision",
         "acceptedAt"
+      ],
+      "type": "object"
+    },
+    "AcceptWorkV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/AcceptWorkV1InputArtifactRef"
+        },
+        "claims": {
+          "items": {
+            "$ref": "#/$defs/ClaimRef"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "type": "array"
+        },
+        "expectedRevision": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        "method": {
+          "$ref": "#/$defs/AcceptWorkV1InputResearchMethod"
+        },
+        "project": {
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "project",
+        "id",
+        "expectedRevision",
+        "title",
+        "method",
+        "claims",
+        "artifact"
+      ],
+      "type": "object"
+    },
+    "AcceptWorkV1InputArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "object": {
+          "maxLength": 2048,
+          "type": "string"
+        },
+        "revision": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "AcceptWorkV1InputResearchMethod": {
+      "additionalProperties": false,
+      "properties": {
+        "instructions": {
+          "maxLength": 8192,
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "instructions"
+      ],
+      "type": "object"
+    },
+    "AcceptWorkV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "methodVersion": {
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "methodVersion"
+      ],
+      "type": "object"
+    },
+    "ClaimRead": {
+      "additionalProperties": false,
+      "properties": {
+        "acceptedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/ReadWorkV1OutputClaimEvidence"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "state": {
+          "enum": [
+            "current",
+            "recheck",
+            "unavailable"
+          ],
+          "type": "string"
+        },
+        "statement": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "state",
+        "acceptedAt",
+        "evidence"
       ],
       "type": "object"
     },
@@ -286,12 +292,7 @@
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         }
@@ -309,23 +310,15 @@
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "state": {
-          "allOf": [
-            {
-              "enum": [
-                "current",
-                "recheck",
-                "unavailable"
-              ]
-            }
+          "enum": [
+            "current",
+            "recheck",
+            "unavailable"
           ],
           "type": "string"
         },
@@ -341,9 +334,38 @@
       "type": "object"
     },
     "CompareQuotesV2Input": {
-      "$ref": "#/$defs/QuoteComparisonInput"
+      "additionalProperties": false,
+      "properties": {
+        "analysisInstallation": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "basis": {
+          "$ref": "#/$defs/CompareQuotesV2InputBasis"
+        },
+        "offers": {
+          "items": {
+            "$ref": "#/$defs/SupplierQuote"
+          },
+          "maxItems": 8,
+          "minItems": 2,
+          "type": "array"
+        },
+        "project": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "project",
+        "analysisInstallation",
+        "basis",
+        "offers"
+      ],
+      "type": "object"
     },
-    "CompareQuotesV2InputQuotesBasis": {
+    "CompareQuotesV2InputBasis": {
       "additionalProperties": false,
       "properties": {
         "currency": {
@@ -362,7 +384,7 @@
       ],
       "type": "object"
     },
-    "CompareQuotesV2InputWireMaterialCitation": {
+    "CompareQuotesV2InputMaterialCitation": {
       "additionalProperties": false,
       "properties": {
         "documentId": {
@@ -371,67 +393,37 @@
           "type": "string"
         },
         "firstColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "First character, from 1, when the range is one line.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "firstLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "First line, from 1.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "lastColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Last character, inclusive, when the range is one line.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "lastLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Last line, inclusive.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Page number, from 1.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         }
@@ -446,9 +438,31 @@
       "type": "object"
     },
     "CompareQuotesV2Output": {
-      "$ref": "#/$defs/QuoteComparison"
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "$ref": "#/$defs/CompareQuotesV2OutputBasis"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/SupplierComparison"
+          },
+          "type": "array"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/CompareQuotesV2OutputSummary"
+        }
+      },
+      "required": [
+        "basis",
+        "rows"
+      ],
+      "type": "object"
     },
-    "CompareQuotesV2OutputQuotesBasis": {
+    "CompareQuotesV2OutputBasis": {
       "additionalProperties": false,
       "properties": {
         "currency": {
@@ -467,7 +481,7 @@
       ],
       "type": "object"
     },
-    "CompareQuotesV2OutputWireClaimEvidence": {
+    "CompareQuotesV2OutputClaimEvidence": {
       "additionalProperties": false,
       "properties": {
         "documentId": {
@@ -479,46 +493,26 @@
           "type": "string"
         },
         "firstColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "First character, from 1, when the range is one line.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "firstLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "First line, from 1.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "lastColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Last character, inclusive, when the range is one line.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "lastLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Last line, inclusive.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
@@ -526,23 +520,13 @@
           "type": "boolean"
         },
         "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Page number, from 1.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
@@ -563,6 +547,26 @@
         "source",
         "excerpt",
         "needsRecheck"
+      ],
+      "type": "object"
+    },
+    "CompareQuotesV2OutputSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "highest": {
+          "type": "string"
+        },
+        "lowest": {
+          "type": "string"
+        },
+        "spread": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "lowest",
+        "highest",
+        "spread"
       ],
       "type": "object"
     },
@@ -615,7 +619,7 @@
       ],
       "type": "object"
     },
-    "CorrectPDFInput": {
+    "CorrectPdfPageV1Input": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -628,12 +632,7 @@
       ],
       "properties": {
         "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
@@ -643,12 +642,7 @@
           "type": "string"
         },
         "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
@@ -670,40 +664,26 @@
       ],
       "type": "object"
     },
-    "CorrectPdfPageV1Input": {
-      "$ref": "#/$defs/CorrectPDFInput"
-    },
     "CorrectPdfPageV1Output": {
-      "$ref": "#/$defs/CorrectPdfPageV1OutputKnowledgeHeader"
-    },
-    "CorrectPdfPageV1OutputKnowledgeHeader": {
       "additionalProperties": false,
       "properties": {
         "chunks": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "id": {
           "type": "string"
         },
         "pdf": {
-          "$ref": "#/$defs/CorrectPdfPageV1OutputKnowledgePDFSource"
+          "$ref": "#/$defs/CorrectPdfPageV1OutputPDFSource"
         },
         "project": {
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "source": {
@@ -726,17 +706,13 @@
       ],
       "type": "object"
     },
-    "CorrectPdfPageV1OutputKnowledgePDFSource": {
+    "CorrectPdfPageV1OutputPDFSource": {
       "additionalProperties": false,
       "properties": {
         "gaps": {
           "items": {
-            "allOf": [
-              {
-                "maximum": 65535,
-                "minimum": 0
-              }
-            ],
+            "maximum": 65535,
+            "minimum": 0,
             "type": "integer"
           },
           "type": "array"
@@ -763,9 +739,6 @@
       "type": "object"
     },
     "DeleteV1Input": {
-      "$ref": "#/$defs/DeleteV1InputWireDocumentInput"
-    },
-    "DeleteV1InputWireDocumentInput": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -778,12 +751,7 @@
       ],
       "properties": {
         "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
@@ -800,50 +768,6 @@
     },
     "DeleteV1Output": {
       "type": "boolean"
-    },
-    "DocumentRead": {
-      "additionalProperties": false,
-      "properties": {
-        "document": {
-          "$ref": "#/$defs/ReadV2OutputKnowledgeHeader"
-        },
-        "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "pageLines": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "pages": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "text": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "document",
-        "text",
-        "pages"
-      ],
-      "type": "object"
     },
     "Evidence": {
       "additionalProperties": false,
@@ -876,30 +800,7 @@
       ],
       "type": "object"
     },
-    "ImportInput": {
-      "additionalProperties": false,
-      "properties": {
-        "content": {
-          "$ref": "#/$defs/Content"
-        },
-        "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "content",
-        "expectedRevision"
-      ],
-      "type": "object"
-    },
-    "ImportPDFInput": {
+    "ImportPdfV1Input": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -912,12 +813,7 @@
       ],
       "properties": {
         "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 0,
           "type": "integer"
         },
@@ -946,40 +842,26 @@
       ],
       "type": "object"
     },
-    "ImportPdfV1Input": {
-      "$ref": "#/$defs/ImportPDFInput"
-    },
     "ImportPdfV1Output": {
-      "$ref": "#/$defs/ImportPdfV1OutputKnowledgeHeader"
-    },
-    "ImportPdfV1OutputKnowledgeHeader": {
       "additionalProperties": false,
       "properties": {
         "chunks": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "id": {
           "type": "string"
         },
         "pdf": {
-          "$ref": "#/$defs/ImportPdfV1OutputKnowledgePDFSource"
+          "$ref": "#/$defs/ImportPdfV1OutputPDFSource"
         },
         "project": {
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "source": {
@@ -1002,17 +884,13 @@
       ],
       "type": "object"
     },
-    "ImportPdfV1OutputKnowledgePDFSource": {
+    "ImportPdfV1OutputPDFSource": {
       "additionalProperties": false,
       "properties": {
         "gaps": {
           "items": {
-            "allOf": [
-              {
-                "maximum": 65535,
-                "minimum": 0
-              }
-            ],
+            "maximum": 65535,
+            "minimum": 0,
             "type": "integer"
           },
           "type": "array"
@@ -1039,39 +917,43 @@
       "type": "object"
     },
     "ImportV1Input": {
-      "$ref": "#/$defs/ImportInput"
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "$ref": "#/$defs/Content"
+        },
+        "expectedRevision": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "content",
+        "expectedRevision"
+      ],
+      "type": "object"
     },
     "ImportV1Output": {
-      "$ref": "#/$defs/ImportV1OutputKnowledgeHeader"
-    },
-    "ImportV1OutputKnowledgeHeader": {
       "additionalProperties": false,
       "properties": {
         "chunks": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "id": {
           "type": "string"
         },
         "pdf": {
-          "$ref": "#/$defs/ImportV1OutputKnowledgePDFSource"
+          "$ref": "#/$defs/ImportV1OutputPDFSource"
         },
         "project": {
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "source": {
@@ -1094,17 +976,13 @@
       ],
       "type": "object"
     },
-    "ImportV1OutputKnowledgePDFSource": {
+    "ImportV1OutputPDFSource": {
       "additionalProperties": false,
       "properties": {
         "gaps": {
           "items": {
-            "allOf": [
-              {
-                "maximum": 65535,
-                "minimum": 0
-              }
-            ],
+            "maximum": 65535,
+            "minimum": 0,
             "type": "integer"
           },
           "type": "array"
@@ -1130,80 +1008,14 @@
       ],
       "type": "object"
     },
-    "KnowledgeSummary": {
-      "additionalProperties": false,
-      "properties": {
-        "chunks": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "id": {
-          "type": "string"
-        },
-        "missingPdfPages": {
-          "items": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
-            "type": "integer"
-          },
-          "type": "array"
-        },
-        "pdf": {
-          "$ref": "#/$defs/ListV1OutputKnowledgePDFSource"
-        },
-        "project": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "source": {
-          "type": "string"
-        },
-        "space": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "source",
-        "revision",
-        "chunks",
-        "space"
-      ],
-      "type": "object"
-    },
     "Line": {
       "additionalProperties": false,
       "properties": {
         "state": {
-          "allOf": [
-            {
-              "enum": [
-                "comparable",
-                "invalid_price",
-                "invalid_terms"
-              ]
-            }
+          "enum": [
+            "comparable",
+            "invalid_price",
+            "invalid_terms"
           ],
           "type": "string"
         },
@@ -1220,35 +1032,20 @@
       "additionalProperties": false,
       "properties": {
         "firstLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "First line, from 1.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "lastLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Last line, inclusive.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Page number, from 1.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         }
@@ -1261,9 +1058,6 @@
       "type": "object"
     },
     "ListClaimsV1Input": {
-      "$ref": "#/$defs/ListClaimsV1InputWireProjectScope"
-    },
-    "ListClaimsV1InputWireProjectScope": {
       "additionalProperties": false,
       "properties": {
         "project": {
@@ -1282,7 +1076,7 @@
       },
       "type": "array"
     },
-    "ListInput": {
+    "ListV1Input": {
       "additionalProperties": false,
       "properties": {
         "project": {
@@ -1291,26 +1085,19 @@
       },
       "type": "object"
     },
-    "ListV1Input": {
-      "$ref": "#/$defs/ListInput"
-    },
     "ListV1Output": {
       "items": {
-        "$ref": "#/$defs/KnowledgeSummary"
+        "$ref": "#/$defs/ListV1OutputSummary"
       },
       "type": "array"
     },
-    "ListV1OutputKnowledgePDFSource": {
+    "ListV1OutputPDFSource": {
       "additionalProperties": false,
       "properties": {
         "gaps": {
           "items": {
-            "allOf": [
-              {
-                "maximum": 65535,
-                "minimum": 0
-              }
-            ],
+            "maximum": 65535,
+            "minimum": 0,
             "type": "integer"
           },
           "type": "array"
@@ -1336,10 +1123,57 @@
       ],
       "type": "object"
     },
-    "ListWorkV1Input": {
-      "$ref": "#/$defs/ListWorkV1InputWireProjectScope"
+    "ListV1OutputSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "chunks": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "missingPdfPages": {
+          "items": {
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "pdf": {
+          "$ref": "#/$defs/ListV1OutputPDFSource"
+        },
+        "project": {
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "space": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "source",
+        "revision",
+        "chunks",
+        "space"
+      ],
+      "type": "object"
     },
-    "ListWorkV1InputWireProjectScope": {
+    "ListWorkV1Input": {
       "additionalProperties": false,
       "properties": {
         "project": {
@@ -1354,53 +1188,25 @@
     },
     "ListWorkV1Output": {
       "items": {
-        "$ref": "#/$defs/ListWorkV1OutputWireWorkReceipt"
+        "$ref": "#/$defs/WorkReceipt"
       },
       "type": "array"
-    },
-    "ListWorkV1OutputWireWorkReceipt": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "methodVersion": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        }
-      },
-      "required": [
-        "id",
-        "revision",
-        "methodVersion"
-      ],
-      "type": "object"
     },
     "Match": {
       "additionalProperties": false,
       "properties": {
         "chunk": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "document": {
-          "$ref": "#/$defs/SearchV2OutputKnowledgeHeader"
+          "$ref": "#/$defs/SearchV2OutputHeader"
         },
         "score": {
-          "$ref": "#/$defs/Similarity"
+          "maximum": 179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "minimum": -179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368,
+          "type": "number"
         },
         "start": {
           "$ref": "#/$defs/SourcePosition"
@@ -1418,16 +1224,11 @@
       ],
       "type": "object"
     },
-    "MoveInput": {
+    "MoveV1Input": {
       "additionalProperties": false,
       "properties": {
         "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
@@ -1453,40 +1254,26 @@
       ],
       "type": "object"
     },
-    "MoveV1Input": {
-      "$ref": "#/$defs/MoveInput"
-    },
     "MoveV1Output": {
-      "$ref": "#/$defs/MoveV1OutputKnowledgeHeader"
-    },
-    "MoveV1OutputKnowledgeHeader": {
       "additionalProperties": false,
       "properties": {
         "chunks": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "id": {
           "type": "string"
         },
         "pdf": {
-          "$ref": "#/$defs/MoveV1OutputKnowledgePDFSource"
+          "$ref": "#/$defs/MoveV1OutputPDFSource"
         },
         "project": {
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "source": {
@@ -1509,17 +1296,13 @@
       ],
       "type": "object"
     },
-    "MoveV1OutputKnowledgePDFSource": {
+    "MoveV1OutputPDFSource": {
       "additionalProperties": false,
       "properties": {
         "gaps": {
           "items": {
-            "allOf": [
-              {
-                "maximum": 65535,
-                "minimum": 0
-              }
-            ],
+            "maximum": 65535,
+            "minimum": 0,
             "type": "integer"
           },
           "type": "array"
@@ -1544,9 +1327,6 @@
         "render"
       ],
       "type": "object"
-    },
-    "Number": {
-      "type": "number"
     },
     "PDFReference": {
       "additionalProperties": false,
@@ -1581,24 +1361,14 @@
       "additionalProperties": false,
       "properties": {
         "line": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Line number on the page, from 1.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Page number, from 1.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         }
@@ -1609,511 +1379,76 @@
       ],
       "type": "object"
     },
-    "QuoteComparison": {
+    "ReadClaimV1Input": {
       "additionalProperties": false,
       "properties": {
-        "basis": {
-          "$ref": "#/$defs/CompareQuotesV2OutputQuotesBasis"
-        },
-        "rows": {
-          "items": {
-            "$ref": "#/$defs/SupplierComparison"
-          },
-          "type": "array"
-        },
-        "rule": {
-          "type": "string"
-        },
-        "summary": {
-          "$ref": "#/$defs/QuotesSummary"
-        }
-      },
-      "required": [
-        "basis",
-        "rows"
-      ],
-      "type": "object"
-    },
-    "QuoteComparisonInput": {
-      "additionalProperties": false,
-      "properties": {
-        "analysisInstallation": {
-          "maxLength": 256,
+        "id": {
+          "maxLength": 128,
           "minLength": 1,
           "type": "string"
-        },
-        "basis": {
-          "$ref": "#/$defs/CompareQuotesV2InputQuotesBasis"
-        },
-        "offers": {
-          "items": {
-            "$ref": "#/$defs/SupplierQuote"
-          },
-          "maxItems": 8,
-          "minItems": 2,
-          "type": "array"
         },
         "project": {
           "minLength": 1,
           "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
         }
       },
       "required": [
         "project",
-        "analysisInstallation",
-        "basis",
-        "offers"
-      ],
-      "type": "object"
-    },
-    "QuotesSummary": {
-      "additionalProperties": false,
-      "properties": {
-        "highest": {
-          "type": "string"
-        },
-        "lowest": {
-          "type": "string"
-        },
-        "spread": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "lowest",
-        "highest",
-        "spread"
-      ],
-      "type": "object"
-    },
-    "ReadClaimV1Input": {
-      "$ref": "#/$defs/ClaimReadInput"
-    },
-    "ReadClaimV1Output": {
-      "$ref": "#/$defs/ReadClaimV1OutputWireClaimRead"
-    },
-    "ReadClaimV1OutputInstantTimestamp": {
-      "type": "string"
-    },
-    "ReadClaimV1OutputWireClaimEvidence": {
-      "additionalProperties": false,
-      "properties": {
-        "documentId": {
-          "maxLength": 128,
-          "minLength": 1,
-          "type": "string"
-        },
-        "excerpt": {
-          "type": "string"
-        },
-        "firstColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "First character, from 1, when the range is one line.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "firstLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "First line, from 1.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "lastColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "Last character, inclusive, when the range is one line.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "lastLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "Last line, inclusive.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "needsRecheck": {
-          "type": "boolean"
-        },
-        "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "Page number, from 1.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        },
-        "source": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "documentId",
-        "revision",
-        "page",
-        "firstLine",
-        "lastLine",
-        "title",
-        "source",
-        "excerpt",
-        "needsRecheck"
-      ],
-      "type": "object"
-    },
-    "ReadClaimV1OutputWireClaimRead": {
-      "additionalProperties": false,
-      "properties": {
-        "acceptedAt": {
-          "$ref": "#/$defs/ReadClaimV1OutputInstantTimestamp"
-        },
-        "evidence": {
-          "items": {
-            "$ref": "#/$defs/ReadClaimV1OutputWireClaimEvidence"
-          },
-          "type": "array"
-        },
-        "id": {
-          "type": "string"
-        },
-        "reason": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "state": {
-          "allOf": [
-            {
-              "enum": [
-                "current",
-                "recheck",
-                "unavailable"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "statement": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "revision",
-        "state",
-        "acceptedAt",
-        "evidence"
-      ],
-      "type": "object"
-    },
-    "ReadInput": {
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "id": {
-              "maxLength": 128
-            }
-          }
-        }
-      ],
-      "properties": {
-        "id": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        },
-        "project": {
-          "type": "string"
-        },
-        "range": {
-          "$ref": "#/$defs/SourceRange"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
         "id"
       ],
       "type": "object"
     },
-    "ReadTableV1Input": {
-      "$ref": "#/$defs/TableInput"
-    },
-    "ReadTableV1Output": {
-      "$ref": "#/$defs/TableRead"
-    },
-    "ReadTableV1OutputKnowledgeHeader": {
+    "ReadClaimV1Output": {
       "additionalProperties": false,
       "properties": {
-        "chunks": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "id": {
+        "acceptedAt": {
+          "format": "date-time",
           "type": "string"
         },
-        "pdf": {
-          "$ref": "#/$defs/ReadTableV1OutputKnowledgePDFSource"
-        },
-        "project": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "source": {
-          "type": "string"
-        },
-        "space": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "source",
-        "revision",
-        "chunks",
-        "space"
-      ],
-      "type": "object"
-    },
-    "ReadTableV1OutputKnowledgePDFSource": {
-      "additionalProperties": false,
-      "properties": {
-        "gaps": {
+        "evidence": {
           "items": {
-            "allOf": [
-              {
-                "maximum": 65535,
-                "minimum": 0
-              }
-            ],
-            "type": "integer"
+            "$ref": "#/$defs/ReadClaimV1OutputClaimEvidence"
           },
           "type": "array"
         },
         "id": {
           "type": "string"
         },
-        "installationId": {
-          "type": "string"
-        },
-        "render": {
+        "reason": {
           "type": "string"
         },
         "revision": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "installationId",
-        "id",
-        "revision",
-        "render"
-      ],
-      "type": "object"
-    },
-    "ReadV2Input": {
-      "$ref": "#/$defs/ReadInput"
-    },
-    "ReadV2Output": {
-      "$ref": "#/$defs/DocumentRead"
-    },
-    "ReadV2OutputKnowledgeHeader": {
-      "additionalProperties": false,
-      "properties": {
-        "chunks": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
-        "id": {
-          "type": "string"
-        },
-        "pdf": {
-          "$ref": "#/$defs/ReadV2OutputKnowledgePDFSource"
-        },
-        "project": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
+        "state": {
+          "enum": [
+            "current",
+            "recheck",
+            "unavailable"
           ],
-          "type": "integer"
-        },
-        "source": {
           "type": "string"
         },
-        "space": {
-          "type": "string"
-        },
-        "title": {
+        "statement": {
           "type": "string"
         }
       },
       "required": [
-        "id",
-        "title",
-        "source",
-        "revision",
-        "chunks",
-        "space"
-      ],
-      "type": "object"
-    },
-    "ReadV2OutputKnowledgePDFSource": {
-      "additionalProperties": false,
-      "properties": {
-        "gaps": {
-          "items": {
-            "allOf": [
-              {
-                "maximum": 65535,
-                "minimum": 0
-              }
-            ],
-            "type": "integer"
-          },
-          "type": "array"
-        },
-        "id": {
-          "type": "string"
-        },
-        "installationId": {
-          "type": "string"
-        },
-        "render": {
-          "type": "string"
-        },
-        "revision": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "installationId",
         "id",
         "revision",
-        "render"
+        "state",
+        "acceptedAt",
+        "evidence"
       ],
       "type": "object"
     },
-    "ReadWorkV1Input": {
-      "$ref": "#/$defs/WorkRead"
-    },
-    "ReadWorkV1Output": {
-      "$ref": "#/$defs/WorkView"
-    },
-    "ReadWorkV1OutputInstantTimestamp": {
-      "type": "string"
-    },
-    "ReadWorkV1OutputWireArtifactRef": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "pattern": "^[a-f0-9]{64}$",
-          "type": "string"
-        },
-        "installationId": {
-          "type": "string"
-        },
-        "object": {
-          "maxLength": 2048,
-          "type": "string"
-        },
-        "revision": {
-          "pattern": "^[a-f0-9]{64}$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "installationId",
-        "id",
-        "revision"
-      ],
-      "type": "object"
-    },
-    "ReadWorkV1OutputWireClaimEvidence": {
+    "ReadClaimV1OutputClaimEvidence": {
       "additionalProperties": false,
       "properties": {
         "documentId": {
@@ -2125,46 +1460,26 @@
           "type": "string"
         },
         "firstColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "First character, from 1, when the range is one line.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "firstLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "First line, from 1.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "lastColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Last character, inclusive, when the range is one line.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "lastLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Last line, inclusive.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
@@ -2172,23 +1487,13 @@
           "type": "boolean"
         },
         "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Page number, from 1.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
@@ -2212,598 +1517,7 @@
       ],
       "type": "object"
     },
-    "ReadWorkV1OutputWireClaimRead": {
-      "additionalProperties": false,
-      "properties": {
-        "acceptedAt": {
-          "$ref": "#/$defs/ReadWorkV1OutputInstantTimestamp"
-        },
-        "evidence": {
-          "items": {
-            "$ref": "#/$defs/ReadWorkV1OutputWireClaimEvidence"
-          },
-          "type": "array"
-        },
-        "id": {
-          "type": "string"
-        },
-        "reason": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "state": {
-          "allOf": [
-            {
-              "enum": [
-                "current",
-                "recheck",
-                "unavailable"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "statement": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "revision",
-        "state",
-        "acceptedAt",
-        "evidence"
-      ],
-      "type": "object"
-    },
-    "ReadWorkV1OutputWireResearchMethod": {
-      "additionalProperties": false,
-      "properties": {
-        "instructions": {
-          "maxLength": 8192,
-          "minLength": 1,
-          "type": "string"
-        },
-        "name": {
-          "maxLength": 128,
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "name",
-        "instructions"
-      ],
-      "type": "object"
-    },
-    "ReindexV1Input": {
-      "$ref": "#/$defs/ReindexV1InputWireDocumentInput"
-    },
-    "ReindexV1InputWireDocumentInput": {
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "id": {
-              "maxLength": 128
-            }
-          }
-        }
-      ],
-      "properties": {
-        "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        },
-        "id": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "expectedRevision"
-      ],
-      "type": "object"
-    },
-    "ReindexV1Output": {
-      "$ref": "#/$defs/ReindexV1OutputKnowledgeHeader"
-    },
-    "ReindexV1OutputKnowledgeHeader": {
-      "additionalProperties": false,
-      "properties": {
-        "chunks": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "id": {
-          "type": "string"
-        },
-        "pdf": {
-          "$ref": "#/$defs/ReindexV1OutputKnowledgePDFSource"
-        },
-        "project": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "source": {
-          "type": "string"
-        },
-        "space": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "source",
-        "revision",
-        "chunks",
-        "space"
-      ],
-      "type": "object"
-    },
-    "ReindexV1OutputKnowledgePDFSource": {
-      "additionalProperties": false,
-      "properties": {
-        "gaps": {
-          "items": {
-            "allOf": [
-              {
-                "maximum": 65535,
-                "minimum": 0
-              }
-            ],
-            "type": "integer"
-          },
-          "type": "array"
-        },
-        "id": {
-          "type": "string"
-        },
-        "installationId": {
-          "type": "string"
-        },
-        "render": {
-          "type": "string"
-        },
-        "revision": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "installationId",
-        "id",
-        "revision",
-        "render"
-      ],
-      "type": "object"
-    },
-    "SearchInput": {
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "limit": {
-              "maximum": 8
-            },
-            "query": {
-              "maxLength": 4096
-            }
-          }
-        }
-      ],
-      "properties": {
-        "limit": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        },
-        "project": {
-          "type": "string"
-        },
-        "query": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "query",
-        "limit"
-      ],
-      "type": "object"
-    },
-    "SearchV2Input": {
-      "$ref": "#/$defs/SearchInput"
-    },
-    "SearchV2Output": {
-      "items": {
-        "$ref": "#/$defs/Match"
-      },
-      "type": "array"
-    },
-    "SearchV2OutputKnowledgeHeader": {
-      "additionalProperties": false,
-      "properties": {
-        "chunks": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "id": {
-          "type": "string"
-        },
-        "pdf": {
-          "$ref": "#/$defs/SearchV2OutputKnowledgePDFSource"
-        },
-        "project": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "source": {
-          "type": "string"
-        },
-        "space": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "source",
-        "revision",
-        "chunks",
-        "space"
-      ],
-      "type": "object"
-    },
-    "SearchV2OutputKnowledgePDFSource": {
-      "additionalProperties": false,
-      "properties": {
-        "gaps": {
-          "items": {
-            "allOf": [
-              {
-                "maximum": 65535,
-                "minimum": 0
-              }
-            ],
-            "type": "integer"
-          },
-          "type": "array"
-        },
-        "id": {
-          "type": "string"
-        },
-        "installationId": {
-          "type": "string"
-        },
-        "render": {
-          "type": "string"
-        },
-        "revision": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "installationId",
-        "id",
-        "revision",
-        "render"
-      ],
-      "type": "object"
-    },
-    "Similarity": {
-      "$ref": "#/$defs/Number"
-    },
-    "SourcePosition": {
-      "additionalProperties": false,
-      "properties": {
-        "column": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        },
-        "line": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "Line number on the page, from 1.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "Page number, from 1.",
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "page",
-        "line",
-        "column"
-      ],
-      "type": "object"
-    },
-    "SourceRange": {
-      "additionalProperties": false,
-      "properties": {
-        "firstColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "First character, from 1, when the range is one line.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "firstLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "First line, from 1.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "lastColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "Last character, inclusive, when the range is one line.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "lastLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "Last line, inclusive.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "Page number, from 1.",
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "page",
-        "firstLine",
-        "lastLine"
-      ],
-      "type": "object"
-    },
-    "SupplierComparison": {
-      "additionalProperties": false,
-      "properties": {
-        "calculation": {
-          "$ref": "#/$defs/Line"
-        },
-        "evidence": {
-          "$ref": "#/$defs/CompareQuotesV2OutputWireClaimEvidence"
-        },
-        "label": {
-          "type": "string"
-        },
-        "state": {
-          "allOf": [
-            {
-              "enum": [
-                "current",
-                "recheck",
-                "unavailable"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "termsEvidence": {
-          "$ref": "#/$defs/CompareQuotesV2OutputWireClaimEvidence"
-        }
-      },
-      "required": [
-        "label",
-        "state"
-      ],
-      "type": "object"
-    },
-    "SupplierQuote": {
-      "additionalProperties": false,
-      "properties": {
-        "label": {
-          "maxLength": 120,
-          "minLength": 1,
-          "type": "string"
-        },
-        "price": {
-          "$ref": "#/$defs/CompareQuotesV2InputWireMaterialCitation"
-        },
-        "terms": {
-          "$ref": "#/$defs/Terms"
-        },
-        "termsSource": {
-          "$ref": "#/$defs/CompareQuotesV2InputWireMaterialCitation"
-        }
-      },
-      "required": [
-        "label",
-        "price",
-        "termsSource",
-        "terms"
-      ],
-      "type": "object"
-    },
-    "TableCell": {
-      "additionalProperties": false,
-      "properties": {
-        "firstColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "lastColumn": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "text": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "text",
-        "firstColumn",
-        "lastColumn"
-      ],
-      "type": "object"
-    },
-    "TableGap": {
-      "additionalProperties": false,
-      "properties": {
-        "firstLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "First line, from 1.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "kind": {
-          "allOf": [
-            {
-              "enum": [
-                "columns_unaligned",
-                "empty_range"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "lastLine": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "Last line, inclusive.",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "Page number, from 1.",
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "page",
-        "firstLine",
-        "lastLine",
-        "kind"
-      ],
-      "type": "object"
-    },
-    "TableInput": {
+    "ReadTableV1Input": {
       "additionalProperties": false,
       "properties": {
         "header": {
@@ -2826,12 +1540,7 @@
           "type": "array"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         }
@@ -2844,11 +1553,11 @@
       ],
       "type": "object"
     },
-    "TableRead": {
+    "ReadTableV1Output": {
       "additionalProperties": false,
       "properties": {
         "document": {
-          "$ref": "#/$defs/ReadTableV1OutputKnowledgeHeader"
+          "$ref": "#/$defs/ReadTableV1OutputHeader"
         },
         "gaps": {
           "items": {
@@ -2877,6 +1586,810 @@
       ],
       "type": "object"
     },
+    "ReadTableV1OutputHeader": {
+      "additionalProperties": false,
+      "properties": {
+        "chunks": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "pdf": {
+          "$ref": "#/$defs/ReadTableV1OutputPDFSource"
+        },
+        "project": {
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "space": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "source",
+        "revision",
+        "chunks",
+        "space"
+      ],
+      "type": "object"
+    },
+    "ReadTableV1OutputPDFSource": {
+      "additionalProperties": false,
+      "properties": {
+        "gaps": {
+          "items": {
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "render": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision",
+        "render"
+      ],
+      "type": "object"
+    },
+    "ReadV2Input": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "properties": {
+            "id": {
+              "maxLength": 128
+            }
+          }
+        }
+      ],
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "page": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "project": {
+          "type": "string"
+        },
+        "range": {
+          "$ref": "#/$defs/SourceRange"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "ReadV2Output": {
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "$ref": "#/$defs/ReadV2OutputHeader"
+        },
+        "page": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "pageLines": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "pages": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "document",
+        "text",
+        "pages"
+      ],
+      "type": "object"
+    },
+    "ReadV2OutputHeader": {
+      "additionalProperties": false,
+      "properties": {
+        "chunks": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "pdf": {
+          "$ref": "#/$defs/ReadV2OutputPDFSource"
+        },
+        "project": {
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "space": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "source",
+        "revision",
+        "chunks",
+        "space"
+      ],
+      "type": "object"
+    },
+    "ReadV2OutputPDFSource": {
+      "additionalProperties": false,
+      "properties": {
+        "gaps": {
+          "items": {
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "render": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision",
+        "render"
+      ],
+      "type": "object"
+    },
+    "ReadWorkV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        "project": {
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project",
+        "id"
+      ],
+      "type": "object"
+    },
+    "ReadWorkV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/ReadWorkV1OutputArtifactRef"
+        },
+        "claims": {
+          "items": {
+            "$ref": "#/$defs/ClaimRead"
+          },
+          "type": "array"
+        },
+        "evidence": {
+          "$ref": "#/$defs/Evidence"
+        },
+        "id": {
+          "type": "string"
+        },
+        "method": {
+          "$ref": "#/$defs/ReadWorkV1OutputResearchMethod"
+        },
+        "methodVersion": {
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "state": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "methodVersion",
+        "title",
+        "state",
+        "claims"
+      ],
+      "type": "object"
+    },
+    "ReadWorkV1OutputArtifactRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "object": {
+          "maxLength": 2048,
+          "type": "string"
+        },
+        "revision": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "ReadWorkV1OutputClaimEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "documentId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        "excerpt": {
+          "type": "string"
+        },
+        "firstColumn": {
+          "description": "First character, from 1, when the range is one line.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "firstLine": {
+          "description": "First line, from 1.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastColumn": {
+          "description": "Last character, inclusive, when the range is one line.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastLine": {
+          "description": "Last line, inclusive.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "needsRecheck": {
+          "type": "boolean"
+        },
+        "page": {
+          "description": "Page number, from 1.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "documentId",
+        "revision",
+        "page",
+        "firstLine",
+        "lastLine",
+        "title",
+        "source",
+        "excerpt",
+        "needsRecheck"
+      ],
+      "type": "object"
+    },
+    "ReadWorkV1OutputResearchMethod": {
+      "additionalProperties": false,
+      "properties": {
+        "instructions": {
+          "maxLength": 8192,
+          "minLength": 1,
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "instructions"
+      ],
+      "type": "object"
+    },
+    "ReindexV1Input": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "properties": {
+            "id": {
+              "maxLength": 128
+            }
+          }
+        }
+      ],
+      "properties": {
+        "expectedRevision": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "expectedRevision"
+      ],
+      "type": "object"
+    },
+    "ReindexV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "chunks": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "pdf": {
+          "$ref": "#/$defs/ReindexV1OutputPDFSource"
+        },
+        "project": {
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "space": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "source",
+        "revision",
+        "chunks",
+        "space"
+      ],
+      "type": "object"
+    },
+    "ReindexV1OutputPDFSource": {
+      "additionalProperties": false,
+      "properties": {
+        "gaps": {
+          "items": {
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "render": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision",
+        "render"
+      ],
+      "type": "object"
+    },
+    "SearchV2Input": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "properties": {
+            "limit": {
+              "maximum": 8
+            },
+            "query": {
+              "maxLength": 4096
+            }
+          }
+        }
+      ],
+      "properties": {
+        "limit": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "project": {
+          "type": "string"
+        },
+        "query": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "query",
+        "limit"
+      ],
+      "type": "object"
+    },
+    "SearchV2Output": {
+      "items": {
+        "$ref": "#/$defs/Match"
+      },
+      "type": "array"
+    },
+    "SearchV2OutputHeader": {
+      "additionalProperties": false,
+      "properties": {
+        "chunks": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "pdf": {
+          "$ref": "#/$defs/SearchV2OutputPDFSource"
+        },
+        "project": {
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "space": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "source",
+        "revision",
+        "chunks",
+        "space"
+      ],
+      "type": "object"
+    },
+    "SearchV2OutputPDFSource": {
+      "additionalProperties": false,
+      "properties": {
+        "gaps": {
+          "items": {
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "installationId": {
+          "type": "string"
+        },
+        "render": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "installationId",
+        "id",
+        "revision",
+        "render"
+      ],
+      "type": "object"
+    },
+    "SourcePosition": {
+      "additionalProperties": false,
+      "properties": {
+        "column": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "line": {
+          "description": "Line number on the page, from 1.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "description": "Page number, from 1.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page",
+        "line",
+        "column"
+      ],
+      "type": "object"
+    },
+    "SourceRange": {
+      "additionalProperties": false,
+      "properties": {
+        "firstColumn": {
+          "description": "First character, from 1, when the range is one line.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "firstLine": {
+          "description": "First line, from 1.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastColumn": {
+          "description": "Last character, inclusive, when the range is one line.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastLine": {
+          "description": "Last line, inclusive.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "description": "Page number, from 1.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page",
+        "firstLine",
+        "lastLine"
+      ],
+      "type": "object"
+    },
+    "SupplierComparison": {
+      "additionalProperties": false,
+      "properties": {
+        "calculation": {
+          "$ref": "#/$defs/Line"
+        },
+        "evidence": {
+          "$ref": "#/$defs/CompareQuotesV2OutputClaimEvidence"
+        },
+        "label": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "current",
+            "recheck",
+            "unavailable"
+          ],
+          "type": "string"
+        },
+        "termsEvidence": {
+          "$ref": "#/$defs/CompareQuotesV2OutputClaimEvidence"
+        }
+      },
+      "required": [
+        "label",
+        "state"
+      ],
+      "type": "object"
+    },
+    "SupplierQuote": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "maxLength": 120,
+          "minLength": 1,
+          "type": "string"
+        },
+        "price": {
+          "$ref": "#/$defs/CompareQuotesV2InputMaterialCitation"
+        },
+        "terms": {
+          "$ref": "#/$defs/Terms"
+        },
+        "termsSource": {
+          "$ref": "#/$defs/CompareQuotesV2InputMaterialCitation"
+        }
+      },
+      "required": [
+        "label",
+        "price",
+        "termsSource",
+        "terms"
+      ],
+      "type": "object"
+    },
+    "TableCell": {
+      "additionalProperties": false,
+      "properties": {
+        "firstColumn": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "lastColumn": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "firstColumn",
+        "lastColumn"
+      ],
+      "type": "object"
+    },
+    "TableGap": {
+      "additionalProperties": false,
+      "properties": {
+        "firstLine": {
+          "description": "First line, from 1.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "columns_unaligned",
+            "empty_range"
+          ],
+          "type": "string"
+        },
+        "lastLine": {
+          "description": "Last line, inclusive.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "page": {
+          "description": "Page number, from 1.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "page",
+        "firstLine",
+        "lastLine",
+        "kind"
+      ],
+      "type": "object"
+    },
     "TableRow": {
       "additionalProperties": false,
       "properties": {
@@ -2887,24 +2400,14 @@
           "type": "array"
         },
         "line": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Line number on the page, from 1.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
         "page": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Page number, from 1.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         }
@@ -2936,12 +2439,6 @@
           "type": "string"
         },
         "taxBasisPoints": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "maximum": 10000,
           "minimum": 0,
           "type": "integer"
@@ -2959,133 +2456,25 @@
       ],
       "type": "object"
     },
-    "WorkAccept": {
-      "additionalProperties": false,
-      "properties": {
-        "artifact": {
-          "$ref": "#/$defs/AcceptWorkV1InputWireArtifactRef"
-        },
-        "claims": {
-          "items": {
-            "$ref": "#/$defs/ClaimRef"
-          },
-          "maxItems": 16,
-          "minItems": 1,
-          "type": "array"
-        },
-        "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 0,
-          "type": "integer"
-        },
-        "id": {
-          "maxLength": 128,
-          "minLength": 1,
-          "type": "string"
-        },
-        "method": {
-          "$ref": "#/$defs/AcceptWorkV1InputWireResearchMethod"
-        },
-        "project": {
-          "type": "string"
-        },
-        "title": {
-          "maxLength": 128,
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "project",
-        "id",
-        "expectedRevision",
-        "title",
-        "method",
-        "claims",
-        "artifact"
-      ],
-      "type": "object"
-    },
-    "WorkRead": {
+    "WorkReceipt": {
       "additionalProperties": false,
       "properties": {
         "id": {
-          "maxLength": 128,
-          "minLength": 1,
           "type": "string"
-        },
-        "project": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "project",
-        "id"
-      ],
-      "type": "object"
-    },
-    "WorkView": {
-      "additionalProperties": false,
-      "properties": {
-        "artifact": {
-          "$ref": "#/$defs/ReadWorkV1OutputWireArtifactRef"
-        },
-        "claims": {
-          "items": {
-            "$ref": "#/$defs/ReadWorkV1OutputWireClaimRead"
-          },
-          "type": "array"
-        },
-        "evidence": {
-          "$ref": "#/$defs/Evidence"
-        },
-        "id": {
-          "type": "string"
-        },
-        "method": {
-          "$ref": "#/$defs/ReadWorkV1OutputWireResearchMethod"
         },
         "methodVersion": {
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
-        },
-        "state": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
         }
       },
       "required": [
         "id",
         "revision",
-        "methodVersion",
-        "title",
-        "state",
-        "claims"
+        "methodVersion"
       ],
       "type": "object"
     }

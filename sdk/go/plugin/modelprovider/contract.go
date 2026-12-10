@@ -17,9 +17,8 @@ import (
 	flamemodel "github.com/Tangerg/flame/sdk/go/model"
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/flame/sdk/go/scopewire"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	"github.com/Tangerg/scope/core/chat"
 	"github.com/Tangerg/scope/core/embedding"
@@ -406,9 +405,9 @@ var callMethod = declaredMethod(pluginmcp.NewMethod[ChatRequest, ChatResult], fr
 
 func CallMethod() (*pluginmcp.Method[ChatRequest, ChatResult], error) { return callMethod() }
 
-var streamMethod = declaredMethod(pluginmcp.NewStreamingMethod[ChatRequest, scopewire.ResponseDelta, StreamReceipt], frame.MethodConfig{Name: "flame.model-provider/stream.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Stream the original provider deltas and bind their complete response to the final receipt."})
+var streamMethod = declaredMethod(pluginmcp.NewStreamingMethod[ChatRequest, chat.ResponseDelta, StreamReceipt], frame.MethodConfig{Name: "flame.model-provider/stream.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Stream the original provider deltas and bind their complete response to the final receipt."})
 
-func StreamMethod() (*pluginmcp.StreamingMethod[ChatRequest, scopewire.ResponseDelta, StreamReceipt], error) {
+func StreamMethod() (*pluginmcp.StreamingMethod[ChatRequest, chat.ResponseDelta, StreamReceipt], error) {
 	return streamMethod()
 }
 

@@ -1,7 +1,6 @@
 package runs
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"slices"
@@ -17,12 +16,11 @@ var (
 )
 
 type ExecutionTreeHead struct {
-	SessionID        identity.SessionID
-	RootID           string
-	Writer           string
-	Sequence         uint64
-	CommitID         string
-	PreparedRequests []byte
+	SessionID identity.SessionID
+	RootID    string
+	Writer    string
+	Sequence  uint64
+	CommitID  string
 }
 
 type ExecutionTreeUpdate struct {
@@ -33,7 +31,7 @@ type ExecutionTreeUpdate struct {
 }
 
 func (u ExecutionTreeUpdate) Validate() error {
-	if u.Head.SessionID.IsZero() || u.Head.RootID == "" || u.Head.Writer == "" || u.Head.Sequence == 0 || u.Head.CommitID == "" || len(u.Batch) == 0 || len(u.Head.PreparedRequests) == 0 || (u.PreviousWriter == "") != (u.PreviousCommit == "") {
+	if u.Head.SessionID.IsZero() || u.Head.RootID == "" || u.Head.Writer == "" || u.Head.Sequence == 0 || u.Head.CommitID == "" || len(u.Batch) == 0 || (u.PreviousWriter == "") != (u.PreviousCommit == "") {
 		return errors.New("runs: invalid execution tree update")
 	}
 	if scoperun.ComputeDigest(u.Batch).String() != u.Head.CommitID {
@@ -156,7 +154,6 @@ func (e ExecutionTreeSettled) clone() (ExecutionTreeSettled, bool) {
 	if e.Context != nil {
 		e.Context = new(e.Context.Clone())
 	}
-	e.Update.Head.PreparedRequests = slices.Clone(e.Update.Head.PreparedRequests)
 	e.Update.Batch = slices.Clone(e.Update.Batch)
 	e.Children = slices.Clone(e.Children)
 	e.Facts = slices.Clone(e.Facts)
@@ -180,5 +177,5 @@ func (e ExecutionTreeSettled) clone() (ExecutionTreeSettled, bool) {
 }
 
 func (h ExecutionTreeHead) SameCommit(other ExecutionTreeHead) bool {
-	return h.SessionID == other.SessionID && h.RootID == other.RootID && h.Writer == other.Writer && h.Sequence == other.Sequence && h.CommitID == other.CommitID && bytes.Equal(h.PreparedRequests, other.PreparedRequests)
+	return h.SessionID == other.SessionID && h.RootID == other.RootID && h.Writer == other.Writer && h.Sequence == other.Sequence && h.CommitID == other.CommitID
 }

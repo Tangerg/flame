@@ -121,12 +121,12 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 			Contract: contract.Identity().String(), Method: method, Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
 		}, Input: input.String()}, key).(*protocol.CallPluginResponse)
 	}
-	list := func() testsupport.GitHubIssueDeliveryPage {
-		return decodeIssueDelivery[testsupport.GitHubIssueDeliveryPage](t, call(testsupport.GitHubIssueDeliveriesV1Method, testsupport.GitHubIssueDeliveriesInput{ProjectId: project.ID}, ""))
+	list := func() testsupport.GitHubIssueDeliveriesV1Output {
+		return decodeIssueDelivery[testsupport.GitHubIssueDeliveriesV1Output](t, call(testsupport.GitHubIssueDeliveriesV1Method, testsupport.GitHubIssueDeliveriesV1Input{ProjectId: project.ID}, ""))
 	}
 	publish := func(row *testsupport.GitHubIssueDelivery, digest, key string) *protocol.CallPluginResponse {
 		t.Helper()
-		return call(testsupport.GitHubPublishIssueDeliveryV1Method, testsupport.GitHubPublishIssueDeliveryInput{Id: row.Id, Digest: digest}, key)
+		return call(testsupport.GitHubPublishIssueDeliveryV1Method, testsupport.GitHubPublishIssueDeliveryV1Input{Id: row.Id, Digest: digest}, key)
 	}
 	wait := func(number, status string) *testsupport.GitHubIssueDelivery {
 		return waitIssueDelivery(t, list, number, status, "")
@@ -234,7 +234,7 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 	if fixture.posts.Load() != 0 {
 		t.Fatal("retrying a refused approval after CI passed published the report")
 	}
-	published := decodeIssueDelivery[testsupport.GitHubPublishIssueDeliveryV1OutputWireIssueDeliveryReceipt](t, publish(first, *first.Digest, "approve-original"))
+	published := decodeIssueDelivery[testsupport.GitHubPublishIssueDeliveryV1Output](t, publish(first, *first.Digest, "approve-original"))
 	if published.Head != fixture.head || published.Digest != *first.Digest || published.Comment == nil || published.Comment.Body != *first.Draft || !strings.Contains(published.Comment.Body, accepted.RunID) || fixture.posts.Load() != 1 {
 		t.Fatalf("publication did not retain the approved report and upstream receipt: %+v", published)
 	}
@@ -281,7 +281,7 @@ func TestGitHubIssueDeliveryRecoversAndPublishesExactEvidence(t *testing.T) {
 	if restored.Receipt == nil || restored.Receipt.Comment == nil || restored.ApprovedAt == nil || restored.Receipt.Head != fixture.head || restored.Receipt.Comment.Id.String() != published.Comment.Id.String() || restored.Workspace == nil || *restored.Workspace != *first.Workspace {
 		t.Fatalf("the original approval, worktree or receipt vanished on restart: %+v", restored)
 	}
-	replay := decodeIssueDelivery[testsupport.GitHubPublishIssueDeliveryV1OutputWireIssueDeliveryReceipt](t, publish(first, *first.Digest, "approve-original"))
+	replay := decodeIssueDelivery[testsupport.GitHubPublishIssueDeliveryV1Output](t, publish(first, *first.Digest, "approve-original"))
 	if replay.Comment == nil || replay.Comment.Id.String() != published.Comment.Id.String() || fixture.posts.Load() != 1 {
 		t.Fatalf("recovering a publication changed the original upstream effect: %+v", replay)
 	}
@@ -337,7 +337,7 @@ func assertIssueDeliveryRefused(t *testing.T, response *protocol.CallPluginRespo
 	}
 }
 
-func waitIssueDelivery(t *testing.T, list func() testsupport.GitHubIssueDeliveryPage, number, status, reasonFragment string) *testsupport.GitHubIssueDelivery {
+func waitIssueDelivery(t *testing.T, list func() testsupport.GitHubIssueDeliveriesV1Output, number, status, reasonFragment string) *testsupport.GitHubIssueDelivery {
 	t.Helper()
 	deadline := time.After(30 * time.Second)
 	tick := time.NewTicker(100 * time.Millisecond)

@@ -99,12 +99,12 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 			}
 		}
 	}
-	status := func(phase testsupport.FilewatchStatusPhase, revision int64) bool {
-		var value testsupport.FilewatchStatus
+	status := func(phase testsupport.FilewatchStatusV1OutputPhase, revision int64) bool {
+		var value testsupport.FilewatchStatusV1Output
 		if err := json.Unmarshal([]byte(call(testsupport.FilewatchStatusV1Method, struct{}{}, "")), &value); err != nil {
 			t.Fatal(err)
 		}
-		if value.Phase == testsupport.FilewatchStatusPhaseFailed {
+		if value.Phase == testsupport.FilewatchStatusV1OutputPhaseFailed {
 			t.Fatalf("published source failed: %+v", value)
 		}
 		return value.Phase == phase && generatedInteger(t, value.Revision) == uint64(revision)
@@ -116,9 +116,9 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 		}
 		return value
 	}
-	capture := func(id string) testsupport.FilewatchEvent {
-		var value testsupport.FilewatchEvent
-		if err := json.Unmarshal([]byte(call(testsupport.FilewatchEventV1Method, testsupport.FilewatchEventInput{Id: id}, "")), &value); err != nil {
+	capture := func(id string) testsupport.FilewatchEventV1Output {
+		var value testsupport.FilewatchEventV1Output
+		if err := json.Unmarshal([]byte(call(testsupport.FilewatchEventV1Method, testsupport.FilewatchEventV1Input{Id: id}, "")), &value); err != nil {
 			t.Fatal(err)
 		}
 		return value
@@ -129,7 +129,7 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	if err := os.WriteFile(path, []byte("initial baseline"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	draft := testsupport.FilewatchConfigureV1InputFilewatchDraft{}
+	draft := testsupport.FilewatchConfigureV1InputDraft{}
 	draft.Title, draft.Workspace, draft.Paths = strings.Repeat("📂", 200), workspace.Ref.Path, []string{watchedName}
 	draft.Instructions = "Inspect the original observed source."
 	var existing *protocol.Session
@@ -139,8 +139,8 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 	} else {
 		draft.Provider, draft.Model = new(cfg.defaultSelection.Provider()), new(cfg.defaultSelection.Model())
 	}
-	configured := call(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureInput{ExpectedRevision: generatedNumber(t, "1"), Trigger: &draft}, "configure-source")
-	wait(func() bool { return status(testsupport.FilewatchStatusPhaseWatching, 2) })
+	configured := call(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{ExpectedRevision: generatedNumber(t, "1"), Trigger: &draft}, "configure-source")
+	wait(func() bool { return status(testsupport.FilewatchStatusV1OutputPhaseWatching, 2) })
 	changed := managedServiceChange(t, r, protocol.TopicPluginDataChanged)
 	if err := os.WriteFile(path, []byte("external source edit"), 0600); err != nil {
 		t.Fatal(err)
@@ -188,8 +188,8 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 			t.Fatal("continued Run did not reach the model")
 		}
 	}
-	call(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureInput{ExpectedRevision: generatedNumber(t, "2"), Trigger: nil}, "disable-source")
-	wait(func() bool { return status(testsupport.FilewatchStatusPhaseDisabled, 3) })
+	call(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{ExpectedRevision: generatedNumber(t, "2"), Trigger: nil}, "disable-source")
+	wait(func() bool { return status(testsupport.FilewatchStatusV1OutputPhaseDisabled, 3) })
 	if follow {
 		run := r.must(delivery.RunsGet, protocol.GetRunRequest{RunID: accepted.RunID}, "").(*protocol.RunRef)
 		if run.Outcome != nil || calls.Load() != 1 {
@@ -225,17 +225,17 @@ func testFilewatchRetry(t *testing.T, follow bool) {
 			t.Fatal("continuation changed the Session default or lost its method identity")
 		}
 	}
-	if replay := call(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureInput{ExpectedRevision: generatedNumber(t, "1"), Trigger: &draft}, "configure-source"); replay != configured {
+	if replay := call(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{ExpectedRevision: generatedNumber(t, "1"), Trigger: &draft}, "configure-source"); replay != configured {
 		t.Fatal("configure replay replaced the disabled rule")
 	}
-	wait(func() bool { return status(testsupport.FilewatchStatusPhaseDisabled, 3) })
-	var disabled testsupport.FilewatchGetV1OutputFilewatchSnapshot
+	wait(func() bool { return status(testsupport.FilewatchStatusV1OutputPhaseDisabled, 3) })
+	var disabled testsupport.FilewatchGetV1Output
 	if err := json.Unmarshal([]byte(call(testsupport.FilewatchGetV1Method, struct{}{}, "")), &disabled); err != nil || generatedInteger(t, disabled.Revision) != 3 || disabled.Trigger != nil {
 		t.Fatalf("disabled rule changed after receipt replay: %+v %v", disabled, err)
 	}
 	draft.Instructions = "Inspect the second observed source."
-	call(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureInput{ExpectedRevision: generatedNumber(t, "3"), Trigger: &draft}, "rearm-source")
-	wait(func() bool { return status(testsupport.FilewatchStatusPhaseWatching, 4) })
+	call(testsupport.FilewatchConfigureV1Method, testsupport.FilewatchConfigureV1Input{ExpectedRevision: generatedNumber(t, "3"), Trigger: &draft}, "rearm-source")
+	wait(func() bool { return status(testsupport.FilewatchStatusV1OutputPhaseWatching, 4) })
 	if err := os.WriteFile(path, []byte("second external source edit"), 0600); err != nil {
 		t.Fatal(err)
 	}

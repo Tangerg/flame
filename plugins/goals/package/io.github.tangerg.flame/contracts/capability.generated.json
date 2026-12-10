@@ -5,67 +5,7 @@
       "description": "Decide a lifecycle transition for the captured objective or retain its current state.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.UmVxdWVzdA": {
-            "additionalProperties": false,
-            "properties": {
-              "current": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.VmFsdWU"
-              },
-              "explanation": {
-                "type": "string"
-              },
-              "objective": {
-                "type": "string"
-              },
-              "ordinal": {
-                "allOf": [
-                  {
-                    "maximum": 18446744073709551615,
-                    "minimum": 0
-                  }
-                ],
-                "type": "integer"
-              },
-              "outcome": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "completed",
-                      "timedOut",
-                      "failed",
-                      "canceled",
-                      "lost"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "reason": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "stoppedByUser",
-                      "pursuitInterrupted",
-                      "runStartFailed",
-                      "awaitingInput",
-                      "terminalOutcomeMissing",
-                      "runNotCompleted",
-                      "blockedByModel"
-                    ]
-                  }
-                ],
-                "type": "string"
-              },
-              "signal": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "signal"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.VmFsdWU": {
+          "Value": {
             "additionalProperties": false,
             "properties": {
               "explanation": {
@@ -75,32 +15,24 @@
                 "type": "string"
               },
               "outcome": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "completed",
-                      "timedOut",
-                      "failed",
-                      "canceled",
-                      "lost"
-                    ]
-                  }
+                "enum": [
+                  "completed",
+                  "timedOut",
+                  "failed",
+                  "canceled",
+                  "lost"
                 ],
                 "type": "string"
               },
               "reason": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "stoppedByUser",
-                      "pursuitInterrupted",
-                      "runStartFailed",
-                      "awaitingInput",
-                      "terminalOutcomeMissing",
-                      "runNotCompleted",
-                      "blockedByModel"
-                    ]
-                  }
+                "enum": [
+                  "stoppedByUser",
+                  "pursuitInterrupted",
+                  "runStartFailed",
+                  "awaitingInput",
+                  "terminalOutcomeMissing",
+                  "runNotCompleted",
+                  "blockedByModel"
                 ],
                 "type": "string"
               },
@@ -119,7 +51,7 @@
         "additionalProperties": false,
         "properties": {
           "current": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.VmFsdWU"
+            "$ref": "#/$defs/Value"
           },
           "explanation": {
             "type": "string"
@@ -128,41 +60,29 @@
             "type": "string"
           },
           "ordinal": {
-            "allOf": [
-              {
-                "maximum": 18446744073709551615,
-                "minimum": 0
-              }
-            ],
+            "maximum": 18446744073709551615,
+            "minimum": 0,
             "type": "integer"
           },
           "outcome": {
-            "allOf": [
-              {
-                "enum": [
-                  "completed",
-                  "timedOut",
-                  "failed",
-                  "canceled",
-                  "lost"
-                ]
-              }
+            "enum": [
+              "completed",
+              "timedOut",
+              "failed",
+              "canceled",
+              "lost"
             ],
             "type": "string"
           },
           "reason": {
-            "allOf": [
-              {
-                "enum": [
-                  "stoppedByUser",
-                  "pursuitInterrupted",
-                  "runStartFailed",
-                  "awaitingInput",
-                  "terminalOutcomeMissing",
-                  "runNotCompleted",
-                  "blockedByModel"
-                ]
-              }
+            "enum": [
+              "stoppedByUser",
+              "pursuitInterrupted",
+              "runStartFailed",
+              "awaitingInput",
+              "terminalOutcomeMissing",
+              "runNotCompleted",
+              "blockedByModel"
             ],
             "type": "string"
           },
@@ -179,22 +99,7 @@
       "name": "flame.goal-workflow/decide.v2",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.RGVjaXNpb24": {
-            "additionalProperties": false,
-            "properties": {
-              "instructions": {
-                "type": "string"
-              },
-              "next": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.VmFsdWU"
-              },
-              "refusal": {
-                "type": "string"
-              }
-            },
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.VmFsdWU": {
+          "Value": {
             "additionalProperties": false,
             "properties": {
               "explanation": {
@@ -204,32 +109,24 @@
                 "type": "string"
               },
               "outcome": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "completed",
-                      "timedOut",
-                      "failed",
-                      "canceled",
-                      "lost"
-                    ]
-                  }
+                "enum": [
+                  "completed",
+                  "timedOut",
+                  "failed",
+                  "canceled",
+                  "lost"
                 ],
                 "type": "string"
               },
               "reason": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "stoppedByUser",
-                      "pursuitInterrupted",
-                      "runStartFailed",
-                      "awaitingInput",
-                      "terminalOutcomeMissing",
-                      "runNotCompleted",
-                      "blockedByModel"
-                    ]
-                  }
+                "enum": [
+                  "stoppedByUser",
+                  "pursuitInterrupted",
+                  "runStartFailed",
+                  "awaitingInput",
+                  "terminalOutcomeMissing",
+                  "runNotCompleted",
+                  "blockedByModel"
                 ],
                 "type": "string"
               },
@@ -251,7 +148,7 @@
             "type": "string"
           },
           "next": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.VmFsdWU"
+            "$ref": "#/$defs/Value"
           },
           "refusal": {
             "type": "string"

@@ -35,16 +35,12 @@ func (s *ExecutorCheckpointStore) ExecutionResultCommitted(ctx context.Context, 
 func (s *ExecutorCheckpointStore) LoadExecutionTree(ctx context.Context, sessionID identity.SessionID, rootID string) (runs.ExecutionTreeHead, bool, error) {
 	return scopedPair(ctx, s.db.read, func(ctx context.Context) (runs.ExecutionTreeHead, bool, error) {
 		head := runs.ExecutionTreeHead{SessionID: sessionID, RootID: rootID}
-		var digest string
-		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT writer, sequence, commit_id, prepared_requests, prepared_digest FROM execution_trees WHERE session_id = ? AND root_id = ?`, sessionID, rootID).Scan(&head.Writer, &head.Sequence, &head.CommitID, &head.PreparedRequests, &digest)
+		err := s.db.connection(ctx).QueryRowContext(ctx, `SELECT writer, sequence, commit_id FROM execution_trees WHERE session_id = ? AND root_id = ?`, sessionID, rootID).Scan(&head.Writer, &head.Sequence, &head.CommitID)
 		if errors.Is(err, sql.ErrNoRows) {
 			return runs.ExecutionTreeHead{}, false, nil
 		}
 		if err != nil {
 			return runs.ExecutionTreeHead{}, false, err
-		}
-		if scoperun.ComputeDigest(head.PreparedRequests).String() != digest {
-			return runs.ExecutionTreeHead{}, false, errors.New("sqlite: prepared execution requests differ from their digest")
 		}
 		return head, true, nil
 	})
@@ -121,11 +117,10 @@ func (s *ExecutorCheckpointStore) SaveExecutionTree(ctx context.Context, update 
 		if err != nil || replayed {
 			return err
 		}
-		digest := scoperun.ComputeDigest(next.PreparedRequests).String()
 		if !found {
-			_, err = db.ExecContext(ctx, `INSERT INTO execution_trees(root_id,session_id,writer,sequence,commit_id,prepared_requests,prepared_digest) VALUES(?,?,?,?,?,?,?)`, next.RootID, next.SessionID, next.Writer, next.Sequence, next.CommitID, next.PreparedRequests, digest)
+			_, err = db.ExecContext(ctx, `INSERT INTO execution_trees(root_id,session_id,writer,sequence,commit_id) VALUES(?,?,?,?,?)`, next.RootID, next.SessionID, next.Writer, next.Sequence, next.CommitID)
 		} else {
-			_, err = db.ExecContext(ctx, `UPDATE execution_trees SET writer=?, sequence=?, commit_id=?, prepared_requests=?, prepared_digest=? WHERE root_id=? AND session_id=?`, next.Writer, next.Sequence, next.CommitID, next.PreparedRequests, digest, next.RootID, next.SessionID)
+			_, err = db.ExecContext(ctx, `UPDATE execution_trees SET writer=?, sequence=?, commit_id=? WHERE root_id=? AND session_id=?`, next.Writer, next.Sequence, next.CommitID, next.RootID, next.SessionID)
 		}
 		if err != nil {
 			return err

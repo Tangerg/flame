@@ -2,9 +2,54 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
     "DecideV2Input": {
-      "$ref": "#/$defs/Request"
+      "additionalProperties": false,
+      "properties": {
+        "current": {
+          "$ref": "#/$defs/DecideV2InputValue"
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "ordinal": {
+          "maximum": 18446744073709551615,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "outcome": {
+          "enum": [
+            "completed",
+            "timedOut",
+            "failed",
+            "canceled",
+            "lost"
+          ],
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "stoppedByUser",
+            "pursuitInterrupted",
+            "runStartFailed",
+            "awaitingInput",
+            "terminalOutcomeMissing",
+            "runNotCompleted",
+            "blockedByModel"
+          ],
+          "type": "string"
+        },
+        "signal": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "signal"
+      ],
+      "type": "object"
     },
-    "DecideV2InputGoalworkflowValue": {
+    "DecideV2InputValue": {
       "additionalProperties": false,
       "properties": {
         "explanation": {
@@ -14,32 +59,24 @@
           "type": "string"
         },
         "outcome": {
-          "allOf": [
-            {
-              "enum": [
-                "completed",
-                "timedOut",
-                "failed",
-                "canceled",
-                "lost"
-              ]
-            }
+          "enum": [
+            "completed",
+            "timedOut",
+            "failed",
+            "canceled",
+            "lost"
           ],
           "type": "string"
         },
         "reason": {
-          "allOf": [
-            {
-              "enum": [
-                "stoppedByUser",
-                "pursuitInterrupted",
-                "runStartFailed",
-                "awaitingInput",
-                "terminalOutcomeMissing",
-                "runNotCompleted",
-                "blockedByModel"
-              ]
-            }
+          "enum": [
+            "stoppedByUser",
+            "pursuitInterrupted",
+            "runStartFailed",
+            "awaitingInput",
+            "terminalOutcomeMissing",
+            "runNotCompleted",
+            "blockedByModel"
           ],
           "type": "string"
         },
@@ -54,9 +91,21 @@
       "type": "object"
     },
     "DecideV2Output": {
-      "$ref": "#/$defs/Decision"
+      "additionalProperties": false,
+      "properties": {
+        "instructions": {
+          "type": "string"
+        },
+        "next": {
+          "$ref": "#/$defs/DecideV2OutputValue"
+        },
+        "refusal": {
+          "type": "string"
+        }
+      },
+      "type": "object"
     },
-    "DecideV2OutputGoalworkflowValue": {
+    "DecideV2OutputValue": {
       "additionalProperties": false,
       "properties": {
         "explanation": {
@@ -66,32 +115,24 @@
           "type": "string"
         },
         "outcome": {
-          "allOf": [
-            {
-              "enum": [
-                "completed",
-                "timedOut",
-                "failed",
-                "canceled",
-                "lost"
-              ]
-            }
+          "enum": [
+            "completed",
+            "timedOut",
+            "failed",
+            "canceled",
+            "lost"
           ],
           "type": "string"
         },
         "reason": {
-          "allOf": [
-            {
-              "enum": [
-                "stoppedByUser",
-                "pursuitInterrupted",
-                "runStartFailed",
-                "awaitingInput",
-                "terminalOutcomeMissing",
-                "runNotCompleted",
-                "blockedByModel"
-              ]
-            }
+          "enum": [
+            "stoppedByUser",
+            "pursuitInterrupted",
+            "runStartFailed",
+            "awaitingInput",
+            "terminalOutcomeMissing",
+            "runNotCompleted",
+            "blockedByModel"
           ],
           "type": "string"
         },
@@ -102,81 +143,6 @@
       "required": [
         "objective",
         "status"
-      ],
-      "type": "object"
-    },
-    "Decision": {
-      "additionalProperties": false,
-      "properties": {
-        "instructions": {
-          "type": "string"
-        },
-        "next": {
-          "$ref": "#/$defs/DecideV2OutputGoalworkflowValue"
-        },
-        "refusal": {
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
-    "Request": {
-      "additionalProperties": false,
-      "properties": {
-        "current": {
-          "$ref": "#/$defs/DecideV2InputGoalworkflowValue"
-        },
-        "explanation": {
-          "type": "string"
-        },
-        "objective": {
-          "type": "string"
-        },
-        "ordinal": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
-          "type": "integer"
-        },
-        "outcome": {
-          "allOf": [
-            {
-              "enum": [
-                "completed",
-                "timedOut",
-                "failed",
-                "canceled",
-                "lost"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "reason": {
-          "allOf": [
-            {
-              "enum": [
-                "stoppedByUser",
-                "pursuitInterrupted",
-                "runStartFailed",
-                "awaitingInput",
-                "terminalOutcomeMissing",
-                "runNotCompleted",
-                "blockedByModel"
-              ]
-            }
-          ],
-          "type": "string"
-        },
-        "signal": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "signal"
       ],
       "type": "object"
     }

@@ -62,15 +62,15 @@ func TestExecutableCLIPluginCommandCallsTheHostWithoutAPage(t *testing.T) {
 		}
 		return reply.Output
 	}
-	creation := call(scheduleCreateRequest(r, testsupport.SchedulesDraft{Title: "CLI callback", Instructions: "Complete the original captured work.", Cwd: cfg.defaultWorkspacePath, Cron: "0 0 1 1 *", TimeZone: "UTC"}), "cli_"+strings.Repeat("8", 32))
-	var saved testsupport.SchedulesCreateV2OutputScheduleSnapshot
+	creation := call(scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Title: "CLI callback", Instructions: "Complete the original captured work.", Cwd: cfg.defaultWorkspacePath, Cron: "0 0 1 1 *", TimeZone: "UTC"}), "cli_"+strings.Repeat("8", 32))
+	var saved testsupport.SchedulesCreateV2Output
 	if err := json.Unmarshal([]byte(creation), &saved); err != nil || saved.Id == "" {
 		t.Fatalf("CLI did not create the private Schedule: %s, %v", creation, err)
 	}
 	request := scheduleRunRequest(r, saved.Id)
 	key := "cli_" + strings.Repeat("9", 32)
 	original := call(request, key)
-	var handle testsupport.SchedulesRunReference
+	var handle testsupport.SchedulesRunNowV2Output
 	if err := json.Unmarshal([]byte(original), &handle, json.RejectUnknownMembers(true)); err != nil || handle.SessionId == "" || handle.RunId == "" {
 		t.Fatalf("backend callback did not return an accepted Core Run: %s, %v", original, err)
 	}

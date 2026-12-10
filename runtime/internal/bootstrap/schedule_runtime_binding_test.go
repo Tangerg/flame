@@ -55,7 +55,7 @@ func TestManualScheduleDoesNotCaptureWorkWithoutItsRuntimeStore(t *testing.T) {
 		Name:   "schedules",
 	}
 	r.poMCPTools(server, scheduleToolsReady)
-	definition := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{
+	definition := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Title: "Manual schedule", Instructions: "Run once in the verified Runtime.",
 		Cron: "0 * * * *", TimeZone: "UTC",
 	}), "create-manual-schedule")

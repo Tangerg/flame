@@ -14,7 +14,6 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
-	"github.com/Tangerg/flame/sdk/go/scopewire"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
@@ -130,7 +129,7 @@ func (s *SkillLearning) conversationCallback(plan runs.MaintenancePlan, state *l
 func (s *SkillLearning) modelCallback(state *learningAdmission) (pluginmcp.Callback, error) {
 	budget := modeladapter.AuxiliaryBudget{MaxOutputTokens: skilllearning.MaxModelOutputTokens, MaxInputBytes: skilllearning.MaxModelInputBytes}
 	model := s.utility.Model(budget)
-	return pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[scopewire.Request]) (response *chat.Response, err error) {
+	return pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[chat.Request]) (response *chat.Response, err error) {
 		defer func() { state.remember(learningSourceRevision{}, err) }()
 		if !admitsAuxiliaryText(chat.Request(command.Input), budget) {
 			return nil, &framecall.Refusal{Code: refusalModelEnvelope, Message: "skill learning: model envelope refused"}

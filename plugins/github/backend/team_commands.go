@@ -11,7 +11,6 @@ import (
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	runtimeclient "github.com/Tangerg/flame/sdk/go/client"
 	"github.com/Tangerg/flame/sdk/go/extension"
-	"github.com/Tangerg/flame/sdk/go/instant"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
 	"github.com/Tangerg/flame/sdk/go/protocol"
@@ -154,7 +153,7 @@ func (c *connector) prepareTeamGrant(ctx context.Context, input wire.TeamGrantIn
 		}
 	}
 	now := time.Now().UTC()
-	grant := wire.TeamGrant{ID: rand.Text(), TeamGrantInput: input, ExpiresAt: instant.Timestamp{Time: now.Add(teamLifetime)}}
+	grant := wire.TeamGrant{ID: rand.Text(), TeamGrantInput: input, ExpiresAt: now.Add(teamLifetime)}
 	return pluginstorage.NewCommandPlan(grant, func(tx context.Context) error { return c.store.addGrant(tx, c.teamScope(), grant, now) })
 }
 
@@ -171,7 +170,7 @@ func (c *connector) revokeTeamWork(ctx context.Context, input wire.TeamGrantRef)
 		return pluginstorage.NewCommandPlan(grant, nil)
 	}
 	now := time.Now().UTC()
-	grant.RevokedAt = &instant.Timestamp{Time: now}
+	grant.RevokedAt = &now
 	return pluginstorage.NewCommandPlan(grant, func(tx context.Context) error { return c.store.revokeGrant(tx, c.teamScope(), input.ID, now) })
 }
 

@@ -22,7 +22,7 @@ func TestResearchMovesPreserveMaterialHistory(t *testing.T) {
 	}
 	replace := func(project *string, revision int, key string) *protocol.CallPluginResponse {
 		t.Helper()
-		return study.call(testsupport.KnowledgebaseImportV1Method, testsupport.KnowledgebaseImportInput{
+		return study.call(testsupport.KnowledgebaseImportV1Method, testsupport.KnowledgebaseImportV1Input{
 			Content:          &testsupport.KnowledgebaseContent{Id: id, Project: project, Title: "Edited", Source: id + ".txt", Text: "Edited material"},
 			ExpectedRevision: generatedNumber(t, strconv.Itoa(revision)),
 		}, key)
@@ -67,7 +67,7 @@ func TestResearchMovesPreserveMaterialHistory(t *testing.T) {
 	}
 	for _, revision := range []int{1, retained + 1} {
 		reply := study.call(testsupport.KnowledgebaseReadV2Method, map[string]any{"id": id, "project": from, "revision": revision, "page": 1}, "")
-		var page testsupport.KnowledgebaseDocumentRead
+		var page testsupport.KnowledgebaseReadV2Output
 		if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &page) != nil || page.Text != "Original material" || page.Document == nil || page.Document.Revision.String() != strconv.Itoa(revision) {
 			t.Fatalf("could not read the retained revision %d: %+v", revision, reply)
 		}
@@ -79,7 +79,7 @@ func TestResearchQuotesRequireIndependentCurrentFields(t *testing.T) {
 	one, two := generatedNumber(t, "1"), generatedNumber(t, "2")
 	start, end := generatedNumber(t, "3"), generatedNumber(t, "4")
 	offer := func(id string) *testsupport.KnowledgebaseSupplierQuote {
-		price := testsupport.KnowledgebaseCompareQuotesV2InputWireMaterialCitation{
+		price := testsupport.KnowledgebaseCompareQuotesV2InputMaterialCitation{
 			DocumentId: id, Revision: one, Page: one, FirstLine: one, LastLine: one, FirstColumn: start, LastColumn: end,
 		}
 		quantity := price
@@ -93,14 +93,14 @@ func TestResearchQuotesRequireIndependentCurrentFields(t *testing.T) {
 	firstOffer.Label = strings.Repeat("供", 119) + "📦"
 	study.importSource("east", study.project, "价\t12  USD\n量\t10", 0, "import-east")
 	study.importSource("west", study.project, "价\t20  USD\n量\t10", 0, "import-west")
-	input := testsupport.KnowledgebaseQuoteComparisonInput{
-		Project: study.project, AnalysisInstallation: study.analysisID, Basis: &testsupport.KnowledgebaseCompareQuotesV2InputQuotesBasis{Currency: "USD", Unit: strings.Repeat("件", 47) + "📦"},
+	input := testsupport.KnowledgebaseCompareQuotesV2Input{
+		Project: study.project, AnalysisInstallation: study.analysisID, Basis: &testsupport.KnowledgebaseCompareQuotesV2InputBasis{Currency: "USD", Unit: strings.Repeat("件", 47) + "📦"},
 		Offers: []*testsupport.KnowledgebaseSupplierQuote{firstOffer, secondOffer},
 	}
-	compare := func() testsupport.KnowledgebaseQuoteComparison {
+	compare := func() testsupport.KnowledgebaseCompareQuotesV2Output {
 		t.Helper()
 		reply := study.call(testsupport.KnowledgebaseCompareQuotesV2Method, input, "")
-		var result testsupport.KnowledgebaseQuoteComparison
+		var result testsupport.KnowledgebaseCompareQuotesV2Output
 		if reply.Failure != nil || json.Unmarshal([]byte(reply.Output), &result) != nil || len(result.Rows) != 2 {
 			t.Fatalf("compare supplier prices: %+v", reply)
 		}
@@ -117,7 +117,7 @@ func TestResearchQuotesRequireIndependentCurrentFields(t *testing.T) {
 	priceOnly.Terms.CommonQuantity = "12"
 	study.importSource("price-line", study.project, "  12  \n  12", 0, "price-and-quantity-on-separate-lines")
 	input.Offers[0] = priceOnly
-	priceOnly.TermsSource = &testsupport.KnowledgebaseCompareQuotesV2InputWireMaterialCitation{
+	priceOnly.TermsSource = &testsupport.KnowledgebaseCompareQuotesV2InputMaterialCitation{
 		DocumentId: "price-line", Revision: one, Page: one, FirstLine: one, LastLine: one,
 	}
 	if reply := study.call(testsupport.KnowledgebaseCompareQuotesV2Method, input, ""); reply.Failure == nil || reply.Failure.Code != "invalid_quote_selection" {

@@ -4,24 +4,6 @@
     {
       "description": "Read a retained external authorization attempt.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.UmVxdWVzdA": {
-            "additionalProperties": false,
-            "properties": {
-              "epoch": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "epoch"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -42,7 +24,7 @@
       "name": "flame.external-mcp/attempt.v3",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.QXR0ZW1wdA": {
+          "Attempt": {
             "additionalProperties": false,
             "properties": {
               "finishedAt": {
@@ -68,22 +50,13 @@
               "startedAt"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.QXR0ZW1wdFJlc3VsdA": {
-            "additionalProperties": false,
-            "properties": {
-              "attempt": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.QXR0ZW1wdA"
-              }
-            },
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "attempt": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.QXR0ZW1wdA"
+            "$ref": "#/$defs/Attempt"
           }
         },
         "type": "object"
@@ -93,32 +66,6 @@
     {
       "description": "Begin an authorization attempt against the current enabled entry.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.U3RhcnQ": {
-            "additionalProperties": false,
-            "properties": {
-              "attemptId": {
-                "type": "string"
-              },
-              "epoch": {
-                "type": "string"
-              },
-              "grant": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "name",
-              "grant",
-              "epoch",
-              "attemptId"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -155,25 +102,7 @@
       "description": "Compare and change one external directory entry.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.Q2hhbmdl": {
-            "additionalProperties": false,
-            "properties": {
-              "expected": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "replacement": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.U2V0dGluZ3M"
-              }
-            },
-            "required": [
-              "name"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.U2V0dGluZ3M": {
+          "Settings": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -183,16 +112,8 @@
                 "type": "boolean"
               },
               "handshakeSeconds": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  },
-                  {
-                    "maximum": 9.223372036e+09,
-                    "minimum": 0
-                  }
-                ],
+                "maximum": 9.223372036e+09,
+                "minimum": 0,
                 "type": "integer"
               },
               "launchGrant": {
@@ -218,7 +139,7 @@
             "type": "string"
           },
           "replacement": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.U2V0dGluZ3M"
+            "$ref": "#/$defs/Settings"
           }
         },
         "required": [
@@ -237,17 +158,6 @@
     {
       "description": "List external servers and their opaque host launch grants.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.U2VsZWN0b3I": {
-            "additionalProperties": false,
-            "properties": {
-              "name": {
-                "type": "string"
-              }
-            },
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -261,22 +171,7 @@
       "name": "flame.external-mcp/list.v3",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.RGlyZWN0b3J5": {
-            "additionalProperties": false,
-            "properties": {
-              "entries": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.RW50cnk"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "entries"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.RW50cnk": {
+          "Entry": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -286,16 +181,8 @@
                 "type": "boolean"
               },
               "handshakeSeconds": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  },
-                  {
-                    "maximum": 9.223372036e+09,
-                    "minimum": 0
-                  }
-                ],
+                "maximum": 9.223372036e+09,
+                "minimum": 0,
                 "type": "integer"
               },
               "launchGrant": {
@@ -324,7 +211,7 @@
         "properties": {
           "entries": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.RW50cnk"
+              "$ref": "#/$defs/Entry"
             },
             "type": "array"
           }
@@ -339,20 +226,6 @@
     {
       "description": "Mark interrupted attempts from earlier Runtime connection epochs as unconfirmed.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.UmVjb3Zlcnk": {
-            "additionalProperties": false,
-            "properties": {
-              "epoch": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "epoch"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -376,32 +249,6 @@
     {
       "description": "Return the original authorization start decision or retire the command before it can accept an attempt.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.U3RhcnQ": {
-            "additionalProperties": false,
-            "properties": {
-              "attemptId": {
-                "type": "string"
-              },
-              "epoch": {
-                "type": "string"
-              },
-              "grant": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "name",
-              "grant",
-              "epoch",
-              "attemptId"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -437,28 +284,6 @@
     {
       "description": "Record the original authorization attempt's terminal result.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tY3Bjb25uZWN0b3I.Q29tcGxldGlvbg": {
-            "additionalProperties": false,
-            "properties": {
-              "epoch": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "status": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "epoch",
-              "status"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {

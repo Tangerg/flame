@@ -49,7 +49,7 @@ func TestGuardrailsInstalledInputRefusesDispatchWithoutRewritingAuthoredHistory(
 	if err != nil {
 		t.Fatal(err)
 	}
-	input, err := framevalue.EncodeJSON(testsupport.GuardrailsReplaceInput{ExpectedRevision: generatedNumber(t, "1"), Phrases: []string{protected}})
+	input, err := framevalue.EncodeJSON(testsupport.GuardrailsReplacePolicyV1Input{ExpectedRevision: generatedNumber(t, "1"), Phrases: []string{protected}})
 	if err != nil {
 		t.Fatal(err)
 	}

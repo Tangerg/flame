@@ -13,26 +13,7 @@
       "name": "io.github.tangerg.flame.examples/reviews.analyzers",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.QW5hbHlzaXM": {
-            "additionalProperties": false,
-            "properties": {
-              "findings": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.RmluZGluZw"
-                },
-                "type": "array"
-              },
-              "review": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q"
-              }
-            },
-            "required": [
-              "review",
-              "findings"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.RmluZGluZw": {
+          "Finding": {
             "additionalProperties": false,
             "properties": {
               "code": {
@@ -45,12 +26,8 @@
                 "type": "string"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               }
             },
@@ -62,29 +39,21 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q": {
+          "Snapshot": {
             "additionalProperties": false,
             "properties": {
               "id": {
                 "type": "string"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "status": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "open",
-                      "resolved"
-                    ]
-                  }
+                "enum": [
+                  "open",
+                  "resolved"
                 ],
                 "type": "string"
               },
@@ -106,12 +75,12 @@
         "properties": {
           "findings": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.RmluZGluZw"
+              "$ref": "#/$defs/Finding"
             },
             "type": "array"
           },
           "review": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q"
+            "$ref": "#/$defs/Snapshot"
           }
         },
         "required": [
@@ -134,44 +103,21 @@
       "name": "io.github.tangerg.flame.examples/reviews.list",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.TGlzdFJlc3VsdA": {
-            "additionalProperties": false,
-            "properties": {
-              "reviews": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "reviews"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q": {
+          "Snapshot": {
             "additionalProperties": false,
             "properties": {
               "id": {
                 "type": "string"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "status": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "open",
-                      "resolved"
-                    ]
-                  }
+                "enum": [
+                  "open",
+                  "resolved"
                 ],
                 "type": "string"
               },
@@ -193,7 +139,7 @@
         "properties": {
           "reviews": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q"
+              "$ref": "#/$defs/Snapshot"
             },
             "type": "array"
           }
@@ -208,51 +154,6 @@
     {
       "description": "Change one review's status using its inspected revision.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.VXBkYXRl": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "id": {
-                    "maxLength": 128
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "id": {
-                "type": "string"
-              },
-              "status": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "open",
-                      "resolved"
-                    ]
-                  }
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "expectedRevision",
-              "status"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "allOf": [
@@ -266,25 +167,17 @@
         ],
         "properties": {
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "id": {
             "type": "string"
           },
           "status": {
-            "allOf": [
-              {
-                "enum": [
-                  "open",
-                  "resolved"
-                ]
-              }
+            "enum": [
+              "open",
+              "resolved"
             ],
             "type": "string"
           }
@@ -300,29 +193,21 @@
       "name": "io.github.tangerg.flame.examples/reviews.update",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q": {
+          "Snapshot": {
             "additionalProperties": false,
             "properties": {
               "id": {
                 "type": "string"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "status": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "open",
-                      "resolved"
-                    ]
-                  }
+                "enum": [
+                  "open",
+                  "resolved"
                 ],
                 "type": "string"
               },
@@ -337,53 +222,22 @@
               "revision"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.VXBkYXRlUmVzdWx0": {
-            "additionalProperties": false,
-            "properties": {
-              "review": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q"
-              },
-              "type": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "updated",
-                      "revisionConflict",
-                      "notFound",
-                      "invalidUpdate",
-                      "invocationConflict",
-                      "revisionExhausted"
-                    ]
-                  }
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "type"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "review": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL2V4YW1wbGVzL3BsdWdpbnMvcmV2aWV3cy9iYWNrZW5kL2NvbnRyYWN0.U25hcHNob3Q"
+            "$ref": "#/$defs/Snapshot"
           },
           "type": {
-            "allOf": [
-              {
-                "enum": [
-                  "updated",
-                  "revisionConflict",
-                  "notFound",
-                  "invalidUpdate",
-                  "invocationConflict",
-                  "revisionExhausted"
-                ]
-              }
+            "enum": [
+              "updated",
+              "revisionConflict",
+              "notFound",
+              "invalidUpdate",
+              "invocationConflict",
+              "revisionExhausted"
             ],
             "type": "string"
           }

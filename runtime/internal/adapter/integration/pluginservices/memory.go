@@ -73,7 +73,7 @@ func (m *Memory) Context(ctx context.Context, project, text string) (_ execution
 	defer func() { returned = errors.Join(returned, borrowed.Close()) }()
 	ctx = borrowed.Context()
 	session := borrowed.Session()
-	input := memorycontract.ContextInput{Project: project, Query: strings.TrimSpace(text)}
+	input := memorycontract.ContextV1Input{Project: project, Query: strings.TrimSpace(text)}
 	var metadata sdk.ParamsBase
 	if input.Query != "" {
 		embedder, enabled, err := m.embedder(ctx)
@@ -98,7 +98,7 @@ func (m *Memory) Context(ctx context.Context, project, text string) (_ execution
 			input.EmbeddingSpace = embedder.ID()
 		}
 	}
-	result, err := query[memorycontract.ContextInput, memorycontract.ContextResult](ctx, location, session, memorycontract.ContextV1Method, input, metadata)
+	result, err := query[memorycontract.ContextV1Input, memorycontract.ContextV1Output](ctx, location, session, memorycontract.ContextV1Method, input, metadata)
 	if err != nil {
 		return execution.MemoryContext{}, err
 	}
@@ -125,11 +125,11 @@ func (m *Memory) maintain(ctx context.Context, binding plugins.ContributionBindi
 	if err != nil {
 		return err
 	}
-	request := memorycontract.MaintenanceInput{
+	request := memorycontract.MaintainV2Input{
 		SessionId: plan.SessionID.String(), Project: execution.MemoryTarget(plan.Project, plan.Workspace), Compacted: work.Compacted,
 		Conversation: &memorycontract.Conversation{MessageCount: count, Transcript: plan.Transcript},
 	}
-	_, err = invokeResolvedCommand[memorycontract.MaintenanceInput, memorycontract.MaintenanceResult](maintenanceInvocation(ctx, memorycontract.MaintainV2Method, plan, binding), m.commands, memorycontract.MaintainV2Method, request, nil, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, func(ctx context.Context, _ plugins.ContributionBinding, original *sdk.ClientSession) (sdk.ParamsBase, func() error, error) {
+	_, err = invokeResolvedCommand[memorycontract.MaintainV2Input, memorycontract.MaintainV2Output](maintenanceInvocation(ctx, memorycontract.MaintainV2Method, plan, binding), m.commands, memorycontract.MaintainV2Method, request, nil, func(context.Context) (plugins.ContributionBinding, error) { return binding, nil }, func(ctx context.Context, _ plugins.ContributionBinding, original *sdk.ClientSession) (sdk.ParamsBase, func() error, error) {
 		grant, release, err := GrantMemoryModels(ctx, m.callbacks, original, m.utility.Model(memoryModelBudget), nil)
 		if err != nil {
 			return sdk.ParamsBase{}, nil, err

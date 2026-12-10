@@ -8,7 +8,6 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	memorycontract "github.com/Tangerg/flame/sdk/go/plugin/memory"
-	"github.com/Tangerg/flame/sdk/go/scopewire"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -36,7 +35,7 @@ func GrantMemoryModels(ctx context.Context, callbacks *pluginmcp.Callbacks, sess
 }
 
 func memoryModelCallback(model chat.Model, admission *externalCallLedger) (pluginmcp.Callback, error) {
-	return pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[scopewire.Request]) (*chat.Response, error) {
+	return pluginsdk.NewModelCallback(func(ctx context.Context, command pluginmcp.Command[chat.Request]) (*chat.Response, error) {
 		request := chat.Request(command.Input)
 		if lo.IsNil(model) || !admitsAuxiliaryText(request, memoryModelBudget) {
 			return nil, &framecall.Refusal{Code: refusalModelEnvelope, Message: "memory: model envelope refused"}

@@ -1,6 +1,6 @@
 package wire
 
-import "github.com/Tangerg/flame/sdk/go/instant"
+import "time"
 
 type ReviewWorkInput struct {
 	IssueInput
@@ -73,7 +73,7 @@ type ReviewWorkChange struct {
 type FindingDecision struct {
 	Disposition FindingDisposition `json:"disposition"`
 	Reason      string             `json:"reason"`
-	At          instant.Timestamp  `json:"at"`
+	At          time.Time          `json:"at"`
 }
 
 type ReviewFinding struct {
@@ -162,7 +162,7 @@ type ReviewRecheck struct {
 	Status           ReviewRecheckStatus  `json:"status"`
 	PreviousRevision string               `json:"previousRevision"`
 	CheckedHead      string               `json:"checkedHead,omitempty"`
-	CompletedAt      *instant.Timestamp   `json:"completedAt,omitzero"`
+	CompletedAt      *time.Time           `json:"completedAt,omitzero"`
 	Diagnostic       string               `json:"diagnostic,omitempty"`
 	Findings         []FindingRecheck     `json:"findings"`
 	FindingsPartial  bool                 `json:"findingsPartial,omitempty"`

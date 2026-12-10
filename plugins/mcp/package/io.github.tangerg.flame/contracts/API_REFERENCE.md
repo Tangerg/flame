@@ -12,6 +12,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.external-mcp/retire-authorization-start.v3` | command | installation | Return the original authorization start decision or retire the command before it can accept an attempt. |
 | `flame.external-mcp/settle.v3` | command | installation | Record the original authorization attempt's terminal result. |
 
-Capability `flame.external-mcp.v3` exposes the declared methods. The published contract digest is `7854fe852048ffc6e2b8d5d1d69c2e4eb41e8f17279df4bcd17c313a55d40bd7`.
+Capability `flame.external-mcp.v3` exposes the declared methods. The published contract digest is `44299c2904d5e2d0092b31a9001f24e23304cf61ec3608834aee115d60201f60`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

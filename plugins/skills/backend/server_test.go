@@ -14,7 +14,6 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
-	"github.com/Tangerg/flame/sdk/go/scopewire"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 
@@ -125,7 +124,7 @@ func TestLearningReceiptsSurviveRestartWithoutRepeatingModelCalls(t *testing.T) 
 				t.Fatal(err)
 			}
 			var modelCalls atomic.Int32
-			model, err := pluginsdk.NewModelCallback(func(context.Context, pluginmcp.Command[scopewire.Request]) (*chat.Response, error) {
+			model, err := pluginsdk.NewModelCallback(func(context.Context, pluginmcp.Command[chat.Request]) (*chat.Response, error) {
 				modelCalls.Add(1)
 				if reply.lost {
 					return nil, errors.New("model reply lost")

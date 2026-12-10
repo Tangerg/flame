@@ -99,7 +99,7 @@ func (s scriptTools) Descriptions() []codemode.Tool {
 		definition := target.Definition()
 		tools = append(tools, codemode.Tool{
 			Name: definition.Name, Description: definition.Description,
-			InputSchema: jsontext.Value(definition.InputSchema), OutputSchema: jsontext.Value(definition.OutputSchema),
+			InputSchema: jsontext.Value(definition.InputSchema.JSON()), OutputSchema: jsontext.Value(definition.OutputSchema.JSON()),
 			Source: target.ref.String(),
 		})
 	}

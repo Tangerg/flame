@@ -107,10 +107,10 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 		}
 		return reply.Output
 	}
-	read := func(selection map[string]any) testsupport.KnowledgebaseDocumentRead {
+	read := func(selection map[string]any) testsupport.KnowledgebaseReadV2Output {
 		t.Helper()
 		selection["id"] = "long-material"
-		var opened testsupport.KnowledgebaseDocumentRead
+		var opened testsupport.KnowledgebaseReadV2Output
 		if err := json.Unmarshal([]byte(call(testsupport.KnowledgebaseReadV2Method, selection, "")), &opened); err != nil {
 			t.Fatal(err)
 		}
@@ -119,7 +119,7 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	firstPage := strings.Repeat("材料交付、验收、付款及复核条件以双方确认的版本为准。\n", 1800)
 	lastPage := strings.Repeat("复核记录由项目负责人签字确认。\n", 120) + "\n# 最后一页\n" + clause
 	source := firstPage + "\f" + lastPage
-	input := testsupport.KnowledgebaseImportInput{
+	input := testsupport.KnowledgebaseImportV1Input{
 		Content: &testsupport.KnowledgebaseContent{
 			Id: "long-material", Title: "Project terms", Source: "project-terms.md", Text: source,
 		},
@@ -190,7 +190,7 @@ func TestKnowledgeBaseIndexesLongMaterialAtOneRevision(t *testing.T) {
 	if finished.Outcome == nil || finished.Outcome.Type != runoutcome.Completed {
 		t.Fatalf("the source inspection Run did not complete: %+v", finished.Outcome)
 	}
-	var modelRead testsupport.KnowledgebaseDocumentRead
+	var modelRead testsupport.KnowledgebaseReadV2Output
 	output, _ := kb.toolOutput.Load().(string)
 	if err := json.Unmarshal([]byte(output), &modelRead); err != nil || modelRead.Text != clause || len(takeBatches()) != 0 {
 		t.Fatalf("model did not read the exact original range without embeddings: %s (%v)", output, err)

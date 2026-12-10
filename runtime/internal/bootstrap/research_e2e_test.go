@@ -123,13 +123,13 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 			t.Fatalf("expected the original refusal for untitled research work: %+v", result)
 		}
 	}
-	acceptWork := func(id string) testsupport.KnowledgebaseAcceptWorkV1OutputWireWorkReceipt {
+	acceptWork := func(id string) testsupport.KnowledgebaseAcceptWorkV1Output {
 		t.Helper()
 		result := study.call(testsupport.KnowledgebaseAcceptWorkV1Method, workInput(id), "accept-work-"+id)
 		if result.Failure != nil {
 			t.Fatal(result.Failure)
 		}
-		var receipt testsupport.KnowledgebaseAcceptWorkV1OutputWireWorkReceipt
+		var receipt testsupport.KnowledgebaseAcceptWorkV1Output
 		if err := json.Unmarshal([]byte(result.Output), &receipt); err != nil {
 			t.Fatal(err)
 		}
@@ -142,13 +142,13 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	if second := acceptWork("same-method"); second.MethodVersion != work.MethodVersion || second.MethodVersion == "" {
 		t.Fatal("reusing the same procedure invented a new method version")
 	}
-	readWork := func() testsupport.KnowledgebaseWorkView {
+	readWork := func() testsupport.KnowledgebaseReadWorkV1Output {
 		t.Helper()
 		result := study.call(testsupport.KnowledgebaseReadWorkV1Method, map[string]any{"project": study.project, "id": work.Id}, "")
 		if result.Failure != nil {
 			t.Fatal(result.Failure)
 		}
-		var view testsupport.KnowledgebaseWorkView
+		var view testsupport.KnowledgebaseReadWorkV1Output
 		if err := json.Unmarshal([]byte(result.Output), &view); err != nil {
 			t.Fatal(err)
 		}
@@ -201,7 +201,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The model reads the same Work with snake_case keys.
-	if result, err := pluginsdk.WireInput[testsupport.KnowledgebaseWorkView](retrieved); err != nil ||
+	if result, err := pluginsdk.WireInput[testsupport.KnowledgebaseReadWorkV1Output](retrieved); err != nil ||
 		acceptedView.Failure != nil || result.String() != acceptedView.Output {
 		t.Fatalf("the model Tool and research view read different Work: %+v, %s, %v", acceptedView, result.String(), err)
 	}
@@ -269,12 +269,12 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 	if reopened.ID == started.ID || reopened.ProjectID != started.ProjectID {
 		t.Fatal("the independent Session did not retain the Project identity")
 	}
-	read := func(id string) testsupport.KnowledgebaseReadClaimV1OutputWireClaimRead {
+	read := func(id string) testsupport.KnowledgebaseReadClaimV1Output {
 		t.Helper()
 		result := study.call(testsupport.KnowledgebaseReadClaimV1Method, map[string]any{
 			"project": reopened.ProjectID, "id": id, "revision": 1,
 		}, "")
-		var claim testsupport.KnowledgebaseReadClaimV1OutputWireClaimRead
+		var claim testsupport.KnowledgebaseReadClaimV1Output
 		if result.Failure != nil {
 			t.Fatal(result.Failure)
 		}
@@ -312,7 +312,7 @@ func TestResearchKeepsPageEvidenceAndHidesRevokedSources(t *testing.T) {
 		hidden.Evidence != nil || hidden.Method != nil || len(hidden.Claims) != 1 || hidden.Claims[0].Statement != nil {
 		t.Fatalf("research work retained links or content derived from revoked material: %+v", hidden)
 	}
-	var modelView testsupport.KnowledgebaseWorkView
+	var modelView testsupport.KnowledgebaseReadWorkV1Output
 	if result := readThroughSession(study.project, "read-work-after-withdrawal"); json.Unmarshal([]byte(result), &modelView) != nil ||
 		modelView.State != "recheck" || modelView.Method != nil || modelView.Artifact != nil || strings.Contains(result, "Limit 30") {
 		t.Fatalf("the model received Work evidence after withdrawal: %s", result)

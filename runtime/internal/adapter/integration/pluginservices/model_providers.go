@@ -355,25 +355,6 @@ func (p *ModelProviders) RestoreChat(ctx context.Context, selection flamemodel.S
 }
 
 func (u *providerUse) chat(selection flamemodel.Selection, profile modelprovider.Profile, opened modelprovider.Chat) (modeladapter.ResolvedChat, error) {
-	call, err := modelprovider.CallMethod()
-	if err != nil {
-		return modeladapter.ResolvedChat{}, err
-	}
-	u.requestMethods = []string{call.Name()}
-	if opened.Streaming {
-		stream, err := modelprovider.StreamMethod()
-		if err != nil {
-			return modeladapter.ResolvedChat{}, err
-		}
-		u.requestMethods = append(u.requestMethods, stream.Name())
-	}
-	if opened.TokenCounting {
-		count, err := modelprovider.CountMethod()
-		if err != nil {
-			return modeladapter.ResolvedChat{}, err
-		}
-		u.requestMethods = append(u.requestMethods, count.Name())
-	}
 	base := &providerChat{use: u}
 	var model chat.Model = base
 	if opened.Streaming {
@@ -383,7 +364,7 @@ func (u *providerUse) chat(selection flamemodel.Selection, profile modelprovider
 	if opened.TokenCounting {
 		counter = &providerCounter{use: u}
 	}
-	return modeladapter.NewCapturedChat(selection, modeladapter.ProviderCapture{Binding: u.binding, Profile: profile, Chat: opened}, model, counter, u.Close, u.futureRequestFits)
+	return modeladapter.NewCapturedChat(selection, modeladapter.ProviderCapture{Binding: u.binding, Profile: profile, Chat: opened}, model, counter, u.Close)
 }
 
 func (p *ModelProviders) Close(ctx context.Context) error {

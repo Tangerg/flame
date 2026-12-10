@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "ExecuteInput": {
+    "ExecuteV1Input": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -22,13 +22,8 @@
           "type": "string"
         },
         "timeoutMillis": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "description": "Time limit in milliseconds, up to 30000.",
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         }
@@ -39,120 +34,23 @@
       ],
       "type": "object"
     },
-    "ExecuteV1Input": {
-      "$ref": "#/$defs/ExecuteInput"
-    },
     "ExecuteV1Output": {
-      "$ref": "#/$defs/Result"
-    },
-    "Limits": {
-      "additionalProperties": false,
-      "properties": {
-        "available": {
-          "type": "boolean"
-        },
-        "maxScriptBytes": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "maxTimeoutMillis": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "platform": {
-          "type": "string"
-        },
-        "retainedBytesPerStream": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        }
-      },
-      "required": [
-        "available",
-        "platform",
-        "maxScriptBytes",
-        "maxTimeoutMillis",
-        "retainedBytesPerStream"
-      ],
-      "type": "object"
-    },
-    "LimitsV2Input": {
-      "additionalProperties": false,
-      "properties": {},
-      "type": "object"
-    },
-    "LimitsV2Output": {
-      "$ref": "#/$defs/Limits"
-    },
-    "Output": {
-      "additionalProperties": false,
-      "properties": {
-        "content": {
-          "type": "string"
-        },
-        "encoding": {
-          "allOf": [
-            {
-              "enum": [
-                "utf8",
-                "base64"
-              ]
-            }
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "encoding",
-        "content"
-      ],
-      "type": "object"
-    },
-    "Result": {
       "additionalProperties": false,
       "properties": {
         "durationMillis": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 0,
           "type": "integer"
         },
         "exitCode": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "status": {
-          "allOf": [
-            {
-              "enum": [
-                "completed",
-                "timed_out"
-              ]
-            }
+          "enum": [
+            "completed",
+            "timed_out"
           ],
           "type": "string"
         },
@@ -169,6 +67,65 @@
         "durationMillis",
         "stdout",
         "stderr"
+      ],
+      "type": "object"
+    },
+    "LimitsV2Input": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "LimitsV2Output": {
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "maxScriptBytes": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "maxTimeoutMillis": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "retainedBytesPerStream": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "available",
+        "platform",
+        "maxScriptBytes",
+        "maxTimeoutMillis",
+        "retainedBytesPerStream"
+      ],
+      "type": "object"
+    },
+    "Output": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "encoding": {
+          "enum": [
+            "utf8",
+            "base64"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "encoding",
+        "content"
       ],
       "type": "object"
     }

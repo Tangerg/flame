@@ -234,7 +234,7 @@ func (d *distribution) captureRequest(ctx context.Context) (protocol.CallPluginR
 		if err != nil {
 			return protocol.CallPluginRequest{}, err
 		}
-		input, err := json.Marshal(firstparty.UsageReportsCaptureInput{Period: firstparty.UsageReportsCaptureInputPeriodDaily})
+		input, err := json.Marshal(firstparty.UsageReportsCaptureV1Input{Period: firstparty.UsageReportsCaptureV1InputPeriodDaily})
 		if err != nil {
 			return protocol.CallPluginRequest{}, err
 		}
@@ -297,11 +297,11 @@ func (d *distribution) checkReports(ctx context.Context) error {
 	if err := d.captureWithCLI(ctx, request); err != nil {
 		return err
 	}
-	var header firstparty.UsageReportsCaptureV1OutputRpcHeader
+	var header firstparty.UsageReportsCaptureV1Output
 	if err := json.Unmarshal([]byte(original.Output), &header); err != nil {
 		return err
 	}
-	read, err := reportRequest(request, firstparty.UsageReportsGetV1Method, firstparty.UsageReportsGetV1InputRpcReportInput{Id: header.Id})
+	read, err := reportRequest(request, firstparty.UsageReportsGetV1Method, firstparty.UsageReportsGetV1Input{Id: header.Id})
 	if err != nil {
 		return err
 	}
@@ -318,7 +318,7 @@ func (d *distribution) checkReports(ctx context.Context) error {
 	); err != nil {
 		return err
 	}
-	remove, err := reportRequest(request, firstparty.UsageReportsDeleteV2Method, firstparty.UsageReportsDeleteV2InputRpcReportInput{Id: header.Id})
+	remove, err := reportRequest(request, firstparty.UsageReportsDeleteV2Method, firstparty.UsageReportsDeleteV2Input{Id: header.Id})
 	if err != nil {
 		return err
 	}

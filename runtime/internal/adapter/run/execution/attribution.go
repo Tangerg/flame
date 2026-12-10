@@ -12,8 +12,8 @@ import (
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
 
-const steerMetadataKey = "flame.execution.steer"
-
+// The model Scope calls is not told which committed Effect it serves, so the
+// dispatcher passes the request to the model adapter that attributes the call.
 type dispatchRequestKey struct{}
 
 func bindDispatchRequest(next scoperun.Dispatcher) scoperun.Dispatcher {
@@ -33,46 +33,25 @@ func (s modelCallSource) valid() bool {
 	return s.process.Valid() && s.effect.Valid() && s.effect.Process == s.process && s.program.Valid() && s.sequence > 0
 }
 
-type preparedModelReference struct {
-	Process  scoperun.ProcessID `json:"process"`
-	Effect   scoperun.EffectID  `json:"effect"`
-	Sequence uint64             `json:"sequence"`
-}
-
 func effectInvocationParent(effect scoperun.EffectID) string {
 	return "effect:" + scoperun.ComputeDigest([]byte(effect.String())).String()
 }
 
-func (r preparedModelReference) valid() bool {
-	return r.Process.Valid() && r.Effect.Valid() && r.Effect.Process == r.Process && r.Sequence > 0
-}
-
-func withoutExecutionMetadata(messages []corechat.Message) []corechat.Message {
-	messages = cloneChatMessages(messages)
-	for index := range messages {
-		delete(messages[index].Metadata, steerMetadataKey)
-		if len(messages[index].Metadata) == 0 {
-			messages[index].Metadata = nil
-		}
-	}
-	return messages
-}
-
-func dispatchedModelCall(ctx context.Context) (modelCallSource, *corechat.Request, error) {
+func dispatchedModelCall(ctx context.Context) (modelCallSource, interaction.ModelCallIntent, error) {
 	request, exists := ctx.Value(dispatchRequestKey{}).(scoperun.EffectRequest)
 	if !exists || !request.Valid() {
-		return modelCallSource{}, nil, errors.New("execution: model call requires its committed dispatcher request")
+		return modelCallSource{}, interaction.ModelCallIntent{}, errors.New("execution: model call requires its committed dispatcher request")
 	}
 	intent, model, err := interaction.ModelCallFromEffect(request.Effect())
 	if err != nil {
-		return modelCallSource{}, nil, err
+		return modelCallSource{}, interaction.ModelCallIntent{}, err
 	}
 	if !model {
-		return modelCallSource{}, nil, errors.New("execution: dispatcher Effect is not a model call")
+		return modelCallSource{}, interaction.ModelCallIntent{}, errors.New("execution: dispatcher Effect is not a model call")
 	}
 	return modelCallSource{
 		process: request.ID().Process, effect: request.ID(), program: request.ProgramRef(), sequence: intent.Sequence,
-	}, intent.Request, nil
+	}, intent, nil
 }
 
 type toolCallSource struct {

@@ -30,7 +30,7 @@ func NewTool[P, R any](config tool.FuncConfig, function func(context.Context, P)
 		return nil, err
 	}
 	definition := wire.Definition()
-	input, err := newProjection(definition.InputSchema)
+	input, err := newProjection(definition.InputSchema.JSON())
 	if err != nil {
 		return nil, fmt.Errorf("plugin: Tool %q input: %w", config.Name, err)
 	}
@@ -38,8 +38,8 @@ func NewTool[P, R any](config tool.FuncConfig, function func(context.Context, P)
 		return nil, fmt.Errorf("plugin: Tool %q input: %w", config.Name, err)
 	}
 	var output *projection
-	if len(definition.OutputSchema) > 0 {
-		if output, err = newProjection(definition.OutputSchema); err != nil {
+	if definition.OutputSchema.Valid() {
+		if output, err = newProjection(definition.OutputSchema.JSON()); err != nil {
 			return nil, fmt.Errorf("plugin: Tool %q output: %w", config.Name, err)
 		}
 		if definition.OutputSchema, err = modelSchema(definition.OutputSchema); err != nil {
@@ -100,7 +100,7 @@ type modelTool[P, R any] struct {
 	function   func(context.Context, P) (R, error)
 }
 
-func (t modelTool[P, R]) Definition() tool.Definition { return t.definition.Clone() }
+func (t modelTool[P, R]) Definition() tool.Definition { return t.definition }
 
 func (t modelTool[P, R]) InputValidator() func([]byte) error {
 	return func(arguments []byte) error {
@@ -188,13 +188,13 @@ func snakeCase(name string) string {
 	return b.String()
 }
 
-func modelSchema(raw json.RawMessage) (json.RawMessage, error) {
+func modelSchema(wire jsonschema.Schema) (jsonschema.Schema, error) {
 	var out bytes.Buffer
 	encoder := jsontext.NewEncoder(&out)
-	if err := writeModelSchema(encoder, jsontext.Value(raw)); err != nil {
-		return nil, err
+	if err := writeModelSchema(encoder, jsontext.Value(wire.JSON())); err != nil {
+		return jsonschema.Schema{}, err
 	}
-	return bytes.TrimSuffix(out.Bytes(), []byte("\n")), nil
+	return jsonschema.Parse(out.Bytes())
 }
 
 func writeModelSchema(encoder *jsontext.Encoder, schema jsontext.Value) error {

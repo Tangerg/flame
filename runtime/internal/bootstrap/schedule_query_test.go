@@ -54,13 +54,13 @@ func scheduleQuery(r *poMCPRuntime, query protocol.PageQuery) protocol.CallPlugi
 	return protocol.CallPluginRequest{}
 }
 
-func readSchedulePage(r *poMCPRuntime, query protocol.PageQuery) *protocol.Page[*testsupport.SchedulesListV2OutputScheduleSnapshot] {
+func readSchedulePage(r *poMCPRuntime, query protocol.PageQuery) *protocol.Page[*testsupport.SchedulesSnapshot] {
 	r.t.Helper()
 	reply := r.must(delivery.PluginsCall, scheduleQuery(r, query), "").(*protocol.CallPluginResponse)
 	if reply.Failure != nil {
 		r.t.Fatal(reply.Failure)
 	}
-	var page testsupport.SchedulesPage
+	var page testsupport.SchedulesListV2Output
 	if err := json.Unmarshal([]byte(reply.Output), &page); err != nil {
 		r.t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func readSchedulePage(r *poMCPRuntime, query protocol.PageQuery) *protocol.Page[
 func scheduleRunRequest(r *poMCPRuntime, id string) protocol.CallPluginRequest {
 	r.t.Helper()
 	request := scheduleQuery(r, protocol.PageQuery{})
-	input, err := json.Marshal(testsupport.SchedulesItemInput{Id: id})
+	input, err := json.Marshal(testsupport.SchedulesRunNowV2Input{Id: id})
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -78,20 +78,20 @@ func scheduleRunRequest(r *poMCPRuntime, id string) protocol.CallPluginRequest {
 	return request
 }
 
-func readScheduleRun(r *poMCPRuntime, request protocol.CallPluginRequest, key string) *testsupport.SchedulesRunReference {
+func readScheduleRun(r *poMCPRuntime, request protocol.CallPluginRequest, key string) *testsupport.SchedulesRunNowV2Output {
 	r.t.Helper()
 	reply := r.must(delivery.PluginsCall, request, key).(*protocol.CallPluginResponse)
 	if reply.Failure != nil {
 		r.t.Fatal(reply.Failure)
 	}
-	var value testsupport.SchedulesRunReference
+	var value testsupport.SchedulesRunNowV2Output
 	if err := json.Unmarshal([]byte(reply.Output), &value, json.RejectUnknownMembers(true)); err != nil {
 		r.t.Fatal(err)
 	}
 	return &value
 }
 
-func scheduleCreateRequest(r *poMCPRuntime, draft testsupport.SchedulesDraft) protocol.CallPluginRequest {
+func scheduleCreateRequest(r *poMCPRuntime, draft testsupport.SchedulesCreateV2Input) protocol.CallPluginRequest {
 	r.t.Helper()
 	request := scheduleQuery(r, protocol.PageQuery{})
 	input, err := json.Marshal(draft)
@@ -102,20 +102,20 @@ func scheduleCreateRequest(r *poMCPRuntime, draft testsupport.SchedulesDraft) pr
 	return request
 }
 
-func readScheduleCreate(r *poMCPRuntime, request protocol.CallPluginRequest, key string) *testsupport.SchedulesCreateV2OutputScheduleSnapshot {
+func readScheduleCreate(r *poMCPRuntime, request protocol.CallPluginRequest, key string) *testsupport.SchedulesCreateV2Output {
 	r.t.Helper()
 	reply := r.must(delivery.PluginsCall, request, key).(*protocol.CallPluginResponse)
 	if reply.Failure != nil {
 		r.t.Fatal(reply.Failure)
 	}
-	var snapshot testsupport.SchedulesCreateV2OutputScheduleSnapshot
+	var snapshot testsupport.SchedulesCreateV2Output
 	if err := json.Unmarshal([]byte(reply.Output), &snapshot); err != nil {
 		r.t.Fatal(err)
 	}
 	return &snapshot
 }
 
-func scheduleUpdateRequest(r *poMCPRuntime, input testsupport.SchedulesUpdateCommand) protocol.CallPluginRequest {
+func scheduleUpdateRequest(r *poMCPRuntime, input testsupport.SchedulesUpdateV2Input) protocol.CallPluginRequest {
 	r.t.Helper()
 	request := scheduleQuery(r, protocol.PageQuery{})
 	encoded, err := json.Marshal(input)

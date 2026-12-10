@@ -7,9 +7,6 @@
       "type": "object"
     },
     "GetPolicyV1Output": {
-      "$ref": "#/$defs/GetPolicyV1OutputGuardrailSummary"
-    },
-    "GetPolicyV1OutputGuardrailSummary": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -22,22 +19,12 @@
       ],
       "properties": {
         "protectedPhraseCount": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 0,
           "type": "integer"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         }
@@ -48,7 +35,7 @@
       ],
       "type": "object"
     },
-    "ReplaceInput": {
+    "ReplacePolicyV1Input": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -61,12 +48,7 @@
       ],
       "properties": {
         "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         },
@@ -83,13 +65,7 @@
       ],
       "type": "object"
     },
-    "ReplacePolicyV1Input": {
-      "$ref": "#/$defs/ReplaceInput"
-    },
     "ReplacePolicyV1Output": {
-      "$ref": "#/$defs/ReplacePolicyV1OutputGuardrailSummary"
-    },
-    "ReplacePolicyV1OutputGuardrailSummary": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -102,22 +78,12 @@
       ],
       "properties": {
         "protectedPhraseCount": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 0,
           "type": "integer"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 1,
           "type": "integer"
         }

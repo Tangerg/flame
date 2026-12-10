@@ -315,7 +315,7 @@ func fixtureScheduleRunRequest(t *testing.T, fixture *liveDeepSeekFixture, id st
 	if err != nil {
 		t.Fatal(err)
 	}
-	input, err := json.Marshal(testsupport.SchedulesItemInput{Id: id})
+	input, err := json.Marshal(testsupport.SchedulesRunNowV2Input{Id: id})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +343,7 @@ func fixtureScheduleRunRequest(t *testing.T, fixture *liveDeepSeekFixture, id st
 	return protocol.CallPluginRequest{}
 }
 
-func fixtureScheduleRun(fixture *liveDeepSeekFixture, request protocol.CallPluginRequest, options protocol.PluginCallOptions) (*testsupport.SchedulesRunReference, error) {
+func fixtureScheduleRun(fixture *liveDeepSeekFixture, request protocol.CallPluginRequest, options protocol.PluginCallOptions) (*testsupport.SchedulesRunNowV2Output, error) {
 	reply, err := fixture.runtime.CallPlugin(fixture.ctx, request, options)
 	if err != nil {
 		return nil, err
@@ -351,14 +351,14 @@ func fixtureScheduleRun(fixture *liveDeepSeekFixture, request protocol.CallPlugi
 	if reply.Failure != nil {
 		return nil, &framecall.Refusal{Code: reply.Failure.Code, Message: reply.Failure.Message}
 	}
-	var value testsupport.SchedulesRunReference
+	var value testsupport.SchedulesRunNowV2Output
 	if err := json.Unmarshal([]byte(reply.Output), &value, json.RejectUnknownMembers(true)); err != nil {
 		return nil, err
 	}
 	return &value, nil
 }
 
-func fixtureScheduleCreateRequest(t *testing.T, fixture *liveDeepSeekFixture, draft testsupport.SchedulesDraft) protocol.CallPluginRequest {
+func fixtureScheduleCreateRequest(t *testing.T, fixture *liveDeepSeekFixture, draft testsupport.SchedulesCreateV2Input) protocol.CallPluginRequest {
 	t.Helper()
 	request := fixtureScheduleRunRequest(t, fixture, "")
 	input, err := json.Marshal(draft)
@@ -369,7 +369,7 @@ func fixtureScheduleCreateRequest(t *testing.T, fixture *liveDeepSeekFixture, dr
 	return request
 }
 
-func fixtureScheduleCreate(fixture *liveDeepSeekFixture, request protocol.CallPluginRequest) (*testsupport.SchedulesCreateV2OutputScheduleSnapshot, error) {
+func fixtureScheduleCreate(fixture *liveDeepSeekFixture, request protocol.CallPluginRequest) (*testsupport.SchedulesCreateV2Output, error) {
 	reply, err := fixture.runtime.CallPlugin(fixture.ctx, request, protocol.PluginCallOptions{IdempotencyKey: "live-deepseek-create-schedule"})
 	if err != nil {
 		return nil, err
@@ -377,7 +377,7 @@ func fixtureScheduleCreate(fixture *liveDeepSeekFixture, request protocol.CallPl
 	if reply.Failure != nil {
 		return nil, &framecall.Refusal{Code: reply.Failure.Code, Message: reply.Failure.Message}
 	}
-	var value testsupport.SchedulesCreateV2OutputScheduleSnapshot
+	var value testsupport.SchedulesCreateV2Output
 	if err := json.Unmarshal([]byte(reply.Output), &value, json.RejectUnknownMembers(true)); err != nil {
 		return nil, err
 	}

@@ -28,7 +28,23 @@
       ],
       "type": "object"
     },
-    "AttemptResult": {
+    "AttemptV3Input": {
+      "additionalProperties": false,
+      "properties": {
+        "epoch": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "epoch"
+      ],
+      "type": "object"
+    },
+    "AttemptV3Output": {
       "additionalProperties": false,
       "properties": {
         "attempt": {
@@ -37,16 +53,7 @@
       },
       "type": "object"
     },
-    "AttemptV3Input": {
-      "$ref": "#/$defs/Request"
-    },
-    "AttemptV3Output": {
-      "$ref": "#/$defs/AttemptResult"
-    },
     "AuthorizeV3Input": {
-      "$ref": "#/$defs/AuthorizeV3InputMcpconnectorStart"
-    },
-    "AuthorizeV3InputMcpconnectorStart": {
       "additionalProperties": false,
       "properties": {
         "attemptId": {
@@ -73,7 +80,7 @@
     "AuthorizeV3Output": {
       "type": "string"
     },
-    "Change": {
+    "ChangeV3Input": {
       "additionalProperties": false,
       "properties": {
         "expected": {
@@ -91,46 +98,8 @@
       ],
       "type": "object"
     },
-    "ChangeV3Input": {
-      "$ref": "#/$defs/Change"
-    },
     "ChangeV3Output": {
       "type": "string"
-    },
-    "Completion": {
-      "additionalProperties": false,
-      "properties": {
-        "epoch": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "epoch",
-        "status"
-      ],
-      "type": "object"
-    },
-    "Directory": {
-      "additionalProperties": false,
-      "properties": {
-        "entries": {
-          "items": {
-            "$ref": "#/$defs/Entry"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "entries"
-      ],
-      "type": "object"
     },
     "Entry": {
       "additionalProperties": false,
@@ -142,16 +111,8 @@
           "type": "boolean"
         },
         "handshakeSeconds": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            },
-            {
-              "maximum": 9.223372036e+09,
-              "minimum": 0
-            }
-          ],
+          "maximum": 9.223372036e+09,
+          "minimum": 0,
           "type": "integer"
         },
         "launchGrant": {
@@ -175,49 +136,45 @@
       "type": "object"
     },
     "ListV3Input": {
-      "$ref": "#/$defs/Selector"
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      },
+      "type": "object"
     },
     "ListV3Output": {
-      "$ref": "#/$defs/Directory"
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/Entry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "entries"
+      ],
+      "type": "object"
     },
     "RecoverV3Input": {
-      "$ref": "#/$defs/Recovery"
+      "additionalProperties": false,
+      "properties": {
+        "epoch": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "epoch"
+      ],
+      "type": "object"
     },
     "RecoverV3Output": {
       "type": "string"
     },
-    "Recovery": {
-      "additionalProperties": false,
-      "properties": {
-        "epoch": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "epoch"
-      ],
-      "type": "object"
-    },
-    "Request": {
-      "additionalProperties": false,
-      "properties": {
-        "epoch": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "epoch"
-      ],
-      "type": "object"
-    },
     "RetireAuthorizationStartV3Input": {
-      "$ref": "#/$defs/RetireAuthorizationStartV3InputMcpconnectorStart"
-    },
-    "RetireAuthorizationStartV3InputMcpconnectorStart": {
       "additionalProperties": false,
       "properties": {
         "attemptId": {
@@ -244,15 +201,6 @@
     "RetireAuthorizationStartV3Output": {
       "type": "string"
     },
-    "Selector": {
-      "additionalProperties": false,
-      "properties": {
-        "name": {
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
     "Settings": {
       "additionalProperties": false,
       "properties": {
@@ -263,16 +211,8 @@
           "type": "boolean"
         },
         "handshakeSeconds": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            },
-            {
-              "maximum": 9.223372036e+09,
-              "minimum": 0
-            }
-          ],
+          "maximum": 9.223372036e+09,
+          "minimum": 0,
           "type": "integer"
         },
         "launchGrant": {
@@ -288,7 +228,24 @@
       "type": "object"
     },
     "SettleV3Input": {
-      "$ref": "#/$defs/Completion"
+      "additionalProperties": false,
+      "properties": {
+        "epoch": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "epoch",
+        "status"
+      ],
+      "type": "object"
     },
     "SettleV3Output": {
       "type": "string"

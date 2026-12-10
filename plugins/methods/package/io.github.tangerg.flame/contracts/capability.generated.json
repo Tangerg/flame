@@ -4,31 +4,6 @@
     {
       "description": "Approve or reject the original method report and retain the human decision.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.QXBwcm92ZUlucHV0": {
-            "additionalProperties": false,
-            "properties": {
-              "decision": {
-                "type": "string"
-              },
-              "digest": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "projectId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "projectId",
-              "id",
-              "digest"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -56,11 +31,12 @@
       "name": "flame.methods/approve.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RGVjaXNpb24": {
+          "Decision": {
             "additionalProperties": false,
             "properties": {
               "at": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+                "format": "date-time",
+                "type": "string"
               },
               "digest": {
                 "type": "string"
@@ -75,71 +51,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RXhlY3V0aW9u": {
-            "additionalProperties": false,
-            "properties": {
-              "base": {
-                "type": "string"
-              },
-              "change": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu"
-              },
-              "checks": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UmV2aWV3"
-                },
-                "type": "array"
-              },
-              "decision": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RGVjaXNpb24"
-              },
-              "digest": {
-                "type": "string"
-              },
-              "handoff": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "patch": {
-                "type": "string"
-              },
-              "projectId": {
-                "type": "string"
-              },
-              "reason": {
-                "type": "string"
-              },
-              "review": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu"
-              },
-              "state": {
-                "type": "string"
-              },
-              "version": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg"
-              },
-              "workspace": {
-                "type": "string"
-              },
-              "worktreeId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "projectId",
-              "version",
-              "workspace",
-              "worktreeId",
-              "base",
-              "state",
-              "checks"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UmV2aWV3": {
+          "Review": {
             "additionalProperties": false,
             "properties": {
               "result": {
@@ -162,7 +74,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu": {
+          "Run": {
             "additionalProperties": false,
             "properties": {
               "id": {
@@ -178,7 +90,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg": {
+          "Version": {
             "additionalProperties": false,
             "properties": {
               "change": {
@@ -213,9 +125,6 @@
               "id"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -225,16 +134,16 @@
             "type": "string"
           },
           "change": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu"
+            "$ref": "#/$defs/Run"
           },
           "checks": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UmV2aWV3"
+              "$ref": "#/$defs/Review"
             },
             "type": "array"
           },
           "decision": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RGVjaXNpb24"
+            "$ref": "#/$defs/Decision"
           },
           "digest": {
             "type": "string"
@@ -255,13 +164,13 @@
             "type": "string"
           },
           "review": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu"
+            "$ref": "#/$defs/Run"
           },
           "state": {
             "type": "string"
           },
           "version": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg"
+            "$ref": "#/$defs/Version"
           },
           "workspace": {
             "type": "string"
@@ -287,20 +196,6 @@
     {
       "description": "Read the current project method and recent executions.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UHJvamVjdElucHV0": {
-            "additionalProperties": false,
-            "properties": {
-              "projectId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "projectId"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -317,29 +212,12 @@
       "name": "flame.methods/board.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.Qm9hcmQ": {
-            "additionalProperties": false,
-            "properties": {
-              "executions": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RXhlY3V0aW9u"
-                },
-                "type": "array"
-              },
-              "latest": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg"
-              }
-            },
-            "required": [
-              "executions"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RGVjaXNpb24": {
+          "Decision": {
             "additionalProperties": false,
             "properties": {
               "at": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+                "format": "date-time",
+                "type": "string"
               },
               "digest": {
                 "type": "string"
@@ -354,23 +232,23 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RXhlY3V0aW9u": {
+          "Execution": {
             "additionalProperties": false,
             "properties": {
               "base": {
                 "type": "string"
               },
               "change": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu"
+                "$ref": "#/$defs/Run"
               },
               "checks": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UmV2aWV3"
+                  "$ref": "#/$defs/Review"
                 },
                 "type": "array"
               },
               "decision": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RGVjaXNpb24"
+                "$ref": "#/$defs/Decision"
               },
               "digest": {
                 "type": "string"
@@ -391,13 +269,13 @@
                 "type": "string"
               },
               "review": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu"
+                "$ref": "#/$defs/Run"
               },
               "state": {
                 "type": "string"
               },
               "version": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg"
+                "$ref": "#/$defs/Version"
               },
               "workspace": {
                 "type": "string"
@@ -418,7 +296,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UmV2aWV3": {
+          "Review": {
             "additionalProperties": false,
             "properties": {
               "result": {
@@ -441,7 +319,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu": {
+          "Run": {
             "additionalProperties": false,
             "properties": {
               "id": {
@@ -457,7 +335,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg": {
+          "Version": {
             "additionalProperties": false,
             "properties": {
               "change": {
@@ -492,9 +370,6 @@
               "id"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -502,12 +377,12 @@
         "properties": {
           "executions": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RXhlY3V0aW9u"
+              "$ref": "#/$defs/Execution"
             },
             "type": "array"
           },
           "latest": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg"
+            "$ref": "#/$defs/Version"
           }
         },
         "required": [
@@ -520,24 +395,6 @@
     {
       "description": "Read the original method execution and captured evidence.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RXhlY3V0aW9uSW5wdXQ": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "projectId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "projectId",
-              "id"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -558,11 +415,12 @@
       "name": "flame.methods/execution.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RGVjaXNpb24": {
+          "Decision": {
             "additionalProperties": false,
             "properties": {
               "at": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+                "format": "date-time",
+                "type": "string"
               },
               "digest": {
                 "type": "string"
@@ -577,71 +435,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RXhlY3V0aW9u": {
-            "additionalProperties": false,
-            "properties": {
-              "base": {
-                "type": "string"
-              },
-              "change": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu"
-              },
-              "checks": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UmV2aWV3"
-                },
-                "type": "array"
-              },
-              "decision": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RGVjaXNpb24"
-              },
-              "digest": {
-                "type": "string"
-              },
-              "handoff": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "patch": {
-                "type": "string"
-              },
-              "projectId": {
-                "type": "string"
-              },
-              "reason": {
-                "type": "string"
-              },
-              "review": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu"
-              },
-              "state": {
-                "type": "string"
-              },
-              "version": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg"
-              },
-              "workspace": {
-                "type": "string"
-              },
-              "worktreeId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "projectId",
-              "version",
-              "workspace",
-              "worktreeId",
-              "base",
-              "state",
-              "checks"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UmV2aWV3": {
+          "Review": {
             "additionalProperties": false,
             "properties": {
               "result": {
@@ -664,7 +458,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu": {
+          "Run": {
             "additionalProperties": false,
             "properties": {
               "id": {
@@ -680,7 +474,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg": {
+          "Version": {
             "additionalProperties": false,
             "properties": {
               "change": {
@@ -715,9 +509,6 @@
               "id"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -727,16 +518,16 @@
             "type": "string"
           },
           "change": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu"
+            "$ref": "#/$defs/Run"
           },
           "checks": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UmV2aWV3"
+              "$ref": "#/$defs/Review"
             },
             "type": "array"
           },
           "decision": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RGVjaXNpb24"
+            "$ref": "#/$defs/Decision"
           },
           "digest": {
             "type": "string"
@@ -757,13 +548,13 @@
             "type": "string"
           },
           "review": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu"
+            "$ref": "#/$defs/Run"
           },
           "state": {
             "type": "string"
           },
           "version": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg"
+            "$ref": "#/$defs/Version"
           },
           "workspace": {
             "type": "string"
@@ -789,44 +580,6 @@
     {
       "description": "Save an immutable project method version.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.U2F2ZUlucHV0": {
-            "additionalProperties": false,
-            "properties": {
-              "change": {
-                "type": "string"
-              },
-              "model": {
-                "type": "string"
-              },
-              "projectId": {
-                "type": "string"
-              },
-              "provider": {
-                "type": "string"
-              },
-              "reviewA": {
-                "type": "string"
-              },
-              "reviewB": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "projectId",
-              "title",
-              "change",
-              "reviewA",
-              "reviewB",
-              "provider",
-              "model"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -866,44 +619,6 @@
       "kind": "command",
       "name": "flame.methods/save.v1",
       "output": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg": {
-            "additionalProperties": false,
-            "properties": {
-              "change": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "model": {
-                "type": "string"
-              },
-              "provider": {
-                "type": "string"
-              },
-              "reviewA": {
-                "type": "string"
-              },
-              "reviewB": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "title",
-              "change",
-              "reviewA",
-              "reviewB",
-              "provider",
-              "model",
-              "id"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -945,28 +660,6 @@
     {
       "description": "Admit one execution of a captured method on a managed worktree.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.U3RhcnRJbnB1dA": {
-            "additionalProperties": false,
-            "properties": {
-              "projectId": {
-                "type": "string"
-              },
-              "versionId": {
-                "type": "string"
-              },
-              "worktreeId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "projectId",
-              "versionId",
-              "worktreeId"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -991,11 +684,12 @@
       "name": "flame.methods/start.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RGVjaXNpb24": {
+          "Decision": {
             "additionalProperties": false,
             "properties": {
               "at": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w"
+                "format": "date-time",
+                "type": "string"
               },
               "digest": {
                 "type": "string"
@@ -1010,71 +704,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RXhlY3V0aW9u": {
-            "additionalProperties": false,
-            "properties": {
-              "base": {
-                "type": "string"
-              },
-              "change": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu"
-              },
-              "checks": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UmV2aWV3"
-                },
-                "type": "array"
-              },
-              "decision": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RGVjaXNpb24"
-              },
-              "digest": {
-                "type": "string"
-              },
-              "handoff": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "patch": {
-                "type": "string"
-              },
-              "projectId": {
-                "type": "string"
-              },
-              "reason": {
-                "type": "string"
-              },
-              "review": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu"
-              },
-              "state": {
-                "type": "string"
-              },
-              "version": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg"
-              },
-              "workspace": {
-                "type": "string"
-              },
-              "worktreeId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "projectId",
-              "version",
-              "workspace",
-              "worktreeId",
-              "base",
-              "state",
-              "checks"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UmV2aWV3": {
+          "Review": {
             "additionalProperties": false,
             "properties": {
               "result": {
@@ -1097,7 +727,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu": {
+          "Run": {
             "additionalProperties": false,
             "properties": {
               "id": {
@@ -1113,7 +743,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg": {
+          "Version": {
             "additionalProperties": false,
             "properties": {
               "change": {
@@ -1148,9 +778,6 @@
               "id"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w": {
-            "type": "string"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1160,16 +787,16 @@
             "type": "string"
           },
           "change": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu"
+            "$ref": "#/$defs/Run"
           },
           "checks": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UmV2aWV3"
+              "$ref": "#/$defs/Review"
             },
             "type": "array"
           },
           "decision": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.RGVjaXNpb24"
+            "$ref": "#/$defs/Decision"
           },
           "digest": {
             "type": "string"
@@ -1190,13 +817,13 @@
             "type": "string"
           },
           "review": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.UnVu"
+            "$ref": "#/$defs/Run"
           },
           "state": {
             "type": "string"
           },
           "version": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWV0aG9kcy9pbnRlcm5hbC93aXJl.VmVyc2lvbg"
+            "$ref": "#/$defs/Version"
           },
           "workspace": {
             "type": "string"

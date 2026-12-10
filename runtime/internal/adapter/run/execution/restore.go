@@ -32,7 +32,7 @@ func (i *interactionSession) validateContinuationTree(ctx context.Context, conti
 			return fmt.Errorf("%w: waiting tree contains unresolved effects", runs.ErrExecutorStateLost)
 		}
 	}
-	if err := validateRecovery(ctx, i.deployment, checkpoint.tree); err != nil {
+	if err := i.restorable(ctx, checkpoint.tree); err != nil {
 		return err
 	}
 	members, err := i.restoredExecutionMembers(continuation, snapshots, checkpoint.tree.Root)
@@ -74,7 +74,7 @@ func (i *interactionSession) restoreContinuationProjection(
 	if err != nil {
 		return fmt.Errorf("%w: restore Delegate bindings: %w", runs.ErrExecutorStateLost, err)
 	}
-	i.material.restoreCalibrations(checkpoint.contextByProcess)
+	i.calibrations.restore(checkpoint.contextByProcess)
 	i.state.mu.Lock()
 	defer i.state.mu.Unlock()
 	if i.state.phase != interactionPending || i.state.process != nil {
@@ -326,4 +326,14 @@ func parentToolPending(parent runs.ExecutionMember, callID runs.InvocationID, so
 		return true, nil
 	}
 	return false, nil
+}
+
+// restorable reports whether the checkpointed tree restores against the
+// current program without fencing the writer that holds it.
+func (i *interactionSession) restorable(ctx context.Context, history scoperun.Log) error {
+	err := i.engine.Restorable(ctx, i.deployment, history)
+	if errors.Is(err, scoperun.ErrInvalidLog) || errors.Is(err, scoperun.ErrInvalidProgram) {
+		return fmt.Errorf("%w: %w", runs.ErrExecutorStateLost, err)
+	}
+	return err
 }

@@ -42,7 +42,7 @@ func (s *ScheduleStore) Insert(ctx context.Context, scheduled schedule.Schedule)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			snapshot.ID, snapshot.Title, snapshot.Instructions, snapshot.CWD, snapshot.ProjectID,
 			snapshot.ModelSelection.Provider(), snapshot.ModelSelection.Model(), snapshot.ModelSelection.ReasoningEffort(), snapshot.Cron, snapshot.TimeZone,
-			nullableMillis(snapshot.NextRunAt.Time), snapshot.CreatedAt.UnixMilli(), snapshot.Revision)
+			nullableMillis(snapshot.NextRunAt), snapshot.CreatedAt.UnixMilli(), snapshot.Revision)
 		if err != nil {
 			return fmt.Errorf("sqlite: create schedule: %w", err)
 		}
@@ -60,7 +60,7 @@ func (s *ScheduleStore) Update(ctx context.Context, replacement schedule.Replace
 		 WHERE id = ? AND revision = ?`,
 			snapshot.Title, snapshot.Instructions, snapshot.CWD, snapshot.ProjectID,
 			snapshot.ModelSelection.Provider(), snapshot.ModelSelection.Model(), snapshot.ModelSelection.ReasoningEffort(), snapshot.Cron, snapshot.TimeZone,
-			nullableMillis(snapshot.NextRunAt.Time), snapshot.Revision, snapshot.ID, expectedRevision)
+			nullableMillis(snapshot.NextRunAt), snapshot.Revision, snapshot.ID, expectedRevision)
 		if err != nil {
 			return fmt.Errorf("sqlite: update schedule: %w", err)
 		}
@@ -291,12 +291,12 @@ func scanSchedule(scan func(...any) error) (schedule.Schedule, error) {
 	}
 	snapshot.ModelSelection = selection
 	if firedMillis.Valid {
-		snapshot.LatestRun.FiredAt.Time = time.UnixMilli(firedMillis.Int64).UTC()
+		snapshot.LatestRun.FiredAt = time.UnixMilli(firedMillis.Int64).UTC()
 	}
 	if nextMillis.Valid {
-		snapshot.NextRunAt.Time = time.UnixMilli(nextMillis.Int64).UTC()
+		snapshot.NextRunAt = time.UnixMilli(nextMillis.Int64).UTC()
 	}
-	snapshot.CreatedAt.Time = time.UnixMilli(createdMillis).UTC()
+	snapshot.CreatedAt = time.UnixMilli(createdMillis).UTC()
 	scheduled, err := schedule.Restore(snapshot)
 	if err != nil {
 		return schedule.Schedule{}, fmt.Errorf("sqlite: restore schedule: %w", err)

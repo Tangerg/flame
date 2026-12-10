@@ -126,7 +126,7 @@ func (entry distributionCandidate) install(ctx context.Context, framework *Frame
 			return err
 		}
 	}
-	if err := framework.install(ctx, installation, release); err != nil {
+	if err := framework.install(ctx, installation, release, InstallationIntent{}); err != nil {
 		return err
 	}
 	return packages.Prepare(ctx, installation, release)

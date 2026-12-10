@@ -11,9 +11,8 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/flame/sdk/go/scopewire"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	framehost "github.com/Tangerg/frame/sdk/go/host"
 
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
@@ -156,12 +155,12 @@ func (o *observedModel) Call(ctx context.Context, request *chat.Request) (_ *cha
 	session := borrowed.Session()
 	invocation, _ := pluginmcp.InvocationFromContext(ctx)
 	frozen := request.Clone()
-	input, err := framevalue.EncodeJSON((*scopewire.Request)(frozen))
+	input, err := framevalue.EncodeJSON(frozen)
 	if err != nil {
 		return nil, notExecuted(err)
 	}
 	admission := &observedContinuation{request: input, id: pluginmcp.CommandID(invocation.ID)}
-	next, err := pluginsdk.NewModelCallback(func(requestCtx context.Context, command pluginmcp.Command[scopewire.Request]) (*chat.Response, error) {
+	next, err := pluginsdk.NewModelCallback(func(requestCtx context.Context, command pluginmcp.Command[chat.Request]) (*chat.Response, error) {
 		if err := admission.enter(command); err != nil {
 			return nil, err
 		}
@@ -215,7 +214,7 @@ func (o *streamedObservedModel) Stream(ctx context.Context, request *chat.Reques
 		calling = borrowed.Context()
 		session := borrowed.Session()
 		invocation, _ := pluginmcp.InvocationFromContext(calling)
-		input, err := framevalue.EncodeJSON((*scopewire.Request)(frozen))
+		input, err := framevalue.EncodeJSON(frozen)
 		if err != nil {
 			yield(nil, notExecuted(err))
 			return
@@ -243,8 +242,8 @@ func (o *streamedObservedModel) Stream(ctx context.Context, request *chat.Reques
 	}
 }
 
-func (o *streamedObservedModel) continuationCallback(calling context.Context, frozen *chat.Request, admission *observedContinuation) func(context.Context, pluginmcp.Command[scopewire.Request]) iter.Seq2[*chat.ResponseDelta, error] {
-	return func(requestCtx context.Context, command pluginmcp.Command[scopewire.Request]) iter.Seq2[*chat.ResponseDelta, error] {
+func (o *streamedObservedModel) continuationCallback(calling context.Context, frozen *chat.Request, admission *observedContinuation) func(context.Context, pluginmcp.Command[chat.Request]) iter.Seq2[*chat.ResponseDelta, error] {
+	return func(requestCtx context.Context, command pluginmcp.Command[chat.Request]) iter.Seq2[*chat.ResponseDelta, error] {
 		return func(yield func(*chat.ResponseDelta, error) bool) {
 			if err := admission.enter(command); err != nil {
 				yield(nil, err)

@@ -8,7 +8,7 @@ import (
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/modelprovider"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	"github.com/Tangerg/flame/sdk/go/scopewire"
+	"github.com/Tangerg/scope/core/chat"
 
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	sdk "github.com/Tangerg/go-sdk/mcp"
@@ -74,7 +74,7 @@ func newServer(store *store, deployments azureDeployments) (*sdk.Server, error) 
 		embed.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[modelprovider.EmbeddingRequest]) (modelprovider.EmbeddingResult, error) {
 			return execute(ctx, store, embed.Name(), command, func(input modelprovider.EmbeddingRequest) error { _, err := input.Native(); return err }, store.embed)
 		}),
-		stream.RegisterServer(backend, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[modelprovider.ChatRequest]) iter.Seq2[pluginmcp.StreamValue[scopewire.ResponseDelta, modelprovider.StreamReceipt], error] {
+		stream.RegisterServer(backend, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[modelprovider.ChatRequest]) iter.Seq2[pluginmcp.StreamValue[chat.ResponseDelta, modelprovider.StreamReceipt], error] {
 			return store.stream(ctx, stream.Name(), command)
 		}),
 		backend.BindCapability("model-provider", contract),

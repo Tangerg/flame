@@ -8,10 +8,8 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
-	"github.com/Tangerg/flame/sdk/go/scopewire"
 
-	"github.com/Tangerg/frame/sdk/go"
-
+	frame "github.com/Tangerg/frame/sdk/go"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -67,8 +65,8 @@ func SelectedModelMethod() (*pluginmcp.Method[ModelCallRequest, ModelResult], er
 	return pluginmcp.NewMethod[ModelCallRequest, ModelResult](frame.MethodConfig{Name: "flame.model/selected-call.v1", Kind: frame.Command, Target: extension.ScopeCall, Description: "Perform one independently selected, budgeted and observed model exchange."})
 }
 
-func SelectedModelStreamMethod() (*pluginmcp.StreamingMethod[ModelCallRequest, scopewire.ResponseDelta, ModelResult], error) {
-	return pluginmcp.NewStreamingMethod[ModelCallRequest, scopewire.ResponseDelta, ModelResult](frame.MethodConfig{Name: "flame.model/selected-stream.v1", Kind: frame.Command, Target: extension.ScopeCall, Description: "Consume one independently selected, budgeted and observed model stream."})
+func SelectedModelStreamMethod() (*pluginmcp.StreamingMethod[ModelCallRequest, chat.ResponseDelta, ModelResult], error) {
+	return pluginmcp.NewStreamingMethod[ModelCallRequest, chat.ResponseDelta, ModelResult](frame.MethodConfig{Name: "flame.model/selected-stream.v1", Kind: frame.Command, Target: extension.ScopeCall, Description: "Consume one independently selected, budgeted and observed model stream."})
 }
 
 func CallSelectedModel(ctx context.Context, ref pluginmcp.CallbackRef, id pluginmcp.CommandID, input ModelCallRequest) (*chat.Response, error) {
@@ -87,14 +85,14 @@ func CallSelectedModel(ctx context.Context, ref pluginmcp.CallbackRef, id plugin
 	return modelOutcome(result)
 }
 
-func StreamSelectedModel(ctx context.Context, ref pluginmcp.CallbackRef, id pluginmcp.CommandID, input ModelCallRequest) iter.Seq2[pluginmcp.StreamValue[scopewire.ResponseDelta, ModelResult], error] {
+func StreamSelectedModel(ctx context.Context, ref pluginmcp.CallbackRef, id pluginmcp.CommandID, input ModelCallRequest) iter.Seq2[pluginmcp.StreamValue[chat.ResponseDelta, ModelResult], error] {
 	method, err := SelectedModelStreamMethod()
 	if err == nil {
 		err = input.Validate()
 	}
 	if err != nil {
-		return func(yield func(pluginmcp.StreamValue[scopewire.ResponseDelta, ModelResult], error) bool) {
-			yield(pluginmcp.StreamValue[scopewire.ResponseDelta, ModelResult]{}, err)
+		return func(yield func(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult], error) bool) {
+			yield(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult]{}, err)
 		}
 	}
 	input.Request = *input.Request.Clone()
@@ -134,16 +132,16 @@ func NewSelectedModelStreamCallback(stream func(context.Context, pluginmcp.Comma
 	if err != nil {
 		return pluginmcp.Callback{}, err
 	}
-	return pluginmcp.NewStreamingCallback(method, func(ctx context.Context, command pluginmcp.Command[ModelCallRequest]) iter.Seq2[pluginmcp.StreamValue[scopewire.ResponseDelta, ModelResult], error] {
-		return func(yield func(pluginmcp.StreamValue[scopewire.ResponseDelta, ModelResult], error) bool) {
+	return pluginmcp.NewStreamingCallback(method, func(ctx context.Context, command pluginmcp.Command[ModelCallRequest]) iter.Seq2[pluginmcp.StreamValue[chat.ResponseDelta, ModelResult], error] {
+		return func(yield func(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult], error) bool) {
 			if err := command.Input.Validate(); err != nil {
-				yield(pluginmcp.StreamValue[scopewire.ResponseDelta, ModelResult]{}, err)
+				yield(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult]{}, err)
 				return
 			}
 			command.Input.Request = *command.Input.Request.Clone()
 			ctx, err := selectedModelCallContext(ctx, string(command.ID))
 			if err != nil {
-				yield(pluginmcp.StreamValue[scopewire.ResponseDelta, ModelResult]{}, err)
+				yield(pluginmcp.StreamValue[chat.ResponseDelta, ModelResult]{}, err)
 				return
 			}
 			modelStreamResult(ctx, func() iter.Seq2[*chat.ResponseDelta, error] { return stream(ctx, command) })(yield)

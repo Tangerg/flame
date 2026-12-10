@@ -61,7 +61,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 	if script.modelName == "" {
 		t.Fatal("manual schedule tool was not published")
 	}
-	definition := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{Instructions: "Run the captured fixture once", Cron: "0 * * * *", TimeZone: "UTC", Enabled: false}), "manual-definition")
+	definition := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{Instructions: "Run the captured fixture once", Cron: "0 * * * *", TimeZone: "UTC", Enabled: false}), "manual-definition")
 	script.scheduleID = definition.Id
 	session := r.must(delivery.SessionsCreate, protocol.CreateSessionRequest{Title: "Manual schedule caller"}, "manual-session").(*protocol.Session)
 	started := r.Endpoint().Invoke(t.Context(), delivery.RunsStart, protocol.StartRunRequest{SessionID: session.ID, Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: "Run this schedule once now."}}}, protocol.CallMetadata{IdempotencyKey: "manual-from-model", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}})
@@ -73,7 +73,7 @@ func scheduleModelManualRun(t *testing.T, lost bool) {
 			t.Fatal(err)
 		}
 	}
-	var accepted testsupport.SchedulesRunReference
+	var accepted testsupport.SchedulesRunNowV2Output
 	if lost {
 		select {
 		case committed := <-opening:

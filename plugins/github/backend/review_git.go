@@ -13,7 +13,6 @@ import (
 
 	"github.com/Tangerg/flame/plugins/github/internal/wire"
 	"github.com/Tangerg/flame/sdk/go/capture"
-	"github.com/Tangerg/flame/sdk/go/instant"
 	"github.com/Tangerg/flame/sdk/go/procgroup"
 )
 
@@ -42,7 +41,7 @@ func (g reviewGit) recheck(ctx context.Context, key string, credential credentia
 			})
 		}
 	}
-	result.CompletedAt = &instant.Timestamp{Time: time.Now().UTC()}
+	result.CompletedAt = new(time.Now().UTC())
 	return result
 }
 

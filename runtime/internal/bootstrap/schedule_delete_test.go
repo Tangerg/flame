@@ -27,17 +27,17 @@ func TestScheduleEditsAndDeletionRequireTheReviewedDefinition(t *testing.T) {
 		Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID},
 		Name:   "schedules",
 	}, scheduleToolsReady)
-	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{
+	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Title: "Reviewed schedule", Instructions: "Inspect reviewed work", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), "create-schedule")
 	const updatedTitle = "Edited after delete confirmation opened"
-	update := scheduleUpdateRequest(r, testsupport.SchedulesUpdateCommand{
+	update := scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
 		Id: saved.Id, ExpectedRevision: saved.Revision, Title: new(updatedTitle),
 	})
 	if reply := r.must(delivery.PluginsCall, update, "edit-schedule").(*protocol.CallPluginResponse); reply.Failure != nil {
 		t.Fatal(reply.Failure)
 	}
-	staleEdit := scheduleUpdateRequest(r, testsupport.SchedulesUpdateCommand{
+	staleEdit := scheduleUpdateRequest(r, testsupport.SchedulesUpdateV2Input{
 		Id: saved.Id, ExpectedRevision: saved.Revision, Cwd: new(filepath.Join(t.TempDir(), "removed-workspace")),
 	})
 	if reply := r.must(delivery.PluginsCall, staleEdit, "edit-old-definition").(*protocol.CallPluginResponse); reply.Failure == nil || reply.Failure.Code != "revision" {
@@ -75,7 +75,7 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 		Name:   "schedules",
 	}
 	r.poMCPTools(server, scheduleToolsReady)
-	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{
+	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Instructions: "Retain my deletion receipt", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), "create-schedule")
 	deletion := scheduleDeleteRequest(r, saved.Id, saved.Revision)
@@ -107,7 +107,7 @@ func TestScheduleDeletionReplaysItsExactReceiptAfterReplyLoss(t *testing.T) {
 func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 	const name = "schedules_delete"
 	arguments := make(chan string, 1)
-	observed := make(chan testsupport.SchedulesDeleteResult, 1)
+	observed := make(chan testsupport.SchedulesDeleteV3Output, 1)
 	model := delegateRestartModel{chat.ModelFunc(func(ctx context.Context, request *chat.Request) (*chat.Response, error) {
 		for _, message := range request.Messages {
 			for _, part := range message.Parts {
@@ -117,7 +117,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 				if part.ToolResult.IsError {
 					return nil, fmt.Errorf("schedule deletion failed: %v", part.ToolResult.Output)
 				}
-				var result testsupport.SchedulesDeleteResult
+				var result testsupport.SchedulesDeleteV3Output
 				if err := json.Unmarshal(part.ToolResult.Output.Details, &result); err != nil {
 					return nil, err
 				}
@@ -156,7 +156,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 		Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID},
 		Name:   "schedules",
 	}, scheduleToolsReady)
-	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesDraft{
+	saved := readScheduleCreate(r, scheduleCreateRequest(r, testsupport.SchedulesCreateV2Input{
 		Instructions: "Reviewed recurring work", Cron: "0 0 1 1 *", TimeZone: "UTC",
 	}), "create-schedule")
 	revision := generatedInteger(t, saved.Revision)
@@ -193,7 +193,7 @@ func TestScheduleModelDeletionReturnsTheInspectedRevision(t *testing.T) {
 func scheduleDeleteRequest(r *poMCPRuntime, id string, revision framevalue.Number) protocol.CallPluginRequest {
 	r.t.Helper()
 	request := scheduleQuery(r, protocol.PageQuery{})
-	input, err := json.Marshal(testsupport.SchedulesDeleteInput{Id: id, ExpectedRevision: revision})
+	input, err := json.Marshal(testsupport.SchedulesDeleteV3Input{Id: id, ExpectedRevision: revision})
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -201,13 +201,13 @@ func scheduleDeleteRequest(r *poMCPRuntime, id string, revision framevalue.Numbe
 	return request
 }
 
-func readScheduleDeletion(r *poMCPRuntime, request protocol.CallPluginRequest, key string) testsupport.SchedulesDeleteResult {
+func readScheduleDeletion(r *poMCPRuntime, request protocol.CallPluginRequest, key string) testsupport.SchedulesDeleteV3Output {
 	r.t.Helper()
 	reply := r.must(delivery.PluginsCall, request, key).(*protocol.CallPluginResponse)
 	if reply.Failure != nil {
 		r.t.Fatal(reply.Failure)
 	}
-	var deleted testsupport.SchedulesDeleteResult
+	var deleted testsupport.SchedulesDeleteV3Output
 	if err := json.Unmarshal([]byte(reply.Output), &deleted, json.RejectUnknownMembers(true)); err != nil {
 		r.t.Fatal(err)
 	}

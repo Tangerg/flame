@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "CaptureInput": {
+    "CaptureV1Input": {
       "additionalProperties": false,
       "properties": {
         "period": {
@@ -17,13 +17,7 @@
       ],
       "type": "object"
     },
-    "CaptureV1Input": {
-      "$ref": "#/$defs/CaptureInput"
-    },
     "CaptureV1Output": {
-      "$ref": "#/$defs/CaptureV1OutputRpcHeader"
-    },
-    "CaptureV1OutputRpcHeader": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -53,9 +47,6 @@
       "type": "object"
     },
     "DeleteV2Input": {
-      "$ref": "#/$defs/DeleteV2InputRpcReportInput"
-    },
-    "DeleteV2InputRpcReportInput": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -84,9 +75,6 @@
       "type": "object"
     },
     "GetV1Input": {
-      "$ref": "#/$defs/GetV1InputRpcReportInput"
-    },
-    "GetV1InputRpcReportInput": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -101,29 +89,39 @@
       "type": "object"
     },
     "GetV1Output": {
-      "$ref": "#/$defs/ReportGithubComTangergFlameRuntimeProtocolUsageSummary"
-    },
-    "ListV2Input": {
-      "additionalProperties": false,
-      "properties": {},
-      "type": "object"
-    },
-    "ListV2Output": {
       "additionalProperties": false,
       "properties": {
-        "reports": {
-          "items": {
-            "$ref": "#/$defs/ListV2OutputRpcHeader"
-          },
-          "type": "array"
+        "id": {
+          "type": "string"
+        },
+        "observedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "period": {
+          "enum": [
+            "daily",
+            "weekly"
+          ],
+          "type": "string"
+        },
+        "since": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/$defs/UsageSummary"
         }
       },
       "required": [
-        "reports"
+        "id",
+        "period",
+        "observedAt",
+        "summary"
       ],
       "type": "object"
     },
-    "ListV2OutputRpcHeader": {
+    "Header": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -149,6 +147,26 @@
         "id",
         "period",
         "observedAt"
+      ],
+      "type": "object"
+    },
+    "ListV2Input": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "ListV2Output": {
+      "additionalProperties": false,
+      "properties": {
+        "reports": {
+          "items": {
+            "$ref": "#/$defs/Header"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "reports"
       ],
       "type": "object"
     },
@@ -204,39 +222,6 @@
           "type": "integer"
         }
       },
-      "type": "object"
-    },
-    "ReportGithubComTangergFlameRuntimeProtocolUsageSummary": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "observedAt": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "period": {
-          "enum": [
-            "daily",
-            "weekly"
-          ],
-          "type": "string"
-        },
-        "since": {
-          "format": "date-time",
-          "type": "string"
-        },
-        "summary": {
-          "$ref": "#/$defs/UsageSummary"
-        }
-      },
-      "required": [
-        "id",
-        "period",
-        "observedAt",
-        "summary"
-      ],
       "type": "object"
     },
     "UsageBucket": {

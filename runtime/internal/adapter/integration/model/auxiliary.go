@@ -91,10 +91,6 @@ func (m SelectedChat) TokenLimits() modelref.TokenLimits { return m.limits }
 func (m SelectedChat) Capture() (ProviderCapture, bool)  { return m.resolved.Capture() }
 func (m SelectedChat) Close(ctx context.Context) error   { return m.resolved.Close(ctx) }
 
-func (m SelectedChat) RequestFits(ctx context.Context, request *chat.Request) (bool, error) {
-	return m.resolved.fits(ctx, request)
-}
-
 func (m SelectedChat) InputTokenCounter() (InputTokenCounter, bool) {
 	return m.resolved.InputTokenCounter()
 }
@@ -227,13 +223,6 @@ func (m SelectedChat) AdmitRequest(ctx context.Context, request *chat.Request) e
 	}
 	if err := m.AdmitInput(request); err != nil {
 		return err
-	}
-	fits, err := m.RequestFits(ctx, request)
-	if err != nil {
-		return err
-	}
-	if !fits {
-		return errors.New("model: complete request exceeds the installed transport capacity")
 	}
 	reservation := modelref.OutputReservation{}
 	if request.Options.MaxOutputTokens != nil {

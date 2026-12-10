@@ -73,19 +73,23 @@ func referencedPluginReleases(ctx context.Context, reader sqlite.Reader, install
 }
 
 func (o *frameworkOwner) projectInstallation(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange) error {
+	intent, ok := change.Intent.(plugins.InstallationIntent)
+	if !ok {
+		return fmt.Errorf("sqlite: installation change carries %T instead of a Flame intent", change.Intent)
+	}
 	return o.db.withExecutor(ctx, executor, func(ctx context.Context) error {
-		if err := plugins.PrepareInstallationProjection(ctx); err != nil {
+		if err := intent.Prepare(ctx); err != nil {
 			return err
 		}
-		released, err := o.writeInstallationProjection(ctx, executor, change)
+		released, err := o.writeInstallationProjection(ctx, executor, change, intent)
 		if err != nil {
 			return err
 		}
-		return plugins.SettleInstallationCommit(ctx, change, released)
+		return intent.Settle(ctx, change, released)
 	})
 }
 
-func (o *frameworkOwner) writeInstallationProjection(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange) ([]framevalue.Digest, error) {
+func (o *frameworkOwner) writeInstallationProjection(ctx context.Context, executor sqlite.Executor, change framehost.InstallationChange, intent plugins.InstallationIntent) ([]framevalue.Digest, error) {
 	if change.After == nil {
 		var staged sql.NullString
 		if err := executor.QueryRowContext(ctx, `DELETE FROM plugin_installations WHERE id=? RETURNING staged_digest`, change.Before.ID).Scan(&staged); err != nil {
@@ -107,7 +111,7 @@ func (o *frameworkOwner) writeInstallationProjection(ctx context.Context, execut
 	}
 	var selectedBefore *framevalue.Digest
 	if change.Before == nil {
-		release, err := plugins.PreparedInstallationRelease(ctx, record.Selected)
+		release, err := intent.Release(record.Selected)
 		if err != nil {
 			return nil, err
 		}

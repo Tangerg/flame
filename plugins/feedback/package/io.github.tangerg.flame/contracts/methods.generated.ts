@@ -7,21 +7,17 @@ export interface ContributionSource {
   release: string;
 }
 
-export interface FeedbackDraft {
+export type JSON = unknown;
+
+export interface PrepareV2Input {
   itemId?: string;
-  payload: PrepareV2InputValueJSON;
+  payload: JSON;
   runId?: string;
   sessionId?: string;
   source?: ContributionSource;
 }
 
-export type PrepareV2Input = FeedbackDraft;
-
-export type PrepareV2InputValueJSON = unknown;
-
 export type PrepareV2Output = unknown;
-
-export type PrepareV2OutputValueJSON = unknown;
 
 export interface MethodInputs {
   "flame.feedback/prepare.v2": PrepareV2Input;
@@ -32,5 +28,5 @@ export interface MethodOutputs {
 export const METHODS = {
   ["flame.feedback/prepare.v2"]: { kind: "command", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.feedback.v2", ["scope"]: "installation", contract: "a8c499343584aef874e374a159b0f0197f698a8347c341794ed69edc7e0186dc" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl\":{\"additionalProperties\":false,\"properties\":{\"contribution\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"release\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"release\",\"contribution\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9leHRlbnNpb24.RmVlZGJhY2tEcmFmdA\":{\"additionalProperties\":false,\"properties\":{\"itemId\":{\"type\":\"string\"},\"payload\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.SlNPTg\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl\"}},\"required\":[\"payload\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.SlNPTg\":true},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"itemId\":{\"type\":\"string\"},\"payload\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.SlNPTg\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9leHRlbnNpb24.Q29udHJpYnV0aW9uU291cmNl\"}},\"required\":[\"payload\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.feedback/prepare.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.SlNPTg\":true},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.feedback.v2\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.feedback.v2", ["scope"]: "installation", contract: "2561be2a917dd9dca80ee9fd27d2764f604227459007db6564a47b258ba2b77e" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"ContributionSource\":{\"additionalProperties\":false,\"properties\":{\"contribution\":{\"type\":\"string\"},\"installationId\":{\"type\":\"string\"},\"release\":{\"type\":\"string\"}},\"required\":[\"installationId\",\"release\",\"contribution\"],\"type\":\"object\"},\"JSON\":true},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"itemId\":{\"type\":\"string\"},\"payload\":{\"$ref\":\"#/$defs/JSON\"},\"runId\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/ContributionSource\"}},\"required\":[\"payload\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.feedback/prepare.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.feedback.v2\",\"scope\":\"installation\"}";

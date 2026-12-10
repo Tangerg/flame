@@ -82,7 +82,7 @@ func currentSchema() []string {
 		`CREATE INDEX IF NOT EXISTS idx_project_background_recent
 			ON project_background_runs (project_id, admitted_at DESC, run_id DESC)`,
 		`CREATE TABLE IF NOT EXISTS plugin_initialization (id INTEGER PRIMARY KEY CHECK (id = 1))`,
-		`CREATE TABLE IF NOT EXISTS execution_trees (root_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, writer TEXT NOT NULL, sequence INTEGER NOT NULL, commit_id TEXT NOT NULL, prepared_requests BLOB NOT NULL, prepared_digest TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS execution_trees (root_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, writer TEXT NOT NULL, sequence INTEGER NOT NULL, commit_id TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS execution_tree_commits (root_id TEXT NOT NULL REFERENCES execution_trees(root_id) ON DELETE CASCADE, sequence INTEGER NOT NULL, commit_id TEXT NOT NULL, batch BLOB NOT NULL, PRIMARY KEY(root_id,sequence), UNIQUE(root_id,commit_id))`,
 		`CREATE INDEX IF NOT EXISTS idx_execution_trees_session ON execution_trees(session_id)`,
 		fmt.Sprintf(`CREATE TABLE IF NOT EXISTS projects (

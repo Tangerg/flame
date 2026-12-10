@@ -14,6 +14,6 @@ Generated from the feature's Go-owned method contracts.
 | `flame.skills/reject.v1` | command | installation | Withdraw an exact pending proposal before approval. |
 | `flame.skills/reviews.v1` | query | installation | List outstanding proposal commands in the admitted libraries, including publications awaiting confirmation. |
 
-Capability `flame.skill-learning.v2` exposes the declared methods. The published contract digest is `3895c04856b304b9c46b5b395769a289d8cdb7c17ea520a08a09d1b1c87b7a22`.
+Capability `flame.skill-learning.v2` exposes the declared methods. The published contract digest is `1c7bfe88df4d986f151ec85e7efb15d0c251aa9f09248bacc1f5df8e92226e96`.
 
 `capability.generated.json` preserves the published descriptor. `schema.json` and the method references are presentation projections.

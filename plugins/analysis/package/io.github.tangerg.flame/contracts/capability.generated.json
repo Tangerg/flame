@@ -4,51 +4,6 @@
     {
       "description": "Store an exact sales CSV revision and report invalid data rows.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SW1wb3J0SW5wdXQ": {
-            "additionalProperties": false,
-            "properties": {
-              "csv": {
-                "maxLength": 65536,
-                "minLength": 1,
-                "type": "string"
-              },
-              "datasetId": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 0,
-                "type": "integer"
-              },
-              "filename": {
-                "maxLength": 256,
-                "minLength": 1,
-                "type": "string"
-              },
-              "project": {
-                "maxLength": 256,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "project",
-              "datasetId",
-              "expectedRevision",
-              "filename",
-              "csv"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -63,12 +18,7 @@
             "type": "string"
           },
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 0,
             "type": "integer"
           },
@@ -96,63 +46,12 @@
       "name": "flame.analysis/import-sales.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA": {
-            "additionalProperties": false,
-            "properties": {
-              "datasetId": {
-                "type": "string"
-              },
-              "filename": {
-                "type": "string"
-              },
-              "issues": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU"
-                },
-                "type": "array"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "rows": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "type": "integer"
-              },
-              "sha256": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "datasetId",
-              "revision",
-              "filename",
-              "sha256",
-              "rows",
-              "issues"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU": {
+          "Issue": {
             "additionalProperties": false,
             "properties": {
               "line": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "reason": {
@@ -177,26 +76,18 @@
           },
           "issues": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU"
+              "$ref": "#/$defs/Issue"
             },
             "type": "array"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "rows": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
+            "minimum": -9223372036854775808,
             "type": "integer"
           },
           "sha256": {
@@ -218,28 +109,6 @@
     {
       "description": "List up to 24 recent calculations for a Project sales dataset.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldFJlZg": {
-            "additionalProperties": false,
-            "properties": {
-              "datasetId": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "project": {
-                "maxLength": 256,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "project",
-              "datasetId"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -264,16 +133,10 @@
       "name": "flame.analysis/list-sales-results.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw": {
+          "Parameters": {
             "additionalProperties": false,
             "properties": {
               "costBasisPoints": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "maximum": 20000,
                 "minimum": 0,
                 "type": "integer"
@@ -284,16 +147,12 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0UmVm": {
+          "ResultRef": {
             "additionalProperties": false,
             "properties": {
               "datasetRevision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "finishedAt": {
@@ -303,7 +162,7 @@
                 "type": "string"
               },
               "parameters": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw"
+                "$ref": "#/$defs/Parameters"
               }
             },
             "required": [
@@ -317,7 +176,7 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "items": {
-          "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0UmVm"
+          "$ref": "#/$defs/ResultRef"
         },
         "type": "array"
       },
@@ -326,22 +185,6 @@
     {
       "description": "List the current sales datasets in a Project.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UHJvamVjdElucHV0": {
-            "additionalProperties": false,
-            "properties": {
-              "project": {
-                "maxLength": 256,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "project"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -360,7 +203,7 @@
       "name": "flame.analysis/list-sales.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA": {
+          "Dataset": {
             "additionalProperties": false,
             "properties": {
               "datasetId": {
@@ -371,26 +214,18 @@
               },
               "issues": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU"
+                  "$ref": "#/$defs/Issue"
                 },
                 "type": "array"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "rows": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "sha256": {
@@ -407,16 +242,12 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU": {
+          "Issue": {
             "additionalProperties": false,
             "properties": {
               "line": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "reason": {
@@ -432,7 +263,7 @@
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "items": {
-          "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA"
+          "$ref": "#/$defs/Dataset"
         },
         "type": "array"
       },
@@ -441,28 +272,6 @@
     {
       "description": "Read one immutable sales result and check whether its calculation and source are current.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0SW5wdXQ": {
-            "additionalProperties": false,
-            "properties": {
-              "project": {
-                "maxLength": 256,
-                "minLength": 1,
-                "type": "string"
-              },
-              "resultId": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "project",
-              "resultId"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -487,61 +296,37 @@
       "name": "flame.analysis/read-sales-result.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.QW1vdW50cw": {
+          "Amounts": {
             "additionalProperties": false,
             "properties": {
               "cost": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "refund": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "revenue": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "rows": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "scenarioCost": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "scenarioMargin": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               }
             },
@@ -555,7 +340,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA": {
+          "Dataset": {
             "additionalProperties": false,
             "properties": {
               "datasetId": {
@@ -566,26 +351,18 @@
               },
               "issues": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU"
+                  "$ref": "#/$defs/Issue"
                 },
                 "type": "array"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "rows": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "sha256": {
@@ -602,7 +379,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGVmaW5pdGlvbg": {
+          "Definition": {
             "additionalProperties": false,
             "properties": {
               "digest": {
@@ -634,16 +411,12 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU": {
+          "Issue": {
             "additionalProperties": false,
             "properties": {
               "line": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "reason": {
@@ -656,64 +429,40 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.TW9udGg": {
+          "Month": {
             "additionalProperties": false,
             "properties": {
               "cost": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "month": {
                 "type": "string"
               },
               "refund": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "revenue": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "rows": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "scenarioCost": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "scenarioMargin": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               }
             },
@@ -728,16 +477,10 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw": {
+          "Parameters": {
             "additionalProperties": false,
             "properties": {
               "costBasisPoints": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "maximum": 20000,
                 "minimum": 0,
                 "type": "integer"
@@ -748,14 +491,14 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0": {
+          "Result": {
             "additionalProperties": false,
             "properties": {
               "dataset": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA"
+                "$ref": "#/$defs/Dataset"
               },
               "definition": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGVmaW5pdGlvbg"
+                "$ref": "#/$defs/Definition"
               },
               "finishedAt": {
                 "type": "string"
@@ -765,15 +508,15 @@
               },
               "months": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.TW9udGg"
+                  "$ref": "#/$defs/Month"
                 },
                 "type": "array"
               },
               "parameters": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw"
+                "$ref": "#/$defs/Parameters"
               },
               "totals": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.QW1vdW50cw"
+                "$ref": "#/$defs/Amounts"
               }
             },
             "required": [
@@ -786,22 +529,6 @@
               "totals"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0Vmlldw": {
-            "additionalProperties": false,
-            "properties": {
-              "current": {
-                "type": "boolean"
-              },
-              "result": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0"
-              }
-            },
-            "required": [
-              "result",
-              "current"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -811,7 +538,7 @@
             "type": "boolean"
           },
           "result": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0"
+            "$ref": "#/$defs/Result"
           }
         },
         "required": [
@@ -825,39 +552,6 @@
     {
       "description": "Read the original CSV and quality findings of an exact sales dataset revision.",
       "input": {
-        "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RXhhY3REYXRhc2V0": {
-            "additionalProperties": false,
-            "properties": {
-              "datasetId": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "project": {
-                "maxLength": 256,
-                "minLength": 1,
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "project",
-              "datasetId",
-              "revision"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -872,12 +566,7 @@
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           }
@@ -893,7 +582,7 @@
       "name": "flame.analysis/read-sales.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA": {
+          "Dataset": {
             "additionalProperties": false,
             "properties": {
               "datasetId": {
@@ -904,26 +593,18 @@
               },
               "issues": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU"
+                  "$ref": "#/$defs/Issue"
                 },
                 "type": "array"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "rows": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "sha256": {
@@ -940,16 +621,12 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU": {
+          "Issue": {
             "additionalProperties": false,
             "properties": {
               "line": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "reason": {
@@ -961,22 +638,6 @@
               "reason"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.U291cmNl": {
-            "additionalProperties": false,
-            "properties": {
-              "csv": {
-                "type": "string"
-              },
-              "dataset": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA"
-              }
-            },
-            "required": [
-              "dataset",
-              "csv"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -986,7 +647,7 @@
             "type": "string"
           },
           "dataset": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA"
+            "$ref": "#/$defs/Dataset"
           }
         },
         "required": [
@@ -1001,16 +662,10 @@
       "description": "Calculate and retain monthly sales from an exact dataset revision and cost scenario.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw": {
+          "Parameters": {
             "additionalProperties": false,
             "properties": {
               "costBasisPoints": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "maximum": 20000,
                 "minimum": 0,
                 "type": "integer"
@@ -1018,41 +673,6 @@
             },
             "required": [
               "costBasisPoints"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UnVuSW5wdXQ": {
-            "additionalProperties": false,
-            "properties": {
-              "datasetId": {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              "parameters": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw"
-              },
-              "project": {
-                "maxLength": 256,
-                "minLength": 1,
-                "type": "string"
-              },
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "project",
-              "datasetId",
-              "revision",
-              "parameters"
             ],
             "type": "object"
           }
@@ -1066,7 +686,7 @@
             "type": "string"
           },
           "parameters": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw"
+            "$ref": "#/$defs/Parameters"
           },
           "project": {
             "maxLength": 256,
@@ -1074,12 +694,7 @@
             "type": "string"
           },
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           }
@@ -1096,61 +711,37 @@
       "name": "flame.analysis/run-sales.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.QW1vdW50cw": {
+          "Amounts": {
             "additionalProperties": false,
             "properties": {
               "cost": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "refund": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "revenue": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "rows": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "scenarioCost": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "scenarioMargin": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               }
             },
@@ -1164,7 +755,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA": {
+          "Dataset": {
             "additionalProperties": false,
             "properties": {
               "datasetId": {
@@ -1175,26 +766,18 @@
               },
               "issues": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU"
+                  "$ref": "#/$defs/Issue"
                 },
                 "type": "array"
               },
               "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "rows": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "sha256": {
@@ -1211,7 +794,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGVmaW5pdGlvbg": {
+          "Definition": {
             "additionalProperties": false,
             "properties": {
               "digest": {
@@ -1243,16 +826,12 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.SXNzdWU": {
+          "Issue": {
             "additionalProperties": false,
             "properties": {
               "line": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "reason": {
@@ -1265,64 +844,40 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.TW9udGg": {
+          "Month": {
             "additionalProperties": false,
             "properties": {
               "cost": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "month": {
                 "type": "string"
               },
               "refund": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "revenue": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "rows": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "scenarioCost": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               },
               "scenarioMargin": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
+                "minimum": -9223372036854775808,
                 "type": "integer"
               }
             },
@@ -1337,16 +892,10 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw": {
+          "Parameters": {
             "additionalProperties": false,
             "properties": {
               "costBasisPoints": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
                 "maximum": 20000,
                 "minimum": 0,
                 "type": "integer"
@@ -1356,55 +905,16 @@
               "costBasisPoints"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UmVzdWx0": {
-            "additionalProperties": false,
-            "properties": {
-              "dataset": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA"
-              },
-              "definition": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGVmaW5pdGlvbg"
-              },
-              "finishedAt": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "months": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.TW9udGg"
-                },
-                "type": "array"
-              },
-              "parameters": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw"
-              },
-              "totals": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.QW1vdW50cw"
-              }
-            },
-            "required": [
-              "id",
-              "parameters",
-              "finishedAt",
-              "dataset",
-              "definition",
-              "months",
-              "totals"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "dataset": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGF0YXNldA"
+            "$ref": "#/$defs/Dataset"
           },
           "definition": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.RGVmaW5pdGlvbg"
+            "$ref": "#/$defs/Definition"
           },
           "finishedAt": {
             "type": "string"
@@ -1414,15 +924,15 @@
           },
           "months": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.TW9udGg"
+              "$ref": "#/$defs/Month"
             },
             "type": "array"
           },
           "parameters": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.UGFyYW1ldGVycw"
+            "$ref": "#/$defs/Parameters"
           },
           "totals": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYW5hbHlzaXMvaW50ZXJuYWwvd2lyZQ.QW1vdW50cw"
+            "$ref": "#/$defs/Amounts"
           }
         },
         "required": [

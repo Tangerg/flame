@@ -12,12 +12,11 @@ import (
 )
 
 type providerUse struct {
-	owner          *ModelProviders
-	binding        plugins.ContributionBinding
-	handle         modelprovider.Handle
-	requestMethods []string
-	lifetime       context.Context
-	cancel         context.CancelCauseFunc
+	owner    *ModelProviders
+	binding  plugins.ContributionBinding
+	handle   modelprovider.Handle
+	lifetime context.Context
+	cancel   context.CancelCauseFunc
 
 	mu    sync.Mutex
 	phase providerUsePhase

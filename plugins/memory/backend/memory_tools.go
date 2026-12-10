@@ -5,12 +5,12 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/Tangerg/flame/plugins/memory/internal/agentmemory"
 	rpc "github.com/Tangerg/flame/plugins/memory/internal/contract"
 	"github.com/Tangerg/flame/plugins/memory/internal/coordination"
 	"github.com/Tangerg/flame/sdk/go/exactint"
-	"github.com/Tangerg/flame/sdk/go/instant"
 	"github.com/Tangerg/flame/sdk/go/pagination"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
@@ -58,13 +58,13 @@ type memoryView struct {
 	Status    agentmemory.Status `json:"status"`
 	Pinned    bool               `json:"pinned"`
 	SessionID string             `json:"session_id,omitzero"`
-	UpdatedAt instant.Timestamp  `json:"updated_at" jsonschema:"format=date-time"`
+	UpdatedAt time.Time          `json:"updated_at"`
 }
 
 func viewMemory(item agentmemory.Item) memoryView {
 	return memoryView{ID: item.ID().String(), Revision: item.Revision(), Scope: item.Scope(), Project: item.Project(),
 		Content: item.Content(), Origin: item.Origin(), Status: item.Status(), Pinned: item.Pinned(),
-		SessionID: item.SessionID().String(), UpdatedAt: instant.Timestamp{Time: item.UpdatedAt()}}
+		SessionID: item.SessionID().String(), UpdatedAt: item.UpdatedAt()}
 }
 
 type memoryResults struct {

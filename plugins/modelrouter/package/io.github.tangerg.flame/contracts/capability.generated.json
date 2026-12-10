@@ -13,59 +13,20 @@
       "name": "flame.model-router/get-policy.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.U25hcHNob3Q": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "rules": {
-                    "maxItems": 3
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "rules": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "revision",
-              "rules"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ": {
+          "Rule": {
             "additionalProperties": false,
             "properties": {
               "ceiling": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz"
+                "$ref": "#/$defs/SelectionLimits"
               },
               "selection": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u"
+                "$ref": "#/$defs/Selection"
               },
               "use": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "interaction",
-                      "utility",
-                      "independent"
-                    ]
-                  }
+                "enum": [
+                  "interaction",
+                  "utility",
+                  "independent"
                 ],
                 "type": "string"
               }
@@ -76,40 +37,26 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd"
+          "Selection": {
+            "$ref": "#/$defs/selectionJSON_string"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz": {
+          "SelectionLimits": {
             "additionalProperties": false,
             "properties": {
               "inputKind": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "text",
-                      "request"
-                    ]
-                  }
+                "enum": [
+                  "text",
+                  "request"
                 ],
                 "type": "string"
               },
               "maxInputBytes": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "maxOutputTokens": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               }
@@ -121,7 +68,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd": {
+          "selectionJSON_string": {
             "additionalProperties": false,
             "properties": {
               "model": {
@@ -155,18 +102,13 @@
         ],
         "properties": {
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           },
           "rules": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ"
+              "$ref": "#/$defs/Rule"
             },
             "type": "array"
           }
@@ -183,24 +125,20 @@
       "description": "Replace the routing policy at the inspected revision. Each use has at most one exact target and an optional caller-envelope ceiling.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ": {
+          "Rule": {
             "additionalProperties": false,
             "properties": {
               "ceiling": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz"
+                "$ref": "#/$defs/SelectionLimits"
               },
               "selection": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u"
+                "$ref": "#/$defs/Selection"
               },
               "use": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "interaction",
-                      "utility",
-                      "independent"
-                    ]
-                  }
+                "enum": [
+                  "interaction",
+                  "utility",
+                  "independent"
                 ],
                 "type": "string"
               }
@@ -211,75 +149,26 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvd2lyZQ.UmVwbGFjZUlucHV0": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "rules": {
-                    "maxItems": 3
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "expectedRevision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "rules": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "expectedRevision",
-              "rules"
-            ],
-            "type": "object"
+          "Selection": {
+            "$ref": "#/$defs/selectionJSON_string"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz": {
+          "SelectionLimits": {
             "additionalProperties": false,
             "properties": {
               "inputKind": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "text",
-                      "request"
-                    ]
-                  }
+                "enum": [
+                  "text",
+                  "request"
                 ],
                 "type": "string"
               },
               "maxInputBytes": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "maxOutputTokens": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               }
@@ -291,7 +180,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd": {
+          "selectionJSON_string": {
             "additionalProperties": false,
             "properties": {
               "model": {
@@ -325,18 +214,13 @@
         ],
         "properties": {
           "expectedRevision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           },
           "rules": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ"
+              "$ref": "#/$defs/Rule"
             },
             "type": "array"
           }
@@ -351,59 +235,20 @@
       "name": "flame.model-router/replace-policy.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.U25hcHNob3Q": {
-            "additionalProperties": false,
-            "allOf": [
-              {
-                "properties": {
-                  "rules": {
-                    "maxItems": 3
-                  }
-                }
-              }
-            ],
-            "properties": {
-              "revision": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
-                "minimum": 1,
-                "type": "integer"
-              },
-              "rules": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "revision",
-              "rules"
-            ],
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ": {
+          "Rule": {
             "additionalProperties": false,
             "properties": {
               "ceiling": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz"
+                "$ref": "#/$defs/SelectionLimits"
               },
               "selection": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u"
+                "$ref": "#/$defs/Selection"
               },
               "use": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "interaction",
-                      "utility",
-                      "independent"
-                    ]
-                  }
+                "enum": [
+                  "interaction",
+                  "utility",
+                  "independent"
                 ],
                 "type": "string"
               }
@@ -414,40 +259,26 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd"
+          "Selection": {
+            "$ref": "#/$defs/selectionJSON_string"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz": {
+          "SelectionLimits": {
             "additionalProperties": false,
             "properties": {
               "inputKind": {
-                "allOf": [
-                  {
-                    "enum": [
-                      "text",
-                      "request"
-                    ]
-                  }
+                "enum": [
+                  "text",
+                  "request"
                 ],
                 "type": "string"
               },
               "maxInputBytes": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               },
               "maxOutputTokens": {
-                "allOf": [
-                  {
-                    "maximum": 9223372036854775807,
-                    "minimum": -9223372036854775808
-                  }
-                ],
+                "maximum": 9223372036854775807,
                 "minimum": 1,
                 "type": "integer"
               }
@@ -459,7 +290,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd": {
+          "selectionJSON_string": {
             "additionalProperties": false,
             "properties": {
               "model": {
@@ -493,18 +324,13 @@
         ],
         "properties": {
           "revision": {
-            "allOf": [
-              {
-                "maximum": 9223372036854775807,
-                "minimum": -9223372036854775808
-              }
-            ],
+            "maximum": 9223372036854775807,
             "minimum": 1,
             "type": "integer"
           },
           "rules": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ"
+              "$ref": "#/$defs/Rule"
             },
             "type": "array"
           }

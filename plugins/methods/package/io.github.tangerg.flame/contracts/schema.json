@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "ApproveInput": {
+    "ApproveV1Input": {
       "additionalProperties": false,
       "properties": {
         "decision": {
@@ -24,51 +24,23 @@
       ],
       "type": "object"
     },
-    "ApproveV1Input": {
-      "$ref": "#/$defs/ApproveInput"
-    },
     "ApproveV1Output": {
-      "$ref": "#/$defs/ApproveV1OutputWireExecution"
-    },
-    "ApproveV1OutputInstantTimestamp": {
-      "type": "string"
-    },
-    "ApproveV1OutputWireDecision": {
-      "additionalProperties": false,
-      "properties": {
-        "at": {
-          "$ref": "#/$defs/ApproveV1OutputInstantTimestamp"
-        },
-        "digest": {
-          "type": "string"
-        },
-        "disposition": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "digest",
-        "at"
-      ],
-      "type": "object"
-    },
-    "ApproveV1OutputWireExecution": {
       "additionalProperties": false,
       "properties": {
         "base": {
           "type": "string"
         },
         "change": {
-          "$ref": "#/$defs/ApproveV1OutputWireRun"
+          "$ref": "#/$defs/ApproveV1OutputRun"
         },
         "checks": {
           "items": {
-            "$ref": "#/$defs/ApproveV1OutputWireReview"
+            "$ref": "#/$defs/ApproveV1OutputReview"
           },
           "type": "array"
         },
         "decision": {
-          "$ref": "#/$defs/ApproveV1OutputWireDecision"
+          "$ref": "#/$defs/ApproveV1OutputDecision"
         },
         "digest": {
           "type": "string"
@@ -89,13 +61,13 @@
           "type": "string"
         },
         "review": {
-          "$ref": "#/$defs/ApproveV1OutputWireRun"
+          "$ref": "#/$defs/ApproveV1OutputRun"
         },
         "state": {
           "type": "string"
         },
         "version": {
-          "$ref": "#/$defs/ApproveV1OutputWireVersion"
+          "$ref": "#/$defs/ApproveV1OutputVersion"
         },
         "workspace": {
           "type": "string"
@@ -116,7 +88,27 @@
       ],
       "type": "object"
     },
-    "ApproveV1OutputWireReview": {
+    "ApproveV1OutputDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "disposition": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest",
+        "at"
+      ],
+      "type": "object"
+    },
+    "ApproveV1OutputReview": {
       "additionalProperties": false,
       "properties": {
         "result": {
@@ -139,7 +131,7 @@
       ],
       "type": "object"
     },
-    "ApproveV1OutputWireRun": {
+    "ApproveV1OutputRun": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -155,7 +147,7 @@
       ],
       "type": "object"
     },
-    "ApproveV1OutputWireVersion": {
+    "ApproveV1OutputVersion": {
       "additionalProperties": false,
       "properties": {
         "change": {
@@ -188,378 +180,10 @@
         "provider",
         "model",
         "id"
-      ],
-      "type": "object"
-    },
-    "Board": {
-      "additionalProperties": false,
-      "properties": {
-        "executions": {
-          "items": {
-            "$ref": "#/$defs/BoardV1OutputWireExecution"
-          },
-          "type": "array"
-        },
-        "latest": {
-          "$ref": "#/$defs/BoardV1OutputWireVersion"
-        }
-      },
-      "required": [
-        "executions"
       ],
       "type": "object"
     },
     "BoardV1Input": {
-      "$ref": "#/$defs/ProjectInput"
-    },
-    "BoardV1Output": {
-      "$ref": "#/$defs/Board"
-    },
-    "BoardV1OutputInstantTimestamp": {
-      "type": "string"
-    },
-    "BoardV1OutputWireDecision": {
-      "additionalProperties": false,
-      "properties": {
-        "at": {
-          "$ref": "#/$defs/BoardV1OutputInstantTimestamp"
-        },
-        "digest": {
-          "type": "string"
-        },
-        "disposition": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "digest",
-        "at"
-      ],
-      "type": "object"
-    },
-    "BoardV1OutputWireExecution": {
-      "additionalProperties": false,
-      "properties": {
-        "base": {
-          "type": "string"
-        },
-        "change": {
-          "$ref": "#/$defs/BoardV1OutputWireRun"
-        },
-        "checks": {
-          "items": {
-            "$ref": "#/$defs/BoardV1OutputWireReview"
-          },
-          "type": "array"
-        },
-        "decision": {
-          "$ref": "#/$defs/BoardV1OutputWireDecision"
-        },
-        "digest": {
-          "type": "string"
-        },
-        "handoff": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "patch": {
-          "type": "string"
-        },
-        "projectId": {
-          "type": "string"
-        },
-        "reason": {
-          "type": "string"
-        },
-        "review": {
-          "$ref": "#/$defs/BoardV1OutputWireRun"
-        },
-        "state": {
-          "type": "string"
-        },
-        "version": {
-          "$ref": "#/$defs/BoardV1OutputWireVersion"
-        },
-        "workspace": {
-          "type": "string"
-        },
-        "worktreeId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "projectId",
-        "version",
-        "workspace",
-        "worktreeId",
-        "base",
-        "state",
-        "checks"
-      ],
-      "type": "object"
-    },
-    "BoardV1OutputWireReview": {
-      "additionalProperties": false,
-      "properties": {
-        "result": {
-          "type": "string"
-        },
-        "runId": {
-          "type": "string"
-        },
-        "slot": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "slot",
-        "runId",
-        "status"
-      ],
-      "type": "object"
-    },
-    "BoardV1OutputWireRun": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "sessionId"
-      ],
-      "type": "object"
-    },
-    "BoardV1OutputWireVersion": {
-      "additionalProperties": false,
-      "properties": {
-        "change": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "model": {
-          "type": "string"
-        },
-        "provider": {
-          "type": "string"
-        },
-        "reviewA": {
-          "type": "string"
-        },
-        "reviewB": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "title",
-        "change",
-        "reviewA",
-        "reviewB",
-        "provider",
-        "model",
-        "id"
-      ],
-      "type": "object"
-    },
-    "ExecutionInput": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "projectId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "projectId",
-        "id"
-      ],
-      "type": "object"
-    },
-    "ExecutionV1Input": {
-      "$ref": "#/$defs/ExecutionInput"
-    },
-    "ExecutionV1Output": {
-      "$ref": "#/$defs/ExecutionV1OutputWireExecution"
-    },
-    "ExecutionV1OutputInstantTimestamp": {
-      "type": "string"
-    },
-    "ExecutionV1OutputWireDecision": {
-      "additionalProperties": false,
-      "properties": {
-        "at": {
-          "$ref": "#/$defs/ExecutionV1OutputInstantTimestamp"
-        },
-        "digest": {
-          "type": "string"
-        },
-        "disposition": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "digest",
-        "at"
-      ],
-      "type": "object"
-    },
-    "ExecutionV1OutputWireExecution": {
-      "additionalProperties": false,
-      "properties": {
-        "base": {
-          "type": "string"
-        },
-        "change": {
-          "$ref": "#/$defs/ExecutionV1OutputWireRun"
-        },
-        "checks": {
-          "items": {
-            "$ref": "#/$defs/ExecutionV1OutputWireReview"
-          },
-          "type": "array"
-        },
-        "decision": {
-          "$ref": "#/$defs/ExecutionV1OutputWireDecision"
-        },
-        "digest": {
-          "type": "string"
-        },
-        "handoff": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "patch": {
-          "type": "string"
-        },
-        "projectId": {
-          "type": "string"
-        },
-        "reason": {
-          "type": "string"
-        },
-        "review": {
-          "$ref": "#/$defs/ExecutionV1OutputWireRun"
-        },
-        "state": {
-          "type": "string"
-        },
-        "version": {
-          "$ref": "#/$defs/ExecutionV1OutputWireVersion"
-        },
-        "workspace": {
-          "type": "string"
-        },
-        "worktreeId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "projectId",
-        "version",
-        "workspace",
-        "worktreeId",
-        "base",
-        "state",
-        "checks"
-      ],
-      "type": "object"
-    },
-    "ExecutionV1OutputWireReview": {
-      "additionalProperties": false,
-      "properties": {
-        "result": {
-          "type": "string"
-        },
-        "runId": {
-          "type": "string"
-        },
-        "slot": {
-          "type": "string"
-        },
-        "status": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "slot",
-        "runId",
-        "status"
-      ],
-      "type": "object"
-    },
-    "ExecutionV1OutputWireRun": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "sessionId"
-      ],
-      "type": "object"
-    },
-    "ExecutionV1OutputWireVersion": {
-      "additionalProperties": false,
-      "properties": {
-        "change": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "model": {
-          "type": "string"
-        },
-        "provider": {
-          "type": "string"
-        },
-        "reviewA": {
-          "type": "string"
-        },
-        "reviewB": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "title",
-        "change",
-        "reviewA",
-        "reviewB",
-        "provider",
-        "model",
-        "id"
-      ],
-      "type": "object"
-    },
-    "ProjectInput": {
       "additionalProperties": false,
       "properties": {
         "projectId": {
@@ -571,7 +195,359 @@
       ],
       "type": "object"
     },
-    "SaveInput": {
+    "BoardV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "executions": {
+          "items": {
+            "$ref": "#/$defs/Execution"
+          },
+          "type": "array"
+        },
+        "latest": {
+          "$ref": "#/$defs/BoardV1OutputVersion"
+        }
+      },
+      "required": [
+        "executions"
+      ],
+      "type": "object"
+    },
+    "BoardV1OutputDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "disposition": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest",
+        "at"
+      ],
+      "type": "object"
+    },
+    "BoardV1OutputReview": {
+      "additionalProperties": false,
+      "properties": {
+        "result": {
+          "type": "string"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "slot": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "slot",
+        "runId",
+        "status"
+      ],
+      "type": "object"
+    },
+    "BoardV1OutputRun": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sessionId"
+      ],
+      "type": "object"
+    },
+    "BoardV1OutputVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "change": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "reviewA": {
+          "type": "string"
+        },
+        "reviewB": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "change",
+        "reviewA",
+        "reviewB",
+        "provider",
+        "model",
+        "id"
+      ],
+      "type": "object"
+    },
+    "Execution": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "change": {
+          "$ref": "#/$defs/BoardV1OutputRun"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/BoardV1OutputReview"
+          },
+          "type": "array"
+        },
+        "decision": {
+          "$ref": "#/$defs/BoardV1OutputDecision"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "handoff": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "patch": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "review": {
+          "$ref": "#/$defs/BoardV1OutputRun"
+        },
+        "state": {
+          "type": "string"
+        },
+        "version": {
+          "$ref": "#/$defs/BoardV1OutputVersion"
+        },
+        "workspace": {
+          "type": "string"
+        },
+        "worktreeId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "version",
+        "workspace",
+        "worktreeId",
+        "base",
+        "state",
+        "checks"
+      ],
+      "type": "object"
+    },
+    "ExecutionV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "id"
+      ],
+      "type": "object"
+    },
+    "ExecutionV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "type": "string"
+        },
+        "change": {
+          "$ref": "#/$defs/ExecutionV1OutputRun"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/ExecutionV1OutputReview"
+          },
+          "type": "array"
+        },
+        "decision": {
+          "$ref": "#/$defs/ExecutionV1OutputDecision"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "handoff": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "patch": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "review": {
+          "$ref": "#/$defs/ExecutionV1OutputRun"
+        },
+        "state": {
+          "type": "string"
+        },
+        "version": {
+          "$ref": "#/$defs/ExecutionV1OutputVersion"
+        },
+        "workspace": {
+          "type": "string"
+        },
+        "worktreeId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "version",
+        "workspace",
+        "worktreeId",
+        "base",
+        "state",
+        "checks"
+      ],
+      "type": "object"
+    },
+    "ExecutionV1OutputDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "disposition": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest",
+        "at"
+      ],
+      "type": "object"
+    },
+    "ExecutionV1OutputReview": {
+      "additionalProperties": false,
+      "properties": {
+        "result": {
+          "type": "string"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "slot": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "slot",
+        "runId",
+        "status"
+      ],
+      "type": "object"
+    },
+    "ExecutionV1OutputRun": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sessionId"
+      ],
+      "type": "object"
+    },
+    "ExecutionV1OutputVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "change": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "reviewA": {
+          "type": "string"
+        },
+        "reviewB": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "change",
+        "reviewA",
+        "reviewB",
+        "provider",
+        "model",
+        "id"
+      ],
+      "type": "object"
+    },
+    "SaveV1Input": {
       "additionalProperties": false,
       "properties": {
         "change": {
@@ -607,13 +583,7 @@
       ],
       "type": "object"
     },
-    "SaveV1Input": {
-      "$ref": "#/$defs/SaveInput"
-    },
     "SaveV1Output": {
-      "$ref": "#/$defs/SaveV1OutputWireVersion"
-    },
-    "SaveV1OutputWireVersion": {
       "additionalProperties": false,
       "properties": {
         "change": {
@@ -649,7 +619,7 @@
       ],
       "type": "object"
     },
-    "StartInput": {
+    "StartV1Input": {
       "additionalProperties": false,
       "properties": {
         "projectId": {
@@ -669,51 +639,23 @@
       ],
       "type": "object"
     },
-    "StartV1Input": {
-      "$ref": "#/$defs/StartInput"
-    },
     "StartV1Output": {
-      "$ref": "#/$defs/StartV1OutputWireExecution"
-    },
-    "StartV1OutputInstantTimestamp": {
-      "type": "string"
-    },
-    "StartV1OutputWireDecision": {
-      "additionalProperties": false,
-      "properties": {
-        "at": {
-          "$ref": "#/$defs/StartV1OutputInstantTimestamp"
-        },
-        "digest": {
-          "type": "string"
-        },
-        "disposition": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "digest",
-        "at"
-      ],
-      "type": "object"
-    },
-    "StartV1OutputWireExecution": {
       "additionalProperties": false,
       "properties": {
         "base": {
           "type": "string"
         },
         "change": {
-          "$ref": "#/$defs/StartV1OutputWireRun"
+          "$ref": "#/$defs/StartV1OutputRun"
         },
         "checks": {
           "items": {
-            "$ref": "#/$defs/StartV1OutputWireReview"
+            "$ref": "#/$defs/StartV1OutputReview"
           },
           "type": "array"
         },
         "decision": {
-          "$ref": "#/$defs/StartV1OutputWireDecision"
+          "$ref": "#/$defs/StartV1OutputDecision"
         },
         "digest": {
           "type": "string"
@@ -734,13 +676,13 @@
           "type": "string"
         },
         "review": {
-          "$ref": "#/$defs/StartV1OutputWireRun"
+          "$ref": "#/$defs/StartV1OutputRun"
         },
         "state": {
           "type": "string"
         },
         "version": {
-          "$ref": "#/$defs/StartV1OutputWireVersion"
+          "$ref": "#/$defs/StartV1OutputVersion"
         },
         "workspace": {
           "type": "string"
@@ -761,7 +703,27 @@
       ],
       "type": "object"
     },
-    "StartV1OutputWireReview": {
+    "StartV1OutputDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "disposition": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "digest",
+        "at"
+      ],
+      "type": "object"
+    },
+    "StartV1OutputReview": {
       "additionalProperties": false,
       "properties": {
         "result": {
@@ -784,7 +746,7 @@
       ],
       "type": "object"
     },
-    "StartV1OutputWireRun": {
+    "StartV1OutputRun": {
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -800,7 +762,7 @@
       ],
       "type": "object"
     },
-    "StartV1OutputWireVersion": {
+    "StartV1OutputVersion": {
       "additionalProperties": false,
       "properties": {
         "change": {

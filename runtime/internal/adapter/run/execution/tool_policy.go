@@ -8,7 +8,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/identity"
 
-	"github.com/Tangerg/flame/runtime/internal/adapter/toolset"
 	"github.com/Tangerg/flame/runtime/internal/application/agent/runs"
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/approval"
@@ -16,6 +15,7 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/session"
 	"github.com/Tangerg/flame/sdk/go/filesystem"
 	toolcontract "github.com/Tangerg/scope/core/tool"
+	"github.com/Tangerg/scope/tools/fs"
 	"github.com/samber/lo"
 )
 
@@ -206,7 +206,7 @@ func fileMutationScope(
 	arguments tool.Arguments,
 	cwd string,
 ) tool.FileMutationScope {
-	reporter, found := executable.(toolset.FileMutationReporter)
+	reporter, found := toolcontract.As[fs.MutationPathReporter](executable)
 	if !found {
 		return tool.FileMutationNone
 	}

@@ -11,7 +11,7 @@ import {
 } from "@flame/runtime-client/wire";
 import { METHODS } from "../../../../../plugins/memory/component/methods";
 import { bindMemoryOperations } from "../../../../../plugins/memory/component/memoryOperations";
-import type { AddResult } from "../../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
+import type { AddV3Output } from "../../../../../plugins/memory/package/io.github.tangerg.flame/contracts/methods.generated";
 import { useRuntimeFixture } from "./fixture";
 import { MemoryMutationStorage } from "./mutationStorage";
 import { within } from "./observation";
@@ -34,7 +34,7 @@ describe("Memory commands over Runtime HTTP", () => {
     const storage = new MemoryMutationStorage();
     const originalLifetime = new AbortController();
     const replacementLifetime = new AbortController();
-    const committed = Promise.withResolvers<{ key: string; result: AddResult }>();
+    const committed = Promise.withResolvers<{ key: string; result: AddV3Output }>();
     const withdrawReply = Promise.withResolvers<void>();
     const delivered: string[] = [];
     const openClient = (signal: AbortSignal) => {
@@ -57,7 +57,7 @@ describe("Memory commands over Runtime HTTP", () => {
               );
               return response;
             }
-            committed.resolve({ key, result: JSON.parse(reply.result.output) as AddResult });
+            committed.resolve({ key, result: JSON.parse(reply.result.output) as AddV3Output });
             await withdrawReply.promise;
             throw new TypeError("injected loss of the original Memory response");
           },

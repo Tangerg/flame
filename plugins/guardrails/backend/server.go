@@ -10,7 +10,7 @@ import (
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
-	"github.com/Tangerg/flame/sdk/go/scopewire"
+	"github.com/Tangerg/scope/core/chat"
 
 	sdk "github.com/Tangerg/go-sdk/mcp"
 )
@@ -45,18 +45,18 @@ func newServer(store *store) (*sdk.Server, error) {
 			policy, err := store.read(ctx)
 			return policy.Summary(), err
 		}),
-		input.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[pluginsdk.ModelInputRequest]) (scopewire.Request, error) {
+		input.RegisterServer(backend, classify, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[pluginsdk.ModelInputRequest]) (chat.Request, error) {
 			if err := command.Input.Validate(); err != nil {
-				return scopewire.Request{}, err
+				return chat.Request{}, err
 			}
 			policy, err := store.read(ctx)
 			if err != nil {
-				return scopewire.Request{}, err
+				return chat.Request{}, err
 			}
 			if err := inspectRequest(ctx, policy, &command.Input.Request); err != nil {
-				return scopewire.Request{}, err
+				return chat.Request{}, err
 			}
-			return scopewire.Request(*command.Input.Request.Clone()), nil
+			return *command.Input.Request.Clone(), nil
 		}),
 		backend.BindCapability("policy", contracts.Capability),
 		backend.BindCapability("input", inputContract),

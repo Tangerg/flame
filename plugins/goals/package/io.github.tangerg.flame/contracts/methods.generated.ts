@@ -2,40 +2,36 @@
 // Numeric and cross-field constraints remain in schema.json and the business owner.
 import type { JSONNumber } from "@frame/sdk/json";
 
-export type DecideV2Input = Request;
-
-export interface DecideV2InputGoalworkflowValue {
-  explanation?: string;
-  objective: string;
-  outcome?: "completed" | "timedOut" | "failed" | "canceled" | "lost";
-  reason?: "stoppedByUser" | "pursuitInterrupted" | "runStartFailed" | "awaitingInput" | "terminalOutcomeMissing" | "runNotCompleted" | "blockedByModel";
-  status: string;
-}
-
-export type DecideV2Output = Decision;
-
-export interface DecideV2OutputGoalworkflowValue {
-  explanation?: string;
-  objective: string;
-  outcome?: "completed" | "timedOut" | "failed" | "canceled" | "lost";
-  reason?: "stoppedByUser" | "pursuitInterrupted" | "runStartFailed" | "awaitingInput" | "terminalOutcomeMissing" | "runNotCompleted" | "blockedByModel";
-  status: string;
-}
-
-export interface Decision {
-  instructions?: string;
-  next?: DecideV2OutputGoalworkflowValue;
-  refusal?: string;
-}
-
-export interface Request {
-  current?: DecideV2InputGoalworkflowValue;
+export interface DecideV2Input {
+  current?: DecideV2InputValue;
   explanation?: string;
   objective?: string;
   ordinal?: JSONNumber;
   outcome?: "completed" | "timedOut" | "failed" | "canceled" | "lost";
   reason?: "stoppedByUser" | "pursuitInterrupted" | "runStartFailed" | "awaitingInput" | "terminalOutcomeMissing" | "runNotCompleted" | "blockedByModel";
   signal: string;
+}
+
+export interface DecideV2InputValue {
+  explanation?: string;
+  objective: string;
+  outcome?: "completed" | "timedOut" | "failed" | "canceled" | "lost";
+  reason?: "stoppedByUser" | "pursuitInterrupted" | "runStartFailed" | "awaitingInput" | "terminalOutcomeMissing" | "runNotCompleted" | "blockedByModel";
+  status: string;
+}
+
+export interface DecideV2Output {
+  instructions?: string;
+  next?: DecideV2OutputValue;
+  refusal?: string;
+}
+
+export interface DecideV2OutputValue {
+  explanation?: string;
+  objective: string;
+  outcome?: "completed" | "timedOut" | "failed" | "canceled" | "lost";
+  reason?: "stoppedByUser" | "pursuitInterrupted" | "runStartFailed" | "awaitingInput" | "terminalOutcomeMissing" | "runNotCompleted" | "blockedByModel";
+  status: string;
 }
 
 export interface MethodInputs {
@@ -47,5 +43,5 @@ export interface MethodOutputs {
 export const METHODS = {
   ["flame.goal-workflow/decide.v2"]: { kind: "query", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.goal-workflow.v2", ["scope"]: "installation", contract: "e2541f2b4988148c1d92c3caf505b230997053a2e3a79dc10eaf2e0744575935" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.UmVxdWVzdA\":{\"additionalProperties\":false,\"properties\":{\"current\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.VmFsdWU\"},\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"ordinal\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"type\":\"integer\"},\"outcome\":{\"allOf\":[{\"enum\":[\"completed\",\"timedOut\",\"failed\",\"canceled\",\"lost\"]}],\"type\":\"string\"},\"reason\":{\"allOf\":[{\"enum\":[\"stoppedByUser\",\"pursuitInterrupted\",\"runStartFailed\",\"awaitingInput\",\"terminalOutcomeMissing\",\"runNotCompleted\",\"blockedByModel\"]}],\"type\":\"string\"},\"signal\":{\"type\":\"string\"}},\"required\":[\"signal\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.VmFsdWU\":{\"additionalProperties\":false,\"properties\":{\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"outcome\":{\"allOf\":[{\"enum\":[\"completed\",\"timedOut\",\"failed\",\"canceled\",\"lost\"]}],\"type\":\"string\"},\"reason\":{\"allOf\":[{\"enum\":[\"stoppedByUser\",\"pursuitInterrupted\",\"runStartFailed\",\"awaitingInput\",\"terminalOutcomeMissing\",\"runNotCompleted\",\"blockedByModel\"]}],\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"objective\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"current\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.VmFsdWU\"},\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"ordinal\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"type\":\"integer\"},\"outcome\":{\"allOf\":[{\"enum\":[\"completed\",\"timedOut\",\"failed\",\"canceled\",\"lost\"]}],\"type\":\"string\"},\"reason\":{\"allOf\":[{\"enum\":[\"stoppedByUser\",\"pursuitInterrupted\",\"runStartFailed\",\"awaitingInput\",\"terminalOutcomeMissing\",\"runNotCompleted\",\"blockedByModel\"]}],\"type\":\"string\"},\"signal\":{\"type\":\"string\"}},\"required\":[\"signal\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.goal-workflow/decide.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.RGVjaXNpb24\":{\"additionalProperties\":false,\"properties\":{\"instructions\":{\"type\":\"string\"},\"next\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.VmFsdWU\"},\"refusal\":{\"type\":\"string\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.VmFsdWU\":{\"additionalProperties\":false,\"properties\":{\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"outcome\":{\"allOf\":[{\"enum\":[\"completed\",\"timedOut\",\"failed\",\"canceled\",\"lost\"]}],\"type\":\"string\"},\"reason\":{\"allOf\":[{\"enum\":[\"stoppedByUser\",\"pursuitInterrupted\",\"runStartFailed\",\"awaitingInput\",\"terminalOutcomeMissing\",\"runNotCompleted\",\"blockedByModel\"]}],\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"objective\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"instructions\":{\"type\":\"string\"},\"next\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9nb2Fsd29ya2Zsb3c.VmFsdWU\"},\"refusal\":{\"type\":\"string\"}},\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.goal-workflow.v2\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "selection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.goal-workflow.v2", ["scope"]: "installation", contract: "457ccf5c55c6d4fb50590a24958a76220f7db0ab72b740b3068718af28c30ef5" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"Value\":{\"additionalProperties\":false,\"properties\":{\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"outcome\":{\"enum\":[\"completed\",\"timedOut\",\"failed\",\"canceled\",\"lost\"],\"type\":\"string\"},\"reason\":{\"enum\":[\"stoppedByUser\",\"pursuitInterrupted\",\"runStartFailed\",\"awaitingInput\",\"terminalOutcomeMissing\",\"runNotCompleted\",\"blockedByModel\"],\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"objective\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"current\":{\"$ref\":\"#/$defs/Value\"},\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"ordinal\":{\"maximum\":18446744073709551615,\"minimum\":0,\"type\":\"integer\"},\"outcome\":{\"enum\":[\"completed\",\"timedOut\",\"failed\",\"canceled\",\"lost\"],\"type\":\"string\"},\"reason\":{\"enum\":[\"stoppedByUser\",\"pursuitInterrupted\",\"runStartFailed\",\"awaitingInput\",\"terminalOutcomeMissing\",\"runNotCompleted\",\"blockedByModel\"],\"type\":\"string\"},\"signal\":{\"type\":\"string\"}},\"required\":[\"signal\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.goal-workflow/decide.v2\",\"output\":{\"$defs\":{\"Value\":{\"additionalProperties\":false,\"properties\":{\"explanation\":{\"type\":\"string\"},\"objective\":{\"type\":\"string\"},\"outcome\":{\"enum\":[\"completed\",\"timedOut\",\"failed\",\"canceled\",\"lost\"],\"type\":\"string\"},\"reason\":{\"enum\":[\"stoppedByUser\",\"pursuitInterrupted\",\"runStartFailed\",\"awaitingInput\",\"terminalOutcomeMissing\",\"runNotCompleted\",\"blockedByModel\"],\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"objective\",\"status\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"instructions\":{\"type\":\"string\"},\"next\":{\"$ref\":\"#/$defs/Value\"},\"refusal\":{\"type\":\"string\"}},\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.goal-workflow.v2\",\"scope\":\"installation\"}";

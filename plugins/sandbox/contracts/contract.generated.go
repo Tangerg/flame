@@ -3,6 +3,17 @@ package contracts
 
 import framevalue "github.com/Tangerg/frame/sdk/go/value"
 
+type ExecuteV1OutputStatus string
+
+const (
+	ExecuteV1OutputStatusCompleted ExecuteV1OutputStatus = "completed"
+	ExecuteV1OutputStatusTimedOut  ExecuteV1OutputStatus = "timed_out"
+)
+
+func (ExecuteV1OutputStatus) JSONSchemaEnum() []string {
+	return []string{string(ExecuteV1OutputStatusCompleted), string(ExecuteV1OutputStatusTimedOut)}
+}
+
 type OutputEncoding string
 
 const (
@@ -14,23 +25,23 @@ func (OutputEncoding) JSONSchemaEnum() []string {
 	return []string{string(OutputEncodingUtf8), string(OutputEncodingBase64)}
 }
 
-type ResultStatus string
-
-const (
-	ResultStatusCompleted ResultStatus = "completed"
-	ResultStatusTimedOut  ResultStatus = "timed_out"
-)
-
-func (ResultStatus) JSONSchemaEnum() []string {
-	return []string{string(ResultStatusCompleted), string(ResultStatusTimedOut)}
-}
-
-type ExecuteInput struct {
+type ExecuteV1Input struct {
 	Script        string            `json:"script"`
 	TimeoutMillis framevalue.Number `json:"timeoutMillis"`
 }
 
-type Limits struct {
+type ExecuteV1Output struct {
+	DurationMillis framevalue.Number     `json:"durationMillis"`
+	ExitCode       framevalue.Number     `json:"exitCode"`
+	Status         ExecuteV1OutputStatus `json:"status"`
+	Stderr         *Output               `json:"stderr"`
+	Stdout         *Output               `json:"stdout"`
+}
+
+type LimitsV2Input struct {
+}
+
+type LimitsV2Output struct {
 	Available              bool              `json:"available"`
 	MaxScriptBytes         framevalue.Number `json:"maxScriptBytes"`
 	MaxTimeoutMillis       framevalue.Number `json:"maxTimeoutMillis"`
@@ -38,23 +49,12 @@ type Limits struct {
 	RetainedBytesPerStream framevalue.Number `json:"retainedBytesPerStream"`
 }
 
-type LimitsV2Input struct {
-}
-
 type Output struct {
 	Content  string         `json:"content"`
 	Encoding OutputEncoding `json:"encoding"`
 }
 
-type Result struct {
-	DurationMillis framevalue.Number `json:"durationMillis"`
-	ExitCode       framevalue.Number `json:"exitCode"`
-	Status         ResultStatus      `json:"status"`
-	Stderr         *Output           `json:"stderr"`
-	Stdout         *Output           `json:"stdout"`
-}
-
-const CapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Execute a bounded /bin/sh script in a new private native sandbox workspace. Writes stay in that workspace, the configured home is hidden, network is denied and child environment is scrubbed. No CPU or memory quota is promised. Replaying the original command returns its saved outcome; unknown work is never re-executed.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC93aXJl.RXhlY3V0ZUlucHV0\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"script\":{\"maxLength\":65536},\"timeoutMillis\":{\"maximum\":30000}}}],\"properties\":{\"script\":{\"description\":\"Script run with /bin/sh in the sandbox directory.\",\"minLength\":1,\"type\":\"string\"},\"timeoutMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Time limit in milliseconds, up to 30000.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"script\",\"timeoutMillis\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"script\":{\"maxLength\":65536},\"timeoutMillis\":{\"maximum\":30000}}}],\"properties\":{\"script\":{\"description\":\"Script run with /bin/sh in the sandbox directory.\",\"minLength\":1,\"type\":\"string\"},\"timeoutMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Time limit in milliseconds, up to 30000.\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"script\",\"timeoutMillis\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.sandbox/execute.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC9zYW5kYm94.T3V0cHV0\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"encoding\":{\"allOf\":[{\"enum\":[\"utf8\",\"base64\"]}],\"type\":\"string\"}},\"required\":[\"encoding\",\"content\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC9zYW5kYm94.UmVzdWx0\":{\"additionalProperties\":false,\"properties\":{\"durationMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"exitCode\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"status\":{\"allOf\":[{\"enum\":[\"completed\",\"timed_out\"]}],\"type\":\"string\"},\"stderr\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC9zYW5kYm94.T3V0cHV0\"},\"stdout\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC9zYW5kYm94.T3V0cHV0\"}},\"required\":[\"status\",\"exitCode\",\"durationMillis\",\"stdout\",\"stderr\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"durationMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":0,\"type\":\"integer\"},\"exitCode\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"status\":{\"allOf\":[{\"enum\":[\"completed\",\"timed_out\"]}],\"type\":\"string\"},\"stderr\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC9zYW5kYm94.T3V0cHV0\"},\"stdout\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC9zYW5kYm94.T3V0cHV0\"}},\"required\":[\"status\",\"exitCode\",\"durationMillis\",\"stdout\",\"stderr\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Inspect native backend availability and the actual script, timeout and retained-output limits. Availability does not substitute for successful confinement at execution.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.sandbox/limits.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvc2FuZGJveC9pbnRlcm5hbC93aXJl.TGltaXRz\":{\"additionalProperties\":false,\"properties\":{\"available\":{\"type\":\"boolean\"},\"maxScriptBytes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"maxTimeoutMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"platform\":{\"type\":\"string\"},\"retainedBytesPerStream\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"available\",\"platform\",\"maxScriptBytes\",\"maxTimeoutMillis\",\"retainedBytesPerStream\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"available\":{\"type\":\"boolean\"},\"maxScriptBytes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"maxTimeoutMillis\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"platform\":{\"type\":\"string\"},\"retainedBytesPerStream\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"}},\"required\":[\"available\",\"platform\",\"maxScriptBytes\",\"maxTimeoutMillis\",\"retainedBytesPerStream\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.sandbox.v1\",\"scope\":\"installation\"}"
+const CapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Execute a bounded /bin/sh script in a new private native sandbox workspace. Writes stay in that workspace, the configured home is hidden, network is denied and child environment is scrubbed. No CPU or memory quota is promised. Replaying the original command returns its saved outcome; unknown work is never re-executed.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"script\":{\"maxLength\":65536},\"timeoutMillis\":{\"maximum\":30000}}}],\"properties\":{\"script\":{\"description\":\"Script run with /bin/sh in the sandbox directory.\",\"minLength\":1,\"type\":\"string\"},\"timeoutMillis\":{\"description\":\"Time limit in milliseconds, up to 30000.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"script\",\"timeoutMillis\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.sandbox/execute.v1\",\"output\":{\"$defs\":{\"Output\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"encoding\":{\"enum\":[\"utf8\",\"base64\"],\"type\":\"string\"}},\"required\":[\"encoding\",\"content\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"durationMillis\":{\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"},\"exitCode\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"status\":{\"enum\":[\"completed\",\"timed_out\"],\"type\":\"string\"},\"stderr\":{\"$ref\":\"#/$defs/Output\"},\"stdout\":{\"$ref\":\"#/$defs/Output\"}},\"required\":[\"status\",\"exitCode\",\"durationMillis\",\"stdout\",\"stderr\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Inspect native backend availability and the actual script, timeout and retained-output limits. Availability does not substitute for successful confinement at execution.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.sandbox/limits.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"available\":{\"type\":\"boolean\"},\"maxScriptBytes\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"maxTimeoutMillis\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"platform\":{\"type\":\"string\"},\"retainedBytesPerStream\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"}},\"required\":[\"available\",\"platform\",\"maxScriptBytes\",\"maxTimeoutMillis\",\"retainedBytesPerStream\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.sandbox.v1\",\"scope\":\"installation\"}"
 
 const ExecuteV1Method = "flame.sandbox/execute.v1"
 

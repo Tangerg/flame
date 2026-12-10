@@ -80,7 +80,6 @@ func (r *countedModelLeases) OpenChat(_ context.Context, selection flamemodel.Se
 	r.acquisitions.Add(1)
 	return modeladapter.NewResolvedChat(r.client, nil, testsupport.ModelFacts(selection), r.pricing,
 		func(context.Context) error { r.releases.Add(1); return nil },
-		func(context.Context, *chat.Request) (bool, error) { return true, nil },
 	)
 }
 

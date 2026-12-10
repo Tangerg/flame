@@ -58,7 +58,7 @@ func openCWDTools(cwd string, files workspace.FileBrowser, ci CodeIntelligence, 
 
 	families := cwdTools{
 		readSearch: []toolcontract.Tool{
-			withDefiniteOutcome(withPathLock(withReadTracking(readTool, tracker, root), locker, root)),
+			withDefiniteOutcome(withPathLock(withReadTracking(readTool, tracker, root), readPath, locker, root)),
 			withWorkspacePath(searchTools.glob, root),
 			withWorkspacePath(searchTools.grep, root),
 		},
@@ -70,12 +70,13 @@ func openCWDTools(cwd string, files workspace.FileBrowser, ci CodeIntelligence, 
 }
 
 func guardedMutation(tool toolcontract.Tool, ci CodeIntelligence, tracker *readTracker, locker *keylock.Set, root *filesystemRoot, executor *fs.LocalExecutor) toolcontract.Tool {
+	paths := func(invocation toolcontract.Invocation) ([]string, error) { return mutationPaths(tool, invocation) }
 	return withPathGuard(
 		withPathLock(
 			withMutationGuard(
 				withCodeIntelligence(tool, ci, root, executor),
 				tracker, root,
-			), locker, root,
+			), paths, locker, root,
 		), root,
 	)
 }

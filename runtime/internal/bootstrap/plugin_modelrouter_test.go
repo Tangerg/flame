@@ -37,7 +37,7 @@ func TestModelRouterInstalledPolicyBindsNewRunWithoutRewritingSessionOrAcceptedR
 	selected, _ := model.New("openai", "gpt-5-mini")
 	replace := func(revision uint64, rules string, key string) {
 		t.Helper()
-		requestInput := testsupport.ModelrouterReplaceInput{ExpectedRevision: generatedNumber(t, strconv.FormatUint(revision, 10))}
+		requestInput := testsupport.ModelrouterReplacePolicyV1Input{ExpectedRevision: generatedNumber(t, strconv.FormatUint(revision, 10))}
 		if err := json.Unmarshal([]byte(rules), &requestInput.Rules); err != nil {
 			t.Fatal(err)
 		}

@@ -65,35 +65,42 @@ func (c *Coordinator) Select(ctx context.Context, id identity.InstallationID, di
 	if err != nil {
 		return err
 	}
-	return c.selectRelease(ctx, before, staged, func(tx context.Context) error {
+	return c.selectRelease(ctx, before, staged, releaseChange{settle: func(tx context.Context) error {
 		return reply(tx, func(tx context.Context) (framevalue.Digest, error) {
 			return digest, c.store.SaveReleaseTracking(tx, id, "")
 		})
-	})
+	}})
 }
 
-func (c *Coordinator) selectRelease(ctx context.Context, before plugin.Snapshot, staged plugin.StagedRelease, settle func(context.Context) error) error {
+// releaseChange is what a caller adds to a release or configuration commit
+// inside its transaction: prepare runs before the projection, settle after.
+type releaseChange struct {
+	prepare func(context.Context) error
+	settle  func(context.Context) error
+}
+
+func (c *Coordinator) selectRelease(ctx context.Context, before plugin.Snapshot, staged plugin.StagedRelease, change releaseChange) error {
 	installation, err := before.Installation.Select(before.Selected, staged)
 	if err != nil {
 		return err
 	}
-	return c.commitReleaseChange(ctx, before, installation, staged.Release(), settle)
+	return c.commitReleaseChange(ctx, before, installation, staged.Release(), change)
 }
 
-func (c *Coordinator) commitReleaseChange(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, selected plugin.Release, settle func(context.Context) error) error {
+func (c *Coordinator) commitReleaseChange(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, selected plugin.Release, caller releaseChange) error {
 	id, digest := installation.ID(), selected.Digest()
 	var released []framevalue.Digest
-	bound := withInstallationCommit(ctx, func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
+	intent := InstallationIntent{prepare: caller.prepare, settle: func(tx context.Context, change framehost.InstallationChange, removed []framevalue.Digest) error {
 		if change.After == nil || change.After.ID != id.Host() || change.After.Release != digest {
 			return plugin.ErrStale
 		}
 		released = removed
-		if settle != nil {
-			return settle(tx)
+		if caller.settle != nil {
+			return caller.settle(tx)
 		}
 		return nil
-	})
-	reconcile, err := c.commitInstallationChange(bound, before, installation, selected)
+	}}
+	reconcile, err := c.commitInstallationChange(ctx, before, installation, selected, intent)
 	if framehost.InstallationConclusion(err) != framehost.Committed {
 		return err
 	}

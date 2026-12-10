@@ -6,23 +6,17 @@ export interface Agent {
   name: string;
 }
 
-export interface Agents {
+export type AgentsV1Input = Record<string, never>;
+
+export interface AgentsV1Output {
   agents: Array<Agent>;
 }
 
-export type AgentsV1Input = Record<string, never>;
-
-export type AgentsV1Output = Agents;
-
-export type CancelV1Input = CancelV1InputWireTaskRequest;
-
-export interface CancelV1InputWireTaskRequest {
+export interface CancelV1Input {
   requestId: string;
 }
 
-export type CancelV1Output = CancelV1OutputWireResult;
-
-export interface CancelV1OutputWireResult {
+export interface CancelV1Output {
   agent: string;
   contextId?: string;
   kind: "task" | "message";
@@ -32,16 +26,12 @@ export interface CancelV1OutputWireResult {
   valueJson: string;
 }
 
-export interface SendRequest {
+export interface SendV1Input {
   agent: string;
   message: string;
 }
 
-export type SendV1Input = SendRequest;
-
-export type SendV1Output = SendV1OutputWireResult;
-
-export interface SendV1OutputWireResult {
+export interface SendV1Output {
   agent: string;
   contextId?: string;
   kind: "task" | "message";
@@ -51,15 +41,11 @@ export interface SendV1OutputWireResult {
   valueJson: string;
 }
 
-export type StatusV1Input = StatusV1InputWireTaskRequest;
-
-export interface StatusV1InputWireTaskRequest {
+export interface StatusV1Input {
   requestId: string;
 }
 
-export type StatusV1Output = StatusV1OutputWireResult;
-
-export interface StatusV1OutputWireResult {
+export interface StatusV1Output {
   agent: string;
   contextId?: string;
   kind: "task" | "message";
@@ -87,5 +73,5 @@ export const METHODS = {
   ["flame.a2a/send.v1"]: { kind: "command", target: "installation" },
   ["flame.a2a/status.v1"]: { kind: "query", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.a2a.v1", ["scope"]: "installation", contract: "384c486a21c9640fa0f69f63ae20110ee73e675344b4e503f38e27352b9bf483" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.a2a/agents.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.QWdlbnQ\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"description\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.QWdlbnRz\":{\"additionalProperties\":false,\"properties\":{\"agents\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.QWdlbnQ\"},\"type\":\"array\"}},\"required\":[\"agents\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agents\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.QWdlbnQ\"},\"type\":\"array\"}},\"required\":[\"agents\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.VGFza1JlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"requestId\":{\"description\":\"Request ID returned by a2a_send_message for the task.\",\"type\":\"string\"}},\"required\":[\"requestId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"requestId\":{\"description\":\"Request ID returned by a2a_send_message for the task.\",\"type\":\"string\"}},\"required\":[\"requestId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.a2a/cancel.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.UmVzdWx0\":{\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"contextId\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"task\",\"message\"],\"type\":\"string\"},\"requestId\":{\"type\":\"string\"},\"state\":{\"type\":\"string\"},\"taskId\":{\"type\":\"string\"},\"valueJson\":{\"type\":\"string\"}},\"required\":[\"requestId\",\"agent\",\"kind\",\"valueJson\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"contextId\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"task\",\"message\"],\"type\":\"string\"},\"requestId\":{\"type\":\"string\"},\"state\":{\"type\":\"string\"},\"taskId\":{\"type\":\"string\"},\"valueJson\":{\"type\":\"string\"}},\"required\":[\"requestId\",\"agent\",\"kind\",\"valueJson\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.U2VuZFJlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"agent\":{\"description\":\"Agent name from a2a_list_agents.\",\"type\":\"string\"},\"message\":{\"description\":\"Text to send, up to 64 KiB.\",\"type\":\"string\"}},\"required\":[\"agent\",\"message\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"description\":\"Agent name from a2a_list_agents.\",\"type\":\"string\"},\"message\":{\"description\":\"Text to send, up to 64 KiB.\",\"type\":\"string\"}},\"required\":[\"agent\",\"message\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.a2a/send.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.UmVzdWx0\":{\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"contextId\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"task\",\"message\"],\"type\":\"string\"},\"requestId\":{\"type\":\"string\"},\"state\":{\"type\":\"string\"},\"taskId\":{\"type\":\"string\"},\"valueJson\":{\"type\":\"string\"}},\"required\":[\"requestId\",\"agent\",\"kind\",\"valueJson\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"contextId\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"task\",\"message\"],\"type\":\"string\"},\"requestId\":{\"type\":\"string\"},\"state\":{\"type\":\"string\"},\"taskId\":{\"type\":\"string\"},\"valueJson\":{\"type\":\"string\"}},\"required\":[\"requestId\",\"agent\",\"kind\",\"valueJson\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.VGFza1JlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"requestId\":{\"description\":\"Request ID returned by a2a_send_message for the task.\",\"type\":\"string\"}},\"required\":[\"requestId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"requestId\":{\"description\":\"Request ID returned by a2a_send_message for the task.\",\"type\":\"string\"}},\"required\":[\"requestId\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.a2a/status.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYTJhL2ludGVybmFsL3dpcmU.UmVzdWx0\":{\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"contextId\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"task\",\"message\"],\"type\":\"string\"},\"requestId\":{\"type\":\"string\"},\"state\":{\"type\":\"string\"},\"taskId\":{\"type\":\"string\"},\"valueJson\":{\"type\":\"string\"}},\"required\":[\"requestId\",\"agent\",\"kind\",\"valueJson\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"contextId\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"task\",\"message\"],\"type\":\"string\"},\"requestId\":{\"type\":\"string\"},\"state\":{\"type\":\"string\"},\"taskId\":{\"type\":\"string\"},\"valueJson\":{\"type\":\"string\"}},\"required\":[\"requestId\",\"agent\",\"kind\",\"valueJson\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.a2a.v1\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.a2a.v1", ["scope"]: "installation", contract: "a86c21db3ffa5a269c0ada1bc481e5f22410fd79ee64c34b7b2b72df414032a0" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.a2a/agents.v1\",\"output\":{\"$defs\":{\"Agent\":{\"additionalProperties\":false,\"properties\":{\"description\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"name\",\"description\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agents\":{\"items\":{\"$ref\":\"#/$defs/Agent\"},\"type\":\"array\"}},\"required\":[\"agents\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"requestId\":{\"description\":\"Request ID returned by a2a_send_message for the task.\",\"type\":\"string\"}},\"required\":[\"requestId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.a2a/cancel.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"contextId\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"task\",\"message\"],\"type\":\"string\"},\"requestId\":{\"type\":\"string\"},\"state\":{\"type\":\"string\"},\"taskId\":{\"type\":\"string\"},\"valueJson\":{\"type\":\"string\"}},\"required\":[\"requestId\",\"agent\",\"kind\",\"valueJson\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"description\":\"Agent name from a2a_list_agents.\",\"type\":\"string\"},\"message\":{\"description\":\"Text to send, up to 64 KiB.\",\"type\":\"string\"}},\"required\":[\"agent\",\"message\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.a2a/send.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"contextId\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"task\",\"message\"],\"type\":\"string\"},\"requestId\":{\"type\":\"string\"},\"state\":{\"type\":\"string\"},\"taskId\":{\"type\":\"string\"},\"valueJson\":{\"type\":\"string\"}},\"required\":[\"requestId\",\"agent\",\"kind\",\"valueJson\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"requestId\":{\"description\":\"Request ID returned by a2a_send_message for the task.\",\"type\":\"string\"}},\"required\":[\"requestId\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.a2a/status.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"contextId\":{\"type\":\"string\"},\"kind\":{\"enum\":[\"task\",\"message\"],\"type\":\"string\"},\"requestId\":{\"type\":\"string\"},\"state\":{\"type\":\"string\"},\"taskId\":{\"type\":\"string\"},\"valueJson\":{\"type\":\"string\"}},\"required\":[\"requestId\",\"agent\",\"kind\",\"valueJson\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.a2a.v1\",\"scope\":\"installation\"}";

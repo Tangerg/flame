@@ -303,7 +303,7 @@ type Match struct {
 	Chunk    int            `json:"chunk"`
 	Start    SourcePosition `json:"start"`
 	Text     string         `json:"text"`
-	Score    similarity     `json:"score"`
+	Score    float64        `json:"score"`
 }
 
 type IndexedDocument struct {
@@ -339,7 +339,7 @@ func (d IndexedDocument) Search(space string, query []float32) ([]Match, error) 
 		score := dot / (queryNorm * vectorNorm(vector))
 		text := texts[i]
 		if score > 0 {
-			matches = append(matches, Match{Document: header, Chunk: i + 1, Start: position, Text: text, Score: similarity(min(1, score))})
+			matches = append(matches, Match{Document: header, Chunk: i + 1, Start: position, Text: text, Score: min(1, score)})
 		}
 		position.advance(text)
 	}

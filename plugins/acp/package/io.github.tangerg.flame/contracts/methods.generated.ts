@@ -8,49 +8,54 @@ export interface Agent {
   version?: string;
 }
 
-export type AgentsRequest = Record<string, never>;
+export type AgentsV1Input = Record<string, never>;
 
-export interface AgentsResponse {
+export interface AgentsV1Output {
   agents: Array<Agent>;
   defaultAgentId: string;
 }
 
-export type AgentsV1Input = AgentsRequest;
-
-export type AgentsV1Output = AgentsResponse;
-
-export interface AnswerRequest {
+export interface CancelV1Input {
   id: string;
-  optionId: string;
-  permissionId: string;
+  turnId: string;
 }
 
-export type CancelV1Input = TurnRequest;
+export interface CancelV1Output {
+  agent: string;
+  agentId?: string;
+  capabilities?: CancelV1OutputCapabilities;
+  connected: boolean;
+  cwd: string;
+  events: Array<CancelV1OutputEvent>;
+  id: string;
+  machine: string;
+  nativeId: string;
+  permissions: Array<CancelV1OutputPermissionRequest>;
+  turn?: CancelV1OutputTurn;
+}
 
-export type CancelV1Output = CancelV1OutputWireSession;
-
-export interface CancelV1OutputWireCapabilities {
+export interface CancelV1OutputCapabilities {
   list: boolean;
   load: boolean;
   resume: boolean;
 }
 
-export interface CancelV1OutputWireEvent {
+export interface CancelV1OutputEvent {
   kind: string;
   status?: string;
   text?: string;
   toolId?: string;
 }
 
-export interface CancelV1OutputWireOption {
+export interface CancelV1OutputOption {
   id: string;
   kind: string;
   name: string;
 }
 
-export interface CancelV1OutputWirePermissionRequest {
+export interface CancelV1OutputPermissionRequest {
   id: string;
-  options: Array<CancelV1OutputWireOption>;
+  options: Array<CancelV1OutputOption>;
   preview?: string;
   selected?: string;
   status: string;
@@ -59,58 +64,54 @@ export interface CancelV1OutputWirePermissionRequest {
   turnId: string;
 }
 
-export interface CancelV1OutputWireSession {
-  agent: string;
-  agentId?: string;
-  capabilities?: CancelV1OutputWireCapabilities;
-  connected: boolean;
-  cwd: string;
-  events: Array<CancelV1OutputWireEvent>;
-  id: string;
-  machine: string;
-  nativeId: string;
-  permissions: Array<CancelV1OutputWirePermissionRequest>;
-  turn?: CancelV1OutputWireTurn;
-}
-
-export interface CancelV1OutputWireTurn {
+export interface CancelV1OutputTurn {
   cancelRequested: boolean;
   id: string;
   status: string;
   stopReason?: string;
 }
 
-export interface CreateRequest {
+export interface CreateV1Input {
   agentId?: string;
   cwd: string;
 }
 
-export type CreateV1Input = CreateRequest;
+export interface CreateV1Output {
+  agent: string;
+  agentId?: string;
+  capabilities?: CreateV1OutputCapabilities;
+  connected: boolean;
+  cwd: string;
+  events: Array<CreateV1OutputEvent>;
+  id: string;
+  machine: string;
+  nativeId: string;
+  permissions: Array<CreateV1OutputPermissionRequest>;
+  turn?: CreateV1OutputTurn;
+}
 
-export type CreateV1Output = CreateV1OutputWireSession;
-
-export interface CreateV1OutputWireCapabilities {
+export interface CreateV1OutputCapabilities {
   list: boolean;
   load: boolean;
   resume: boolean;
 }
 
-export interface CreateV1OutputWireEvent {
+export interface CreateV1OutputEvent {
   kind: string;
   status?: string;
   text?: string;
   toolId?: string;
 }
 
-export interface CreateV1OutputWireOption {
+export interface CreateV1OutputOption {
   id: string;
   kind: string;
   name: string;
 }
 
-export interface CreateV1OutputWirePermissionRequest {
+export interface CreateV1OutputPermissionRequest {
   id: string;
-  options: Array<CreateV1OutputWireOption>;
+  options: Array<CreateV1OutputOption>;
   preview?: string;
   selected?: string;
   status: string;
@@ -119,53 +120,53 @@ export interface CreateV1OutputWirePermissionRequest {
   turnId: string;
 }
 
-export interface CreateV1OutputWireSession {
-  agent: string;
-  agentId?: string;
-  capabilities?: CreateV1OutputWireCapabilities;
-  connected: boolean;
-  cwd: string;
-  events: Array<CreateV1OutputWireEvent>;
-  id: string;
-  machine: string;
-  nativeId: string;
-  permissions: Array<CreateV1OutputWirePermissionRequest>;
-  turn?: CreateV1OutputWireTurn;
-}
-
-export interface CreateV1OutputWireTurn {
+export interface CreateV1OutputTurn {
   cancelRequested: boolean;
   id: string;
   status: string;
   stopReason?: string;
 }
 
-export type GetV1Input = SessionRequest;
+export interface GetV1Input {
+  id: string;
+}
 
-export type GetV1Output = GetV1OutputWireSession;
+export interface GetV1Output {
+  agent: string;
+  agentId?: string;
+  capabilities?: GetV1OutputCapabilities;
+  connected: boolean;
+  cwd: string;
+  events: Array<GetV1OutputEvent>;
+  id: string;
+  machine: string;
+  nativeId: string;
+  permissions: Array<GetV1OutputPermissionRequest>;
+  turn?: GetV1OutputTurn;
+}
 
-export interface GetV1OutputWireCapabilities {
+export interface GetV1OutputCapabilities {
   list: boolean;
   load: boolean;
   resume: boolean;
 }
 
-export interface GetV1OutputWireEvent {
+export interface GetV1OutputEvent {
   kind: string;
   status?: string;
   text?: string;
   toolId?: string;
 }
 
-export interface GetV1OutputWireOption {
+export interface GetV1OutputOption {
   id: string;
   kind: string;
   name: string;
 }
 
-export interface GetV1OutputWirePermissionRequest {
+export interface GetV1OutputPermissionRequest {
   id: string;
-  options: Array<GetV1OutputWireOption>;
+  options: Array<GetV1OutputOption>;
   preview?: string;
   selected?: string;
   status: string;
@@ -174,38 +175,28 @@ export interface GetV1OutputWirePermissionRequest {
   turnId: string;
 }
 
-export interface GetV1OutputWireSession {
-  agent: string;
-  agentId?: string;
-  capabilities?: GetV1OutputWireCapabilities;
-  connected: boolean;
-  cwd: string;
-  events: Array<GetV1OutputWireEvent>;
-  id: string;
-  machine: string;
-  nativeId: string;
-  permissions: Array<GetV1OutputWirePermissionRequest>;
-  turn?: GetV1OutputWireTurn;
-}
-
-export interface GetV1OutputWireTurn {
+export interface GetV1OutputTurn {
   cancelRequested: boolean;
   id: string;
   status: string;
   stopReason?: string;
 }
 
-export interface ListRequest {
+export interface ListV1Input {
   agentId?: string;
   cursor?: string;
   cwd: string;
 }
 
-export type ListV1Input = ListRequest;
+export interface ListV1Output {
+  agent: string;
+  capabilities: ListV1OutputCapabilities;
+  machine: string;
+  nextCursor?: string;
+  rows: Array<NativeSession>;
+}
 
-export type ListV1Output = Sessions;
-
-export interface ListV1OutputWireCapabilities {
+export interface ListV1OutputCapabilities {
   list: boolean;
   load: boolean;
   resume: boolean;
@@ -217,7 +208,7 @@ export interface NativeSession {
   title?: string;
 }
 
-export interface OpenRequest {
+export interface OpenV1Input {
   agentId?: string;
   cwd?: string;
   id?: string;
@@ -225,32 +216,42 @@ export interface OpenRequest {
   nativeId?: string;
 }
 
-export type OpenV1Input = OpenRequest;
+export interface OpenV1Output {
+  agent: string;
+  agentId?: string;
+  capabilities?: OpenV1OutputCapabilities;
+  connected: boolean;
+  cwd: string;
+  events: Array<OpenV1OutputEvent>;
+  id: string;
+  machine: string;
+  nativeId: string;
+  permissions: Array<OpenV1OutputPermissionRequest>;
+  turn?: OpenV1OutputTurn;
+}
 
-export type OpenV1Output = OpenV1OutputWireSession;
-
-export interface OpenV1OutputWireCapabilities {
+export interface OpenV1OutputCapabilities {
   list: boolean;
   load: boolean;
   resume: boolean;
 }
 
-export interface OpenV1OutputWireEvent {
+export interface OpenV1OutputEvent {
   kind: string;
   status?: string;
   text?: string;
   toolId?: string;
 }
 
-export interface OpenV1OutputWireOption {
+export interface OpenV1OutputOption {
   id: string;
   kind: string;
   name: string;
 }
 
-export interface OpenV1OutputWirePermissionRequest {
+export interface OpenV1OutputPermissionRequest {
   id: string;
-  options: Array<OpenV1OutputWireOption>;
+  options: Array<OpenV1OutputOption>;
   preview?: string;
   selected?: string;
   status: string;
@@ -259,53 +260,55 @@ export interface OpenV1OutputWirePermissionRequest {
   turnId: string;
 }
 
-export interface OpenV1OutputWireSession {
-  agent: string;
-  agentId?: string;
-  capabilities?: OpenV1OutputWireCapabilities;
-  connected: boolean;
-  cwd: string;
-  events: Array<OpenV1OutputWireEvent>;
-  id: string;
-  machine: string;
-  nativeId: string;
-  permissions: Array<OpenV1OutputWirePermissionRequest>;
-  turn?: OpenV1OutputWireTurn;
-}
-
-export interface OpenV1OutputWireTurn {
+export interface OpenV1OutputTurn {
   cancelRequested: boolean;
   id: string;
   status: string;
   stopReason?: string;
 }
 
-export type PermissionV1Input = AnswerRequest;
+export interface PermissionV1Input {
+  id: string;
+  optionId: string;
+  permissionId: string;
+}
 
-export type PermissionV1Output = PermissionV1OutputWireSession;
+export interface PermissionV1Output {
+  agent: string;
+  agentId?: string;
+  capabilities?: PermissionV1OutputCapabilities;
+  connected: boolean;
+  cwd: string;
+  events: Array<PermissionV1OutputEvent>;
+  id: string;
+  machine: string;
+  nativeId: string;
+  permissions: Array<PermissionV1OutputPermissionRequest>;
+  turn?: PermissionV1OutputTurn;
+}
 
-export interface PermissionV1OutputWireCapabilities {
+export interface PermissionV1OutputCapabilities {
   list: boolean;
   load: boolean;
   resume: boolean;
 }
 
-export interface PermissionV1OutputWireEvent {
+export interface PermissionV1OutputEvent {
   kind: string;
   status?: string;
   text?: string;
   toolId?: string;
 }
 
-export interface PermissionV1OutputWireOption {
+export interface PermissionV1OutputOption {
   id: string;
   kind: string;
   name: string;
 }
 
-export interface PermissionV1OutputWirePermissionRequest {
+export interface PermissionV1OutputPermissionRequest {
   id: string;
-  options: Array<PermissionV1OutputWireOption>;
+  options: Array<PermissionV1OutputOption>;
   preview?: string;
   selected?: string;
   status: string;
@@ -314,60 +317,56 @@ export interface PermissionV1OutputWirePermissionRequest {
   turnId: string;
 }
 
-export interface PermissionV1OutputWireSession {
-  agent: string;
-  agentId?: string;
-  capabilities?: PermissionV1OutputWireCapabilities;
-  connected: boolean;
-  cwd: string;
-  events: Array<PermissionV1OutputWireEvent>;
-  id: string;
-  machine: string;
-  nativeId: string;
-  permissions: Array<PermissionV1OutputWirePermissionRequest>;
-  turn?: PermissionV1OutputWireTurn;
-}
-
-export interface PermissionV1OutputWireTurn {
+export interface PermissionV1OutputTurn {
   cancelRequested: boolean;
   id: string;
   status: string;
   stopReason?: string;
 }
 
-export interface PromptRequest {
+export interface PromptV1Input {
   continue?: boolean;
   id: string;
   previousTurn?: string;
   text: string;
 }
 
-export type PromptV1Input = PromptRequest;
+export interface PromptV1Output {
+  agent: string;
+  agentId?: string;
+  capabilities?: PromptV1OutputCapabilities;
+  connected: boolean;
+  cwd: string;
+  events: Array<PromptV1OutputEvent>;
+  id: string;
+  machine: string;
+  nativeId: string;
+  permissions: Array<PromptV1OutputPermissionRequest>;
+  turn?: PromptV1OutputTurn;
+}
 
-export type PromptV1Output = PromptV1OutputWireSession;
-
-export interface PromptV1OutputWireCapabilities {
+export interface PromptV1OutputCapabilities {
   list: boolean;
   load: boolean;
   resume: boolean;
 }
 
-export interface PromptV1OutputWireEvent {
+export interface PromptV1OutputEvent {
   kind: string;
   status?: string;
   text?: string;
   toolId?: string;
 }
 
-export interface PromptV1OutputWireOption {
+export interface PromptV1OutputOption {
   id: string;
   kind: string;
   name: string;
 }
 
-export interface PromptV1OutputWirePermissionRequest {
+export interface PromptV1OutputPermissionRequest {
   id: string;
-  options: Array<PromptV1OutputWireOption>;
+  options: Array<PromptV1OutputOption>;
   preview?: string;
   selected?: string;
   status: string;
@@ -376,42 +375,11 @@ export interface PromptV1OutputWirePermissionRequest {
   turnId: string;
 }
 
-export interface PromptV1OutputWireSession {
-  agent: string;
-  agentId?: string;
-  capabilities?: PromptV1OutputWireCapabilities;
-  connected: boolean;
-  cwd: string;
-  events: Array<PromptV1OutputWireEvent>;
-  id: string;
-  machine: string;
-  nativeId: string;
-  permissions: Array<PromptV1OutputWirePermissionRequest>;
-  turn?: PromptV1OutputWireTurn;
-}
-
-export interface PromptV1OutputWireTurn {
+export interface PromptV1OutputTurn {
   cancelRequested: boolean;
   id: string;
   status: string;
   stopReason?: string;
-}
-
-export interface SessionRequest {
-  id: string;
-}
-
-export interface Sessions {
-  agent: string;
-  capabilities: ListV1OutputWireCapabilities;
-  machine: string;
-  nextCursor?: string;
-  rows: Array<NativeSession>;
-}
-
-export interface TurnRequest {
-  id: string;
-  turnId: string;
 }
 
 export interface MethodInputs {
@@ -444,5 +412,5 @@ export const METHODS = {
   ["flame.acp/permission.v1"]: { kind: "command", target: "installation" },
   ["flame.acp/prompt.v1"]: { kind: "command", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.acp.v1", ["scope"]: "installation", contract: "e9141af77c82bf6db3e007ac2262c7fdd94eb9e30e923acabf886feda69f2fdd" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.QWdlbnRzUmVxdWVzdA\":{\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.acp/agents.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.QWdlbnQ\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"registry\":{\"type\":\"string\"},\"version\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.QWdlbnRzUmVzcG9uc2U\":{\"additionalProperties\":false,\"properties\":{\"agents\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.QWdlbnQ\"},\"type\":\"array\"},\"defaultAgentId\":{\"type\":\"string\"}},\"required\":[\"agents\",\"defaultAgentId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agents\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.QWdlbnQ\"},\"type\":\"array\"},\"defaultAgentId\":{\"type\":\"string\"}},\"required\":[\"agents\",\"defaultAgentId\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVyblJlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/cancel.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3B0aW9u\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.U2Vzc2lvbg\":{\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3B0aW9u\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q3JlYXRlUmVxdWVzdA\":{\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"}},\"required\":[\"cwd\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"}},\"required\":[\"cwd\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/create.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3B0aW9u\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.U2Vzc2lvbg\":{\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3B0aW9u\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.U2Vzc2lvblJlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.acp/get.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3B0aW9u\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.U2Vzc2lvbg\":{\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3B0aW9u\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.TGlzdFJlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cursor\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"}},\"required\":[\"cwd\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cursor\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"}},\"required\":[\"cwd\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.acp/list.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.TmF0aXZlU2Vzc2lvbg\":{\"additionalProperties\":false,\"properties\":{\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"cwd\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.U2Vzc2lvbnM\":{\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\"},\"machine\":{\"type\":\"string\"},\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.TmF0aXZlU2Vzc2lvbg\"},\"type\":\"array\"}},\"required\":[\"machine\",\"agent\",\"capabilities\",\"rows\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\"},\"machine\":{\"type\":\"string\"},\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.TmF0aXZlU2Vzc2lvbg\"},\"type\":\"array\"}},\"required\":[\"machine\",\"agent\",\"capabilities\",\"rows\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3BlblJlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"mode\":{\"enum\":[\"load\",\"resume\"],\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"}},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"mode\":{\"enum\":[\"load\",\"resume\"],\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/open.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3B0aW9u\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.U2Vzc2lvbg\":{\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3B0aW9u\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.QW5zd2VyUmVxdWVzdA\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"optionId\":{\"type\":\"string\"},\"permissionId\":{\"type\":\"string\"}},\"required\":[\"id\",\"permissionId\",\"optionId\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"optionId\":{\"type\":\"string\"},\"permissionId\":{\"type\":\"string\"}},\"required\":[\"id\",\"permissionId\",\"optionId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/permission.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3B0aW9u\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.U2Vzc2lvbg\":{\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3B0aW9u\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UHJvbXB0UmVxdWVzdA\":{\"additionalProperties\":false,\"properties\":{\"continue\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"previousTurn\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"id\",\"text\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"continue\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"previousTurn\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"id\",\"text\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/prompt.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3B0aW9u\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.U2Vzc2lvbg\":{\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.T3B0aW9u\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.Q2FwYWJpbGl0aWVz\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.RXZlbnQ\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.UGVybWlzc2lvblJlcXVlc3Q\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvYWNwL2ludGVybmFsL3dpcmU.VHVybg\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.acp.v1\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.acp.v1", ["scope"]: "installation", contract: "f1728342bcfbfcf950a2c6bab22b6910b27981fd40403f968cbc0f38fd479c6f" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.acp/agents.v1\",\"output\":{\"$defs\":{\"Agent\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"registry\":{\"type\":\"string\"},\"version\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agents\":{\"items\":{\"$ref\":\"#/$defs/Agent\"},\"type\":\"array\"},\"defaultAgentId\":{\"type\":\"string\"}},\"required\":[\"agents\",\"defaultAgentId\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/cancel.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"Event\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"Option\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"PermissionRequest\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/Option\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/Event\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/PermissionRequest\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"}},\"required\":[\"cwd\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/create.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"Event\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"Option\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"PermissionRequest\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/Option\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/Event\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/PermissionRequest\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"}},\"required\":[\"id\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.acp/get.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"Event\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"Option\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"PermissionRequest\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/Option\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/Event\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/PermissionRequest\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cursor\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"}},\"required\":[\"cwd\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.acp/list.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"NativeSession\":{\"additionalProperties\":false,\"properties\":{\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"}},\"required\":[\"id\",\"cwd\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"machine\":{\"type\":\"string\"},\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/NativeSession\"},\"type\":\"array\"}},\"required\":[\"machine\",\"agent\",\"capabilities\",\"rows\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agentId\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"id\":{\"type\":\"string\"},\"mode\":{\"enum\":[\"load\",\"resume\"],\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"}},\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/open.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"Event\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"Option\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"PermissionRequest\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/Option\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/Event\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/PermissionRequest\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"optionId\":{\"type\":\"string\"},\"permissionId\":{\"type\":\"string\"}},\"required\":[\"id\",\"permissionId\",\"optionId\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/permission.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"Event\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"Option\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"PermissionRequest\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/Option\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/Event\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/PermissionRequest\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"continue\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"previousTurn\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"}},\"required\":[\"id\",\"text\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.acp/prompt.v1\",\"output\":{\"$defs\":{\"Capabilities\":{\"additionalProperties\":false,\"properties\":{\"list\":{\"type\":\"boolean\"},\"load\":{\"type\":\"boolean\"},\"resume\":{\"type\":\"boolean\"}},\"required\":[\"list\",\"load\",\"resume\"],\"type\":\"object\"},\"Event\":{\"additionalProperties\":false,\"properties\":{\"kind\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},\"Option\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"}},\"required\":[\"id\",\"name\",\"kind\"],\"type\":\"object\"},\"PermissionRequest\":{\"additionalProperties\":false,\"properties\":{\"id\":{\"type\":\"string\"},\"options\":{\"items\":{\"$ref\":\"#/$defs/Option\"},\"type\":\"array\"},\"preview\":{\"type\":\"string\"},\"selected\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"toolId\":{\"type\":\"string\"},\"turnId\":{\"type\":\"string\"}},\"required\":[\"id\",\"turnId\",\"toolId\",\"title\",\"options\",\"status\"],\"type\":\"object\"},\"Turn\":{\"additionalProperties\":false,\"properties\":{\"cancelRequested\":{\"type\":\"boolean\"},\"id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"stopReason\":{\"type\":\"string\"}},\"required\":[\"id\",\"status\",\"cancelRequested\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"agent\":{\"type\":\"string\"},\"agentId\":{\"type\":\"string\"},\"capabilities\":{\"$ref\":\"#/$defs/Capabilities\"},\"connected\":{\"type\":\"boolean\"},\"cwd\":{\"type\":\"string\"},\"events\":{\"items\":{\"$ref\":\"#/$defs/Event\"},\"type\":\"array\"},\"id\":{\"type\":\"string\"},\"machine\":{\"type\":\"string\"},\"nativeId\":{\"type\":\"string\"},\"permissions\":{\"items\":{\"$ref\":\"#/$defs/PermissionRequest\"},\"type\":\"array\"},\"turn\":{\"$ref\":\"#/$defs/Turn\"}},\"required\":[\"id\",\"nativeId\",\"cwd\",\"machine\",\"agent\",\"connected\",\"events\",\"permissions\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.acp.v1\",\"scope\":\"installation\"}";

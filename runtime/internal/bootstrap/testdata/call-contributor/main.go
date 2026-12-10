@@ -17,9 +17,8 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/runmaintenance"
-	"github.com/Tangerg/flame/sdk/go/scopewire"
 
-	"github.com/Tangerg/frame/sdk/go"
+	frame "github.com/Tangerg/frame/sdk/go"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/scope/core/chat"
 )
@@ -233,7 +232,7 @@ type observer struct {
 	trace string
 }
 
-func (o observer) mark(ctx context.Context, command pluginmcp.Command[scopewire.Request], phase, method string) error {
+func (o observer) mark(ctx context.Context, command pluginmcp.Command[chat.Request], phase, method string) error {
 	owner, err := pluginmcp.InvocationFromContext(ctx)
 	if err != nil || owner.ID != string(command.ID) || owner.Target.Reference != string(command.ID) {
 		return errors.New("observer: original model identity was replaced")
@@ -263,7 +262,7 @@ func (o observer) registerCall(backend *pluginmcp.Backend) error {
 		return err
 	}
 	name := method.Name()
-	return method.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[scopewire.Request]) (struct{}, error) {
+	return method.RegisterServer(backend, nil, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[chat.Request]) (struct{}, error) {
 		if err := o.mark(ctx, command, "before", name); err != nil {
 			return struct{}{}, err
 		}
@@ -278,7 +277,7 @@ func (o observer) registerCall(backend *pluginmcp.Backend) error {
 	})
 }
 
-type observationFrame = pluginmcp.StreamValue[scopewire.ResponseDelta, struct{}]
+type observationFrame = pluginmcp.StreamValue[chat.ResponseDelta, struct{}]
 
 func (o observer) registerStream(backend *pluginmcp.Backend) error {
 	stream, err := pluginsdk.ModelObserverStreamMethod()
@@ -286,7 +285,7 @@ func (o observer) registerStream(backend *pluginmcp.Backend) error {
 		return err
 	}
 	name := stream.Name()
-	return stream.RegisterServer(backend, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[scopewire.Request]) iter.Seq2[observationFrame, error] {
+	return stream.RegisterServer(backend, func(ctx context.Context, _ *sdk.ServerSession, command pluginmcp.Command[chat.Request]) iter.Seq2[observationFrame, error] {
 		return func(yield func(observationFrame, error) bool) {
 			if err := o.observeStream(ctx, command, name, yield); err != nil {
 				yield(observationFrame{}, err)
@@ -295,7 +294,7 @@ func (o observer) registerStream(backend *pluginmcp.Backend) error {
 	})
 }
 
-func (o observer) observeStream(ctx context.Context, command pluginmcp.Command[scopewire.Request], name string, yield func(observationFrame, error) bool) error {
+func (o observer) observeStream(ctx context.Context, command pluginmcp.Command[chat.Request], name string, yield func(observationFrame, error) bool) error {
 	if err := o.mark(ctx, command, "before", name); err != nil {
 		return err
 	}
@@ -314,7 +313,7 @@ func (o observer) observeStream(ctx context.Context, command pluginmcp.Command[s
 	if err := o.mark(ctx, command, "after", name); err != nil {
 		return err
 	}
-	yield(pluginmcp.StreamResult[scopewire.ResponseDelta](struct{}{}), nil)
+	yield(pluginmcp.StreamResult[chat.ResponseDelta](struct{}{}), nil)
 	return nil
 }
 

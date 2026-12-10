@@ -33,8 +33,6 @@ func ParseServerName(raw string) (ServerName, error) {
 
 func (n ServerName) String() string { return n.text }
 
-func (ServerName) JSONSchemaModel() any { return "" }
-
 func (n ServerName) MarshalText() ([]byte, error) { return []byte(n.text), nil }
 
 func (n *ServerName) UnmarshalText(text []byte) error {

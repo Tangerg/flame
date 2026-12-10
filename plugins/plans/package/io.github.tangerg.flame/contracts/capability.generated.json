@@ -5,7 +5,7 @@
       "description": "Admit a complete checklist and issue its immutable version.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA": {
+          "Step": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -20,21 +20,6 @@
               "status"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.UHJvcG9zYWw": {
-            "additionalProperties": false,
-            "properties": {
-              "steps": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "steps"
-            ],
-            "type": "object"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -42,7 +27,7 @@
         "properties": {
           "steps": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA"
+              "$ref": "#/$defs/Step"
             },
             "type": "array"
           }
@@ -56,15 +41,19 @@
       "name": "flame.plan-workflow/author.v1",
       "output": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.RG9jdW1lbnQ": {
+          "Digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
+          },
+          "Document": {
             "additionalProperties": false,
             "properties": {
               "digest": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0"
+                "$ref": "#/$defs/Digest"
               },
               "steps": {
                 "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA"
+                  "$ref": "#/$defs/Step"
                 },
                 "type": "array"
               }
@@ -75,19 +64,7 @@
             ],
             "type": "object"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.RGVjaXNpb24": {
-            "additionalProperties": false,
-            "properties": {
-              "document": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.RG9jdW1lbnQ"
-              },
-              "refusal": {
-                "type": "string"
-              }
-            },
-            "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA": {
+          "Step": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -102,21 +79,13 @@
               "status"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0": {
-            "allOf": [
-              {
-                "pattern": "^[0-9a-f]{64}$"
-              }
-            ],
-            "type": "string"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "document": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.RG9jdW1lbnQ"
+            "$ref": "#/$defs/Document"
           },
           "refusal": {
             "type": "string"
@@ -130,26 +99,11 @@
       "description": "Prepare the human review of one exact immutable plan.",
       "input": {
         "$defs": {
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.RG9jdW1lbnQ": {
-            "additionalProperties": false,
-            "properties": {
-              "digest": {
-                "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0"
-              },
-              "steps": {
-                "items": {
-                  "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "steps",
-              "digest"
-            ],
-            "type": "object"
+          "Digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "type": "string"
           },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA": {
+          "Step": {
             "additionalProperties": false,
             "properties": {
               "description": {
@@ -164,25 +118,17 @@
               "status"
             ],
             "type": "object"
-          },
-          "go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0": {
-            "allOf": [
-              {
-                "pattern": "^[0-9a-f]{64}$"
-              }
-            ],
-            "type": "string"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
           "digest": {
-            "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZyYW1lL3Nkay9nby92YWx1ZQ.RGlnZXN0"
+            "$ref": "#/$defs/Digest"
           },
           "steps": {
             "items": {
-              "$ref": "#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9wbGFud29ya2Zsb3c.U3RlcA"
+              "$ref": "#/$defs/Step"
             },
             "type": "array"
           }

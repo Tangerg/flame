@@ -3,160 +3,158 @@ package contracts
 
 import framevalue "github.com/Tangerg/frame/sdk/go/value"
 
-type BrowseV1OutputCapturePageFormat string
+type BrowseV1OutputFormat string
 
 const (
-	BrowseV1OutputCapturePageFormatMarkdown BrowseV1OutputCapturePageFormat = "markdown"
-	BrowseV1OutputCapturePageFormatHtml     BrowseV1OutputCapturePageFormat = "html"
-	BrowseV1OutputCapturePageFormatText     BrowseV1OutputCapturePageFormat = "text"
+	BrowseV1OutputFormatMarkdown BrowseV1OutputFormat = "markdown"
+	BrowseV1OutputFormatHtml     BrowseV1OutputFormat = "html"
+	BrowseV1OutputFormatText     BrowseV1OutputFormat = "text"
 )
 
-func (BrowseV1OutputCapturePageFormat) JSONSchemaEnum() []string {
-	return []string{string(BrowseV1OutputCapturePageFormatMarkdown), string(BrowseV1OutputCapturePageFormatHtml), string(BrowseV1OutputCapturePageFormatText)}
+func (BrowseV1OutputFormat) JSONSchemaEnum() []string {
+	return []string{string(BrowseV1OutputFormatMarkdown), string(BrowseV1OutputFormatHtml), string(BrowseV1OutputFormatText)}
 }
 
-type FetchRequestFormat string
+type ContentEncoding string
 
 const (
-	FetchRequestFormatMarkdown FetchRequestFormat = "markdown"
-	FetchRequestFormatHtml     FetchRequestFormat = "html"
-	FetchRequestFormatText     FetchRequestFormat = "text"
+	ContentEncodingUtf8   ContentEncoding = "utf8"
+	ContentEncodingBase64 ContentEncoding = "base64"
 )
 
-func (FetchRequestFormat) JSONSchemaEnum() []string {
-	return []string{string(FetchRequestFormatMarkdown), string(FetchRequestFormatHtml), string(FetchRequestFormatText)}
+func (ContentEncoding) JSONSchemaEnum() []string {
+	return []string{string(ContentEncodingUtf8), string(ContentEncodingBase64)}
 }
 
-type FetchV1OutputCapturePageFormat string
+type FetchV1InputFormat string
 
 const (
-	FetchV1OutputCapturePageFormatMarkdown FetchV1OutputCapturePageFormat = "markdown"
-	FetchV1OutputCapturePageFormatHtml     FetchV1OutputCapturePageFormat = "html"
-	FetchV1OutputCapturePageFormatText     FetchV1OutputCapturePageFormat = "text"
+	FetchV1InputFormatMarkdown FetchV1InputFormat = "markdown"
+	FetchV1InputFormatHtml     FetchV1InputFormat = "html"
+	FetchV1InputFormatText     FetchV1InputFormat = "text"
 )
 
-func (FetchV1OutputCapturePageFormat) JSONSchemaEnum() []string {
-	return []string{string(FetchV1OutputCapturePageFormatMarkdown), string(FetchV1OutputCapturePageFormatHtml), string(FetchV1OutputCapturePageFormatText)}
+func (FetchV1InputFormat) JSONSchemaEnum() []string {
+	return []string{string(FetchV1InputFormatMarkdown), string(FetchV1InputFormatHtml), string(FetchV1InputFormatText)}
 }
 
-type HTTPContentEncoding string
+type FetchV1OutputFormat string
 
 const (
-	HTTPContentEncodingUtf8   HTTPContentEncoding = "utf8"
-	HTTPContentEncodingBase64 HTTPContentEncoding = "base64"
+	FetchV1OutputFormatMarkdown FetchV1OutputFormat = "markdown"
+	FetchV1OutputFormatHtml     FetchV1OutputFormat = "html"
+	FetchV1OutputFormatText     FetchV1OutputFormat = "text"
 )
 
-func (HTTPContentEncoding) JSONSchemaEnum() []string {
-	return []string{string(HTTPContentEncodingUtf8), string(HTTPContentEncodingBase64)}
+func (FetchV1OutputFormat) JSONSchemaEnum() []string {
+	return []string{string(FetchV1OutputFormatMarkdown), string(FetchV1OutputFormatHtml), string(FetchV1OutputFormatText)}
 }
 
-type RequestMethod string
+type RequestV1InputMethod string
 
 const (
-	RequestMethodGET    RequestMethod = "GET"
-	RequestMethodHEAD   RequestMethod = "HEAD"
-	RequestMethodPOST   RequestMethod = "POST"
-	RequestMethodPUT    RequestMethod = "PUT"
-	RequestMethodPATCH  RequestMethod = "PATCH"
-	RequestMethodDELETE RequestMethod = "DELETE"
+	RequestV1InputMethodGET    RequestV1InputMethod = "GET"
+	RequestV1InputMethodHEAD   RequestV1InputMethod = "HEAD"
+	RequestV1InputMethodPOST   RequestV1InputMethod = "POST"
+	RequestV1InputMethodPUT    RequestV1InputMethod = "PUT"
+	RequestV1InputMethodPATCH  RequestV1InputMethod = "PATCH"
+	RequestV1InputMethodDELETE RequestV1InputMethod = "DELETE"
 )
 
-func (RequestMethod) JSONSchemaEnum() []string {
-	return []string{string(RequestMethodGET), string(RequestMethodHEAD), string(RequestMethodPOST), string(RequestMethodPUT), string(RequestMethodPATCH), string(RequestMethodDELETE)}
+func (RequestV1InputMethod) JSONSchemaEnum() []string {
+	return []string{string(RequestV1InputMethodGET), string(RequestV1InputMethodHEAD), string(RequestV1InputMethodPOST), string(RequestV1InputMethodPUT), string(RequestV1InputMethodPATCH), string(RequestV1InputMethodDELETE)}
 }
 
-type SearchRequestRecency string
+type SearchV1InputRecency string
 
 const (
-	SearchRequestRecencyHour  SearchRequestRecency = "hour"
-	SearchRequestRecencyDay   SearchRequestRecency = "day"
-	SearchRequestRecencyWeek  SearchRequestRecency = "week"
-	SearchRequestRecencyMonth SearchRequestRecency = "month"
-	SearchRequestRecencyYear  SearchRequestRecency = "year"
+	SearchV1InputRecencyHour  SearchV1InputRecency = "hour"
+	SearchV1InputRecencyDay   SearchV1InputRecency = "day"
+	SearchV1InputRecencyWeek  SearchV1InputRecency = "week"
+	SearchV1InputRecencyMonth SearchV1InputRecency = "month"
+	SearchV1InputRecencyYear  SearchV1InputRecency = "year"
 )
 
-func (SearchRequestRecency) JSONSchemaEnum() []string {
-	return []string{string(SearchRequestRecencyHour), string(SearchRequestRecencyDay), string(SearchRequestRecencyWeek), string(SearchRequestRecencyMonth), string(SearchRequestRecencyYear)}
+func (SearchV1InputRecency) JSONSchemaEnum() []string {
+	return []string{string(SearchV1InputRecencyHour), string(SearchV1InputRecencyDay), string(SearchV1InputRecencyWeek), string(SearchV1InputRecencyMonth), string(SearchV1InputRecencyYear)}
 }
 
-type BrowseInput struct {
+type BrowseV1Input struct {
 	Limit      framevalue.Number `json:"limit"`
 	Offset     framevalue.Number `json:"offset"`
 	SnapshotId string            `json:"snapshotId"`
 }
 
-type BrowseV1OutputCapturePage struct {
-	Content    string                          `json:"content"`
-	Format     BrowseV1OutputCapturePageFormat `json:"format"`
-	NextOffset framevalue.Number               `json:"nextOffset,omitzero"`
-	Offset     framevalue.Number               `json:"offset"`
-	SnapshotId string                          `json:"snapshotId"`
-	TotalRunes framevalue.Number               `json:"totalRunes"`
-	Url        string                          `json:"url"`
+type BrowseV1Output struct {
+	Content    string               `json:"content"`
+	Format     BrowseV1OutputFormat `json:"format"`
+	NextOffset framevalue.Number    `json:"nextOffset,omitzero"`
+	Offset     framevalue.Number    `json:"offset"`
+	SnapshotId string               `json:"snapshotId"`
+	TotalRunes framevalue.Number    `json:"totalRunes"`
+	Url        string               `json:"url"`
 }
 
-type FetchRequest struct {
-	Format *FetchRequestFormat `json:"format,omitzero"`
+type Content struct {
+	Data     string          `json:"data"`
+	Encoding ContentEncoding `json:"encoding"`
+}
+
+type FetchV1Input struct {
+	Format *FetchV1InputFormat `json:"format,omitzero"`
 	Url    string              `json:"url"`
 }
 
-type FetchV1OutputCapturePage struct {
-	Content    string                         `json:"content"`
-	Format     FetchV1OutputCapturePageFormat `json:"format"`
-	NextOffset framevalue.Number              `json:"nextOffset,omitzero"`
-	Offset     framevalue.Number              `json:"offset"`
-	SnapshotId string                         `json:"snapshotId"`
-	TotalRunes framevalue.Number              `json:"totalRunes"`
-	Url        string                         `json:"url"`
+type FetchV1Output struct {
+	Content    string              `json:"content"`
+	Format     FetchV1OutputFormat `json:"format"`
+	NextOffset framevalue.Number   `json:"nextOffset,omitzero"`
+	Offset     framevalue.Number   `json:"offset"`
+	SnapshotId string              `json:"snapshotId"`
+	TotalRunes framevalue.Number   `json:"totalRunes"`
+	Url        string              `json:"url"`
 }
 
-type HTTPContent struct {
-	Data     string              `json:"data"`
-	Encoding HTTPContentEncoding `json:"encoding"`
+type RequestV1Input struct {
+	Body      *string               `json:"body,omitzero"`
+	Headers   *map[string]string    `json:"headers,omitzero"`
+	Method    *RequestV1InputMethod `json:"method,omitzero"`
+	Query     *map[string]string    `json:"query,omitzero"`
+	TimeoutMs framevalue.Number     `json:"timeout_ms,omitzero"`
+	Url       string                `json:"url"`
 }
 
-type HTTPResponse struct {
-	Body      *HTTPContent               `json:"body"`
-	Duration  string                     `json:"duration"`
-	Headers   *map[string][]*HTTPContent `json:"headers,omitzero"`
-	Status    framevalue.Number          `json:"status"`
-	Truncated *bool                      `json:"truncated,omitzero"`
+type RequestV1Output struct {
+	Body      *Content               `json:"body"`
+	Duration  string                 `json:"duration"`
+	Headers   *map[string][]*Content `json:"headers,omitzero"`
+	Status    framevalue.Number      `json:"status"`
+	Truncated *bool                  `json:"truncated,omitzero"`
 }
 
-type Request struct {
-	Body      *string            `json:"body,omitzero"`
-	Headers   *map[string]string `json:"headers,omitzero"`
-	Method    *RequestMethod     `json:"method,omitzero"`
-	Query     *map[string]string `json:"query,omitzero"`
-	TimeoutMs framevalue.Number  `json:"timeout_ms,omitzero"`
-	Url       string             `json:"url"`
+type SearchResult struct {
+	FaviconUrl    *string `json:"favicon_url,omitzero"`
+	PublishedTime *string `json:"published_time,omitzero"`
+	Snippet       string  `json:"snippet"`
+	Source        *string `json:"source,omitzero"`
+	Title         string  `json:"title"`
+	Url           string  `json:"url"`
 }
 
-type SearchRequest struct {
+type SearchV1Input struct {
 	AllowedDomains *[]string             `json:"allowed_domains,omitzero"`
 	BlockedDomains *[]string             `json:"blocked_domains,omitzero"`
 	MaxResults     framevalue.Number     `json:"max_results,omitzero"`
 	Query          string                `json:"query"`
-	Recency        *SearchRequestRecency `json:"recency,omitzero"`
+	Recency        *SearchV1InputRecency `json:"recency,omitzero"`
 }
 
-type SearchResponse struct {
+type SearchV1Output struct {
 	Query   string          `json:"query"`
 	Results []*SearchResult `json:"results"`
 }
 
-type SearchResult struct {
-	FaviconUrl    *string    `json:"favicon_url,omitzero"`
-	PublishedTime *Timestamp `json:"published_time,omitzero"`
-	Snippet       string     `json:"snippet"`
-	Source        *string    `json:"source,omitzero"`
-	Title         string     `json:"title"`
-	Url           string     `json:"url"`
-}
-
-type Timestamp string
-
-const CapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Read a bounded page of a previously captured snapshot by ID and Unicode codepoint offset. This reads captured material without network I/O; an evicted snapshot is refused.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd2ViL2ludGVybmFsL3dpcmU.QnJvd3NlSW5wdXQ\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"limit\":{\"maximum\":8192}}}],\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum characters to return, up to 8192.\",\"minimum\":1,\"type\":\"integer\"},\"offset\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Character offset to start at: 0, or next_offset from the previous result.\",\"minimum\":0,\"type\":\"integer\"},\"snapshotId\":{\"description\":\"Snapshot ID returned by web_fetch.\",\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"snapshotId\",\"offset\",\"limit\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"limit\":{\"maximum\":8192}}}],\"properties\":{\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum characters to return, up to 8192.\",\"minimum\":1,\"type\":\"integer\"},\"offset\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Character offset to start at: 0, or next_offset from the previous result.\",\"minimum\":0,\"type\":\"integer\"},\"snapshotId\":{\"description\":\"Snapshot ID returned by web_fetch.\",\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"snapshotId\",\"offset\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.web/browse.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd2ViL2ludGVybmFsL2NhcHR1cmU.UGFnZQ\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"format\":{\"allOf\":[{\"enum\":[\"markdown\",\"html\",\"text\"]}],\"type\":\"string\"},\"nextOffset\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"offset\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"snapshotId\":{\"type\":\"string\"},\"totalRunes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"url\":{\"type\":\"string\"}},\"required\":[\"snapshotId\",\"url\",\"format\",\"content\",\"offset\",\"totalRunes\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"format\":{\"allOf\":[{\"enum\":[\"markdown\",\"html\",\"text\"]}],\"type\":\"string\"},\"nextOffset\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"offset\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"snapshotId\":{\"type\":\"string\"},\"totalRunes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"url\":{\"type\":\"string\"}},\"required\":[\"snapshotId\",\"url\",\"format\",\"content\",\"offset\",\"totalRunes\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Fetch a URL through configured Jina Reader credentials and capture a private immutable snapshot. Return its first 8192 Unicode codepoints and exact continuation offset.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL3Rvb2xzL3dlYg.RmV0Y2hSZXF1ZXN0\":{\"additionalProperties\":false,\"properties\":{\"format\":{\"allOf\":[{\"enum\":[\"markdown\",\"html\",\"text\"]}],\"description\":\"Content format: markdown (default and best for readable structure), html, or text.\",\"type\":\"string\"},\"url\":{\"description\":\"Absolute http(s) URL of the page to fetch.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"url\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"format\":{\"allOf\":[{\"enum\":[\"markdown\",\"html\",\"text\"]}],\"description\":\"Content format: markdown (default and best for readable structure), html, or text.\",\"type\":\"string\"},\"url\":{\"description\":\"Absolute http(s) URL of the page to fetch.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"url\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.web/fetch.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd2ViL2ludGVybmFsL2NhcHR1cmU.UGFnZQ\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"format\":{\"allOf\":[{\"enum\":[\"markdown\",\"html\",\"text\"]}],\"type\":\"string\"},\"nextOffset\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"offset\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"snapshotId\":{\"type\":\"string\"},\"totalRunes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"url\":{\"type\":\"string\"}},\"required\":[\"snapshotId\",\"url\",\"format\",\"content\",\"offset\",\"totalRunes\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"format\":{\"allOf\":[{\"enum\":[\"markdown\",\"html\",\"text\"]}],\"type\":\"string\"},\"nextOffset\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"offset\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"snapshotId\":{\"type\":\"string\"},\"totalRunes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"url\":{\"type\":\"string\"}},\"required\":[\"snapshotId\",\"url\",\"format\",\"content\",\"offset\",\"totalRunes\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Execute one HTTP request within the installed host allowlist. GET and HEAD are allowed; other methods are refused. Responses are bounded to 256 KiB. Preserve the command identity: an unconfirmed request must never be resubmitted.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL3Rvb2xzL2h0dHByZXE.UmVxdWVzdA\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"timeout_ms\":{\"maximum\":120000,\"minimum\":1}}}],\"properties\":{\"body\":{\"description\":\"Optional request body for POST, PUT, PATCH, or DELETE; GET and HEAD carry none. For JSON, pass a JSON-encoded string and set Content-Type via Headers.\",\"type\":\"string\"},\"headers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Optional request headers. Values here override this tool's configured default headers. Host overrides are prohibited; authority comes from the URL.\",\"type\":\"object\"},\"method\":{\"allOf\":[{\"enum\":[\"GET\",\"HEAD\",\"POST\",\"PUT\",\"PATCH\",\"DELETE\"]}],\"description\":\"HTTP method: GET (default), HEAD, POST, PUT, PATCH, or DELETE. Must be in the configured method allowlist.\",\"type\":\"string\"},\"query\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Optional query parameters appended to the URL; a name must not also appear in the URL's own query.\",\"type\":\"object\"},\"timeout_ms\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Per-call timeout in milliseconds, within the supported request limit. Omit to use the configured default.\",\"type\":\"integer\"},\"url\":{\"description\":\"Absolute http(s) URL. Host must match the configured allowlist.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"url\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"timeout_ms\":{\"maximum\":120000,\"minimum\":1}}}],\"properties\":{\"body\":{\"description\":\"Optional request body for POST, PUT, PATCH, or DELETE; GET and HEAD carry none. For JSON, pass a JSON-encoded string and set Content-Type via Headers.\",\"type\":\"string\"},\"headers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Optional request headers. Values here override this tool's configured default headers. Host overrides are prohibited; authority comes from the URL.\",\"type\":\"object\"},\"method\":{\"allOf\":[{\"enum\":[\"GET\",\"HEAD\",\"POST\",\"PUT\",\"PATCH\",\"DELETE\"]}],\"description\":\"HTTP method: GET (default), HEAD, POST, PUT, PATCH, or DELETE. Must be in the configured method allowlist.\",\"type\":\"string\"},\"query\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Optional query parameters appended to the URL; a name must not also appear in the URL's own query.\",\"type\":\"object\"},\"timeout_ms\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Per-call timeout in milliseconds, within the supported request limit. Omit to use the configured default.\",\"type\":\"integer\"},\"url\":{\"description\":\"Absolute http(s) URL. Host must match the configured allowlist.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"url\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.web/request.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd2ViL2ludGVybmFsL3dpcmU.SFRUUENvbnRlbnQ\":{\"additionalProperties\":false,\"properties\":{\"data\":{\"type\":\"string\"},\"encoding\":{\"enum\":[\"utf8\",\"base64\"],\"type\":\"string\"}},\"required\":[\"encoding\",\"data\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd2ViL2ludGVybmFsL3dpcmU.SFRUUFJlc3BvbnNl\":{\"additionalProperties\":false,\"properties\":{\"body\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd2ViL2ludGVybmFsL3dpcmU.SFRUUENvbnRlbnQ\"},\"duration\":{\"type\":\"string\"},\"headers\":{\"additionalProperties\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd2ViL2ludGVybmFsL3dpcmU.SFRUUENvbnRlbnQ\"},\"type\":\"array\"},\"type\":\"object\"},\"status\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"truncated\":{\"type\":\"boolean\"}},\"required\":[\"status\",\"body\",\"duration\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"body\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd2ViL2ludGVybmFsL3dpcmU.SFRUUENvbnRlbnQ\"},\"duration\":{\"type\":\"string\"},\"headers\":{\"additionalProperties\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd2ViL2ludGVybmFsL3dpcmU.SFRUUENvbnRlbnQ\"},\"type\":\"array\"},\"type\":\"object\"},\"status\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"truncated\":{\"type\":\"boolean\"}},\"required\":[\"status\",\"body\",\"duration\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Search through configured Tavily credentials with a query up to 8192 bytes, honoring explicit domain and supported recency filters. Each call queries the provider; results are bounded to 128 KiB.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL3Njb3BlL3Rvb2xzL3dlYg.U2VhcmNoUmVxdWVzdA\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"allowed_domains\":{\"maxItems\":20},\"blocked_domains\":{\"maxItems\":20},\"max_results\":{\"maximum\":20,\"minimum\":1}}}],\"properties\":{\"allowed_domains\":{\"description\":\"Only include results from the allowed domains (bare domain names, no protocol). Mutually exclusive with blocked_domains.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"blocked_domains\":{\"description\":\"Exclude results from these domains (bare domain names, no protocol). Mutually exclusive with allowed_domains.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"max_results\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results to return within the supported search limit. Omit to use the configured search default (typically 5-10).\",\"type\":\"integer\"},\"query\":{\"description\":\"Non-empty web search query. Include the current year when asking for the latest information.\",\"minLength\":1,\"type\":\"string\"},\"recency\":{\"allOf\":[{\"enum\":[\"hour\",\"day\",\"week\",\"month\",\"year\"]}],\"description\":\"Optional time window: hour, day, week, month, or year.\",\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"allowed_domains\":{\"maxItems\":20},\"blocked_domains\":{\"maxItems\":20},\"max_results\":{\"maximum\":20,\"minimum\":1}}}],\"properties\":{\"allowed_domains\":{\"description\":\"Only include results from the allowed domains (bare domain names, no protocol). Mutually exclusive with blocked_domains.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"blocked_domains\":{\"description\":\"Exclude results from these domains (bare domain names, no protocol). Mutually exclusive with allowed_domains.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"max_results\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"description\":\"Maximum results to return within the supported search limit. Omit to use the configured search default (typically 5-10).\",\"type\":\"integer\"},\"query\":{\"description\":\"Non-empty web search query. Include the current year when asking for the latest information.\",\"minLength\":1,\"type\":\"string\"},\"recency\":{\"allOf\":[{\"enum\":[\"hour\",\"day\",\"week\",\"month\",\"year\"]}],\"description\":\"Optional time window: hour, day, week, month, or year.\",\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.web/search.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd2ViL2ludGVybmFsL3dpcmU.U2VhcmNoUmVzcG9uc2U\":{\"additionalProperties\":false,\"properties\":{\"query\":{\"type\":\"string\"},\"results\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd2ViL2ludGVybmFsL3dpcmU.U2VhcmNoUmVzdWx0\"},\"type\":\"array\"}},\"required\":[\"query\",\"results\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd2ViL2ludGVybmFsL3dpcmU.U2VhcmNoUmVzdWx0\":{\"additionalProperties\":false,\"properties\":{\"favicon_url\":{\"type\":\"string\"},\"published_time\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"snippet\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"title\",\"url\",\"snippet\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"query\":{\"type\":\"string\"},\"results\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvd2ViL2ludGVybmFsL3dpcmU.U2VhcmNoUmVzdWx0\"},\"type\":\"array\"}},\"required\":[\"query\",\"results\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.web.v1\",\"scope\":\"installation\"}"
+const CapabilityJSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"Read a bounded page of a previously captured snapshot by ID and Unicode codepoint offset. This reads captured material without network I/O; an evicted snapshot is refused.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"limit\":{\"maximum\":8192}}}],\"properties\":{\"limit\":{\"description\":\"Maximum characters to return, up to 8192.\",\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"offset\":{\"description\":\"Character offset to start at: 0, or next_offset from the previous result.\",\"maximum\":9223372036854775807,\"minimum\":0,\"type\":\"integer\"},\"snapshotId\":{\"description\":\"Snapshot ID returned by web_fetch.\",\"maxLength\":64,\"minLength\":64,\"type\":\"string\"}},\"required\":[\"snapshotId\",\"offset\",\"limit\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.web/browse.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"format\":{\"enum\":[\"markdown\",\"html\",\"text\"],\"type\":\"string\"},\"nextOffset\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"offset\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"snapshotId\":{\"type\":\"string\"},\"totalRunes\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"url\":{\"type\":\"string\"}},\"required\":[\"snapshotId\",\"url\",\"format\",\"content\",\"offset\",\"totalRunes\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Fetch a URL through configured Jina Reader credentials and capture a private immutable snapshot. Return its first 8192 Unicode codepoints and exact continuation offset.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"format\":{\"description\":\"Content format: markdown (default and best for readable structure), html, or text.\",\"enum\":[\"markdown\",\"html\",\"text\"],\"type\":\"string\"},\"url\":{\"description\":\"Absolute http(s) URL of the page to fetch.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"url\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.web/fetch.v1\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"format\":{\"enum\":[\"markdown\",\"html\",\"text\"],\"type\":\"string\"},\"nextOffset\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"offset\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"snapshotId\":{\"type\":\"string\"},\"totalRunes\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"url\":{\"type\":\"string\"}},\"required\":[\"snapshotId\",\"url\",\"format\",\"content\",\"offset\",\"totalRunes\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Execute one HTTP request within the installed host allowlist. GET and HEAD are allowed; other methods are refused. Responses are bounded to 256 KiB. Preserve the command identity: an unconfirmed request must never be resubmitted.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"timeout_ms\":{\"maximum\":120000,\"minimum\":1}}}],\"properties\":{\"body\":{\"description\":\"Optional request body for POST, PUT, PATCH, or DELETE; GET and HEAD carry none. For JSON, pass a JSON-encoded string and set Content-Type via Headers.\",\"type\":\"string\"},\"headers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Optional request headers. Values here override this tool's configured default headers. Host overrides are prohibited; authority comes from the URL.\",\"type\":\"object\"},\"method\":{\"description\":\"HTTP method: GET (default), HEAD, POST, PUT, PATCH, or DELETE. Must be in the configured method allowlist.\",\"enum\":[\"GET\",\"HEAD\",\"POST\",\"PUT\",\"PATCH\",\"DELETE\"],\"type\":\"string\"},\"query\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Optional query parameters appended to the URL; a name must not also appear in the URL's own query.\",\"type\":\"object\"},\"timeout_ms\":{\"description\":\"Per-call timeout in milliseconds, within the supported request limit. Omit to use the configured default.\",\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"url\":{\"description\":\"Absolute http(s) URL. Host must match the configured allowlist.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"url\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.web/request.v1\",\"output\":{\"$defs\":{\"Content\":{\"$ref\":\"#/$defs/contentWire_string\"},\"contentWire_string\":{\"additionalProperties\":false,\"properties\":{\"data\":{\"type\":\"string\"},\"encoding\":{\"enum\":[\"utf8\",\"base64\"],\"type\":\"string\"}},\"required\":[\"encoding\",\"data\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"body\":{\"$ref\":\"#/$defs/Content\"},\"duration\":{\"type\":\"string\"},\"headers\":{\"additionalProperties\":{\"items\":{\"$ref\":\"#/$defs/Content\"},\"type\":\"array\"},\"type\":\"object\"},\"status\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"truncated\":{\"type\":\"boolean\"}},\"required\":[\"status\",\"body\",\"duration\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Search through configured Tavily credentials with a query up to 8192 bytes, honoring explicit domain and supported recency filters. Each call queries the provider; results are bounded to 128 KiB.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"allowed_domains\":{\"maxItems\":20},\"blocked_domains\":{\"maxItems\":20},\"max_results\":{\"maximum\":20,\"minimum\":1}}}],\"properties\":{\"allowed_domains\":{\"description\":\"Only include results from the allowed domains (bare domain names, no protocol). Mutually exclusive with blocked_domains.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"blocked_domains\":{\"description\":\"Exclude results from these domains (bare domain names, no protocol). Mutually exclusive with allowed_domains.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"max_results\":{\"description\":\"Maximum results to return within the supported search limit. Omit to use the configured search default (typically 5-10).\",\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"query\":{\"description\":\"Non-empty web search query. Include the current year when asking for the latest information.\",\"minLength\":1,\"type\":\"string\"},\"recency\":{\"description\":\"Optional time window: hour, day, week, month, or year.\",\"enum\":[\"hour\",\"day\",\"week\",\"month\",\"year\"],\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.web/search.v1\",\"output\":{\"$defs\":{\"SearchResult\":{\"additionalProperties\":false,\"properties\":{\"favicon_url\":{\"type\":\"string\"},\"published_time\":{\"format\":\"date-time\",\"type\":\"string\"},\"snippet\":{\"type\":\"string\"},\"source\":{\"type\":\"string\"},\"title\":{\"type\":\"string\"},\"url\":{\"type\":\"string\"}},\"required\":[\"title\",\"url\",\"snippet\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"query\":{\"type\":\"string\"},\"results\":{\"items\":{\"$ref\":\"#/$defs/SearchResult\"},\"type\":\"array\"}},\"required\":[\"query\",\"results\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.web.v1\",\"scope\":\"installation\"}"
 
 const BrowseV1Method = "flame.web/browse.v1"
 

@@ -45,15 +45,15 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 	installed := poMCPActivate(r, filepath.Join(firstPartyPackages, "memory"))
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "memory"}
 	r.poMCPTools(server, memoryToolsReady)
-	mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddInput{Scope: memorycontract.AddInputScopeProject, Cwd: cfg.defaultWorkspacePath, Content: directoryFact}), "directory-fact")
+	mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeProject, Cwd: cfg.defaultWorkspacePath, Content: directoryFact}), "directory-fact")
 
 	payments := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Payments", Instructions: instructions}, "payments").(*protocol.Project)
 	compliance := r.must(delivery.Name("projects.create"), protocol.CreateProjectRequest{Name: "Compliance"}, "compliance").(*protocol.Project)
-	pinned := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddInput{
-		Scope: memorycontract.AddInputScopeProject, Project: &payments.ID, Content: pinnedFact,
+	pinned := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{
+		Scope: memorycontract.AddV3InputScopeProject, Project: &payments.ID, Content: pinnedFact,
 	}), "payments-note")
-	update := memoryAddRequest(r, memorycontract.AddInput{Scope: memorycontract.AddInputScopeProject, Project: &payments.ID})
-	pinInput, err := json.Marshal(memorycontract.UpdateInput{Id: string(pinned.Id), ExpectedRevision: pinned.Revision, Pinned: new(true)})
+	update := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeProject, Project: &payments.ID})
+	pinInput, err := json.Marshal(memorycontract.UpdateV3Input{Id: string(pinned.Id), ExpectedRevision: pinned.Revision, Pinned: new(true)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 	if script.searched == "" || strings.Contains(script.searched, projectFact) || strings.Contains(script.searched, directoryFact) {
 		t.Fatalf("a Project script.searched another scope's memory: %s", script.searched)
 	}
-	listed := func(input memorycontract.ListInput) []string {
+	listed := func(input memorycontract.ListV3Input) []string {
 		t.Helper()
 		var contents []string
 		for _, item := range readMemoryPage(r, input).Data {
@@ -109,10 +109,10 @@ func TestProjectsInOneWorkspaceKeepInstructionsAndMemoryApart(t *testing.T) {
 		}
 		return contents
 	}
-	if got := listed(memorycontract.ListInput{Scope: memorycontract.ListInputScopeProject, Project: &payments.ID}); len(got) != 2 || !slices.Contains(got, projectFact) || !slices.Contains(got, pinnedFact) {
+	if got := listed(memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeProject, Project: &payments.ID}); len(got) != 2 || !slices.Contains(got, projectFact) || !slices.Contains(got, pinnedFact) {
 		t.Fatalf("Project memory = %v", got)
 	}
-	if got := listed(memorycontract.ListInput{Scope: memorycontract.ListInputScopeProject, Cwd: cfg.defaultWorkspacePath}); !slices.Equal(got, []string{directoryFact}) {
+	if got := listed(memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath}); !slices.Equal(got, []string{directoryFact}) {
 		t.Fatalf("directory memory after Project work = %v", got)
 	}
 }

@@ -2,10 +2,8 @@ package main
 
 import (
 	"context"
-	json "encoding/json/v2"
 	"errors"
 
-	"github.com/Tangerg/flame/plugins/web/internal/wire"
 	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	pluginstorage "github.com/Tangerg/flame/sdk/go/plugin/sqlite"
@@ -13,14 +11,12 @@ import (
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 	"github.com/Tangerg/frame/sdk/go/sqlite"
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
-	"github.com/Tangerg/scope/core/chat"
-	"github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/httpreq"
 )
 
 type requests struct {
-	db      sqlite.Database
-	binding *tool.Binding
+	db     sqlite.Database
+	client *httpreq.Client
 }
 
 const (
@@ -43,65 +39,50 @@ func newRequests(db sqlite.Database, config httpreq.ClientConfig) (*requests, er
 	if err != nil {
 		return nil, err
 	}
-	executable, err := httpreq.NewTool(client)
-	if err != nil {
-		return nil, err
-	}
-	binding, err := tool.Bind(executable)
-	if err != nil {
-		return nil, err
-	}
-	r.binding = &binding
+	r.client = client
 	return r, nil
 }
 
-func (r *requests) execute(ctx context.Context, method, id string, input framevalue.JSON) (wire.HTTPResponse, error) {
+func (r *requests) execute(ctx context.Context, method, id string, input framevalue.JSON) (httpreq.Response, error) {
 	prepared, reply, err := pluginstorage.AdmitCommand(ctx, r.db, method, id, input, nil)
 	if err != nil {
-		return wire.HTTPResponse{}, err
+		return httpreq.Response{}, err
 	}
 	if prepared == nil {
-		return pluginmcp.DecodeReply[wire.HTTPResponse](reply)
+		return pluginmcp.DecodeReply[httpreq.Response](reply)
 	}
 	if !prepared.NewlyAdmitted() {
-		return wire.HTTPResponse{}, pluginstorage.ErrCommandUnconfirmed
+		return httpreq.Response{}, pluginstorage.ErrCommandUnconfirmed
 	}
-	response, callErr := r.perform(ctx, id, input)
+	response, callErr := r.perform(ctx, input)
 	encoded, err := pluginmcp.EncodeReply(response, callErr, nil)
 	if err != nil {
-		return wire.HTTPResponse{}, err
+		return httpreq.Response{}, err
 	}
 	if err := prepared.SettleExternal(ctx, encoded.Bytes(), nil); err != nil {
-		return wire.HTTPResponse{}, err
+		return httpreq.Response{}, err
 	}
-	return pluginmcp.DecodeReply[wire.HTTPResponse](encoded.Bytes())
+	return pluginmcp.DecodeReply[httpreq.Response](encoded.Bytes())
 }
 
-func (r *requests) perform(ctx context.Context, id string, input framevalue.JSON) (wire.HTTPResponse, error) {
-	var response wire.HTTPResponse
-	if r.binding == nil {
-		return response, &framecall.Refusal{Code: refusalHTTPUnconfigured, Message: "web: configure http-allowed-hosts before making HTTP requests"}
+// perform refuses only a request the client never sent; any later failure may
+// follow an effect at the server and stays unconfirmed.
+func (r *requests) perform(ctx context.Context, input framevalue.JSON) (httpreq.Response, error) {
+	if r.client == nil {
+		return httpreq.Response{}, &framecall.Refusal{Code: refusalHTTPUnconfigured, Message: "web: configure http-allowed-hosts before making HTTP requests"}
 	}
-	contract := r.binding.Contract()
-	invocation, err := contract.Prepare((chat.ToolCall{ID: id, Name: contract.Name(), Arguments: input.String()}).Request(), tool.Admission{})
+	var request httpreq.Request
+	if err := input.Decode(&request); err != nil {
+		return httpreq.Response{}, &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "web: invalid HTTP request"}
+	}
+	response, err := r.client.Do(ctx, &request)
+	if errors.Is(err, httpreq.ErrNotSent) {
+		return httpreq.Response{}, &framecall.Refusal{Code: refusalRequestRejected, Message: err.Error()}
+	}
 	if err != nil {
-		return response, &framecall.Refusal{Code: pluginmcp.InvalidInputCode, Message: "web: invalid HTTP request"}
+		return httpreq.Response{}, err
 	}
-	output, err := r.binding.Call(ctx, invocation)
-	if err == nil {
-		err = json.Unmarshal(output.Output.Details, &response, json.RejectUnknownMembers(true))
-		return response, err
-	}
-	// Scope classifies pre-dispatch failures. A transport or body error may follow an external effect.
-	failure, known := tool.ClassifyFailure(err)
-	if !known {
-		return response, err
-	}
-	message, text := failure.Output().Text()
-	if !text {
-		return response, err
-	}
-	return response, &framecall.Refusal{Code: refusalRequestRejected, Message: message}
+	return *response, nil
 }
 
 func (r *requests) receipt(ctx context.Context, input pluginmcp.ReceiptRequest) (pluginsdk.ToolReceipt, error) {
@@ -109,6 +90,6 @@ func (r *requests) receipt(ctx context.Context, input pluginmcp.ReceiptRequest) 
 	if err != nil || !receipt.Found {
 		return pluginsdk.ToolReceipt{}, err
 	}
-	result, err := pluginmcp.DecodeReply[wire.HTTPResponse](receipt.Reply)
+	result, err := pluginmcp.DecodeReply[httpreq.Response](receipt.Reply)
 	return pluginsdk.ToolReceiptFrom(result, err, pluginsdk.RefusedToolFailure)
 }

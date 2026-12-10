@@ -1,6 +1,6 @@
 package wire
 
-import "github.com/Tangerg/flame/sdk/go/instant"
+import "time"
 
 type TeamProject struct {
 	ProjectID string `json:"projectId"`
@@ -23,8 +23,8 @@ type TeamGrantRef struct {
 type TeamGrant struct {
 	ID string `json:"id"`
 	TeamGrantInput
-	ExpiresAt instant.Timestamp  `json:"expiresAt"`
-	RevokedAt *instant.Timestamp `json:"revokedAt,omitzero"`
+	ExpiresAt time.Time  `json:"expiresAt"`
+	RevokedAt *time.Time `json:"revokedAt,omitzero"`
 }
 
 type TeamInvite struct {
@@ -32,17 +32,17 @@ type TeamInvite struct {
 }
 
 type TeamAuditEvent struct {
-	GrantID string            `json:"grantId"`
-	Action  string            `json:"action"`
-	At      instant.Timestamp `json:"at"`
+	GrantID string    `json:"grantId"`
+	Action  string    `json:"action"`
+	At      time.Time `json:"at"`
 }
 
 type WorkSource struct {
-	Kind       string            `json:"kind"`
-	ID         string            `json:"id"`
-	Title      string            `json:"title"`
-	URL        string            `json:"url"`
-	ReceivedAt instant.Timestamp `json:"receivedAt"`
+	Kind       string    `json:"kind"`
+	ID         string    `json:"id"`
+	Title      string    `json:"title"`
+	URL        string    `json:"url"`
+	ReceivedAt time.Time `json:"receivedAt"`
 }
 
 type TeamBoard struct {

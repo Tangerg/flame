@@ -36,7 +36,7 @@ func TestRuntimeRejectsTruncatedSummaryBeforeReplacingHistory(t *testing.T) {
 	})}
 	home := disttest.TempDirectory(t)
 	t.Setenv("FLAME_HOME", home)
-	host, _, storage := openProtocolRuntimeWithStores(t, model)
+	host, _, storage := openLongContextRuntime(t, model)
 	stores = storage
 	activateContinuityCompaction(t, host)
 	t.Cleanup(func() {

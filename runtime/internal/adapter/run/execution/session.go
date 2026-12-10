@@ -39,7 +39,7 @@ type interactionSession struct {
 	state                  interactionState
 	steerAdmissions        *keylock.Set
 	childProjection        interactionChildProjection
-	material               requestMaterial
+	calibrations           contextCalibrations
 	maintenance            RunMaintenance
 	compactionHook         compactionHook
 	buildID                runs.BuildID
@@ -143,7 +143,7 @@ func (i *InteractionExecutor) newSession(
 		modelFailures:   newInteractionModelFailures(),
 		modelEvidence:   config.ModelEvidence,
 		callComposition: config.CallComposition,
-		material:        newRequestMaterial(),
+		calibrations:    newContextCalibrations(),
 		maintenance:     config.Maintenance,
 		compactionHook:  config.CompactionHook,
 		buildID:         i.buildID, start: start,

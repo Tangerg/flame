@@ -1,58 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "DatasetRef": {
-      "additionalProperties": false,
-      "properties": {
-        "datasetId": {
-          "maxLength": 128,
-          "minLength": 1,
-          "type": "string"
-        },
-        "project": {
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "project",
-        "datasetId"
-      ],
-      "type": "object"
-    },
-    "ExactDataset": {
-      "additionalProperties": false,
-      "properties": {
-        "datasetId": {
-          "maxLength": 128,
-          "minLength": 1,
-          "type": "string"
-        },
-        "project": {
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "project",
-        "datasetId",
-        "revision"
-      ],
-      "type": "object"
-    },
-    "ImportInput": {
+    "ImportSalesV1Input": {
       "additionalProperties": false,
       "properties": {
         "csv": {
@@ -66,12 +15,7 @@
           "type": "string"
         },
         "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
           "minimum": 0,
           "type": "integer"
         },
@@ -95,13 +39,7 @@
       ],
       "type": "object"
     },
-    "ImportSalesV1Input": {
-      "$ref": "#/$defs/ImportInput"
-    },
     "ImportSalesV1Output": {
-      "$ref": "#/$defs/ImportSalesV1OutputWireDataset"
-    },
-    "ImportSalesV1OutputWireDataset": {
       "additionalProperties": false,
       "properties": {
         "datasetId": {
@@ -112,26 +50,18 @@
         },
         "issues": {
           "items": {
-            "$ref": "#/$defs/ImportSalesV1OutputWireIssue"
+            "$ref": "#/$defs/ImportSalesV1OutputIssue"
           },
           "type": "array"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "rows": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "sha256": {
@@ -148,16 +78,12 @@
       ],
       "type": "object"
     },
-    "ImportSalesV1OutputWireIssue": {
+    "ImportSalesV1OutputIssue": {
       "additionalProperties": false,
       "properties": {
         "line": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "reason": {
@@ -171,7 +97,24 @@
       "type": "object"
     },
     "ListSalesResultsV1Input": {
-      "$ref": "#/$defs/DatasetRef"
+      "additionalProperties": false,
+      "properties": {
+        "datasetId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        "project": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "project",
+        "datasetId"
+      ],
+      "type": "object"
     },
     "ListSalesResultsV1Output": {
       "items": {
@@ -179,16 +122,10 @@
       },
       "type": "array"
     },
-    "ListSalesResultsV1OutputWireParameters": {
+    "ListSalesResultsV1OutputParameters": {
       "additionalProperties": false,
       "properties": {
         "costBasisPoints": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "maximum": 20000,
           "minimum": 0,
           "type": "integer"
@@ -200,84 +137,6 @@
       "type": "object"
     },
     "ListSalesV1Input": {
-      "$ref": "#/$defs/ProjectInput"
-    },
-    "ListSalesV1Output": {
-      "items": {
-        "$ref": "#/$defs/ListSalesV1OutputWireDataset"
-      },
-      "type": "array"
-    },
-    "ListSalesV1OutputWireDataset": {
-      "additionalProperties": false,
-      "properties": {
-        "datasetId": {
-          "type": "string"
-        },
-        "filename": {
-          "type": "string"
-        },
-        "issues": {
-          "items": {
-            "$ref": "#/$defs/ListSalesV1OutputWireIssue"
-          },
-          "type": "array"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "rows": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "sha256": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "datasetId",
-        "revision",
-        "filename",
-        "sha256",
-        "rows",
-        "issues"
-      ],
-      "type": "object"
-    },
-    "ListSalesV1OutputWireIssue": {
-      "additionalProperties": false,
-      "properties": {
-        "line": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "reason": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "line",
-        "reason"
-      ],
-      "type": "object"
-    },
-    "ProjectInput": {
       "additionalProperties": false,
       "properties": {
         "project": {
@@ -291,388 +150,70 @@
       ],
       "type": "object"
     },
+    "ListSalesV1Output": {
+      "items": {
+        "$ref": "#/$defs/ListSalesV1OutputDataset"
+      },
+      "type": "array"
+    },
+    "ListSalesV1OutputDataset": {
+      "additionalProperties": false,
+      "properties": {
+        "datasetId": {
+          "type": "string"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/ListSalesV1OutputIssue"
+          },
+          "type": "array"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "rows": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "datasetId",
+        "revision",
+        "filename",
+        "sha256",
+        "rows",
+        "issues"
+      ],
+      "type": "object"
+    },
+    "ListSalesV1OutputIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "line": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "line",
+        "reason"
+      ],
+      "type": "object"
+    },
     "ReadSalesResultV1Input": {
-      "$ref": "#/$defs/ResultInput"
-    },
-    "ReadSalesResultV1Output": {
-      "$ref": "#/$defs/ResultView"
-    },
-    "ReadSalesResultV1OutputWireAmounts": {
-      "additionalProperties": false,
-      "properties": {
-        "cost": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "refund": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "revenue": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "rows": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "scenarioCost": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "scenarioMargin": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        }
-      },
-      "required": [
-        "rows",
-        "revenue",
-        "refund",
-        "cost",
-        "scenarioCost",
-        "scenarioMargin"
-      ],
-      "type": "object"
-    },
-    "ReadSalesResultV1OutputWireDataset": {
-      "additionalProperties": false,
-      "properties": {
-        "datasetId": {
-          "type": "string"
-        },
-        "filename": {
-          "type": "string"
-        },
-        "issues": {
-          "items": {
-            "$ref": "#/$defs/ReadSalesResultV1OutputWireIssue"
-          },
-          "type": "array"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "rows": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "sha256": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "datasetId",
-        "revision",
-        "filename",
-        "sha256",
-        "rows",
-        "issues"
-      ],
-      "type": "object"
-    },
-    "ReadSalesResultV1OutputWireDefinition": {
-      "additionalProperties": false,
-      "properties": {
-        "digest": {
-          "type": "string"
-        },
-        "engine": {
-          "type": "string"
-        },
-        "excluded": {
-          "type": "string"
-        },
-        "rounding": {
-          "type": "string"
-        },
-        "sql": {
-          "type": "string"
-        },
-        "units": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "sql",
-        "digest",
-        "units",
-        "engine",
-        "rounding",
-        "excluded"
-      ],
-      "type": "object"
-    },
-    "ReadSalesResultV1OutputWireIssue": {
-      "additionalProperties": false,
-      "properties": {
-        "line": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "reason": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "line",
-        "reason"
-      ],
-      "type": "object"
-    },
-    "ReadSalesResultV1OutputWireMonth": {
-      "additionalProperties": false,
-      "properties": {
-        "cost": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "month": {
-          "type": "string"
-        },
-        "refund": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "revenue": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "rows": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "scenarioCost": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "scenarioMargin": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        }
-      },
-      "required": [
-        "month",
-        "rows",
-        "revenue",
-        "refund",
-        "cost",
-        "scenarioCost",
-        "scenarioMargin"
-      ],
-      "type": "object"
-    },
-    "ReadSalesResultV1OutputWireParameters": {
-      "additionalProperties": false,
-      "properties": {
-        "costBasisPoints": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "maximum": 20000,
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "costBasisPoints"
-      ],
-      "type": "object"
-    },
-    "ReadSalesResultV1OutputWireResult": {
-      "additionalProperties": false,
-      "properties": {
-        "dataset": {
-          "$ref": "#/$defs/ReadSalesResultV1OutputWireDataset"
-        },
-        "definition": {
-          "$ref": "#/$defs/ReadSalesResultV1OutputWireDefinition"
-        },
-        "finishedAt": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "months": {
-          "items": {
-            "$ref": "#/$defs/ReadSalesResultV1OutputWireMonth"
-          },
-          "type": "array"
-        },
-        "parameters": {
-          "$ref": "#/$defs/ReadSalesResultV1OutputWireParameters"
-        },
-        "totals": {
-          "$ref": "#/$defs/ReadSalesResultV1OutputWireAmounts"
-        }
-      },
-      "required": [
-        "id",
-        "parameters",
-        "finishedAt",
-        "dataset",
-        "definition",
-        "months",
-        "totals"
-      ],
-      "type": "object"
-    },
-    "ReadSalesV1Input": {
-      "$ref": "#/$defs/ExactDataset"
-    },
-    "ReadSalesV1Output": {
-      "$ref": "#/$defs/Source"
-    },
-    "ReadSalesV1OutputWireDataset": {
-      "additionalProperties": false,
-      "properties": {
-        "datasetId": {
-          "type": "string"
-        },
-        "filename": {
-          "type": "string"
-        },
-        "issues": {
-          "items": {
-            "$ref": "#/$defs/ReadSalesV1OutputWireIssue"
-          },
-          "type": "array"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "rows": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "sha256": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "datasetId",
-        "revision",
-        "filename",
-        "sha256",
-        "rows",
-        "issues"
-      ],
-      "type": "object"
-    },
-    "ReadSalesV1OutputWireIssue": {
-      "additionalProperties": false,
-      "properties": {
-        "line": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "reason": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "line",
-        "reason"
-      ],
-      "type": "object"
-    },
-    "ResultInput": {
       "additionalProperties": false,
       "properties": {
         "project": {
@@ -692,44 +233,14 @@
       ],
       "type": "object"
     },
-    "ResultRef": {
-      "additionalProperties": false,
-      "properties": {
-        "datasetRevision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "finishedAt": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "parameters": {
-          "$ref": "#/$defs/ListSalesResultsV1OutputWireParameters"
-        }
-      },
-      "required": [
-        "id",
-        "datasetRevision",
-        "parameters",
-        "finishedAt"
-      ],
-      "type": "object"
-    },
-    "ResultView": {
+    "ReadSalesResultV1Output": {
       "additionalProperties": false,
       "properties": {
         "current": {
           "type": "boolean"
         },
         "result": {
-          "$ref": "#/$defs/ReadSalesResultV1OutputWireResult"
+          "$ref": "#/$defs/Result"
         }
       },
       "required": [
@@ -738,122 +249,37 @@
       ],
       "type": "object"
     },
-    "RunInput": {
-      "additionalProperties": false,
-      "properties": {
-        "datasetId": {
-          "maxLength": 128,
-          "minLength": 1,
-          "type": "string"
-        },
-        "parameters": {
-          "$ref": "#/$defs/RunSalesV1InputWireParameters"
-        },
-        "project": {
-          "maxLength": 256,
-          "minLength": 1,
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 1,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "project",
-        "datasetId",
-        "revision",
-        "parameters"
-      ],
-      "type": "object"
-    },
-    "RunSalesV1Input": {
-      "$ref": "#/$defs/RunInput"
-    },
-    "RunSalesV1InputWireParameters": {
-      "additionalProperties": false,
-      "properties": {
-        "costBasisPoints": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "maximum": 20000,
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "costBasisPoints"
-      ],
-      "type": "object"
-    },
-    "RunSalesV1Output": {
-      "$ref": "#/$defs/RunSalesV1OutputWireResult"
-    },
-    "RunSalesV1OutputWireAmounts": {
+    "ReadSalesResultV1OutputAmounts": {
       "additionalProperties": false,
       "properties": {
         "cost": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "refund": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "revenue": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "rows": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "scenarioCost": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "scenarioMargin": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         }
       },
@@ -867,7 +293,7 @@
       ],
       "type": "object"
     },
-    "RunSalesV1OutputWireDataset": {
+    "ReadSalesResultV1OutputDataset": {
       "additionalProperties": false,
       "properties": {
         "datasetId": {
@@ -878,26 +304,18 @@
         },
         "issues": {
           "items": {
-            "$ref": "#/$defs/RunSalesV1OutputWireIssue"
+            "$ref": "#/$defs/ReadSalesResultV1OutputIssue"
           },
           "type": "array"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "rows": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "sha256": {
@@ -914,7 +332,7 @@
       ],
       "type": "object"
     },
-    "RunSalesV1OutputWireDefinition": {
+    "ReadSalesResultV1OutputDefinition": {
       "additionalProperties": false,
       "properties": {
         "digest": {
@@ -946,16 +364,12 @@
       ],
       "type": "object"
     },
-    "RunSalesV1OutputWireIssue": {
+    "ReadSalesResultV1OutputIssue": {
       "additionalProperties": false,
       "properties": {
         "line": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "reason": {
@@ -968,64 +382,40 @@
       ],
       "type": "object"
     },
-    "RunSalesV1OutputWireMonth": {
+    "ReadSalesResultV1OutputMonth": {
       "additionalProperties": false,
       "properties": {
         "cost": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "month": {
           "type": "string"
         },
         "refund": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "revenue": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "rows": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "scenarioCost": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "scenarioMargin": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         }
       },
@@ -1040,16 +430,10 @@
       ],
       "type": "object"
     },
-    "RunSalesV1OutputWireParameters": {
+    "ReadSalesResultV1OutputParameters": {
       "additionalProperties": false,
       "properties": {
         "costBasisPoints": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
           "maximum": 20000,
           "minimum": 0,
           "type": "integer"
@@ -1060,14 +444,113 @@
       ],
       "type": "object"
     },
-    "RunSalesV1OutputWireResult": {
+    "ReadSalesV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "datasetId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        "project": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project",
+        "datasetId",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "ReadSalesV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "csv": {
+          "type": "string"
+        },
+        "dataset": {
+          "$ref": "#/$defs/ReadSalesV1OutputDataset"
+        }
+      },
+      "required": [
+        "dataset",
+        "csv"
+      ],
+      "type": "object"
+    },
+    "ReadSalesV1OutputDataset": {
+      "additionalProperties": false,
+      "properties": {
+        "datasetId": {
+          "type": "string"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/ReadSalesV1OutputIssue"
+          },
+          "type": "array"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "rows": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "datasetId",
+        "revision",
+        "filename",
+        "sha256",
+        "rows",
+        "issues"
+      ],
+      "type": "object"
+    },
+    "ReadSalesV1OutputIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "line": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "line",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "Result": {
       "additionalProperties": false,
       "properties": {
         "dataset": {
-          "$ref": "#/$defs/RunSalesV1OutputWireDataset"
+          "$ref": "#/$defs/ReadSalesResultV1OutputDataset"
         },
         "definition": {
-          "$ref": "#/$defs/RunSalesV1OutputWireDefinition"
+          "$ref": "#/$defs/ReadSalesResultV1OutputDefinition"
         },
         "finishedAt": {
           "type": "string"
@@ -1077,15 +560,15 @@
         },
         "months": {
           "items": {
-            "$ref": "#/$defs/RunSalesV1OutputWireMonth"
+            "$ref": "#/$defs/ReadSalesResultV1OutputMonth"
           },
           "type": "array"
         },
         "parameters": {
-          "$ref": "#/$defs/RunSalesV1OutputWireParameters"
+          "$ref": "#/$defs/ReadSalesResultV1OutputParameters"
         },
         "totals": {
-          "$ref": "#/$defs/RunSalesV1OutputWireAmounts"
+          "$ref": "#/$defs/ReadSalesResultV1OutputAmounts"
         }
       },
       "required": [
@@ -1099,19 +582,307 @@
       ],
       "type": "object"
     },
-    "Source": {
+    "ResultRef": {
       "additionalProperties": false,
       "properties": {
-        "csv": {
+        "datasetRevision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "finishedAt": {
           "type": "string"
         },
-        "dataset": {
-          "$ref": "#/$defs/ReadSalesV1OutputWireDataset"
+        "id": {
+          "type": "string"
+        },
+        "parameters": {
+          "$ref": "#/$defs/ListSalesResultsV1OutputParameters"
         }
       },
       "required": [
+        "id",
+        "datasetRevision",
+        "parameters",
+        "finishedAt"
+      ],
+      "type": "object"
+    },
+    "RunSalesV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "datasetId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        "parameters": {
+          "$ref": "#/$defs/RunSalesV1InputParameters"
+        },
+        "project": {
+          "maxLength": 256,
+          "minLength": 1,
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project",
+        "datasetId",
+        "revision",
+        "parameters"
+      ],
+      "type": "object"
+    },
+    "RunSalesV1InputParameters": {
+      "additionalProperties": false,
+      "properties": {
+        "costBasisPoints": {
+          "maximum": 20000,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "costBasisPoints"
+      ],
+      "type": "object"
+    },
+    "RunSalesV1Output": {
+      "additionalProperties": false,
+      "properties": {
+        "dataset": {
+          "$ref": "#/$defs/RunSalesV1OutputDataset"
+        },
+        "definition": {
+          "$ref": "#/$defs/RunSalesV1OutputDefinition"
+        },
+        "finishedAt": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "months": {
+          "items": {
+            "$ref": "#/$defs/RunSalesV1OutputMonth"
+          },
+          "type": "array"
+        },
+        "parameters": {
+          "$ref": "#/$defs/RunSalesV1OutputParameters"
+        },
+        "totals": {
+          "$ref": "#/$defs/RunSalesV1OutputAmounts"
+        }
+      },
+      "required": [
+        "id",
+        "parameters",
+        "finishedAt",
         "dataset",
-        "csv"
+        "definition",
+        "months",
+        "totals"
+      ],
+      "type": "object"
+    },
+    "RunSalesV1OutputAmounts": {
+      "additionalProperties": false,
+      "properties": {
+        "cost": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "refund": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "revenue": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "rows": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "scenarioCost": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "scenarioMargin": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rows",
+        "revenue",
+        "refund",
+        "cost",
+        "scenarioCost",
+        "scenarioMargin"
+      ],
+      "type": "object"
+    },
+    "RunSalesV1OutputDataset": {
+      "additionalProperties": false,
+      "properties": {
+        "datasetId": {
+          "type": "string"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/RunSalesV1OutputIssue"
+          },
+          "type": "array"
+        },
+        "revision": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "rows": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "datasetId",
+        "revision",
+        "filename",
+        "sha256",
+        "rows",
+        "issues"
+      ],
+      "type": "object"
+    },
+    "RunSalesV1OutputDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "engine": {
+          "type": "string"
+        },
+        "excluded": {
+          "type": "string"
+        },
+        "rounding": {
+          "type": "string"
+        },
+        "sql": {
+          "type": "string"
+        },
+        "units": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sql",
+        "digest",
+        "units",
+        "engine",
+        "rounding",
+        "excluded"
+      ],
+      "type": "object"
+    },
+    "RunSalesV1OutputIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "line": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "line",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "RunSalesV1OutputMonth": {
+      "additionalProperties": false,
+      "properties": {
+        "cost": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "month": {
+          "type": "string"
+        },
+        "refund": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "revenue": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "rows": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "scenarioCost": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "scenarioMargin": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "month",
+        "rows",
+        "revenue",
+        "refund",
+        "cost",
+        "scenarioCost",
+        "scenarioMargin"
+      ],
+      "type": "object"
+    },
+    "RunSalesV1OutputParameters": {
+      "additionalProperties": false,
+      "properties": {
+        "costBasisPoints": {
+          "maximum": 20000,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "costBasisPoints"
       ],
       "type": "object"
     }

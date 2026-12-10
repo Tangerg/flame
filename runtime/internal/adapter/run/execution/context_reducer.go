@@ -68,17 +68,17 @@ func (i *interactionModelContextReducer) PrepareContext(
 	ctx context.Context,
 	preparation interaction.ContextInvocation,
 	request *corechat.Request,
-) (_ []corechat.Message, err error) {
+) (_ interaction.PreparedContext, err error) {
 	invocation := modelCallSource{process: preparation.Effect.ID().Process, effect: preparation.Effect.ID(),
 		program: preparation.Effect.ProgramRef(), sequence: preparation.Sequence}
 	if i == nil || i.session == nil || request == nil || !invocation.valid() {
-		return nil, errors.New("execution: model-context reduction requires an attributed Interaction request")
+		return interaction.PreparedContext{}, errors.New("execution: model-context reduction requires an attributed Interaction request")
 	}
 	if err := i.session.awaitDispatchSegment(ctx); err != nil {
-		return nil, err
+		return interaction.PreparedContext{}, err
 	}
 	if err := i.session.commitRejectedToolFeedback(ctx, invocation, request); err != nil {
-		return nil, err
+		return interaction.PreparedContext{}, err
 	}
 	request = request.Clone()
 	defer func() {
@@ -91,11 +91,11 @@ func (i *interactionModelContextReducer) PrepareContext(
 		}
 	}()
 	if err := i.validateContextSources(ctx, request); err != nil {
-		return nil, err
+		return interaction.PreparedContext{}, err
 	}
 	calling, contextView, candidate, err := i.prepareContextView(ctx, invocation, request)
 	if err != nil {
-		return nil, err
+		return interaction.PreparedContext{}, err
 	}
 	return i.compactContext(calling, preparation, invocation, contextView, candidate)
 }
@@ -157,17 +157,18 @@ func (i *interactionModelContextReducer) prepareContextView(ctx context.Context,
 	return calling, contextView, candidate, nil
 }
 
-func (i *interactionModelContextReducer) compactContext(calling context.Context, preparation interaction.ContextInvocation, invocation modelCallSource, contextView modelRequestContext, candidate []corechat.Message) ([]corechat.Message, error) {
+// compactContext retains the reduced history and commits the request the call
+// sends: the history followed by call-only context, after model input plugins.
+func (i *interactionModelContextReducer) compactContext(calling context.Context, preparation interaction.ContextInvocation, invocation modelCallSource, contextView modelRequestContext, candidate []corechat.Message) (interaction.PreparedContext, error) {
 	preCompact := func(ctx context.Context) (bool, error) {
 		return i.session.compactionHook.BeforeCompaction(ctx, i.start.SessionID, i.start.WorkspaceCWD)
 	}
-	calibration := i.session.material.calibration(invocation.process)
+	calibration := i.session.calibrations.calibration(invocation.process)
 
 	input := ModelContextCompactionInput{
 		SessionID:    i.start.SessionID,
 		Selection:    i.start.ModelSelection,
 		Limits:       i.session.selectedChat.TokenLimits(),
-		RequestFits:  i.session.selectedChat.RequestFits,
 		Instructions: contextView.instructions,
 		Candidate:    candidate,
 		Trailer:      contextView.tail,
@@ -183,45 +184,46 @@ func (i *interactionModelContextReducer) compactContext(calling context.Context,
 		countable := contextView.compose(candidate)
 		if err := i.session.selectedChat.AdmitInput(countable); err != nil {
 			if !errors.Is(err, modeladapter.ErrUnsupportedInputModality) {
-				return nil, err
+				return interaction.PreparedContext{}, err
 			}
 			input.Counter = nil
 		}
 	}
 	compaction, err := invocationCompaction(invocation, input, i.session.hasPendingInputs())
 	if err != nil {
-		return nil, err
+		return interaction.PreparedContext{}, err
 	}
 	result, err := i.compactor.CompactModelContext(calling, compaction)
 	if err != nil {
 		if kind := coreinvocation.ClassifyFailure(err); kind == coreinvocation.FailureFailed || kind == coreinvocation.FailureNotExecuted {
 			err = &interaction.ContextFailure{Cause: err}
 		}
-		return nil, err
+		return interaction.PreparedContext{}, err
 	}
 	effective := contextView.canonical(result.Messages())
 	if err := i.rebind(effective); err != nil {
-		return nil, err
+		return interaction.PreparedContext{}, err
 	}
 	validation, err := i.admitContext(calling, preparation, effective, contextView.tail)
 	if err != nil {
-		return nil, err
+		return interaction.PreparedContext{}, err
 	}
 	estimate := result.EstimatedTokens()
 	if len(i.session.modelInputs) > 0 {
 		estimate, err = model.EstimateRequestTokens(validation)
 		if err != nil {
-			return nil, err
+			return interaction.PreparedContext{}, err
 		}
 	}
 	boundary, err := prepareCompactionBoundary(compaction, result)
 	if err != nil {
-		return nil, err
+		return interaction.PreparedContext{}, err
 	}
-	if err := i.session.material.prepare(invocation, validation, estimate, boundary); err != nil {
-		return nil, err
+	annotation, err := encodePreparedAnnotation(preparedAnnotation{EstimatedTokens: estimate, Compaction: boundary})
+	if err != nil {
+		return interaction.PreparedContext{}, err
 	}
-	return effective, nil
+	return interaction.PreparedContext{Messages: effective, Request: validation, Annotation: annotation}, nil
 }
 
 func prepareCompactionBoundary(compaction ModelContextCompaction, result ModelContextCompactionResult) (*preparedCompaction, error) {

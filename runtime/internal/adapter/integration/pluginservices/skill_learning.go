@@ -16,8 +16,8 @@ import (
 	plugincontract "github.com/Tangerg/flame/sdk/go/plugin/contract"
 	pluginmcp "github.com/Tangerg/flame/sdk/go/plugin/mcp"
 	"github.com/Tangerg/flame/sdk/go/plugin/skilllearning"
+	frame "github.com/Tangerg/frame/sdk/go"
 
-	"github.com/Tangerg/frame/sdk/go"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	skillspec "github.com/Tangerg/scope/skills"
 	"github.com/samber/lo"

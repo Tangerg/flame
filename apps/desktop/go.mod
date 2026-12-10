@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/Tangerg/flame/packages/local-runtime v0.0.0
 	github.com/Tangerg/flame/sdk/go v0.0.0
-	github.com/Tangerg/scope/httpguard v0.68.0
+	github.com/Tangerg/scope/httpguard v0.69.0
 	github.com/wailsapp/wails/v3 v3.1.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/tools v0.53.1-0.20261126161324-9b1bd87ef490
@@ -13,8 +13,8 @@ require (
 
 require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
-	github.com/Tangerg/frame v0.12.0 // indirect
-	github.com/Tangerg/scope/jsonschema v0.68.0 // indirect
+	github.com/Tangerg/frame v0.13.0 // indirect
+	github.com/Tangerg/scope/jsonschema v0.69.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/buger/jsonparser v1.6.1 // indirect
 	github.com/coder/websocket v1.8.16 // indirect

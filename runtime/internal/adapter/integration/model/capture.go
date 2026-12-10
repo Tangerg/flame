@@ -65,18 +65,18 @@ func (c ProviderCapture) Clone() ProviderCapture {
 	return c
 }
 
-func NewCapturedChat(selection flamemodel.Selection, capture ProviderCapture, model chat.Model, counter InputTokenCounter, release func(context.Context) error, fits func(context.Context, *chat.Request) (bool, error)) (ResolvedChat, error) {
+func NewCapturedChat(selection flamemodel.Selection, capture ProviderCapture, model chat.Model, counter InputTokenCounter, release func(context.Context) error) (ResolvedChat, error) {
 	if err := capture.ValidateSelection(selection); err != nil {
 		return ResolvedChat{}, err
 	}
-	if release == nil || fits == nil || capture.Chat.TokenCounting != (counter != nil) {
+	if release == nil || capture.Chat.TokenCounting != (counter != nil) {
 		return ResolvedChat{}, errors.New("model: captured provider lifetime and exact capabilities are required")
 	}
 	_, streaming := model.(chat.Streamer)
 	if capture.Chat.Streaming != streaming {
 		return ResolvedChat{}, errors.New("model: captured provider streaming capability changed")
 	}
-	resolved, err := NewResolvedChat(model, counter, capture.Chat.Metadata, Pricing(capture.Profile.ID, capture.Profile.Models), release, fits)
+	resolved, err := NewResolvedChat(model, counter, capture.Chat.Metadata, Pricing(capture.Profile.ID, capture.Profile.Models), release)
 	if err != nil {
 		return ResolvedChat{}, err
 	}

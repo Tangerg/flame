@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -29,16 +28,17 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 	const task = "ask three questions in sequence"
 	const questions = 3
 	const steer = "root guidance while the child was working"
-	const lateSteer = "root guidance while preparing the model request"
+	const lateSteer = "root guidance while the root model call is in flight"
 	inputs := []string{"extra context from first answer", "extra context from second answer"}
 	expectedInputs := []string{steer, inputs[0], inputs[1], lateSteer}
 	childEntered := make(chan struct{}, 1)
 	releaseChild := make(chan struct{})
-	preparing := make(chan struct{})
-	releasePreparation := make(chan struct{})
+	dispatched := make(chan struct{}, 1)
+	releaseDispatch := make(chan struct{})
 	model := delegateRestartModel{chat.ModelFunc(queuedInputsScript{
 		task: task, questions: questions, expectedInputs: expectedInputs,
 		childEntered: childEntered, releaseChild: releaseChild,
+		dispatched: dispatched, releaseDispatch: releaseDispatch,
 	}.Call)}
 	ctx := delivery.WithRequestMeta(t.Context(), protocol.RequestMeta{
 		ProtocolVersion: new(protocol.Version),
@@ -47,20 +47,6 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 			InterruptTypes: []protocol.InterruptType{protocol.InterruptQuestion},
 		},
 	})
-	var preparationOnce sync.Once
-	admit := func(ctx context.Context, request *chat.Request) (bool, error) {
-		if slices.ContainsFunc(request.Messages, func(message chat.Message) bool {
-			return message.Role == chat.RoleUser && message.Text() == inputs[1]
-		}) {
-			preparationOnce.Do(func() { close(preparing) })
-			select {
-			case <-releasePreparation:
-			case <-ctx.Done():
-				return false, context.Cause(ctx)
-			}
-		}
-		return true, nil
-	}
 	client, err := chatclient.New(model)
 	if err != nil {
 		t.Fatal(err)
@@ -73,7 +59,6 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 		cfg := protocolRuntimeConfig(t, stores, model)
 		cfg.modelProviders = queuedInputResolver{
 			staticTestChatResolver: staticTestChatResolver{client: &client, pricing: testsupport.Unpriced()},
-			admit:                  admit,
 		}
 		return buildProtocolRuntime(t, cfg, home)
 	}
@@ -156,14 +141,14 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 		}
 		observed := collectRunEvents(resumed)
 		if index == questions-1 {
-			waitForSignal(t, preparing, "the resumed root to prepare its model request")
+			waitForSignal(t, dispatched, "the resumed root to call its model")
 			if _, err := api.SteerRun(ctx, protocol.SteerRunRequest{
 				RunID: started.RunID, ExpectedSegmentID: released.SegmentID,
 				Input: []protocol.InputBlock{{Type: protocol.ContentBlockText, Text: lateSteer}},
 			}); err != nil {
 				t.Fatal(err)
 			}
-			close(releasePreparation)
+			close(releaseDispatch)
 		}
 		waitForRunEvents(t, observed, "answered question")
 	}
@@ -210,12 +195,11 @@ func TestQueuedUserInputsReachTheRootModelAfterRestart(t *testing.T) {
 
 type queuedInputResolver struct {
 	staticTestChatResolver
-	admit func(context.Context, *chat.Request) (bool, error)
 }
 
 func (r queuedInputResolver) OpenChat(_ context.Context, selection flamemodel.Selection, _ modelprovider.Connection) (modeladapter.ResolvedChat, error) {
 	return modeladapter.NewResolvedChat(r.client, nil, testsupport.ModelFacts(selection), r.pricing,
-		func(context.Context) error { return nil }, r.admit)
+		func(context.Context) error { return nil })
 }
 
 func (r queuedInputResolver) RestoreChat(ctx context.Context, selection flamemodel.Selection, _ *modeladapter.ProviderCapture) (modeladapter.ResolvedChat, error) {
@@ -231,6 +215,10 @@ type queuedInputsScript struct {
 	expectedInputs []string
 	childEntered   chan<- struct{}
 	releaseChild   <-chan struct{}
+	// The root's first call after the delegate holds until the late steer is
+	// admitted, so that steer can only reach a later call.
+	dispatched      chan<- struct{}
+	releaseDispatch <-chan struct{}
 }
 
 type queuedTranscript struct {
@@ -281,6 +269,11 @@ func (s queuedInputsScript) Call(ctx context.Context, request *chat.Request) (*c
 		}
 		call = chat.ToolCall{ID: fmt.Sprintf("question_%d", seen.answered), Name: "ask_user",
 			Arguments: fmt.Sprintf(`{"questions":[{"question":"Answer question %d"}]}`, seen.answered+1)}
+	case seen.delegateFinished && !seen.goalRead && slices.Equal(seen.received, s.expectedInputs[:len(s.expectedInputs)-1]):
+		if err := s.holdDispatch(ctx); err != nil {
+			return nil, err
+		}
+		call = chat.ToolCall{ID: "read_goal_after_inputs", Name: "get_goal", Arguments: "{}"}
 	case seen.delegateFinished:
 		if !slices.Equal(seen.received, s.expectedInputs) {
 			return nil, fmt.Errorf("root model received queued inputs %v", seen.received)
@@ -300,6 +293,19 @@ func (s queuedInputsScript) Call(ctx context.Context, request *chat.Request) (*c
 
 // holdChild announces the child's first call and waits for the test to steer
 // the root before letting it ask.
+func (s queuedInputsScript) holdDispatch(ctx context.Context) error {
+	select {
+	case s.dispatched <- struct{}{}:
+	default:
+	}
+	select {
+	case <-s.releaseDispatch:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 func (s queuedInputsScript) holdChild(ctx context.Context) error {
 	select {
 	case s.childEntered <- struct{}{}:

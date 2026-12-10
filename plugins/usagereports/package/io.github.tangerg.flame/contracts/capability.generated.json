@@ -4,24 +4,6 @@
     {
       "description": "Capture a daily or weekly core accounting report with its actual observation time and lower bound. Totals remain core-owned; saved reports are immutable.",
       "input": {
-        "$defs": {
-          "rpc.CaptureInput": {
-            "additionalProperties": false,
-            "properties": {
-              "period": {
-                "enum": [
-                  "daily",
-                  "weekly"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "period"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -41,37 +23,6 @@
       "kind": "command",
       "name": "flame.usage-reports/capture.v1",
       "output": {
-        "$defs": {
-          "rpc.Header": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "observedAt": {
-                "format": "date-time",
-                "type": "string"
-              },
-              "period": {
-                "enum": [
-                  "daily",
-                  "weekly"
-                ],
-                "type": "string"
-              },
-              "since": {
-                "format": "date-time",
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "period",
-              "observedAt"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -106,22 +57,6 @@
     {
       "description": "Remove one immutable saved report and return its original identity without changing core accounting evidence or totals.",
       "input": {
-        "$defs": {
-          "rpc.ReportInput": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "maxLength": 64,
-                "minLength": 64,
-                "type": "string"
-              }
-            },
-            "required": [
-              "id"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -158,22 +93,6 @@
     {
       "description": "Read one saved core report verbatim, preserving missing usage, unknown prices and recorded zeros.",
       "input": {
-        "$defs": {
-          "rpc.ReportInput": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "maxLength": 64,
-                "minLength": 64,
-                "type": "string"
-              }
-            },
-            "required": [
-              "id"
-            ],
-            "type": "object"
-          }
-        },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "additionalProperties": false,
         "properties": {
@@ -427,39 +346,6 @@
               "byScope",
               "sessions",
               "runs"
-            ],
-            "type": "object"
-          },
-          "rpc.Report[github.com/Tangerg/flame/runtime/protocol.UsageSummary]": {
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "observedAt": {
-                "format": "date-time",
-                "type": "string"
-              },
-              "period": {
-                "enum": [
-                  "daily",
-                  "weekly"
-                ],
-                "type": "string"
-              },
-              "since": {
-                "format": "date-time",
-                "type": "string"
-              },
-              "summary": {
-                "$ref": "#/$defs/protocol.UsageSummary"
-              }
-            },
-            "required": [
-              "id",
-              "period",
-              "observedAt",
-              "summary"
             ],
             "type": "object"
           }

@@ -23,7 +23,6 @@ including in tests and development commands.
 | `plugin/modelprovider`                                                                 | Installed chat, token counting, model facts and embedding adapters                   |
 | `plugin/hookprovider`                                                                  | Installed rule sources and original command outcomes                                 |
 | `plugin/sqlite`                                                                        | Atomic plugin mutations and durable receipts                                         |
-| `scopewire`                                                                            | Explicit portable encodings of Scope requests, responses and content                 |
 | `model`                                                                                | Provider/model selection, generation values and token estimates                      |
 | `identity`                                                                             | Shared resource identities, canonical digests and lexical constraints                |
 | `filesystem`                                                                           | File admission, path identity, directory resolution and leases                       |
@@ -125,16 +124,9 @@ external mutation. An existing Scope Failure already owns its kind, public
 output and diagnostic cause; the SDK returns it and any boundary wrapping
 unchanged. Execution cancellation remains control rather than model feedback.
 
-`scopewire` declares Scope's complete portable transport shapes with exact JSON
-numbers, base64 byte strings and explicit timestamp codecs. Scope still validates
-message roles, media sources, tool payloads, options and response semantics. The
-adapter checks numeric conversion before entering native model options, accepting
-equivalent spellings such as `0.7` and `7e-1` while refusing input that would round
-to another setting. Opaque provider metadata and tool details retain their original
-JSON. Model callbacks carry `scopewire.Request` and streamed increments carry
-`scopewire.ResponseDelta`; convert them to the corresponding Scope type when
-entering a native model or accumulator. Rebuild consumers and regenerate contracts
-together.
+Plugin contracts carry Scope's chat and Tool types directly. Frame admits them
+through their published schemas and decodes them with their own codecs, so
+unknown members are refused and numbers cross exactly as Scope declares them.
 
 Use the Go version in `go.mod`. From this directory run `GOWORK=off go test ./...`.
 Caller-chosen idempotency keys contain 1–255 visible ASCII characters without

@@ -18,7 +18,7 @@ func TestMissingOwnerReceiptNeverResubmitsAnUnconfirmedCommand(t *testing.T) {
 	installed := poMCPActivate(r, source)
 	server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "memory"}
 	r.poMCPTools(server, memoryToolsReady)
-	request := memoryAddRequest(r, memorycontract.AddInput{Scope: memorycontract.AddInputScopeUser, Content: "must not be silently resubmitted"})
+	request := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "must not be silently resubmitted"})
 	invoke := func() protocol.Failure {
 		return r.Endpoint().Invoke(t.Context(), delivery.PluginsCall, request, protocol.CallMetadata{IdempotencyKey: "uncertain", RequestMeta: protocol.RequestMeta{ProtocolVersion: new(protocol.Version)}}).Failure
 	}
@@ -30,7 +30,7 @@ func TestMissingOwnerReceiptNeverResubmitsAnUnconfirmedCommand(t *testing.T) {
 	if failure := invoke(); !errors.Is(failure, protocol.ErrInternalError) {
 		t.Fatalf("missing receipt was settled or resubmitted: %v", failure)
 	}
-	page := readMemoryPage(r, memorycontract.ListInput{Scope: memorycontract.ListInputScopeUser})
+	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
 	if len(page.Data) != 0 {
 		t.Fatalf("receipt lookup executed the original mutation: %+v", page.Data)
 	}
@@ -69,7 +69,7 @@ func TestObservedCommandNeverRetargetsToReplacementProvider(t *testing.T) {
 		return &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: id}, Name: "memory"}
 	}
 	r.poMCPTools(server(first.ID), memoryToolsReady)
-	request := memoryAddRequest(r, memorycontract.AddInput{Scope: memorycontract.AddInputScopeUser, Content: "original provider's fact"})
+	request := memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "original provider's fact"})
 	r.must(delivery.PluginsCall, request, "original-command")
 	r.must(delivery.PluginsUninstall, protocol.PluginRequest{InstallationID: first.ID}, "uninstall-observed")
 	second := r.installAndInspect(source, "replacement-install")
@@ -81,12 +81,12 @@ func TestObservedCommandNeverRetargetsToReplacementProvider(t *testing.T) {
 	if !errors.Is(replay.Failure, protocol.ErrInternalError) {
 		t.Fatalf("old identity adopted replacement provider: %v", replay.Failure)
 	}
-	page := readMemoryPage(r, memorycontract.ListInput{Scope: memorycontract.ListInputScopeUser})
+	page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
 	if len(page.Data) != 0 {
 		t.Fatalf("old command mutated replacement owner: %+v", page.Data)
 	}
-	created := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddInput{Scope: memorycontract.AddInputScopeUser, Content: "original provider's fact"}), "new-command")
-	page = readMemoryPage(r, memorycontract.ListInput{Scope: memorycontract.ListInputScopeUser})
+	created := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeUser, Content: "original provider's fact"}), "new-command")
+	page = readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeUser})
 	if len(page.Data) != 1 || generatedJSON(t, page.Data[0]) != generatedJSON(t, created) {
 		t.Fatalf("new command did not use replacement owner: %+v", page.Data)
 	}

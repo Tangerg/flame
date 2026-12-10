@@ -5,18 +5,11 @@
       "type": "string"
     },
     "RenderV1Input": {
-      "$ref": "#/$defs/RenderV1InputPluginDocumentIdentity"
-    },
-    "RenderV1InputPluginDocumentIdentity": {
       "additionalProperties": false,
       "properties": {
         "bytes": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "digest": {
@@ -30,18 +23,11 @@
       "type": "object"
     },
     "RenderV1Output": {
-      "$ref": "#/$defs/RenderV1OutputPluginDocumentIdentity"
-    },
-    "RenderV1OutputPluginDocumentIdentity": {
       "additionalProperties": false,
       "properties": {
         "bytes": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "digest": {

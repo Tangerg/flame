@@ -4,71 +4,65 @@ import type { JSONNumber } from "@frame/sdk/json";
 
 export type GetPolicyV1Input = Record<string, never>;
 
-export type GetPolicyV1Output = GetPolicyV1OutputRoutingSnapshot;
+export type GetPolicyV1Output = ({ revision: JSONNumber; rules: Array<GetPolicyV1OutputRule> }) & ({ rules?: unknown } & Record<string, unknown>);
 
-export interface GetPolicyV1OutputModelSelection {
+export interface GetPolicyV1OutputRule {
+  ceiling?: GetPolicyV1OutputSelectionLimits;
+  selection: GetPolicyV1OutputSelection;
+  use: "interaction" | "utility" | "independent";
+}
+
+export interface GetPolicyV1OutputSelection {
   model: string;
   provider: string;
   reasoningEffort: string;
 }
 
-export interface GetPolicyV1OutputModelSelectionLimits {
+export interface GetPolicyV1OutputSelectionLimits {
   inputKind: "text" | "request";
   maxInputBytes: JSONNumber;
   maxOutputTokens: JSONNumber;
 }
 
-export interface GetPolicyV1OutputRoutingRule {
-  ceiling?: GetPolicyV1OutputModelSelectionLimits;
-  selection: GetPolicyV1OutputModelSelection;
+export type ReplacePolicyV1Input = ({ expectedRevision: JSONNumber; rules: Array<ReplacePolicyV1InputRule> }) & ({ rules?: unknown } & Record<string, unknown>);
+
+export interface ReplacePolicyV1InputRule {
+  ceiling?: ReplacePolicyV1InputSelectionLimits;
+  selection: ReplacePolicyV1InputSelection;
   use: "interaction" | "utility" | "independent";
 }
 
-export type GetPolicyV1OutputRoutingSnapshot = ({ revision: JSONNumber; rules: Array<GetPolicyV1OutputRoutingRule> }) & ({ rules?: unknown } & Record<string, unknown>);
-
-export type ReplaceInput = ({ expectedRevision: JSONNumber; rules: Array<ReplacePolicyV1InputRoutingRule> }) & ({ rules?: unknown } & Record<string, unknown>);
-
-export type ReplacePolicyV1Input = ReplaceInput;
-
-export interface ReplacePolicyV1InputModelSelection {
+export interface ReplacePolicyV1InputSelection {
   model: string;
   provider: string;
   reasoningEffort: string;
 }
 
-export interface ReplacePolicyV1InputModelSelectionLimits {
+export interface ReplacePolicyV1InputSelectionLimits {
   inputKind: "text" | "request";
   maxInputBytes: JSONNumber;
   maxOutputTokens: JSONNumber;
 }
 
-export interface ReplacePolicyV1InputRoutingRule {
-  ceiling?: ReplacePolicyV1InputModelSelectionLimits;
-  selection: ReplacePolicyV1InputModelSelection;
+export type ReplacePolicyV1Output = ({ revision: JSONNumber; rules: Array<ReplacePolicyV1OutputRule> }) & ({ rules?: unknown } & Record<string, unknown>);
+
+export interface ReplacePolicyV1OutputRule {
+  ceiling?: ReplacePolicyV1OutputSelectionLimits;
+  selection: ReplacePolicyV1OutputSelection;
   use: "interaction" | "utility" | "independent";
 }
 
-export type ReplacePolicyV1Output = ReplacePolicyV1OutputRoutingSnapshot;
-
-export interface ReplacePolicyV1OutputModelSelection {
+export interface ReplacePolicyV1OutputSelection {
   model: string;
   provider: string;
   reasoningEffort: string;
 }
 
-export interface ReplacePolicyV1OutputModelSelectionLimits {
+export interface ReplacePolicyV1OutputSelectionLimits {
   inputKind: "text" | "request";
   maxInputBytes: JSONNumber;
   maxOutputTokens: JSONNumber;
 }
-
-export interface ReplacePolicyV1OutputRoutingRule {
-  ceiling?: ReplacePolicyV1OutputModelSelectionLimits;
-  selection: ReplacePolicyV1OutputModelSelection;
-  use: "interaction" | "utility" | "independent";
-}
-
-export type ReplacePolicyV1OutputRoutingSnapshot = ({ revision: JSONNumber; rules: Array<ReplacePolicyV1OutputRoutingRule> }) & ({ rules?: unknown } & Record<string, unknown>);
 
 export interface MethodInputs {
   "flame.model-router/get-policy.v1": GetPolicyV1Input;
@@ -82,5 +76,5 @@ export const METHODS = {
   ["flame.model-router/get-policy.v1"]: { kind: "query", target: "installation" },
   ["flame.model-router/replace-policy.v1"]: { kind: "command", target: "installation" },
 } as const;
-export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.model-router.v1", ["scope"]: "installation", contract: "5e43e4074f01a02b32fa0f84bd222645be7a5c13a08a19fdfe734e7342514b76" } as const;
-export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.model-router/get-policy.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.U25hcHNob3Q\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\"},\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz\"},\"selection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\"},\"use\":{\"allOf\":[{\"enum\":[\"interaction\",\"utility\",\"independent\"]}],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"allOf\":[{\"enum\":[\"text\",\"request\"]}],\"type\":\"string\"},\"maxInputBytes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\"},\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz\"},\"selection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\"},\"use\":{\"allOf\":[{\"enum\":[\"interaction\",\"utility\",\"independent\"]}],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvd2lyZQ.UmVwbGFjZUlucHV0\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\"},\"type\":\"array\"}},\"required\":[\"expectedRevision\",\"rules\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"allOf\":[{\"enum\":[\"text\",\"request\"]}],\"type\":\"string\"},\"maxInputBytes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\"},\"type\":\"array\"}},\"required\":[\"expectedRevision\",\"rules\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-router/replace-policy.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.U25hcHNob3Q\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\"},\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz\"},\"selection\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\"},\"use\":{\"allOf\":[{\"enum\":[\"interaction\",\"utility\",\"independent\"]}],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9u\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.U2VsZWN0aW9uTGltaXRz\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"allOf\":[{\"enum\":[\"text\",\"request\"]}],\"type\":\"string\"},\"maxInputBytes\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9tb2RlbA.c2VsZWN0aW9uSlNPTltzdHJpbmdd\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"revision\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbW9kZWxyb3V0ZXIvaW50ZXJuYWwvcm91dGluZw.UnVsZQ\"},\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.model-router.v1\",\"scope\":\"installation\"}";
+export const CAPABILITY = { ["composition"]: "collection", ["protocol"]: "io.github.tangerg.flame/plugin/1", ["reference"]: "flame.model-router.v1", ["scope"]: "installation", contract: "f3a150df9a043dde7966428f532ec5dfe7e800069eeb47205545d52a1a40adf1" } as const;
+export const CAPABILITY_JSON = "{\"composition\":\"collection\",\"methods\":[{\"description\":\"\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.model-router/get-policy.v1\",\"output\":{\"$defs\":{\"Rule\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/SelectionLimits\"},\"selection\":{\"$ref\":\"#/$defs/Selection\"},\"use\":{\"enum\":[\"interaction\",\"utility\",\"independent\"],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"SelectionLimits\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"enum\":[\"text\",\"request\"],\"type\":\"string\"},\"maxInputBytes\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/Rule\"},\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"\",\"input\":{\"$defs\":{\"Rule\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/SelectionLimits\"},\"selection\":{\"$ref\":\"#/$defs/Selection\"},\"use\":{\"enum\":[\"interaction\",\"utility\",\"independent\"],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"SelectionLimits\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"enum\":[\"text\",\"request\"],\"type\":\"string\"},\"maxInputBytes\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"expectedRevision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/Rule\"},\"type\":\"array\"}},\"required\":[\"expectedRevision\",\"rules\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.model-router/replace-policy.v1\",\"output\":{\"$defs\":{\"Rule\":{\"additionalProperties\":false,\"properties\":{\"ceiling\":{\"$ref\":\"#/$defs/SelectionLimits\"},\"selection\":{\"$ref\":\"#/$defs/Selection\"},\"use\":{\"enum\":[\"interaction\",\"utility\",\"independent\"],\"type\":\"string\"}},\"required\":[\"use\",\"selection\"],\"type\":\"object\"},\"Selection\":{\"$ref\":\"#/$defs/selectionJSON_string\"},\"SelectionLimits\":{\"additionalProperties\":false,\"properties\":{\"inputKind\":{\"enum\":[\"text\",\"request\"],\"type\":\"string\"},\"maxInputBytes\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"maxOutputTokens\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"inputKind\",\"maxInputBytes\",\"maxOutputTokens\"],\"type\":\"object\"},\"selectionJSON_string\":{\"additionalProperties\":false,\"properties\":{\"model\":{\"type\":\"string\"},\"provider\":{\"type\":\"string\"},\"reasoningEffort\":{\"type\":\"string\"}},\"required\":[\"model\",\"provider\",\"reasoningEffort\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"rules\":{\"maxItems\":3}}}],\"properties\":{\"revision\":{\"maximum\":9223372036854775807,\"minimum\":1,\"type\":\"integer\"},\"rules\":{\"items\":{\"$ref\":\"#/$defs/Rule\"},\"type\":\"array\"}},\"required\":[\"revision\",\"rules\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"flame.model-router.v1\",\"scope\":\"installation\"}";

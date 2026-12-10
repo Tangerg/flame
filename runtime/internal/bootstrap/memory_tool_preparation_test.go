@@ -66,8 +66,8 @@ func TestManagedMemoryToolUsesCapturedWorkspaceWithoutAnEmbeddingRole(t *testing
 			server := &protocol.MCPServerID{Origin: protocol.MCPOrigin{Type: protocol.MCPOriginInstallation, InstallationID: installed.ID}, Name: "memory"}
 			r.poMCPTools(server, memoryToolsReady)
 			if operation == memorycontract.SearchToolName {
-				item := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddInput{Scope: memorycontract.AddInputScopeProject, Cwd: cfg.defaultWorkspacePath, Content: fact}), "prepare-fact")
-				if item.Status != memorycontract.AddV3OutputContractItemStatusActive {
+				item := mustMemoryAdd(r, memoryAddRequest(r, memorycontract.AddV3Input{Scope: memorycontract.AddV3InputScopeProject, Cwd: cfg.defaultWorkspacePath, Content: fact}), "prepare-fact")
+				if item.Status != memorycontract.AddV3OutputItemStatusActive {
 					t.Fatal("human-created fact was not active")
 				}
 			}
@@ -87,7 +87,7 @@ func TestManagedMemoryToolUsesCapturedWorkspaceWithoutAnEmbeddingRole(t *testing
 			if !observed.Load() {
 				t.Fatal("actual Memory backend tool did not return its original workspace fact")
 			}
-			page := readMemoryPage(r, memorycontract.ListInput{Scope: memorycontract.ListInputScopeProject, Cwd: cfg.defaultWorkspacePath})
+			page := readMemoryPage(r, memorycontract.ListV3Input{Scope: memorycontract.ListV3InputScopeProject, Cwd: cfg.defaultWorkspacePath})
 			if len(page.Data) != 1 || page.Data[0].Content != fact {
 				t.Fatalf("human read did not observe the model's memory owner: %+v", page.Data)
 			}

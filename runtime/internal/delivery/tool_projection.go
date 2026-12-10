@@ -15,7 +15,7 @@ func presentToolSchema(definition toolcontract.Definition) (map[string]any, erro
 		return nil, fmt.Errorf("delivery: tool definition: %w", err)
 	}
 	var schema map[string]any
-	if err := json.Unmarshal(definition.InputSchema, &schema, framevalue.Numbers()); err != nil {
+	if err := json.Unmarshal(definition.InputSchema.JSON(), &schema, framevalue.Numbers()); err != nil {
 		return nil, fmt.Errorf("delivery: tool schema: %w", err)
 	}
 	return schema, nil

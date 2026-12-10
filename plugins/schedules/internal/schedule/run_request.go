@@ -6,7 +6,6 @@ import (
 
 	"github.com/Tangerg/flame/sdk/go/extension"
 	"github.com/Tangerg/flame/sdk/go/identity"
-	"github.com/Tangerg/flame/sdk/go/instant"
 	framecall "github.com/Tangerg/frame/sdk/go/call"
 )
 
@@ -64,7 +63,7 @@ func (r RunReference) Validate() error {
 
 type AcceptedRun struct {
 	RunReference
-	FiredAt instant.Timestamp `json:"firedAt" jsonschema:"format=date-time"`
+	FiredAt time.Time `json:"firedAt"`
 }
 
 func (s Schedule) AcceptRun(request RunRequest) (Schedule, error) {
@@ -78,8 +77,8 @@ func (s Schedule) AcceptRun(request RunRequest) (Schedule, error) {
 	}
 	// A delayed acceptance cannot replace a newer firing. At the same instant,
 	// the committed acceptance order identifies the last original conversation.
-	if !firedAt.Before(next.latestRun.FiredAt.Time) {
-		next.latestRun = AcceptedRun{RunReference: NewRunReference(request), FiredAt: instant.Timestamp{Time: firedAt}}
+	if !firedAt.Before(next.latestRun.FiredAt) {
+		next.latestRun = AcceptedRun{RunReference: NewRunReference(request), FiredAt: firedAt}
 	}
 	return next, nil
 }

@@ -2,186 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
     "CreateV2Input": {
-      "$ref": "#/$defs/Draft"
-    },
-    "CreateV2InputModelSelection": {
-      "additionalProperties": false,
-      "properties": {
-        "model": {
-          "type": "string"
-        },
-        "provider": {
-          "type": "string"
-        },
-        "reasoningEffort": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "model",
-        "provider",
-        "reasoningEffort"
-      ],
-      "type": "object"
-    },
-    "CreateV2Output": {
-      "$ref": "#/$defs/CreateV2OutputScheduleSnapshot"
-    },
-    "CreateV2OutputInstantTimestamp": {
-      "type": "string"
-    },
-    "CreateV2OutputModelSelection": {
-      "additionalProperties": false,
-      "properties": {
-        "model": {
-          "type": "string"
-        },
-        "provider": {
-          "type": "string"
-        },
-        "reasoningEffort": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "model",
-        "provider",
-        "reasoningEffort"
-      ],
-      "type": "object"
-    },
-    "CreateV2OutputScheduleAcceptedRun": {
-      "additionalProperties": false,
-      "properties": {
-        "firedAt": {
-          "$ref": "#/$defs/CreateV2OutputInstantTimestamp"
-        },
-        "runId": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "sessionId",
-        "runId",
-        "firedAt"
-      ],
-      "type": "object"
-    },
-    "CreateV2OutputScheduleSnapshot": {
-      "additionalProperties": false,
-      "properties": {
-        "createdAt": {
-          "$ref": "#/$defs/CreateV2OutputInstantTimestamp"
-        },
-        "cron": {
-          "type": "string"
-        },
-        "cwd": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "instructions": {
-          "type": "string"
-        },
-        "latestRun": {
-          "$ref": "#/$defs/CreateV2OutputScheduleAcceptedRun"
-        },
-        "modelSelection": {
-          "$ref": "#/$defs/CreateV2OutputModelSelection"
-        },
-        "nextRunAt": {
-          "$ref": "#/$defs/CreateV2OutputInstantTimestamp"
-        },
-        "projectId": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
-          "type": "integer"
-        },
-        "timeZone": {
-          "type": "string"
-        },
-        "title": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "title",
-        "instructions",
-        "cwd",
-        "modelSelection",
-        "cron",
-        "timeZone",
-        "createdAt",
-        "revision"
-      ],
-      "type": "object"
-    },
-    "DeleteInput": {
-      "additionalProperties": false,
-      "properties": {
-        "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
-          "description": "Schedule revision. The call is refused if the schedule changed since.",
-          "type": "integer"
-        },
-        "id": {
-          "description": "Schedule id from schedules_list.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "expectedRevision"
-      ],
-      "type": "object"
-    },
-    "DeleteResult": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "revision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
-          "type": "integer"
-        }
-      },
-      "required": [
-        "id",
-        "revision"
-      ],
-      "type": "object"
-    },
-    "DeleteV3Input": {
-      "$ref": "#/$defs/DeleteInput"
-    },
-    "DeleteV3Output": {
-      "$ref": "#/$defs/DeleteResult"
-    },
-    "Draft": {
       "additionalProperties": false,
       "properties": {
         "cron": {
@@ -197,7 +17,7 @@
           "type": "string"
         },
         "modelSelection": {
-          "$ref": "#/$defs/CreateV2InputModelSelection"
+          "$ref": "#/$defs/CreateV2InputSelection"
         },
         "projectId": {
           "type": "string"
@@ -219,53 +39,7 @@
       ],
       "type": "object"
     },
-    "ItemInput": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "description": "Schedule id from schedules_list.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "id"
-      ],
-      "type": "object"
-    },
-    "ListInput": {
-      "additionalProperties": false,
-      "properties": {
-        "cursor": {
-          "description": "next_cursor from the previous page. Omit for the first page.",
-          "type": "string"
-        },
-        "limit": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "description": "Maximum schedules per page, up to 100. Defaults to 100.",
-          "type": "integer"
-        },
-        "projectId": {
-          "description": "Only list the schedules of this project. Omit to list all.",
-          "type": "string"
-        }
-      },
-      "type": "object"
-    },
-    "ListV2Input": {
-      "$ref": "#/$defs/ListInput"
-    },
-    "ListV2Output": {
-      "$ref": "#/$defs/Page"
-    },
-    "ListV2OutputInstantTimestamp": {
-      "type": "string"
-    },
-    "ListV2OutputModelSelection": {
+    "CreateV2InputSelection": {
       "additionalProperties": false,
       "properties": {
         "model": {
@@ -285,31 +59,12 @@
       ],
       "type": "object"
     },
-    "ListV2OutputScheduleAcceptedRun": {
-      "additionalProperties": false,
-      "properties": {
-        "firedAt": {
-          "$ref": "#/$defs/ListV2OutputInstantTimestamp"
-        },
-        "runId": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "sessionId",
-        "runId",
-        "firedAt"
-      ],
-      "type": "object"
-    },
-    "ListV2OutputScheduleSnapshot": {
+    "CreateV2Output": {
       "additionalProperties": false,
       "properties": {
         "createdAt": {
-          "$ref": "#/$defs/ListV2OutputInstantTimestamp"
+          "format": "date-time",
+          "type": "string"
         },
         "cron": {
           "type": "string"
@@ -324,24 +79,21 @@
           "type": "string"
         },
         "latestRun": {
-          "$ref": "#/$defs/ListV2OutputScheduleAcceptedRun"
+          "$ref": "#/$defs/CreateV2OutputAcceptedRun"
         },
         "modelSelection": {
-          "$ref": "#/$defs/ListV2OutputModelSelection"
+          "$ref": "#/$defs/CreateV2OutputSelection"
         },
         "nextRunAt": {
-          "$ref": "#/$defs/ListV2OutputInstantTimestamp"
+          "format": "date-time",
+          "type": "string"
         },
         "projectId": {
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
+          "maximum": 18446744073709551615,
+          "minimum": 0,
           "type": "integer"
         },
         "timeZone": {
@@ -364,7 +116,106 @@
       ],
       "type": "object"
     },
-    "Page": {
+    "CreateV2OutputAcceptedRun": {
+      "additionalProperties": false,
+      "properties": {
+        "firedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "runId",
+        "firedAt"
+      ],
+      "type": "object"
+    },
+    "CreateV2OutputSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "reasoningEffort": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "provider",
+        "reasoningEffort"
+      ],
+      "type": "object"
+    },
+    "DeleteV3Input": {
+      "additionalProperties": false,
+      "properties": {
+        "expectedRevision": {
+          "description": "Schedule revision. The call is refused if the schedule changed since.",
+          "maximum": 18446744073709551615,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "description": "Schedule id from schedules_list.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "expectedRevision"
+      ],
+      "type": "object"
+    },
+    "DeleteV3Output": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 18446744073709551615,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "ListV2Input": {
+      "additionalProperties": false,
+      "properties": {
+        "cursor": {
+          "description": "next_cursor from the previous page. Omit for the first page.",
+          "type": "string"
+        },
+        "limit": {
+          "description": "Maximum schedules per page, up to 100. Defaults to 100.",
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "projectId": {
+          "description": "Only list the schedules of this project. Omit to list all.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ListV2Output": {
       "additionalProperties": false,
       "properties": {
         "nextCursor": {
@@ -372,7 +223,7 @@
         },
         "rows": {
           "items": {
-            "$ref": "#/$defs/ListV2OutputScheduleSnapshot"
+            "$ref": "#/$defs/Snapshot"
           },
           "type": "array"
         }
@@ -380,6 +231,47 @@
       "required": [
         "rows",
         "nextCursor"
+      ],
+      "type": "object"
+    },
+    "ListV2OutputAcceptedRun": {
+      "additionalProperties": false,
+      "properties": {
+        "firedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "runId",
+        "firedAt"
+      ],
+      "type": "object"
+    },
+    "ListV2OutputSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "reasoningEffort": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "provider",
+        "reasoningEffort"
       ],
       "type": "object"
     },
@@ -399,12 +291,19 @@
       "type": "object"
     },
     "RunNowV2Input": {
-      "$ref": "#/$defs/ItemInput"
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Schedule id from schedules_list.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
     },
     "RunNowV2Output": {
-      "$ref": "#/$defs/RunReference"
-    },
-    "RunReference": {
       "additionalProperties": false,
       "properties": {
         "runId": {
@@ -420,7 +319,64 @@
       ],
       "type": "object"
     },
-    "UpdateCommand": {
+    "Snapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "createdAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "cron": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "instructions": {
+          "type": "string"
+        },
+        "latestRun": {
+          "$ref": "#/$defs/ListV2OutputAcceptedRun"
+        },
+        "modelSelection": {
+          "$ref": "#/$defs/ListV2OutputSelection"
+        },
+        "nextRunAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 18446744073709551615,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "instructions",
+        "cwd",
+        "modelSelection",
+        "cron",
+        "timeZone",
+        "createdAt",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "UpdateV2Input": {
       "additionalProperties": false,
       "properties": {
         "cron": {
@@ -436,13 +392,9 @@
           "type": "boolean"
         },
         "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
           "description": "Schedule revision. The call is refused if the schedule changed since.",
+          "maximum": 18446744073709551615,
+          "minimum": 0,
           "type": "integer"
         },
         "id": {
@@ -476,60 +428,12 @@
       ],
       "type": "object"
     },
-    "UpdateV2Input": {
-      "$ref": "#/$defs/UpdateCommand"
-    },
     "UpdateV2Output": {
-      "$ref": "#/$defs/UpdateV2OutputScheduleSnapshot"
-    },
-    "UpdateV2OutputInstantTimestamp": {
-      "type": "string"
-    },
-    "UpdateV2OutputModelSelection": {
-      "additionalProperties": false,
-      "properties": {
-        "model": {
-          "type": "string"
-        },
-        "provider": {
-          "type": "string"
-        },
-        "reasoningEffort": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "model",
-        "provider",
-        "reasoningEffort"
-      ],
-      "type": "object"
-    },
-    "UpdateV2OutputScheduleAcceptedRun": {
-      "additionalProperties": false,
-      "properties": {
-        "firedAt": {
-          "$ref": "#/$defs/UpdateV2OutputInstantTimestamp"
-        },
-        "runId": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "sessionId",
-        "runId",
-        "firedAt"
-      ],
-      "type": "object"
-    },
-    "UpdateV2OutputScheduleSnapshot": {
       "additionalProperties": false,
       "properties": {
         "createdAt": {
-          "$ref": "#/$defs/UpdateV2OutputInstantTimestamp"
+          "format": "date-time",
+          "type": "string"
         },
         "cron": {
           "type": "string"
@@ -544,24 +448,21 @@
           "type": "string"
         },
         "latestRun": {
-          "$ref": "#/$defs/UpdateV2OutputScheduleAcceptedRun"
+          "$ref": "#/$defs/UpdateV2OutputAcceptedRun"
         },
         "modelSelection": {
-          "$ref": "#/$defs/UpdateV2OutputModelSelection"
+          "$ref": "#/$defs/UpdateV2OutputSelection"
         },
         "nextRunAt": {
-          "$ref": "#/$defs/UpdateV2OutputInstantTimestamp"
+          "format": "date-time",
+          "type": "string"
         },
         "projectId": {
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
+          "maximum": 18446744073709551615,
+          "minimum": 0,
           "type": "integer"
         },
         "timeZone": {
@@ -581,6 +482,47 @@
         "timeZone",
         "createdAt",
         "revision"
+      ],
+      "type": "object"
+    },
+    "UpdateV2OutputAcceptedRun": {
+      "additionalProperties": false,
+      "properties": {
+        "firedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "sessionId",
+        "runId",
+        "firedAt"
+      ],
+      "type": "object"
+    },
+    "UpdateV2OutputSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "reasoningEffort": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "provider",
+        "reasoningEffort"
       ],
       "type": "object"
     }

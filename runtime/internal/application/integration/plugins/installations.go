@@ -178,15 +178,15 @@ func (c *Coordinator) Install(ctx context.Context, request InstallRequest, reply
 	if err != nil {
 		return fmt.Errorf("plugins: admit installation: %w", err)
 	}
-	bound := withInstallationCommit(ctx, func(tx context.Context, change framehost.InstallationChange, _ []framevalue.Digest) error {
+	intent := InstallationIntent{settle: func(tx context.Context, change framehost.InstallationChange, _ []framevalue.Digest) error {
 		if change.Before != nil || change.After == nil || change.After.ID != id.Host() || change.After.Release != installation.Selected() {
 			return plugin.ErrStale
 		}
 		return reply(tx, func(context.Context) (plugin.Installation, error) {
 			return installation, nil
 		})
-	})
-	commitErr := c.framework.install(bound, installation, release)
+	}}
+	commitErr := c.framework.install(ctx, installation, release, intent)
 	if framehost.InstallationConclusion(commitErr) != framehost.Committed {
 		return FrameworkError(commitErr)
 	}
@@ -228,7 +228,7 @@ func changedServerIDs(installation plugin.Installation, before plugin.Snapshot, 
 	return ids, nil
 }
 
-func (c *Coordinator) commitInstallationChange(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, after plugin.Release) ([]mcpserver.ID, error) {
+func (c *Coordinator) commitInstallationChange(ctx context.Context, before plugin.Snapshot, installation plugin.Installation, after plugin.Release, intent InstallationIntent) ([]mcpserver.ID, error) {
 	expected, err := c.currentFrameworkInstallation(before)
 	if err != nil {
 		return nil, err
@@ -241,6 +241,7 @@ func (c *Coordinator) commitInstallationChange(ctx context.Context, before plugi
 	if err != nil {
 		return nil, err
 	}
+	config.Intent = intent
 	// The acknowledgement belongs to the committed installation. Each new backend acquisition
 	// joins prior instances before opening a session, so existing Uses can drain independently.
 	_, err = c.framework.host.Update(ctx, expected, config)

@@ -89,9 +89,9 @@ func TestGitHubTeamRestrictsOriginalDeliveryAndRetainsSignedWorkSources(t *testi
 			Target: framecall.Target{Scope: extension.ScopeInstallation, Reference: installed.ID},
 		}, Input: string(raw)}, key).(*protocol.CallPluginResponse)
 	}
-	readBoard := func(projectID string) testsupport.GitHubTeamBoard {
+	readBoard := func(projectID string) testsupport.GitHubTeamBoardV1Output {
 		t.Helper()
-		return decodeIssueDelivery[testsupport.GitHubTeamBoard](t, call("team-board", "", map[string]string{"projectId": projectID}))
+		return decodeIssueDelivery[testsupport.GitHubTeamBoardV1Output](t, call("team-board", "", map[string]string{"projectId": projectID}))
 	}
 	client := &http.Client{Timeout: 8 * time.Second}
 	request := func(method, path, body string, headers map[string]string, want int) []byte {
@@ -154,8 +154,8 @@ func TestGitHubTeamRestrictsOriginalDeliveryAndRetainsSignedWorkSources(t *testi
 	}
 
 	fixture.webhook(t, port, "team-original-work", githubIssueFixtureSecret, http.StatusAccepted)
-	list := func() testsupport.GitHubIssueDeliveryPage {
-		return decodeIssueDelivery[testsupport.GitHubIssueDeliveryPage](t, call("issue-deliveries", "", map[string]string{"projectId": project.ID}))
+	list := func() testsupport.GitHubIssueDeliveriesV1Output {
+		return decodeIssueDelivery[testsupport.GitHubIssueDeliveriesV1Output](t, call("issue-deliveries", "", map[string]string{"projectId": project.ID}))
 	}
 	status := "ready"
 	if goruntime.GOOS != "darwin" {
@@ -165,16 +165,16 @@ func TestGitHubTeamRestrictsOriginalDeliveryAndRetainsSignedWorkSources(t *testi
 	type membership struct{ ID, URL string }
 	grant := func(member, role string, projectAccess, machineAccess bool) membership {
 		t.Helper()
-		value := decodeIssueDelivery[testsupport.GitHubTeamGrantV1OutputWireTeamGrant](t, call("team-grant", "grant-"+member, map[string]any{
+		value := decodeIssueDelivery[testsupport.GitHubTeamGrantV1Output](t, call("team-grant", "grant-"+member, map[string]any{
 			"projectId": project.ID, "deliveryId": row.Id, "member": member, "role": role,
 			"projectAccess": projectAccess, "machineAccess": machineAccess,
 		}))
-		link := decodeIssueDelivery[testsupport.GitHubTeamInvite](t, call("team-invite", "", map[string]string{"projectId": project.ID, "id": value.Id}))
+		link := decodeIssueDelivery[testsupport.GitHubTeamInviteV1Output](t, call("team-invite", "", map[string]string{"projectId": project.ID, "id": value.Id}))
 		return membership{ID: value.Id, URL: link.Url}
 	}
 	revoke := func(member membership) {
 		t.Helper()
-		decodeIssueDelivery[testsupport.GitHubTeamRevokeV1OutputWireTeamGrant](t, call("team-revoke", "revoke-"+member.ID, map[string]string{"id": member.ID, "projectId": project.ID}))
+		decodeIssueDelivery[testsupport.GitHubTeamRevokeV1Output](t, call("team-revoke", "revoke-"+member.ID, map[string]string{"id": member.ID, "projectId": project.ID}))
 	}
 	taskURL := "/flame/team"
 	mobile := func(member membership, method, path, body string, want int) []byte {

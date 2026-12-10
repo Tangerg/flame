@@ -3,283 +3,277 @@ package memory
 
 import framevalue "github.com/Tangerg/frame/sdk/go/value"
 
-type AddInputScope string
+type AddV3InputScope string
 
 const (
-	AddInputScopeProject AddInputScope = "project"
-	AddInputScopeUser    AddInputScope = "user"
+	AddV3InputScopeProject AddV3InputScope = "project"
+	AddV3InputScopeUser    AddV3InputScope = "user"
 )
 
-func (AddInputScope) JSONSchemaEnum() []string {
-	return []string{string(AddInputScopeProject), string(AddInputScopeUser)}
+func (AddV3InputScope) JSONSchemaEnum() []string {
+	return []string{string(AddV3InputScopeProject), string(AddV3InputScopeUser)}
 }
 
-type AddV3OutputContractItemOrigin string
+type AddV3OutputItemOrigin string
 
 const (
-	AddV3OutputContractItemOriginAuto AddV3OutputContractItemOrigin = "auto"
-	AddV3OutputContractItemOriginUser AddV3OutputContractItemOrigin = "user"
+	AddV3OutputItemOriginAuto AddV3OutputItemOrigin = "auto"
+	AddV3OutputItemOriginUser AddV3OutputItemOrigin = "user"
 )
 
-func (AddV3OutputContractItemOrigin) JSONSchemaEnum() []string {
-	return []string{string(AddV3OutputContractItemOriginAuto), string(AddV3OutputContractItemOriginUser)}
+func (AddV3OutputItemOrigin) JSONSchemaEnum() []string {
+	return []string{string(AddV3OutputItemOriginAuto), string(AddV3OutputItemOriginUser)}
 }
 
-type AddV3OutputContractItemScope string
+type AddV3OutputItemScope string
 
 const (
-	AddV3OutputContractItemScopeProject AddV3OutputContractItemScope = "project"
-	AddV3OutputContractItemScopeUser    AddV3OutputContractItemScope = "user"
+	AddV3OutputItemScopeProject AddV3OutputItemScope = "project"
+	AddV3OutputItemScopeUser    AddV3OutputItemScope = "user"
 )
 
-func (AddV3OutputContractItemScope) JSONSchemaEnum() []string {
-	return []string{string(AddV3OutputContractItemScopeProject), string(AddV3OutputContractItemScopeUser)}
+func (AddV3OutputItemScope) JSONSchemaEnum() []string {
+	return []string{string(AddV3OutputItemScopeProject), string(AddV3OutputItemScopeUser)}
 }
 
-type AddV3OutputContractItemStatus string
+type AddV3OutputItemStatus string
 
 const (
-	AddV3OutputContractItemStatusActive   AddV3OutputContractItemStatus = "active"
-	AddV3OutputContractItemStatusPending  AddV3OutputContractItemStatus = "pending"
-	AddV3OutputContractItemStatusRejected AddV3OutputContractItemStatus = "rejected"
+	AddV3OutputItemStatusActive   AddV3OutputItemStatus = "active"
+	AddV3OutputItemStatusPending  AddV3OutputItemStatus = "pending"
+	AddV3OutputItemStatusRejected AddV3OutputItemStatus = "rejected"
 )
 
-func (AddV3OutputContractItemStatus) JSONSchemaEnum() []string {
-	return []string{string(AddV3OutputContractItemStatusActive), string(AddV3OutputContractItemStatusPending), string(AddV3OutputContractItemStatusRejected)}
+func (AddV3OutputItemStatus) JSONSchemaEnum() []string {
+	return []string{string(AddV3OutputItemStatusActive), string(AddV3OutputItemStatusPending), string(AddV3OutputItemStatusRejected)}
 }
 
-type ListInputScope string
+type ListV3InputScope string
 
 const (
-	ListInputScopeProject ListInputScope = "project"
-	ListInputScopeUser    ListInputScope = "user"
+	ListV3InputScopeProject ListV3InputScope = "project"
+	ListV3InputScopeUser    ListV3InputScope = "user"
 )
 
-func (ListInputScope) JSONSchemaEnum() []string {
-	return []string{string(ListInputScopeProject), string(ListInputScopeUser)}
+func (ListV3InputScope) JSONSchemaEnum() []string {
+	return []string{string(ListV3InputScopeProject), string(ListV3InputScopeUser)}
 }
 
-type ListV3OutputContractItemOrigin string
+type ListV3OutputItemOrigin string
 
 const (
-	ListV3OutputContractItemOriginAuto ListV3OutputContractItemOrigin = "auto"
-	ListV3OutputContractItemOriginUser ListV3OutputContractItemOrigin = "user"
+	ListV3OutputItemOriginAuto ListV3OutputItemOrigin = "auto"
+	ListV3OutputItemOriginUser ListV3OutputItemOrigin = "user"
 )
 
-func (ListV3OutputContractItemOrigin) JSONSchemaEnum() []string {
-	return []string{string(ListV3OutputContractItemOriginAuto), string(ListV3OutputContractItemOriginUser)}
+func (ListV3OutputItemOrigin) JSONSchemaEnum() []string {
+	return []string{string(ListV3OutputItemOriginAuto), string(ListV3OutputItemOriginUser)}
 }
 
-type ListV3OutputContractItemScope string
+type ListV3OutputItemScope string
 
 const (
-	ListV3OutputContractItemScopeProject ListV3OutputContractItemScope = "project"
-	ListV3OutputContractItemScopeUser    ListV3OutputContractItemScope = "user"
+	ListV3OutputItemScopeProject ListV3OutputItemScope = "project"
+	ListV3OutputItemScopeUser    ListV3OutputItemScope = "user"
 )
 
-func (ListV3OutputContractItemScope) JSONSchemaEnum() []string {
-	return []string{string(ListV3OutputContractItemScopeProject), string(ListV3OutputContractItemScopeUser)}
+func (ListV3OutputItemScope) JSONSchemaEnum() []string {
+	return []string{string(ListV3OutputItemScopeProject), string(ListV3OutputItemScopeUser)}
 }
 
-type ListV3OutputContractItemStatus string
+type ListV3OutputItemStatus string
 
 const (
-	ListV3OutputContractItemStatusActive   ListV3OutputContractItemStatus = "active"
-	ListV3OutputContractItemStatusPending  ListV3OutputContractItemStatus = "pending"
-	ListV3OutputContractItemStatusRejected ListV3OutputContractItemStatus = "rejected"
+	ListV3OutputItemStatusActive   ListV3OutputItemStatus = "active"
+	ListV3OutputItemStatusPending  ListV3OutputItemStatus = "pending"
+	ListV3OutputItemStatusRejected ListV3OutputItemStatus = "rejected"
 )
 
-func (ListV3OutputContractItemStatus) JSONSchemaEnum() []string {
-	return []string{string(ListV3OutputContractItemStatusActive), string(ListV3OutputContractItemStatusPending), string(ListV3OutputContractItemStatusRejected)}
+func (ListV3OutputItemStatus) JSONSchemaEnum() []string {
+	return []string{string(ListV3OutputItemStatusActive), string(ListV3OutputItemStatusPending), string(ListV3OutputItemStatusRejected)}
 }
 
-type ReviewInputDecision string
+type ReviewV3InputDecision string
 
 const (
-	ReviewInputDecisionApprove ReviewInputDecision = "approve"
-	ReviewInputDecisionReject  ReviewInputDecision = "reject"
+	ReviewV3InputDecisionApprove ReviewV3InputDecision = "approve"
+	ReviewV3InputDecisionReject  ReviewV3InputDecision = "reject"
 )
 
-func (ReviewInputDecision) JSONSchemaEnum() []string {
-	return []string{string(ReviewInputDecisionApprove), string(ReviewInputDecisionReject)}
+func (ReviewV3InputDecision) JSONSchemaEnum() []string {
+	return []string{string(ReviewV3InputDecisionApprove), string(ReviewV3InputDecisionReject)}
 }
 
-type UpdateV3OutputContractItemOrigin string
+type UpdateV3OutputOrigin string
 
 const (
-	UpdateV3OutputContractItemOriginAuto UpdateV3OutputContractItemOrigin = "auto"
-	UpdateV3OutputContractItemOriginUser UpdateV3OutputContractItemOrigin = "user"
+	UpdateV3OutputOriginAuto UpdateV3OutputOrigin = "auto"
+	UpdateV3OutputOriginUser UpdateV3OutputOrigin = "user"
 )
 
-func (UpdateV3OutputContractItemOrigin) JSONSchemaEnum() []string {
-	return []string{string(UpdateV3OutputContractItemOriginAuto), string(UpdateV3OutputContractItemOriginUser)}
+func (UpdateV3OutputOrigin) JSONSchemaEnum() []string {
+	return []string{string(UpdateV3OutputOriginAuto), string(UpdateV3OutputOriginUser)}
 }
 
-type UpdateV3OutputContractItemScope string
+type UpdateV3OutputScope string
 
 const (
-	UpdateV3OutputContractItemScopeProject UpdateV3OutputContractItemScope = "project"
-	UpdateV3OutputContractItemScopeUser    UpdateV3OutputContractItemScope = "user"
+	UpdateV3OutputScopeProject UpdateV3OutputScope = "project"
+	UpdateV3OutputScopeUser    UpdateV3OutputScope = "user"
 )
 
-func (UpdateV3OutputContractItemScope) JSONSchemaEnum() []string {
-	return []string{string(UpdateV3OutputContractItemScopeProject), string(UpdateV3OutputContractItemScopeUser)}
+func (UpdateV3OutputScope) JSONSchemaEnum() []string {
+	return []string{string(UpdateV3OutputScopeProject), string(UpdateV3OutputScopeUser)}
 }
 
-type UpdateV3OutputContractItemStatus string
+type UpdateV3OutputStatus string
 
 const (
-	UpdateV3OutputContractItemStatusActive   UpdateV3OutputContractItemStatus = "active"
-	UpdateV3OutputContractItemStatusPending  UpdateV3OutputContractItemStatus = "pending"
-	UpdateV3OutputContractItemStatusRejected UpdateV3OutputContractItemStatus = "rejected"
+	UpdateV3OutputStatusActive   UpdateV3OutputStatus = "active"
+	UpdateV3OutputStatusPending  UpdateV3OutputStatus = "pending"
+	UpdateV3OutputStatusRejected UpdateV3OutputStatus = "rejected"
 )
 
-func (UpdateV3OutputContractItemStatus) JSONSchemaEnum() []string {
-	return []string{string(UpdateV3OutputContractItemStatusActive), string(UpdateV3OutputContractItemStatusPending), string(UpdateV3OutputContractItemStatusRejected)}
+func (UpdateV3OutputStatus) JSONSchemaEnum() []string {
+	return []string{string(UpdateV3OutputStatusActive), string(UpdateV3OutputStatusPending), string(UpdateV3OutputStatusRejected)}
 }
 
-type AddInput struct {
-	Content string        `json:"content"`
-	Cwd     string        `json:"cwd"`
-	Project *string       `json:"project,omitzero"`
-	Scope   AddInputScope `json:"scope"`
+type AddV3Input struct {
+	Content string          `json:"content"`
+	Cwd     string          `json:"cwd"`
+	Project *string         `json:"project,omitzero"`
+	Scope   AddV3InputScope `json:"scope"`
 }
 
-type AddResult struct {
-	Changed bool                     `json:"changed"`
-	Item    *AddV3OutputContractItem `json:"item"`
+type AddV3Output struct {
+	Changed bool             `json:"changed"`
+	Item    *AddV3OutputItem `json:"item"`
 }
 
-type AddV3OutputAgentmemoryItemID string
-
-type AddV3OutputContractItem struct {
-	Content   string                        `json:"content"`
-	CreatedAt AddV3OutputInstantTimestamp   `json:"createdAt"`
-	Day       string                        `json:"day"`
-	Id        AddV3OutputAgentmemoryItemID  `json:"id"`
-	Origin    AddV3OutputContractItemOrigin `json:"origin"`
-	Pinned    bool                          `json:"pinned"`
-	Project   string                        `json:"project"`
-	Revision  framevalue.Number             `json:"revision"`
-	Scope     AddV3OutputContractItemScope  `json:"scope"`
-	SessionId string                        `json:"sessionId"`
-	Status    AddV3OutputContractItemStatus `json:"status"`
-	UpdatedAt AddV3OutputInstantTimestamp   `json:"updatedAt"`
+type AddV3OutputItem struct {
+	Content   string                `json:"content"`
+	CreatedAt string                `json:"createdAt"`
+	Day       string                `json:"day"`
+	Id        AddV3OutputItemID     `json:"id"`
+	Origin    AddV3OutputItemOrigin `json:"origin"`
+	Pinned    bool                  `json:"pinned"`
+	Project   string                `json:"project"`
+	Revision  framevalue.Number     `json:"revision"`
+	Scope     AddV3OutputItemScope  `json:"scope"`
+	SessionId string                `json:"sessionId"`
+	Status    AddV3OutputItemStatus `json:"status"`
+	UpdatedAt string                `json:"updatedAt"`
 }
 
-type AddV3OutputInstantTimestamp string
+type AddV3OutputItemID string
 
-type ContextInput struct {
+type ContextSection struct {
+	Items []ContextV1OutputItemID `json:"items"`
+	Text  string                  `json:"text"`
+}
+
+type ContextV1Input struct {
 	EmbeddingSpace string `json:"embeddingSpace"`
 	Project        string `json:"project"`
 	Query          string `json:"query"`
 }
 
-type ContextResult struct {
+type ContextV1Output struct {
 	Pinned   *ContextSection `json:"pinned,omitzero"`
 	Recalled *ContextSection `json:"recalled,omitzero"`
 }
 
-type ContextSection struct {
-	Items []ContextV1OutputAgentmemoryItemID `json:"items"`
-	Text  string                             `json:"text"`
-}
-
-type ContextV1OutputAgentmemoryItemID string
+type ContextV1OutputItemID string
 
 type Conversation struct {
 	MessageCount framevalue.Number `json:"messageCount"`
 	Transcript   string            `json:"transcript"`
 }
 
-type DeleteV3OutputContractAck struct {
-}
-
-type ItemInput struct {
+type DeleteV3Input struct {
 	ExpectedRevision framevalue.Number `json:"expectedRevision"`
 	Id               string            `json:"id"`
 }
 
-type ListInput struct {
+type DeleteV3Output struct {
+}
+
+type ListV3Input struct {
 	Cursor  string            `json:"cursor"`
 	Cwd     string            `json:"cwd"`
 	Limit   framevalue.Number `json:"limit,omitzero"`
 	Project *string           `json:"project,omitzero"`
-	Scope   ListInputScope    `json:"scope"`
+	Scope   ListV3InputScope  `json:"scope"`
 }
 
-type ListV3OutputAgentmemoryItemID string
-
-type ListV3OutputContractItem struct {
-	Content   string                         `json:"content"`
-	CreatedAt ListV3OutputInstantTimestamp   `json:"createdAt"`
-	Day       string                         `json:"day"`
-	Id        ListV3OutputAgentmemoryItemID  `json:"id"`
-	Origin    ListV3OutputContractItemOrigin `json:"origin"`
-	Pinned    bool                           `json:"pinned"`
-	Project   string                         `json:"project"`
-	Revision  framevalue.Number              `json:"revision"`
-	Scope     ListV3OutputContractItemScope  `json:"scope"`
-	SessionId string                         `json:"sessionId"`
-	Status    ListV3OutputContractItemStatus `json:"status"`
-	UpdatedAt ListV3OutputInstantTimestamp   `json:"updatedAt"`
+type ListV3Output struct {
+	Capacity   framevalue.Number   `json:"capacity"`
+	NextCursor string              `json:"nextCursor"`
+	Rows       []*ListV3OutputItem `json:"rows"`
 }
 
-type ListV3OutputInstantTimestamp string
+type ListV3OutputItem struct {
+	Content   string                 `json:"content"`
+	CreatedAt string                 `json:"createdAt"`
+	Day       string                 `json:"day"`
+	Id        ListV3OutputItemID     `json:"id"`
+	Origin    ListV3OutputItemOrigin `json:"origin"`
+	Pinned    bool                   `json:"pinned"`
+	Project   string                 `json:"project"`
+	Revision  framevalue.Number      `json:"revision"`
+	Scope     ListV3OutputItemScope  `json:"scope"`
+	SessionId string                 `json:"sessionId"`
+	Status    ListV3OutputItemStatus `json:"status"`
+	UpdatedAt string                 `json:"updatedAt"`
+}
 
-type MaintenanceInput struct {
+type ListV3OutputItemID string
+
+type MaintainV2Input struct {
 	Compacted    bool          `json:"compacted"`
 	Conversation *Conversation `json:"conversation"`
 	Project      string        `json:"project"`
 	SessionId    string        `json:"sessionId"`
 }
 
-type MaintenanceResult struct {
+type MaintainV2Output struct {
 	Published bool `json:"published"`
 }
 
-type Page struct {
-	Capacity   framevalue.Number           `json:"capacity"`
-	NextCursor string                      `json:"nextCursor"`
-	Rows       []*ListV3OutputContractItem `json:"rows"`
+type ReviewV3Input struct {
+	Decision         ReviewV3InputDecision `json:"decision"`
+	ExpectedRevision framevalue.Number     `json:"expectedRevision"`
+	Id               string                `json:"id"`
 }
 
-type ReviewInput struct {
-	Decision         ReviewInputDecision `json:"decision"`
-	ExpectedRevision framevalue.Number   `json:"expectedRevision"`
-	Id               string              `json:"id"`
+type ReviewV3Output struct {
 }
 
-type ReviewV3OutputContractAck struct {
-}
-
-type UpdateInput struct {
+type UpdateV3Input struct {
 	Content          *string           `json:"content,omitzero"`
 	ExpectedRevision framevalue.Number `json:"expectedRevision"`
 	Id               string            `json:"id"`
 	Pinned           *bool             `json:"pinned,omitzero"`
 }
 
-type UpdateV3OutputAgentmemoryItemID string
-
-type UpdateV3OutputContractItem struct {
-	Content   string                           `json:"content"`
-	CreatedAt UpdateV3OutputInstantTimestamp   `json:"createdAt"`
-	Day       string                           `json:"day"`
-	Id        UpdateV3OutputAgentmemoryItemID  `json:"id"`
-	Origin    UpdateV3OutputContractItemOrigin `json:"origin"`
-	Pinned    bool                             `json:"pinned"`
-	Project   string                           `json:"project"`
-	Revision  framevalue.Number                `json:"revision"`
-	Scope     UpdateV3OutputContractItemScope  `json:"scope"`
-	SessionId string                           `json:"sessionId"`
-	Status    UpdateV3OutputContractItemStatus `json:"status"`
-	UpdatedAt UpdateV3OutputInstantTimestamp   `json:"updatedAt"`
+type UpdateV3Output struct {
+	Content   string               `json:"content"`
+	CreatedAt string               `json:"createdAt"`
+	Day       string               `json:"day"`
+	Id        UpdateV3OutputItemID `json:"id"`
+	Origin    UpdateV3OutputOrigin `json:"origin"`
+	Pinned    bool                 `json:"pinned"`
+	Project   string               `json:"project"`
+	Revision  framevalue.Number    `json:"revision"`
+	Scope     UpdateV3OutputScope  `json:"scope"`
+	SessionId string               `json:"sessionId"`
+	Status    UpdateV3OutputStatus `json:"status"`
+	UpdatedAt string               `json:"updatedAt"`
 }
 
-type UpdateV3OutputInstantTimestamp string
+type UpdateV3OutputItemID string
 
-const CapabilityJSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"Add a human-authored memory item in the requested scope.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWRkSW5wdXQ\":{\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"scope\":{\"allOf\":[{\"enum\":[\"project\",\"user\"]}],\"type\":\"string\"}},\"required\":[\"scope\",\"cwd\",\"content\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"scope\":{\"allOf\":[{\"enum\":[\"project\",\"user\"]}],\"type\":\"string\"}},\"required\":[\"scope\",\"cwd\",\"content\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/add.v3\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\":{\"allOf\":[{\"pattern\":\"^mem_[0-9a-f]{32}$\"}],\"type\":\"string\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWRkUmVzdWx0\":{\"additionalProperties\":false,\"properties\":{\"changed\":{\"type\":\"boolean\"},\"item\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\"}},\"required\":[\"item\",\"changed\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"content\":{\"maxLength\":4096},\"revision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"content\":{\"pattern\":\"\\\\S\",\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"day\":{\"type\":\"string\"},\"id\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\"},\"origin\":{\"allOf\":[{\"enum\":[\"auto\",\"user\"]}],\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"minimum\":1,\"type\":\"integer\"},\"scope\":{\"allOf\":[{\"enum\":[\"project\",\"user\"]}],\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"status\":{\"allOf\":[{\"enum\":[\"active\",\"pending\",\"rejected\"]}],\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"}},\"required\":[\"id\",\"revision\",\"scope\",\"project\",\"content\",\"origin\",\"status\",\"pinned\",\"sessionId\",\"day\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"changed\":{\"type\":\"boolean\"},\"item\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\"}},\"required\":[\"item\",\"changed\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Prepare pinned and recalled reference data from one visible memory snapshot.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dElucHV0\":{\"additionalProperties\":false,\"properties\":{\"embeddingSpace\":{\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"query\":{\"type\":\"string\"}},\"required\":[\"project\",\"query\",\"embeddingSpace\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"embeddingSpace\":{\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"query\":{\"type\":\"string\"}},\"required\":[\"project\",\"query\",\"embeddingSpace\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.memory/context.v1\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\":{\"allOf\":[{\"pattern\":\"^mem_[0-9a-f]{32}$\"}],\"type\":\"string\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFJlc3VsdA\":{\"additionalProperties\":false,\"properties\":{\"pinned\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24\"},\"recalled\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24\"}},\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24\":{\"additionalProperties\":false,\"properties\":{\"items\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\"},\"minItems\":1,\"type\":\"array\"},\"text\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"text\",\"items\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"pinned\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24\"},\"recalled\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udGV4dFNlY3Rpb24\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Delete one memory item through its private owner.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbUlucHV0\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"expectedRevision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"expectedRevision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"expectedRevision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/delete.v3\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWNr\":{\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"List memory items visible in the requested scope.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.TGlzdElucHV0\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"limit\":{\"maximum\":100,\"minimum\":1}}}],\"properties\":{\"cursor\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"scope\":{\"allOf\":[{\"enum\":[\"project\",\"user\"]}],\"type\":\"string\"}},\"required\":[\"scope\",\"cwd\",\"cursor\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"limit\":{\"maximum\":100,\"minimum\":1}}}],\"properties\":{\"cursor\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"limit\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"scope\":{\"allOf\":[{\"enum\":[\"project\",\"user\"]}],\"type\":\"string\"}},\"required\":[\"scope\",\"cwd\",\"cursor\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.memory/list.v3\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\":{\"allOf\":[{\"pattern\":\"^mem_[0-9a-f]{32}$\"}],\"type\":\"string\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"content\":{\"maxLength\":4096},\"revision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"content\":{\"pattern\":\"\\\\S\",\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"day\":{\"type\":\"string\"},\"id\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\"},\"origin\":{\"allOf\":[{\"enum\":[\"auto\",\"user\"]}],\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"minimum\":1,\"type\":\"integer\"},\"scope\":{\"allOf\":[{\"enum\":[\"project\",\"user\"]}],\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"status\":{\"allOf\":[{\"enum\":[\"active\",\"pending\",\"rejected\"]}],\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"}},\"required\":[\"id\",\"revision\",\"scope\",\"project\",\"content\",\"origin\",\"status\",\"pinned\",\"sessionId\",\"day\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.UGFnZQ\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"capacity\":{\"maximum\":512,\"minimum\":512},\"rows\":{\"maxItems\":100}}}],\"properties\":{\"capacity\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\"},\"type\":\"array\"}},\"required\":[\"rows\",\"nextCursor\",\"capacity\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"capacity\":{\"maximum\":512,\"minimum\":512},\"rows\":{\"maxItems\":100}}}],\"properties\":{\"capacity\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\"},\"type\":\"array\"}},\"required\":[\"rows\",\"nextCursor\",\"capacity\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Extract and curate captured conversation under the private ledger and watermark.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udmVyc2F0aW9u\":{\"additionalProperties\":false,\"properties\":{\"messageCount\":{\"allOf\":[{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808}],\"type\":\"integer\"},\"transcript\":{\"type\":\"string\"}},\"required\":[\"messageCount\",\"transcript\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.TWFpbnRlbmFuY2VJbnB1dA\":{\"additionalProperties\":false,\"properties\":{\"compacted\":{\"type\":\"boolean\"},\"conversation\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udmVyc2F0aW9u\"},\"project\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"project\",\"compacted\",\"conversation\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"compacted\":{\"type\":\"boolean\"},\"conversation\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.Q29udmVyc2F0aW9u\"},\"project\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"project\",\"compacted\",\"conversation\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/maintain.v2\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.TWFpbnRlbmFuY2VSZXN1bHQ\":{\"additionalProperties\":false,\"properties\":{\"published\":{\"type\":\"boolean\"}},\"required\":[\"published\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"published\":{\"type\":\"boolean\"}},\"required\":[\"published\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Apply a human review decision to a pending memory item.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.UmV2aWV3SW5wdXQ\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"expectedRevision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"decision\":{\"allOf\":[{\"enum\":[\"approve\",\"reject\"]}],\"type\":\"string\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\",\"decision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"expectedRevision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"decision\":{\"allOf\":[{\"enum\":[\"approve\",\"reject\"]}],\"type\":\"string\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\",\"decision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/review.v3\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.QWNr\":{\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Edit the current content or pin state of a memory item.\",\"input\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.VXBkYXRlSW5wdXQ\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"expectedRevision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"content\":{\"type\":\"string\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"expectedRevision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"content\":{\"type\":\"string\"},\"expectedRevision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"minimum\":1,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/update.v3\",\"output\":{\"$defs\":{\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\":{\"allOf\":[{\"pattern\":\"^mem_[0-9a-f]{32}$\"}],\"type\":\"string\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2NvbnRyYWN0.SXRlbQ\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"content\":{\"maxLength\":4096},\"revision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"content\":{\"pattern\":\"\\\\S\",\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"day\":{\"type\":\"string\"},\"id\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\"},\"origin\":{\"allOf\":[{\"enum\":[\"auto\",\"user\"]}],\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"minimum\":1,\"type\":\"integer\"},\"scope\":{\"allOf\":[{\"enum\":[\"project\",\"user\"]}],\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"status\":{\"allOf\":[{\"enum\":[\"active\",\"pending\",\"rejected\"]}],\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"}},\"required\":[\"id\",\"revision\",\"scope\",\"project\",\"content\",\"origin\",\"status\",\"pinned\",\"sessionId\",\"day\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\":{\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"content\":{\"maxLength\":4096},\"revision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"content\":{\"pattern\":\"\\\\S\",\"type\":\"string\"},\"createdAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"},\"day\":{\"type\":\"string\"},\"id\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3BsdWdpbnMvbWVtb3J5L2ludGVybmFsL2FnZW50bWVtb3J5.SXRlbUlE\"},\"origin\":{\"allOf\":[{\"enum\":[\"auto\",\"user\"]}],\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"},\"project\":{\"type\":\"string\"},\"revision\":{\"allOf\":[{\"maximum\":18446744073709551615,\"minimum\":0}],\"minimum\":1,\"type\":\"integer\"},\"scope\":{\"allOf\":[{\"enum\":[\"project\",\"user\"]}],\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"status\":{\"allOf\":[{\"enum\":[\"active\",\"pending\",\"rejected\"]}],\"type\":\"string\"},\"updatedAt\":{\"$ref\":\"#/$defs/go_Z2l0aHViLmNvbS9UYW5nZXJnL2ZsYW1lL3Nkay9nby9pbnN0YW50.VGltZXN0YW1w\"}},\"required\":[\"id\",\"revision\",\"scope\",\"project\",\"content\",\"origin\",\"status\",\"pinned\",\"sessionId\",\"day\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"memory\",\"scope\":\"installation\"}"
+const CapabilityJSON = "{\"composition\":\"selection\",\"methods\":[{\"description\":\"Add a human-authored memory item in the requested scope.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"content\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"}},\"required\":[\"scope\",\"cwd\",\"content\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/add.v3\",\"output\":{\"$defs\":{\"Item\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"content\":{\"maxLength\":4096},\"revision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"content\":{\"pattern\":\"\\\\S\",\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"day\":{\"type\":\"string\"},\"id\":{\"$ref\":\"#/$defs/ItemID\"},\"origin\":{\"enum\":[\"auto\",\"user\"],\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":1,\"type\":\"integer\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"status\":{\"enum\":[\"active\",\"pending\",\"rejected\"],\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"scope\",\"project\",\"content\",\"origin\",\"status\",\"pinned\",\"sessionId\",\"day\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"ItemID\":{\"pattern\":\"^mem_[0-9a-f]{32}$\",\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"changed\":{\"type\":\"boolean\"},\"item\":{\"$ref\":\"#/$defs/Item\"}},\"required\":[\"item\",\"changed\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Prepare pinned and recalled reference data from one visible memory snapshot.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"embeddingSpace\":{\"type\":\"string\"},\"project\":{\"type\":\"string\"},\"query\":{\"type\":\"string\"}},\"required\":[\"project\",\"query\",\"embeddingSpace\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.memory/context.v1\",\"output\":{\"$defs\":{\"ContextSection\":{\"additionalProperties\":false,\"properties\":{\"items\":{\"items\":{\"$ref\":\"#/$defs/ItemID\"},\"minItems\":1,\"type\":\"array\"},\"text\":{\"minLength\":1,\"type\":\"string\"}},\"required\":[\"text\",\"items\"],\"type\":\"object\"},\"ItemID\":{\"pattern\":\"^mem_[0-9a-f]{32}$\",\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"pinned\":{\"$ref\":\"#/$defs/ContextSection\"},\"recalled\":{\"$ref\":\"#/$defs/ContextSection\"}},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Delete one memory item through its private owner.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"expectedRevision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"expectedRevision\":{\"maximum\":18446744073709551615,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/delete.v3\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"List memory items visible in the requested scope.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"limit\":{\"maximum\":100,\"minimum\":1}}}],\"properties\":{\"cursor\":{\"type\":\"string\"},\"cwd\":{\"type\":\"string\"},\"limit\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"project\":{\"type\":\"string\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"}},\"required\":[\"scope\",\"cwd\",\"cursor\"],\"type\":\"object\"},\"kind\":\"query\",\"name\":\"flame.memory/list.v3\",\"output\":{\"$defs\":{\"Item\":{\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"content\":{\"maxLength\":4096},\"revision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"content\":{\"pattern\":\"\\\\S\",\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"day\":{\"type\":\"string\"},\"id\":{\"$ref\":\"#/$defs/ItemID\"},\"origin\":{\"enum\":[\"auto\",\"user\"],\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":1,\"type\":\"integer\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"status\":{\"enum\":[\"active\",\"pending\",\"rejected\"],\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"scope\",\"project\",\"content\",\"origin\",\"status\",\"pinned\",\"sessionId\",\"day\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"ItemID\":{\"pattern\":\"^mem_[0-9a-f]{32}$\",\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"capacity\":{\"maximum\":512,\"minimum\":512},\"rows\":{\"maxItems\":100}}}],\"properties\":{\"capacity\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"nextCursor\":{\"type\":\"string\"},\"rows\":{\"items\":{\"$ref\":\"#/$defs/Item\"},\"type\":\"array\"}},\"required\":[\"rows\",\"nextCursor\",\"capacity\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Extract and curate captured conversation under the private ledger and watermark.\",\"input\":{\"$defs\":{\"Conversation\":{\"additionalProperties\":false,\"properties\":{\"messageCount\":{\"maximum\":9223372036854775807,\"minimum\":-9223372036854775808,\"type\":\"integer\"},\"transcript\":{\"type\":\"string\"}},\"required\":[\"messageCount\",\"transcript\"],\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"compacted\":{\"type\":\"boolean\"},\"conversation\":{\"$ref\":\"#/$defs/Conversation\"},\"project\":{\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"}},\"required\":[\"sessionId\",\"project\",\"compacted\",\"conversation\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/maintain.v2\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"published\":{\"type\":\"boolean\"}},\"required\":[\"published\"],\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Apply a human review decision to a pending memory item.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"expectedRevision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"decision\":{\"enum\":[\"approve\",\"reject\"],\"type\":\"string\"},\"expectedRevision\":{\"maximum\":18446744073709551615,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"type\":\"string\"}},\"required\":[\"id\",\"expectedRevision\",\"decision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/review.v3\",\"output\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"},\"target\":\"installation\"},{\"description\":\"Edit the current content or pin state of a memory item.\",\"input\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"expectedRevision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"content\":{\"type\":\"string\"},\"expectedRevision\":{\"maximum\":18446744073709551615,\"minimum\":1,\"type\":\"integer\"},\"id\":{\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"expectedRevision\"],\"type\":\"object\"},\"kind\":\"command\",\"name\":\"flame.memory/update.v3\",\"output\":{\"$defs\":{\"ItemID\":{\"pattern\":\"^mem_[0-9a-f]{32}$\",\"type\":\"string\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"allOf\":[{\"properties\":{\"content\":{\"maxLength\":4096},\"revision\":{\"maximum\":9.007199254740991e+15}}}],\"properties\":{\"content\":{\"pattern\":\"\\\\S\",\"type\":\"string\"},\"createdAt\":{\"format\":\"date-time\",\"type\":\"string\"},\"day\":{\"type\":\"string\"},\"id\":{\"$ref\":\"#/$defs/ItemID\"},\"origin\":{\"enum\":[\"auto\",\"user\"],\"type\":\"string\"},\"pinned\":{\"type\":\"boolean\"},\"project\":{\"type\":\"string\"},\"revision\":{\"maximum\":18446744073709551615,\"minimum\":1,\"type\":\"integer\"},\"scope\":{\"enum\":[\"project\",\"user\"],\"type\":\"string\"},\"sessionId\":{\"type\":\"string\"},\"status\":{\"enum\":[\"active\",\"pending\",\"rejected\"],\"type\":\"string\"},\"updatedAt\":{\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"id\",\"revision\",\"scope\",\"project\",\"content\",\"origin\",\"status\",\"pinned\",\"sessionId\",\"day\",\"createdAt\",\"updatedAt\"],\"type\":\"object\"},\"target\":\"installation\"}],\"protocol\":\"io.github.tangerg.flame/plugin/1\",\"reference\":\"memory\",\"scope\":\"installation\"}"
 
 const AddV3Method = "flame.memory/add.v3"
 

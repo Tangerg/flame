@@ -44,7 +44,7 @@ const (
 
 func TestLiveDeepSeekManualScheduleRun(t *testing.T) {
 	fixture := newLiveDeepSeekFixture(t, 3*time.Minute)
-	creation := fixtureScheduleCreateRequest(t, fixture, testsupport.SchedulesDraft{Enabled: true, Title: "Live DeepSeek Schedule E2E", Instructions: "Reply exactly " + liveScheduleMarker + ". Do not call tools or ask the user anything.", Cwd: fixture.workspace, Cron: "0 0 1 1 *", TimeZone: "UTC"})
+	creation := fixtureScheduleCreateRequest(t, fixture, testsupport.SchedulesCreateV2Input{Enabled: true, Title: "Live DeepSeek Schedule E2E", Instructions: "Reply exactly " + liveScheduleMarker + ". Do not call tools or ask the user anything.", Cwd: fixture.workspace, Cron: "0 0 1 1 *", TimeZone: "UTC"})
 	created, err := fixtureScheduleCreate(fixture, creation)
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +131,7 @@ func TestLiveDeepSeekManualScheduleRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input, err := json.Marshal(testsupport.SchedulesListInput{})
+	input, err := json.Marshal(testsupport.SchedulesListV2Input{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestLiveDeepSeekManualScheduleRun(t *testing.T) {
 	if err != nil || reply.Failure != nil {
 		t.Fatalf("installed schedules: %+v, %v", reply, err)
 	}
-	var schedules testsupport.SchedulesPage
+	var schedules testsupport.SchedulesListV2Output
 	if err := json.Unmarshal([]byte(reply.Output), &schedules); err != nil {
 		t.Fatal(err)
 	}

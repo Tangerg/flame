@@ -25,21 +25,19 @@ type ResolvedChat struct {
 	capture           *ProviderCapture
 	pricing           accounting.Pricing
 	close             func(context.Context) error
-	fits              func(context.Context, *corechat.Request) (bool, error)
 }
 
-// The provider owns pricing, release and the request-fit check; a token
-// counter and catalog metadata are capabilities a provider may lack.
+// The provider owns pricing and release; a token counter and catalog metadata
+// are capabilities a provider may lack.
 func NewResolvedChat(
 	model corechat.Model,
 	counter InputTokenCounter,
 	metadata *catalog.Model,
 	pricing accounting.Pricing,
 	release func(context.Context) error,
-	fits func(context.Context, *corechat.Request) (bool, error),
 ) (ResolvedChat, error) {
-	if lo.IsNil(model) || pricing == nil || release == nil || fits == nil {
-		return ResolvedChat{}, errors.New("model: resolved chat requires a model, pricing, release and request-fit check")
+	if lo.IsNil(model) || pricing == nil || release == nil {
+		return ResolvedChat{}, errors.New("model: resolved chat requires a model, pricing and release")
 	}
 	if counter != nil && lo.IsNil(counter) {
 		return ResolvedChat{}, errors.New("model: resolved chat input token counter is nil")
@@ -51,7 +49,7 @@ func NewResolvedChat(
 		cloned := metadata.Clone()
 		metadata = &cloned
 	}
-	return ResolvedChat{model: model, inputTokenCounter: counter, metadata: metadata, pricing: pricing, close: release, fits: fits}, nil
+	return ResolvedChat{model: model, inputTokenCounter: counter, metadata: metadata, pricing: pricing, close: release}, nil
 }
 
 func (r ResolvedChat) Capture() (ProviderCapture, bool) {

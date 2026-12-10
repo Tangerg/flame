@@ -27,7 +27,7 @@ func define() (*plugincontract.Capability, error) {
 	if err != nil {
 		return nil, err
 	}
-	request, err := pluginmcp.NewMethod[httpreq.Request, wire.HTTPResponse](frame.MethodConfig{Name: "flame.web/request.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute one HTTP request within the installed host allowlist. GET and HEAD are allowed; other methods are refused. Responses are bounded to 256 KiB. Preserve the command identity: an unconfirmed request must never be resubmitted."})
+	request, err := pluginmcp.NewMethod[httpreq.Request, httpreq.Response](frame.MethodConfig{Name: "flame.web/request.v1", Kind: frame.Command, Target: extension.ScopeInstallation, Description: "Execute one HTTP request within the installed host allowlist. GET and HEAD are allowed; other methods are refused. Responses are bounded to 256 KiB. Preserve the command identity: an unconfirmed request must never be resubmitted."})
 	if err != nil {
 		return nil, err
 	}

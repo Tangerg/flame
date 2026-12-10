@@ -87,11 +87,13 @@ func (d *FrameworkDefinitions) installationConfig(installation plugin.Installati
 	}, nil
 }
 
-func (d *FrameworkDefinitions) install(ctx context.Context, installation plugin.Installation, release plugin.Release) error {
+func (d *FrameworkDefinitions) install(ctx context.Context, installation plugin.Installation, release plugin.Release, intent InstallationIntent) error {
 	config, err := d.installationConfig(installation, release)
 	if err != nil {
 		return err
 	}
-	_, err = d.host.Install(context.WithValue(ctx, installationReleaseKey{}, release), config)
+	intent.release = release
+	config.Intent = intent
+	_, err = d.host.Install(ctx, config)
 	return err
 }

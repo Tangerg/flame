@@ -2,9 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
     "ApproveV1Input": {
-      "$ref": "#/$defs/ApproveV1InputSkilllearningReviewRef"
-    },
-    "ApproveV1InputSkilllearningReviewRef": {
       "additionalProperties": false,
       "properties": {
         "command": {
@@ -17,9 +14,6 @@
       "type": "object"
     },
     "ApproveV1Output": {
-      "$ref": "#/$defs/ApproveV1OutputSkilllearningPermit"
-    },
-    "ApproveV1OutputSkilllearningPermit": {
       "additionalProperties": false,
       "properties": {
         "decision": {
@@ -31,20 +25,12 @@
       ],
       "type": "object"
     },
-    "ArchiveAdvice": {
-      "additionalProperties": false,
-      "properties": {
-        "inactiveSince": {
-          "$ref": "#/$defs/ArchiveV2OutputInstantTimestamp"
-        }
-      },
-      "type": "object"
-    },
-    "ArchiveRequest": {
+    "ArchiveV2Input": {
       "additionalProperties": false,
       "properties": {
         "now": {
-          "$ref": "#/$defs/ArchiveV2InputInstantTimestamp"
+          "format": "date-time",
+          "type": "string"
         }
       },
       "required": [
@@ -52,22 +38,36 @@
       ],
       "type": "object"
     },
-    "ArchiveV2Input": {
-      "$ref": "#/$defs/ArchiveRequest"
-    },
-    "ArchiveV2InputInstantTimestamp": {
-      "type": "string"
-    },
     "ArchiveV2Output": {
-      "$ref": "#/$defs/ArchiveAdvice"
-    },
-    "ArchiveV2OutputInstantTimestamp": {
-      "type": "string"
+      "additionalProperties": false,
+      "properties": {
+        "inactiveSince": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "type": "object"
     },
     "CaptureV1Input": {
-      "$ref": "#/$defs/CaptureV1InputSkilllearningCandidates"
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/CaptureV1InputCandidate"
+          },
+          "type": "array"
+        },
+        "library": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "library",
+        "items"
+      ],
+      "type": "object"
     },
-    "CaptureV1InputSkilllearningCandidate": {
+    "CaptureV1InputCandidate": {
       "additionalProperties": false,
       "properties": {
         "name": {
@@ -87,34 +87,12 @@
       ],
       "type": "object"
     },
-    "CaptureV1InputSkilllearningCandidates": {
-      "additionalProperties": false,
-      "properties": {
-        "items": {
-          "items": {
-            "$ref": "#/$defs/CaptureV1InputSkilllearningCandidate"
-          },
-          "type": "array"
-        },
-        "library": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "library",
-        "items"
-      ],
-      "type": "object"
-    },
     "CaptureV1Output": {
-      "$ref": "#/$defs/CaptureV1OutputSkilllearningCatalog"
-    },
-    "CaptureV1OutputSkilllearningCatalog": {
       "additionalProperties": false,
       "properties": {
         "entries": {
           "items": {
-            "$ref": "#/$defs/CaptureV1OutputSkilllearningChoice"
+            "$ref": "#/$defs/CaptureV1OutputChoice"
           },
           "type": "array"
         }
@@ -124,7 +102,7 @@
       ],
       "type": "object"
     },
-    "CaptureV1OutputSkilllearningChoice": {
+    "CaptureV1OutputChoice": {
       "additionalProperties": false,
       "properties": {
         "name": {
@@ -141,21 +119,26 @@
       "type": "object"
     },
     "ConfirmV1Input": {
-      "$ref": "#/$defs/Publication"
-    },
-    "ConfirmV1InputSkilllearningPermit": {
       "additionalProperties": false,
       "properties": {
-        "decision": {
-          "type": "string"
+        "permit": {
+          "$ref": "#/$defs/Permit"
+        },
+        "proposal": {
+          "$ref": "#/$defs/ConfirmV1InputReviewRef"
+        },
+        "published": {
+          "type": "boolean"
         }
       },
       "required": [
-        "decision"
+        "proposal",
+        "permit",
+        "published"
       ],
       "type": "object"
     },
-    "ConfirmV1InputSkilllearningReviewRef": {
+    "ConfirmV1InputReviewRef": {
       "additionalProperties": false,
       "properties": {
         "command": {
@@ -173,9 +156,25 @@
       "type": "object"
     },
     "DiscoverV1Input": {
-      "$ref": "#/$defs/DiscoverV1InputSkilllearningCandidates"
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/DiscoverV1InputCandidate"
+          },
+          "type": "array"
+        },
+        "library": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "library",
+        "items"
+      ],
+      "type": "object"
     },
-    "DiscoverV1InputSkilllearningCandidate": {
+    "DiscoverV1InputCandidate": {
       "additionalProperties": false,
       "properties": {
         "name": {
@@ -195,34 +194,12 @@
       ],
       "type": "object"
     },
-    "DiscoverV1InputSkilllearningCandidates": {
-      "additionalProperties": false,
-      "properties": {
-        "items": {
-          "items": {
-            "$ref": "#/$defs/DiscoverV1InputSkilllearningCandidate"
-          },
-          "type": "array"
-        },
-        "library": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "library",
-        "items"
-      ],
-      "type": "object"
-    },
     "DiscoverV1Output": {
-      "$ref": "#/$defs/DiscoverV1OutputSkilllearningCatalog"
-    },
-    "DiscoverV1OutputSkilllearningCatalog": {
       "additionalProperties": false,
       "properties": {
         "entries": {
           "items": {
-            "$ref": "#/$defs/DiscoverV1OutputSkilllearningChoice"
+            "$ref": "#/$defs/DiscoverV1OutputChoice"
           },
           "type": "array"
         }
@@ -232,7 +209,7 @@
       ],
       "type": "object"
     },
-    "DiscoverV1OutputSkilllearningChoice": {
+    "DiscoverV1OutputChoice": {
       "additionalProperties": false,
       "properties": {
         "name": {
@@ -248,59 +225,29 @@
       ],
       "type": "object"
     },
-    "Draft": {
+    "MineV2Input": {
       "additionalProperties": false,
       "properties": {
         "library": {
           "type": "string"
         },
-        "origin": {
+        "sessionId": {
           "type": "string"
         },
-        "previous": {
-          "type": "string"
-        },
-        "revises": {
-          "type": "boolean"
-        },
-        "scope": {
-          "type": "string"
-        },
-        "skill": {
-          "$ref": "#/$defs/ProposeV1InputSkilllearningSkill"
-        },
-        "sourceSession": {
-          "type": "string"
+        "toolCalls": {
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
         "library",
-        "scope",
-        "skill",
-        "origin",
-        "sourceSession",
-        "revises",
-        "previous"
+        "sessionId",
+        "toolCalls"
       ],
       "type": "object"
     },
-    "Libraries": {
-      "additionalProperties": false,
-      "properties": {
-        "repository": {
-          "type": "string"
-        },
-        "user": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "repository",
-        "user"
-      ],
-      "type": "object"
-    },
-    "MineResult": {
+    "MineV2Output": {
       "additionalProperties": false,
       "properties": {
         "proposal": {
@@ -309,13 +256,7 @@
       },
       "type": "object"
     },
-    "MineV2Input": {
-      "$ref": "#/$defs/Run"
-    },
-    "MineV2Output": {
-      "$ref": "#/$defs/MineResult"
-    },
-    "MineV2OutputSkilllearningSkill": {
+    "MineV2OutputSkill": {
       "additionalProperties": false,
       "properties": {
         "description": {
@@ -335,6 +276,18 @@
       ],
       "type": "object"
     },
+    "Permit": {
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision"
+      ],
+      "type": "object"
+    },
     "Proposal": {
       "additionalProperties": false,
       "properties": {
@@ -345,7 +298,7 @@
           "type": "boolean"
         },
         "skill": {
-          "$ref": "#/$defs/MineV2OutputSkilllearningSkill"
+          "$ref": "#/$defs/MineV2OutputSkill"
         }
       },
       "required": [
@@ -355,9 +308,42 @@
       "type": "object"
     },
     "ProposeV1Input": {
-      "$ref": "#/$defs/Draft"
+      "additionalProperties": false,
+      "properties": {
+        "library": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "previous": {
+          "type": "string"
+        },
+        "revises": {
+          "type": "boolean"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "skill": {
+          "$ref": "#/$defs/ProposeV1InputSkill"
+        },
+        "sourceSession": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "library",
+        "scope",
+        "skill",
+        "origin",
+        "sourceSession",
+        "revises",
+        "previous"
+      ],
+      "type": "object"
     },
-    "ProposeV1InputSkilllearningSkill": {
+    "ProposeV1InputSkill": {
       "additionalProperties": false,
       "properties": {
         "description": {
@@ -378,9 +364,6 @@
       "type": "object"
     },
     "ProposeV1Output": {
-      "$ref": "#/$defs/ProposeV1OutputSkilllearningReviewRef"
-    },
-    "ProposeV1OutputSkilllearningReviewRef": {
       "additionalProperties": false,
       "properties": {
         "command": {
@@ -392,45 +375,7 @@
       ],
       "type": "object"
     },
-    "Publication": {
-      "additionalProperties": false,
-      "properties": {
-        "permit": {
-          "$ref": "#/$defs/ConfirmV1InputSkilllearningPermit"
-        },
-        "proposal": {
-          "$ref": "#/$defs/ConfirmV1InputSkilllearningReviewRef"
-        },
-        "published": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "proposal",
-        "permit",
-        "published"
-      ],
-      "type": "object"
-    },
-    "Queue": {
-      "additionalProperties": false,
-      "properties": {
-        "proposals": {
-          "items": {
-            "$ref": "#/$defs/ReviewsV1OutputSkilllearningReviewRef"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "proposals"
-      ],
-      "type": "object"
-    },
     "RejectV1Input": {
-      "$ref": "#/$defs/RejectV1InputSkilllearningReviewRef"
-    },
-    "RejectV1InputSkilllearningReviewRef": {
       "additionalProperties": false,
       "properties": {
         "command": {
@@ -448,12 +393,37 @@
       "type": "object"
     },
     "ReviewsV1Input": {
-      "$ref": "#/$defs/Libraries"
+      "additionalProperties": false,
+      "properties": {
+        "repository": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository",
+        "user"
+      ],
+      "type": "object"
     },
     "ReviewsV1Output": {
-      "$ref": "#/$defs/Queue"
+      "additionalProperties": false,
+      "properties": {
+        "proposals": {
+          "items": {
+            "$ref": "#/$defs/ReviewsV1OutputReviewRef"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "proposals"
+      ],
+      "type": "object"
     },
-    "ReviewsV1OutputSkilllearningReviewRef": {
+    "ReviewsV1OutputReviewRef": {
       "additionalProperties": false,
       "properties": {
         "command": {
@@ -462,33 +432,6 @@
       },
       "required": [
         "command"
-      ],
-      "type": "object"
-    },
-    "Run": {
-      "additionalProperties": false,
-      "properties": {
-        "library": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        },
-        "toolCalls": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "minimum": 0,
-          "type": "integer"
-        }
-      },
-      "required": [
-        "library",
-        "sessionId",
-        "toolCalls"
       ],
       "type": "object"
     }

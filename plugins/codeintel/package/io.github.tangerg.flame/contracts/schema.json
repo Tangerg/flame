@@ -1,10 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "FormatV1Input": {
-      "$ref": "#/$defs/FormatV1InputCodeintelDocument"
-    },
-    "FormatV1InputCodeintelDocument": {
+    "Document": {
       "additionalProperties": false,
       "properties": {
         "content": {
@@ -14,7 +11,7 @@
           "type": "string"
         },
         "version": {
-          "$ref": "#/$defs/FormatV1InputValueDigest"
+          "$ref": "#/$defs/InspectV1InputDigest"
         },
         "workspace": {
           "type": "string"
@@ -28,72 +25,54 @@
       ],
       "type": "object"
     },
-    "FormatV1InputValueDigest": {
-      "allOf": [
-        {
-          "pattern": "^[0-9a-f]{64}$"
+    "FormatV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "version": {
+          "$ref": "#/$defs/FormatV1InputDigest"
+        },
+        "workspace": {
+          "type": "string"
         }
+      },
+      "required": [
+        "workspace",
+        "path",
+        "version",
+        "content"
       ],
+      "type": "object"
+    },
+    "FormatV1InputDigest": {
+      "pattern": "^[0-9a-f]{64}$",
       "type": "string"
     },
     "FormatV1Output": {
-      "$ref": "#/$defs/Transformation"
-    },
-    "FormatV1OutputValueDigest": {
-      "allOf": [
-        {
-          "pattern": "^[0-9a-f]{64}$"
-        }
-      ],
-      "type": "string"
-    },
-    "InspectV1Input": {
-      "$ref": "#/$defs/Inspection"
-    },
-    "InspectV1InputCodeintelDocument": {
       "additionalProperties": false,
       "properties": {
         "content": {
           "type": "string"
         },
-        "path": {
-          "type": "string"
-        },
         "version": {
-          "$ref": "#/$defs/InspectV1InputValueDigest"
-        },
-        "workspace": {
-          "type": "string"
+          "$ref": "#/$defs/FormatV1OutputDigest"
         }
       },
       "required": [
-        "workspace",
-        "path",
-        "version",
-        "content"
+        "version"
       ],
       "type": "object"
     },
-    "InspectV1InputValueDigest": {
-      "allOf": [
-        {
-          "pattern": "^[0-9a-f]{64}$"
-        }
-      ],
+    "FormatV1OutputDigest": {
+      "pattern": "^[0-9a-f]{64}$",
       "type": "string"
     },
-    "InspectV1Output": {
-      "$ref": "#/$defs/Report"
-    },
-    "InspectV1OutputValueDigest": {
-      "allOf": [
-        {
-          "pattern": "^[0-9a-f]{64}$"
-        }
-      ],
-      "type": "string"
-    },
-    "Inspection": {
+    "InspectV1Input": {
       "additionalProperties": false,
       "properties": {
         "baseline": {
@@ -103,7 +82,7 @@
           "type": "array"
         },
         "document": {
-          "$ref": "#/$defs/InspectV1InputCodeintelDocument"
+          "$ref": "#/$defs/Document"
         }
       },
       "required": [
@@ -112,7 +91,11 @@
       ],
       "type": "object"
     },
-    "Report": {
+    "InspectV1InputDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "InspectV1Output": {
       "additionalProperties": false,
       "properties": {
         "problems": {
@@ -125,7 +108,7 @@
           "type": "string"
         },
         "version": {
-          "$ref": "#/$defs/InspectV1OutputValueDigest"
+          "$ref": "#/$defs/InspectV1OutputDigest"
         }
       },
       "required": [
@@ -135,20 +118,9 @@
       ],
       "type": "object"
     },
-    "Transformation": {
-      "additionalProperties": false,
-      "properties": {
-        "content": {
-          "type": "string"
-        },
-        "version": {
-          "$ref": "#/$defs/FormatV1OutputValueDigest"
-        }
-      },
-      "required": [
-        "version"
-      ],
-      "type": "object"
+    "InspectV1OutputDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
     }
   }
 }

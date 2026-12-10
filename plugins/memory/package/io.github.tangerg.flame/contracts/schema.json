@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "AddInput": {
+    "AddV3Input": {
       "additionalProperties": false,
       "properties": {
         "content": {
@@ -14,13 +14,9 @@
           "type": "string"
         },
         "scope": {
-          "allOf": [
-            {
-              "enum": [
-                "project",
-                "user"
-              ]
-            }
+          "enum": [
+            "project",
+            "user"
           ],
           "type": "string"
         }
@@ -32,14 +28,14 @@
       ],
       "type": "object"
     },
-    "AddResult": {
+    "AddV3Output": {
       "additionalProperties": false,
       "properties": {
         "changed": {
           "type": "boolean"
         },
         "item": {
-          "$ref": "#/$defs/AddV3OutputContractItem"
+          "$ref": "#/$defs/AddV3OutputItem"
         }
       },
       "required": [
@@ -48,21 +44,7 @@
       ],
       "type": "object"
     },
-    "AddV3Input": {
-      "$ref": "#/$defs/AddInput"
-    },
-    "AddV3Output": {
-      "$ref": "#/$defs/AddResult"
-    },
-    "AddV3OutputAgentmemoryItemID": {
-      "allOf": [
-        {
-          "pattern": "^mem_[0-9a-f]{32}$"
-        }
-      ],
-      "type": "string"
-    },
-    "AddV3OutputContractItem": {
+    "AddV3OutputItem": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -82,22 +64,19 @@
           "type": "string"
         },
         "createdAt": {
-          "$ref": "#/$defs/AddV3OutputInstantTimestamp"
+          "format": "date-time",
+          "type": "string"
         },
         "day": {
           "type": "string"
         },
         "id": {
-          "$ref": "#/$defs/AddV3OutputAgentmemoryItemID"
+          "$ref": "#/$defs/AddV3OutputItemID"
         },
         "origin": {
-          "allOf": [
-            {
-              "enum": [
-                "auto",
-                "user"
-              ]
-            }
+          "enum": [
+            "auto",
+            "user"
           ],
           "type": "string"
         },
@@ -108,23 +87,14 @@
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
+          "maximum": 18446744073709551615,
           "minimum": 1,
           "type": "integer"
         },
         "scope": {
-          "allOf": [
-            {
-              "enum": [
-                "project",
-                "user"
-              ]
-            }
+          "enum": [
+            "project",
+            "user"
           ],
           "type": "string"
         },
@@ -132,19 +102,16 @@
           "type": "string"
         },
         "status": {
-          "allOf": [
-            {
-              "enum": [
-                "active",
-                "pending",
-                "rejected"
-              ]
-            }
+          "enum": [
+            "active",
+            "pending",
+            "rejected"
           ],
           "type": "string"
         },
         "updatedAt": {
-          "$ref": "#/$defs/AddV3OutputInstantTimestamp"
+          "format": "date-time",
+          "type": "string"
         }
       },
       "required": [
@@ -163,10 +130,32 @@
       ],
       "type": "object"
     },
-    "AddV3OutputInstantTimestamp": {
+    "AddV3OutputItemID": {
+      "pattern": "^mem_[0-9a-f]{32}$",
       "type": "string"
     },
-    "ContextInput": {
+    "ContextSection": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ContextV1OutputItemID"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "text": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "items"
+      ],
+      "type": "object"
+    },
+    "ContextV1Input": {
       "additionalProperties": false,
       "properties": {
         "embeddingSpace": {
@@ -186,7 +175,7 @@
       ],
       "type": "object"
     },
-    "ContextResult": {
+    "ContextV1Output": {
       "additionalProperties": false,
       "properties": {
         "pinned": {
@@ -198,51 +187,16 @@
       },
       "type": "object"
     },
-    "ContextSection": {
-      "additionalProperties": false,
-      "properties": {
-        "items": {
-          "items": {
-            "$ref": "#/$defs/ContextV1OutputAgentmemoryItemID"
-          },
-          "minItems": 1,
-          "type": "array"
-        },
-        "text": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
-      "required": [
-        "text",
-        "items"
-      ],
-      "type": "object"
-    },
-    "ContextV1Input": {
-      "$ref": "#/$defs/ContextInput"
-    },
-    "ContextV1Output": {
-      "$ref": "#/$defs/ContextResult"
-    },
-    "ContextV1OutputAgentmemoryItemID": {
-      "allOf": [
-        {
-          "pattern": "^mem_[0-9a-f]{32}$"
-        }
-      ],
+    "ContextV1OutputItemID": {
+      "pattern": "^mem_[0-9a-f]{32}$",
       "type": "string"
     },
     "Conversation": {
       "additionalProperties": false,
       "properties": {
         "messageCount": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "transcript": {
@@ -256,17 +210,6 @@
       "type": "object"
     },
     "DeleteV3Input": {
-      "$ref": "#/$defs/ItemInput"
-    },
-    "DeleteV3Output": {
-      "$ref": "#/$defs/DeleteV3OutputContractAck"
-    },
-    "DeleteV3OutputContractAck": {
-      "additionalProperties": false,
-      "properties": {},
-      "type": "object"
-    },
-    "ItemInput": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -279,12 +222,7 @@
       ],
       "properties": {
         "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
+          "maximum": 18446744073709551615,
           "minimum": 1,
           "type": "integer"
         },
@@ -298,7 +236,12 @@
       ],
       "type": "object"
     },
-    "ListInput": {
+    "DeleteV3Output": {
+      "additionalProperties": false,
+      "properties": {},
+      "type": "object"
+    },
+    "ListV3Input": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -318,25 +261,17 @@
           "type": "string"
         },
         "limit": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
           "type": "integer"
         },
         "project": {
           "type": "string"
         },
         "scope": {
-          "allOf": [
-            {
-              "enum": [
-                "project",
-                "user"
-              ]
-            }
+          "enum": [
+            "project",
+            "user"
           ],
           "type": "string"
         }
@@ -348,21 +283,45 @@
       ],
       "type": "object"
     },
-    "ListV3Input": {
-      "$ref": "#/$defs/ListInput"
-    },
     "ListV3Output": {
-      "$ref": "#/$defs/Page"
-    },
-    "ListV3OutputAgentmemoryItemID": {
+      "additionalProperties": false,
       "allOf": [
         {
-          "pattern": "^mem_[0-9a-f]{32}$"
+          "properties": {
+            "capacity": {
+              "maximum": 512,
+              "minimum": 512
+            },
+            "rows": {
+              "maxItems": 100
+            }
+          }
         }
       ],
-      "type": "string"
+      "properties": {
+        "capacity": {
+          "maximum": 9223372036854775807,
+          "minimum": -9223372036854775808,
+          "type": "integer"
+        },
+        "nextCursor": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/ListV3OutputItem"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "rows",
+        "nextCursor",
+        "capacity"
+      ],
+      "type": "object"
     },
-    "ListV3OutputContractItem": {
+    "ListV3OutputItem": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -382,22 +341,19 @@
           "type": "string"
         },
         "createdAt": {
-          "$ref": "#/$defs/ListV3OutputInstantTimestamp"
+          "format": "date-time",
+          "type": "string"
         },
         "day": {
           "type": "string"
         },
         "id": {
-          "$ref": "#/$defs/ListV3OutputAgentmemoryItemID"
+          "$ref": "#/$defs/ListV3OutputItemID"
         },
         "origin": {
-          "allOf": [
-            {
-              "enum": [
-                "auto",
-                "user"
-              ]
-            }
+          "enum": [
+            "auto",
+            "user"
           ],
           "type": "string"
         },
@@ -408,23 +364,14 @@
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
+          "maximum": 18446744073709551615,
           "minimum": 1,
           "type": "integer"
         },
         "scope": {
-          "allOf": [
-            {
-              "enum": [
-                "project",
-                "user"
-              ]
-            }
+          "enum": [
+            "project",
+            "user"
           ],
           "type": "string"
         },
@@ -432,19 +379,16 @@
           "type": "string"
         },
         "status": {
-          "allOf": [
-            {
-              "enum": [
-                "active",
-                "pending",
-                "rejected"
-              ]
-            }
+          "enum": [
+            "active",
+            "pending",
+            "rejected"
           ],
           "type": "string"
         },
         "updatedAt": {
-          "$ref": "#/$defs/ListV3OutputInstantTimestamp"
+          "format": "date-time",
+          "type": "string"
         }
       },
       "required": [
@@ -463,16 +407,11 @@
       ],
       "type": "object"
     },
-    "ListV3OutputInstantTimestamp": {
+    "ListV3OutputItemID": {
+      "pattern": "^mem_[0-9a-f]{32}$",
       "type": "string"
     },
     "MaintainV2Input": {
-      "$ref": "#/$defs/MaintenanceInput"
-    },
-    "MaintainV2Output": {
-      "$ref": "#/$defs/MaintenanceResult"
-    },
-    "MaintenanceInput": {
       "additionalProperties": false,
       "properties": {
         "compacted": {
@@ -496,7 +435,7 @@
       ],
       "type": "object"
     },
-    "MaintenanceResult": {
+    "MaintainV2Output": {
       "additionalProperties": false,
       "properties": {
         "published": {
@@ -508,49 +447,7 @@
       ],
       "type": "object"
     },
-    "Page": {
-      "additionalProperties": false,
-      "allOf": [
-        {
-          "properties": {
-            "capacity": {
-              "maximum": 512,
-              "minimum": 512
-            },
-            "rows": {
-              "maxItems": 100
-            }
-          }
-        }
-      ],
-      "properties": {
-        "capacity": {
-          "allOf": [
-            {
-              "maximum": 9223372036854775807,
-              "minimum": -9223372036854775808
-            }
-          ],
-          "type": "integer"
-        },
-        "nextCursor": {
-          "type": "string"
-        },
-        "rows": {
-          "items": {
-            "$ref": "#/$defs/ListV3OutputContractItem"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "rows",
-        "nextCursor",
-        "capacity"
-      ],
-      "type": "object"
-    },
-    "ReviewInput": {
+    "ReviewV3Input": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -563,23 +460,14 @@
       ],
       "properties": {
         "decision": {
-          "allOf": [
-            {
-              "enum": [
-                "approve",
-                "reject"
-              ]
-            }
+          "enum": [
+            "approve",
+            "reject"
           ],
           "type": "string"
         },
         "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
+          "maximum": 18446744073709551615,
           "minimum": 1,
           "type": "integer"
         },
@@ -594,18 +482,12 @@
       ],
       "type": "object"
     },
-    "ReviewV3Input": {
-      "$ref": "#/$defs/ReviewInput"
-    },
     "ReviewV3Output": {
-      "$ref": "#/$defs/ReviewV3OutputContractAck"
-    },
-    "ReviewV3OutputContractAck": {
       "additionalProperties": false,
       "properties": {},
       "type": "object"
     },
-    "UpdateInput": {
+    "UpdateV3Input": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -621,12 +503,7 @@
           "type": "string"
         },
         "expectedRevision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
+          "maximum": 18446744073709551615,
           "minimum": 1,
           "type": "integer"
         },
@@ -643,21 +520,7 @@
       ],
       "type": "object"
     },
-    "UpdateV3Input": {
-      "$ref": "#/$defs/UpdateInput"
-    },
     "UpdateV3Output": {
-      "$ref": "#/$defs/UpdateV3OutputContractItem"
-    },
-    "UpdateV3OutputAgentmemoryItemID": {
-      "allOf": [
-        {
-          "pattern": "^mem_[0-9a-f]{32}$"
-        }
-      ],
-      "type": "string"
-    },
-    "UpdateV3OutputContractItem": {
       "additionalProperties": false,
       "allOf": [
         {
@@ -677,22 +540,19 @@
           "type": "string"
         },
         "createdAt": {
-          "$ref": "#/$defs/UpdateV3OutputInstantTimestamp"
+          "format": "date-time",
+          "type": "string"
         },
         "day": {
           "type": "string"
         },
         "id": {
-          "$ref": "#/$defs/UpdateV3OutputAgentmemoryItemID"
+          "$ref": "#/$defs/UpdateV3OutputItemID"
         },
         "origin": {
-          "allOf": [
-            {
-              "enum": [
-                "auto",
-                "user"
-              ]
-            }
+          "enum": [
+            "auto",
+            "user"
           ],
           "type": "string"
         },
@@ -703,23 +563,14 @@
           "type": "string"
         },
         "revision": {
-          "allOf": [
-            {
-              "maximum": 18446744073709551615,
-              "minimum": 0
-            }
-          ],
+          "maximum": 18446744073709551615,
           "minimum": 1,
           "type": "integer"
         },
         "scope": {
-          "allOf": [
-            {
-              "enum": [
-                "project",
-                "user"
-              ]
-            }
+          "enum": [
+            "project",
+            "user"
           ],
           "type": "string"
         },
@@ -727,19 +578,16 @@
           "type": "string"
         },
         "status": {
-          "allOf": [
-            {
-              "enum": [
-                "active",
-                "pending",
-                "rejected"
-              ]
-            }
+          "enum": [
+            "active",
+            "pending",
+            "rejected"
           ],
           "type": "string"
         },
         "updatedAt": {
-          "$ref": "#/$defs/UpdateV3OutputInstantTimestamp"
+          "format": "date-time",
+          "type": "string"
         }
       },
       "required": [
@@ -758,7 +606,8 @@
       ],
       "type": "object"
     },
-    "UpdateV3OutputInstantTimestamp": {
+    "UpdateV3OutputItemID": {
+      "pattern": "^mem_[0-9a-f]{32}$",
       "type": "string"
     }
   }

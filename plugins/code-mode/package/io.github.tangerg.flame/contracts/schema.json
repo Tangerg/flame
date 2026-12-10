@@ -20,7 +20,29 @@
       ],
       "type": "object"
     },
-    "Outcome": {
+    "RunV1Input": {
+      "additionalProperties": false,
+      "properties": {
+        "script": {
+          "maxLength": 65536,
+          "minLength": 1,
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "$ref": "#/$defs/Tool"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "script",
+        "tools"
+      ],
+      "type": "object"
+    },
+    "RunV1Output": {
       "additionalProperties": false,
       "properties": {
         "calls": {
@@ -44,34 +66,6 @@
         "calls"
       ],
       "type": "object"
-    },
-    "Request": {
-      "additionalProperties": false,
-      "properties": {
-        "script": {
-          "maxLength": 65536,
-          "minLength": 1,
-          "type": "string"
-        },
-        "tools": {
-          "items": {
-            "$ref": "#/$defs/Tool"
-          },
-          "minItems": 1,
-          "type": "array"
-        }
-      },
-      "required": [
-        "script",
-        "tools"
-      ],
-      "type": "object"
-    },
-    "RunV1Input": {
-      "$ref": "#/$defs/Request"
-    },
-    "RunV1Output": {
-      "$ref": "#/$defs/Outcome"
     },
     "Tool": {
       "additionalProperties": false,

@@ -171,7 +171,7 @@ func TestProductionACPAgent(t *testing.T) {
 		}
 
 		const resourceName, resourceURI, closingText = "Reference", "https://example.invalid/reference", "  finish here  "
-		reply, err := session.Prompt(ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{
+		reply, err := promptAndWait(ctx, session, &acp.PromptParams{Prompt: []acp.ContentBlock{
 			&acp.TextContent{Text: runtimefixture.DelegateApprovalProbe},
 			&acp.ResourceLink{Name: resourceName, URI: resourceURI},
 			&acp.TextContent{Text: closingText},
@@ -295,7 +295,7 @@ func TestProductionACPAgent(t *testing.T) {
 		detached := open(t, ctx, conn, workspace)
 		promptClosed := make(chan error, 1)
 		go func() {
-			_, err := detached.Prompt(ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{
+			_, err := promptAndWait(ctx, detached, &acp.PromptParams{Prompt: []acp.ContentBlock{
 				&acp.TextContent{Text: runtimefixture.DelegateApprovalProbe},
 			}})
 			promptClosed <- err
@@ -380,7 +380,7 @@ func TestACPCompletesAndReopensMultipleAssistantTextBlocks(t *testing.T) {
 	}
 	finished := make(chan error, 1)
 	go func() {
-		reply, err := session.Prompt(ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{&acp.TextContent{Text: "Return two text blocks."}}})
+		reply, err := promptAndWait(ctx, session, &acp.PromptParams{Prompt: []acp.ContentBlock{&acp.TextContent{Text: "Return two text blocks."}}})
 		if err == nil && reply.StopReason != acp.StopReasonEndTurn {
 			err = fmt.Errorf("stop reason = %s, want end_turn", reply.StopReason)
 		}
@@ -434,7 +434,7 @@ func startACPCancelPrompt(t *testing.T, ctx context.Context, session *acp.Client
 	t.Helper()
 	signal := make(chan error, 1)
 	go func() {
-		reply, err := session.Prompt(ctx, &acp.PromptParams{Prompt: []acp.ContentBlock{&acp.TextContent{Text: text}}})
+		reply, err := promptAndWait(ctx, session, &acp.PromptParams{Prompt: []acp.ContentBlock{&acp.TextContent{Text: text}}})
 		if err == nil && reply.StopReason != acp.StopReasonCancelled {
 			err = fmt.Errorf("stop reason = %s, want cancelled", reply.StopReason)
 		}
@@ -489,4 +489,12 @@ func acpContentText(content acp.ContentBlock) string {
 		return text.Text
 	}
 	return ""
+}
+
+func promptAndWait(ctx context.Context, session *acp.ClientSession, params *acp.PromptParams) (*acp.PromptResponse, error) {
+	turn, err := session.Prompt(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	return turn.Wait(ctx)
 }
