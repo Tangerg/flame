@@ -216,6 +216,7 @@ type RecordedToolInvocation struct {
 	Source        *RecordedToolSource `json:"source,omitzero"`
 	ArgumentsText string              `json:"argumentsText,omitempty"`
 	Name          string              `json:"name"`
+	Title         string              `json:"title,omitempty"`
 	Arguments     map[string]any      `json:"arguments"`
 	Result        any                 `json:"result,omitzero"`
 }

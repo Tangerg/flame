@@ -9,7 +9,6 @@ import (
 	"github.com/Tangerg/flame/runtime/internal/domain/run"
 	"github.com/Tangerg/flame/runtime/internal/domain/run/transcript"
 
-	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 )
@@ -146,7 +145,7 @@ func (i *InteractionExecutor) stageUncertainRecovery(ctx context.Context, plan u
 	if err := session.verifySettledTools(ctx, checkpoint.tree, plan.proofs, plan.tools); err != nil {
 		return nil, err
 	}
-	if err := session.validateCapturedToolArguments(plan.inspection, plan.proofs); err != nil {
+	if err := session.validateCapturedTools(checkpoint.tree, plan.inspection, plan.proofs); err != nil {
 		return nil, err
 	}
 	session.calibrations.restore(checkpoint.contextByProcess)
@@ -296,26 +295,8 @@ func (i *interactionSession) verifySettledTools(ctx context.Context, tree scoper
 func (i *InteractionExecutor) originalSourcesAvailable(ctx context.Context, checkpoint interactionCheckpointState, inspection scoperun.TreeInspection, proofs map[scoperun.EffectID]toolCallCapture) (bool, error) {
 	for id, metadata := range proofs {
 		proof := metadata.Receipt
-		process, found := inspection.Process(id.Process)
-		if !found {
+		if _, found := inspection.Process(id.Process); !found {
 			return false, errors.New("execution: retained Tool process is missing")
-		}
-		for _, pending := range process.PendingEffects {
-			if pending.Request.ID() != id {
-				continue
-			}
-			invocation, err := interaction.ToolInvocationFromRequest(pending.Request)
-			if err != nil {
-				return false, err
-			}
-			reference, err := toolProposalSource(checkpoint.tree, invocation.Reference(), invocation.ToolCall())
-			if err != nil {
-				return false, err
-			}
-			call := invocation.ToolCall()
-			if reference.process != checkpoint.tree.Root || reference.sequence != metadata.Start.ModelCallSequence || reference.index != metadata.Start.ToolCallIndex || call.ID != metadata.Start.SourceCallID || call.Name != metadata.Start.ToolName {
-				return false, errors.New("execution: retained request differs from its captured attribution")
-			}
 		}
 		activation, err := originalToolActivation(metadata.Start.Source, proof.Release, checkpoint.bindings)
 		if err != nil {
@@ -332,11 +313,26 @@ func (i *InteractionExecutor) originalSourcesAvailable(ctx context.Context, chec
 	return true, nil
 }
 
-func (i *interactionSession) validateCapturedToolArguments(inspection scoperun.TreeInspection, proofs map[scoperun.EffectID]toolCallCapture) error {
+// validateCapturedTools checks each retained Tool against the compiled Program:
+// its request must still execute the captured proposal, and its effective
+// arguments must still satisfy the Tool's contract.
+func (i *interactionSession) validateCapturedTools(tree scoperun.Log, inspection scoperun.TreeInspection, proofs map[scoperun.EffectID]toolCallCapture) error {
 	for id, metadata := range proofs {
 		process, found := inspection.Process(id.Process)
 		if !found {
 			return errors.New("execution: retained Tool process is missing")
+		}
+		for _, pending := range process.PendingEffects {
+			if pending.Request.ID() != id {
+				continue
+			}
+			reference, call, err := i.toolAttribution(tree, pending.Request)
+			if err != nil {
+				return err
+			}
+			if reference.process != tree.Root || reference.sequence != metadata.Start.ModelCallSequence || reference.index != metadata.Start.ToolCallIndex || call.ID != metadata.Start.SourceCallID || call.Name != metadata.Start.ToolName {
+				return errors.New("execution: retained request differs from its captured attribution")
+			}
 		}
 		owner := i.state.deployments.observedTools[process.Program][metadata.Start.Source]
 		if !owner.matchesReceipt(*metadata.Receipt) {

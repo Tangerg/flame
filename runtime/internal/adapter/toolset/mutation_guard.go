@@ -30,16 +30,16 @@ func withReadTracking(inner toolcontract.Tool, tr *readTracker, root *filesystem
 	return decorateCall(inner, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (toolcontract.Result, error) {
 		request, decodeErr := decodeToolArguments[fs.ReadRequest](invocation)
 		if decodeErr != nil {
-			return toolcontract.Result{}, fmt.Errorf("track read arguments: %w", decodeErr)
+			return toolcontract.Result{}, definiteFailure(ctx, fmt.Errorf("track read arguments: %w", decodeErr))
 		}
 		path, pathErr := resolveRootPath(root, request.Path)
 		if pathErr != nil {
-			return toolcontract.Result{}, fmt.Errorf("track read path: %w", pathErr)
+			return toolcontract.Result{}, definiteFailure(ctx, fmt.Errorf("track read path: %w", pathErr))
 		}
 		abs := filepath.Join(root.identity, path)
 		before, existedBefore, err := observeFingerprintExistingFile(ctx, root, path)
 		if err != nil {
-			return toolcontract.Result{}, fmt.Errorf("track read %s: %w", request.Path, err)
+			return toolcontract.Result{}, definiteFailure(ctx, fmt.Errorf("track read %s: %w", request.Path, err))
 		}
 		out, err := next.Call(ctx, invocation)
 		if err != nil {
@@ -48,11 +48,11 @@ func withReadTracking(inner toolcontract.Tool, tr *readTracker, root *filesystem
 		after, existsAfter, err := observeFingerprintExistingFile(ctx, root, path)
 		if err != nil {
 			tr.forget(executionctx.SessionID(ctx), abs)
-			return out, fmt.Errorf("track read %s: %w", request.Path, err)
+			return toolcontract.Result{}, definiteFailure(ctx, fmt.Errorf("track read %s: %w", request.Path, err))
 		}
 		if !existedBefore || !existsAfter || !sameFingerprintObservation(before, after) {
 			tr.forget(executionctx.SessionID(ctx), abs)
-			return out, fmt.Errorf("track read %s: file changed while reading; read it again", request.Path)
+			return toolcontract.Result{}, definiteFailure(ctx, fmt.Errorf("track read %s: file changed while reading; read it again", request.Path))
 		}
 		if !readAuthorityWithheld(ctx) {
 			tr.record(executionctx.SessionID(ctx), abs, after.fingerprint)
@@ -69,21 +69,21 @@ func withMutationGuard(inner toolcontract.Tool, tr *readTracker, root *filesyste
 		paths, err := mutationPaths(inner, invocation)
 		if err != nil {
 			err = fmt.Errorf("inspect mutation paths before applying patch: %w", err)
-			return toolcontract.Result{}, beforeCallFailure(ctx, err)
+			return toolcontract.Result{}, definiteFailure(ctx, err)
 		}
 		sessionID := executionctx.SessionID(ctx)
 		targets, blocked, err := admitMutationPaths(ctx, tr, root, sessionID, paths)
 		if err != nil {
-			return toolcontract.Result{}, beforeCallFailure(ctx, err)
+			return toolcontract.Result{}, definiteFailure(ctx, err)
 		}
 		if blocked != "" {
 			failure, err := toolcontract.NewFailure(toolcontract.FailureConfig{
 				Kind: toolcontract.FailureKindRejected, Output: toolcontract.NewTextOutput(blocked),
 			})
 			if err != nil {
-				return toolcontract.Result{}, beforeCallFailure(ctx, err)
+				return toolcontract.Result{}, definiteFailure(ctx, err)
 			}
-			return toolcontract.Result{}, beforeCallFailure(ctx, failure)
+			return toolcontract.Result{}, definiteFailure(ctx, failure)
 		}
 		for _, target := range targets {
 			tr.forget(sessionID, target)
@@ -92,7 +92,9 @@ func withMutationGuard(inner toolcontract.Tool, tr *readTracker, root *filesyste
 	})
 }
 
-func beforeCallFailure(ctx context.Context, cause error) error {
+// definiteFailure classifies a failure a decorator establishes itself: it
+// changed nothing, unless the context ended, which leaves the outcome open.
+func definiteFailure(ctx context.Context, cause error) error {
 	if canceled := frame.ContextError(ctx); canceled != nil {
 		return errors.Join(cause, canceled)
 	}

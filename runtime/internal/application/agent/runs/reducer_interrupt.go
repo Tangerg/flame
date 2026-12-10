@@ -208,7 +208,7 @@ func (r *reducer) approvalItem(prompt ApprovalPrompt, ref *openTool) (transcript
 		return ref.item, false, nil
 	}
 	item, reused, err := r.reuseOrCreateToolItem(
-		prompt.CallID, *newToolInvocation(prompt.Tool, prompt.Tool.PublishedName(prompt.QualifiedName), arguments, nil), prompt.SafetyClass,
+		prompt.CallID, *newToolInvocation(prompt.Tool, prompt.Tool.PublishedName(prompt.QualifiedName), prompt.Title, arguments, nil), prompt.SafetyClass,
 	)
 	if err != nil {
 		return transcript.Item{}, false, err

@@ -10712,7 +10712,8 @@
           "result": {},
           "source": {
             "$ref": "#/components/schemas/RecordedToolSource"
-          }
+          },
+          "title": {}
         },
         "unevaluatedProperties": false,
         "allOf": [

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/Tangerg/scope/agent/interaction"
 	scoperun "github.com/Tangerg/scope/agent/run"
@@ -70,6 +69,7 @@ func (i *interactionSession) toolSource(ctx context.Context, bound toolcontract.
 		return interaction.ToolInvocation{}, toolCallSource{}, err
 	}
 	var invocation interaction.ToolInvocation
+	var request scoperun.EffectRequest
 	for _, process := range inspection.Processes {
 		if _, interactionProcess := i.state.deployments.interactions[process.Program]; !interactionProcess {
 			continue
@@ -90,86 +90,33 @@ func (i *interactionSession) toolSource(ctx context.Context, bound toolcontract.
 				if invocation.Valid() {
 					return invocation, toolCallSource{}, errors.New("execution: Tool idempotency key has multiple pending owners")
 				}
-				invocation = candidate
+				invocation, request = candidate, pending.Request
 			}
 		}
 	}
 	if !invocation.Valid() {
 		return invocation, toolCallSource{}, errors.New("execution: Tool call has no committed invocation")
 	}
-	source, err := toolProposalSource(history, invocation.Reference(), invocation.ToolCall())
+	source, _, err := i.toolAttribution(history, request)
 	return invocation, source, err
 }
 
-func toolProposalSource(history scoperun.Log, reference scoperun.EffectID, call corechat.ToolCall) (toolCallSource, error) {
-	scan := proposalScan{reference: reference, settlements: make(map[scoperun.EffectID]scoperun.EffectSettled)}
-	for _, entry := range slices.Backward(history.Entries) {
-		switch record := entry.Record.(type) {
-		case scoperun.EffectSettled:
-			scan.observeSettlement(record)
-		case scoperun.Stepped:
-			source, found, err := scan.proposal(record, call)
-			if err != nil || found {
-				return source, err
-			}
-		}
+// toolAttribution reads the model proposal a committed Tool Effect executes
+// from its Program's history projection.
+func (i *interactionSession) toolAttribution(history scoperun.Log, request scoperun.EffectRequest) (toolCallSource, corechat.ToolCall, error) {
+	program, found := i.state.deployments.interactions[request.ProgramRef()]
+	if !found {
+		return toolCallSource{}, corechat.ToolCall{}, fmt.Errorf("execution: Tool effect %s has no compiled Program", request.ID())
 	}
-	return toolCallSource{}, fmt.Errorf("execution: missing original Tool effect %s", reference)
-}
-
-// The scan walks history backwards: settlements are seen before the Step that
-// declared them, and only the model call preceding the Tool effect proposed it.
-type proposalScan struct {
-	reference      scoperun.EffectID
-	foundReference bool
-	settlements    map[scoperun.EffectID]scoperun.EffectSettled
-}
-
-func (s *proposalScan) observeSettlement(record scoperun.EffectSettled) {
-	if s.foundReference && record.ID.Process == s.reference.Process {
-		s.settlements[record.ID] = record
+	attribution, found, err := program.history.ToolAttribution(history, request.ID())
+	if err != nil {
+		return toolCallSource{}, corechat.ToolCall{}, err
 	}
-}
-
-func (s *proposalScan) proposal(record scoperun.Stepped, call corechat.ToolCall) (toolCallSource, bool, error) {
-	for _, declared := range slices.Backward(record.Intents()) {
-		if declared.ID == s.reference {
-			s.foundReference = true
-			continue
-		}
-		if !s.foundReference || declared.ID.Process != s.reference.Process {
-			continue
-		}
-		intent, model, err := interaction.ModelCallFromEffect(declared.Effect)
-		if err != nil {
-			return toolCallSource{}, false, err
-		}
-		if !model {
-			continue
-		}
-		settled, err := interaction.ModelSettlementFromRecord(s.settlements[declared.ID])
-		if err != nil {
-			return toolCallSource{}, false, err
-		}
-		source, err := proposalCallSource(s.reference.Process, intent.Sequence, settled.Response, call)
-		return source, true, err
+	if !found {
+		return toolCallSource{}, corechat.ToolCall{}, fmt.Errorf("execution: missing original Tool effect %s", request.ID())
 	}
-	return toolCallSource{}, false, nil
-}
-
-func proposalCallSource(process scoperun.ProcessID, sequence uint64, response *corechat.Response, call corechat.ToolCall) (toolCallSource, error) {
-	if response == nil || response.Output == nil || response.Output.Message == nil {
-		return toolCallSource{}, errors.New("execution: Tool intent has no committed model proposal")
+	source := toolCallSource{
+		process: attribution.Reference().Process, sequence: attribution.ModelCallSequence(), index: attribution.ToolCallIndex(),
 	}
-	var index uint32
-	for _, part := range response.Output.Message.Parts {
-		if part.ToolCall == nil {
-			continue
-		}
-		if *part.ToolCall == call {
-			return toolCallSource{process: process, sequence: sequence, index: index}, nil
-		}
-		index++
-	}
-	return toolCallSource{}, errors.New("execution: Tool intent differs from its model proposal")
+	return source, attribution.ToolCall(), nil
 }

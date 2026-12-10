@@ -44,14 +44,21 @@ func (i *interactionSession) Append(ctx context.Context, batch scoperun.Batch) e
 		return err
 	}
 	history.Entries = append(slices.Clip(history.Entries), owned.Entries()...)
+	if err := i.logCache.stage(history); err != nil {
+		return err
+	}
 	update, err := i.treeUpdate(head, history, owned)
 	if err != nil {
+		i.logCache.forget()
 		return err
 	}
 	if err := i.commitTree(ctx, history, update, batch.Records); err != nil {
+		i.logCache.forget()
 		return err
 	}
-	i.logCache.remember(update.Head, history)
+	if err := i.logCache.committed(update.Head, history); err != nil {
+		return err
+	}
 	i.lifetime.wakeState()
 	i.lifetime.wakeUnknown()
 	return nil
@@ -418,14 +425,19 @@ func (i *interactionSession) committedTree(ctx context.Context, rootID scoperun.
 }
 
 func readExecutionTree(ctx context.Context, store runs.ExecutionTreeStore, head runs.ExecutionTreeHead, rootID scoperun.ProcessID) (scoperun.Log, error) {
+	history, err := readExecutionEntries(ctx, store, head, rootID)
+	if err != nil {
+		return scoperun.Log{}, err
+	}
+	return history, history.Validate()
+}
+
+func readExecutionEntries(ctx context.Context, store runs.ExecutionTreeStore, head runs.ExecutionTreeHead, rootID scoperun.ProcessID) (scoperun.Log, error) {
 	entries, err := store.ReadExecutionEntries(ctx, head, 0)
 	if err != nil {
 		return scoperun.Log{}, err
 	}
 	history := scoperun.Log{Root: rootID, Entries: entries}
-	if err := history.Validate(); err != nil {
-		return scoperun.Log{}, err
-	}
 	if strconv.FormatUint(uint64(history.Epoch()), 10) != head.Writer || uint64(history.Head()) != head.Sequence {
 		return scoperun.Log{}, errors.New("execution: execution log storage identity mismatch")
 	}

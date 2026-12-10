@@ -161,7 +161,7 @@ func (o *observedInteractionTool) authorizationRequest(
 	}
 	return ToolAuthorizationRequest{
 		SessionID: o.start.SessionID, WorkspaceCWD: o.start.WorkspaceCWD,
-		CallID: callID, Tool: o.ref, QualifiedName: name != o.ref.ModelName(), SourceFingerprint: o.sourceFingerprint, Arguments: arguments,
+		CallID: callID, Tool: o.ref, Title: o.Definition().Title, QualifiedName: name != o.ref.ModelName(), SourceFingerprint: o.sourceFingerprint, Arguments: arguments,
 		SafetyClass:  o.interpreter.SafetyClass(o.ref),
 		FileMutation: fileMutationScope(o.inner, arguments, o.start.CWD),
 		ShellCommand: o.interpreter.ShellCommand(o.ref, arguments.Canonical()),

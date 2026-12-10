@@ -105,9 +105,11 @@ export function toolIntent(t: Translate, tool: ToolCall): ToolIntent {
   // A tool outside the built-in vocabulary names itself; the host has no verb
   // for another owner's tool.
   const verb: ToolDetail =
-    labelKey === undefined
-      ? { kind: "machine", value: tool.name }
-      : { kind: "prose", value: t(`tool.${tense}.${labelKey}`) };
+    labelKey !== undefined
+      ? { kind: "prose", value: t(`tool.${tense}.${labelKey}`) }
+      : tool.title
+        ? { kind: "prose", value: tool.title }
+        : { kind: "machine", value: tool.name };
   const command = text(tool.command);
   const described = command !== undefined && tool.fn !== command.value;
   const argument: ToolDetail | undefined =

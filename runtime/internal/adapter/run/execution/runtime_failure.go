@@ -47,19 +47,36 @@ func (i *interactionSession) publishRuntimeFailure(cause error, stopped *scoperu
 	return nil
 }
 
+// pendingExecutionEffects observes every Effect the tree has not resolved: those
+// its processes still hold and those reaped descendants exited with Unknown.
 func (i *interactionSession) pendingExecutionEffects(inspection scoperun.TreeInspection) ([]unresolvedExecutionEffect, error) {
-	var unknown []unresolvedExecutionEffect
+	return i.observeHeldEffects(inspection, func(scoperun.PendingEffect) bool { return true })
+}
+
+// unknownExecutionEffects excludes Effects still in flight, which a terminal
+// process cannot hold and a running sibling may still settle.
+func (i *interactionSession) unknownExecutionEffects(inspection scoperun.TreeInspection) ([]unresolvedExecutionEffect, error) {
+	return i.observeHeldEffects(inspection, func(pending scoperun.PendingEffect) bool {
+		return pending.Outcome.Status() == scoperun.SettlementStatusUnknown
+	})
+}
+
+func (i *interactionSession) observeHeldEffects(inspection scoperun.TreeInspection, include func(scoperun.PendingEffect) bool) ([]unresolvedExecutionEffect, error) {
+	var held []unresolvedExecutionEffect
 	for _, process := range inspection.Processes {
-		for _, pending := range process.PendingEffects {
+		for _, pending := range slices.Concat(process.PendingEffects, process.ReapedUnknown) {
+			if !include(pending) {
+				continue
+			}
 			settled := scoperun.EffectSettled{ID: pending.Request.ID(), Outcome: pending.Outcome, Failure: pending.Failure}
-			effect, err := i.observeUnresolvedEffect(process.Program, pending.Request.Effect(), settled)
+			effect, err := i.observeUnresolvedEffect(pending.Request.ProgramRef(), pending.Request.Effect(), settled)
 			if err != nil {
 				return nil, err
 			}
-			unknown = append(unknown, effect)
+			held = append(held, effect)
 		}
 	}
-	return unknown, nil
+	return held, nil
 }
 
 func (i *interactionSession) observeUnresolvedEffect(program scoperun.ProgramRef, effect scoperun.Effect, settled scoperun.EffectSettled) (unresolvedExecutionEffect, error) {

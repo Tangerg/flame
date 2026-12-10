@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/Tangerg/flame/sdk/go/filesystem"
-	pluginsdk "github.com/Tangerg/flame/sdk/go/plugin"
 	"github.com/Tangerg/frame/sdk/go"
 	toolcontract "github.com/Tangerg/scope/core/tool"
 	"github.com/Tangerg/scope/tools/fs"
@@ -35,22 +34,6 @@ func newRuntimeReadTool(reader fs.Reader) (toolcontract.Tool, error) {
 		return nil, fmt.Errorf("toolset: construct read tool: %w", err)
 	}
 	return describe(tool, readCopy)
-}
-
-// Only wrap a tool that mutates nothing: an unclassified failure leaves the Host
-// unable to prove the operation did not happen, so it settles the Run tree as
-// lost. Wrap outermost.
-func withDefiniteOutcome(inner toolcontract.Tool) toolcontract.Tool {
-	return decorateCall(inner, func(ctx context.Context, next toolcontract.Caller, invocation toolcontract.Invocation) (toolcontract.Result, error) {
-		output, err := next.Call(ctx, invocation)
-		if err == nil {
-			return output, nil
-		}
-		if cause := frame.ContextError(ctx); cause != nil {
-			return output, errors.Join(err, cause)
-		}
-		return output, pluginsdk.DefiniteToolFailure(err)
-	})
 }
 
 func (r runtimeReadExecutor) Read(ctx context.Context, input fs.ReadInput) (fs.ReadOutput, error) {

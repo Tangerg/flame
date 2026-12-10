@@ -1994,6 +1994,7 @@ export interface RecordedToolInvocation {
   name: string;
   result?: unknown;
   source?: RecordedToolSource;
+  title?: string;
 }
 
 export interface RecordedToolSource {
@@ -2718,6 +2719,7 @@ export interface ToolInvocation {
   result?: unknown;
   resultShape?: ResultShape;
   source?: RecordedToolSource;
+  title?: string;
 }
 
 export type ToolRef =

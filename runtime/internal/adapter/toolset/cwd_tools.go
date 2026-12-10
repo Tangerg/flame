@@ -58,7 +58,7 @@ func openCWDTools(cwd string, files workspace.FileBrowser, ci CodeIntelligence, 
 
 	families := cwdTools{
 		readSearch: []toolcontract.Tool{
-			withDefiniteOutcome(withPathLock(withReadTracking(readTool, tracker, root), readPath, locker, root)),
+			withPathLock(withReadTracking(readTool, tracker, root), readPath, locker, root),
 			withWorkspacePath(searchTools.glob, root),
 			withWorkspacePath(searchTools.grep, root),
 		},

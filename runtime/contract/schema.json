@@ -10867,6 +10867,9 @@
         "result": {},
         "source": {
           "$ref": "#/$defs/RecordedToolSource"
+        },
+        "title": {
+          "type": "string"
         }
       },
       "required": [
@@ -14811,6 +14814,9 @@
         },
         "source": {
           "$ref": "#/$defs/RecordedToolSource"
+        },
+        "title": {
+          "type": "string"
         }
       },
       "required": [

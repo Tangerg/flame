@@ -9,11 +9,14 @@ import (
 	scoperun "github.com/Tangerg/scope/agent/run"
 )
 
+// executionLogCache holds the live tree's log with its Fold, so a read after an
+// append replays only the appended entries. commit is empty while an appended
+// log awaits its commit, so decode never returns uncommitted entries.
 type executionLogCache struct {
 	mu     sync.Mutex
 	commit string
 	log    scoperun.Log
-	view   *scoperun.TreeInspection
+	fold   scoperun.Fold
 }
 
 func (c *executionLogCache) decode(ctx context.Context, store runs.ExecutionTreeStore, head runs.ExecutionTreeHead, root scoperun.ProcessID) (scoperun.Log, error) {
@@ -24,17 +27,52 @@ func (c *executionLogCache) decode(ctx context.Context, store runs.ExecutionTree
 		return history, nil
 	}
 	c.mu.Unlock()
-	history, err := readExecutionTree(ctx, store, head, root)
-	if err == nil {
-		c.remember(head, history)
+	history, err := readExecutionEntries(ctx, store, head, root)
+	if err != nil {
+		return scoperun.Log{}, err
 	}
-	return history, err
+	return history, c.hold(head.CommitID, history)
 }
 
-func (c *executionLogCache) remember(head runs.ExecutionTreeHead, history scoperun.Log) {
+// stage folds an appended log before it is committed, so an invalid batch is
+// refused before it is persisted.
+func (c *executionLogCache) stage(history scoperun.Log) error {
+	return c.hold("", history)
+}
+
+func (c *executionLogCache) committed(head runs.ExecutionTreeHead, history scoperun.Log) error {
+	return c.hold(head.CommitID, history)
+}
+
+func (c *executionLogCache) forget() {
 	c.mu.Lock()
-	c.commit, c.log, c.view = head.CommitID, history, nil
+	c.commit, c.log, c.fold = "", scoperun.Log{}, scoperun.Fold{}
 	c.mu.Unlock()
+}
+
+func (c *executionLogCache) hold(commit string, history scoperun.Log) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.extendedBy(history) {
+		c.fold = scoperun.Fold{}
+	}
+	if err := c.fold.Advance(history, nil); err != nil {
+		c.commit, c.log = "", scoperun.Log{}
+		return err
+	}
+	c.commit, c.log = commit, history
+	return nil
+}
+
+// A log extends the cached one when it still holds the cached head from the
+// same writer, so Scope folds only the entries after it.
+func (c *executionLogCache) extendedBy(history scoperun.Log) bool {
+	head := c.log.Head()
+	if head == 0 || history.Root != c.log.Root || history.Head() < head {
+		return false
+	}
+	first := history.Entries[0].LSN
+	return first <= head && history.Entries[head-first].Epoch == c.log.Epoch()
 }
 
 func (i *interactionSession) inspectCommittedTree(ctx context.Context) (scoperun.TreeInspection, error) {
@@ -47,14 +85,10 @@ func (i *interactionSession) inspectCommittedTree(ctx context.Context) (scoperun
 
 func (c *executionLogCache) inspect(history scoperun.Log) (scoperun.TreeInspection, error) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	current := c.log.Root == history.Root && c.log.Head() == history.Head() && c.log.Epoch() == history.Epoch()
-	if current && c.view != nil {
-		return *c.view, nil
+	if c.log.Head() != 0 && c.log.Root == history.Root && c.log.Head() == history.Head() && c.log.Epoch() == history.Epoch() {
+		defer c.mu.Unlock()
+		return c.fold.Inspect()
 	}
-	view, err := history.Inspect()
-	if err == nil && current {
-		c.view = &view
-	}
-	return view, err
+	c.mu.Unlock()
+	return history.Inspect()
 }

@@ -85,7 +85,7 @@ func (t *ToolAuthorizer) AuthorizeTool(
 	case approval.GatePrompt:
 		prompt := runs.ApprovalPrompt{
 			CallID: request.CallID,
-			Tool:   request.Tool, QualifiedName: request.QualifiedName, SourceFingerprint: request.SourceFingerprint,
+			Tool:   request.Tool, Title: request.Title, QualifiedName: request.QualifiedName, SourceFingerprint: request.SourceFingerprint,
 			Arguments:    request.Arguments.Canonical(),
 			SafetyClass:  plan.SafetyClass(),
 			Risk:         plan.Risk(),

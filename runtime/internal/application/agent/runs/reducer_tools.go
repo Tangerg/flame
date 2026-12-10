@@ -11,9 +11,10 @@ import (
 	corechat "github.com/Tangerg/scope/core/chat"
 )
 
-func newToolInvocation(source tool.Ref, name string, arguments tool.Arguments, result *tool.Result) *transcript.ToolInvocation {
+func newToolInvocation(source tool.Ref, name, title string, arguments tool.Arguments, result *tool.Result) *transcript.ToolInvocation {
 	return &transcript.ToolInvocation{
 		Name:   name,
+		Title:  title,
 		Source: source,
 		Input:  transcript.AdmittedInput(arguments),
 		Result: result,

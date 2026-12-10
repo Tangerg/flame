@@ -90,8 +90,8 @@ func (i *interactionSession) captureHumanInputBarrier(
 	if root == nil {
 		return scoperun.Log{}, nil, false, runs.ErrExecutorNotLive
 	}
-	inspection, declared, err := i.inspectInputWait(ctx)
-	if err != nil || !declared {
+	inspection, err := i.inspectCommittedTree(ctx)
+	if err != nil {
 		return scoperun.Log{}, nil, false, err
 	}
 	if !hasWaitingBarrier(inspection, root.ID()) {
@@ -114,32 +114,6 @@ func (i *interactionSession) captureHumanInputBarrier(
 func hasWaitingBarrier(inspection scoperun.TreeInspection, root scoperun.ProcessID) bool {
 	member, found := inspection.Process(root)
 	return found && member.Status == scoperun.StatusWaiting && externallyAddressedWait(inspection)
-}
-
-func (i *interactionSession) inspectInputWait(ctx context.Context) (scoperun.TreeInspection, bool, error) {
-	history, err := i.committedTree(ctx, i.rootID)
-	if err != nil || !hasWaitDeclaration(history) {
-		return scoperun.TreeInspection{}, false, err
-	}
-	inspection, err := i.logCache.inspect(history)
-	return inspection, err == nil, err
-}
-
-// Absence of a declaration rules out an input wait without replaying every
-// payload. Presence only triggers Scope's authoritative inspection; an old
-// declaration never proves that a wait is still live.
-func hasWaitDeclaration(history scoperun.Log) bool {
-	for _, entry := range history.Entries {
-		switch record := entry.Record.(type) {
-		case scoperun.Checkpoint:
-			return true
-		case scoperun.Stepped:
-			if len(record.Transition.Waits()) > 0 {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // One inspection: per-member reads would compose an answer from different moments.
@@ -219,7 +193,7 @@ func (i *interactionSession) unknownEffectIDs(ctx context.Context) ([]scoperun.E
 		return nil, runs.ErrExecutorNotLive
 	}
 	history, err := i.committedTree(ctx, root.ID().Root())
-	if err != nil || !hasUnknownSettlement(history) {
+	if err != nil {
 		return nil, err
 	}
 	inspection, err := i.logCache.inspect(history)
@@ -240,20 +214,6 @@ func (i *interactionSession) unknownEffectIDs(ctx context.Context) ([]scoperun.E
 	slices.SortFunc(ids, scoperun.EffectID.Compare)
 	ids = slices.Compact(ids)
 	return ids, nil
-}
-
-func hasUnknownSettlement(history scoperun.Log) bool {
-	for _, entry := range history.Entries {
-		switch record := entry.Record.(type) {
-		case scoperun.Checkpoint:
-			return true
-		case scoperun.EffectSettled:
-			if record.Outcome.Status() == scoperun.SettlementStatusUnknown {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 func (i *interactionSession) stagedTree(ctx context.Context) (scoperun.Log, error) {

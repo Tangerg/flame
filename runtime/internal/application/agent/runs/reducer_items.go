@@ -258,7 +258,7 @@ func (r *reducer) toolStart(e ToolCallStarted) ([]reduction, error) {
 	if err != nil {
 		return nil, err
 	}
-	invocation := transcript.ToolInvocation{Name: e.ToolName, Source: e.Source, Input: e.Input}
+	invocation := transcript.ToolInvocation{Name: e.ToolName, Title: e.Title, Source: e.Source, Input: e.Input}
 	item, reused, err := r.reuseOrCreateToolItem(e.CallID, invocation, e.SafetyClass)
 	if err != nil {
 		return nil, err

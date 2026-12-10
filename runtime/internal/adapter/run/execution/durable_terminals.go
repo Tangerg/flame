@@ -10,13 +10,13 @@ import (
 )
 
 func (i *interactionSession) terminalFacts(tree scoperun.Log) ([]runs.ExecutorEvent, []*managedDelegateCall, error) {
-	inspection, err := tree.Inspect()
+	inspection, err := i.logCache.inspect(tree)
 	if err != nil {
 		return nil, nil, err
 	}
 	var facts []runs.ExecutorEvent
 	var children []*managedDelegateCall
-	unknown, err := i.retainedUnknownEffects(tree)
+	unknown, err := i.unknownExecutionEffects(inspection)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -62,38 +62,4 @@ func (i *interactionSession) terminalFact(processID scoperun.ProcessID, terminat
 		return runs.NewCancellationEnded(cancellation, duration), nil
 	}
 	return runs.NewSegmentEnded(i.endingForProcess(processID, termination), duration), nil
-}
-
-func (i *interactionSession) retainedUnknownEffects(history scoperun.Log) ([]unresolvedExecutionEffect, error) {
-	last := make(map[scoperun.EffectID]scoperun.EffectSettled)
-	var order []scoperun.EffectID
-	for _, entry := range history.Entries {
-		settled, ok := entry.Record.(scoperun.EffectSettled)
-		if !ok {
-			continue
-		}
-		if _, seen := last[settled.ID]; !seen {
-			order = append(order, settled.ID)
-		}
-		last[settled.ID] = settled
-	}
-	var unknown []unresolvedExecutionEffect
-	for _, id := range order {
-		settled := last[id]
-		if settled.Outcome.Status() != scoperun.SettlementStatusUnknown {
-			continue
-		}
-		intent, found := declaredIntent(history, id)
-		if !found {
-			unknown = append(unknown, unresolvedExecutionEffect{id: id})
-			continue
-		}
-		program, _ := capturedProgram(history, id.Process)
-		effect, err := i.observeUnresolvedEffect(program, intent.Effect, settled)
-		if err != nil {
-			return nil, err
-		}
-		unknown = append(unknown, effect)
-	}
-	return unknown, nil
 }

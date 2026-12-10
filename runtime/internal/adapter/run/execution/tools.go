@@ -42,6 +42,7 @@ type ToolAuthorizationRequest struct {
 	WorkspaceCWD      string
 	CallID            string
 	Tool              tool.Ref
+	Title             string
 	QualifiedName     bool
 	SourceFingerprint framevalue.Digest
 	Arguments         tool.Arguments

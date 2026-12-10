@@ -31,6 +31,7 @@ export type AgentSafetyClass = NonNullable<CapturedToolResult["safetyClass"]>;
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 export type ToolCall = Mutable<Omit<CapturedToolResult, "changes" | "range">> & {
+  title?: string;
   category?: ToolCategory;
   changes?: Mutable<RecordedFileChange>[];
   range?: Mutable<NonNullable<CapturedToolResult["range"]>>;

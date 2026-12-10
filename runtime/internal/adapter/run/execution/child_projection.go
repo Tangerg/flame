@@ -112,26 +112,8 @@ func (i *interactionSession) inspectCompletedDelegates(
 	if len(targets) == 0 {
 		return scoperun.TreeInspection{}, false, nil
 	}
-	history, err := i.committedTree(ctx, i.rootID)
-	if err != nil || !hasDelegateExit(history, targets) {
-		return scoperun.TreeInspection{}, false, err
-	}
-	inspection, err := i.logCache.inspect(history)
-	return inspection, true, err
-}
-
-func hasDelegateExit(history scoperun.Log, targets map[scoperun.ProcessID]struct{}) bool {
-	for _, entry := range history.Entries {
-		switch record := entry.Record.(type) {
-		case scoperun.Checkpoint:
-			return true
-		case scoperun.Exited:
-			if _, found := targets[record.Process]; found {
-				return true
-			}
-		}
-	}
-	return false
+	inspection, err := i.inspectCommittedTree(ctx)
+	return inspection, err == nil, err
 }
 
 func (i *interactionSession) projectDelegateTerminal(
@@ -155,11 +137,11 @@ func (i *interactionSession) projectDelegateTerminal(
 		SpawnCallID: callID,
 	}
 	duration := i.segmentClock.duration(result.StartedAt(), result.FinishedAt())
-	history, err := i.committedTree(ctx, i.rootID)
+	inspection, err := i.inspectCommittedTree(ctx)
 	if err != nil {
 		return false, fmt.Errorf("execution: read delegated child terminal: %w", err)
 	}
-	unknown, err := i.retainedUnknownEffects(history)
+	unknown, err := i.unknownExecutionEffects(inspection)
 	if err != nil {
 		return false, fmt.Errorf("execution: read delegated child terminal: %w", err)
 	}

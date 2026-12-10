@@ -61,15 +61,10 @@ func (i *interactionSession) retainedToolReceipt(tree scoperun.Log, request scop
 	if err != nil || !toolEffect {
 		return toolCallCapture{}, nil, err
 	}
-	invocation, err := interaction.ToolInvocationFromRequest(request)
+	reference, call, err := i.toolAttribution(tree, request)
 	if err != nil {
 		return toolCallCapture{}, nil, err
 	}
-	reference, err := toolProposalSource(tree, invocation.Reference(), invocation.ToolCall())
-	if err != nil {
-		return toolCallCapture{}, nil, err
-	}
-	call := invocation.ToolCall()
 	identity, err := logicalToolCallID(reference.process, reference.sequence, reference.index, call.ID, call.Name)
 	if err != nil {
 		return toolCallCapture{}, nil, err

@@ -102,7 +102,7 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 
 	start := runs.ToolCallStarted{
 		CallID: callID, ModelCallSequence: reference.sequence,
-		ToolCallIndex: reference.index, SourceCallID: call.ID, ToolName: call.Name, Source: o.ref,
+		ToolCallIndex: reference.index, SourceCallID: call.ID, ToolName: call.Name, Title: o.Definition().Title, Source: o.ref,
 		Input: transcript.AdmittedInput(arguments), SafetyClass: o.interpreter.SafetyClass(o.ref),
 	}
 	if err := o.commitStart(ctx, invocation, member, start, prepared.runs()); err != nil {
@@ -122,7 +122,10 @@ func (o *observedInteractionTool) Call(ctx context.Context, bound toolcontract.I
 	if err := o.settle(ctx, member, invocation.ProcessID(), start, arguments, projection, executed.failure); err != nil {
 		return toolcontract.Result{}, err
 	}
-	return toolcontract.Result{Output: projection.output}, projection.outcome
+	if projection.outcome != nil {
+		return toolcontract.Result{}, projection.outcome
+	}
+	return toolcontract.Result{Output: projection.output}, nil
 }
 
 type toolExecution struct {
@@ -295,8 +298,7 @@ func (o *observedInteractionTool) projectToolResult(toolName string, output tool
 			detail, _ := output.Text()
 			presentation.failure = &tool.Failure{Kind: tool.FailureDenied, Detail: detail}
 		}
-		// Scope settles failures from Failure.Output instead of Result.Output.
-		// Both must receive this projection so external metadata has no bypass.
+		// Scope settles a failure from Failure.Output, so the projection goes there.
 		projected, err := toolcontract.NewFailure(toolcontract.FailureConfig{
 			Kind: failure.Kind(), Output: modelOutput, Cause: callErr,
 		})

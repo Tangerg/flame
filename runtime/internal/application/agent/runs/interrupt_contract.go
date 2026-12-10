@@ -21,6 +21,7 @@ type InterruptFunc func(context.Context, toolcontract.Invocation, Interrupt) (ru
 
 type ApprovalPrompt struct {
 	Tool              tool.Ref
+	Title             string
 	QualifiedName     bool
 	SourceFingerprint framevalue.Digest
 	CallID            string

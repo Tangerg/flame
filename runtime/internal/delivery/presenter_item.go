@@ -135,7 +135,7 @@ func recordedTool(invocation transcript.ToolInvocation) protocol.RecordedToolInv
 	}
 	rejected, _ := invocation.Input.Rejected()
 	return protocol.RecordedToolInvocation{
-		Name: invocation.Name, Source: recordedSource(invocation.Source),
+		Name: invocation.Name, Title: invocation.Title, Source: recordedSource(invocation.Source),
 		ArgumentsText: rejected, Arguments: invocation.Input.Arguments().Map(), Result: result,
 	}
 }

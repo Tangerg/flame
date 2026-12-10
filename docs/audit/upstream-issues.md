@@ -72,28 +72,26 @@ compatibility path remains.
 - **Definition copies.** `tool.Definition` holds compiled, immutable schemas, so
   the `Clone` loops and per-request recompilation are gone. Its root is inline
   and shared definitions carry readable names.
-
-### Flame migration still owed
-
-Upstream already provides each of these; Flame has not moved yet.
-
-- Replace `executionLogCache` and the `hasWaitDeclaration`, `hasDelegateExit`
-  and `hasUnknownSettlement` pre-scans with `run.Fold`, and
-  `retainedUnknownEffects` with the reaped Unknown Effects Scope reports.
-  Re-profile `TestRuntimeCompactsDuringOneLongRunBeforeTheNextMainModelCall`.
-- Replace `toolProposalSource` with `HistoryProjection.ToolAttribution`. The cold
-  recovery planner reads it before any program is compiled, so it needs the
-  compiled projection first.
-- Delete `withDefiniteOutcome` after rechecking a missing file, a rejected
-  `edit`, a missing skill, an unloaded Tool and an invalid argument. Scope's
-  `read`, `grep` and `glob` already classify their failures, but
-  `withReadTracking` still returns plain errors (a path outside the root, a file
-  that changed while it was read); classify those as definite first.
-- Move the web extension kernel to Dougong 0.19 once it is on npm, and read
-  `installation`, `key` and `value` from `RetainedContribution` instead of the
-  `{key, plugin, item}` envelope
-  ([contracts](../../apps/web/src/extensions/contracts.ts)).
-- Record installed Tool titles from `tool.Definition.Title`.
+- **Log pre-scans.** The execution log cache keeps a `run.Fold` beside the
+  committed log, so a read after an append folds only the new entries. The
+  wait, delegate-exit and unknown-settlement pre-scans and
+  `retainedUnknownEffects` are gone; terminal and runtime-failure facts read the
+  Unknown Effects of reaped descendants from the inspection.
+- **Tool attribution.** Receipts and cold recovery read
+  `HistoryProjection.ToolAttribution`; `toolProposalSource` and its proposal
+  scan are gone. Cold recovery checks attribution once the programs are
+  compiled.
+- **Definite read failures.** `withDefiniteOutcome` is gone. Scope classifies
+  `read`, `grep`, `glob` and skill failures; Flame's read tracking, path lock
+  and path guard classify the failures they establish, and the workspace search
+  reports invalid patterns, missing paths and paths outside the root as
+  definite.
+- **Contribution envelope.** The web extension kernel reads `installation`,
+  `key` and `value` from Dougong's `RetainedContribution`; the
+  `{key, plugin, item}` envelope is gone.
+- **Tool titles.** Tool calls, approval prompts and the transcript record
+  `tool.Definition.Title`, and the web names a Tool by it when no built-in
+  label applies.
 
 ## Still open upstream
 
@@ -125,22 +123,6 @@ Tools as Frame exports that Runtime adapts to Scope Tools, and keeping MCP for
 third-party servers would delete most of both packages. This migrates every
 plugin. Decide it after checking that no first-party plugin must also serve
 other MCP hosts. The process wire now admits the same 64 MiB frames as MCP.
-
-### Tool failures write their output twice
-
-When a Tool fails, the Tool adapter rebuilds the `tool.Failure` with the
-projected output and also returns that output in `Result.Output`
-([Tool adapter](../../runtime/internal/adapter/run/execution/tool.go)). Scope,
-like any Go `(value, error)` API, ignores the value on error. Return a zero
-`Result` with the Failure.
-
-### The plugin stream accepts malformed UTF-8
-
-The Go client wraps SSE bodies in `x/text`'s UTF-8 validator before the reader
-([client](../../sdk/go/client/client_rpc.go)), because the SSE standard replaces
-malformed bytes with U+FFFD. The plugin host stream reader does not
-([streams](../../sdk/go/plugin/mcp/stream.go)), so a malformed byte becomes
-U+FFFD inside JSON without an error. Validate both paths the same way.
 
 ## Application policy, not upstream issues
 

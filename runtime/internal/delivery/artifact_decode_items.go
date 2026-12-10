@@ -163,7 +163,7 @@ func portableToolFromArtifact(path string, artifact protocol.RecordedToolInvocat
 			return transcript.ToolInvocation{}, invalidArtifact(path+".source", "tool name does not match its captured source")
 		}
 	}
-	return transcript.ToolInvocation{Name: artifact.Name, Source: source, Input: input, Result: result}, nil
+	return transcript.ToolInvocation{Name: artifact.Name, Title: artifact.Title, Source: source, Input: input, Result: result}, nil
 }
 
 func portableToolFailureFromArtifact(path string, artifact *protocol.ArtifactProblem) (*tool.Failure, error) {

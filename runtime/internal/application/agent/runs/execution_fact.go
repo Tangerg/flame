@@ -148,8 +148,10 @@ type ToolCallStarted struct {
 	SourceCallID      string
 	Source            tool.Ref
 	ToolName          string
-	Input             transcript.ToolInput
-	SafetyClass       tool.SafetyClass
+	// Title is the installed Tool's own display name, recorded with the call.
+	Title       string
+	Input       transcript.ToolInput
+	SafetyClass tool.SafetyClass
 }
 
 func (t ToolCallStarted) MatchesCapturedRef(ref tool.Ref) bool {

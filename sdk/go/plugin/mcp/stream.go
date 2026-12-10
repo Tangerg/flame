@@ -17,6 +17,8 @@ import (
 	framevalue "github.com/Tangerg/frame/sdk/go/value"
 	sdk "github.com/Tangerg/go-sdk/mcp"
 	"github.com/Tangerg/sse"
+	"golang.org/x/text/encoding"
+	"golang.org/x/text/transform"
 )
 
 var ErrStreamUnconfirmed = errors.New("plugin: stream final outcome is unconfirmed")
@@ -287,12 +289,19 @@ func openHostStream(call context.Context, ref CallbackRef, contract *frame.Metho
 	default:
 		return nil, nil, errors.Join(fmt.Errorf("plugin: callback stream could not be confirmed (%d)", response.StatusCode), response.Body.Close())
 	}
+	// SSE's web-standard decoder repairs malformed UTF-8. Plugin JSON is exact,
+	// so reject those bytes before the SSE reader can replace their meaning.
+	body := response.Body
+	response.Body = struct {
+		io.Reader
+		io.Closer
+	}{transform.NewReader(body, encoding.UTF8Validator), body}
 	reader, err := sse.NewHTTPReader(response)
 	if err != nil {
-		return nil, nil, errors.Join(err, response.Body.Close())
+		return nil, nil, errors.Join(err, body.Close())
 	}
 	reader.MaxEventBytes, reader.MaxLineBytes = int(ref.MaxResponseBytes), int(ref.MaxResponseBytes)+len(sseDataPrefix)
-	return reader, response.Body, nil
+	return reader, body, nil
 }
 
 func decodeStreamFrame[C, R any](method *frame.Method, data []byte) (StreamValue[C, R], error) {

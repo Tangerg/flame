@@ -147,8 +147,10 @@ type QuestionOption struct {
 }
 
 type ToolInvocation struct {
-	Source  tool.Ref
-	Name    string
+	Source tool.Ref
+	Name   string
+	// Title is the Tool's own display name when it declares one.
+	Title   string
 	Input   ToolInput
 	Result  *tool.Result
 	Offload *ToolResultRef
@@ -176,7 +178,7 @@ func (t ToolInvocation) MatchesSource(name string, source tool.Ref) bool {
 }
 
 func (t ToolInvocation) Equal(other ToolInvocation) bool {
-	if t.Name != other.Name || t.Source != other.Source || !t.Input.Equal(other.Input) {
+	if t.Name != other.Name || t.Title != other.Title || t.Source != other.Source || !t.Input.Equal(other.Input) {
 		return false
 	}
 	if (t.Result == nil) != (other.Result == nil) {

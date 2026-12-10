@@ -4043,6 +4043,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     name: allOf([text(), pattern("\\S")]),
     result: anything(),
     source: ref(() => CHECKS.RecordedToolSource),
+    title: text(),
   }, ["arguments", "name"]),
   RecordedToolSource: object({
     modelName: text(),
@@ -5189,6 +5190,7 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     result: anything(),
     resultShape: ref(() => CHECKS.ResultShape),
     source: ref(() => CHECKS.RecordedToolSource),
+    title: text(),
   }, ["arguments", "name"]),
   ToolRef: allOf([
     object({

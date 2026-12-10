@@ -296,6 +296,7 @@ export function projectToolCall(
     id: item.id,
     runId: item.runId,
     name: item.tool.name,
+    ...(item.tool.title ? { title: item.tool.title } : {}),
     ...(item.tool.source ? { source: item.tool.source } : {}),
     ...(item.tool.category !== undefined ? { category: item.tool.category } : {}),
     ...(item.tool.resultShape !== undefined ? { resultShape: item.tool.resultShape } : {}),
