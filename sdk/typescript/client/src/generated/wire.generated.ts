@@ -1451,7 +1451,6 @@ export interface PluginBrowserSession {
   controlEndpoint: string;
   credential: string;
   maximumMessageBytes: number;
-  pollIntervalMilliseconds: number;
   preparationCapacity: number;
   proofCapacity: number;
   realm: string;

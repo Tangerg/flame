@@ -36,7 +36,6 @@ const (
 	browserPendingCapacity    = 4096
 	browserProofCapacity      = 4096
 	browserMessageBytes       = 4 << 20
-	browserPollInterval       = 100 * time.Millisecond
 )
 
 type frameworkComposition struct {
@@ -101,7 +100,7 @@ func buildBrowser(ctx context.Context, host framehost.Host, stores *persistence.
 	if err := host.RegisterDriver(bridge); err != nil {
 		return nil, nil, err
 	}
-	browser, err := browseradapter.New(browseradapter.Config{Bridge: bridge, Registry: registry, ControlEndpoint: runtimehttp.PluginControlPath, ProofCapacity: browserProofCapacity, PreparationCapacity: browserPendingCapacity, PollInterval: browserPollInterval})
+	browser, err := browseradapter.New(browseradapter.Config{Bridge: bridge, Registry: registry, ControlEndpoint: runtimehttp.PluginControlPath, ProofCapacity: browserProofCapacity, PreparationCapacity: browserPendingCapacity})
 	if err != nil {
 		return nil, nil, err
 	}

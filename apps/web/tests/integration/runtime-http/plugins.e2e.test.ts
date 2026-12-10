@@ -231,7 +231,6 @@ describe("Go Runtime ↔ HTTP ↔ TypeScript SDK: plugins", () => {
           }),
       },
       modules: { maximumBytes: session.maximumMessageBytes },
-      intervalMilliseconds: session.pollIntervalMilliseconds,
       preparationCapacity: session.preparationCapacity,
       onError: (error) => {
         if (!window.signal.aborted) throw error;

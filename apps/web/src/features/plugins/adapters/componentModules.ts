@@ -232,7 +232,6 @@ export class ComponentModules {
             realm: session.realm,
             transport,
             modules: (unit, signal) => this.#openArtifact(unit, signal),
-            intervalMilliseconds: session.pollIntervalMilliseconds,
             preparationCapacity: session.preparationCapacity,
             onError: this.report,
             seal: () => this.#seal(session.authority),

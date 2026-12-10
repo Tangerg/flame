@@ -855,7 +855,7 @@ Consume the returned `Vectors` with their `Space`.
 Independent authors can use [`plugin/sqlite`](sqlite/README.md) for original input
 admission, nullable unknown settlement and atomic mutation/receipt handling. The
 same implementation serves the bundled backends. Strict schema admission and
-per-database transaction lifetime live in [`frame/sqlite`](https://github.com/Tangerg/frame/blob/v0.11.0/sdk/go/sqlite/README.md).
+per-database transaction lifetime live in [`frame/sqlite`](https://github.com/Tangerg/frame/blob/v0.12.0/sdk/go/sqlite/README.md).
 No private Runtime store or host business schema is part of the author API.
 `framecall.ErrConflict` classifies changed original method/input under
 one invocation identity. Host replay retention and execution lifecycle remain

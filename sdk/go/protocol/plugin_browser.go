@@ -9,15 +9,14 @@ type OpenPluginBrowserRealmRequest struct {
 }
 
 type PluginBrowserSession struct {
-	PreparationCapacity      int                      `json:"preparationCapacity"`
-	Authority                PluginBrowserAuthority   `json:"authority"`
-	Realm                    PluginBrowserRealmID     `json:"realm"`
-	Credential               string                   `json:"credential"`
-	ControlEndpoint          string                   `json:"controlEndpoint"`
-	MaximumMessageBytes      int                      `json:"maximumMessageBytes"`
-	ProofCapacity            int                      `json:"proofCapacity"`
-	PollIntervalMilliseconds int                      `json:"pollIntervalMilliseconds"`
-	ComponentContract        PluginBrowserContractRef `json:"componentContract"`
+	PreparationCapacity int                      `json:"preparationCapacity"`
+	Authority           PluginBrowserAuthority   `json:"authority"`
+	Realm               PluginBrowserRealmID     `json:"realm"`
+	Credential          string                   `json:"credential"`
+	ControlEndpoint     string                   `json:"controlEndpoint"`
+	MaximumMessageBytes int                      `json:"maximumMessageBytes"`
+	ProofCapacity       int                      `json:"proofCapacity"`
+	ComponentContract   PluginBrowserContractRef `json:"componentContract"`
 }
 
 type AcquirePluginComponentRequest struct {

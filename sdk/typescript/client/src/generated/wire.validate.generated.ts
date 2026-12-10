@@ -2897,11 +2897,10 @@ const CHECKS: Record<WireTypeName, WireCheck> = {
     controlEndpoint: allOf([text(), minLength(1)]),
     credential: allOf([text(), minLength(1)]),
     maximumMessageBytes: allOf([integer(), minimum("1")]),
-    pollIntervalMilliseconds: allOf([integer(), minimum("1")]),
     preparationCapacity: allOf([integer(), minimum("1")]),
     proofCapacity: allOf([integer(), minimum("1")]),
     realm: text(),
-  }, ["authority", "componentContract", "controlEndpoint", "credential", "maximumMessageBytes", "pollIntervalMilliseconds", "preparationCapacity", "proofCapacity", "realm"]),
+  }, ["authority", "componentContract", "controlEndpoint", "credential", "maximumMessageBytes", "preparationCapacity", "proofCapacity", "realm"]),
   PluginBrowserUseGrant: object({
     approvalToken: text(),
     authority: ref(() => CHECKS.PluginBrowserAuthority),

@@ -7503,10 +7503,6 @@
           "type": "integer",
           "minimum": 1
         },
-        "pollIntervalMilliseconds": {
-          "type": "integer",
-          "minimum": 1
-        },
         "preparationCapacity": {
           "type": "integer",
           "minimum": 1
@@ -7525,7 +7521,6 @@
         "controlEndpoint",
         "credential",
         "maximumMessageBytes",
-        "pollIntervalMilliseconds",
         "preparationCapacity",
         "proofCapacity",
         "realm"

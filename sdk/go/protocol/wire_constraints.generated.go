@@ -4102,7 +4102,6 @@ func (p PluginBrowserSession) validateWire(object wireObject) []FieldError {
 		positiveNumber("maximumMessageBytes", p.MaximumMessageBytes),
 		positiveNumber("proofCapacity", p.ProofCapacity),
 		positiveNumber("preparationCapacity", p.PreparationCapacity),
-		positiveNumber("pollIntervalMilliseconds", p.PollIntervalMilliseconds),
 	)
 	return violations
 }

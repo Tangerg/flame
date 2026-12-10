@@ -1108,7 +1108,6 @@ TypeScript validator from this single registry projection.
 | `PluginBrowserSession` | `maximumMessageBytes` | `positive` |
 | `PluginBrowserSession` | `proofCapacity` | `positive` |
 | `PluginBrowserSession` | `preparationCapacity` | `positive` |
-| `PluginBrowserSession` | `pollIntervalMilliseconds` | `positive` |
 | `PluginClientComponent` | `id` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
 | `PluginClientComponent` | `contribution` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |
 | `PluginClientComponent` | `material` | `pattern("^[a-z][a-z0-9._-]{0,63}$")` |

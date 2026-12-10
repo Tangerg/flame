@@ -2,7 +2,6 @@ package delivery
 
 import (
 	"context"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/pluginbrowser"
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
@@ -22,7 +21,7 @@ func (s *Handler) OpenPluginBrowserRealm(ctx context.Context, in protocol.OpenPl
 	return &protocol.PluginBrowserSession{
 		Authority: wireBrowserAuthority(value.Authority), Realm: protocol.PluginBrowserRealmID(value.Realm), Credential: value.Credential,
 		ControlEndpoint: value.ControlEndpoint, MaximumMessageBytes: value.MaximumMessageBytes,
-		ProofCapacity: value.ProofCapacity, PreparationCapacity: value.PreparationCapacity, PollIntervalMilliseconds: int(value.PollInterval / time.Millisecond),
+		ProofCapacity: value.ProofCapacity, PreparationCapacity: value.PreparationCapacity,
 		ComponentContract: wireBrowserContract(value.ComponentContract),
 	}, nil
 }

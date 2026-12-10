@@ -24,7 +24,6 @@ github.com/Masterminds/goutils v1.1.1/go.mod h1:8cTjp+g8YejhMuvIA5y2vz3BpJxksy86
 github.com/Masterminds/semver/v3 v3.4.0/go.mod h1:4V+yj/TJE1HU9XfppCwVMZq3I84lprf4nC11bSS5beM=
 github.com/Masterminds/sprig/v3 v3.3.0/go.mod h1:Zy1iXRYNqNLUolqCpL4uhk6SHUMAOSCzdgBfDb35Lz0=
 github.com/ProtonMail/go-crypto v1.3.0/go.mod h1:9whxjD8Rbs29b4XWbB8irEcE8KHMqaR2e7GWU1R+/PE=
-github.com/Tangerg/frame v0.11.0/go.mod h1:1xDPeSwDXXYD97bkxIeQOJXEC+w7sDAuE5/yFwYnQP8=
 github.com/Tangerg/go-sdk v1.9.1-scope.1.0.20261207193639-e15fd6d43cb1/go.mod h1:p1V70fE8BNGrQFXsIh9u0OMmEy2aToX6FlYX09pqTNc=
 github.com/Tangerg/oolong/extensions/highlight v0.28.0/go.mod h1:kh295WJ2Y5JWT/H0EnlyOK1Kyy+F6KJemh8PS+oOf2I=
 github.com/Tangerg/oolong/extensions/latex v0.31.0/go.mod h1:EQIF6bAB2+CwIGCXPEmZYABcYvDxQ3XiQl6tAxGtieY=

@@ -6,7 +6,6 @@ import (
 	"math"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/application/integration/pluginbrowser"
 	"github.com/Tangerg/flame/runtime/internal/application/integration/plugins"
@@ -24,7 +23,6 @@ type Config struct {
 	ControlEndpoint     string
 	ProofCapacity       int
 	PreparationCapacity int
-	PollInterval        time.Duration
 }
 
 type Service struct {
@@ -33,7 +31,7 @@ type Service struct {
 }
 
 func New(config Config) (*Service, error) {
-	if config.Bridge == nil || config.Registry == nil || config.ProofCapacity < 1 || config.PreparationCapacity < 1 || config.PollInterval < time.Millisecond {
+	if config.Bridge == nil || config.Registry == nil || config.ProofCapacity < 1 || config.PreparationCapacity < 1 {
 		return nil, errors.New("plugin browser: bridge, registry and explicit transport budgets are required")
 	}
 	if !validControlEndpoint(config.ControlEndpoint) {
@@ -72,7 +70,7 @@ func (s *Service) Open(ctx context.Context, request pluginbrowser.OpenRequest) (
 	if credentials.MaxMessageBytes < 1 || credentials.MaxMessageBytes > math.MaxInt {
 		return pluginbrowser.Session{}, frame.ErrInvalid
 	}
-	return pluginbrowser.Session{Authority: credentials.Authority, Realm: credentials.Realm, Credential: credentials.Token, ControlEndpoint: s.config.ControlEndpoint, MaximumMessageBytes: int(credentials.MaxMessageBytes), ProofCapacity: s.config.ProofCapacity, PreparationCapacity: s.config.PreparationCapacity, PollInterval: s.config.PollInterval, ComponentContract: s.contract}, nil
+	return pluginbrowser.Session{Authority: credentials.Authority, Realm: credentials.Realm, Credential: credentials.Token, ControlEndpoint: s.config.ControlEndpoint, MaximumMessageBytes: int(credentials.MaxMessageBytes), ProofCapacity: s.config.ProofCapacity, PreparationCapacity: s.config.PreparationCapacity, ComponentContract: s.contract}, nil
 }
 
 func (s *Service) Acquire(ctx context.Context, request pluginbrowser.ComponentRequest) (framebrowser.UseGrant, error) {

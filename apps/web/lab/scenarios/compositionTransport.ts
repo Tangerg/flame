@@ -63,7 +63,6 @@ export async function createCompositionTransport(
     controlEndpoint: new URL("/lab/composition-control", location.origin).href,
     maximumMessageBytes: 1 << 20,
     proofCapacity: 128,
-    pollIntervalMilliseconds: 10,
     preparationCapacity: 64,
     componentContract: {
       name: "io.github.tangerg.flame/component",

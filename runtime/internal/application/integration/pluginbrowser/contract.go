@@ -2,7 +2,6 @@ package pluginbrowser
 
 import (
 	"context"
-	"time"
 
 	"github.com/Tangerg/flame/runtime/internal/domain/integration/plugin"
 	"github.com/Tangerg/flame/sdk/go/identity"
@@ -20,7 +19,6 @@ type Session struct {
 	MaximumMessageBytes int
 	ProofCapacity       int
 	PreparationCapacity int
-	PollInterval        time.Duration
 	ComponentContract   framehost.ContractRef
 }
 

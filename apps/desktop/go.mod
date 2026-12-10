@@ -13,7 +13,7 @@ require (
 
 require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
-	github.com/Tangerg/frame v0.11.0 // indirect
+	github.com/Tangerg/frame v0.12.0 // indirect
 	github.com/Tangerg/scope/jsonschema v0.68.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/buger/jsonparser v1.6.1 // indirect
